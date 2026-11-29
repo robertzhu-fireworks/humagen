@@ -434,3 +434,72 @@ func (p *Platform) slackMayStop(client string, run runs.Run, who string) bool {
 	}
 	return p.slackPerson(c, who) != ""
 }
+
+// calledFailedForGood reports whether every one of a run's tool calls in
+// calls, each named by the provider's call id, called an agent whose run
+// failed and was not retried (failedForGood). It is how a caller's turn that
+// ended at the tool error limit learns that another attempt is not worth
+// its calls (callExecutor.Turn).
+//
+// A call that started no run (it was refused, or no place was free), one
+// whose run was stopped, and one whose run failed after its attempts ran out
+// all answer false: the caller's next attempt may go another way.
+func (p *Platform) calledFailedForGood(ctx context.Context, req runtime.Request, calls []string) bool {
+	if len(calls) == 0 || req.RunID == "" || ctx.Err() != nil {
+		return false
+	}
+	parent, err := p.runRecordOf(req.Tenant, req.RunID)
+	if err != nil {
+		return false
+	}
+	held, err := p.Journal.Events(req.Tenant, []string{req.RunID})
+	if err != nil {
+		return false
+	}
+	seqs := callSeqs(held)
+	for _, id := range calls {
+		n, ok := seqs[id]
+		if !ok {
+			return false
+		}
+		// The run the call made, as call names it from the call's key.
+		child, err := p.Runs.Get(req.Tenant, runtime.RunID(req.Tenant, call.TagID(parent.Tag().ID, toolUseID(req.RunID, n))))
+		if err != nil || child.Status != runs.Failed || !p.failedForGood(child) {
+			return false
+		}
+	}
+	return true
+}
+
+// failedForGood reports whether a failed run's own failure ended it: the
+// runtime published it as terminal, and did not retry the run. A run that
+// failed because its attempts ran out has no such event: each of its
+// failures might have passed.
+//
+// Two kinds of failure are terminal. One is a failure a retry would only
+// repeat (saige's failure.Repeats): the output limit, the context window,
+// the step limit. The other is an error marked not to be retried, which for
+// a called run is an answer that fails its contract (callExecutor.Turn). A
+// model could write a passing answer another time, so that one is not sure
+// to repeat. It ends the caller all the same: the caller's model already
+// asked again inside the turn before the tool error limit was reached, and
+// each further attempt of the caller would ask at least twice more.
+func (p *Platform) failedForGood(r runs.Run) bool {
+	held, err := p.Journal.Events(r.Tenant, []string{r.ID})
+	if err != nil {
+		return false
+	}
+	for _, e := range held {
+		switch f := e.Data.(type) {
+		case event.Failed:
+			if f.Terminal {
+				return true
+			}
+		case *event.Failed:
+			if f.Terminal {
+				return true
+			}
+		}
+	}
+	return false
+}
