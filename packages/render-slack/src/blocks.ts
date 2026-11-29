@@ -331,15 +331,43 @@ class Serializer {
     if (rest.trim()) this.blocks.push({ type: "markdown", text: rest });
   }
 
-  fields({ items }: PrimitiveProps["Fields"]) {
-    for (let i = 0; i < items.length; i += LIMITS.fields) {
-      this.blocks.push({
-        type: "section",
-        fields: items
-          .slice(i, i + LIMITS.fields)
-          .map((f) => this.mrkdwn(`**${f.label}**\n${f.value}`, LIMITS.field, "field")),
-      });
+  fields({ items, url }: PrimitiveProps["Fields"]) {
+    // Fields go in sections of ten. A long value is its label, then its
+    // words in a block, cut as a code block is cut, with a line that says
+    // so and where to read the rest.
+    let run: typeof items = [];
+    const flush = () => {
+      for (let i = 0; i < run.length; i += LIMITS.fields) {
+        this.blocks.push({
+          type: "section",
+          fields: run
+            .slice(i, i + LIMITS.fields)
+            .map((f) => this.mrkdwn(`**${f.label}**\n${f.value}`, LIMITS.field, "field")),
+        });
+      }
+      run = [];
+    };
+    for (const f of items) {
+      if (!f.block) {
+        run.push(f);
+        continue;
+      }
+      flush();
+      this.code({ text: f.value, title: f.label });
+      if (f.value.length > LIMITS.sectionText) {
+        this.blocks.push({
+          type: "context",
+          elements: [
+            this.mrkdwn(
+              defaultCopy.slackBlocks.valueCut(f.label, url),
+              LIMITS.sectionText,
+              "context",
+            ),
+          ],
+        });
+      }
     }
+    flush();
   }
 
   context({ items }: PrimitiveProps["Context"]) {

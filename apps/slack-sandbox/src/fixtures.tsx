@@ -197,7 +197,67 @@ export function natives(): { name: string; blocks: Block[]; placement?: Placemen
       ),
     ],
     ["approvalCard.auto", approvalCard(fx.pendingApproval, { ...at, offerAgent: true })],
+    // Arguments that are an object and an array: the instructions as their own
+    // block when they do not fit a card, and short checks on the card.
+    [
+      "approvalCard.objectArgs",
+      approvalCard(
+        {
+          type: "approval",
+          id: "q-prompt",
+          summary: "Apply these shared instructions after every agent's sampled evals pass?",
+          tool: "set_workspace_prompt",
+          args: {
+            config: {
+              platform: "You are Humagen, a workspace of agents that work with people.",
+              workspace:
+                "Answer in the language the person writes in.\n\nLead with the answer, then the evidence.",
+              slack_word_budget: 300,
+            },
+          },
+          decision: { kind: "pending" },
+        },
+        at,
+      ),
+    ],
+    [
+      "approvalCard.arrayArgs",
+      approvalCard(
+        {
+          type: "approval",
+          id: "q-checks",
+          summary: "Add the case?",
+          tool: "add_recorded_eval_case",
+          args: { checks: [{ kind: "contains", value: "Source:" }] },
+          decision: { kind: "pending" },
+        },
+        at,
+      ),
+    ],
     ["approvalCarousel", approvalCarousel([plain, second], { ...at, offerAgent: true })],
+    // A call with a long value is out of the list, on its own card under it.
+    [
+      "approvalCarousel.withLong",
+      approvalCarousel(
+        [
+          plain,
+          second,
+          {
+            type: "approval",
+            id: "q-long",
+            summary: "Apply these shared instructions after every agent's sampled evals pass?",
+            tool: "set_workspace_prompt",
+            args: {
+              config: {
+                workspace: `${"Lead with the answer, then the evidence. ".repeat(80)}End.`,
+              },
+            },
+            decision: { kind: "pending" },
+          },
+        ],
+        { ...at, url: "https://platform.example.com/sessions/s1" },
+      ),
+    ],
     ...(alert
       ? [["systemAlert", nativeBlocks(<MessageView message={alert} />)] as [string, NativeBlocks]]
       : []),
