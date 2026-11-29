@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.208.4 (2026-11-29)
+
+### Bug Fixes
+
+- **models**: price every Claude model and correct the Claude 4 output limits (#589) ([eae7ba1](https://github.com/urmzd/humagen/commit/eae7ba1375d61317892ab0687a7b58c016560385))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.208.3...v0.208.4)
+
+
 ## 0.208.3 (2026-11-29)
 
 ### Bug Fixes
