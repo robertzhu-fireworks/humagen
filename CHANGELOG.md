@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.208.2 (2026-11-29)
+
+### Bug Fixes
+
+- **tools**: take record_outcome's decisions as an array (#586) ([2562b10](https://github.com/urmzd/humagen/commit/2562b10cb1c6b106eef2bc926173aa93a5cdb709))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.208.1...v0.208.2)
+
+
 ## 0.208.1 (2026-11-29)
 
 ### Bug Fixes
