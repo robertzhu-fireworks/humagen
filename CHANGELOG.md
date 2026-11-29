@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.208.6 (2026-11-29)
+
+### Bug Fixes
+
+- **tools**: declare the arrays and objects four tools ask for (#591) ([3fa35b9](https://github.com/urmzd/humagen/commit/3fa35b98394c13b6cd42c1ad4c8a38ecbda9e926))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.208.5...v0.208.6)
+
+
 ## 0.208.5 (2026-11-29)
 
 ### Bug Fixes
