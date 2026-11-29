@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.208.1 (2026-11-29)
+
+### Bug Fixes
+
+- **models**: send an agent's effort to Anthropic, and let a model block cap output (#585) ([e3d7057](https://github.com/urmzd/humagen/commit/e3d7057277b107135e029bca78a43a5b3d91a574))
+
+### Misc
+
+- **examples**: stop tracking compiled Python (#584) ([fb3a6fb](https://github.com/urmzd/humagen/commit/fb3a6fb6b784fcd76d05e467766c63abade15533))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.208.0...v0.208.1)
+
+
 ## 0.208.0 (2026-11-28)
 
 ### Features
