@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.208.5 (2026-11-29)
+
+### Bug Fixes
+
+- **webtools**: retry a search the service does not answer and say it is busy (#590) ([e80d1f9](https://github.com/urmzd/humagen/commit/e80d1f914d0fdf8e0d9942e5d9643ffbd3ba55e5))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.208.4...v0.208.5)
+
+
 ## 0.208.4 (2026-11-29)
 
 ### Bug Fixes
