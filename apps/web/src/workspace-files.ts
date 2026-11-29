@@ -35,7 +35,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (response.status === 204) return undefined as T;
   const value = await response.json().catch(() => ({}));
   if (!response.ok)
-    throw new ApiError(response.status, value.error || `Request failed (${response.status})`);
+    throw new ApiError(
+      response.status,
+      value.error || `Request failed (${response.status})`,
+      value.code,
+    );
   return value as T;
 }
 
@@ -83,6 +87,37 @@ export const workspaceFiles = {
   publish: (thread: string, path: string, revision: string, title?: string) =>
     request<Stored>("POST", `${at(thread)}/publish`, { path, revision, title }),
 };
+
+/** Where a working file's bytes are. A download, unless `inline` is asked for and the type is safe to show. */
+export const workspaceFileUrl = (thread: string, path: string, inline = false) =>
+  `${at(thread)}/raw?${new URLSearchParams(inline ? { path, inline: "1" } : { path })}`;
+
+const OFFICE = "application/vnd.openxmlformats-officedocument";
+const DOCUMENT_TYPES: Record<string, string> = {
+  docx: `${OFFICE}.wordprocessingml.document`,
+  pptx: `${OFFICE}.presentationml.presentation`,
+  xlsx: `${OFFICE}.spreadsheetml.sheet`,
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+};
+/**
+ * What a working file that is not text is, by its name: the documents and
+ * pictures the console previews. Undefined for a type it only downloads.
+ * The name chooses the preview; the server alone decides what is served inline.
+ */
+export const documentType = (path: string): string | undefined =>
+  DOCUMENT_TYPES[path.split(".").at(-1)?.toLowerCase() ?? ""];
+
+/**
+ * Whether a read was refused because the file's bytes are not text. The
+ * refusal's code says so; its words quote the file's path and are not read.
+ */
+export const notText = (error: unknown): boolean =>
+  error instanceof ApiError && error.code === "file_not_text";
 
 export function validWorkspacePath(path: string): boolean {
   return (

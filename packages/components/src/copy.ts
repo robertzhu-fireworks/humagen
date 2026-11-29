@@ -287,6 +287,8 @@ export const defaultCopy = {
     changes: "Changes",
     modes: "File view",
     download: "Download Draft",
+    /** A file that is not text, such as a document: there is no draft, only the file. */
+    downloadFile: "Download File",
     ask: "Ask Agent",
     publish: "Save as Artifact",
     publishHint:
@@ -313,6 +315,8 @@ export const defaultCopy = {
     tooLarge: "Files must be valid UTF-8 text without null bytes and at most 2 MiB.",
     staticHTML: "Static preview. Scripts, navigation, forms and network resources are disabled.",
     previewLarge: "This file is too large for a preview. Use the editor or download the file.",
+    /** A document or picture whose bytes could not be read for its preview. */
+    previewFailed: "This file could not be loaded.",
     reviewHint: "Review comments prepare a conversation message. Send it to ask an agent to act.",
     request: (path: string) =>
       `Please review the saved conversation file ${JSON.stringify(path)}. Requested changes: `,
@@ -5473,6 +5477,9 @@ export const defaultCopy = {
     more: "Show More Lines",
     truncated: "The comparison is cut here.",
     edit: "Edit File",
+    /** A file with no text to compare: its preview in the Workspace pane, and the file itself. */
+    open: "Open File",
+    download: "Download File",
     restore: "Restore Earlier Text",
     remove: "Delete File",
     confirmRestore: (path: string) => `Put ${path} back to its text before the last change?`,

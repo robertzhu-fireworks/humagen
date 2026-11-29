@@ -6508,6 +6508,42 @@ paths:
         "409": {$ref: "#/components/responses/Conflict"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "500": {$ref: "#/components/responses/ServerError"}
+  /api/threads/{id}/files/raw:
+    get:
+      operationId: getWorkspaceFileBytes
+      tags: [threads]
+      summary: Download a conversation file's bytes
+      description: |
+        The file as it is kept, text or not: how a person takes a document or
+        a picture an agent wrote. Always an attachment served as
+        `application/octet-stream`, unless `inline=1` is asked for and the
+        bytes are one of the inert types (`text/plain`, PNG, JPEG, GIF, WebP,
+        PDF), which is then served inline with its own type. HTML and SVG are
+        never served inline. The `ETag` is the file's revision, its SHA-256.
+        A path with no file, and a file past the 2 MiB bound, answer 400, as
+        the text read does.
+      x-permission: runs:read
+      parameters:
+        - {$ref: "#/components/parameters/ThreadID"}
+        - {name: path, in: query, required: true, schema: {type: string, maxLength: 240}}
+        - name: inline
+          in: query
+          description: Ask for the file's own type, inline, when it is an inert type.
+          schema: {type: string, enum: ["1"]}
+      responses:
+        "200":
+          description: The bytes.
+          headers:
+            Content-Disposition: {schema: {type: string}}
+            ETag: {schema: {type: string}}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
   /api/threads/{id}/files/publish:
     post:
       operationId: publishWorkspaceFile
@@ -12924,7 +12960,7 @@ components:
           description: What went wrong, in words a person can be shown.
           type: string
         code:
-          description: Which failure it is, for a program to act on, where the status alone does not say. `thread_before_sessions` is the conflict of `POST /api/sessions` for a chat surface's thread that started as a conversation, which the chat service posts to `POST /api/threads` instead. A failure without one is told by its status.
+          description: Which failure it is, for a program to act on, where the status alone does not say. `thread_before_sessions` is the conflict of `POST /api/sessions` for a chat surface's thread that started as a conversation, which the chat service posts to `POST /api/threads` instead. `file_not_text` is the refusal of `/api/threads/{id}/files/content` to read or save as text a file whose bytes are not text; its bytes are at `/api/threads/{id}/files/raw`. A failure without one is told by its status.
           type: string
     Refusal:
       description: Why a limit refused a run.

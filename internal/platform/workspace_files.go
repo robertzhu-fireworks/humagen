@@ -22,6 +22,11 @@ import (
 // ErrWorkspaceConflict refuses stale edits and changes while a run owns files.
 var ErrWorkspaceConflict = errors.New("workspace files: conflict")
 
+// ErrNotText refuses to read or save as text a file whose bytes are not
+// text. It is an ErrSandbox with a name of its own, so a caller can tell it
+// from every other refusal without reading words that quote the file's path.
+var ErrNotText = fmt.Errorf("%w: this binary file cannot be edited as text", ErrSandbox)
+
 type lockedWorkspaceArea struct {
 	fileArea
 	unlock func()
@@ -229,34 +234,62 @@ func (p *Platform) workspaceSnapshot(ctx context.Context, tenant, id string) ([]
 }
 
 func (p *Platform) WorkspaceFile(ctx context.Context, who auth.Principal, id, name string) (WorkspaceFileContent, error) {
+	clean, data, err := p.readWorkspace(ctx, who, id, name)
+	if err != nil {
+		return WorkspaceFileContent{}, err
+	}
+	if !editableBytes(data) {
+		return WorkspaceFileContent{}, ErrNotText
+	}
+	return WorkspaceFileContent{Path: clean, Content: string(data), Revision: fileRevision(data)}, nil
+}
+
+// WorkspaceFileBytes is a working file as it is kept, text or not, with what
+// its bytes were found to be. It is how a person takes a file an agent wrote
+// that cannot be read as text, such as a document or a picture.
+type WorkspaceFileBytes struct {
+	Path     string
+	Mime     string
+	Revision string
+	Data     []byte
+}
+
+func (p *Platform) WorkspaceFileBytes(ctx context.Context, who auth.Principal, id, name string) (WorkspaceFileBytes, error) {
+	clean, data, err := p.readWorkspace(ctx, who, id, name)
+	if err != nil {
+		return WorkspaceFileBytes{}, err
+	}
+	return WorkspaceFileBytes{Path: clean, Mime: sniff(clean, data), Revision: fileRevision(data), Data: data}, nil
+}
+
+// readWorkspace reads one working file for a reader who may see the
+// conversation. It follows no link, inside the files or out of them.
+func (p *Platform) readWorkspace(ctx context.Context, who auth.Principal, id, name string) (string, []byte, error) {
 	if !who.Can(auth.RunsRead) {
-		return WorkspaceFileContent{}, auth.ErrForbidden
+		return "", nil, auth.ErrForbidden
 	}
 	mu := p.moves.of(who.Tenant, id)
 	mu.RLock()
 	defer mu.RUnlock()
 	if _, err := p.workspaceThread(who, id); err != nil {
-		return WorkspaceFileContent{}, err
+		return "", nil, err
 	}
 	p.workspaceMu.Lock()
 	defer p.workspaceMu.Unlock()
 	root, err := p.openSandbox(who.Tenant, id)
 	if err != nil {
-		return WorkspaceFileContent{}, err
+		return "", nil, err
 	}
 	defer func() { _ = root.Close() }()
 	clean, err := workspacePath(root, name)
 	if err != nil {
-		return WorkspaceFileContent{}, err
+		return "", nil, err
 	}
 	data, err := (rootArea{root}).read(ctx, clean)
 	if err != nil {
-		return WorkspaceFileContent{}, err
+		return "", nil, err
 	}
-	if !editableBytes(data) {
-		return WorkspaceFileContent{}, fmt.Errorf("%w: this binary file cannot be edited as text", ErrSandbox)
-	}
-	return WorkspaceFileContent{Path: clean, Content: string(data), Revision: fileRevision(data)}, nil
+	return clean, data, nil
 }
 
 // changeWorkspace holds the same admission lock that starts runs, and the
@@ -321,7 +354,7 @@ func (p *Platform) WriteWorkspaceFile(ctx context.Context, who auth.Principal, i
 				return err
 			}
 			if !editableBytes(data) {
-				return fmt.Errorf("%w: this binary file cannot be edited as text", ErrSandbox)
+				return ErrNotText
 			}
 		}
 		_, err := writeSandbox(ctx, area, clean, in.Content)
