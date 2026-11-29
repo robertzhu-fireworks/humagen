@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.208.3 (2026-11-29)
+
+### Bug Fixes
+
+- **call**: fail a caller once when the agent it called fails for good (#588) ([8027f9c](https://github.com/urmzd/humagen/commit/8027f9c62d938f21d7c3d8f3a1eed8392b0eb59e))
+- **changes**: open or download a file that has no text to compare (#587) ([98d1b33](https://github.com/urmzd/humagen/commit/98d1b334e06cd263d83db58894b395eb4b02edfe))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.208.2...v0.208.3)
+
+
 ## 0.208.1 (2026-11-29)
 
 ### Bug Fixes
