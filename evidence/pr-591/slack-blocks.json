@@ -1,0 +1,207 @@
+{
+  "object": {
+    "native": false,
+    "warnings": [
+      "card body is 320 chars; a card holds 200",
+      "accessibility label clipped from 80 to 75 chars",
+      "accessibility label clipped from 80 to 75 chars"
+    ],
+    "blocks": [
+      {
+        "type": "section",
+        "text": {
+          "type": "mrkdwn",
+          "text": "*Apply these shared instructions after every agent's sampled evals pass?*"
+        }
+      },
+      {
+        "type": "section",
+        "fields": [
+          {
+            "type": "mrkdwn",
+            "text": "*config.platform*\nYou are Humagen, a workspace of agents that work with people."
+          },
+          {
+            "type": "mrkdwn",
+            "text": "*config.slack_word_budget*\n300"
+          }
+        ]
+      },
+      {
+        "type": "context",
+        "elements": [
+          {
+            "type": "mrkdwn",
+            "text": "`config.workspace`"
+          }
+        ]
+      },
+      {
+        "type": "rich_text",
+        "elements": [
+          {
+            "type": "rich_text_preformatted",
+            "elements": [
+              {
+                "type": "text",
+                "text": "Answer in the language the person writes in.\n\nLead with the answer, then the evidence. Name the source of every figure."
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "block_id": "approval:q1:r0",
+        "elements": [
+          {
+            "type": "button",
+            "text": {
+              "type": "plain_text",
+              "text": "Approve",
+              "emoji": true
+            },
+            "action_id": "aui.approve#0",
+            "value": "{\"turnId\":\"run-1\",\"target\":\"q1\"}",
+            "style": "primary",
+            "accessibility_label": "Approve: Apply these shared instructions after every agent's sampled evals…"
+          },
+          {
+            "type": "button",
+            "text": {
+              "type": "plain_text",
+              "text": "Ask a Question",
+              "emoji": true
+            },
+            "action_id": "aui.ask#1",
+            "value": "{\"turnId\":\"run-1\",\"target\":\"q1\"}"
+          },
+          {
+            "type": "button",
+            "text": {
+              "type": "plain_text",
+              "text": "Decline",
+              "emoji": true
+            },
+            "action_id": "aui.deny#2",
+            "value": "{\"turnId\":\"run-1\",\"target\":\"q1\"}",
+            "accessibility_label": "Decline: Apply these shared instructions after every agent's sampled evals…"
+          }
+        ]
+      }
+    ]
+  },
+  "oldString": {
+    "native": false,
+    "blocks": [
+      {
+        "type": "section",
+        "text": {
+          "type": "mrkdwn",
+          "text": "*Apply these shared instructions after every agent's sampled evals pass?*"
+        }
+      },
+      {
+        "type": "section",
+        "fields": [
+          {
+            "type": "mrkdwn",
+            "text": "*config*\n{\"platform\":\"You are Humagen, a workspace of agents that work with people.\",\"workspace\":\"Answer in the language the person writes in.\\n\\nLead with the answer, then the evidence. Name the source of every figure.\",\"slack_word_budget\":300}"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "block_id": "approval:q1:r0",
+        "elements": [
+          {
+            "type": "button",
+            "text": {
+              "type": "plain_text",
+              "text": "Approve",
+              "emoji": true
+            },
+            "action_id": "aui.approve#0",
+            "value": "{\"turnId\":\"run-1\",\"target\":\"q1\"}",
+            "style": "primary",
+            "accessibility_label": "Approve: Apply these shared instructions after every agent's sampled evals…"
+          },
+          {
+            "type": "button",
+            "text": {
+              "type": "plain_text",
+              "text": "Ask a Question",
+              "emoji": true
+            },
+            "action_id": "aui.ask#1",
+            "value": "{\"turnId\":\"run-1\",\"target\":\"q1\"}"
+          },
+          {
+            "type": "button",
+            "text": {
+              "type": "plain_text",
+              "text": "Decline",
+              "emoji": true
+            },
+            "action_id": "aui.deny#2",
+            "value": "{\"turnId\":\"run-1\",\"target\":\"q1\"}",
+            "accessibility_label": "Decline: Apply these shared instructions after every agent's sampled evals…"
+          }
+        ]
+      }
+    ]
+  },
+  "checks": {
+    "native": true,
+    "blocks": [
+      {
+        "type": "card",
+        "block_id": "approval:q2:r0",
+        "title": {
+          "type": "mrkdwn",
+          "text": "*Approval needed*"
+        },
+        "body": {
+          "type": "mrkdwn",
+          "text": "*Add the case?*\nchecks.1.kind: contains\nchecks.1.value: Source:"
+        },
+        "actions": [
+          {
+            "type": "button",
+            "text": {
+              "type": "plain_text",
+              "text": "Approve",
+              "emoji": true
+            },
+            "action_id": "aui.approve#0",
+            "value": "{\"turnId\":\"run-1\",\"target\":\"q2\"}",
+            "style": "primary",
+            "accessibility_label": "Approve: Add the case?"
+          },
+          {
+            "type": "button",
+            "text": {
+              "type": "plain_text",
+              "text": "Ask",
+              "emoji": true
+            },
+            "action_id": "aui.ask#1",
+            "value": "{\"turnId\":\"run-1\",\"target\":\"q2\"}",
+            "accessibility_label": "Ask a Question: Add the case?"
+          },
+          {
+            "type": "button",
+            "text": {
+              "type": "plain_text",
+              "text": "Decline",
+              "emoji": true
+            },
+            "action_id": "aui.deny#2",
+            "value": "{\"turnId\":\"run-1\",\"target\":\"q2\"}",
+            "accessibility_label": "Decline: Add the case?"
+          }
+        ]
+      }
+    ]
+  }
+}
