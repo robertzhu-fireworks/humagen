@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.208.10 (2026-11-30)
+
+### Bug Fixes
+
+- **github**: read the first review format as v2 and keep reviews on the pinned head (#596) ([6a051e8](https://github.com/urmzd/humagen/commit/6a051e8b7b60f01bb2f9f073f097153d42da5969))
+- **egress**: a refused reaction no longer counts as a refused reply (#595) ([c587a34](https://github.com/urmzd/humagen/commit/c587a34b21344f890548af6382e232259fefdd68))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.208.9...v0.208.10)
+
+
 ## 0.208.8 (2026-11-30)
 
 ### Bug Fixes
