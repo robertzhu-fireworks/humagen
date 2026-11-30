@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.208.9 (2026-11-30)
+
+### Bug Fixes
+
+- **tools**: stop the tool call errors seen in production (#594) ([c4db636](https://github.com/urmzd/humagen/commit/c4db6369bdbed40a09f74b623448e38a52cadf9c))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.208.8...v0.208.9)
+
+
 ## 0.208.8 (2026-11-30)
 
 ### Bug Fixes
