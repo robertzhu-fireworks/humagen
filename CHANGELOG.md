@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.208.8 (2026-11-30)
+
+### Bug Fixes
+
+- **approvals**: answer a batch card's calls in one checked request (#593) ([8e7ea22](https://github.com/urmzd/humagen/commit/8e7ea22cebe1758aa3822017767a8f98b7449999))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.208.7...v0.208.8)
+
+
 ## 0.208.7 (2026-11-30)
 
 ### Bug Fixes
