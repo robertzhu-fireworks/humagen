@@ -5,16 +5,21 @@ import {
   actedFor,
   answerOfAction,
   answers,
+  type BatchAnswerRequest,
+  batchOfAction,
+  batchReport,
   ended,
   type Follower,
   follow,
   fromServer,
+  interruptOf,
   type PlatformMessage,
   retryOf,
   toRequest,
 } from "@humagen/adapter";
 import {
   AnnouncementPost,
+  batchName,
   type Copy,
   defaultCopy,
   Home,
@@ -99,7 +104,7 @@ import {
 import { eventKey, runId, type Session, sessionName, sessionOf, threadKey } from "./keys.ts";
 import { memoryPlanStore, PlanCanvas, type PlanStore } from "./plancanvas.ts";
 import { type Author, Presenter } from "./present.tsx";
-import { promptIn, recordedOf, settleCard, settledElsewhere } from "./questions.tsx";
+import { listedIn, promptIn, recordedOf, settleCard, settledElsewhere } from "./questions.tsx";
 import { type Envelope, type SlackApi, SlackError } from "./slack.ts";
 
 /**
@@ -2026,6 +2031,8 @@ export class App {
     // One addressed to the person who clicked is read for them, through the client.
     mine = as && !sent ? await readFor(as) : null;
     if (mine && as) return this.onPersonal(p, ui, mine, as);
+    const batch = batchOfAction(ui);
+    if (batch) return this.onBatch(p, ui, batch);
     if (answers(ui)) return this.onAnswer(p, ui);
     // A question about a call is asked in its thread, and the call keeps waiting.
     if (ui.id === ActionId.ask) return this.askAboutCall(p, ui);
@@ -2314,6 +2321,88 @@ export class App {
         status === 403 ? defaultCopy.noPermission : defaultCopy.failure.internal(),
       );
     }
+  }
+
+  /**
+   * Answer a batch card's calls at once, for the person who clicked: only
+   * calls the message Slack sent shows in its list, and of those only the
+   * ones the click carries. Approve All and Cancel All mean every listed
+   * call, read from the message when the menu could not carry them; Approve
+   * Selected and Decline the ticked ones. Humagen checks each call as it
+   * checks one answer. The person is told of any call that did not go
+   * through and why, and a card of a call settled before is brought up to
+   * date, as one answer's card is.
+   */
+  private async onBatch(p: ActionPayload, ui: UiAction, batch: BatchAnswerRequest): Promise<void> {
+    // The calls are read from the message that lists them. A press anywhere
+    // else (a modal has no message) answers nothing.
+    if (!p.message) return this.whisper(p, this.copy.batchAnswers.fromMessage);
+    const blocks = p.message.blocks ?? [];
+    const listed = listedIn(blocks, ui.payload.target ?? "");
+    const whole = ui.id === ActionId.approveAll || ui.id === ActionId.denyAll;
+    const carried =
+      whole && ui.payload.selection === undefined ? [...listed.keys()] : batch.body.questions;
+    const sent = {
+      ...batch,
+      body: { ...batch.body, questions: carried.filter((q) => listed.has(q)) },
+    };
+    if (sent.body.questions.length === 0) return this.whisper(p, this.copy.batchAnswers.noneChosen);
+    const who = await this.mapped(p.user.id);
+    if (!who) {
+      this.log(`a batch from ${p.user.id} was not sent: this client does not map them to anyone`);
+      return this.whisper(p, defaultCopy.noPermission);
+    }
+    let got: Awaited<ReturnType<Humagen["answerQuestions"]>>;
+    try {
+      got = await this.humagen.answerQuestions(sent, who.as);
+    } catch (e) {
+      this.log(`a batch on ${sent.run} was not answered: ${(e as Error).message}`);
+      const status = e instanceof HumagenError ? e.status : 0;
+      return this.whisper(
+        p,
+        status === 403 ? defaultCopy.noPermission : defaultCopy.failure.internal(),
+      );
+    }
+    const answered = got.answers.filter((a) => a.status === "answered").length;
+    this.log(
+      `${answered} of ${sent.body.questions.length} questions on ${sent.run} answered for ${p.user.id}`,
+    );
+    // A call settled before this press: its card, where the message has one, shows the record.
+    let settled: unknown[] | null = null;
+    for (const a of got.answers) {
+      if (a.status !== "settled") continue;
+      const recorded = recordedOf(a.message, a.question);
+      const next: unknown[] | null =
+        recorded && settleCard(settled ?? blocks, sent.run, recorded, this.copy);
+      if (next) settled = next;
+    }
+    const channel = p.channel?.id ?? p.container?.channel_id;
+    if (settled && channel && p.message?.ts)
+      await this.slack
+        .call("chat.update", {
+          channel,
+          ts: p.message.ts,
+          ...(p.message.text ? { text: p.message.text.slice(0, LIMITS.fallbackText) } : {}),
+          blocks: settled,
+        })
+        .catch((e: Error) => this.log(`a settled call's card was not updated: ${e.message}`));
+    // Calls are named by tool and values, read from the run where it still
+    // has them, else as the list showed them.
+    const names = new Map<string, string>();
+    if (got.answers.some((a) => a.status !== "answered")) {
+      const run = await this.humagen.getRun(sent.run).catch(() => null);
+      for (const q of run?.questions ?? []) {
+        const shown = interruptOf(q);
+        if (shown?.type === "approval") names.set(q.id, batchName(shown, this.copy));
+      }
+    }
+    const report = batchReport(
+      sent,
+      got.answers,
+      (id) => names.get(id) ?? listed.get(id),
+      this.copy,
+    );
+    if (report) await this.whisper(p, report.text);
   }
 
   /**

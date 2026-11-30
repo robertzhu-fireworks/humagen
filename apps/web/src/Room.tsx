@@ -1,4 +1,4 @@
-import { answerOfAction, answers as isAnswer } from "@humagen/adapter/question";
+import { answerOfAction, batchOfAction, answers as isAnswer } from "@humagen/adapter/question";
 import { defaultCopy } from "@humagen/components";
 import {
   ActionId,
@@ -35,6 +35,7 @@ import { ApprovalToggle } from "./ApprovalToggle.tsx";
 import { AttachedDocument, opensAsDocument } from "./AttachedDocument.tsx";
 import { actedFor, citationOf, type Run, turnOf } from "./adapter.ts";
 import { besideItsTurn, placeAlerts, turnKey } from "./alertPlacement.ts";
+import { useAnswered, withAnswered } from "./answered.ts";
 import {
   ApiError,
   api,
@@ -668,15 +669,16 @@ function AnswerView({
     agentStop: stop ? { onStop: stop.onStop, pending: !!stop.pending } : undefined,
   });
   const turn = useRunTurn(run);
+  const answered = useAnswered(run.id);
   // The entry agent answers under the workspace's name; its mark is drawn from that name.
   const name = brandShown(run.agent);
   const drawn = useMemo(() => {
-    const read = turn ?? turnOf(run);
+    const read = withAnswered(turn ?? turnOf(run), answered.recorded);
     const base = read.agent.name === name ? read : { ...read, agent: { ...read.agent, name } };
     return run.citations !== undefined
       ? { ...base, citations: run.citations.map(citationOf) }
       : base;
-  }, [turn, run, name]);
+  }, [turn, run, name, answered]);
   const shown = useMemo(() => {
     const asked = askedOf(drawn, ask);
     return asked.failure
@@ -732,6 +734,11 @@ function AnswerView({
       </AgentTint>
       <AnswerRefs run={run} />
       <BrowserCard thread={run.thread} tasks={drawn.tasks} />
+      {answered.note && (
+        <p role="status" className="text-aui-xs text-aui-muted">
+          {answered.note}
+        </p>
+      )}
       {refused && stillAsks(shown, refused.question) && (
         <div className="pl-11">
           <Problem message={refused.why} />
@@ -1102,6 +1109,21 @@ export function ThreadRoom({
         .post(id, { text: run.text })
         .then(() => onChanged())
         .catch((error) => setProblem(error instanceof Error ? error.message : "Retry failed."));
+      return;
+    }
+    // A batch card's calls go as one request; what did not go through is said in the room.
+    if (batchOfAction(a)) {
+      setProblem(null);
+      import("./batchAnswers.ts").then(
+        (m) =>
+          m
+            .answerBatch(a, (run) => turns.find((t) => t.run?.id === run)?.run?.questions)
+            .then((said) => {
+              setProblem(said);
+              onChanged();
+            }),
+        () => setProblem(defaultCopy.failure.internal()),
+      );
       return;
     }
     if (!isAnswer(a)) return;
