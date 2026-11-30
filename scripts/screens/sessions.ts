@@ -7,6 +7,7 @@ import {
   FINDING_TITLE,
   REVIEW_TITLE,
   type SessionFixtures,
+  STEP_LIMIT_ANSWER,
 } from "./session-fixtures.ts";
 import {
   assertCalmFocus,
@@ -112,6 +113,28 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
             fragment.left >= fragment.min - 1 && fragment.right <= fragment.max + 1,
             `Inline code escapes its text column: ${JSON.stringify(fragment)}`,
           );
+      },
+    },
+    {
+      // A real run that reached its step limit: the runtime asked for its
+      // answer with tools withheld, and the console says it may be incomplete.
+      name: "session-step-limit",
+      path: `/messages/${ids.stepLimit.id}`,
+      act: async (page) => {
+        await readySession(page);
+        // Before: the run failed at saige's limit of 10 with no answer.
+        await page.getByText(defaultCopy.runFailure.because.max_iterations).first().waitFor();
+        void STEP_LIMIT_ANSWER;
+      },
+    },
+    {
+      // The same reader, whose last answer was empty: the run failed at its
+      // step limit, and the card says what to do.
+      name: "session-step-limit-failed",
+      path: `/messages/${ids.stepLimitFailed.id}`,
+      act: async (page) => {
+        await readySession(page);
+        await page.getByText(defaultCopy.runFailure.because.max_iterations).first().waitFor();
       },
     },
     {
