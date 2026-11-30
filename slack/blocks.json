@@ -1,0 +1,48 @@
+[
+  {
+    "type": "markdown",
+    "text": "I read the context, the CI status and 16 of the 21 changed files. The retry path writes twice when the second call times out. I stopped at my step limit before the store and the tests. [↗︎](https://example.com/sessions/turn-1)"
+  },
+  {
+    "type": "section",
+    "text": {
+      "type": "mrkdwn",
+      "text": ":warning: *Stopped at its step limit*\nIt ran out of steps and answered from what it had found so far, so the answer may be incomplete. Ask for less at once to get the rest."
+    }
+  },
+  {
+    "type": "context_actions",
+    "block_id": "feedback:turn-1",
+    "elements": [
+      {
+        "type": "feedback_buttons",
+        "action_id": "aui.feedback#0",
+        "positive_button": {
+          "text": {
+            "type": "plain_text",
+            "text": "Helpful",
+            "emoji": true
+          },
+          "value": "{\"turnId\":\"turn-1\",\"target\":\"up\"}"
+        },
+        "negative_button": {
+          "text": {
+            "type": "plain_text",
+            "text": "Not helpful",
+            "emoji": true
+          },
+          "value": "{\"turnId\":\"turn-1\",\"target\":\"down\"}"
+        }
+      }
+    ]
+  },
+  {
+    "type": "context",
+    "elements": [
+      {
+        "type": "mrkdwn",
+        "text": "Assistant is AI and can make mistakes. Double-check its answers before you rely on them."
+      }
+    ]
+  }
+]
