@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.208.7 (2026-11-30)
+
+### Bug Fixes
+
+- **tools**: run a tool call that sends a JSON string for an array or object argument (#592) ([8bcfe91](https://github.com/urmzd/humagen/commit/8bcfe914c2213c4ee9776a12d5136004a5c5f5fc))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.208.6...v0.208.7)
+
+
 ## 0.208.6 (2026-11-29)
 
 ### Bug Fixes
