@@ -84,6 +84,54 @@ async function filesReady(page: Page): Promise<void> {
 }
 
 /** A bounded acceptance set. Every state is captured at each configured width and theme. */
+/**
+ * A session's Details with its Memory section in view. Two notes are kept
+ * through the session's real memory route; a proposal, which only the memory
+ * agent makes, is added in the browser. A console from before the section
+ * shows Details as it was, so the same state captures both.
+ */
+async function memoryReady(page: Page, session: string): Promise<void> {
+  await readySession(page);
+  const section = page.locator('[data-section="memory"]');
+  const details = page.getByTestId("session-panel").first();
+  await details.waitFor();
+  await page.locator('[data-section="environment"]').first().waitFor();
+  if ((await section.count()) === 0) {
+    await page.waitForTimeout(500);
+    if ((await section.count()) === 0) return;
+  }
+  const id = session.split("/").pop() ?? "";
+  const origin = new URL(page.url()).origin;
+  const path = `/api/sessions/${id}/memory`;
+  const held = await page.request.get(path);
+  const notes = ((await held.json()) as { notes: { text: string }[] }).notes;
+  for (const text of [
+    "We keep the launch on November 12; marketing has booked the press slot.",
+    "The developer owns the briefing; review the draft with Lena on Monday.",
+  ])
+    if (!notes.some((n) => n.text === text)) {
+      const r = await page.request.post(path, { data: { text }, headers: { origin } });
+      assert.equal(r.status(), 201, await r.text());
+    }
+  await page.route(new RegExp(`${path}$`), async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.notes.push({
+      id: "m_screens_proposal",
+      text: "Open question: does the press kit need the pricing page?",
+      source: "consolidated",
+      status: "pending",
+      at: new Date().toISOString(),
+    });
+    await route.fulfill({ response, json: body });
+  });
+  await page.reload();
+  await readySession(page);
+  await section.getByText(defaultCopy.sessionPanel.memoryProposed, { exact: true }).waitFor();
+  await section.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+}
+
 export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
   const session = `/messages/${ids.work.id}`;
   return [
@@ -735,6 +783,12 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       name: "session-details-files",
       path: `${session}?panel=files`,
       act: filesReady,
+    },
+    {
+      // DES-093: a session's own memory, in its Details.
+      name: "session-details-memory",
+      path: `${session}?panel=details`,
+      act: (page) => memoryReady(page, session),
     },
     {
       name: "session-approval",
