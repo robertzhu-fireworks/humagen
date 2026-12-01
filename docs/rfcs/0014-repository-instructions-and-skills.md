@@ -1,8 +1,8 @@
 # Repository instructions and skills
 
-Status: proposed. Nothing described here is built. The reader and the runtime
-contract are saige's, proposed in saige ADR 0049
-([urmzd/saige#202](https://github.com/urmzd/saige/pull/202)).
+Status: decided, not built. The defaults below were accepted on 2026-12-01;
+nothing is implemented yet. The reader and the runtime contract are saige's,
+in saige ADR 0049 ([urmzd/saige#202](https://github.com/urmzd/saige/pull/202)).
 
 ## Goal
 
@@ -292,20 +292,25 @@ Each step is one pull request with tests. Steps 2 to 6 ship behind
 
 Each step updates docs/architecture/overview.md#status.
 
-## Open questions
+## Decided
 
-The decisions a maintainer must make, with the proposed default first:
+Each was an open question in the first draft. The accepted default is first;
+the alternative that was considered is one line under it.
 
-1. **Default**: off per repository, or on for repositories the client covers.
-2. **Ref**: the default branch head, or the pull request's base branch when
-   it is protected.
-3. **Skills when turned on**: off until a second switch, or offered with
-   instructions.
-4. **Commands**: person-invoked only, or also listed to the model.
-5. **Subagent files**: shown and never run, or bound later with the calling
-   agent's model and tools.
-6. **Formats**: every recognized format, deduplicated, or AGENTS.md only.
-7. **Budget**: 24,000 characters for the layer, or the project layer's
-   8,000.
-8. **Third-party repositories**: never as instructions, or allowed when an
+1. **Off per repository; a workspace admin turns it on** (decision 3).
+   Considered: on for every repository the client covers.
+2. **The default branch head, pinned as a commit SHA** (decision 2).
+   Considered: the pull request's base branch when it is protected.
+3. **Repository skills stay off until a second switch, `skills: offer`**
+   (decision 3). Considered: offering skills whenever instructions are on.
+4. **Third-party repositories are data only**: read with `github_read_file`,
+   never given as instructions (decision 3). Considered: allowed when an
    admin names them.
+5. **Commands and prompt files run only when a person names them**
+   (decision 7). Considered: listing them to the model with the other skills.
+6. **Subagent files are shown and never run** (decision 7). Considered:
+   running them later with the calling agent's model and tools.
+7. **Every recognized format is read, duplicates removed** (decision 3,
+   `formats`). Considered: AGENTS.md only.
+8. **The layer's budget is 24,000 characters**, 8,000 per file (decision 4).
+   Considered: the project layer's 8,000.
