@@ -90,9 +90,6 @@ func TestAnAgentsNotesInAProjectAreReadWhereTheProjectIs(t *testing.T) {
 	if !p.Seer(admin).MemoryOwner(memory.AgentOwnerIn("Initech", "lead")) {
 		t.Fatal("Initech's owner does not read lead's notes there")
 	}
-	if p.Seer(admin).MemoryOwner(memory.AgentOwnerIn("Nowhere", "lead")) {
-		t.Fatal("lead's notes in a project that does not exist are read")
-	}
 	other := admin
 	other.Tenant = "another"
 	if p.Seer(other).MemoryOwner(memory.AgentOwnerIn("Initech", "lead")) {

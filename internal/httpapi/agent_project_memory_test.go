@@ -17,6 +17,7 @@ func TestAnAgentsMemoryInAProjectIsItsOwnRoute(t *testing.T) {
 	if _, err := f.p.CreateProject(t.Context(), "acme", projects.Writer{By: "ana"}, platform.ProjectInput{Name: "Field"}); err != nil {
 		t.Fatal(err)
 	}
+	want(t, f, ana, "POST", "/api/agents", helperSpec, http.StatusCreated)
 	in := "/api/agents/helper/memory?project=Field"
 	note := want(t, f, ana, "POST", in, `{"text":"In Field, invoices are called bills."}`, http.StatusCreated)
 	if got := want(t, f, ana, "GET", in, "", http.StatusOK)["notes"].([]any); len(got) != 1 {
