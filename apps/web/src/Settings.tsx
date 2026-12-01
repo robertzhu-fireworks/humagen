@@ -119,7 +119,9 @@ export function Settings({
   const fail = (fallback: string) => (e: unknown) =>
     setProblem(e instanceof ApiError ? e.message : fallback);
   // A save sends every field, so none is sent before the saved ones are read.
-  const savePrefs = (patch: Partial<Pick<Preferences, "display_name" | "theme" | "accent">>) => {
+  const savePrefs = (
+    patch: Partial<Pick<Preferences, "display_name" | "theme" | "accent" | "personal">>,
+  ) => {
     if (!read) return;
     setProblem(null);
     api
@@ -275,6 +277,26 @@ export function Settings({
               ) : (
                 <section className={card} aria-label="Display name">
                   {notRead}
+                </section>
+              )}
+              {read && prefs.personal && (
+                <section className={card}>
+                  <SettingsFormRow
+                    id="suggest-skills"
+                    label={defaultCopy.personalPreferences.suggestSkills}
+                    description={defaultCopy.personalPreferences.suggestSkillsHint}
+                    compact
+                  >
+                    <SettingSwitch
+                      id="suggest-skills"
+                      aria-describedby="suggest-skills-hint"
+                      checked={prefs.personal.suggest_skills ?? false}
+                      onCheckedChange={(on) =>
+                        prefs.personal &&
+                        savePrefs({ personal: { ...prefs.personal, suggest_skills: on } })
+                      }
+                    />
+                  </SettingsFormRow>
                 </section>
               )}
             </>

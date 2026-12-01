@@ -2783,6 +2783,9 @@ export const defaultCopy = {
       "Let Humagen learn useful preferences from private conversations. Review or forget them in Memory.",
     personalMemory: "Allow My Personal Memory in Project Turns",
     personalMemoryHint: "Let agents use your personal memory when responding to you in a project.",
+    suggestSkills: "Suggest Skills as I Type",
+    suggestSkillsHint:
+      "Offer up to three skills that match what you write. Nothing is used until you pick one.",
     privateTitle: "Private by default",
     memorySettings: "Personal memory",
     descriptions: {
@@ -5833,6 +5836,10 @@ export const defaultCopy = {
     commandKind: "Skill",
     /** Why a skill the message already names is greyed in the `/` menu. */
     commandNamed: "Already in this message",
+    /** Ahead of the skills suggested for a draft that names none. */
+    skillsSuggested: "Skills that may fit:",
+    /** A suggested skill, as a screen reader names it: picking it writes it into the message. */
+    pickSkill: (name: string) => `Use $${name}`,
     /** Why every other skill is greyed once a message names as many as it may. */
     commandLimit: (max: number) => `A message names at most ${max} skills`,
     /** A mention kind, as completion offers `@kind:`: its title, or what it is. */

@@ -119,7 +119,7 @@ function chain(seen: Map<string, string>, file: string): string {
  * Raised by 1 kB for dropPointerFocus, which every tab strip and settings item
  * shares so a pointer's click leaves no keyboard ring behind.
  */
-const HOME_SOURCE_BUDGET = 875_000;
+const HOME_SOURCE_BUDGET = 876_000;
 
 // main.tsx reads the console, the update prompt and the API once the branding is in.
 const main = join(src, "main.tsx");

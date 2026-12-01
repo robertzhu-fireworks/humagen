@@ -1559,3 +1559,20 @@ test("the project picked in the settings menu files the first message there, and
   assert.match(left_behind.html, /data-layer="composer-footer"/);
   assert.match(left_behind.html, /humagen-composer-row/);
 });
+
+test("the bar offers skills that may fit a draft, and picking one writes it ahead of the words", async () => {
+  openChat(
+    workspace("lead"),
+    {},
+    {
+      "GET /api/skills/suggestions": () => ({
+        enabled: true,
+        skills: [{ name: "review", description: "Reviews a change", argument_hint: "", from: "" }],
+      }),
+    },
+  );
+  fireEvent.change(box(), { target: { value: "Look over the login change for leaks" } });
+  const pick = await screen.findByRole("button", { name: defaultCopy.threads.pickSkill("review") });
+  fireEvent.click(pick);
+  await waitFor(() => assert.equal(box().value, "$review Look over the login change for leaks"));
+});

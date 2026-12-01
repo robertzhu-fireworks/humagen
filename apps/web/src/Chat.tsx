@@ -31,7 +31,7 @@ import { rememberDock, useDockArrival } from "./dockArrival.ts";
 import type { HelpSuggestion } from "./FindHelp.tsx";
 import { type HomeAnnouncement, HomePage } from "./HomePage.tsx";
 import { LazyFrame } from "./lazy.tsx";
-import { PlusMenu, RunsConversation, ThreadRoom } from "./pages.ts";
+import { PlusMenu, RunsConversation, SkillSuggestions, ThreadRoom } from "./pages.ts";
 import { emptySelection, mentionPicks, type Selection } from "./plusSelection.ts";
 import { type ConversationPanel, type ConversationView, href } from "./route.ts";
 import { Scroller } from "./Scroller.tsx";
@@ -186,8 +186,32 @@ function ChatBar({
     if (tags.agents) onAvailable?.(tags.agents);
   }, [tags.agents]);
   const voice = useVoiceNotes();
+  // The skills that may fit the draft; one picked is written ahead of it.
+  const [draft, setDraft] = useState("");
+  const [picked, setPicked] = useState<[ComposerSeed, unknown]>();
   return (
-    <Composer {...rest} beside={besideFor?.(tags)} tags={tags} plus={plus?.(tags)} voice={voice} />
+    <Composer
+      {...rest}
+      seed={picked && picked[1] === rest.seed ? picked[0] : rest.seed}
+      onDraft={(text) => {
+        setDraft(text);
+        rest.onDraft?.(text);
+      }}
+      note={
+        rest.note ??
+        (draft.trim().length > 11 && (
+          <SkillSuggestions
+            project={project}
+            draft={draft}
+            onPick={(name) => setPicked([{ text: `$${name} `, mode: "prepend" }, rest.seed])}
+          />
+        ))
+      }
+      beside={besideFor?.(tags)}
+      tags={tags}
+      plus={plus?.(tags)}
+      voice={voice}
+    />
   );
 }
 

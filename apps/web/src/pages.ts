@@ -188,6 +188,12 @@ export const QuickSwitcher = lazyPage(
   (m) => m.QuickSwitcher,
   { frame: "none" },
 );
+/** The skills that may fit a draft, over the chat bar (SkillSuggestions.tsx). */
+export const SkillSuggestions = lazyPage(
+  () => import("./SkillSuggestions.tsx"),
+  (m) => m.SkillSuggestions,
+  { frame: "none" },
+);
 export const Schedules = lazyPage(
   () => import("./Schedules.tsx"),
   (m) => m.Schedules,
