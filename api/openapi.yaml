@@ -17246,6 +17246,7 @@ components:
         - workspace_name
         - model_policies
         - model_providers
+        - router
       properties:
         history:
           description: Whether an agent is sent the conversation so far.
@@ -17307,8 +17308,8 @@ components:
         deployment declares or the workspace set up and left on, with that
         provider's key, which is never part of the settings. Each question
         is one short, low-effort call, counted in usage and held to the
-        spend and token limits. Always returned; left out of a write, it is
-        kept. Changing it takes `clients:write` besides `agents:write` (403).
+        spend and token limits. Always returned. A write that leaves it out
+        keeps it, for a client that predates it. Changing it takes `clients:write` besides `agents:write` (403).
       type: object
       required: [enabled, provider, model]
       properties:

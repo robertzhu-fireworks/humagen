@@ -3241,7 +3241,7 @@ key. A settings write keeps them as they are; they change through
   setup_by?: string;
   eval_limits?: EvaluationLimits;
   prompts?: PromptLayers;
-  router?: RouterSettings;
+  router: RouterSettings;
 }
 
 /** The model that asks the workspace's agents whether to take a message
@@ -3251,8 +3251,8 @@ its own and every follow-up queues. On, it runs on a provider the
 deployment declares or the workspace set up and left on, with that
 provider's key, which is never part of the settings. Each question
 is one short, low-effort call, counted in usage and held to the
-spend and token limits. Always returned; left out of a write, it is
-kept. Changing it takes `clients:write` besides `agents:write` (403).
+spend and token limits. Always returned. A write that leaves it out
+keeps it, for a client that predates it. Changing it takes `clients:write` besides `agents:write` (403).
  */
 export interface RouterSettings {
   enabled: boolean;
