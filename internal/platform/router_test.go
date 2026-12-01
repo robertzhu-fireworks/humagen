@@ -9,9 +9,9 @@ import (
 	"github.com/urmzd/saige/flow/turn/native"
 
 	"github.com/urmzd/humagen/internal/platform"
-	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/join"
 	"github.com/urmzd/humagen/pkg/policy"
+	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/usage"
 )
 
@@ -206,17 +206,79 @@ func TestTheRouterSettingFailsClosed(t *testing.T) {
 		t.Fatalf("kept %+v", r)
 	}
 
-	viewer := auth.Principal{Tenant: tenant, Subject: "vic", Kind: auth.User, Roles: []auth.Role{auth.Viewer}}
+	// A person's settings write never changes the router: it has a route
+	// of its own (PUT /api/settings/router, clients:write).
 	s = p.Settings(tenant)
 	s.HistoryLimit = 9000
-	if err := p.SetSettingsBy(t.Context(), viewer, s); err != nil {
-		t.Fatalf("a write that leaves the router alone = %v", err)
-	}
-	s.Router.Enabled = true
-	if err := p.SetSettingsBy(t.Context(), viewer, s); !errors.Is(err, auth.ErrForbidden) {
-		t.Fatalf("someone who may not manage providers turned the router on: %v", err)
-	}
+	s.Router = platform.Router{Enabled: true, Provider: "small", Model: "tiny-1"}
 	if err := p.SetSettingsBy(t.Context(), admin, s); err != nil {
-		t.Fatalf("an admin could not turn the router on: %v", err)
+		t.Fatal(err)
+	}
+	if got := p.Settings(tenant); got.HistoryLimit != 9000 || got.Router != (platform.Router{Provider: "small", Model: "tiny-1"}) {
+		t.Fatalf("a settings write left history %d and router %+v", got.HistoryLimit, got.Router)
+	}
+	r, err := p.SetRouter(tenant, platform.Router{Enabled: true, Provider: "small", Model: " tiny-2 "})
+	if err != nil || r != (platform.Router{Enabled: true, Provider: "small", Model: "tiny-2"}) || p.Settings(tenant).Router != r {
+		t.Fatalf("set router = %+v, %v", r, err)
+	}
+	if _, err := p.SetRouter(tenant, platform.Router{Enabled: true, Provider: "nowhere", Model: "m"}); !errors.Is(err, platform.ErrSettings) {
+		t.Fatalf("a router on an unknown provider = %v", err)
+	}
+}
+
+// The router's questions are held to spend and token limits only: a limit
+// on runs started or in flight says nothing about a short call that starts
+// no run, so it does not turn routing or the follow-up classifier off.
+func TestTheRouterKeepsAskingAtARunLimit(t *testing.T) {
+	stub := &platform.RouterStub{Joins: func(string, string) bool { return true }}
+	p := routed(t, stub)
+	specialists(t, p)
+	routeOn(t, p)
+	if _, err := p.Policies.Put(tenant, policy.Policy{Scope: policy.Scope{Kind: policy.Tenant}, Period: policy.Day, MaxRuns: 1, MaxConcurrent: 1, Action: policy.Block}, "test", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	// One run fills both limits.
+	if _, err := p.StartSession(t.Context(), admin, platform.SessionInput{Project: "~", Text: "@writer draft the memo"}); err != nil {
+		t.Fatal(err)
+	}
+	before := stub.Calls()
+	if _, err := p.Route(t.Context(), tenant, "~", "why did the deploy fail"); err != nil {
+		t.Fatal(err)
+	}
+	if stub.Calls() == before {
+		t.Fatal("a run limit stopped the router asking")
+	}
+}
+
+// A listened reply its poster may no longer post is refused before the
+// router is asked, so it spends nothing.
+func TestARefusedListenedReplyAsksNothing(t *testing.T) {
+	stub := &platform.RouterStub{Joins: func(string, string) bool { return true }}
+	p, machine := slackRoomOn(t, routed(t, stub), nil)
+	routeOn(t, p)
+	const root = "1700000000.000100"
+	first, err := p.StartThread(t.Context(), machine, fromSlack("C01RENEW", root, "", "<@UAPP> @lead what changed in the renewal?"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range first.Runs {
+		settle(t, p, r.ID)
+	}
+	awaitListener(t, p, first.Thread.ID, "ana")
+	pr, _ := p.Projects.Tree(tenant).Get("Field")
+	if _, err := p.Projects.Update(tenant, "Field", pr.Version, ada, time.Now(), func(pr *projects.Project) error {
+		pr.Members = []projects.Entry{{Who: projects.Everyone, Role: projects.Viewer}, {Who: "ada", Role: projects.Owner}}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	before := stub.Calls()
+	in := fromSlack("C01RENEW", root, "1700000000.000200", "and the terms?")
+	in.Listen = true
+	if _, err := p.StartThread(t.Context(), machine, in); err == nil {
+		t.Fatal("a viewer's listened reply was taken")
+	}
+	if stub.Calls() != before {
+		t.Fatalf("a refused reply asked the router %d times", stub.Calls()-before)
 	}
 }

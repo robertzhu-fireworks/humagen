@@ -150,8 +150,25 @@ func TestModelBoundsAndMetersEachQuestion(t *testing.T) {
 	if req := <-plain.got; req.Options != nil {
 		t.Fatalf("a provider that takes no options was sent %+v", req.Options)
 	}
-	if len(heard) != 2 || heard[1].PromptTokens != 0 || heard[1].CompletionTokens != 0 {
-		t.Fatalf("an unreported call was heard as %+v", heard)
+	// A call the provider reported nothing for is heard at a conservative
+	// estimate, so limits still accrue: at least a token for every three
+	// bytes sent, and the whole output cap.
+	if len(heard) != 2 || heard[1].PromptTokens < len(followupQuestion)/3 || heard[1].CompletionTokens != 64 {
+		t.Fatalf("an unreported call was heard as %+v", heard[len(heard)-1])
+	}
+}
+
+// A join answer's reason is read as a follow-up's is: control characters
+// and runs of space fold to one space, and it is cut short. An answer too
+// long to be one line of JSON is refused.
+func TestModelCleansTheReasonAndBoundsTheAnswer(t *testing.T) {
+	d, err := Model{Provider: reply("{\"join\": true, \"reason\": \"It\\n\\tcuts   releases.\\u0007\"}")}.Ask(context.Background(), team[1], "tag it")
+	if err != nil || d.Reason != "It cuts releases." {
+		t.Fatalf("reason = %q, %v", d.Reason, err)
+	}
+	long := `{"join": true, "reason": "` + strings.Repeat("a", 10_000) + `"}`
+	if _, err := (Model{Provider: reply(long)}).Ask(context.Background(), team[1], "tag it"); err == nil {
+		t.Fatal("an answer far longer than one line of JSON was read")
 	}
 }
 

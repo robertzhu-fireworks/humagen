@@ -17,6 +17,7 @@ import (
 	"github.com/urmzd/humagen/pkg/join"
 	"github.com/urmzd/humagen/pkg/policy"
 	"github.com/urmzd/humagen/pkg/projects"
+	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/usage"
 )
 
@@ -227,4 +228,25 @@ func (p *Platform) meterRouter(tenant, project string, within []string, agent st
 	if err != nil {
 		p.log.Error("platform: router usage could not be written", "tenant", tenant, "error", err)
 	}
+}
+
+// SetRouter replaces a workspace's router setting alone, as checkRouter
+// allows it, and returns it as saved. The route that calls it takes
+// clients:write: the router spends on the workspace's provider keys.
+func (p *Platform) SetRouter(tenant string, r Router) (Router, error) {
+	r = normalRouter(r)
+	if err := p.checkRouter(tenant, r); err != nil {
+		return Router{}, err
+	}
+	err := p.settings.update(tenant, func(v *storedSettings) error {
+		if v.Router == r {
+			return state.ErrUnchanged
+		}
+		v.Router = r
+		return nil
+	})
+	if err != nil {
+		return Router{}, err
+	}
+	return r, nil
 }
