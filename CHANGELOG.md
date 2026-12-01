@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.213.0 (2026-12-01)
+
+### Features
+
+- **slack**: show how to ask on the app's About page, add its listing picture, and fix agent apps' suggested prompts (#605) ([f2cd679](https://github.com/urmzd/humagen/commit/f2cd679e329dd56cbcf67fac7f3045218e20750c))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.212.0...v0.213.0)
+
+
 ## 0.212.0 (2026-12-01)
 
 ### Features
