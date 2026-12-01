@@ -354,6 +354,9 @@ func (p *Platform) SetSettingsBy(ctx context.Context, who auth.Principal, next S
 		}
 	}
 	stored := p.Settings(who.Tenant)
+	if err := checkRouterWriter(who, stored.Router, next.Router); err != nil {
+		return err
+	}
 	if next.TitleAgent == "" && !seer.Agent(stored.TitleAgent) {
 		next.TitleAgent = stored.TitleAgent
 	}

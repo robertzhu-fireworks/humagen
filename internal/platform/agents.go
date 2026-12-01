@@ -210,17 +210,6 @@ func (p *Platform) candidates(ctx context.Context, tenant string, tree *projects
 	}
 }
 
-// asker is what asks a workspace's agents whether to join: a program's own
-// (Config.Router), else nobody, so no agent takes a message on its own.
-// Routing moves to the entry agent, which picks on its own chain; until then
-// only a program, or a test, routes.
-func (p *Platform) asker(tenant string) join.Asker {
-	if p.cfg.Router != nil {
-		return p.cfg.Router(tenant)
-	}
-	return nil
-}
-
 // Route is what would happen to a message posted in a project ("" or "~"
 // is the root), without starting anything: each agent available there that
 // takes untagged messages is asked whether it would, and its answer is
@@ -235,7 +224,7 @@ func (p *Platform) Route(ctx context.Context, tenant, project, message string) (
 	if err != nil {
 		return nil, err
 	}
-	return routePreview(ctx, p.asker(tenant), cs, message), nil
+	return routePreview(ctx, p.asker(tenant, project), cs, message), nil
 }
 
 // land is who answers a message that names no agent where nothing names one
@@ -258,7 +247,7 @@ func (p *Platform) land(ctx context.Context, tenant, project, message string, ke
 		return nil, err
 	}
 	if found := join.Search(cs, message, join.Shortlist); len(found) > 0 {
-		joined := join.Joined(join.Route(ctx, p.asker(tenant), join.Candidates(found), message))
+		joined := join.Joined(join.Route(ctx, p.asker(tenant, project), join.Candidates(found), message))
 		if len(joined) == 0 {
 			return []Answerer{{Agent: found[0].Name, Picked: "Picked by search: matched " + strings.Join(found[0].Terms, ", ") + "."}}, nil
 		}

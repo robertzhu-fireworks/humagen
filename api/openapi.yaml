@@ -17296,6 +17296,31 @@ components:
           $ref: "#/components/schemas/EvaluationLimits"
         prompts:
           $ref: "#/components/schemas/PromptLayers"
+        router:
+          $ref: "#/components/schemas/RouterSettings"
+    RouterSettings:
+      description: |
+        The model that asks the workspace's agents whether to take a message
+        that names none, and reads what a message posted while agents work
+        does to that work. Off by default: then no agent takes a message on
+        its own and every follow-up queues. On, it runs on a provider the
+        deployment declares or the workspace set up and left on, with that
+        provider's key, which is never part of the settings. Each question
+        is one short, low-effort call, counted in usage and held to the
+        spend and token limits. Always returned; left out of a write, it is
+        kept. Changing it takes `clients:write` besides `agents:write` (403).
+      type: object
+      required: [enabled, provider, model]
+      properties:
+        enabled: {type: boolean}
+        provider:
+          description: A provider from `GET /api/model-providers`. Required when enabled.
+          type: string
+          maxLength: 200
+        model:
+          description: One of the provider's models, such as a small, fast one. Required when enabled.
+          type: string
+          maxLength: 200
     Accent:
       description: The caller's interaction accent. Existing saved choices remain supported. workspace is the workspace's branded accent, red when its branding sets none.
       type: string

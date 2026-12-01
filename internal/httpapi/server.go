@@ -1020,6 +1020,9 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request, who auth.Pr
 		// Baseline is gone: the workspace's default agent replaces it. It
 		// is read only to say so.
 		Baseline *string `json:"baseline"`
+		// Router left out of a write is kept: a client that predates it
+		// does not turn it off.
+		Router *platform.Router `json:"router"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -1030,6 +1033,10 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request, who auth.Pr
 	}
 	next := body.Settings
 	before := s.P.Settings(who.Tenant)
+	next.Router = before.Router
+	if body.Router != nil {
+		next.Router = *body.Router
+	}
 	if err := s.P.SetSettingsBy(r.Context(), who, next); err != nil {
 		s.problem(w, err)
 		return

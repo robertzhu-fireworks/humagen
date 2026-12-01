@@ -1104,12 +1104,18 @@ ask refuses the message.
 - **An agent opts out** with `tagged_only: true` in its spec (fiber's
   `AgentSpec`): it runs only when a message names it, and is never asked
   about one that does not. Off by default.
-- **No workspace setting chooses the model that asks**: routing moves to
-  the entry agent, a built-in that picks on its own model chain. Until it
-  lands, no agent takes a message on its own unless a program built on
-  Humagen supplies its own asker through
-  `platform.Config.Router`; `join.Words` is a deterministic one, with no
-  model, that tests use.
+- **The workspace chooses the model that asks** in its settings,
+  `router: {enabled, provider, model}` (Settings, Workspace, Routing, or
+  `workspace.router` in a Platform file). It is off by default, and then no
+  agent takes a message on its own. On, it runs on a provider the deployment
+  declares or the workspace set up and left on, with that provider's key,
+  never one kept in the setting. Each question is one short, low-effort call
+  with a deadline, counted in usage and held to the spend and token limits
+  of the workspace, the project and the agent asked about; at a limit
+  nothing is asked. Changing it takes `clients:write`. A program built on
+  Humagen may supply its own asker through `platform.Config.Router`, which
+  comes first; `join.Words` is a deterministic one, with no model, that
+  tests use.
 - An asker that fails, or an answer it cannot read, counts as no.
 - A run that joined on its own records `warp.picked`, "Joined on its own:
   <reason>".

@@ -265,7 +265,7 @@ func (p *Platform) callsFor(ctx context.Context, tenant string, th threads.Threa
 	if err != nil || len(cs) == 0 {
 		return false
 	}
-	return len(join.Joined(join.Route(ctx, p.asker(tenant), cs, message))) > 0
+	return len(join.Joined(join.Route(ctx, p.asker(tenant, th.Project), cs, message))) > 0
 }
 
 // surfaced is a message's surface, as the platform has checked it, and the

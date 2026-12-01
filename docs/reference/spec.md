@@ -669,6 +669,7 @@ spec:
   workspace:                # a field left out is left to the console
     history: {mode: recent, limit: 8000}
     agents: {default: "*"}  # the workspace's own: each agent decides on untagged messages, anywhere
+    router: {enabled: true, provider: anthropic, model: claude-haiku-4-5}   # the model that asks them; see The router
     instructions: Acme sells warehouse robots. Answer plainly.   # the workspace's own, sent first
     channels: [{name: announcements, purpose: Company news}]      # the workspace's own; every project has general
     experts: [{who: "role:security", topics: [security]}]         # answer anywhere a nearer project names nobody
@@ -851,6 +852,38 @@ so one call may pass the budget by up to this much output.
 
 A provider a workspace's administrators set up in the console has no such
 field: it runs as a block that leaves it out.
+
+### The router
+
+`workspace.router` is the model that asks the workspace's agents whether to
+take a message that names none, and reads what a message posted while agents
+work does to that work (queue, replace or stop). It is off by default: then
+no agent takes a message on its own, a console message goes to the best
+search match, a reply a Slack thread listens to is kept unanswered, and
+every follow-up queues.
+
+| Field | What it is | Left out |
+|-------|------------|----------|
+| `enabled` | Turns the router on | Off |
+| `provider` | A provider in `models`, or one the workspace's administrators set up in the console and left on. Not `policy` | None. Required when enabled |
+| `model` | One of the provider's models. A small, fast one is enough | None. Required when enabled |
+
+The key is the provider's, read as its reference says when each question is
+asked. It is never part of the router's setting. A provider that is not set
+up fails the start.
+
+Each question is bounded: one call with no tools, low reasoning effort where
+the model takes it, an answer of at most 256 tokens where the provider takes
+a cap, and 8 seconds. At most the best few matches search finds are asked
+about one message. Each call is counted in the usage ledger as a model call,
+toward the workspace, the project and the agent it asked about, and a scope
+at its spend or token limit asks nothing: every agent stays out and a
+follow-up queues. A question that fails or times out is a no.
+
+Set here, it is applied at every start; left out, it is the console's
+(Settings, Workspace, Routing), where changing it takes `clients:write`.
+A program built on Humagen may pass its own asker as `platform.Config.Router`,
+which comes first.
 
 ### Branding
 
