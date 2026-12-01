@@ -1264,25 +1264,6 @@ export const api = {
   approvePersonal: (ids: string[]) =>
     call<{ approved: number }>("POST", "/api/me/memory/approve", { ids }),
   forgetPersonal: (id: string) => call<void>("DELETE", `/api/me/memory/${encodeURIComponent(id)}`),
-  /** A session's own memory: what every agent answering in it is sent. */
-  sessionMemory: (session: string) =>
-    call<{ notes: GeneratedNote[]; can_write: boolean }>(
-      "GET",
-      `/api/sessions/${encodeURIComponent(session)}/memory`,
-    ),
-  rememberInSession: (session: string, note: NoteInput) =>
-    call<GeneratedNote>("POST", `/api/sessions/${encodeURIComponent(session)}/memory`, note),
-  approveSessionMemory: (session: string, ids: string[]) =>
-    call<{ approved: number }>(
-      "POST",
-      `/api/sessions/${encodeURIComponent(session)}/memory/approve`,
-      { ids },
-    ),
-  forgetSessionMemory: (session: string, id: string) =>
-    call<void>(
-      "DELETE",
-      `/api/sessions/${encodeURIComponent(session)}/memory/${encodeURIComponent(id)}`,
-    ),
   audit: (filters: Record<string, string> = {}) =>
     call<{ records: AuditRecord[] }>("GET", `/api/audit?${new URLSearchParams(filters)}`).then(
       (r) => r.records,

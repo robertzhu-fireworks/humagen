@@ -34,6 +34,7 @@ import {
   type SandboxState,
   sandboxState,
 } from "./sessionContext.ts";
+import { sessionMemory } from "./sessionMemory.ts";
 import { type SessionOptions, useSessionOptions } from "./sessionOptions.ts";
 import type { SessionSummary } from "./sessionSummary.ts";
 import type { Reference as Ref } from "./trace.ts";
@@ -677,8 +678,8 @@ export function MemorySection({ thread }: { thread: string | undefined }) {
   useEffect(() => {
     if (!thread) return;
     let on = true;
-    api
-      .sessionMemory(thread)
+    sessionMemory
+      .read(thread)
       .then((m) => on && setMemory({ notes: m.notes, canWrite: m.can_write }))
       .catch(() => on && setMemory(null));
     return () => {
@@ -704,7 +705,7 @@ export function MemorySection({ thread }: { thread: string | undefined }) {
     e.preventDefault();
     const note = text.trim();
     if (!note) return;
-    if (await change(() => api.rememberInSession(thread, { text: note }))) setText("");
+    if (await change(() => sessionMemory.keep(thread, { text: note }))) setText("");
   };
   const notes = memory?.notes ?? [];
   const kept = notes.filter((n) => n.status === "approved").length;
@@ -752,7 +753,7 @@ export function MemorySection({ thread }: { thread: string | undefined }) {
                         type="button"
                         className={textAction}
                         disabled={busy}
-                        onClick={() => void change(() => api.approveSessionMemory(thread, [n.id]))}
+                        onClick={() => void change(() => sessionMemory.approve(thread, [n.id]))}
                       >
                         {words.memoryApprove}
                       </button>
@@ -762,7 +763,7 @@ export function MemorySection({ thread }: { thread: string | undefined }) {
                         type="button"
                         className={textAction}
                         disabled={busy}
-                        onClick={() => void change(() => api.forgetSessionMemory(thread, n.id))}
+                        onClick={() => void change(() => sessionMemory.forget(thread, n.id))}
                       >
                         {n.status === "pending" ? words.memoryDiscard : words.memoryRemove}
                       </button>
