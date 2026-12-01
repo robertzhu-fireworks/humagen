@@ -14,7 +14,6 @@ import {
   ForkIcon,
   GitHubRefKindsContext,
   githubRefKinds,
-  MessageSquareIcon,
   WebSurface,
 } from "@humagen/render-web";
 import {
@@ -68,7 +67,7 @@ import {
 import { agentShown, brandShown } from "./branding.ts";
 import { Composer, type ComposerSeed } from "./Composer.tsx";
 import { type ConversationForkActions, ConversationForkPanels } from "./ConversationForkPanels.tsx";
-import { ConversationInfo, ConversationPage, headerIcon } from "./ConversationShell.tsx";
+import { ConversationInfo, ConversationPage } from "./ConversationShell.tsx";
 import { Reference } from "./cards.tsx";
 import { type Completion, useCompletion } from "./completion.ts";
 import { deriveTitle } from "./conversationList.ts";
@@ -1206,44 +1205,36 @@ export function ThreadRoom({
                   onChanged={onChanged}
                   onUpdated={(next) => setPage((p) => ({ ...p, thread: next }))}
                   onShare={shareable ? () => onSharing?.(!sharing) : undefined}
+                  onSide={
+                    posts && forkActions?.onSide && offersSideThread(th, me)
+                      ? forkActions.onSide
+                      : undefined
+                  }
                   projects={projects}
                   personalProject={personalProject}
                 />
               }
               title={title}
               actions={
-                <>
-                  {posts && forkActions?.onSide && offersSideThread(th, me) && (
-                    <button
-                      type="button"
-                      className={headerIcon}
-                      aria-label={defaultCopy.sideThread.open}
-                      title={defaultCopy.sideThread.open}
-                      onClick={() => forkActions.onSide?.()}
-                    >
-                      <MessageSquareIcon size={18} />
-                    </button>
-                  )}
-                  {waiting > 0 && (
-                    <button
-                      type="button"
-                      data-alert-jump=""
-                      className="inline-flex h-9 pointer-coarse:h-11 shrink-0 items-center gap-1 rounded-aui px-1.5 text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
-                      aria-label={defaultCopy.attention.jump(waiting)}
-                      title={defaultCopy.attention.jump(waiting)}
-                      onClick={() => jumpToOpenAlert()}
-                    >
-                      <span className="relative inline-flex">
-                        <BellIcon size={18} aria-hidden />
-                        <span
-                          aria-hidden
-                          className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-aui-warn ring-2 ring-aui-bg"
-                        />
-                      </span>
-                      <span className="text-aui-xs tabular-nums">{waiting}</span>
-                    </button>
-                  )}
-                </>
+                waiting > 0 ? (
+                  <button
+                    type="button"
+                    data-alert-jump=""
+                    className="inline-flex h-9 pointer-coarse:h-11 shrink-0 items-center gap-1 rounded-aui px-1.5 text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
+                    aria-label={defaultCopy.attention.jump(waiting)}
+                    title={defaultCopy.attention.jump(waiting)}
+                    onClick={() => jumpToOpenAlert()}
+                  >
+                    <span className="relative inline-flex">
+                      <BellIcon size={18} aria-hidden />
+                      <span
+                        aria-hidden
+                        className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-aui-warn ring-2 ring-aui-bg"
+                      />
+                    </span>
+                    <span className="text-aui-xs tabular-nums">{waiting}</span>
+                  </button>
+                ) : undefined
               }
               // The reader's own Personal project is not named: a session is there unless it was filed elsewhere.
               project={

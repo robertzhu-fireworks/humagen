@@ -219,7 +219,7 @@ function ContextTurns({ turns }: { turns: ContextTurn[] }) {
             {turn.at && <time dateTime={turn.at}>{new Date(turn.at).toLocaleString()}</time>}
             {turn.cut && <span>{imported.turnCut}</span>}
           </div>
-          <p className="mt-2 whitespace-pre-wrap break-words text-aui-sm">{turn.text}</p>
+          <p className="mt-2 whitespace-pre-wrap break-words pr-1 text-aui-sm">{turn.text}</p>
         </li>
       ))}
     </ol>

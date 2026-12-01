@@ -88,8 +88,16 @@ async function filesReady(page: Page): Promise<void> {
 export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
   const session = `/messages/${ids.work.id}`;
   return [
-    // A shared session, whose header offers Side Thread; before side threads, without it.
-    { name: "session-shared", path: `/messages/${ids.shared.id}`, act: readySession },
+    // A shared session's menu, which offers Side Thread; before side threads, without it.
+    {
+      name: "session-shared",
+      path: `/messages/${ids.shared.id}`,
+      act: async (page) => {
+        await readySession(page);
+        await page.locator('h1 button[aria-haspopup="menu"]').click();
+        await page.getByRole("menu", { name: "Session actions" }).waitFor();
+      },
+    },
     ...(ids.side ? sideThreadScreens(ids.shared.id, ids.side.id) : []),
     {
       name: "session-inline-code",
