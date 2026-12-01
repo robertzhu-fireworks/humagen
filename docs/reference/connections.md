@@ -158,6 +158,8 @@ Connections, signs in with the vendor, reviews the tools it offers and
 approves the list. An agent then uses them when it is granted `person_tools`
 and the workspace's `tool_servers` ceiling allows the server's host. The
 entry agent holds the grant, so a person reaches their plugins by asking it.
+Plugins work only where the person alone reads the conversation: their own
+private conversation in the console, or a direct message with the Slack app.
 An agent another agent called acts for nobody and never uses them.
 
 A person keeps at most 16 servers. Their approved lists, input schemas

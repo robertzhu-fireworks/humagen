@@ -1717,7 +1717,23 @@ trusted worker, outside the agent sandbox.
 
 Only a run the person's own request started uses their tools. A run another
 agent called acts for nobody and gets none, even when its agent holds
-`person_tools`: a direct call, a nested call and a background call alike.
+`person_tools`: a direct call, a nested call, a handoff and a background call
+alike. A person's own background task, a root run in a session only they
+read, still uses them.
+
+They are used only where that person alone reads the answer: their own
+private conversation in the console, with no other participant, or a direct
+message with a Slack app. In a shared conversation, a private one someone
+else takes part in, or a public or private Slack channel, the agent has none
+of their tools and is told to ask the person for a direct message. Each call
+checks this again, so sharing a conversation or adding a participant after
+the tools were offered stops them.
+
+A run that may use them is answered by that person alone: a reply or a choice
+it asks is theirs, as for a person-scoped provider ([Who is
+asked](../architecture/overview.md#who-is-asked)). What such a run read is not
+taught to shared memory, and a write never goes to the approval agent in Auto:
+it waits for the person.
 
 The entry agent (`humagen`, or `branding.entry_agent`) ships with
 `person_tools`, so a person reaches their plugins through it without a

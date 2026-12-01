@@ -818,9 +818,15 @@ that kind.
 - A run another agent called acts for nobody, so it gets no tools that act as
   a person, even when the person who started the tree has connected them and
   the called agent holds `person_tools`. This holds for a direct call, a
-  nested call and a background call: `personalToolGroup` refuses any run with
-  a caller, whatever actor it carries. The agent the person talks to uses
-  their tools itself, as the entry agent does. A GitHub run acts for nobody
+  nested call, a handoff and a background call: `personalToolGroup` refuses
+  any run with a caller, whatever actor it carries. The agent the person
+  talks to uses their tools itself, as the entry agent does.
+- A person's own tools (`person_tools`) are used only where that person alone
+  reads the answer: their own private console conversation, or a direct
+  message with a Slack app. Elsewhere they are not offered, and each call
+  checks again, so a conversation shared or joined after they were offered
+  stops them. Reads need no approval, so this is what keeps what they read
+  from others. A GitHub run acts for nobody
   too, since no client maps GitHub logins.
 - A conversation's transcript does not say who wrote what. A turn is sent
   every earlier turn as the user's, whoever asked it, and an answer drawn

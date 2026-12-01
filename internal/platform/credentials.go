@@ -119,19 +119,26 @@ func personOf(a event.Actor) string {
 
 // ownCredentialOf is the person whose own credentials a run's tools use: the
 // person it acts for, when its agent's revision grants a provider that takes
-// each person's own credential. "" when it acts for nobody, or reaches only
-// shared credentials. A revision that cannot be read counts as one that
-// does, and so does a granted provider that cannot be found.
+// each person's own credential, or that person's own plugins (person_tools).
+// "" when it acts for nobody, or reaches only shared credentials. A revision
+// that cannot be read counts as one that does, and so does a granted
+// provider that cannot be found.
 func (p *Platform) ownCredentialOf(ctx context.Context, run runs.Run) string {
 	person := personOf(run.Actor)
 	if person == "" {
 		return ""
 	}
 	rev, err := p.Catalog().Get(ctx, run.Tenant, run.Agent, run.Rev)
-	if err != nil || p.grantsPersonScoped(ctx, run.Tenant, rev.Spec.Tools, time.Time{}) {
+	if err != nil || grantsPersonTools(rev.Spec.Tools) || p.grantsPersonScoped(ctx, run.Tenant, rev.Spec.Tools, time.Time{}) {
 		return person
 	}
 	return ""
+}
+
+// grantsPersonTools reports whether tools grant the person's own plugins,
+// as a spec writes it or as a run's context rewrites it.
+func grantsPersonTools(tools []string) bool {
+	return slices.Contains(tools, "person_tools") || slices.Contains(tools, personToolsGrant)
 }
 
 // steeredFor is the person whose own credentials an answer to what a run

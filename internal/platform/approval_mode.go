@@ -71,9 +71,10 @@ func (p *Platform) SetApprovalMode(who auth.Principal, id, mode string) (threads
 // autoApprovable reports whether a question a run parked on may be answered
 // by its conversation's approval mode, and if not, why. Only an approval of
 // a tool action the policy asks about qualifies: not a budget request or
-// any other question, not an action the agent itself always asks about
-// (its spec's Approvals), not a run forced to ask, and not one the policy
-// would refuse.
+// any other question, not a tool that acts with a person's own account
+// (their plugins: that person decides), not an action the agent itself
+// always asks about (its spec's Approvals), not a run forced to ask, and not
+// one the policy would refuse.
 func autoApprovable(q event.Question, alwaysAsk []string, forced bool, level operations.Level) (bool, string) {
 	switch {
 	case q.Kind != event.QuestionApproval:
@@ -82,6 +83,8 @@ func autoApprovable(q event.Question, alwaysAsk []string, forced bool, level ope
 		return false, "a budget request"
 	case q.Tool == nil || q.Tool.Name == "":
 		return false, "names no tool"
+	case q.Tool.ActsForPerson:
+		return false, "it acts with a person's own account, so it waits for them"
 	case slices.Contains(alwaysAsk, q.Tool.Name):
 		return false, "the agent always asks about " + q.Tool.Name
 	case forced:

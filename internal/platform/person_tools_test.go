@@ -144,7 +144,7 @@ func TestPersonalToolsTrustedWorkerSnapshotsAndRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := requestWith(t, c)
-	req.Tenant = "acme"
+	req.Tenant, req.RunID = "acme", ownPrivateRun(t, p, "acme", "ana")
 	req.Definition.Spec.Tools = []string{personToolsGrant}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -244,7 +244,7 @@ func TestPersonalToolsKeepSchemasThatTheRunDoesNotPin(t *testing.T) {
 		t.Fatalf("pinned servers = %+v, want the tool without its schema but with its hash", c.ToolServers)
 	}
 	req := requestWith(t, c)
-	req.Tenant = "acme"
+	req.Tenant, req.RunID = "acme", ownPrivateRun(t, p, "acme", "ana")
 	req.Definition.Spec.Tools = []string{personToolsGrant}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -278,7 +278,7 @@ func TestPersonalToolsWithNoneApprovedTellTheModel(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := requestWith(t, c)
-	req.Tenant = "acme"
+	req.Tenant, req.RunID = "acme", ownPrivateRun(t, p, "acme", "ana")
 	req.Definition.Spec.Tools = []string{personToolsGrant}
 	group, err := p.personalToolGroup(t.Context(), req, PersonActor("ana"), false)
 	var note native.ModelNote
@@ -365,7 +365,7 @@ func TestAnOwnServerRefusalIsNotExplainedAsGoogle(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := requestWith(t, c)
-	req.Tenant = "acme"
+	req.Tenant, req.RunID = "acme", ownPrivateRun(t, p, "acme", "ana")
 	req.Definition.Spec.Tools = []string{personToolsGrant}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

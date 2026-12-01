@@ -39,6 +39,15 @@ const personToolsNote = "The person you act for has no connected account with ap
 // person, so it has no person's tools.
 const actingForNobodyNote = "These tools use the accounts of the person a request is made for, and this request was made for no one."
 
+// errNotAlone refuses a person's own tools in a conversation someone else
+// may read.
+var errNotAlone = errors.New("platform: a person's plugins work only in a conversation they alone read")
+
+// notAloneNote is what the model is told when someone besides the person
+// may read the conversation, so it says where to ask instead.
+const notAloneNote = "The person's plugins work only in a conversation they alone read, and others may read this one, so you have none of their tools here. " +
+	"Tell them to ask you in a direct message, or in a private conversation of their own in the console, and you can use their plugins there."
+
 // calledRunNote is what the model is told when another agent called the
 // run: a called run acts for nobody, so it has no person's tools, whoever
 // started the conversation. The person can ask this agent themselves.
@@ -183,6 +192,9 @@ func (p *Platform) personalToolGroup(ctx context.Context, req runtime.Request, a
 	if c.Person != person {
 		return native.ToolGroup{}, mcptools.ErrNoPersonCredential
 	}
+	if err := p.aloneWith(req, person); err != nil {
+		return native.ToolGroup{}, err
+	}
 	out := []saigetypes.Tool{}
 	for _, server := range c.ToolServers {
 		if server.Tools == nil || !c.Settings.Ceilings.AllowsToolServer(server.Host()) {
@@ -263,7 +275,27 @@ func (t *personServerTool) declaration() SystemTool {
 	}
 	return d
 }
+
+// aloneWith refuses a person's own tools unless that person alone reads the
+// conversation run answers in: their own private console conversation, or
+// a direct message with a surface's app (corpusAudienceOf's direct
+// audience). Reads need no approval, so this is what keeps what a person's
+// account returns from anyone else who reads the answer. A run whose record
+// or conversation cannot be read is refused.
+func (p *Platform) aloneWith(req runtime.Request, person string) error {
+	a, err := p.corpusAudienceOf(req)
+	if err != nil || !a.direct() || a.person != person {
+		return &notOffered{err: errNotAlone, note: notAloneNote}
+	}
+	return nil
+}
+
 func (t *personServerTool) checkCurrent(ctx context.Context) error {
+	// The conversation may have been shared, or joined, since the tools
+	// were offered.
+	if err := t.p.aloneWith(t.req, t.person); err != nil {
+		return err
+	}
 	own, err := t.p.PersonContexts.Get(t.req.Tenant, t.person)
 	if err != nil {
 		return err

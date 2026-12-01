@@ -90,40 +90,42 @@ func personTool(offered []string) bool {
 
 // A person's own tools are used only by a run that person's own request
 // started, of an agent granted person_tools. A run another agent called acts
-// for nobody: called directly, nested under another call, or in the
-// background, it is offered none of them and never reaches the person's
-// server with their token, though its own agent holds the grant
-// (docs/architecture/security.md#who-a-run-acts-for).
+// for nobody: called directly, nested under another call, in the background
+// or by a handoff, it is offered none of them and never reaches the
+// person's server with their token, though its own agent holds the grant
+// (docs/architecture/security.md#not-built-yet). Each root is a console
+// session of ada's own, which she alone reads.
 func TestOnlyAPersonsOwnRunUsesTheirTools(t *testing.T) {
-	const secret = "ana-notes-token"
-	t.Setenv("HUMAGEN_PERSON_ANA_NOTES", secret)
+	const secret = "ada-notes-token"
+	t.Setenv("HUMAGEN_PERSON_ADA_NOTES", secret)
 	notes := newNotesServer(t, secret)
-	ana := event.Actor{ID: "ana", Display: "ana", User: "ana"}
 	granted := []string{"person_tools"}
 
 	cases := []struct {
 		name string
-		// says, spawn and tools are the cast; the first agent in says is
-		// the one the request asks.
+		// asks is the agent the request asks; says, spawn, tools and gates
+		// are the cast.
 		asks  string
-		actor event.Actor
 		says  map[string][][]saigetypes.Delta
 		spawn map[string][]string
 		tools map[string][]string
+		// handoff, when set, is handed the root's work through pkg/call
+		// while the root's model is held.
+		handoff string
+		// nobody asks as a machine, for nobody, instead of as ada.
+		nobody bool
 		// with and without are the agents whose model must, and must not,
 		// be offered the person's tool.
 		with, without []string
 	}{{
 		name:  "the person's own run",
 		asks:  "helper",
-		actor: ana,
 		says:  map[string][][]saigetypes.Delta{"helper": {say("Read.")}},
 		tools: map[string][]string{"helper": granted},
 		with:  []string{"helper"},
 	}, {
-		name:  "a direct call",
-		asks:  "lead",
-		actor: ana,
+		name: "a direct call",
+		asks: "lead",
 		says: map[string][][]saigetypes.Delta{
 			"lead":   {calling("c1", "helper", "Read her notes"), say("Done.")},
 			"helper": {say("I have none of her tools.")},
@@ -133,9 +135,8 @@ func TestOnlyAPersonsOwnRunUsesTheirTools(t *testing.T) {
 		with:    []string{"lead"},
 		without: []string{"helper"},
 	}, {
-		name:  "a nested call",
-		asks:  "lead",
-		actor: ana,
+		name: "a nested call",
+		asks: "lead",
 		says: map[string][][]saigetypes.Delta{
 			"lead":   {calling("c1", "helper", "Ask deep"), say("Done.")},
 			"helper": {calling("c2", "deep", "Read her notes"), say("Asked.")},
@@ -146,9 +147,8 @@ func TestOnlyAPersonsOwnRunUsesTheirTools(t *testing.T) {
 		with:    []string{"lead"},
 		without: []string{"helper", "deep"},
 	}, {
-		name:  "a background call",
-		asks:  "lead",
-		actor: ana,
+		name: "a background call",
+		asks: "lead",
 		says: map[string][][]saigetypes.Delta{
 			"lead":   {handing("c1", "helper", "Read her notes later"), say("Handed over.")},
 			"helper": {say("I have none of her tools.")},
@@ -158,9 +158,20 @@ func TestOnlyAPersonsOwnRunUsesTheirTools(t *testing.T) {
 		with:    []string{"lead"},
 		without: []string{"helper"},
 	}, {
-		name:  "a callee without the grant",
-		asks:  "lead",
-		actor: ana,
+		name: "a handoff",
+		asks: "lead",
+		says: map[string][][]saigetypes.Delta{
+			"lead":   {say("Handing over.")},
+			"helper": {say("I have none of her tools.")},
+		},
+		spawn:   map[string][]string{"lead": {"helper"}},
+		tools:   map[string][]string{"lead": granted, "helper": granted},
+		handoff: "helper",
+		with:    []string{"lead"},
+		without: []string{"helper"},
+	}, {
+		name: "a callee without the grant",
+		asks: "lead",
 		says: map[string][][]saigetypes.Delta{
 			"lead":  {calling("c1", "plain", "Read her notes"), say("Done.")},
 			"plain": {say("I have no tools of hers.")},
@@ -172,53 +183,75 @@ func TestOnlyAPersonsOwnRunUsesTheirTools(t *testing.T) {
 	}, {
 		name:    "a run acting for nobody",
 		asks:    "helper",
-		actor:   event.Actor{ID: "deploy-bot", Display: "deploy-bot", Bot: true},
 		says:    map[string][][]saigetypes.Delta{"helper": {say("I act for nobody.")}},
 		tools:   map[string][]string{"helper": granted},
+		nobody:  true,
 		without: []string{"helper"},
 	}}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			c := &cast{says: tc.says, spawn: tc.spawn, tools: tc.tools}
+			if tc.handoff != "" {
+				c.gates = map[string]chan struct{}{tc.asks: make(chan struct{})}
+			}
 			p := stage(t, c, platform.Config{
 				Limits:         call.Limits{MaxDepth: 2, MaxFanOut: 2},
 				PersonalHTTP:   notes.Client(),
 				CredentialRefs: map[string][]string{tenant: {"env:HUMAGEN_PERSON_{subject}_"}},
 			})
-			connect(t, p, notes, "ana")
+			setAgents(t, p, "~", platform.AgentsInput{Enable: []string{"*"}})
+			connect(t, p, notes, admin.Subject)
 			_ = notes.withToken()
-			root, err := p.Converse(t.Context(), tenant, platform.Turn{ID: "api-1", Agent: tc.asks, Text: "Read my notes", Actor: tc.actor})
-			if err != nil {
-				t.Fatal(err)
+			var rootID string
+			if tc.nobody {
+				root, err := p.Converse(t.Context(), tenant, platform.Turn{ID: "api-1", Agent: tc.asks, Text: "Read the notes", Actor: event.Actor{ID: "deploy-bot", Display: "deploy-bot", Bot: true}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				rootID = root.ID
+			} else {
+				v, err := p.StartSession(t.Context(), admin, platform.SessionInput{Project: "~", Agent: tc.asks, Text: "Read my notes"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				rootID = sessionRun(t, v).ID
 			}
-			await(t, p, root.ID, runs.Completed)
+			if tc.handoff != "" {
+				await(t, p, rootID, runs.Running)
+				if _, err := p.Call(t.Context(), tenant, rootID, call.Request{Key: "h1", Agent: tc.handoff, Text: "Read her notes", Mode: call.Handoff}); err != nil {
+					t.Fatal(err)
+				}
+				c.release(tc.asks)
+			}
 			for _, agent := range tc.without {
 				if agent != tc.asks {
-					await(t, p, called(t, p, root.ID, agent, runs.Completed).ID, runs.Completed)
+					await(t, p, called(t, p, rootID, agent, runs.Completed).ID, runs.Completed)
 				}
 			}
+			await(t, p, rootID, runs.Completed)
 			for _, agent := range tc.with {
 				if offered := c.offered(agent); !personTool(offered) {
-					t.Errorf("%s was not offered ana's tool: %v", agent, offered)
+					t.Errorf("%s was not offered ada's tool: %v", agent, offered)
 				}
 			}
 			for _, agent := range tc.without {
 				if offered := c.offered(agent); personTool(offered) {
-					t.Errorf("%s was offered ana's tool: %v", agent, offered)
+					t.Errorf("%s was offered ada's tool: %v", agent, offered)
 				}
 			}
 			// Only an agent offered her tools connected with her token.
 			if hits := notes.withToken(); (len(tc.with) > 0) != (hits > 0) {
-				t.Errorf("ana's token reached her server %d times", hits)
+				t.Errorf("ada's token reached her server %d times", hits)
 			}
 		})
 	}
 }
 
 // The entry agent holds person_tools, so a person reaches their own plugins
-// by asking it, with no separate agent to call. A write it makes waits for
-// that person alone, not for the administrators who approve its agent
-// changes.
+// by asking it in their own conversation, with no separate agent to call. A
+// write it makes waits for that person alone, not for the administrators who
+// approve its agent changes: another administrator cannot approve it, and
+// the person can.
 func TestTheEntryAgentUsesThePersonsPluginsAndEachWriteWaitsForThem(t *testing.T) {
 	const secret = "ada-notes-token"
 	t.Setenv("HUMAGEN_PERSON_ADA_NOTES", secret)
@@ -261,5 +294,19 @@ func TestTheEntryAgentUsesThePersonsPluginsAndEachWriteWaitsForThem(t *testing.T
 	q := parked.Question
 	if q == nil || q.Tool == nil || !strings.Contains(q.Tool.Name, "save_note") || !slices.Equal(q.Approvers, []string{admin.Subject}) || !q.SelfApproval {
 		t.Fatalf("the write waits on %+v, want %s alone", q, admin.Subject)
+	}
+	other := auth.Principal{Subject: "bea", Tenant: tenant, Kind: auth.User, Roles: []auth.Role{auth.Admin}}
+	if _, err := p.AnswerQuestion(t.Context(), other, parked.ID, q.ID, platform.QuestionAnswer{Action: platform.ActApprove}); err == nil {
+		t.Fatal("another administrator approved a write with ada's own account")
+	}
+	if still, err := p.Runs.Get(tenant, parked.ID); err != nil || still.Status != runs.Parked {
+		t.Fatalf("after another administrator's answer the run is %v, %v; want it still parked", still.Status, err)
+	}
+	if _, err := p.AnswerQuestion(t.Context(), admin, parked.ID, q.ID, platform.QuestionAnswer{Action: platform.ActApprove}); err != nil {
+		t.Fatalf("ada approving her own write: %v", err)
+	}
+	await(t, p, parked.ID, runs.Completed)
+	if notes.withToken() == 0 {
+		t.Fatal("the approved write never reached ada's server with her token")
 	}
 }

@@ -152,8 +152,14 @@ func TestACalledRunGetsNoneOfItsCallersPersonTools(t *testing.T) {
 		t.Skip("every root finished before the call was made")
 	}
 	_ = seen()
-	// The run ana started is hers: it reaches her server with her token.
-	if n := groupOf(root.ID, nil); n != 1 || seen() == 0 {
+	rootRun, err := p.Runs.Get("acme", root.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A run ana started in her own private conversation, with the context
+	// her root was pinned with, is hers: it reaches her server with her
+	// token.
+	if n := groupOf(ownPrivateRun(t, p, "acme", "ana"), wire.Meta(rootRun.Tag())); n != 1 || seen() == 0 {
 		t.Fatalf("ana's own run: %d tools", n)
 	}
 	if c, _, err := p.RunContext("acme", child.ID); err != nil || len(c.ToolServers) != 0 {
@@ -164,10 +170,6 @@ func TestACalledRunGetsNoneOfItsCallersPersonTools(t *testing.T) {
 	}
 	// A called run whose context was pinned with the caller's servers, as
 	// before Narrow dropped them, is still offered none.
-	rootRun, err := p.Runs.Get("acme", root.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
 	if n := groupOf(child.ID, wire.Meta(rootRun.Tag())); n != 0 {
 		t.Errorf("a called helper with its caller's pinned context was offered %d of ana's personal tools", n)
 	}
@@ -296,20 +298,33 @@ func TestACalledRunWithAnUnreadableRecordGetsNoPersonTools(t *testing.T) {
 		return c.ToolGroup(personToolsGrant)
 	}
 
-	fault.failRuns.Store(true)
-	if _, err := p.Runs.Get("acme", "called"); !errors.Is(err, statetest.ErrInjected) {
-		t.Fatalf("run index read = %v, want the injected failure", err)
-	}
-
-	// The fault leaves ana's own run working: it is her actor, so it reaches
-	// her server with her token. This proves the fixture can discover.
+	// Before the fault, ana's own run in her own private conversation
+	// reaches her server with her token. This proves the fixture can
+	// discover.
+	own := ownPrivateRun(t, p, "acme", "ana")
 	reset()
-	group, err := groupFor("own", "api", PersonActor("ana"))
+	group, err := groupFor(own, "api", PersonActor("ana"))
 	if err != nil || len(group.Tools) != 1 {
 		t.Fatalf("ana's own run: %d tools, %v", len(group.Tools), err)
 	}
 	if _, n := counts(); n == 0 {
 		t.Fatal("ana's own run never sent her credential")
+	}
+
+	fault.failRuns.Store(true)
+	if _, err := p.Runs.Get("acme", "called"); !errors.Is(err, statetest.ErrInjected) {
+		t.Fatalf("run index read = %v, want the injected failure", err)
+	}
+
+	// Under the fault, who reads her conversation cannot be read either,
+	// so even her own run is refused.
+	reset()
+	group, err = groupFor(own, "api", PersonActor("ana"))
+	if !errors.Is(err, errNotAlone) || len(group.Tools) != 0 {
+		t.Errorf("ana's own run with an unreadable record: %d tools, %v; want refused", len(group.Tools), err)
+	}
+	if r, _ := counts(); r != 0 {
+		t.Errorf("ana's own run with an unreadable record reached her server %d times", r)
 	}
 
 	// A run lead called acts for nobody, and its record cannot be read.
