@@ -227,6 +227,25 @@ func (p *Platform) Route(ctx context.Context, tenant, project, message string) (
 	return routePreview(ctx, p.asker(tenant, project), cs, message), nil
 }
 
+// SearchRoute is Route without asking anyone: what search found for the
+// message, and why nothing was asked. Asking spends, so a preview asks only
+// for someone who may start runs.
+func (p *Platform) SearchRoute(ctx context.Context, tenant, project, message string) ([]join.Decision, error) {
+	project = projects.NameOf(project)
+	tree := p.Projects.Tree(tenant)
+	if !tree.Has(project) {
+		return nil, fmt.Errorf("%w: %q", projects.ErrNotFound, project)
+	}
+	cs, err := p.candidates(ctx, tenant, tree, project, nil)
+	if err != nil {
+		return nil, err
+	}
+	unasked := join.AskerFunc(func(_ context.Context, c join.Candidate, _ string) (join.Decision, error) {
+		return join.Decision{Agent: c.Name, Reason: "Found by search. Only someone who may start runs has it asked in a preview."}, nil
+	})
+	return routePreview(ctx, unasked, cs, message), nil
+}
+
 // land is who answers a message that names no agent where nothing names one
 // to answer it (no default, or an open one): the entry agent, which answers
 // it or calls whoever fits, as it does for a console root. Without an entry

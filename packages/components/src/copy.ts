@@ -4195,6 +4195,7 @@ export const defaultCopy = {
     modelPlaceholder: "Model name",
     /** Why the controls are off for someone who may change other settings. */
     denied: "Only someone who can manage model providers can change routing.",
+    failed: "Routing could not be saved.",
   },
   voiceSettings: {
     /** The settings section and its nav entry. */

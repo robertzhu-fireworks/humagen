@@ -146,8 +146,10 @@ export function Settings({
   const saveWorkspace = (patch: Partial<Workspace>) => {
     if (!workspace) return;
     setProblem(null);
+    // The router is saved on its own route; a settings write leaves it be.
+    const { router: _, ...next } = { ...workspace, ...patch };
     api
-      .saveSettings({ ...workspace, ...patch })
+      .saveSettings(next)
       .then(onWorkspace)
       .catch(fail("The workspace settings could not be saved."));
   };
@@ -430,7 +432,8 @@ export function Settings({
                   <RouterSettings
                     router={workspace.router}
                     canEdit={canAdmin && me.permissions.includes("clients:write")}
-                    onSave={(router) => saveWorkspace({ router })}
+                    onSaved={(router) => onWorkspace({ ...workspace, router })}
+                    onProblem={setProblem}
                   />
 
                   {/* Projects have their own page. The workspace is the top of their tree. */}

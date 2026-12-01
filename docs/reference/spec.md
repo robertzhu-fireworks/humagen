@@ -874,14 +874,28 @@ up fails the start.
 
 Each question is bounded: one call with no tools, low reasoning effort where
 the model takes it, an answer of at most 256 tokens where the provider takes
-a cap, and 8 seconds. At most the best few matches search finds are asked
-about one message. Each call is counted in the usage ledger as a model call,
-toward the workspace, the project and the agent it asked about, and a scope
-at its spend or token limit asks nothing: every agent stays out and a
-follow-up queues. A question that fails or times out is a no.
+a cap, a reply of at most 4 KiB, and 8 seconds. How many are asked is
+bounded on every path:
+
+| Path | Who is asked |
+|------|--------------|
+| A message that names no agent where the default is `*` | the best 3 matches search finds; none when nothing matches |
+| A reply a Slack thread listens to | the thread's own agents, at most 5; a thread with none asks the best 3 matches, and none when nothing matches. A reply its poster may not post is refused first, and asks nothing |
+| A message posted while agents work | one question, about the follow-up |
+| `GET /api/join` | the best 3 matches, and only for a caller who holds `runs:write`; anyone else gets what search found, with nothing asked |
+
+Each call is counted in the usage ledger as a model call, toward the
+workspace, the project and the agent it asked about. A call the provider
+reports no usage for is counted at a conservative estimate: a token for every
+three bytes sent, and the whole output cap. A scope at its spend or token
+limit asks nothing: every agent stays out and a follow-up queues. Limits on
+runs started or in flight do not apply, since a question starts no run. A
+question that fails or times out is a no.
 
 Set here, it is applied at every start; left out, it is the console's
-(Settings, Workspace, Routing), where changing it takes `clients:write`.
+(Settings, Workspace, Routing). It changes through its own route,
+`PUT /api/settings/router`, which takes `clients:write`; a workspace settings
+write keeps it as it is.
 A program built on Humagen may pass its own asker as `platform.Config.Router`,
 which comes first.
 

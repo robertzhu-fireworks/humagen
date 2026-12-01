@@ -213,6 +213,11 @@ func (p *Platform) startFromSurface(ctx context.Context, who auth.Principal, in 
 			if !p.listensTo(who, th, in.ActAs) {
 				return Posted{}, ErrNotListening
 			}
+			// Refused before anything is asked, so a reply its poster may
+			// not post spends nothing. PostMessage checks it again.
+			if err := p.mayKeepFor(who, in.ActAs, th, postNeed(post), false); err != nil {
+				return Posted{}, err
+			}
 			// Heard either way; answered only when the agent says it is for it.
 			post.PostOnly = post.PostOnly || !p.callsFor(ctx, who.Tenant, th, in.Text)
 		}
@@ -249,9 +254,12 @@ func (p *Platform) startFromSurface(ctx context.Context, who auth.Principal, in 
 
 // callsFor asks the agents that answer a thread whether a message that
 // addressed nobody calls for one of them: the question a message that names
-// no agent is routed by (join.Route), asked of the thread's own agents. No
-// agent to ask, an asker that fails, and a no all read the same: the message
-// is kept and nobody answers. An agent never joins by accident.
+// no agent is routed by (join.Route), asked of the thread's own agents, at
+// most threads.MaxRouted. A thread with none of its own asks only the best
+// few search finds for the message (join.Shortlist), as land does, so a
+// reply no agent matches asks nobody. No agent to ask, an asker that fails,
+// and a no all read the same: the message is kept and nobody answers. An
+// agent never joins by accident.
 func (p *Platform) callsFor(ctx context.Context, tenant string, th threads.Thread, message string) bool {
 	names := slices.Clone(th.Agents)
 	if th.Default != "" && th.Default != Open && !slices.Contains(names, th.Default) {
@@ -263,6 +271,14 @@ func (p *Platform) callsFor(ctx context.Context, tenant string, th threads.Threa
 	keep := func(name string) bool { return len(names) == 0 || slices.Contains(names, name) }
 	cs, err := p.candidates(ctx, tenant, p.Projects.Tree(tenant), th.Project, keep)
 	if err != nil || len(cs) == 0 {
+		return false
+	}
+	if len(names) == 0 {
+		cs = join.Candidates(join.Search(cs, message, join.Shortlist))
+	} else if len(cs) > threads.MaxRouted {
+		cs = cs[:threads.MaxRouted]
+	}
+	if len(cs) == 0 {
 		return false
 	}
 	return len(join.Joined(join.Route(ctx, p.asker(tenant, th.Project), cs, message))) > 0

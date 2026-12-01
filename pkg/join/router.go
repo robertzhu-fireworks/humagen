@@ -128,9 +128,10 @@ func Joined(ds []Decision) []Decision {
 // reads the first JSON object in the reply, so a model that wraps it in prose
 // or a fence is still understood.
 //
-// Its cost is bounded: each question waits at most Timeout, and asks for at
-// most MaxOutput tokens of a provider that takes options. Meter, when set,
-// hears what each call used, once, even when the provider reported nothing.
+// Its cost is bounded: each question waits at most Timeout, asks for at
+// most MaxOutput tokens of a provider that takes options, and reads an answer
+// of at most 4 KiB. Meter, when set, hears what each call used, once; a call
+// the provider reported nothing for is heard at a conservative estimate.
 type Model struct {
 	Provider saigetypes.Provider
 	// Timeout bounds one question. Zero leaves the caller's deadline.
@@ -139,7 +140,9 @@ type Model struct {
 	// request options. Zero sends no cap.
 	MaxOutput int64
 	// Meter hears each call's usage, merged, after its stream ends. A call
-	// the provider reported no usage for is heard as a zero UsageDelta.
+	// the provider reported no usage for is heard at estimate: a prompt
+	// token for every three bytes sent, and the output cap (or a token for
+	// every three bytes read), so limits still accrue.
 	Meter func(saigetypes.UsageDelta)
 }
 
@@ -162,10 +165,11 @@ func (m Model) complete(ctx context.Context, system, user string, limit int) (st
 		n := m.MaxOutput
 		req.Options = &saigetypes.RequestOptions{MaxOutputTokens: &n}
 	}
+	sent := len(system) + len(user)
 	ch, err := m.Provider.Stream(ctx, req)
 	if err != nil {
 		if m.Meter != nil {
-			m.Meter(saigetypes.UsageDelta{})
+			m.Meter(m.estimate(saigetypes.UsageDelta{}, sent, 0))
 		}
 		return "", err
 	}
@@ -187,12 +191,28 @@ func (m Model) complete(ctx context.Context, system, user string, limit int) (st
 		}
 	}
 	if m.Meter != nil {
-		m.Meter(used)
+		m.Meter(m.estimate(used, sent, text.Len()))
 	}
 	if serr != nil {
 		return "", serr
 	}
 	return text.String(), nil
+}
+
+// estimate is used as it was reported, or, when the provider reported no
+// tokens for a call it did not serve from a cache, a conservative guess
+// from the bytes sent and read: a token for every three bytes, and the
+// whole output cap when there is one.
+func (m Model) estimate(used saigetypes.UsageDelta, sent, read int) saigetypes.UsageDelta {
+	if used.CacheHit || used.PromptTokens+used.CompletionTokens > 0 {
+		return used
+	}
+	used.PromptTokens = (sent + 2) / 3
+	used.CompletionTokens = (read + 2) / 3
+	if m.MaxOutput > 0 {
+		used.CompletionTokens = int(m.MaxOutput)
+	}
+	return used
 }
 
 // mergeUsage adds b to a, or takes b when it is a provider's running total.
@@ -231,7 +251,7 @@ func (m Model) Ask(ctx context.Context, c Candidate, message string) (Decision, 
 		fmt.Fprintf(&b, "Its instructions:\n<instructions>\n%s\n</instructions>\n", clip(c.Prompt, maxPrompt))
 	}
 	fmt.Fprintf(&b, "\nThe message:\n<message>\n%s\n</message>", clip(message, maxMessage))
-	reply, err := m.complete(ctx, question, b.String(), 0)
+	reply, err := m.complete(ctx, question, b.String(), maxFollowupAnswer)
 	if err != nil {
 		return Decision{}, err
 	}
@@ -255,7 +275,7 @@ func parse(reply string) (Decision, error) {
 	if v.Join == nil {
 		return Decision{}, fmt.Errorf("join: the answer did not say whether to join")
 	}
-	return Decision{Join: *v.Join, Reason: clip(strings.TrimSpace(v.Reason), 300)}, nil
+	return Decision{Join: *v.Join, Reason: reason(v.Reason)}, nil
 }
 
 func clip(s string, n int) string {

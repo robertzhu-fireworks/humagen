@@ -4,7 +4,7 @@ import { Input } from "@humagen/render-web/ui/input";
 import { NativeSelect } from "@humagen/render-web/ui/native-select";
 import { Switch } from "@humagen/render-web/ui/switch";
 import { useEffect, useState } from "react";
-import { api, type RouterSettings as Router } from "./api.ts";
+import { ApiError, api, call, type RouterSettings as Router } from "./api.ts";
 import { SettingsFormRow } from "./SettingsFormRow.tsx";
 
 const copy = defaultCopy.routerSettings;
@@ -18,14 +18,23 @@ const off: Router = { enabled: false, provider: "", model: "" };
 export function RouterSettings({
   router,
   canEdit,
-  onSave,
+  onSaved,
+  onProblem,
 }: {
   router: Router | undefined;
   /** May manage model providers (clients:write), which changing the router takes. */
   canEdit: boolean;
-  onSave: (next: Router) => void;
+  onSaved: (saved: Router) => void;
+  onProblem: (message: string | null) => void;
 }) {
   const now = router ?? off;
+  // Saved on its own route, so a workspace settings save never carries it.
+  const onSave = (next: Router) => {
+    onProblem(null);
+    call<Router>("PUT", "/api/settings/router", next)
+      .then(onSaved)
+      .catch((e: unknown) => onProblem(e instanceof ApiError ? e.message : copy.failed));
+  };
   const [providers, setProviders] = useState<string[]>([]);
   useEffect(() => {
     let live = true;

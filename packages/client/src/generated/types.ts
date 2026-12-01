@@ -3250,9 +3250,11 @@ does to that work. Off by default: then no agent takes a message on
 its own and every follow-up queues. On, it runs on a provider the
 deployment declares or the workspace set up and left on, with that
 provider's key, which is never part of the settings. Each question
-is one short, low-effort call, counted in usage and held to the
-spend and token limits. Always returned. A write that leaves it out
-keeps it, for a client that predates it. Changing it takes `clients:write` besides `agents:write` (403).
+is one short, low-effort call about one of the best few agents
+search finds, counted in usage and held to the spend and token
+limits. Always returned. A settings write keeps it as it is; it
+changes through `PUT /api/settings/router`, which takes
+`clients:write`.
  */
 export interface RouterSettings {
   enabled: boolean;

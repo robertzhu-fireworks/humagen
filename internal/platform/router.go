@@ -13,7 +13,6 @@ import (
 	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/turn/native"
 
-	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/join"
 	"github.com/urmzd/humagen/pkg/policy"
 	"github.com/urmzd/humagen/pkg/projects"
@@ -97,15 +96,6 @@ func normalRouter(r Router) Router {
 	return r
 }
 
-// checkRouterWriter refuses a change to the router by someone who may not
-// manage the workspace's model providers: the router spends on their keys.
-func checkRouterWriter(who auth.Principal, before, next Router) error {
-	if normalRouter(before) == normalRouter(next) || who.Can(auth.ClientsWrite) {
-		return nil
-	}
-	return fmt.Errorf("%w: only someone who may manage the workspace's model providers may change its router", auth.ErrForbidden)
-}
-
 // asker is what asks a workspace's agents whether to join, and reads a
 // follow-up, for a message posted in project: a program's own
 // (Config.Router), else the workspace's router when it is on, else nobody,
@@ -164,7 +154,7 @@ func (a *routerAsker) model(agent string) (join.Model, error) {
 	if err != nil {
 		return join.Model{}, err
 	}
-	if d := policy.Decide(applied, policy.Request{}); d.Verdict == policy.Deny || d.Verdict == policy.NeedsApproval {
+	if d := policy.Decide(spendLimits(applied), policy.Request{}); d.Verdict == policy.Deny || d.Verdict == policy.NeedsApproval {
 		return join.Model{}, fmt.Errorf("the router asks nothing at a limit: %s", d.Reason)
 	}
 	prov, err := p.routerProvider(a.tenant, a.r)
@@ -175,6 +165,23 @@ func (a *routerAsker) model(agent string) (join.Model, error) {
 		Provider: prov, Timeout: routerTimeout, MaxOutput: routerMaxOutput,
 		Meter: func(u saigetypes.UsageDelta) { p.meterRouter(a.tenant, a.project, a.within, agent, prov, u) },
 	}, nil
+}
+
+// spendLimits is applied with only the spend and token limits left: a
+// router question starts no run and holds no lease or storage, so a limit
+// on runs started, runs in flight, a lease, storage or clients says nothing
+// about it, and must not turn routing or the follow-up classifier off.
+func spendLimits(applied []policy.Applied) []policy.Applied {
+	out := make([]policy.Applied, 0, len(applied))
+	for _, a := range applied {
+		if a.Policy.SpendLimit == 0 && a.Policy.MaxTokens == 0 {
+			continue
+		}
+		a.Policy.MaxRuns, a.Policy.MaxConcurrent, a.Policy.MaxLease, a.Policy.MaxStorage = 0, 0, 0, 0
+		a.Policy.MaxClients, a.Policy.MaxClientsPerSurface = 0, 0
+		out = append(out, a)
+	}
+	return out
 }
 
 // routerProvider builds the router's provider as a turn would: a declared
