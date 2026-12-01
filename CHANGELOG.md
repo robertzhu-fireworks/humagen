@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.212.0 (2026-12-01)
+
+### Features
+
+- **accounts**: act for the person who linked a GitHub or Slack account (#606) ([42e7d90](https://github.com/urmzd/humagen/commit/42e7d909f9e6f79b35f5044114e176e0c3c95c0e))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.211.0...v0.212.0)
+
+
 ## 0.211.0 (2026-12-01)
 
 ### Features
