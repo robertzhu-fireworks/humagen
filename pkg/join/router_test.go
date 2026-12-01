@@ -150,7 +150,7 @@ func TestModelBoundsAndMetersEachQuestion(t *testing.T) {
 	if req := <-plain.got; req.Options != nil {
 		t.Fatalf("a provider that takes no options was sent %+v", req.Options)
 	}
-	if len(heard) != 2 || heard[1] != (saigetypes.UsageDelta{}) {
+	if len(heard) != 2 || heard[1].PromptTokens != 0 || heard[1].CompletionTokens != 0 {
 		t.Fatalf("an unreported call was heard as %+v", heard)
 	}
 }

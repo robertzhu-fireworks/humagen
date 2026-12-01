@@ -37,6 +37,7 @@ import { ImageSettings } from "./ImageSettings.tsx";
 import { ModelProviderSettings } from "./ModelProviders.tsx";
 import { PersonalPreferences } from "./PersonalPreferences.tsx";
 import type { PrefsRead } from "./preferences.ts";
+import { RouterSettings } from "./RouterSettings.tsx";
 import { href, type Route, type SettingsSection } from "./route.ts";
 import { SettingsFormRow } from "./SettingsFormRow.tsx";
 import { Avatar, linked, workspaceSettingsRoute } from "./settingsLinks.tsx";
@@ -425,6 +426,12 @@ export function Settings({
                       />
                     </SettingsFormRow>
                   </section>
+
+                  <RouterSettings
+                    router={workspace.router}
+                    canEdit={canAdmin && me.permissions.includes("clients:write")}
+                    onSave={(router) => saveWorkspace({ router })}
+                  />
 
                   {/* Projects have their own page. The workspace is the top of their tree. */}
                   <section className={`${card} flex flex-col gap-3`} aria-label="Projects">
