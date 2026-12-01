@@ -268,6 +268,13 @@ func (p *Platform) forkSourceSelection(tenant, thread string) *[]string {
 // forkHistory is the passive snapshot used by interactive forks and read-only
 // project archives. The caller holds the source placement lock.
 func (p *Platform) forkHistory(ctx context.Context, who auth.Principal, source threads.Thread, through, destination string) ([]threads.ForkTurn, error) {
+	return p.forkHistoryOf(ctx, who, source, through, destination, false)
+}
+
+// forkHistoryOf is forkHistory; newest keeps the newest turns that fit the
+// bounds of a fork's history (threads.MaxForkTurns, threads.MaxForkBytes)
+// where forkHistory refuses a longer one.
+func (p *Platform) forkHistoryOf(ctx context.Context, who auth.Principal, source threads.Thread, through, destination string, newest bool) ([]threads.ForkTurn, error) {
 	if err := p.checkForkDepth(who.Tenant, source); err != nil {
 		return nil, err
 	}
@@ -328,11 +335,27 @@ func (p *Platform) forkHistory(ctx context.Context, who auth.Principal, source t
 			ann := turn.Announcement
 			history = append(history, threads.ForkTurn{Kind: ann.Kind, By: ann.By, Name: ann.Name, Text: ann.Text, At: ann.At})
 		}
-		if len(history) > threads.MaxForkTurns {
+		if len(history) > threads.MaxForkTurns && !newest {
 			return nil, fmt.Errorf("%w: fork history exceeds %d turns", threads.ErrInvalid, threads.MaxForkTurns)
 		}
 	}
+	if newest {
+		return newestFitting(history), nil
+	}
 	return history, nil
+}
+
+// newestFitting is the newest turns of a history that fit a fork's bounds.
+func newestFitting(history []threads.ForkTurn) []threads.ForkTurn {
+	start, size := len(history), 0
+	for start > 0 && len(history)-start < threads.MaxForkTurns {
+		t := history[start-1]
+		if size += len(t.Text) + len(t.By) + len(t.Name); size > threads.MaxForkBytes {
+			break
+		}
+		start--
+	}
+	return history[start:]
 }
 
 func (p *Platform) checkForkDepth(tenant string, source threads.Thread) error {

@@ -1305,7 +1305,7 @@ func (p *Platform) carryOut(ctx context.Context, poster auth.Principal, tenant s
 		// does one a side thread refused (sideTags): another agent is not
 		// asked there, and the message starts nothing.
 		m.Mentions = slices.DeleteFunc(slices.Clone(m.Mentions), func(mn threads.Mention) bool {
-			return mn.Kind == threads.Agent && !keep(mn.Name) && !slices.Contains(barred, mn.Name) && !(threads.Side(th) && mn.Refused != "")
+			return mn.Kind == threads.Agent && !keep(mn.Name) && !slices.Contains(barred, mn.Name) && (!threads.Side(th) || mn.Refused == "")
 		})
 		if len(mentioned) > 0 {
 			root = entry

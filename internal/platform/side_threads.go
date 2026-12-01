@@ -78,7 +78,8 @@ func (p *Platform) OpenSideThread(ctx context.Context, who auth.Principal, id st
 	if !ok {
 		return SessionView{}, fmt.Errorf("%w: the conversation holds nothing to start a side thread from yet", threads.ErrInvalid)
 	}
-	history, err := p.forkHistory(ctx, who, parent, through, parent.Project)
+	// A long session seeds its side thread with its newest turns that fit.
+	history, err := p.forkHistoryOf(ctx, who, parent, through, parent.Project, true)
 	if err != nil {
 		return SessionView{}, err
 	}
