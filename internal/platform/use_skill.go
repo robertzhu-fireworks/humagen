@@ -35,8 +35,14 @@ import (
 // with findings in the review report's shape, and the host sets each
 // finding's found_by to skill-runner#<skill>.
 //
-// A personal skill never loads: what a child finds goes back to a caller
-// that may post it where others read it.
+// A person's own published skills load only in a run that acts for that
+// person (loadingPerson): a run a person asked for, never a run another
+// agent called, which acts for nobody, and never another person's. They are
+// resolved as a message's named skills are, the person's own first. What a
+// child finds goes back to a caller that may post it where others read it,
+// so loading one marks both runs private (MetaPrivateLibraryContext on the
+// child, MarkPrivateContext on the caller) before the child starts, as a
+// named personal skill marks the run it is pinned on.
 
 // ToolUseSkill loads one library skill as a subagent.
 const ToolUseSkill = "use_skill"
@@ -146,9 +152,21 @@ func skillRunnerSpec(chain []wire.ModelRef) wire.AgentSpec {
 	}
 }
 
+// loadingPerson is the person whose own published skills a run's agent may
+// load: the person the run acts for, as personOf reads its actor, and only
+// for a run nobody called. A called run acts for nobody (pkg/call), and so
+// does a bot's or a schedule's. A run whose record cannot be read is nobody's.
+func (p *Platform) loadingPerson(req runtime.Request) string {
+	run, err := p.runRecordOf(req.Tenant, req.RunID)
+	if err != nil || run.Parent != "" {
+		return ""
+	}
+	return personOf(run.Actor)
+}
+
 // loadableSkills is the skills a run's agent may load where it runs, with
-// what each is for: the published library skills of its project chain its
-// pinned spec allows. A personal skill is not among them.
+// what each is for: the published library skills of its project chain, and
+// of the person it acts for (loadingPerson), that its pinned spec allows.
 func (p *Platform) loadableSkills(req runtime.Request) []projects.SkillRef {
 	spec, err := p.pinnedSpec(req)
 	if err != nil || spec.Skills == nil {
@@ -156,7 +174,7 @@ func (p *Platform) loadableSkills(req runtime.Request) []projects.SkillRef {
 	}
 	project, _ := p.operationPlace(req)
 	var out []projects.SkillRef
-	for _, s := range p.AvailableSkills(req.Tenant, project, "") {
+	for _, s := range p.AvailableSkills(req.Tenant, project, p.loadingPerson(req)) {
 		if spec.Loads(s.Name) {
 			out = append(out, s)
 		}
@@ -235,14 +253,23 @@ func (p *Platform) useSkill(ctx context.Context, parent runtime.Request, id, ski
 		return SkillFindings{}, fmt.Errorf("%w: %q is not a skill %s may load", ErrForbidden, skill, spec.Name)
 	}
 	project, _ := p.operationPlace(parent)
-	// No person: a personal skill never loads (see the top of this file).
-	pinned, ok := p.librarySkill(parent.Tenant, project, "", skill)
-	if !ok || pinned.Private {
+	// Only the person the run acts for has skills of their own here (see
+	// the top of this file).
+	person := p.loadingPerson(parent)
+	pinned, ok := p.librarySkill(parent.Tenant, project, person, skill)
+	if !ok || (pinned.Private && person == "") {
 		return SkillFindings{}, fmt.Errorf("%w: no skill called %q is published where this run is", ErrNotAvailable, skill)
 	}
 	run, err := p.runRecordOf(parent.Tenant, parent.RunID)
 	if err != nil {
 		return SkillFindings{}, err
+	}
+	if pinned.Private {
+		// The caller is told what the person's own skill found: it is
+		// marked before anything starts, or nothing starts.
+		if err := p.MarkPrivateContext(parent.Tenant, parent.RunID); err != nil {
+			return SkillFindings{}, err
+		}
 	}
 	l := loading{
 		tag:    call.TagID(run.Tag().ID, id),

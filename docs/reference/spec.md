@@ -1028,7 +1028,12 @@ fan-out and budget limits as the agent tool. The host pins that one skill on
 it and narrows its tools as the skill says; the model only names the skill.
 Its place is its caller's, so it reads the caller's repository as its own. It
 answers with findings in the review report's shape, each with
-`found_by: skill-runner#<skill>`. A personal skill never loads. An
+`found_by: skill-runner#<skill>`. A run a person asked for may also load that
+person's own published personal skills, when the list names them or is
+`[*]`; their own skill comes first, as it does for a skill they name in a
+message. Loading one marks the run and its subagent private, as a personal
+skill named in a message does. A run another agent called acts for nobody and
+loads no personal skill, and no run loads another person's. An
 `.agent.md` file sets the list in metadata, `humagen_skills_loadable`, as one
 comma-separated string.
 
