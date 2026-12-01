@@ -110,6 +110,12 @@ func (p *Platform) autoApprove(ctx context.Context, run runs.Run, q event.Questi
 	if err != nil || !th.Approval.Auto() {
 		return
 	}
+	// The approval agent would be shown what was read with a person's own
+	// account: in such a tree, the person decides (private_tree.go).
+	if _, private := p.privateTree(run.Tenant, run.ID); private {
+		p.log.Info("platform: a question in a conversation that read a person's own accounts was left for them", "tenant", run.Tenant, "run", run.ID, "question", q.ID)
+		return
+	}
 	if isPersonQuestion(q) {
 		p.autoAnswer(ctx, run, q, m, *th.Approval)
 		return

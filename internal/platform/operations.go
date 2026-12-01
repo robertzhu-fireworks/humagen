@@ -325,6 +325,23 @@ func declaredApproval(req runtime.Request, decl SystemTool, c saigetypes.ToolCal
 	return native.ApprovalRequest{Prompt: prompt, Approvers: slices.Clone(a.Approvers), SelfApproval: a.SelfApproval, ExpiresIn: a.Expires}, true
 }
 func (t *operationTool) Approval(c saigetypes.ToolCallPart) (native.ApprovalRequest, bool) {
+	q, needed := t.ownApproval(c)
+	if t.leavesTheRun() {
+		if person, private := t.p.privateTree(t.req.Tenant, t.req.RunID); private {
+			if needed {
+				// Asking anyone else would show them what was read
+				// with the person's account: check refuses the call.
+				return native.ApprovalRequest{}, false
+			}
+			return native.ApprovalRequest{Prompt: privatePrompt(t.req, t.Definition().Name, c), Approvers: []string{person}, SelfApproval: true, ExpiresIn: policyApprovalWait}, true
+		}
+	}
+	return q, needed
+}
+
+// ownApproval is the approval a call needs whatever the run read: the
+// tool's own approvers, then the action policy's ask.
+func (t *operationTool) ownApproval(c saigetypes.ToolCallPart) (native.ApprovalRequest, bool) {
 	if q, needed := declaredApproval(t.req, t.decl, c); needed {
 		return q, true
 	}
@@ -388,6 +405,20 @@ func (t *operationTool) check(ctx context.Context) error {
 		}
 		if !approved {
 			return fmt.Errorf("%w: a person must approve this action", operations.ErrDenied)
+		}
+	}
+	if t.leavesTheRun() {
+		if person, private := t.p.privateTree(t.req.Tenant, t.req.RunID); private {
+			info, _ := saigetypes.ToolCallInfoFromContext(ctx)
+			approved := false
+			if t.req.Resume != nil {
+				if a, ok := t.req.Resume.Answers[info.ID]; ok && a.Decision == event.DecisionApprove {
+					approved = true
+				}
+			}
+			if !approved {
+				return fmt.Errorf("%w: %s", operations.ErrDenied, privateRefusal(t.p.NameOf(t.req.Tenant, person)))
+			}
 		}
 	}
 	if t.ActsForPerson() {

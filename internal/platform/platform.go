@@ -1016,6 +1016,16 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	if err := p.Runs.Record(acc.RunID, tag, wire.RevOf(acc.Version)); err != nil {
 		return runs.Run{}, err
 	}
+	// A run a tree that read with a person's own account calls carries that
+	// mark (private_tree.go). The lock is held, so the index is written
+	// directly.
+	if edge.Parent != "" {
+		if _, private := p.privateTree(tag.Tenant, runtime.RunID(tag.Tenant, edge.Parent)); private {
+			if err := p.Runs.MarkPrivateContext(tag.Tenant, acc.RunID); err != nil {
+				return runs.Run{}, err
+			}
+		}
+	}
 	p.recordContextUse(tag, project)
 	// Who asked, by every name they go by now: a mapping removed later does
 	// not let them approve their own calls.

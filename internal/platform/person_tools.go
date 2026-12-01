@@ -17,6 +17,7 @@ import (
 	"github.com/urmzd/humagen/internal/toolprovider"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/personctx"
+	"github.com/urmzd/humagen/pkg/threads"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/runtime"
@@ -282,12 +283,48 @@ func (t *personServerTool) declaration() SystemTool {
 // audience). Reads need no approval, so this is what keeps what a person's
 // account returns from anyone else who reads the answer. A run whose record
 // or conversation cannot be read is refused.
+//
+// What the agent reads must be the person's alone too: a conversation that
+// holds a message from anyone else, someone removed from it or a
+// conversation shared and then made private again, would let their words
+// steer what is read with the person's account.
 func (p *Platform) aloneWith(req runtime.Request, person string) error {
+	refused := &notOffered{err: errNotAlone, note: notAloneNote}
 	a, err := p.corpusAudienceOf(req)
 	if err != nil || !a.direct() || a.person != person {
-		return &notOffered{err: errNotAlone, note: notAloneNote}
+		return refused
+	}
+	run, err := p.Runs.Get(req.Tenant, req.RunID)
+	if err != nil {
+		return refused
+	}
+	if others, err := p.othersPosted(req.Tenant, run.Thread, person); err != nil || others {
+		return refused
 	}
 	return nil
+}
+
+// othersPosted reports whether a conversation holds a message anyone but
+// person posted. A thread holds at most threads.MaxMessages, read a page at
+// a time.
+func (p *Platform) othersPosted(tenant, thread, person string) (bool, error) {
+	after := ""
+	for range threads.MaxMessages/threads.MaxPage + 1 {
+		msgs, next, err := p.Threads.Messages(tenant, thread, after, threads.MaxPage)
+		if err != nil {
+			return false, err
+		}
+		for _, m := range msgs {
+			if m.By != person {
+				return true, nil
+			}
+		}
+		if next == "" {
+			return false, nil
+		}
+		after = next
+	}
+	return true, nil
 }
 
 func (t *personServerTool) checkCurrent(ctx context.Context) error {

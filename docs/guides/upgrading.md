@@ -15,6 +15,9 @@ host is allowed, or for a person who connected nothing.
   app. Elsewhere the entry agent says to ask in a direct message.
 - Every write waits for that person's approval. The approval agent never
   approves it in Auto.
+- Once a conversation has used a plugin, a call to another agent, a web
+  fetch or any other tool that sends data out waits for that person's
+  approval. A call that also needs someone else's approval is refused there.
 - An agent you declared only to use plugins, such as a `plugins` agent, is no
   longer needed: the entry agent cannot call it with the person's tools, since
   a called agent acts for nobody. Remove it from the Platform document, then

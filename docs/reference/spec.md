@@ -1737,6 +1737,25 @@ asked](../architecture/overview.md#who-is-asked)). What such a run read is not
 taught to shared memory, and a write never goes to the approval agent in Auto:
 it waits for the person.
 
+A conversation that has read with a person's own account keeps it in. From
+the turn that read it, in that turn, every later turn of the conversation and
+every run it calls:
+
+- a call to another agent, and every tool that sends what it is given out of
+  the run (the web, messages, publishing, the shell, new background work or
+  schedules, changes to agents, and any tool of a tool provider), waits for
+  that person's approval, which shows the call's arguments: the agent called
+  and its brief, or the address fetched. Nobody else may approve it;
+- a call that also needs someone else's approval is refused, since asking
+  them would show them what was read;
+- a run it calls carries the same mark, so its own outbound tools wait for
+  the person too, and nothing it says is taught to shared memory;
+- Auto hands nothing in it to the approval agent.
+
+Reads and file writes inside the run, and the person's own plugins, do not
+wait. Plugins are not offered in a conversation that holds a message from
+anyone else, even after they were removed from it.
+
 The entry agent (`humagen`, or `branding.entry_agent`) ships with
 `person_tools`, so a person reaches their plugins through it without a
 separate agent. It opens nothing on its own: with no `tool_servers` ceiling no
