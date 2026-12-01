@@ -445,6 +445,9 @@ func checkChannels(cs []Channel) error {
 		if c.Default != "" && c.Default != openDefault && !defaultName.MatchString(c.Default) {
 			return fmt.Errorf("%s.default: %q is not an agent's name or auto", at, c.Default)
 		}
+		if err := checkChannelMembers(c); err != nil {
+			return fmt.Errorf("%s.%w", at, err)
+		}
 		if b := c.Slack; b != nil {
 			if !clientID.MatchString(b.Client) {
 				return fmt.Errorf("%s.slack.client: %q is not a client's id", at, b.Client)
@@ -459,6 +462,49 @@ func checkChannels(cs []Channel) error {
 	}
 	if total > maxChannels {
 		return fmt.Errorf("channels: a project has at most %d channels, general among them, not %d", maxChannels, total)
+	}
+	return nil
+}
+
+// maxChannelMembers is how many entries a restricted channel lists, as the
+// project store bounds it.
+const maxChannelMembers = 100
+
+// channelMemberRole is a role a channel's members name, as a project's
+// members name one (projects.ValidRole).
+var channelMemberRole = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]{0,63}$`)
+
+// checkChannelMembers checks a channel's members: general and a channel
+// bound to Slack are not restricted, and the list holds at most 100
+// subjects and role:<name> entries, none blank, "*" or twice. Its error
+// starts with "members" or "slack".
+func checkChannelMembers(c Channel) error {
+	if !c.Members.Set {
+		return nil
+	}
+	switch {
+	case c.Name == generalChannel:
+		return fmt.Errorf("members: general is read by everyone who reads the project; restrict another channel")
+	case c.Slack != nil:
+		return fmt.Errorf("slack: a restricted channel is bound to no Slack channel, as Slack's own members read what is posted there")
+	case len(c.Members.List) > maxChannelMembers:
+		return fmt.Errorf("members: at most %d, not %d", maxChannelMembers, len(c.Members.List))
+	}
+	seen := map[string]int{}
+	for i, who := range c.Members.List {
+		at := fmt.Sprintf("members[%d]", i)
+		switch {
+		case who == "*":
+			return fmt.Errorf("%s: a channel names people or roles, not *; leave members out to let the whole project read it", at)
+		case strings.TrimSpace(who) != who || who == "" || len(who) > 255 || checkText(who, 255, false) != nil:
+			return fmt.Errorf("%s: a person's subject or role:<name>, on one line of at most 255 bytes", at)
+		case strings.HasPrefix(who, expertRolePrefix) && !channelMemberRole.MatchString(strings.TrimPrefix(who, expertRolePrefix)):
+			return fmt.Errorf("%s: %q is not a role: role:<name>, letters, digits, dashes and underscores", at, who)
+		}
+		if j, dup := seen[who]; dup {
+			return fmt.Errorf("%s: %q is members[%d] again", at, who, j)
+		}
+		seen[who] = i
 	}
 	return nil
 }

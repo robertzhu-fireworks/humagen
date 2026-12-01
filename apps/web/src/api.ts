@@ -2474,6 +2474,8 @@ export interface Channel {
   default?: string;
   /** The Slack channel it is bound to: a Slack thread there is a shared thread here. */
   slack?: { client: string; channel: string; direction?: BridgeDirection };
+  /** Who reads it, when it is restricted to some of the project's readers; absent inherits. */
+  members?: string[];
   archived?: boolean;
   managed?: string;
   version: number;

@@ -272,3 +272,7 @@ func (p *Platform) ClientAction(ctx context.Context, tenant, client, name string
 // BreakAnswerViews makes every answer's message fail to be read back once
 // the answer is recorded.
 func (p *Platform) BreakAnswerViews() { p.breakAnswerView = true }
+
+// PrivateThread is privateThread: whether nothing of a conversation becomes
+// project-wide.
+func (p *Platform) PrivateThread(tenant, id string) bool { return p.privateThread(tenant, id) }

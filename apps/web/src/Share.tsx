@@ -328,6 +328,7 @@ export function ShareDialog({
 
   const inThread = thread.participants.filter((p) => p.kind === "person").map((p) => p.name);
   const names = channels?.map((c) => c.name) ?? [];
+  const restricted = (n: string) => !!channels?.find((c) => c.name === n)?.members;
   if (!names.includes("general")) names.unshift("general");
   if (project === thread.project && thread.channel && !names.includes(thread.channel))
     names.push(thread.channel);
@@ -393,7 +394,10 @@ export function ShareDialog({
             </select>
           </Label>
           {!session && (
-            <Label text={words.shareChannel}>
+            <Label
+              text={words.shareChannel}
+              hint={restricted(channel) ? words.membersOnlyHint : undefined}
+            >
               <select
                 className={field}
                 value={channel}
@@ -402,7 +406,7 @@ export function ShareDialog({
               >
                 {names.map((n) => (
                   <option key={n} value={n}>
-                    {words.channel(n)}
+                    {restricted(n) ? words.membersOnly(words.channel(n)) : words.channel(n)}
                   </option>
                 ))}
               </select>

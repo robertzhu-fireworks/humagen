@@ -3342,6 +3342,7 @@ var copyKeyList = []string{
 	"threads.fromSlack",
 	"threads.general",
 	"threads.inSlack",
+	"threads.membersOnlyHint",
 	"threads.message",
 	"threads.missingChannel",
 	"threads.missingTask",

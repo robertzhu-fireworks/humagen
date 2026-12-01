@@ -2,12 +2,14 @@ package platform
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/projects"
+	"github.com/urmzd/humagen/pkg/threads"
 )
 
 // A project's channels and its experts. The project store keeps them and
@@ -25,6 +27,9 @@ type ChannelInput struct {
 	// Slack binds the channel to a Slack channel of a Slack client in the
 	// workspace, whose bot is already in it.
 	Slack *projects.SlackBinding `json:"slack,omitempty"`
+	// Members restricts the channel to those it names (projects.Channel):
+	// absent or null inherits the project's audience, [] closes it.
+	Members *[]string `json:"members,omitempty"`
 }
 
 // ChannelUpdate changes a channel's title, purpose and default, as a whole:
@@ -36,6 +41,35 @@ type ChannelUpdate struct {
 	Purpose string                 `json:"purpose"`
 	Default string                 `json:"default"`
 	Slack   *projects.SlackBinding `json:"slack"`
+	// Members, unlike the rest, is kept when it is left out: null restores
+	// the project's audience, [] closes the channel, and a list restricts
+	// it to those it names.
+	Members MembersChange `json:"members"`
+}
+
+// MembersChange is what an update says of a channel's members: nothing
+// (Set false), or the members it is to have, nil to inherit.
+type MembersChange struct {
+	Set   bool
+	Value *[]string
+}
+
+// UnmarshalJSON reads null as inheriting and a list as the members.
+func (m *MembersChange) UnmarshalJSON(raw []byte) error {
+	m.Set = true
+	if string(raw) == "null" {
+		m.Value = nil
+		return nil
+	}
+	var list []string
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return fmt.Errorf("%w: members is a list of people and roles, or null", projects.ErrInvalid)
+	}
+	if list == nil {
+		list = []string{}
+	}
+	m.Value = &list
+	return nil
 }
 
 // Experts is the experts a project lists, at a version.
@@ -51,19 +85,37 @@ func (p *Platform) Channels(tenant, project string) ([]projects.Channel, error) 
 
 // CreateChannel adds a channel to a project.
 func (p *Platform) CreateChannel(ctx context.Context, tenant, project string, w projects.Writer, in ChannelInput) (projects.Channel, error) {
-	return p.createChannel(ctx, tenant, project, w, in, nil)
+	return p.createChannel(ctx, tenant, project, w, in, nil, nil)
 }
 
 // CreateChannelAs is CreateChannel as who writes it: a default naming an agent
 // they may not read is refused as one that does not exist.
 func (p *Platform) CreateChannelAs(ctx context.Context, who auth.Principal, project string, w projects.Writer, in ChannelInput) (projects.Channel, error) {
-	return p.createChannel(ctx, who.Tenant, project, w, in, p.Seer(who).Agent)
+	return p.createChannel(ctx, who.Tenant, project, w, in, p.Seer(who).Agent, p.writerAdmitted(who))
 }
 
-func (p *Platform) createChannel(ctx context.Context, tenant, project string, w projects.Writer, in ChannelInput, sees func(string) bool) (projects.Channel, error) {
+// writerAdmitted reports whether a channel as written admits its writer:
+// one who restricts a channel lists themselves, by subject or a role they
+// hold, unless they hold projects:govern, the way back into a closed one.
+func (p *Platform) writerAdmitted(who auth.Principal) func(projects.Channel) error {
+	r := ReaderOf(who)
+	return func(c projects.Channel) error {
+		if r.Govern && r.Subject != "" || c.Admits(r) {
+			return nil
+		}
+		return fmt.Errorf("%w: you would not read #%s: list yourself, or a role you hold, among its members", projects.ErrInvalid, c.Name)
+	}
+}
+
+func (p *Platform) createChannel(ctx context.Context, tenant, project string, w projects.Writer, in ChannelInput, sees func(string) bool, admitted func(projects.Channel) error) (projects.Channel, error) {
 	project = projects.NameOf(project)
 	if !p.HasProject(tenant, project) {
 		return projects.Channel{}, projects.ErrNotFound
+	}
+	if in.Members != nil && admitted != nil {
+		if err := admitted(projects.Channel{Name: in.Name, Members: in.Members}); err != nil {
+			return projects.Channel{}, err
+		}
 	}
 	if err := p.checkDefault(ctx, tenant, project, in.Default, sees); err != nil {
 		return projects.Channel{}, err
@@ -72,13 +124,13 @@ func (p *Platform) createChannel(ctx context.Context, tenant, project string, w 
 		return projects.Channel{}, err
 	}
 	return p.Projects.CreateChannel(tenant, projects.Channel{
-		Project: project, Name: in.Name, Title: strings.TrimSpace(in.Title), Purpose: strings.TrimSpace(in.Purpose), Default: in.Default, Slack: in.Slack,
+		Project: project, Name: in.Name, Title: strings.TrimSpace(in.Title), Purpose: strings.TrimSpace(in.Purpose), Default: in.Default, Slack: in.Slack, Members: in.Members,
 	}, w, p.now())
 }
 
 // UpdateChannel changes a channel's title, purpose and default.
 func (p *Platform) UpdateChannel(ctx context.Context, tenant, project, name string, w projects.Writer, in ChannelUpdate) (projects.Channel, error) {
-	return p.updateChannel(ctx, tenant, project, name, w, in, nil, nil)
+	return p.updateChannel(ctx, tenant, project, name, w, in, nil, nil, nil)
 }
 
 // UpdateChannelAs is UpdateChannel as who writes it: a default naming an
@@ -88,6 +140,10 @@ func (p *Platform) UpdateChannelAs(ctx context.Context, who auth.Principal, proj
 	seer := p.Seer(who)
 	// Whether who hosts its client is read now, not under the store's lock.
 	if cur, err := p.Projects.Channel(who.Tenant, projects.NameOf(project), name); err == nil {
+		// A channel its writer may not see is one that does not exist.
+		if !seer.ChannelVisible(cur) {
+			return projects.Channel{}, projects.ChannelNotFound(projects.NameOf(project), name)
+		}
 		seer.Channel(cur)
 	}
 	if in.Slack != nil {
@@ -95,16 +151,21 @@ func (p *Platform) UpdateChannelAs(ctx context.Context, who auth.Principal, proj
 	}
 	return p.updateChannel(ctx, who.Tenant, project, name, w, in, seer.Agent, func(c projects.Channel) bool {
 		return seer.Channel(c).Default != c.Default
-	})
+	}, p.writerAdmitted(who))
 }
 
 // hidden, when set, reports whether a channel's default was not shown to its
 // writer: an update that names none keeps it. It is asked of the channel as
 // it is under the store's lock.
-func (p *Platform) updateChannel(ctx context.Context, tenant, project, name string, w projects.Writer, in ChannelUpdate, sees func(string) bool, hidden func(projects.Channel) bool) (projects.Channel, error) {
+func (p *Platform) updateChannel(ctx context.Context, tenant, project, name string, w projects.Writer, in ChannelUpdate, sees func(string) bool, hidden func(projects.Channel) bool, admitted func(projects.Channel) error) (projects.Channel, error) {
 	project = projects.NameOf(project)
 	if !p.HasProject(tenant, project) {
 		return projects.Channel{}, projects.ErrNotFound
+	}
+	if in.Members.Set && in.Members.Value != nil {
+		if err := p.MayRestrict(tenant, project, name); err != nil {
+			return projects.Channel{}, err
+		}
 	}
 	if err := p.checkDefault(ctx, tenant, project, in.Default, sees); err != nil {
 		return projects.Channel{}, err
@@ -118,8 +179,47 @@ func (p *Platform) updateChannel(ctx context.Context, tenant, project, name stri
 		if !keep {
 			c.Default = in.Default
 		}
+		if in.Members.Set {
+			c.Members = in.Members.Value
+			// An owner does not write themselves out of a channel; a
+			// governor may, and closes it ([]) the same way.
+			if admitted != nil {
+				if err := admitted(*c); err != nil {
+					return err
+				}
+			}
+		}
 		return nil
 	})
+}
+
+// MayRestrict refuses to restrict a channel whose content Slack's own
+// members read, which Humagen cannot confine: one that is a Slack client's
+// home, or that holds a thread a surface filed, kept even after it was
+// unbound (ErrInUse). A binding is refused by the channel's own check.
+func (p *Platform) MayRestrict(tenant, project, name string) error {
+	if name == projects.General {
+		return nil
+	}
+	cs, err := p.Clients.List(tenant)
+	if err != nil {
+		return err
+	}
+	for _, c := range cs {
+		if c.Home != nil && projects.NameOf(c.Home.Project) == project && c.Home.Channel == name {
+			return fmt.Errorf("%w: #%s is a client's home, where Slack's own members read what it files; move the home first", projects.ErrInUse, name)
+		}
+	}
+	held, err := p.Threads.Records(tenant, func(th threads.Thread) bool {
+		return th.Project == project && th.Channel == name && th.Surface != nil
+	})
+	if err != nil {
+		return err
+	}
+	if len(held) > 0 {
+		return fmt.Errorf("%w: #%s holds threads from Slack or GitHub, whose own members read them; restrict a new channel instead", projects.ErrInUse, name)
+	}
+	return nil
 }
 
 // MayBind holds a change to a channel's Slack binding to the client's side:
@@ -170,6 +270,15 @@ func (p *Platform) Bindings(tenant, client string) ([]projects.Binding, error) {
 // no new threads. General is never archived.
 func (p *Platform) ArchiveChannel(tenant, project, name string, w projects.Writer) (projects.Channel, error) {
 	return p.Projects.ArchiveChannel(tenant, projects.NameOf(project), name, w, p.now())
+}
+
+// ArchiveChannelAs is ArchiveChannel as who asks it: a restricted channel
+// they are not in answers as one that does not exist.
+func (p *Platform) ArchiveChannelAs(who auth.Principal, project, name string, w projects.Writer) (projects.Channel, error) {
+	if cur, err := p.Projects.Channel(who.Tenant, projects.NameOf(project), name); err == nil && !p.Seer(who).ChannelVisible(cur) {
+		return projects.Channel{}, projects.ChannelNotFound(projects.NameOf(project), name)
+	}
+	return p.ArchiveChannel(who.Tenant, project, name, w)
 }
 
 // ProjectExperts returns the experts a project lists.

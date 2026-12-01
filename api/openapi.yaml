@@ -15751,8 +15751,10 @@ components:
       description: |
         One place in a project where threads live. Its name is its identity
         in the project and never changes. A channel has its project's
-        visibility. `general` is in every project and reads as version 0
-        until it is first written.
+        visibility unless `members` restricts it. `general` is in every
+        project and reads as version 0 until it is first written. A
+        restricted channel the caller is not in is never listed, and a
+        request naming it answers as one naming a channel that is not there.
       type: object
       required: [project, name, version, created_at, updated_at]
       properties:
@@ -15777,6 +15779,10 @@ components:
             bindings then read as bound at the channel's last change.
           type: string
           format: date-time
+        members: {$ref: "#/components/schemas/ChannelMembers"}
+        members_file:
+          description: The platform file declares `members`. A file that stops declaring them restores the project's audience.
+          type: boolean
         archived:
           description: It and its threads stay, and it takes no new threads.
           type: boolean
@@ -15810,8 +15816,23 @@ components:
         purpose: {type: string, maxLength: 200}
         default: {type: string}
         slack: {$ref: "#/components/schemas/SlackBinding"}
+        members: {$ref: "#/components/schemas/ChannelMembers"}
+    ChannelMembers:
+      description: |
+        Who reads a restricted channel, and every thread, run, file and
+        notification in it: the project's readers who match an entry, a
+        subject or `role:<name>` for its holders (a machine matches only its
+        own subject). Absent or null inherits the project's audience; `[]`
+        closes the channel to everyone but `projects:govern`. At most 100,
+        none blank, `*` or twice. `general` always inherits, a restricted
+        channel is bound to no Slack channel, and one that is a client's home
+        or holds threads from Slack or GitHub is not restricted (409). Whoever
+        writes a list matches it, unless they hold `projects:govern`.
+      type: [array, "null"]
+      maxItems: 100
+      items: {type: string, maxLength: 255}
     ChannelUpdate:
-      description: A channel's title, purpose, default and Slack binding, as a whole.
+      description: A channel's title, purpose, default and Slack binding, as a whole, and its members when the body names them.
       type: object
       additionalProperties: false
       required: [version]
@@ -15821,6 +15842,9 @@ components:
         purpose: {type: string, maxLength: 200}
         default: {type: string}
         slack: {$ref: "#/components/schemas/SlackBinding"}
+        members:
+          description: Left out keeps the channel's members; null restores the project's audience; `[]` closes it; a list restricts it (ChannelMembers).
+          allOf: [{$ref: "#/components/schemas/ChannelMembers"}]
     SlackBinding:
       description: |
         The Slack channel a channel is bound to: a Slack thread there is a

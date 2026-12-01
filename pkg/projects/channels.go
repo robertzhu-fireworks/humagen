@@ -26,6 +26,8 @@ const (
 	MaxPurpose     = 200
 	// MaxBindings is how many channels one Slack client is bound to.
 	MaxBindings = 200
+	// MaxChannelMembers is how many entries a restricted channel lists.
+	MaxChannelMembers = 100
 )
 
 // ChannelChanged is what a change to one of a project's channels records.
@@ -33,7 +35,7 @@ const ChannelChanged = "channel"
 
 // Channel is one place in a project where threads live. Its name is its
 // identity within the project and never changes. A channel has its
-// project's visibility.
+// project's visibility, unless Members restricts it.
 type Channel struct {
 	// Project is the project it is in. "" is the root.
 	Project string `json:"project"`
@@ -53,6 +55,17 @@ type Channel struct {
 	// is made or moved, kept while it holds, and zero while unbound. A
 	// client's app posts nothing announced before it (Binding.BoundAt).
 	BoundAt time.Time `json:"bound_at,omitzero"`
+	// Members, when set, narrows who reads the channel and everything in it
+	// to the project's readers who match one entry: a subject, or
+	// role:<name> for a policy role's holders (a machine matches only its
+	// own subject). Nil inherits the project's audience; an empty list
+	// closes the channel to everyone but projects:govern. General always
+	// inherits, and a restricted channel is bound to no Slack channel.
+	Members *[]string `json:"members,omitempty"`
+	// MembersFile says the platform file declared Members: a file that
+	// stops declaring them restores inheritance, and one that never
+	// declared them keeps what the API set.
+	MembersFile bool `json:"members_file,omitempty"`
 	// Archived keeps the channel and its threads, and takes no new ones.
 	Archived bool `json:"archived,omitempty"`
 	// Managed is ManagedFile when the platform file declares the channel.
@@ -181,14 +194,64 @@ func (c Channel) validate() error {
 		return fmt.Errorf("%w: an archived channel is bound to nothing", ErrInvalid)
 	case c.Managed != "" && c.Managed != ManagedFile:
 		return fmt.Errorf("%w: a channel is managed by the file or not at all", ErrInvalid)
+	case c.Members != nil && c.Name == General:
+		return fmt.Errorf("%w: #%s is read by everyone who reads the project; restrict another channel", ErrInvalid, General)
+	case c.Members != nil && c.Slack != nil:
+		return fmt.Errorf("%w: a restricted channel is bound to no Slack channel, as Slack's own members read what is posted there", ErrInUse)
+	}
+	return CheckChannelMembers(c.Members)
+}
+
+// CheckChannelMembers checks a restricted channel's entries: at most
+// MaxChannelMembers, each a subject or role:<name>, none blank, "*" or
+// named twice. Nil, which inherits, and empty, which closes, are both well
+// formed.
+func CheckChannelMembers(ms *[]string) error {
+	if ms == nil {
+		return nil
+	}
+	if len(*ms) > MaxChannelMembers {
+		return fmt.Errorf("%w: a channel lists at most %d members", ErrInvalid, MaxChannelMembers)
+	}
+	seen := map[string]bool{}
+	for _, who := range *ms {
+		if who == Everyone {
+			return fmt.Errorf("%w: a channel's members name people or roles, not %q; leave members out to let the whole project read it", ErrInvalid, Everyone)
+		}
+		if err := validWho(who); err != nil {
+			return err
+		}
+		if seen[who] {
+			return fmt.Errorf("%w: %s is listed twice", ErrInvalid, who)
+		}
+		seen[who] = true
 	}
 	return nil
+}
+
+// Restricted reports whether a channel narrows its project's audience.
+func (c Channel) Restricted() bool { return c.Members != nil }
+
+// Admits reports whether a reader of the channel's project is in its
+// audience: everyone for a channel that inherits, else a reader matching
+// one of its members. projects:govern is the caller's to weigh.
+func (c Channel) Admits(r Reader) bool {
+	if c.Members == nil {
+		return true
+	}
+	return slices.ContainsFunc(*c.Members, r.matches)
+}
+
+// sameMembers reports whether two channels list the same audience: nil and
+// empty differ.
+func sameMembers(a, b *[]string) bool {
+	return a == nil && b == nil || a != nil && b != nil && slices.Equal(*a, *b)
 }
 
 // sameChannel reports whether two versions of a channel hold the same fields.
 func sameChannel(a, b Channel) bool {
 	return a.Title == b.Title && a.Purpose == b.Purpose && a.Default == b.Default && a.Archived == b.Archived && a.Managed == b.Managed &&
-		sameBinding(a.Slack, b.Slack)
+		sameBinding(a.Slack, b.Slack) && sameMembers(a.Members, b.Members) && a.MembersFile == b.MembersFile
 }
 
 func (a SlackBinding) Equal(b SlackBinding) bool {
@@ -270,6 +333,13 @@ func cloneChannel(c Channel) Channel {
 		binding := *c.Slack
 		c.Slack = &binding
 	}
+	if c.Members != nil {
+		ms := slices.Clone(*c.Members)
+		if ms == nil {
+			ms = []string{}
+		}
+		c.Members = &ms
+	}
 	return c
 }
 func chanPtr(c Channel) *Channel { c = cloneChannel(c); return &c }
@@ -338,10 +408,7 @@ func (t *tenant) channel(project, name string) (Channel, bool) {
 
 // putChannel writes a channel's record.
 func (w *write) putChannel(c Channel) {
-	if c.Slack != nil {
-		b := *c.Slack
-		c.Slack = &b
-	}
+	c = cloneChannel(c)
 	w.t.channels[channelKey(c.Project, c.Name)] = c
 	w.put(keyChannel+channelKey(c.Project, c.Name), c)
 }
@@ -399,7 +466,7 @@ func (s *Store) Channel(tenantName, project, name string) (Channel, error) {
 // keeps at most MaxChannels.
 func (s *Store) CreateChannel(tenantName string, c Channel, w Writer, at time.Time) (Channel, error) {
 	c = cloneChannel(c)
-	c.Archived, c.Managed = false, ""
+	c.Archived, c.Managed, c.MembersFile = false, "", false
 	c.Default = legacy.Default(c.Default)
 	if err := c.validate(); err != nil {
 		return Channel{}, err
@@ -491,6 +558,7 @@ func (s *Store) updateChannel(tenantName, project, name string, version int, w W
 		return Channel{}, fmt.Errorf("%w: only the platform file manages a channel", ErrInvalid)
 	}
 	next.Version, next.CreatedBy, next.CreatedAt, next.UpdatedBy, next.UpdatedAt = cur.Version, cur.CreatedBy, cur.CreatedAt, cur.UpdatedBy, cur.UpdatedAt
+	next.MembersFile = cur.MembersFile
 	next.Default = legacy.Default(next.Default)
 	if err := next.validate(); err != nil {
 		return Channel{}, err
@@ -548,7 +616,8 @@ func (s *Store) archiveChannel(tenantName, project, name string, w Writer, at ti
 // purpose and default the file sets. The file writes as projects:govern. A
 // declaration that changes nothing writes nothing and keeps the version.
 func (s *Store) UpsertChannel(tenantName string, c Channel, by string, at time.Time) (Channel, error) {
-	c.Archived, c.Managed = false, ManagedFile
+	c = cloneChannel(c)
+	c.Archived, c.Managed, c.MembersFile = false, ManagedFile, c.Members != nil
 	c.Default = legacy.Default(c.Default)
 	if err := c.validate(); err != nil {
 		return Channel{}, err
@@ -571,8 +640,19 @@ func (s *Store) upsertChannel(tenantName string, c Channel, by string, at time.T
 	if !ok {
 		return s.createChannel(tenantName, c, Writer{By: by, Govern: true}, at)
 	}
-	next := cur
+	next := cloneChannel(cur)
 	next.Title, next.Purpose, next.Default, next.Slack, next.Archived, next.Managed = c.Title, c.Purpose, c.Default, c.Slack, false, ManagedFile
+	// The file owns members it declares; one that stops declaring them
+	// restores inheritance, and one that never did keeps the API's.
+	switch {
+	case c.Members != nil:
+		next.Members, next.MembersFile = c.Members, true
+	case cur.MembersFile:
+		next.Members, next.MembersFile = nil, false
+	}
+	if err := next.validate(); err != nil {
+		return Channel{}, err
+	}
 	if sameChannel(cur, next) {
 		return cur, nil
 	}
@@ -600,8 +680,8 @@ func (s *Store) releaseChannel(tenantName, project, name, by string, at time.Tim
 	if cur.Managed == "" {
 		return cur, nil
 	}
-	next := cur
-	next.Managed = ""
+	next := cloneChannel(cur)
+	next.Managed, next.MembersFile = "", false
 	return s.replaceChannel(tx, cur, next, by, at)
 }
 
@@ -627,4 +707,11 @@ func (s *Store) replaceChannel(tx *write, cur, next Channel, by string, at time.
 		return Channel{}, err
 	}
 	return cloneChannel(next), nil
+}
+
+// ChannelNotFound is the refusal of a channel that is not there, in the
+// words a read of one gives: a channel its reader may not see answers the
+// same.
+func ChannelNotFound(project, name string) error {
+	return fmt.Errorf("%w: #%s in %s", ErrNotFound, name, display(project))
 }

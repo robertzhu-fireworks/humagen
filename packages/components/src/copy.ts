@@ -5880,6 +5880,9 @@ export const defaultCopy = {
     /** Under the project, once an agent has run in the conversation. */
     shareProjectFixed: "The project can't change once an agent has answered here.",
     shareChannel: "Channel",
+    /** A channel restricted to its members, as the Share dialog names it, and what choosing it means. */
+    membersOnly: (channel: string) => `${channel} (members only)`,
+    membersOnlyHint: "Only the channel's members read it.",
     shareAdd: "People to add",
     shareAddHint: "Type a name or a handle",
     /** Once shared: who was told, and who the share named but did not add, each with the platform's reason. */
