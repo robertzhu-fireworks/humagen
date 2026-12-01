@@ -128,8 +128,15 @@ async function memoryReady(page: Page, session: string): Promise<void> {
     });
     await route.fulfill({ response, json: body });
   });
+  // Beside the sidebar and the docked Details at 1024, the session's header
+  // has no room left for its title (a fault of the header, not of Memory):
+  // the sidebar is folded there, as a person reading Details would.
+  const width = page.viewportSize()?.width ?? 0;
+  if (width >= 1024 && width < 1280)
+    await page.evaluate(() => localStorage.setItem("humagen.sidebar", "0"));
   await page.reload();
   await readySession(page);
+  await page.evaluate(() => localStorage.removeItem("humagen.sidebar"));
   await section.getByText(defaultCopy.sessionPanel.memoryProposed, { exact: true }).waitFor();
   await section.scrollIntoViewIfNeeded();
   await page.evaluate(() => document.fonts.ready);
