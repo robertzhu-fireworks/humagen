@@ -880,7 +880,7 @@ bounded on every path:
 | Path | Who is asked |
 |------|--------------|
 | A message that names no agent where the default is `*` | the best 3 matches search finds; none when nothing matches |
-| A reply a Slack thread listens to | the thread's own agents, at most 5; a thread with none asks the best 3 matches, and none when nothing matches. A reply its poster may not post is refused first, and asks nothing |
+| A reply a Slack thread listens to | the thread's own agents (those it selected, its default, else those that answered in it), at most 5; a thread with none asks the best 3 matches, and none when nothing matches. A reply its poster may not post is refused first, and asks nothing |
 | A message posted while agents work | one question, about the follow-up |
 | `GET /api/join` | the best 3 matches, and only for a caller who holds `runs:write`; anyone else gets what search found, with nothing asked |
 
