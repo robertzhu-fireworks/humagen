@@ -26,8 +26,9 @@ const maxMemorySearchHits = 20
 // MemoryActor is what a person may do to memory trees, by the same rules as
 // their notes: a person's own tree is theirs alone, a project's is read
 // where they see the project, proposed to with projects:write and decided by
-// whoever may change its notes, and an agent's is read where they see the
-// agent and written with agents:write.
+// whoever may change its notes, an agent's is read where they see the
+// agent and written with agents:write, and a conversation's is read by
+// whoever reads the conversation and written by whoever may post in it.
 func (p *Platform) MemoryActor(who auth.Principal) drive.Actor {
 	subject := ""
 	if who.Kind == auth.User {
@@ -47,6 +48,12 @@ func (p *Platform) MemoryActor(who auth.Principal) drive.Actor {
 				return drive.Grant{}
 			}
 			change := who.Can(auth.AgentsWrite) && (t.Project == "" || p.MayChangeNotes(who, t.Project) == nil)
+			return drive.Grant{Read: true, Propose: who.Can(auth.RunsWrite), Write: change, Approve: change}
+		case drive.ConversationKind:
+			if !seer.MemoryOwner(memory.ConversationOwner(t.Thread)) {
+				return drive.Grant{}
+			}
+			change := p.mayChangeConversationNotes(who, t.Thread) == nil
 			return drive.Grant{Read: true, Propose: who.Can(auth.RunsWrite), Write: change, Approve: change}
 		}
 		return drive.Grant{}
@@ -100,7 +107,8 @@ func (p *Platform) runActor(run runs.Run) drive.Actor {
 // MemoryMounts are the memory trees a run's instance is given: its agent's
 // memory and each project's on its chain, read-only above its own project,
 // and its requester's own memory where their notes reach the run, by the rule
-// the turn's context follows.
+// the turn's context follows. A conversation's notes are not mounted: the
+// turn's text carries them.
 func (p *Platform) MemoryMounts(run runs.Run) []drive.Mount {
 	project := p.RunPlace(run.Tenant, run).Project
 	mounts := []drive.Mount{{Tree: drive.Agent("", run.Agent), Dir: drive.Agent("", run.Agent).Mount()}}
@@ -269,7 +277,9 @@ func (p *Platform) SearchMemory(ctx context.Context, who auth.Principal, query s
 		if len(trees) == drive.MaxSearchTrees {
 			break
 		}
-		if t.Kind != drive.PersonKind && actor.Grants(t).Read {
+		// A conversation's notes are searched in that conversation, by
+		// its runs; here they would crowd out the trees the workspace shares.
+		if t.Kind != drive.PersonKind && t.Kind != drive.ConversationKind && actor.Grants(t).Read {
 			trees = append(trees, t)
 		}
 	}

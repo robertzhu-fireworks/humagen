@@ -13,6 +13,10 @@ import (
 	"github.com/urmzd/humagen/pkg/memory"
 )
 
+// noteKinds are the layers of remembered notes, which a read policy of Ask or
+// Never withholds.
+var noteKinds = map[string]bool{"agent_notes": true, "notes": true, "project_notes": true, "ancestor_notes": true, "personal_notes": true, "conversation_notes": true}
+
 // Personal layers belong to the effective human actor, never the machine or
 // another participant. A private memory crosses into shared work only by the
 // person's explicit preference. Preview uses these exact same layers.
@@ -30,9 +34,8 @@ func (p *Platform) personalLayers(tenant, project, subject string) []ContextLaye
 	if !own && !prefs.UsePersonalMemoryInProjects {
 		return out
 	}
-	owner := memory.PersonalOwner(subject)
-	if text := p.promptOf(tenant, owner, "What the person asking has chosen to remember:"); text != "" {
-		out = append(out, ContextLayer{Kind: "personal_notes", From: subject, Text: text, Budget: memory.MaxNotes * memory.MaxChars, Used: p.noteCharacters(tenant, owner), Sent: true, Unit: "characters"})
+	if l, ok := p.noteLayer(tenant, "personal_notes", subject, memory.PersonalOwner(subject), "What the person asking has chosen to remember:"); ok {
+		out = append(out, l)
 	}
 	return out
 }
@@ -62,6 +65,9 @@ func (p *Platform) recordContextUse(tag event.Envelope, project string) {
 	for _, pr := range p.Projects.Tree(tag.Tenant).Chain(project) {
 		owners = append(owners, memory.ProjectOwner(pr.Name))
 	}
+	if thread := wire.Meta(tag)[runs.MetaThread]; thread != "" {
+		owners = append(owners, memory.ConversationOwner(thread))
+	}
 	if subject := personOf(wire.ActorOf(tag)); subject != "" && wire.Meta(tag)["_humagen.context.personal_memory"] == "true" {
 		owners = append(owners, memory.PersonalOwner(subject))
 	}
@@ -74,11 +80,13 @@ func (p *Platform) recordContextUse(tag event.Envelope, project string) {
 
 // turnContext applies the effective read policy before any remembered content
 // reaches a model. Ask is an explicit tool approval path, never an automatic read.
+// The conversation whose notes the turn is sent is the one meta files it in.
 func (p *Platform) turnContext(tenant, project, channel, agent, subject, body string, meta map[string]string) string {
 	decision := p.ActionDecision(tenant, project, agent, subject, operations.ReadContext)
 	withheld := decision == operations.Ask || decision == operations.Never || meta[operations.MetaForceAsk] == "true"
+	thread := meta[runs.MetaThread]
 	if !withheld {
-		return p.personalContext(tenant, project, subject, p.contextIn(tenant, project, channel, agent, body), meta)
+		return p.personalContext(tenant, project, subject, p.contextIn(tenant, project, channel, agent, thread, body), meta)
 	}
 	tree := p.Projects.Tree(tenant)
 	chain := tree.Chain(project)
@@ -86,8 +94,8 @@ func (p *Platform) turnContext(tenant, project, channel, agent, subject, body st
 		chain = []projects.Project{{Name: project}, tree.Root()}
 	}
 	layers := []ContextLayer{}
-	for _, layer := range p.turnLayers(tenant, tree, chain, project, channel, agent) {
-		if layer.Kind != "agent_notes" && layer.Kind != "notes" && layer.Kind != "project_notes" && layer.Kind != "ancestor_notes" {
+	for _, layer := range p.turnLayers(tenant, tree, chain, project, channel, agent, thread) {
+		if !noteKinds[layer.Kind] {
 			layers = append(layers, layer)
 		}
 	}

@@ -1165,6 +1165,12 @@ export interface NoteList {
   notes: Note[];
 }
 
+/** A session's own notes, and whether the caller may add, approve and remove them. */
+export interface SessionNoteList {
+  notes: Note[];
+  can_write: boolean;
+}
+
 export interface NoteInput {
   text: string;
   kind?: "fact" | "decision" | "preference" | "person" | "risk";

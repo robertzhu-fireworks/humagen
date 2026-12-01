@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/memory"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
 )
@@ -149,9 +150,12 @@ func (p *Platform) ApproveDeletion(who auth.Principal, id string) error {
 	if err := p.Threads.Purge(who.Tenant, id, who.Subject, p.now()); err != nil {
 		return err
 	}
-	// Its scratchpads go with its messages.
+	// Its scratchpads go with its messages, and so do its notes.
 	if err := p.Scratchpads.DeleteThread(context.Background(), who.Tenant, id); err != nil {
 		p.log.Info("platform: a deleted conversation's scratchpads were not removed", "thread", id, "error", err)
+	}
+	if err := p.Memory.Drop(who.Tenant, memory.ConversationOwner(id)); err != nil {
+		p.log.Info("platform: a deleted conversation's notes were not removed", "thread", id, "error", err)
 	}
 	return nil
 }

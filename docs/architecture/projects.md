@@ -513,11 +513,12 @@ An agent's turn is given, in this order:
 |---|---|---|---|
 | 0 | The skills the message names, each under its name, after a line that ranks them below the agent's instructions | the pinned `_warp.skills` | 8,000 characters each, at most 4 named and a client's command |
 | 1 | Project instructions, root first, then each project down to the thread's, then the channel's purpose | `Project.Instructions`, `Channel.Purpose` | 4,000 characters per project, 8,000 in all; the farthest ancestors are dropped first, with "(instructions of Acme not sent)" |
-| 2 | Project memory, the thread's project first, then its ancestors | `pkg/memory` owners `project:<name>`, and `project:` for the root | own notes as today (at most 15,000 characters); ancestors share 6,000, nearest first, with "(n more notes from Field not sent)" |
+| 2 | Project memory, the thread's project first, then its ancestors | `pkg/memory` owners `project:<name>`, and `project:` for the root | own notes at most `memory.MaxPrompt` (16,000 characters), the newest that fit, with "(n more earlier notes not sent)"; ancestors share 6,000, nearest first, with "(n more notes from Field not sent)" |
 | 3 | The agent's instructions | the pinned revision's `AgentSpec.SystemPrompt`, which fiber sends as the system message | fiber's |
-| 4 | The agent's memory | `pkg/memory` owner `<agent>` | as today |
-| 5 | The thread | the branch so far, one turn a line: human messages, and follow-ups through the API, by the name and handle of who wrote or asked them, agents' answers by agent name, then a line that ends it and names who posted the message | the workspace history limit, as today |
-| 6 | The message | as posted | 8,000 characters |
+| 4 | The agent's memory | `pkg/memory` owner `<agent>` | 16,000 characters, as layer 2's own |
+| 5 | The conversation's memory: what its people keep for every agent answering in it | `pkg/memory` owner `conversation:<thread>` | 16,000 characters, as layer 2's own |
+| 6 | The thread | the branch so far, one turn a line: human messages, and follow-ups through the API, by the name and handle of who wrote or asked them, agents' answers by agent name, then a line that ends it and names who posted the message | the workspace history limit, as today |
+| 7 | The message | as posted | 8,000 characters |
 
 Which wins on conflict: the later instruction layer. The agent's
 instructions win over a project's, a child project's over its ancestors',
@@ -528,6 +529,35 @@ must hold whatever the prompt says is a policy, enforced by the platform and
 never written into the prompt: limits, availability, tool approvals, call
 policies. The first line of layer 1 says this in words, so the order of
 authority does not depend on position.
+
+A note holds at most 1,000 characters (`memory.MaxChars`) and an owner keeps
+at most 100 (`memory.MaxNotes`). What one turn is sent of one owner's notes
+is bounded apart from what is kept: at most 16,000 characters
+(`memory.MaxPrompt`). A turn is sent four such owners at most (the person's,
+when it reaches the turn, the project's, the agent's and the conversation's)
+and the ancestors' 6,000, so its notes stay under 70,000 characters, about
+18,000 tokens. 16,000 is above the 15,000 characters that the earlier bound
+(50 notes of 300 characters) came to, so nothing that reached a turn before is
+cut now.
+
+#### A conversation's memory
+
+A conversation (a session, or any thread) keeps notes of its own, the
+`conversation:<thread>` owner over the drive tree `thread/<id>`. They are
+read by whoever reads the conversation and kept, approved or removed by
+whoever may post in it, as a person (`GET`, `POST /api/sessions/{id}/memory`,
+`POST /api/sessions/{id}/memory/approve`, `DELETE
+/api/sessions/{id}/memory/{note}`; the console's Details shows them in a
+Memory section). Every agent answering in the conversation is sent them,
+the session's own and one a message mentions alike. When the workspace has a
+memory agent, it proposes what each turn settled, in a private conversation
+as in a shared one; a proposal is sent to nobody until someone approves it,
+unless the workspace keeps the memory agent's notes unasked. A conversation's
+notes never leave it: they are not among the workspace's proposals
+(`GET /api/memory/pending`), not in the inbox, not searched by
+`/api/memory/search`, cannot be promoted, are not mounted into a run's files,
+and are dropped when the conversation is deleted. So a private thread still
+teaches its project nothing.
 
 ### Inbox, announcements and scheduled agents
 

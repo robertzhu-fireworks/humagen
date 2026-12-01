@@ -37,7 +37,9 @@ type ProjectContext struct {
 
 // turnLayers is the one composition used by both contextIn and its preview.
 // Conversation text and the separately supplied system prompt belong to runtime.
-func (p *Platform) turnLayers(tenant string, tree *projects.Tree, chain []projects.Project, project, channel, agent string) []ContextLayer {
+// thread is the conversation the turn is in, "" for none: its own notes come
+// last, nearest the conversation they are about.
+func (p *Platform) turnLayers(tenant string, tree *projects.Tree, chain []projects.Project, project, channel, agent, thread string) []ContextLayer {
 	workspace := p.Settings(tenant).WorkspaceName
 	out := []ContextLayer{}
 	if channel != "" {
@@ -48,10 +50,25 @@ func (p *Platform) turnLayers(tenant string, tree *projects.Tree, chain []projec
 	}
 
 	out = append(out, p.noteLayers(tenant, chain, workspace)...)
-	if text := p.promptOf(tenant, agent, "What you remember from earlier conversations:"); text != "" {
-		out = append(out, ContextLayer{Kind: "agent_notes", From: agent, Text: text, Budget: memory.MaxNotes * memory.MaxChars, Used: p.noteCharacters(tenant, agent), Sent: true, Unit: "characters"})
+	if l, ok := p.noteLayer(tenant, "agent_notes", agent, agent, "What you remember from earlier conversations:"); ok {
+		out = append(out, l)
+	}
+	if thread != "" {
+		if l, ok := p.noteLayer(tenant, "conversation_notes", thread, memory.ConversationOwner(thread), "What this conversation has settled, as its people keep it:"); ok {
+			out = append(out, l)
+		}
 	}
 	return out
+}
+
+// noteLayer is one owner's notes as a turn is sent them, within
+// memory.MaxPrompt, under a heading, or false when none is in use.
+func (p *Platform) noteLayer(tenant, kind, from, owner, heading string) (ContextLayer, bool) {
+	text, used, omitted := memory.Render(p.notesOf(tenant, owner), heading, p.now(), memory.MaxPrompt)
+	if text == "" {
+		return ContextLayer{}, false
+	}
+	return ContextLayer{Kind: kind, From: from, Text: text, Budget: memory.MaxPrompt, Used: used, Omitted: omitted, Sent: used > 0, Unit: "characters"}, true
 }
 
 // ProjectContextAs previews the same layers a real turn composes, then removes
@@ -97,7 +114,7 @@ func (p *Platform) ProjectContextAs(ctx context.Context, who auth.Principal, pro
 	}
 	system.Version = prompts.NewLayer("agent", agent, rev.Spec.SystemPrompt).Version
 	out.Layers = append(out.Layers, system)
-	for _, l := range p.turnLayers(who.Tenant, tree, chain, project, channel, agent) {
+	for _, l := range p.turnLayers(who.Tenant, tree, chain, project, channel, agent, "") {
 		if l.Kind == "agent_notes" {
 			if !seer.Agent(l.From) {
 				continue
@@ -112,7 +129,7 @@ func (p *Platform) ProjectContextAs(ctx context.Context, who auth.Principal, pro
 	if decision == operations.Ask || decision == operations.Never {
 		for i := range out.Layers {
 			l := &out.Layers[i]
-			if l.Kind == "agent_notes" || l.Kind == "project_notes" || l.Kind == "ancestor_notes" || l.Kind == "personal_notes" {
+			if noteKinds[l.Kind] {
 				l.Sent = false
 				l.Omitted += l.Used
 				l.Used = 0
@@ -189,26 +206,6 @@ func (p *Platform) notesOf(tenant, owner string) []memory.Note {
 		return nil
 	}
 	return notes
-}
-
-// promptOf renders an owner's notes under a heading as notesOf reads them.
-func (p *Platform) promptOf(tenant, owner, heading string) string {
-	text, err := p.Memory.PromptAt(tenant, owner, heading, p.now())
-	if err != nil {
-		p.log.Error("platform: memory could not be read", "tenant", tenant, "owner", owner, "error", err)
-		return ""
-	}
-	return text
-}
-
-func (p *Platform) noteCharacters(tenant, owner string) int {
-	used := 0
-	for _, n := range p.notesOf(tenant, owner) {
-		if n.Status == memory.Approved && (n.ExpiresAt.IsZero() || n.ExpiresAt.After(p.now())) {
-			used += utf8.RuneCountInString(n.Text)
-		}
-	}
-	return used
 }
 
 // nameLayer bounds a preview's output independently of agent spec sizes.

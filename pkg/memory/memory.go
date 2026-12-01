@@ -33,6 +33,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	saigememory "github.com/urmzd/saige/agent/memory"
 
@@ -49,10 +50,25 @@ var (
 	ErrSensitive = errors.New("memory: the note carries personal data")
 )
 
-// Bounds. Memory rides along on every turn, so it is kept small.
+// Bounds. Memory rides along on every turn, so what is sent of it is
+// bounded apart from what is kept.
+//
+// A note holds MaxChars, room for a decision and the reason for it, and an
+// owner keeps MaxNotes of them. What one turn is sent of an owner's notes is
+// at most MaxPrompt characters, the newest that fit (PromptAt). A turn is sent
+// at most four such owners (the person's, the project's, the agent's and the
+// conversation's) and the ancestors' notes, which share 6,000 characters of
+// their own, so the notes of a turn stay under 70,000 characters, about
+// 18,000 tokens: within the default history limit, and a small part of any
+// model window an agent is pinned to. MaxPrompt is above the 15,000 characters
+// that 50 notes of 300 characters came to before, so no owner whose notes all
+// reached a turn then is cut now.
 const (
-	MaxNotes = 50
-	MaxChars = 300
+	MaxNotes = 100
+	MaxChars = 1000
+	// MaxPrompt bounds what one turn is sent of one owner's notes, in
+	// characters.
+	MaxPrompt = 16000
 	// MaxPending bounds proposals waiting for a person. When it is full the
 	// oldest proposal is dropped, so an unattended queue cannot grow.
 	MaxPending = 20
@@ -545,8 +561,10 @@ type Proposal struct {
 	Note  Note   `json:"note"`
 }
 
-// Pending returns every proposal waiting in a tenant, oldest first. It reads
-// the notes of the first drive.MaxTrees trees the tenant holds.
+// Pending returns every proposal waiting in a tenant for an agent, a project
+// or a person, oldest first. It reads the notes of the first drive.MaxTrees
+// trees the tenant holds. A conversation's proposals are not among them: they
+// are decided in that conversation, by the people who read it.
 func (s *Store) Pending(tenant string) ([]Proposal, error) {
 	ctx, cancel := ctxTimeout()
 	defer cancel()
@@ -557,7 +575,7 @@ func (s *Store) Pending(tenant string) ([]Proposal, error) {
 	var out []Proposal
 	for _, tree := range trees {
 		owner, ok := OwnerOf(tree)
-		if !ok {
+		if _, conversation := OwnerConversation(owner); !ok || conversation {
 			continue
 		}
 		notes, err := s.read(tenant, owner)
@@ -638,25 +656,66 @@ func (s *Store) PromptAs(tenant, owner, heading string) (string, error) {
 	return s.PromptAt(tenant, owner, heading, time.Now())
 }
 
-// PromptAt excludes expired notes at the turn clock.
+// PromptAt excludes expired notes at the turn clock. It sends at most
+// MaxPrompt characters of notes: the newest that fit, in their order, then a
+// line that counts the notes left out.
 func (s *Store) PromptAt(tenant, owner, heading string, at time.Time) (string, error) {
 	notes, err := s.List(tenant, owner)
 	if err != nil {
 		return "", err
 	}
-	var b strings.Builder
+	text, _, _ := Render(notes, heading, at, MaxPrompt)
+	return text, nil
+}
+
+// Render is what a turn is sent of notes under a heading: the approved ones
+// unexpired at at, the newest that fit within budget characters, in their
+// order, then a line that counts those left out. It returns, too, how many
+// characters of notes it sent and how many it left out. With nothing in use
+// it is "".
+func Render(notes []Note, heading string, at time.Time, budget int) (string, int, int) {
+	var live []string
 	for _, n := range notes {
 		// A proposal nobody has approved is not a memory yet.
 		if n.Status != Approved || !n.ExpiresAt.IsZero() && !n.ExpiresAt.After(at) {
 			continue
 		}
+		live = append(live, Line(n))
+	}
+	if len(live) == 0 {
+		return "", 0, 0
+	}
+	first, used, omitted := len(live), 0, 0
+	for i := len(live) - 1; i >= 0; i-- {
+		n := utf8.RuneCountInString(live[i])
+		if used+n > budget {
+			for _, l := range live[:i+1] {
+				omitted += utf8.RuneCountInString(l)
+			}
+			break
+		}
+		used += n
+		first = i
+	}
+	var b strings.Builder
+	if first < len(live) {
+		b.WriteString(heading)
+		for _, l := range live[first:] {
+			b.WriteString("\n- ")
+			b.WriteString(l)
+		}
+	}
+	if left := first; left > 0 {
+		noun := "notes"
+		if left == 1 {
+			noun = "note"
+		}
 		if b.Len() == 0 {
 			b.WriteString(heading)
 		}
-		b.WriteString("\n- ")
-		b.WriteString(Line(n))
+		fmt.Fprintf(&b, "\n(%d more earlier %s not sent)", left, noun)
 	}
-	return b.String(), nil
+	return b.String(), used, omitted
 }
 
 // sourcePrefix begins the address of something kept in the workspace, as a
@@ -673,6 +732,20 @@ func Line(n Note) string {
 		return n.Text
 	}
 	return n.Text + " (source: " + n.By + ")"
+}
+
+// conversationPrefix marks a memory owner that is one conversation. An
+// agent's name cannot contain a colon, so it never collides with one.
+const conversationPrefix = "conversation:"
+
+// ConversationOwner is the owner under which one conversation's notes are
+// kept: every agent answering in that conversation is sent them, and only
+// the people who read the conversation read them.
+func ConversationOwner(thread string) string { return conversationPrefix + thread }
+
+// OwnerConversation reports the conversation an owner names, if it names one.
+func OwnerConversation(owner string) (string, bool) {
+	return strings.CutPrefix(owner, conversationPrefix)
 }
 
 // PersonalOwner is private to one human subject, never an agent or project name.

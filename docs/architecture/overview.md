@@ -1332,6 +1332,10 @@ routes too long for a table column. Each is followed by its state.
   - Built. Unicode character limits and the persisted byte bound are checked before pinning and on read. `TestLayerLabelsAndEncodedSnapshotsAreBounded` and `TestBoundedSnapshotsAlwaysRoundtripIncludingEmptyWorkspaceOrigin` cover malformed labels, JSON expansion and accepted roundtrips
 - Summarizing history
   - Not built. Long conversations are truncated to the limit, oldest turns first
+- A conversation's own memory: notes kept by a session's or a thread's people and sent to every agent answering in it (`conversation:<thread>`, drive tree `thread/<id>`), proposed by the memory agent from that conversation's turns, read by its readers, changed by whoever may post in it, in a Memory section of a session's Details
+  - Built, tested: every agent answering is sent them and no other conversation is (`TestAConversationsNotesReachEveryAgentAnsweringInIt`), readers alone read them and the workspace's proposals never list them (`TestAConversationsNotesAreItsReadersAlone`, `TestASessionsMemoryIsItsReadersAlone`), the memory agent proposes a private conversation's notes to it and never to its project (`TestTheMemoryAgentProposesAPrivateConversationsNotesToItAlone`), the console's section (`session-memory.dom.test.tsx`). Routes are on sessions; a thread that is not a session keeps notes the same way but has no route yet
+- Memory bounds: a note holds 1,000 characters and an owner keeps 100; one turn is sent at most 16,000 characters of one owner's notes, the newest that fit, and counts the rest
+  - Built, tested (`TestAPromptIsBoundedAndKeepsTheNewest`, `TestANoteHoldsMaxChars`). The reason is in `pkg/memory` and docs/architecture/projects.md#context-layers
 - Resource link rules and project fork snapshots
   - Durable bounded rule matching and ambiguity fallback in `pkg/sourcelinks`. Recorded fork snapshots restore only immutable Off rules, without credentials or live bindings. Configuration and connector wiring remain under implementation
 - Conversation-first collections, browser and protocol expansion

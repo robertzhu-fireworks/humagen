@@ -41,6 +41,9 @@ const (
 
 	hookTitle  = "title"
 	hookMemory = "memory"
+	// hookConversation proposes what a turn settled for its conversation's
+	// own notes.
+	hookConversation = "conversation-memory"
 )
 
 // maxTitle bounds a conversation's name.
@@ -53,6 +56,16 @@ const memoryPrompt = "Below is one exchange between a person and the agent %q. "
 	"List what that agent should remember for later conversations: lasting facts about the person, " +
 	"their work or their preferences. One per line, at most three lines, each a full sentence. " +
 	"Leave out anything that only mattered in this exchange. Reply NONE if there is nothing.\n\n" +
+	"Person: %s\n%s: %s"
+
+// conversationMemoryPrompt asks what one exchange settled for the rest of
+// its conversation: the agents answering later in it are sent the notes a
+// person keeps.
+const conversationMemoryPrompt = "Below is one exchange in a conversation, between a person and the agent %q. " +
+	"List what anyone answering later in this same conversation should keep in mind: decisions made, " +
+	"constraints agreed, open questions, names of things being worked on. One per line, at most three lines, " +
+	"each a full sentence. Leave out what the conversation's own text already makes plain and anything " +
+	"about the people themselves. Reply NONE if there is nothing.\n\n" +
 	"Person: %s\n%s: %s"
 
 // ended resumes the durable completion actions for a terminal run.
@@ -221,6 +234,21 @@ func (p *Platform) afterTurn(ctx context.Context, run runs.Run) error {
 	}
 	if cfg.TitleAgent != "" && run.Prev == "" {
 		if err := p.startHook(ctx, run, cfg.TitleAgent, hookTitle, run.Thread, fmt.Sprintf(titlePrompt, clip(run.Text, 2000))); err != nil {
+			return err
+		}
+	}
+	// What a turn settled is proposed for its conversation's own notes, in a
+	// private thread as in a shared one: they are read only by whoever reads
+	// the conversation, and sent only to the runs answering in it, which are
+	// sent its words anyway. So nothing said in a private thread reaches
+	// project memory this way.
+	if cfg.MemoryAgent != "" && run.Thread != "" {
+		if _, err := p.Threads.Get(run.Tenant, run.Thread); err == nil {
+			if err := p.startHook(ctx, run, cfg.MemoryAgent, hookConversation, memory.ConversationOwner(run.Thread),
+				fmt.Sprintf(conversationMemoryPrompt, run.Agent, clip(run.Text, 4000), run.Agent, clip(run.Answer, 4000))); err != nil {
+				return err
+			}
+		} else if !errors.Is(err, threads.ErrNotFound) {
 			return err
 		}
 	}
@@ -459,11 +487,16 @@ func (p *Platform) fileHook(run runs.Run) error {
 		if title := oneLine(run.Answer, maxTitle); title != "" {
 			return p.Runs.SetTitleChecked(run.Tenant, target, title)
 		}
-	case hookMemory:
+	case hookMemory, hookConversation:
 		kept := 0
 		var proposed []memory.Note
 		_, personal := memory.OwnerPerson(target)
 		_, projectMemory := memory.OwnerProject(target)
+		_, conversation := memory.OwnerConversation(target)
+		if meta[metaHook] == hookConversation && !conversation || meta[metaHook] == hookMemory && conversation {
+			// Each hook writes only where it is for.
+			return nil
+		}
 		cfg, err := p.settings.get(run.Tenant)
 		if err != nil {
 			return err
@@ -498,7 +531,9 @@ func (p *Platform) fileHook(run runs.Run) error {
 				p.log.Info("platform: a proposed memory was not kept", "agent", target, "reason", err)
 			}
 		}
-		if !personal {
+		// A conversation's proposals wait in its Memory, where the people
+		// who read it decide them; the inbox reaches people who may not.
+		if !personal && !conversation {
 			return p.inboxMemoryCompletion(run, target, proposed)
 		}
 	}

@@ -493,19 +493,19 @@ const precedence = "Instructions for working here follow: the workspace's first,
 // contextIn composes a turn's text for an agent answering in a project, in
 // this order: the instructions of the project chain, root first; the
 // project's own notes; its ancestors' notes, nearest first, within a shared
-// budget; the agent's own notes; then body, which is the conversation so far
-// and the message. The agent's instructions are its pinned system prompt,
+// budget; the agent's own notes; the conversation's own notes, when thread
+// names one; then body, which is the conversation so far and the message. The agent's instructions are its pinned system prompt,
 // which the runtime sends apart. With nothing to add, it is body unchanged.
 //
 // A project the tree no longer holds is sent what is still kept under its
 // name, and the root's.
-func (p *Platform) contextIn(tenant, project, channel, agent, body string) string {
+func (p *Platform) contextIn(tenant, project, channel, agent, thread, body string) string {
 	tree := p.Projects.Tree(tenant)
 	chain := tree.Chain(project)
 	if chain == nil {
 		chain = []projects.Project{{Name: project}, tree.Root()}
 	}
-	layers := p.turnLayers(tenant, tree, chain, project, channel, agent)
+	layers := p.turnLayers(tenant, tree, chain, project, channel, agent, thread)
 	return renderTurnLayers(layers, body)
 }
 
@@ -576,8 +576,8 @@ func (p *Platform) noteLayers(tenant string, chain []projects.Project, workspace
 	if own.IsRoot() {
 		heading = fmt.Sprintf("What everyone in %s knows:", titleOf(own, workspace))
 	}
-	if s := p.promptOf(tenant, memory.ProjectOwner(own.Name), heading); s != "" {
-		parts = append(parts, ContextLayer{Kind: "project_notes", From: own.Name, Text: s, Budget: memory.MaxNotes * memory.MaxChars, Used: p.noteCharacters(tenant, memory.ProjectOwner(own.Name)), Sent: true, Unit: "characters"})
+	if l, ok := p.noteLayer(tenant, "project_notes", own.Name, memory.ProjectOwner(own.Name), heading); ok {
+		parts = append(parts, l)
 	}
 	used, full := 0, false
 	for _, pr := range chain[1:] {
