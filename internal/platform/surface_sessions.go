@@ -108,7 +108,7 @@ func (p *Platform) StartSurfaceSession(ctx context.Context, who auth.Principal, 
 		}
 		if in.Listen {
 			// Heard either way; answered only when the agent says it is for it.
-			post.PostOnly = post.PostOnly || !p.callsFor(ctx, who.Tenant, th, in.Text)
+			post.PostOnly = post.PostOnly || !p.callsFor(ctx, who.Tenant, th, c.DefaultAgent, in.Text)
 		}
 		if !adopted && vis == threads.Private && ref.Audience != nil && len(ref.Audience.Members) > 0 {
 			if err := p.keepAudience(who.Tenant, th, people); err != nil {

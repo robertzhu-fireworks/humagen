@@ -47,11 +47,11 @@ func TestAListenedReplyAsksOnlyTheBestFewAgents(t *testing.T) {
 	}
 	unrouted := threads.Thread{Project: projects.Root}
 
-	p.callsFor(t.Context(), tenant, unrouted, "ok")
+	p.callsFor(t.Context(), tenant, unrouted, "", "ok")
 	if n := asked.Load(); n != 0 {
 		t.Fatalf("a reply no agent matches asked %d agents", n)
 	}
-	p.callsFor(t.Context(), tenant, unrouted, "and the renewal invoice?")
+	p.callsFor(t.Context(), tenant, unrouted, Open, "and the renewal invoice?")
 	if n := asked.Load(); n == 0 || n > join.Shortlist {
 		t.Fatalf("a reply asked %d agents, want 1 to %d", n, join.Shortlist)
 	}
