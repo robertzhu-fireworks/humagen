@@ -560,7 +560,11 @@ workspace-wide set). A run's files hold the agent's notes where the run is
 filed at `/project/memory/<agent>`, which it proposes to, and its
 workspace-wide notes read-only at `/project/memory/@workspace-agent/<agent>`.
 The memory agent still proposes what a turn in a project teaches to the
-project's own notes.
+project's own notes. Deleting a project forgets every agent's notes in it, so
+a project made again under the name starts with none. Memory search and the
+workspace's proposals read projects' and people's trees ahead of agents', so
+the many trees agents keep in projects never push a project's out of a
+bounded read.
 
 #### A conversation's memory
 

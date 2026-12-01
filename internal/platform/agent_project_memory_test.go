@@ -1,6 +1,7 @@
 package platform_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -97,5 +98,54 @@ func TestAnAgentsNotesInAProjectAreReadWhereTheProjectIs(t *testing.T) {
 	other.Tenant = "another"
 	if p.Seer(other).MemoryOwner(memory.AgentOwnerIn("Initech", "lead")) {
 		t.Fatal("another tenant reads lead's notes in Initech")
+	}
+}
+
+// Deleting a project forgets every agent's notes in it, so a project made
+// again under the name starts with none.
+func TestDeletingAProjectForgetsItsAgentsNotes(t *testing.T) {
+	p := start(t, call.Limits{})
+	ctx := t.Context()
+	if _, err := p.CreateProject(ctx, tenant, govern, platform.ProjectInput{Name: "Temp"}); err != nil {
+		t.Fatal(err)
+	}
+	owner := memory.AgentOwnerIn("Temp", "lead")
+	if _, err := p.Memory.Add(tenant, owner, "Temp's invoices are bills.", memory.Person, memory.Approved, "ada", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.DeleteProject(ctx, tenant, "Temp", govern); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.CreateProject(ctx, tenant, govern, platform.ProjectInput{Name: "Temp"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := notesOf(t, p.Memory, tenant, owner); len(got) != 0 {
+		t.Fatalf("a project made again keeps the old one's agent notes: %+v", got)
+	}
+}
+
+// Many agents' trees in a project never push the project's own tree out of
+// a memory search.
+func TestManyAgentTreesDoNotCrowdOutAProjectsSearch(t *testing.T) {
+	p := start(t, call.Limits{})
+	field(t, p)
+	for i := range 60 {
+		if _, err := p.Memory.Add(tenant, memory.AgentOwnerIn("Field", fmt.Sprintf("agent%02d", i)), fmt.Sprintf("Agent %d keeps this.", i), memory.Person, memory.Approved, "ada", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := p.Memory.Add(tenant, memory.ProjectOwner("Field"), "The quarterly zeppelin review is on Fridays.", memory.Person, memory.Approved, "ada", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	hits, err := p.SearchMemory(t.Context(), admin, "zeppelin", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, h := range hits {
+		found = found || h.Tree.Kind == drive.ProjectKind && h.Tree.Project == "Field"
+	}
+	if !found {
+		t.Fatalf("the project's note was crowded out of the search: %+v", hits)
 	}
 }

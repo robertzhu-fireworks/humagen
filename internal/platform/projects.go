@@ -161,7 +161,24 @@ func (p *Platform) DeleteProject(_ context.Context, tenant, name string, w proje
 		return fmt.Errorf("platform: %q was deleted, but its notes were not: %w", name, err)
 	}
 	p.syncMemory(tenant, owner)
-	return nil
+	// Every agent's notes in it go too, so a project made again under the
+	// name starts with none.
+	for after := ""; ; {
+		owners, next, err := p.Memory.AgentOwnersIn(tenant, name, after)
+		if err != nil {
+			return fmt.Errorf("platform: %q was deleted, but its agents' notes were not: %w", name, err)
+		}
+		for _, o := range owners {
+			if err := p.Memory.Forget(tenant, o); err != nil {
+				return fmt.Errorf("platform: %q was deleted, but its agents' notes were not: %w", name, err)
+			}
+			p.syncMemory(tenant, o)
+		}
+		if next == "" {
+			return nil
+		}
+		after = next
+	}
 }
 
 // projectUsers is what outside the tree still points at a project: schedules

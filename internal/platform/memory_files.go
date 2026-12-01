@@ -270,25 +270,35 @@ func MemoryTree(who auth.Principal, scope, project, agent string) (drive.Tree, e
 }
 
 // SearchMemory finds files in every memory tree the caller may read: their
-// own first, then the rest by name, at most drive.MaxSearchTrees of them.
+// own first, then projects', then agents', at most drive.MaxSearchTrees of
+// them.
 func (p *Platform) SearchMemory(ctx context.Context, who auth.Principal, query string, limit int) ([]drive.Hit, error) {
 	actor := p.MemoryActor(who)
 	var trees []drive.Tree
 	if who.Kind == auth.User {
 		trees = append(trees, drive.Person(who.Subject))
 	}
-	all, _, err := p.Drive.Trees(ctx, who.Tenant, "", drive.MaxTrees)
-	if err != nil {
-		return nil, err
-	}
-	for _, t := range all {
-		if len(trees) == drive.MaxSearchTrees {
-			break
-		}
-		// A session's notes are read in its Details and sent to the turns
-		// answering in it; they are not searched across the workspace.
-		if t.Kind != drive.PersonKind && t.Kind != drive.ConversationKind && actor.Grants(t).Read {
-			trees = append(trees, t)
+	// Projects' trees first, then agents', each paged through within
+	// drive.MaxTrees reads, so the many trees agents keep in projects never
+	// push a project's out of the drive.MaxSearchTrees searched. A session's
+	// notes are read in its Details, not searched across the workspace.
+	for _, prefix := range []string{drive.ProjectTrees, drive.AgentTrees} {
+		read, after := 0, ""
+		for len(trees) < drive.MaxSearchTrees && read < drive.MaxTrees {
+			page, next, err := p.Drive.TreesOf(ctx, who.Tenant, prefix, after, drive.MaxTrees-read)
+			if err != nil {
+				return nil, err
+			}
+			read += len(page)
+			for _, t := range page {
+				if len(trees) < drive.MaxSearchTrees && actor.Grants(t).Read {
+					trees = append(trees, t)
+				}
+			}
+			if next == "" || len(page) == 0 {
+				break
+			}
+			after = next
 		}
 	}
 	return p.Drive.Search(ctx, who.Tenant, actor, trees, query, limit)
