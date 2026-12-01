@@ -233,7 +233,10 @@ export async function seedSessionFixtures(call: Call): Promise<SessionFixtures> 
     });
   } catch (error) {
     if (!(error instanceof Error) || !/channels: 400 /.test(error.message)) throw error;
-    await call("POST", "/api/projects/Launch/channels", { name: "pricing", purpose: "Price sheets" });
+    await call("POST", "/api/projects/Launch/channels", {
+      name: "pricing",
+      purpose: "Price sheets",
+    });
   }
   const draft = await call<{ thread: { id: string } }>("POST", "/api/threads", {
     project: "Launch",
