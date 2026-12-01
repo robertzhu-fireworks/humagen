@@ -30,7 +30,7 @@ type Personal struct {
 	// SuggestSkills offers published skills that match a message that
 	// names none, for the person to pick, and tells an agent that may load
 	// skills the same shortlist. Off by default.
-	SuggestSkills bool `json:"suggest_skills"`
+	SuggestSkills bool `json:"suggest_skills,omitempty"`
 }
 
 func DefaultPersonal() Personal {
