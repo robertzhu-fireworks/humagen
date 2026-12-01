@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.215.0 (2026-12-01)
+
+### Features
+
+- **slack**: let the app's manifest ask for Slack account linking, and trim env: credentials (#607) ([a8d0834](https://github.com/urmzd/humagen/commit/a8d0834809bbc6d589bb1cdd8d355f83d59b06a0))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.214.0...v0.215.0)
+
+
 ## 0.214.0 (2026-12-01)
 
 ### Features
