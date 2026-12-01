@@ -277,8 +277,8 @@ func (p *Platform) SearchMemory(ctx context.Context, who auth.Principal, query s
 		if len(trees) == drive.MaxSearchTrees {
 			break
 		}
-		// A conversation's notes are searched in that conversation, by
-		// its runs; here they would crowd out the trees the workspace shares.
+		// A session's notes are read in its Details and sent to the turns
+		// answering in it; they are not searched across the workspace.
 		if t.Kind != drive.PersonKind && t.Kind != drive.ConversationKind && actor.Grants(t).Read {
 			trees = append(trees, t)
 		}

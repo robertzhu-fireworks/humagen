@@ -8,8 +8,8 @@ import (
 	"github.com/urmzd/humagen/pkg/threads"
 )
 
-// A conversation's memory is what everyone answering in one conversation
-// is sent beside it: decisions made there, constraints agreed, what is being
+// A conversation's memory (a session's: only sessions keep one) is what
+// everyone answering in one conversation is sent beside it: decisions made there, constraints agreed, what is being
 // worked on. Its notes are a tree of their own (memory.ConversationOwner),
 // read by whoever reads the conversation and kept or removed by whoever may
 // post in it. The memory agent proposes notes from each turn there; a
@@ -17,8 +17,18 @@ import (
 // workspace keeps the memory agent's notes unasked.
 //
 // It never leaves the conversation: no project, agent or person is sent it,
-// it is not among the workspace's proposals, it cannot be promoted, and it
-// is dropped with the conversation.
+// it is not among the workspace's proposals, it cannot be promoted, it is
+// not part of a fork, an archive or a link that opens the session for
+// someone else, and it is removed with the conversation. The memory agent is
+// asked about a turn only when nothing on its branch acted with a person's
+// own credential or private context (conversationNotesMayLearn), and what it
+// proposes is filed only after the same check.
+
+// forgetConversation removes what a conversation keeps of its own: its
+// notes, their versions and proposals, and its tree from the listing.
+func (p *Platform) forgetConversation(tenant, thread string) error {
+	return p.Memory.Forget(tenant, memory.ConversationOwner(thread))
+}
 
 // ConversationNotesView is a conversation's notes as one reader sees them.
 type ConversationNotesView struct {
@@ -27,13 +37,19 @@ type ConversationNotesView struct {
 	CanWrite bool `json:"can_write"`
 }
 
-// conversationRead is the conversation's record when who reads it, and
-// threads.ErrNotFound when they do not.
+// conversationRead is the session's record when who reads it, and
+// threads.ErrNotFound when they do not or it is not a session: only a
+// session keeps notes of its own, since only a session has the routes that
+// list and remove them.
 func (p *Platform) conversationRead(who auth.Principal, id string) (threads.Thread, error) {
 	if id == "" || !p.Seer(who).MemoryOwner(memory.ConversationOwner(id)) {
 		return threads.Thread{}, fmt.Errorf("%w: thread %q", threads.ErrNotFound, id)
 	}
-	return p.Threads.Get(who.Tenant, id)
+	th, err := p.Threads.Get(who.Tenant, id)
+	if err == nil && th.Session == nil {
+		return threads.Thread{}, fmt.Errorf("%w: thread %q keeps no notes of its own", threads.ErrNotFound, id)
+	}
+	return th, err
 }
 
 // mayChangeConversationNotes reports whether who may change a conversation's

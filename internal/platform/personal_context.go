@@ -1,7 +1,7 @@
 package platform
 
 import (
-	"strings"
+	"slices"
 	"unicode/utf8"
 
 	"github.com/urmzd/humagen/pkg/operations"
@@ -39,21 +39,6 @@ func (p *Platform) personalLayers(tenant, project, subject string) []ContextLaye
 	}
 	return out
 }
-func (p *Platform) personalContext(tenant, project, subject, body string, meta map[string]string) string {
-	layers := p.personalLayers(tenant, project, subject)
-	if len(layers) == 0 {
-		return body
-	}
-	parts := make([]string, 0, len(layers)+1)
-	for _, layer := range layers {
-		parts = append(parts, layer.Text)
-		if layer.Kind == "personal_notes" {
-			meta["_humagen.context.personal_memory"] = "true"
-
-		}
-	}
-	return strings.Join(append(parts, body), "\n\n")
-}
 
 // recordContextUse runs only after durable admission. Replayed IDs join before
 // composition, so they never count the same accepted turn twice.
@@ -81,27 +66,28 @@ func (p *Platform) recordContextUse(tag event.Envelope, project string) {
 // turnContext applies the effective read policy before any remembered content
 // reaches a model. Ask is an explicit tool approval path, never an automatic read.
 // The conversation whose notes the turn is sent is the one meta files it in.
+//
+// It is, in this order: how the person prefers to be briefed and the
+// channel's purpose; then every layer of notes, held together to
+// memory.MaxTurnNotes (fitNotes) and fenced off as remembered data that
+// ranks below instructions; then body.
 func (p *Platform) turnContext(tenant, project, channel, agent, subject, body string, meta map[string]string) string {
 	decision := p.ActionDecision(tenant, project, agent, subject, operations.ReadContext)
 	withheld := decision == operations.Ask || decision == operations.Never || meta[operations.MetaForceAsk] == "true"
 	thread := meta[runs.MetaThread]
-	if !withheld {
-		return p.personalContext(tenant, project, subject, p.contextIn(tenant, project, channel, agent, thread, body), meta)
-	}
 	tree := p.Projects.Tree(tenant)
 	chain := tree.Chain(project)
 	if chain == nil {
 		chain = []projects.Project{{Name: project}, tree.Root()}
 	}
-	layers := []ContextLayer{}
-	for _, layer := range p.turnLayers(tenant, tree, chain, project, channel, agent, thread) {
-		if !noteKinds[layer.Kind] {
-			layers = append(layers, layer)
-		}
+	layers := append(p.personalLayers(tenant, project, subject), p.turnLayers(tenant, tree, chain, project, channel, agent, thread)...)
+	if withheld {
+		layers = slices.DeleteFunc(layers, func(l ContextLayer) bool { return noteKinds[l.Kind] })
 	}
-	for _, layer := range p.personalLayers(tenant, project, subject) {
-		if layer.Kind == "personal_briefing" {
-			layers = append(layers, layer)
+	p.fitNotes(layers)
+	for _, l := range layers {
+		if l.Kind == "personal_notes" && l.Sent {
+			meta["_humagen.context.personal_memory"] = "true"
 		}
 	}
 	return renderTurnLayers(layers, body)

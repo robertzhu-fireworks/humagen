@@ -351,3 +351,39 @@ func TestANoteHoldsMaxChars(t *testing.T) {
 		t.Fatalf("a note past MaxChars: %v", err)
 	}
 }
+
+// A note's length is counted in characters, not bytes.
+func TestANotesLengthIsCountedInCharacters(t *testing.T) {
+	s := NewStore()
+	if _, err := s.Add("acme", "lead", strings.Repeat("é", MaxChars), Person, Approved, "ada", now); err != nil {
+		t.Fatalf("a note of %d two-byte characters: %v", MaxChars, err)
+	}
+}
+
+// Forget drops a conversation's notes and takes its tree out of the
+// tenant's listing.
+func TestForgetTakesATreeOutOfTheListing(t *testing.T) {
+	s := NewStore()
+	owner := ConversationOwner("s_gone")
+	if _, err := s.Add("acme", owner, "Kept here.", Person, Approved, "ada", now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Add("acme", owner, "Proposed here.", Consolidated, Pending, "run", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Forget("acme", owner); err != nil {
+		t.Fatal(err)
+	}
+	if got := listOf(t, s, "acme", owner); len(got) != 0 {
+		t.Fatalf("a forgotten conversation holds %+v", got)
+	}
+	trees, _, err := s.drive.Trees(t.Context(), "acme", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tr := range trees {
+		if o, _ := OwnerOf(tr); o == owner {
+			t.Fatal("a forgotten conversation's tree is still listed")
+		}
+	}
+}

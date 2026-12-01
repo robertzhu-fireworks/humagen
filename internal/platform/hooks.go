@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/urmzd/humagen/internal/toolprovider"
 	"github.com/urmzd/saige/flow/event"
@@ -38,6 +39,8 @@ const (
 	// metaKeepsNotes names the project whose notes the person a turn was
 	// for may change, on the turn and on the memory run after it.
 	metaKeepsNotes = "warp.keeps_notes"
+	// metaHookTurn is, on a housekeeping run, the turn it is about.
+	metaHookTurn = "_humagen.hook.turn"
 
 	hookTitle  = "title"
 	hookMemory = "memory"
@@ -237,19 +240,28 @@ func (p *Platform) afterTurn(ctx context.Context, run runs.Run) error {
 			return err
 		}
 	}
-	// What a turn settled is proposed for its conversation's own notes, in a
-	// private thread as in a shared one: they are read only by whoever reads
-	// the conversation, and sent only to the runs answering in it, which are
-	// sent its words anyway. So nothing said in a private thread reaches
-	// project memory this way.
+	// What a turn settled is proposed for its session's own notes, in a
+	// private session as in a shared one: they are read only by whoever
+	// reads the session, and sent only to the runs answering in it. So
+	// nothing said in a private thread reaches project memory this way. A
+	// thread that is not a session keeps no notes: nothing could list or
+	// remove them.
 	if cfg.MemoryAgent != "" && run.Thread != "" {
-		if _, err := p.Threads.Get(run.Tenant, run.Thread); err == nil {
-			if err := p.startHook(ctx, run, cfg.MemoryAgent, hookConversation, memory.ConversationOwner(run.Thread),
-				fmt.Sprintf(conversationMemoryPrompt, run.Agent, clip(run.Text, 4000), run.Agent, clip(run.Answer, 4000))); err != nil {
+		th, err := p.Threads.Get(run.Tenant, run.Thread)
+		if err != nil && !errors.Is(err, threads.ErrNotFound) {
+			return err
+		}
+		if err == nil && th.Session != nil {
+			learn, err := p.conversationNotesMayLearn(ctx, run)
+			if err != nil {
 				return err
 			}
-		} else if !errors.Is(err, threads.ErrNotFound) {
-			return err
+			if learn {
+				if err := p.startHook(ctx, run, cfg.MemoryAgent, hookConversation, memory.ConversationOwner(run.Thread),
+					fmt.Sprintf(conversationMemoryPrompt, run.Agent, clip(run.Text, 4000), run.Agent, clip(run.Answer, 4000))); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	// A person's opt-in to remember how they work creates private proposals,
@@ -287,6 +299,31 @@ func (p *Platform) afterTurn(ctx context.Context, run runs.Run) error {
 			fmt.Sprintf(memoryPrompt, run.Agent, clip(run.Text, 4000), run.Agent, clip(run.Answer, 4000)), meta)
 	}
 	return nil
+}
+
+// conversationNotesMayLearn reports whether the memory agent may be asked
+// what a turn settled for its session's notes. A session's notes reach every
+// agent answering there, whoever it acts for, so a turn is not taught when
+// it, or a turn before it on its branch, acted with a person's own
+// credential (completionPersonData) or read private context.
+func (p *Platform) conversationNotesMayLearn(ctx context.Context, run runs.Run) (bool, error) {
+	sensitive, err := p.completionPersonData(ctx, run)
+	if err != nil || sensitive {
+		return false, err
+	}
+	path, err := p.Runs.Path(run.Tenant, run.ID)
+	if err != nil {
+		if errors.Is(err, runs.ErrNotFound) {
+			return false, nil
+		}
+		return false, err
+	}
+	for _, turn := range path {
+		if turn.UsesPrivateContext() {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // mayCarryPersonData reports whether a turn's answer may carry what a
@@ -449,7 +486,7 @@ func (p *Platform) startHook(ctx context.Context, turn runs.Run, agent, hook, ta
 		Actor:  event.Actor{ID: "system:" + hook, Display: "platform " + hook, Bot: true},
 		// The housekeeping run is sent the turn's words, so it is read
 		// where the turn is: in its project and its conversation.
-		Context: hookMeta(hook, target, append([]map[string]string{{metaPlaceProject: turn.Project, metaPlaceThread: turn.Thread}, contextMeta}, extra...)...),
+		Context: hookMeta(hook, target, append([]map[string]string{{metaPlaceProject: turn.Project, metaPlaceThread: turn.Thread, metaHookTurn: turn.ID}, contextMeta}, extra...)...),
 		Text:    prompt,
 	}))
 	return err
@@ -497,6 +534,23 @@ func (p *Platform) fileHook(run runs.Run) error {
 			// Each hook writes only where it is for.
 			return nil
 		}
+		if conversation {
+			// What the turn carried is checked again before anything is
+			// kept: a private result or person data found since it ended
+			// keeps it out of the session's notes.
+			turn, err := p.Runs.Get(run.Tenant, meta[metaHookTurn])
+			if err != nil {
+				return nil
+			}
+			learn, err := p.conversationNotesMayLearn(context.Background(), turn)
+			if err != nil {
+				return err
+			}
+			if !learn || p.RunRequiresReviewedSummary(context.Background(), turn, p.RunPlace(run.Tenant, turn).Project) {
+				p.log.Info("platform: a session's proposed notes were not kept: the turn carried private context", "tenant", run.Tenant, "run", turn.ID)
+				return nil
+			}
+		}
 		cfg, err := p.settings.get(run.Tenant)
 		if err != nil {
 			return err
@@ -507,7 +561,7 @@ func (p *Platform) fileHook(run runs.Run) error {
 			if line == "" || strings.EqualFold(strings.Trim(line, ".-* "), "none") || kept == 3 {
 				continue
 			}
-			if len(line) > memory.MaxChars {
+			if utf8.RuneCountInString(line) > memory.MaxChars {
 				continue
 			}
 			// A proposal waits for a person unless the workspace chose

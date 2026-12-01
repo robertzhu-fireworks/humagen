@@ -531,33 +531,44 @@ policies. The first line of layer 1 says this in words, so the order of
 authority does not depend on position.
 
 A note holds at most 1,000 characters (`memory.MaxChars`) and an owner keeps
-at most 100 (`memory.MaxNotes`). What one turn is sent of one owner's notes
-is bounded apart from what is kept: at most 16,000 characters
-(`memory.MaxPrompt`). A turn is sent four such owners at most (the person's,
-when it reaches the turn, the project's, the agent's and the conversation's)
-and the ancestors' 6,000, so its notes stay under 70,000 characters, about
-18,000 tokens. 16,000 is above the 15,000 characters that the earlier bound
-(50 notes of 300 characters) came to, so nothing that reached a turn before is
-cut now.
+at most 100 (`memory.MaxNotes`). What a turn is sent of notes is bounded apart
+from what is kept: at most 16,000 characters of one owner's
+(`memory.MaxPrompt`), the newest that fit, and at most 16,000 characters of
+notes in all (`memory.MaxTurnNotes`), spent nearest the conversation first:
+the conversation's, the agent's, the project's, its ancestors', then the
+person's. 16,000 characters, about 4,000 tokens, is what one owner's 50 notes
+of 300 characters came to when that was a turn's whole share, so a model whose
+window fit a turn's notes then fits them now. The conversation is bounded
+apart, by the history limit (12,000 characters unless the workspace changes
+it). The notes are sent after the instructions and the channel's purpose,
+between a line that says they are remembered data that rank below the agent's
+instructions and below what it is asked now, and a line that ends them.
 
 #### A conversation's memory
 
-A conversation (a session, or any thread) keeps notes of its own, the
-`conversation:<thread>` owner over the drive tree `thread/<id>`. They are
+A session keeps notes of its own, the `conversation:<thread>` owner over the
+drive tree `thread/<id>`. A thread that is not a session keeps none: nothing
+could list or remove them. They are
 read by whoever reads the conversation and kept, approved or removed by
 whoever may post in it, as a person (`GET`, `POST /api/sessions/{id}/memory`,
 `POST /api/sessions/{id}/memory/approve`, `DELETE
 /api/sessions/{id}/memory/{note}`; the console's Details shows them in a
 Memory section). Every agent answering in the conversation is sent them,
 the session's own and one a message mentions alike. When the workspace has a
-memory agent, it proposes what each turn settled, in a private conversation
-as in a shared one; a proposal is sent to nobody until someone approves it,
-unless the workspace keeps the memory agent's notes unasked. A conversation's
+memory agent, it proposes what each turn settled, in a private session as in
+a shared one, unless the turn, or one before it on its branch, acted with a
+person's own credential or read private context; the same is checked again
+before a proposal is kept. A proposal is sent to nobody until someone approves
+it, unless the workspace keeps the memory agent's notes unasked. A conversation's
 notes never leave it: they are not among the workspace's proposals
 (`GET /api/memory/pending`), not in the inbox, not searched by
 `/api/memory/search`, cannot be promoted, are not mounted into a run's files,
-and are dropped when the conversation is deleted. So a private thread still
-teaches its project nothing.
+and are not part of a fork, an archive, or a link that opens the session for
+someone else. Deleting the conversation removes them first, with their
+versions and proposals, and takes the tree out of the listing; when that
+fails nothing is deleted, and approving again tries again. The files' content
+stays in the blob store, which nothing collects yet (a known gap, as for every
+dropped tree). So a private thread still teaches its project nothing.
 
 ### Inbox, announcements and scheduled agents
 

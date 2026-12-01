@@ -50,25 +50,29 @@ var (
 	ErrSensitive = errors.New("memory: the note carries personal data")
 )
 
-// Bounds. Memory rides along on every turn, so what is sent of it is
+// Bounds. Memory rides along on every turn, so what a turn is sent of it is
 // bounded apart from what is kept.
 //
-// A note holds MaxChars, room for a decision and the reason for it, and an
-// owner keeps MaxNotes of them. What one turn is sent of an owner's notes is
-// at most MaxPrompt characters, the newest that fit (PromptAt). A turn is sent
-// at most four such owners (the person's, the project's, the agent's and the
-// conversation's) and the ancestors' notes, which share 6,000 characters of
-// their own, so the notes of a turn stay under 70,000 characters, about
-// 18,000 tokens: within the default history limit, and a small part of any
-// model window an agent is pinned to. MaxPrompt is above the 15,000 characters
-// that 50 notes of 300 characters came to before, so no owner whose notes all
-// reached a turn then is cut now.
+// A note holds MaxChars characters, room for a decision and the reason for
+// it, and an owner keeps MaxNotes of them. One turn is sent at most
+// MaxPrompt characters of one owner's notes, the newest that fit (Render),
+// and at most MaxTurnNotes characters of notes in all, whatever the number
+// of owners (the person's, the project's and its ancestors', the agent's,
+// the conversation's), spent nearest the conversation first. MaxTurnNotes,
+// about 4,000 tokens, is what the notes of a turn came to at most when a
+// turn was sent one owner's 50 notes of 300 characters, so a model whose
+// window fit a turn's notes then fits them now. The conversation itself is
+// bounded apart, by the workspace's history limit (12,000 characters unless
+// changed).
 const (
 	MaxNotes = 100
 	MaxChars = 1000
 	// MaxPrompt bounds what one turn is sent of one owner's notes, in
 	// characters.
 	MaxPrompt = 16000
+	// MaxTurnNotes bounds the notes of every owner one turn is sent
+	// together, in characters.
+	MaxTurnNotes = 16000
 	// MaxPending bounds proposals waiting for a person. When it is full the
 	// oldest proposal is dropped, so an unattended queue cannot grow.
 	MaxPending = 20
@@ -401,7 +405,7 @@ func clean(text string) (string, error) {
 	switch {
 	case text == "":
 		return "", fmt.Errorf("%w: a note needs text", ErrInvalid)
-	case len(text) > MaxChars:
+	case utf8.RuneCountInString(text) > MaxChars:
 		return "", fmt.Errorf("%w: a note is at most %d characters", ErrInvalid, MaxChars)
 	}
 	// saige's memory policy decides what may be stored. With no redactor
@@ -615,6 +619,29 @@ func (s *Store) Drop(tenant, owner string) error {
 		}
 		return stored{Exported: true}, nil
 	}); err != nil {
+		return fmt.Errorf("memory: write: %w", err)
+	}
+	return nil
+}
+
+// Forget forgets everything an owner holds, as Drop does, and takes its
+// tree out of the tenant's listing of trees, for an owner that is gone for
+// good, such as a deleted conversation. The files' content stays in the blob
+// store, where other trees may share it: nothing collects it yet.
+func (s *Store) Forget(tenant, owner string) error {
+	if err := s.Drop(tenant, owner); err != nil {
+		return err
+	}
+	tree, err := TreeOf(owner)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := ctxTimeout()
+	defer cancel()
+	if err := s.drive.Delist(ctx, tenant, tree); err != nil {
+		return fmt.Errorf("memory: write: %w", err)
+	}
+	if err := s.kept.Delete(tenant, owner); err != nil && !errors.Is(err, state.ErrNotFound) {
 		return fmt.Errorf("memory: write: %w", err)
 	}
 	return nil

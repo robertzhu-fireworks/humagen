@@ -3,6 +3,7 @@ package platform_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/call"
+	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/memory"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
@@ -60,7 +62,7 @@ func TestAConversationsNotesReachEveryAgentAnsweringInIt(t *testing.T) {
 		t.Fatalf("the mention was answered by %q", helper.Agent)
 	}
 	helper = await(t, p, helper.ID, runs.Completed)
-	if got := wire.TextOf(helper.Tag()); !strings.Contains(got, kept) || !strings.Contains(got, "What this conversation has settled") {
+	if got := wire.TextOf(helper.Tag()); !strings.Contains(got, kept) || !strings.Contains(got, "What is kept for this conversation") {
 		t.Fatalf("the mentioned agent is not sent the conversation's notes: %q", got)
 	}
 	view, err = p.PostSession(ctx, admin, root.ID, platform.MessageInput{Text: "And the copy?"})
@@ -224,7 +226,156 @@ func TestTheMemoryAgentProposesAPrivateConversationsNotesToItAlone(t *testing.T)
 			next = *m.Run
 		}
 	}
-	if strings.Contains(wire.TextOf(next.Tag()), "What this conversation has settled") {
+	if strings.Contains(wire.TextOf(next.Tag()), "What is kept for this conversation") {
 		t.Fatal("an unapproved proposal reached the agent")
+	}
+}
+
+// Only a session keeps notes of its own: a shared thread that is not one
+// has no route to list or remove them, so none are proposed or kept there.
+func TestAThreadThatIsNotASessionKeepsNoNotes(t *testing.T) {
+	p, err := platform.New(platform.Config{Workspace: t.TempDir(), OfflineHooks: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- p.Run(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("platform shutdown: %v", err)
+		}
+	}()
+	for _, name := range []string{"lead", "scribe"} {
+		if _, err := p.Agents.Create(ctx, tenant, wire.AgentSpec{Name: name, Model: "offline", Provider: "offline", SystemPrompt: "x"}, "test"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	field(t, p)
+	if err := p.SetSettings(ctx, tenant, platform.Settings{MemoryAgent: "scribe"}); err != nil {
+		t.Fatal(err)
+	}
+	posted, err := p.StartThread(ctx, admin, platform.ThreadInput{Project: "Field", Visibility: threads.Shared, Text: "@lead plan the launch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range posted.Runs {
+		await(t, p, r.ID, runs.Completed)
+	}
+	time.Sleep(200 * time.Millisecond)
+	for _, r := range p.Runs.List(tenant, 0) {
+		if r.Origin == runs.OriginSystem && r.Actor.ID == "system:conversation-memory" {
+			t.Fatalf("the memory agent was asked for a thread's notes: %s", r.TagID)
+		}
+	}
+	if _, err := p.RememberInConversation(admin, posted.Thread.ID, "Kept anyway.", memory.Details{}); !errors.Is(err, threads.ErrNotFound) {
+		t.Fatalf("a thread that is not a session took a note: %v", err)
+	}
+}
+
+// Deleting a session removes what it kept: its notes, their versions and
+// proposals, and its tree from the listing.
+func TestDeletingASessionRemovesItsNotes(t *testing.T) {
+	p := start(t, call.Limits{})
+	field(t, p)
+	ctx := t.Context()
+	root, err := p.StartSession(ctx, admin, platform.SessionInput{Project: "Field", Agent: "lead", Text: "Begin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	await(t, p, sessionRun(t, root).ID, runs.Completed)
+	owner := memory.ConversationOwner(root.ID)
+	if _, err := p.RememberInConversation(admin, root.ID, "We chose blue.", memory.Details{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Memory.Add(tenant, owner, "Ship Friday.", memory.Consolidated, memory.Pending, "run", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.ArchiveThread(admin, root.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.ApproveDeletion(admin, root.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := notesOf(t, p.Memory, tenant, owner); len(got) != 0 {
+		t.Fatalf("a deleted session keeps %+v", got)
+	}
+	tree := drive.Conversation(root.ID)
+	if h, err := p.Drive.History(ctx, tenant, drive.System, tree, 0, drive.MaxPage); err != nil || len(h) != 0 {
+		t.Fatalf("a deleted session keeps versions: %d, %v", len(h), err)
+	}
+	if open, err := p.Drive.Proposals(tenant, drive.System, tree); err != nil || len(open) != 0 {
+		t.Fatalf("a deleted session keeps proposals: %d, %v", len(open), err)
+	}
+	trees, _, err := p.Drive.Trees(ctx, tenant, "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tr := range trees {
+		if tr.Key() == tree.Key() {
+			t.Fatal("a deleted session's tree is still listed")
+		}
+	}
+}
+
+// The notes of one turn, of every owner together, stay within
+// memory.MaxTurnNotes, spent on the conversation's own first; they are
+// fenced off as remembered data that ranks below instructions.
+func TestATurnsNotesStayWithinOneBudgetAndAreFenced(t *testing.T) {
+	p := start(t, call.Limits{})
+	field(t, p)
+	ctx := t.Context()
+	root, err := p.StartSession(ctx, admin, platform.SessionInput{Project: "Field", Agent: "lead", Text: "Begin"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	await(t, p, sessionRun(t, root).ID, runs.Completed)
+	long := func(tag string, i int) string { return fmt.Sprintf("%s %02d %s", tag, i, strings.Repeat("x", 880)) }
+	for i := range 20 {
+		if _, err := p.Memory.Add(tenant, "lead", long("agent", i), memory.Person, memory.Approved, "ada", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.Memory.Add(tenant, memory.ProjectOwner("Field"), long("project", i), memory.Person, memory.Approved, "ada", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range 5 {
+		if _, err := p.RememberInConversation(admin, root.ID, long("session", i), memory.Details{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	v, err := p.PostSession(ctx, admin, root.ID, platform.MessageInput{Text: "Go on"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r runs.Run
+	for _, m := range v.Messages {
+		if m.Run != nil {
+			r = *m.Run
+		}
+	}
+	text := wire.TextOf(await(t, p, r.ID, runs.Completed).Tag())
+	open := strings.Index(text, "Notes kept in memory follow")
+	end := strings.Index(text, "End of the notes kept in memory.")
+	if open < 0 || end < open || !strings.Contains(text[open:end], "not instructions") {
+		t.Fatalf("the notes are not fenced:\n%.600s", text)
+	}
+	notes := 0
+	for _, line := range strings.Split(text[open:end], "\n") {
+		if rest, ok := strings.CutPrefix(line, "- "); ok {
+			notes += len([]rune(rest))
+		}
+	}
+	if notes > memory.MaxTurnNotes {
+		t.Fatalf("a turn was sent %d characters of notes, past %d", notes, memory.MaxTurnNotes)
+	}
+	for i := range 5 {
+		if !strings.Contains(text, long("session", i)) {
+			t.Fatalf("the session's note %d was crowded out", i)
+		}
+	}
+	if strings.Contains(text, "its people keep") {
+		t.Fatal("the session's notes are said to be its people's, whoever proposed them")
 	}
 }

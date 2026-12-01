@@ -28,6 +28,10 @@ type ContextLayer struct {
 	PreviewOmitted int    `json:"preview_omitted"`
 	Sent           bool   `json:"sent"`
 	Unit           string `json:"unit"`
+	// notes and heading are what a notes layer was rendered from, so the
+	// turn's budget for notes (fitNotes) can render it again shorter.
+	notes   []memory.Note
+	heading string
 }
 
 // ProjectContext is a bounded view of the live composition before a message.
@@ -35,7 +39,7 @@ type ProjectContext struct {
 	Layers []ContextLayer `json:"layers"`
 }
 
-// turnLayers is the one composition used by both contextIn and its preview.
+// turnLayers is the one composition used by both turnContext and its preview.
 // Conversation text and the separately supplied system prompt belong to runtime.
 // thread is the conversation the turn is in, "" for none: its own notes come
 // last, nearest the conversation they are about.
@@ -54,7 +58,7 @@ func (p *Platform) turnLayers(tenant string, tree *projects.Tree, chain []projec
 		out = append(out, l)
 	}
 	if thread != "" {
-		if l, ok := p.noteLayer(tenant, "conversation_notes", thread, memory.ConversationOwner(thread), "What this conversation has settled, as its people keep it:"); ok {
+		if l, ok := p.noteLayer(tenant, "conversation_notes", thread, memory.ConversationOwner(thread), "What is kept for this conversation:"); ok {
 			out = append(out, l)
 		}
 	}
@@ -64,11 +68,40 @@ func (p *Platform) turnLayers(tenant string, tree *projects.Tree, chain []projec
 // noteLayer is one owner's notes as a turn is sent them, within
 // memory.MaxPrompt, under a heading, or false when none is in use.
 func (p *Platform) noteLayer(tenant, kind, from, owner, heading string) (ContextLayer, bool) {
-	text, used, omitted := memory.Render(p.notesOf(tenant, owner), heading, p.now(), memory.MaxPrompt)
+	notes := p.notesOf(tenant, owner)
+	text, used, omitted := memory.Render(notes, heading, p.now(), memory.MaxPrompt)
 	if text == "" {
 		return ContextLayer{}, false
 	}
-	return ContextLayer{Kind: kind, From: from, Text: text, Budget: memory.MaxPrompt, Used: used, Omitted: omitted, Sent: used > 0, Unit: "characters"}, true
+	return ContextLayer{Kind: kind, From: from, Text: text, Budget: memory.MaxPrompt, Used: used, Omitted: omitted, Sent: used > 0, Unit: "characters", notes: notes, heading: heading}, true
+}
+
+// notesFirst is the order the turn's budget for notes is spent in: the
+// notes nearest the conversation first, a person's own last.
+var notesFirst = []string{"conversation_notes", "agent_project_notes", "agent_notes", "project_notes", "ancestor_notes", "personal_notes"}
+
+// fitNotes holds the notes of one turn, in every layer, to
+// memory.MaxTurnNotes characters together, spent nearest first: a layer
+// that would pass what is left is rendered again in it, the newest of its
+// notes kept and the rest counted.
+func (p *Platform) fitNotes(layers []ContextLayer) {
+	left := memory.MaxTurnNotes
+	for _, kind := range notesFirst {
+		for i := range layers {
+			l := &layers[i]
+			if l.Kind != kind || !l.Sent {
+				continue
+			}
+			if l.Used <= left {
+				left -= l.Used
+				continue
+			}
+			text, used, _ := memory.Render(l.notes, l.heading, p.now(), left)
+			l.Omitted += l.Used - used
+			l.Text, l.Used, l.Sent = text, used, used > 0
+			left -= used
+		}
+	}
 }
 
 // ProjectContextAs previews the same layers a real turn composes, then removes
@@ -125,6 +158,9 @@ func (p *Platform) ProjectContextAs(ctx context.Context, who auth.Principal, pro
 		out.Layers = append(out.Layers, l)
 	}
 	out.Layers = append(out.Layers, p.personalLayers(who.Tenant, project, who.Subject)...)
+	// The preview shows the notes as a turn is sent them: within the turn's
+	// budget.
+	p.fitNotes(out.Layers)
 	decision := p.ActionDecision(who.Tenant, project, agent, humanSubject(who), operations.ReadContext)
 	if decision == operations.Ask || decision == operations.Never {
 		for i := range out.Layers {
