@@ -39,6 +39,12 @@ const personToolsNote = "The person you act for has no connected account with ap
 // person, so it has no person's tools.
 const actingForNobodyNote = "These tools use the accounts of the person a request is made for, and this request was made for no one."
 
+// calledRunNote is what the model is told when another agent called the
+// run: a called run acts for nobody, so it has no person's tools, whoever
+// started the conversation. The person can ask this agent themselves.
+const calledRunNote = "These tools use the accounts of the person a request is made for. Another agent called you, so this request acts for no one and you have none of their tools. " +
+	"Tell the agent that called you, so it can use the person's tools itself or tell the person to ask you directly."
+
 // A personal server's MCP client stays in the trusted worker. Credentials use
 // the same resolver and person-scoped session option as workspace providers.
 func (p *Platform) personToolResolver() mcptools.Resolver {
@@ -152,9 +158,17 @@ func samePersonTools(a, b []toolprovider.Tool) bool {
 	})
 }
 
-func (p *Platform) personalToolGroup(ctx context.Context, req runtime.Request, actor event.Actor) (native.ToolGroup, error) {
+// personalToolGroup is the tools of the servers the person a run acts for
+// connected and approved. Only a run a person's own request started gets
+// them: a run another agent called (called: a subagent, a handoff or a
+// delegation, at any depth) acts for nobody, whatever its caller's person,
+// its own grant or its pinned context say (docs/architecture/security.md).
+func (p *Platform) personalToolGroup(ctx context.Context, req runtime.Request, actor event.Actor, called bool) (native.ToolGroup, error) {
 	if !slices.Contains(req.Definition.Spec.Tools, personToolsGrant) {
 		return native.ToolGroup{}, ErrForbidden
+	}
+	if called {
+		return native.ToolGroup{}, &notOffered{err: mcptools.ErrNoPersonCredential, note: calledRunNote}
 	}
 	// The catalog resolves the run's actor from its record or admission.
 	// A pinned context can carry a caller's identity for policy checks only.

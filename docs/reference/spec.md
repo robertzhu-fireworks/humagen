@@ -1715,6 +1715,17 @@ metadata or read-only hints require another review; every write tool asks
 that person for approval. MCP clients and credential resolution run in the
 trusted worker, outside the agent sandbox.
 
+Only a run the person's own request started uses their tools. A run another
+agent called acts for nobody and gets none, even when its agent holds
+`person_tools`: a direct call, a nested call and a background call alike.
+
+The entry agent (`humagen`, or `branding.entry_agent`) ships with
+`person_tools`, so a person reaches their plugins through it without a
+separate agent. It opens nothing on its own: with no `tool_servers` ceiling no
+host is allowed, and a person who connected nothing has no tools. To take the
+grant away, list the tools runs keep in `run.ceilings.tools` and leave
+`person_tools` out.
+
 ### Prompt and evaluation policy
 
 `Platform.spec.workspace.prompts` configures the stable platform and workspace

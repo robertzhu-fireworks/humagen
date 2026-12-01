@@ -119,7 +119,7 @@ func TestACalledRunGetsNoneOfItsCallersPersonTools(t *testing.T) {
 		}
 		req := runtime.Request{Tenant: "acme", RunID: run.ID, Meta: pinned}
 		req.Definition.Spec.Tools = []string{personToolsGrant}
-		group, err := p.personalToolGroup(ctx, req, run.Actor)
+		group, err := p.personalToolGroup(ctx, req, run.Actor, run.Parent != "")
 		if errors.Is(err, mcptools.ErrNoPersonCredential) {
 			return 0
 		}
@@ -283,12 +283,12 @@ func TestACalledRunWithAnUnreadableRecordGetsNoPersonTools(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	groupFor := func(runID string, actor event.Actor) (native.ToolGroup, error) {
+	groupFor := func(runID, origin string, actor event.Actor) (native.ToolGroup, error) {
 		t.Helper()
 		req := requestWith(t, pinned)
 		req.Tenant, req.RunID = "acme", runID
 		req.Definition.Spec.Tools = []string{personToolsGrant}
-		p.admitting.Store(runID, admitted{tenant: "acme", person: "ana", actor: actor})
+		p.admitting.Store(runID, admitted{tenant: "acme", person: "ana", origin: origin, actor: actor})
 		p.operationContexts.Store(operationExecutionKey{"acme", runID, 0}, ctx)
 		defer p.admitting.Delete(runID)
 		defer p.operationContexts.Delete(operationExecutionKey{"acme", runID, 0})
@@ -304,7 +304,7 @@ func TestACalledRunWithAnUnreadableRecordGetsNoPersonTools(t *testing.T) {
 	// The fault leaves ana's own run working: it is her actor, so it reaches
 	// her server with her token. This proves the fixture can discover.
 	reset()
-	group, err := groupFor("own", PersonActor("ana"))
+	group, err := groupFor("own", "api", PersonActor("ana"))
 	if err != nil || len(group.Tools) != 1 {
 		t.Fatalf("ana's own run: %d tools, %v", len(group.Tools), err)
 	}
@@ -314,11 +314,23 @@ func TestACalledRunWithAnUnreadableRecordGetsNoPersonTools(t *testing.T) {
 
 	// A run lead called acts for nobody, and its record cannot be read.
 	reset()
-	group, err = groupFor("called", event.Actor{ID: "lead", Display: "lead", Bot: true})
+	group, err = groupFor("called", call.Origin, event.Actor{ID: "lead", Display: "lead", Bot: true})
 	if !errors.Is(err, mcptools.ErrNoPersonCredential) || len(group.Tools) != 0 {
 		t.Errorf("the called run was offered %d of ana's personal tools, err %v", len(group.Tools), err)
 	}
 	if r, n := counts(); r != 0 || n != 0 {
 		t.Errorf("the called run reached ana's server %d times, %d with her token", r, n)
+	}
+
+	// Being called is enough: a called run that somehow carried ana's own
+	// actor still acts for nobody, and the model is told why.
+	reset()
+	group, err = groupFor("called-as-ana", call.Origin, PersonActor("ana"))
+	var noted interface{ ModelNote() string }
+	if !errors.Is(err, mcptools.ErrNoPersonCredential) || len(group.Tools) != 0 || !errors.As(err, &noted) || noted.ModelNote() != calledRunNote {
+		t.Errorf("a called run with ana's actor was offered %d of her personal tools, err %v", len(group.Tools), err)
+	}
+	if r, n := counts(); r != 0 || n != 0 {
+		t.Errorf("a called run with ana's actor reached her server %d times, %d with her token", r, n)
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/audit"
 	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/call"
 	"github.com/urmzd/humagen/pkg/operations"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
@@ -233,10 +234,11 @@ func (c *operationsCatalog) ToolGroup(name string) (native.ToolGroup, error) {
 		// identity only from this run's durable tag (or its admission record),
 		// never from a process context or another person's active turn.
 		var actor event.Actor
+		var called bool
 		if run, err := c.p.Runs.Get(c.req.Tenant, c.req.RunID); err == nil {
-			actor = run.Actor
+			actor, called = run.Actor, run.Parent != ""
 		} else if v, ok := c.p.admitting.Load(c.req.RunID); ok && v.(admitted).tenant == c.req.Tenant {
-			actor = v.(admitted).actor
+			actor, called = v.(admitted).actor, v.(admitted).origin == call.Origin
 		} else {
 			return native.ToolGroup{}, operations.ErrDenied
 		}
@@ -246,7 +248,7 @@ func (c *operationsCatalog) ToolGroup(name string) (native.ToolGroup, error) {
 		}
 		ctx := event.WithActor(execution.(context.Context), actor)
 		if name == personToolsGrant {
-			group, err := c.p.personalToolGroup(ctx, c.req, actor)
+			group, err := c.p.personalToolGroup(ctx, c.req, actor, called)
 			if err != nil {
 				return group, err
 			}
