@@ -580,7 +580,7 @@ export interface JoinDecision {
  * Workspace settings. Who answers a message that tags no agent is not one of
  * them: it is the workspace's default, on the root's agents.
  */
-/** The model that asks agents whether to take a message that names none. Off by default. */
+/** The model that asks agents whether to take a message naming none. */
 export interface RouterSettings {
   enabled: boolean;
   provider: string;
@@ -598,7 +598,6 @@ export interface Settings {
   model_policies?: ModelPolicy[];
   /** The model providers the workspace's administrators set up, with no key. */
   model_providers?: ModelProvider[];
-  /** Left out of a write, it is kept. */
   router?: RouterSettings;
   /** Set once by the server when an admin first saves settings. */
   setup_at?: string;
