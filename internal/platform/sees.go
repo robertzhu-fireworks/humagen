@@ -740,8 +740,10 @@ func (s *Seer) MemoryOwner(owner string) bool {
 		return s.Project(project)
 	}
 	if project, agent, ok := memory.OwnerAgent(owner); ok && project != "" {
-		// An agent's notes in a project are read where both are.
-		return s.Agent(agent) && s.Project(project)
+		// An agent's notes in a project are read where both are, in a
+		// project the reader's workspace holds.
+		_, held := s.tree.Get(project)
+		return held && s.Agent(agent) && s.Project(project)
 	}
 	if thread, ok := memory.OwnerConversation(owner); ok {
 		// A conversation's notes are read by whoever reads the conversation.
