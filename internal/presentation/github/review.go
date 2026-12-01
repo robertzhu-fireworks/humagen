@@ -137,6 +137,11 @@ type ReviewReport struct {
 	Comments []string        `json:"comments,omitempty"`
 	Findings []ReviewFinding `json:"findings"`
 	Related  []ReviewLink    `json:"related,omitempty"`
+	// StoppedAtStepLimit is set by the host, never read from the model: the
+	// agent wrote the report at its step limit, with its tools withheld, so
+	// it read only part of the change. The review then opens by saying so
+	// in place of its verdict line.
+	StoppedAtStepLimit bool `json:"-"`
 }
 
 // ReviewFinding couples a severity and suggestion to inspectable evidence.
@@ -266,7 +271,12 @@ func renderReview(report ReviewReport, t Target, anchored map[string]bool) strin
 	}
 	findings := ordered(report.Findings)
 	var b strings.Builder
-	fmt.Fprintf(&b, "**%s**\n\n%s\n", verdictLine(report.Verdict, findings), proseIn(report.Summary, t.Repo))
+	if report.StoppedAtStepLimit {
+		// Never "Looks good to merge": the agent did not finish reading.
+		fmt.Fprintf(&b, "%s\n\n%s\n", forcedReviewNote, proseIn(report.Summary, t.Repo))
+	} else {
+		fmt.Fprintf(&b, "**%s**\n\n%s\n", verdictLine(report.Verdict, findings), proseIn(report.Summary, t.Repo))
+	}
 	if len(report.Comments) > 0 {
 		b.WriteString("\n")
 		for _, comment := range report.Comments {
@@ -634,6 +644,7 @@ func RenderReview(v transport.View) string {
 	t := TargetOf(v.Channel)
 	text := ReviewJSON(v.Text)
 	report, structured := ParseReview(text, t.Head)
+	report.StoppedAtStepLimit = v.Forced
 	pending := strings.HasPrefix(text, "{") && NamesReviewFormat(text)
 	if !structured && !pending && (!strings.HasPrefix(text, "{") || v.Terminal()) {
 		return clamp(transport.RenderDefault(v), MaxBodyChars)
@@ -656,6 +667,11 @@ func RenderReview(v transport.View) string {
 	}
 	return clamp(body, MaxBodyChars)
 }
+
+// forcedReviewNote heads a review the agent was made to write at its step
+// limit, with its tools withheld: it read only part of the change.
+const forcedReviewNote = "**This review stopped at its step limit.** The agent ran out of steps before it finished reading, " +
+	"so it may have missed problems. Ask again for a narrower part of the change for a full review."
 
 // MaxBodyChars is GitHub's limit on a comment body.
 const MaxBodyChars = transport.MaxBodyChars

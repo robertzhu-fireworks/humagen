@@ -2,18 +2,7 @@ import { defaultCopy } from "@humagen/components";
 import { useEffect, useRef, useState } from "react";
 import { api, type Bucket, type Group, type Summary } from "./api.ts";
 import { Burn } from "./Billing.tsx";
-import {
-  AgentMark,
-  button,
-  card,
-  figures,
-  Menu,
-  Page,
-  SkeletonRows,
-  Stat,
-  textLink,
-  took,
-} from "./ui.tsx";
+import { AgentMark, button, card, Menu, Page, SkeletonRows, Stat, textLink, took } from "./ui.tsx";
 import { defaultUsageView, money, type UsageView } from "./usage.ts";
 
 const words = defaultCopy.usagePage;
@@ -32,6 +21,10 @@ export function usageInterval(
     bucket: "24h",
   };
 }
+/** `figures`, with its columns set by its container's width. */
+const figuresByWidth =
+  "grid grid-cols-2 gap-x-8 gap-y-5 border-[var(--humagen-rule)] border-y py-5 @xl:grid-cols-3 @4xl:grid-cols-6";
+
 const dayName = (at: string) =>
   new Date(at).toLocaleDateString(undefined, {
     timeZone: "UTC",
@@ -43,7 +36,10 @@ const totalOf = (b: Bucket) => b.completed + b.failed + b.stopped + b.active;
 function values(b: Bucket) {
   const alone = b.completed_alone ?? 0;
   const needed = b.needed_person ?? 0;
-  return { alone, needed, other: Math.max(totalOf(b) - alone - needed, 0) };
+  // Answered at the step limit, with tools withheld: completed, never alone.
+  // Bounded so a run that also needed a person is not drawn twice.
+  const limited = Math.min(b.step_limited ?? 0, Math.max(totalOf(b) - alone - needed, 0));
+  return { alone, needed, limited, other: Math.max(totalOf(b) - alone - needed - limited, 0) };
 }
 
 function DayChart({
@@ -105,6 +101,12 @@ function DayChart({
                       style={{ height: `${(v.other / maximum) * 100}%` }}
                     />
                   )}
+                  {v.limited > 0 && (
+                    <span
+                      className="block bg-aui-muted"
+                      style={{ height: `${(v.limited / maximum) * 100}%` }}
+                    />
+                  )}
                   {v.needed > 0 && (
                     <span
                       className="block bg-aui-warn"
@@ -128,6 +130,7 @@ function DayChart({
         {[
           { label: words.alone, color: "bg-aui-accent" },
           { label: words.needed, color: "bg-aui-warn" },
+          { label: words.stepLimited, color: "bg-aui-muted" },
           { label: words.other, color: "bg-aui-border" },
         ].map((s) => (
           <li key={s.label} className="flex items-center gap-1.5">
@@ -154,11 +157,13 @@ function DaysTable({
       <caption className="sr-only">{words.chartTitle}</caption>
       <thead>
         <tr className="text-left align-bottom text-aui-muted">
-          {[words.day, words.runs, words.alone, words.needed, words.other].map((label) => (
-            <th key={label} scope="col" className="break-words px-1 pb-2 font-medium">
-              {label}
-            </th>
-          ))}
+          {[words.day, words.runs, words.alone, words.needed, words.stepLimited, words.other].map(
+            (label) => (
+              <th key={label} scope="col" className="break-words px-1 pb-2 font-medium">
+                {label}
+              </th>
+            ),
+          )}
         </tr>
       </thead>
       <tbody>
@@ -181,7 +186,7 @@ function DaysTable({
                   {dayName(b.start)}
                 </button>
               </th>
-              {[totalOf(b), v.alone, v.needed, v.other].map((count, index) => (
+              {[totalOf(b), v.alone, v.needed, v.limited, v.other].map((count, index) => (
                 <td key={index} className="px-1 py-2">
                   {count}
                 </td>
@@ -435,21 +440,25 @@ export function Usage({
             selected && !dailyError && <SkeletonRows count={3} height="3rem" />
           ) : (
             <>
-              <div className={figures}>
-                <Stat label={words.runs} value={String(total.runs)} />
-                <Stat label={words.alone} value={String(total.completed_alone ?? 0)} />
-                <Stat label={words.needed} value={String(total.needed_person ?? 0)} />
-                <Stat label={words.failed} value={String(total.failed)} />
-                <Stat
-                  label={words.cost}
-                  value={`${money({ micros: total.usage?.spend ?? 0, currency: "USD" })}${total.usage?.unpriced_calls || total.usage?.other_currency_runs ? "+" : ""}`}
-                  note={
-                    total.usage?.unpriced_calls || total.usage?.other_currency_runs
-                      ? words.partialCost
-                      : words.priced
-                  }
-                />
-                <Stat label={words.tokens} value={String(total.usage?.tokens ?? 0)} />
+              {/* The row reflows by the width it has, not the window's: beside the
+                  settings menu a tablet leaves room for two figures, not three. */}
+              <div className="@container">
+                <div className={figuresByWidth}>
+                  <Stat label={words.runs} value={String(total.runs)} />
+                  <Stat label={words.alone} value={String(total.completed_alone ?? 0)} />
+                  <Stat label={words.needed} value={String(total.needed_person ?? 0)} />
+                  <Stat label={words.failed} value={String(total.failed)} />
+                  <Stat
+                    label={words.cost}
+                    value={`${money({ micros: total.usage?.spend ?? 0, currency: "USD" })}${total.usage?.unpriced_calls || total.usage?.other_currency_runs ? "+" : ""}`}
+                    note={
+                      total.usage?.unpriced_calls || total.usage?.other_currency_runs
+                        ? words.partialCost
+                        : words.priced
+                    }
+                  />
+                  <Stat label={words.tokens} value={String(total.usage?.tokens ?? 0)} />
+                </div>
               </div>
               {(total.human_help_unknown ?? 0) > 0 && (
                 <p className="text-aui-sm text-aui-muted">

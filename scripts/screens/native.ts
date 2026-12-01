@@ -11,6 +11,9 @@ import {
   REVIEW_STEP,
   REVIEW_ANSWER as SESSION_REVIEW_ANSWER,
   REVIEW_ASK as SESSION_REVIEW_ASK,
+  STEP_LIMIT_ANSWER,
+  STEP_LIMIT_ASK,
+  STEP_LIMIT_FAIL_ASK,
 } from "./session-fixtures.ts";
 
 interface Message {
@@ -20,6 +23,8 @@ interface Message {
 }
 interface ModelRequest {
   messages: Message[];
+  tools?: unknown[];
+  tool_choice?: unknown;
 }
 const original = {
   title: "Native launch briefing",
@@ -103,6 +108,49 @@ export function fixtureResponse(request: ModelRequest) {
   const lastUser = request.messages.findLastIndex((message) => message.role === "user");
   if (plain(request.messages[lastUser]?.content).includes(INLINE_CODE_ASK))
     return { delta: { role: "assistant", content: INLINE_CODE_ANSWER }, finish: "stop" };
+  // The reader lists the folder on every step it may call a tool. At its
+  // limit the runtime asks once more, as a last message of its own, with
+  // tools withheld, and it answers.
+  // The archive reader answers nothing then, so the run fails at its limit.
+  const failing = request.messages.some(
+    (m) => m.role === "user" && plain(m.content).includes(STEP_LIMIT_FAIL_ASK),
+  );
+  const reading = request.messages.findLastIndex(
+    (m) =>
+      m.role === "user" &&
+      (plain(m.content).includes(STEP_LIMIT_ASK) || plain(m.content).includes(STEP_LIMIT_FAIL_ASK)),
+  );
+  if (reading >= 0) {
+    // A request with no tools whose last message is the ask names the session.
+    if (reading === lastUser && !request.tools?.length)
+      return {
+        delta: {
+          role: "assistant",
+          content: failing ? "Archive folder contents" : "Launch folder contents",
+        },
+        finish: "stop",
+      };
+    if (reading !== lastUser || request.tool_choice === "none")
+      return {
+        delta: { role: "assistant", content: failing ? "" : STEP_LIMIT_ANSWER },
+        finish: "stop",
+      };
+    const step = request.messages.slice(lastUser + 1).filter((m) => m.role === "assistant").length;
+    return {
+      delta: {
+        role: "assistant",
+        tool_calls: [
+          {
+            index: 0,
+            id: `step-limit-${step}`,
+            type: "function",
+            function: { name: "file_list", arguments: JSON.stringify({ path: ".", step }) },
+          },
+        ],
+      },
+      finish: "tool_calls",
+    };
+  }
   if (/multi-step plan/i.test(plain(request.messages[lastUser]?.content))) {
     const reply = multiStepReply(request, lastUser);
     const step = request.messages.slice(lastUser + 1).filter((m) => m.role === "assistant").length;

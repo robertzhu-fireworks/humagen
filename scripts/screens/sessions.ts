@@ -7,6 +7,7 @@ import {
   FINDING_TITLE,
   REVIEW_TITLE,
   type SessionFixtures,
+  STEP_LIMIT_ANSWER,
 } from "./session-fixtures.ts";
 import {
   assertCalmFocus,
@@ -115,6 +116,38 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       },
     },
     {
+      // A real run that reached its step limit: the runtime asked for its
+      // answer with tools withheld, and the console says it may be incomplete.
+      name: "session-step-limit",
+      path: `/messages/${ids.stepLimit.id}`,
+      act: async (page) => {
+        await readySession(page);
+        await page.getByText(defaultCopy.stepLimit.title, { exact: true }).first().waitFor();
+        await page.getByText(STEP_LIMIT_ANSWER, { exact: true }).first().waitFor();
+      },
+    },
+    {
+      // The same reader, whose last answer was empty: the run failed at its
+      // step limit, and the card says what to do.
+      name: "session-step-limit-failed",
+      path: `/messages/${ids.stepLimitFailed.id}`,
+      act: async (page) => {
+        await readySession(page);
+        await page.getByText(defaultCopy.runFailure.because.max_iterations).first().waitFor();
+      },
+    },
+    {
+      // Usage over the fixtures: the reader's answer at its step limit is
+      // its own series, apart from runs completed without help.
+      name: "usage-step-limit",
+      path: "/settings/usage",
+      act: async (page) => {
+        const legend = page.getByText(defaultCopy.usagePage.stepLimited, { exact: true }).first();
+        await legend.waitFor();
+        await page.getByRole("group", { name: defaultCopy.usagePage.chartLabel }).waitFor();
+      },
+    },
+    {
       name: "session-uploads",
       path: session,
       act: async (page) => {
@@ -203,7 +236,10 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         const alerts = page.getByRole("list", { name: "Alerts", exact: true });
         await alerts.getByRole("button", { name: "Review Approval", exact: true }).waitFor();
         const rows = alerts.getByRole("listitem");
-        assert.equal(await rows.count(), 2);
+        // The fixture's alert, the parked approval, the failure of the run
+        // that failed at its step limit, and the online eval of the run that
+        // answered there (step_limit).
+        assert.equal(await rows.count(), 4);
         const layout = () =>
           rows.evaluateAll((items) =>
             items.map((item) => {

@@ -801,6 +801,8 @@ most 4, none repeating the primary or each other.
   fallback_on?: FallbackCondition[];
   /** The reasoning effort the agent's own first model is asked for, such as `low`, `medium` or `high`. Absent leaves the model's default. It is sent only when that model takes it: a run moved to a fallback, or on a model that takes no such effort, answers at the model's default. */
   effort?: string;
+  /** The most model calls one turn of the agent makes while it calls tools. Absent or 0 is the platform's default, 16. An agent that reaches it answers from what it has, with its tools withheld, and the run's `run.completed.v1` is marked `forced`. */
+  max_steps?: number;
   system_prompt: string;
   tools?: string[];
   sources?: AgentSource[];
@@ -1490,6 +1492,8 @@ partial answer, what the agent had said when it stopped, which may
 be empty. It is never the whole answer when `status` is `stopped`.
  */
   answer?: string;
+  /** The agent reached its step limit and gave `answer` from what it had, with its tools withheld. The run completed, and the work may be unfinished. */
+  forced?: boolean;
   /** The answer as structured data, for an agent whose spec declares
 an `output` schema: the answer, checked against that schema.
 Absent for a free-text answer and for one that did not hold to
@@ -3900,8 +3904,10 @@ export interface AnalyticsGroup {
   /** Runs that were stopped. They are neither completed, failed nor active. */
   stopped: number;
   active: number;
-  /** Completed with a fully observed history and no recorded human question in this run or its called work. */
+  /** Completed with a fully observed history and no recorded human question in this run or its called work. A run whose answer was given at its step limit is never counted here. */
   completed_alone: number;
+  /** Completed runs whose answer was given at the agent's step limit, with its tools withheld (`Run.forced`). They count in `completed`. */
+  step_limited: number;
   /** Runs with a recorded human question, regardless of final status. */
   needed_person: number;
   /** Runs whose complete assistance history is unavailable. */
@@ -3941,6 +3947,8 @@ export interface AnalyticsBucket {
   completed_alone: number;
   needed_person: number;
   human_help_unknown: number;
+  /** Completed runs whose answer was given at the agent's step limit. They count in `completed`. */
+  step_limited: number;
 }
 
 /** Run statistics over a window. */
@@ -5197,6 +5205,10 @@ export interface CompletedPayload {
   /** The whole final answer. */
   text?: string;
   usage?: RunUsage;
+  /** The agent reached its step limit and gave this answer from what it had, with its tools withheld. The work may be unfinished. Absent for an answer the agent finished on its own. */
+  forced?: boolean;
+  /** The limit it reached, as its error reads, such as `agent: max iterations reached`. Set with `forced`. */
+  forced_reason?: string;
 }
 
 /** The body of `run.failed.v1`. A failed attempt is reported with

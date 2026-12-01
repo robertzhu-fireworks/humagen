@@ -17,6 +17,12 @@ export const ALERT_TITLE = "Confirm the launch briefing owner";
 export const INLINE_CODE_ASK = "Show the inline-code wrapping example.";
 export const INLINE_CODE_ANSWER =
   "**Green.** The repo's tests also pass (`go test ./...` → `ok example.com/calc`, cached).\n\nRetained file: `workspace/reports/november-2026/budget-reconciliation-notes-approved-for-review.csv`.";
+/** A reader that lists one folder a step and reaches its step limit of 2 (max_steps). */
+export const STEP_LIMIT_ASK = "Read every file in the launch folder and say what is in it.";
+export const STEP_LIMIT_ANSWER =
+  "I stopped at my step limit after listing the launch folder twice, so this is incomplete. The folder holds the launch plan; I did not get to read the notes or the budget.";
+/** The same reader, whose answer at its limit is empty: the run fails at its step limit. */
+export const STEP_LIMIT_FAIL_ASK = "Read every file in the archive folder and say what is in it.";
 export const REVIEW_CONTEXT = JSON.parse(
   readFileSync(new URL("./fixture-host/review-context.json", import.meta.url), "utf8"),
 ) as {
@@ -61,6 +67,8 @@ export interface SessionFixtures {
   approval: AgentSession;
   child: AgentSession;
   inlineCode: AgentSession;
+  stepLimit: AgentSession;
+  stepLimitFailed: AgentSession;
 }
 
 /** Real session, run, approval, alert and file APIs, backed by the existing local model. */
@@ -68,6 +76,8 @@ export async function seedSessionFixtures(call: Call): Promise<SessionFixtures> 
   for (const spec of [
     { name: "screens-writer", tools: ["file_write", "file_read", "file_list"] },
     { name: "screens-reviewer", tools: ["github_read_context"] },
+    // Reads past its limit, so its answer is the one it gives with its tools withheld.
+    { name: "screens-reader", tools: ["file_list"], max_steps: 2 },
     {
       name: "screens-approval",
       tools: ["file_write", "file_read", "file_list"],
@@ -169,7 +179,12 @@ export async function seedSessionFixtures(call: Call): Promise<SessionFixtures> 
     message: anchor,
   } satisfies CreateSessionAlertBody);
   const inlineCode = await start({ agent: "screens-writer", text: INLINE_CODE_ASK });
-  return { work, review, child, approval, inlineCode };
+  const stepLimit = await start({ agent: "screens-reader", text: STEP_LIMIT_ASK });
+  const stepLimitFailed = await start(
+    { agent: "screens-reader", text: STEP_LIMIT_FAIL_ASK },
+    "failed",
+  );
+  return { work, review, child, approval, inlineCode, stepLimit, stepLimitFailed };
 }
 
 /** A completed run alone is insufficient: the host must retain the v2 card and receipt. */
