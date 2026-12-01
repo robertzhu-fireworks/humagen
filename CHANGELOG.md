@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.217.0 (2026-12-01)
+
+### Features
+
+- **console**: report what the browser measures of each page to the server's metrics (#612) ([f142978](https://github.com/urmzd/humagen/commit/f14297824a66c79ddc7ce4d454f217ee78389b44))
+
+### Performance
+
+- **api**: read the inbox and the projects in tens of statements, not thousands (#627) ([42f210b](https://github.com/urmzd/humagen/commit/42f210b0a7dae8a893b5c4cf0fa054f0e898f384))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.216.0...v0.217.0)
+
+
 ## 0.216.0 (2026-12-01)
 
 ### Features
