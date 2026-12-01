@@ -6,8 +6,8 @@ import {
   ALERT_TITLE,
   FINDING_TITLE,
   REVIEW_TITLE,
-  SIDE_ASK,
   type SessionFixtures,
+  SIDE_ASK,
   STEP_LIMIT_ANSWER,
 } from "./session-fixtures.ts";
 import {
