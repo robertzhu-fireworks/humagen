@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.209.0 (2026-12-01)
+
+### Features
+
+- **console**: take a new version at a safe moment instead of asking (#599) ([c11fde6](https://github.com/urmzd/humagen/commit/c11fde64f805fd472fc46e41917bfbd71711a555))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.208.10...v0.209.0)
+
+
 ## 0.208.10 (2026-11-30)
 
 ### Bug Fixes
