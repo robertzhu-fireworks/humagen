@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -18,6 +19,7 @@ import (
 	"github.com/urmzd/humagen/pkg/accounts"
 	"github.com/urmzd/humagen/pkg/audit"
 	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/connectionauth"
 	"github.com/urmzd/humagen/pkg/state"
 )
@@ -159,6 +161,43 @@ func TestAnAccountLinkIsBoundToTheBrowserThatBeganIt(t *testing.T) {
 	}
 	if got, err := p.Accounts.Of("acme", accounts.GitHub, "ana"); err != nil || got.ID != "42" {
 		t.Fatalf("linked %+v %v", got, err)
+	}
+	// The directory lists the person who linked, recorded as seen on GitHub.
+	var listed struct {
+		People []struct {
+			Handle string `json:"handle"`
+		} `json:"people"`
+	}
+	if w := call("GET", "/api/people", "", nil); w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &listed) != nil {
+		t.Fatalf("the directory: %d %s", w.Code, w.Body)
+	}
+	if !slices.ContainsFunc(listed.People, func(p struct {
+		Handle string `json:"handle"`
+	}) bool {
+		return p.Handle == "ana"
+	}) {
+		t.Fatalf("the directory lists %+v, want ana among them", listed.People)
+	}
+	if seen, err := p.People.Get("acme", "ana"); err != nil || !slices.Contains(seen.Sources, "github") {
+		t.Fatalf("ana is recorded as %+v %v, want seen on GitHub", seen, err)
+	}
+	// One surface user is resolved at a time on a client's surface, and the
+	// client says linking is on.
+	if _, err := p.Clients.Create("acme", clients.Client{ID: "gh", Name: "GitHub", Surface: clients.GitHub, Enabled: true, Identity: clients.Identity{Owners: []string{"acme"}}}, clients.DefaultCaps(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	var one accounts.Account
+	if w := call("GET", "/api/clients/gh/accounts/42", "", nil); w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &one) != nil || one.Subject != "ana" {
+		t.Fatalf("one linked account: %d %s", w.Code, w.Body)
+	}
+	if w := call("GET", "/api/clients/gh/accounts/43", "", nil); w.Code != http.StatusNotFound {
+		t.Fatalf("a user nobody linked: %d %s", w.Code, w.Body)
+	}
+	var view struct {
+		AccountLinking bool `json:"account_linking"`
+	}
+	if w := call("GET", "/api/clients/gh", "", nil); w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &view) != nil || !view.AccountLinking {
+		t.Fatalf("the client does not say linking is on: %d %s", w.Code, w.Body)
 	}
 	for _, c := range w.Result().Cookies() {
 		if c.Name == cookie.Name && c.MaxAge >= 0 {

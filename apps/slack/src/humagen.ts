@@ -61,12 +61,24 @@ export interface ClientRecord {
   /** Agents the client may route to besides its default. `*` means any. */
   agents?: string[];
   identity?: { team?: string; app_id?: string };
+  /** Whether people may link their own account on the client's surface now. */
+  account_linking?: boolean;
   /** The credential that may act for Slack people, and who each of them is in the workspace. */
   slack?: {
     machine?: string;
     people?: Record<string, string>;
     commands?: { name: string; description: string; argument_hint?: string }[];
   };
+}
+
+/**
+ * A Slack account a person linked to themselves in the workspace, as
+ * `GET /api/clients/{id}/accounts/{account}` reads it for the client's team.
+ */
+export interface LinkedAccount {
+  id: string;
+  team?: string;
+  subject: string;
 }
 
 /** A Slack person this app speaks for, as the client that maps them names them. */
@@ -264,6 +276,8 @@ export interface Humagen {
   ): Promise<{ agents: Revision[]; builtin?: string[]; looks?: Record<string, AgentLook> }>;
   /** One client record, or null when it does not exist for this caller. */
   getClient(id: string, options?: CallOptions): Promise<ClientRecord | null>;
+  /** The account one Slack user linked in the client's team, or null when nobody linked it. */
+  linkedAccount(client: string, user: string, options?: CallOptions): Promise<LinkedAccount | null>;
   /** Start a conversation or continue one. The key goes only in the `Idempotency-Key` header. */
   createRun(body: RunRequest, idempotencyKey?: string, options?: CallOptions): Promise<Run>;
   /** A run's record, or null when it does not exist for this caller. */
@@ -501,6 +515,7 @@ const sleep = (ms: number, signal: AbortSignal) =>
  * | getMe | `GET /api/me` |
  * | listAgents | `GET /api/agents` |
  * | getClient | `GET /api/clients/{id}` |
+ * | linkedAccount | `GET /api/clients/{id}/accounts/{account}` |
  * | createRun | `POST /api/runs` with an `Idempotency-Key` header |
  * | getRun | `GET /api/runs/{id}` |
  * | getThread | `GET /api/threads/{id}` |
@@ -689,6 +704,8 @@ export function httpHumagen(cfg: {
         "/api/agents",
       ),
     getClient: (id) => orNull(http<ClientRecord>("GET", `/api/clients/${enc(id)}`)),
+    linkedAccount: (id, user) =>
+      orNull(http<LinkedAccount>("GET", `/api/clients/${enc(id)}/accounts/${enc(user)}`)),
     createRun: (body, key) =>
       http<Run>("POST", "/api/runs", body, key ? { "Idempotency-Key": key } : undefined),
     getRun: (id) => orNull(http<Run>("GET", `/api/runs/${enc(id)}`)),

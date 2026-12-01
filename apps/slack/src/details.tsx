@@ -16,20 +16,20 @@ import type { ActAs, ClientRecord, Humagen } from "./humagen.ts";
  * Humagen decides who may read. The run is read as the person the app's
  * client maps the Slack user to (`act_as_client`, `act_as_user`), never as
  * the app's own machine, so a person sees a run's usage in Slack only where
- * they may read the run in the console. A Slack user the client maps to
- * nobody is told so, and Humagen is not asked.
+ * they may read the run in the console. A Slack user nobody linked and the
+ * client maps to nobody is told so, and Humagen is not asked.
  */
 
-/** Whether this app can answer Run Details at all: its client names it and maps at least one person. */
+/**
+ * Whether this app can answer Run Details at all: its client is enabled and
+ * names it, so it acts for the people its client maps and the people who
+ * linked their Slack account in its team.
+ */
 export function offersRunDetails(
   client: ClientRecord | null | undefined,
   subject: string,
 ): boolean {
-  return (
-    !!client?.enabled &&
-    client.slack?.machine === subject &&
-    Object.keys(client.slack?.people ?? {}).length > 0
-  );
+  return !!client?.enabled && client.slack?.machine === subject;
 }
 
 export interface DetailsReply {
@@ -47,13 +47,19 @@ export async function runDetailsReply(
     /** Who the Slack user is to the app's client, or null (see `App.actAs`). */
     actAs: (user: string) => Promise<ActAs | null>;
     copy?: Copy;
+    /** Whether the person who clicked may link their own Slack account now. */
+    linking?: boolean;
   },
   runId: string,
   user: string,
 ): Promise<DetailsReply> {
   const copy = deps.copy ?? defaultCopy;
   const as = await deps.actAs(user).catch(() => null);
-  if (!as) return { refused: "not-connected", text: copy.runDetails.notConnected };
+  if (!as)
+    return {
+      refused: "not-connected",
+      text: deps.linking ? copy.runDetails.notLinked : copy.runDetails.notConnected,
+    };
   let run: Awaited<ReturnType<Humagen["getRunFor"]>>;
   try {
     run = await deps.humagen.getRunFor(runId, as);

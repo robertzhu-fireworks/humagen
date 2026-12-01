@@ -3450,6 +3450,9 @@ export const defaultCopy = {
     onlyYou: "Only you can see this.",
     notConnected:
       "Run details are shown only to people whose Slack account is connected to this workspace. Ask an admin to connect yours.",
+    /** The same, where people link their own Slack account. */
+    notLinked:
+      "Run details are shown only to people whose Slack account is linked to this workspace. Link yours under Settings, Connected accounts.",
     notReadable: "You do not have access to this run's details.",
     unavailable: "Run details could not be read. Try again in a moment.",
   },
@@ -3620,6 +3623,12 @@ export const defaultCopy = {
       connect: "Connect",
       disconnect: "Disconnect",
       notConnected: "Not connected",
+      /**
+       * On the GitHub row, when the policy does not grant your own account
+       * runs:write: a linked account acts only within that role.
+       */
+      needsGrant:
+        "Asking on GitHub needs runs:write granted to your own account, not only to a group. Once linked, you cannot ask there until an administrator grants it.",
       /** On a GitHub or Slack app: who linked an account there. */
       linkedPeople: "Linked people",
       unlinkFailed: "The account could not be disconnected.",
@@ -5894,6 +5903,12 @@ export const defaultCopy = {
      */
     notConnected: (product: string) =>
       `Your Slack account is not connected to ${product}, so nothing was started. Ask a workspace admin to connect your account.`,
+    /**
+     * The same, where people link their own Slack account: how to, with the
+     * console's address when the app knows it.
+     */
+    notLinked: (product: string, link?: string) =>
+      `Your Slack account is not linked to ${product}, so nothing was started. Link it in ${product} under ${link ? `<${link}|Connected accounts>` : "Settings, Connected accounts"}, then ask again.`,
     /** In a Slack channel bound to a project, to someone asking about another person's message. */
     notTheirsInBound:
       "This channel is a project's channel in Humagen, where a message is asked only as its writer's own. Ask in the thread in your own words.",

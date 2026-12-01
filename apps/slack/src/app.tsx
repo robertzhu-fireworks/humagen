@@ -522,6 +522,8 @@ export class App {
   private native = true;
   private agentList: { at: number; agents: Agent[] } | null = null;
   private clientRecord: { at: number; client: ClientRecord | null } | null = null;
+  /** Who linked each Slack user of this team, by user id, each read at most every 30 seconds. */
+  private readonly links = new Recent<{ at: number; subject: string | null }>(10_000);
   private bindings: { at: number; list: Binding[] } | null = null;
   /**
    * Announcements being brought up to date right now, and why to look again
@@ -942,6 +944,7 @@ export class App {
       if (!(await this.mapped(event.user, senderTeam(event))))
         return this.turnAway({
           user: event.user,
+          team: senderTeam(event),
           ...(channel ? { channel } : {}),
           ...(event.thread_ts ? { threadTs: event.thread_ts } : {}),
         });
@@ -1038,7 +1041,12 @@ export class App {
     // any channel, or a reply in someone else's session: anyone else is told
     // so, privately, and nothing is read, kept or run for them.
     if (!(await this.mapped(event.user, senderTeam(event))))
-      return this.turnAway({ user: event.user, channel: event.channel, threadTs: event.thread_ts });
+      return this.turnAway({
+        user: event.user,
+        team: senderTeam(event),
+        channel: event.channel,
+        threadTs: event.thread_ts,
+      });
     await this.offerSkills(event.channel);
     // A mention in a code channel continues the conversation of the thread it was opened from.
     const conversation =
@@ -1283,6 +1291,7 @@ export class App {
       if (!job.listen)
         await this.turnAway({
           user: job.user,
+          team: job.team,
           channel: job.session.channel,
           threadTs: job.session.threadTs,
         });
@@ -1994,6 +2003,7 @@ export class App {
     if (!(await this.mapped(p.user.id, p.user.team_id)))
       return this.turnAway({
         user: p.user.id,
+        team: p.user.team_id,
         ...(at ? { channel: at } : {}),
         ...(p.message?.thread_ts ? { threadTs: p.message.thread_ts } : {}),
       });
@@ -2140,8 +2150,8 @@ export class App {
   }
 
   /**
-   * What this app can act on from a turn, where its client maps people (see
-   * details.tsx): Run Details, and letting the approval agent decide a
+   * What this app can act on from a turn, where its client acts for people
+   * (see details.tsx): Run Details, and letting the approval agent decide a
    * thread's actions, which is set as the person who chose it.
    */
   private get capabilities() {
@@ -2154,7 +2164,14 @@ export class App {
     const channel = p.channel?.id ?? p.container?.channel_id;
     if (!channel) return;
     const reply = await runDetailsReply(
-      { humagen: this.humagen, actAs: (user) => this.actAs(user), copy: this.copy },
+      {
+        humagen: this.humagen,
+        actAs: (user) => this.actAs(user),
+        copy: this.copy,
+        linking:
+          !!this.clientRecord?.client?.account_linking &&
+          (p.user.team_id ?? this.opts.team) === this.opts.team,
+      },
       ui.payload.turnId,
       p.user.id,
     );
@@ -2231,22 +2248,42 @@ export class App {
   }
 
   /**
-   * How to ask as a Slack person, and whom the client maps them to, or null
-   * (see actAs). This is the one place a Slack sender becomes a person, and
-   * nothing starts for anyone it answers null for. A sender whose delivery
-   * names another team (a Slack Connect user from another company) is
-   * nobody, whatever the map says.
+   * How to ask as a Slack person, and who they are, or null (see actAs):
+   * the person who linked their Slack account in this team, else whom the
+   * client maps them to. This is the one place a Slack sender becomes a
+   * person, and nothing starts for anyone it answers null for. A sender
+   * whose delivery names another team (a Slack Connect user from another
+   * company) is nobody, whatever a link or the map says.
    */
-  // humagen: once linked accounts land (#541), a person linked in this team
-  // counts here too; the platform resolves them, so this asks it rather than
-  // reading `slack.people` alone.
   private async mapped(user: string, team?: string): Promise<{ as: ActAs; person: string } | null> {
     if (team && team !== this.opts.team) return null;
     const routing = await this.routing().catch(() => null);
     const client = routing?.client;
     if (!client || !this.opts.clientId || !client.enabled) return null;
-    const person = client.slack?.machine === this.opts.subject ? client.slack?.people?.[user] : "";
+    if (client.slack?.machine !== this.opts.subject) return null;
+    // A person's own linked account comes first, then the client's map, as
+    // the platform reads them; the platform decides again on every call. A
+    // link that cannot be read leaves the person unknown, never mapped.
+    let linked: string | null;
+    try {
+      linked = await this.linked(user);
+    } catch {
+      return null;
+    }
+    const person = linked ?? client.slack?.people?.[user] ?? "";
     return person ? { as: { client: this.opts.clientId, user }, person } : null;
+  }
+
+  /** Whom one Slack user of this team is linked to, or null when nobody linked them. */
+  private async linked(user: string): Promise<string | null> {
+    if (!this.opts.clientId) return null;
+    const now = Date.now();
+    const held = this.links.get(user);
+    if (held && now - held.at < 30_000) return held.subject;
+    const a = await this.humagen.linkedAccount(this.opts.clientId, user);
+    const subject = a?.subject && (!a.team || a.team === this.opts.team) ? a.subject : null;
+    this.links.set(user, { at: now, subject });
+    return subject;
   }
 
   /**
@@ -2259,6 +2296,8 @@ export class App {
    */
   private async turnAway(to: {
     user: string;
+    /** The sender's team, as the delivery named it. */
+    team?: string | undefined;
     channel?: string;
     threadTs?: string;
     responseUrl?: string;
@@ -2272,7 +2311,16 @@ export class App {
     if (this.turnedAwayAt.length >= TURNED_AWAY_BURST) return;
     this.turnedAway.set(to.user, now);
     this.turnedAwayAt.push(now);
-    const text = this.copy.threads.notConnected(this.selfName);
+    // How to link is said only to someone of this team while linking is
+    // on, and the console's address with it; anyone else, such as a Slack
+    // Connect user from another company, is told to ask an admin. A sender
+    // whose delivery names no team is read as this team's, as mapped does.
+    const linking =
+      !!this.clientRecord?.client?.account_linking &&
+      (to.team ?? this.opts.team) === this.opts.team;
+    const text = linking
+      ? this.copy.threads.notLinked(this.selfName, this.href("/settings/connections"))
+      : this.copy.threads.notConnected(this.selfName);
     try {
       if (to.responseUrl)
         await this.slack.respond(to.responseUrl, { response_type: "ephemeral", text });
@@ -3391,6 +3439,7 @@ export class App {
     if (!(await this.mapped(where.user, where.team)))
       return this.turnAway({
         user: where.user,
+        team: where.team,
         ...(responseUrl
           ? { responseUrl }
           : where.channel !== where.user
@@ -3445,7 +3494,7 @@ export class App {
       !(c.command === ENTRY.command && text === "connections") &&
       !(await this.mapped(c.user_id, c.team_id))
     )
-      return this.turnAway({ user: c.user_id, responseUrl: c.response_url });
+      return this.turnAway({ user: c.user_id, team: c.team_id, responseUrl: c.response_url });
     if (c.command !== ENTRY.command && c.command !== "/skill") {
       const skills = (await this.routing()).client?.slack?.commands ?? [];
       const skill = skills.find((skill) => `/${skill.name}` === c.command);
@@ -3585,6 +3634,7 @@ export class App {
     if (!(await this.mapped(p.user.id, p.user.team_id)))
       return this.turnAway({
         user: p.user.id,
+        team: p.user.team_id,
         ...(p.channel?.id ? { channel: p.channel.id } : {}),
         ...(p.message ? { threadTs: p.message.thread_ts ?? p.message.ts } : {}),
       });

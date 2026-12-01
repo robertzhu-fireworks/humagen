@@ -105,6 +105,9 @@ type seat struct {
 	// comments reads an issue's or pull request's latest comments through
 	// the client's connector (github_context.go). Nil for a surface without.
 	comments commentReader
+	// commenter posts the note that tells a GitHub user how to link their
+	// account (link_prompts.go). Nil for a surface without.
+	commenter commenter
 	// guard holds the client's writes to its surface to the egress policy
 	// (egress_guard.go). Nil for a Connection, and for a client whose API
 	// the embedding program supplied: their calls are not the platform's.
@@ -263,13 +266,27 @@ func (s *surface) stamp(ctx context.Context, st *seat, tag event.Envelope) []eve
 	// they wrote: someone the team maps to nobody, or who writes from
 	// another team, leaves nothing behind.
 	person := s.p.surfacePerson(c, tag)
+	// Someone who asked on an issue or pull request and linked no account is
+	// told how to, once there, whoever the client's map says they are.
+	if actor := wire.ActorOf(tag); c.Surface == clients.GitHub && onRepo && repoNumber > 0 && !actor.Bot {
+		s.promptGitHubLink(st, c, actor.ID, githubAskerID(tag), repo, repoNumber)
+	}
+	// A GitHub user whose link acts for nobody (its person left, or may not
+	// start runs) starts nothing: the link is not read past to the map, and
+	// no run starts for nobody in its place.
+	if actor := wire.ActorOf(tag); c.Surface == clients.GitHub && !actor.Bot && person == "" {
+		if _, found := s.p.githubLinkFound(c.Tenant, githubAskerID(tag)); found {
+			s.p.log.Warn("platform: a client's message was refused", "surface", s.name, "tenant", c.Tenant, "client", c.ID, "event", tag.ID, "why", "the asker's linked account acts for nobody")
+			return nil
+		}
+	}
 	if c.Surface == clients.Slack {
 		why := ""
 		switch {
 		case !slackTeamOf(c, tag):
 			why = "it is not from the client's Slack team"
 		case person == "":
-			why = "only people the client maps ask through Slack"
+			why = "only people who linked their Slack account, or the client maps, ask through Slack"
 		}
 		if why != "" {
 			s.p.log.Warn("platform: a client's message was refused", "surface", s.name, "tenant", c.Tenant, "client", c.ID, "event", tag.ID, "why", why)
@@ -392,9 +409,9 @@ func (p *Platform) mayRaise(c clients.Client, person, project string, bound bool
 	if person == "" {
 		switch {
 		case c.Surface == clients.Slack:
-			return fmt.Errorf("%w: only people the client maps ask through Slack", ErrForbidden)
+			return fmt.Errorf("%w: only people who linked their Slack account, or the client maps, ask through Slack", ErrForbidden)
 		case bound:
-			return fmt.Errorf("%w: only people the client maps ask in a channel bound to a project", ErrForbidden)
+			return fmt.Errorf("%w: only people who linked their account, or the client maps, ask in a channel bound to a project", ErrForbidden)
 		}
 		return nil
 	}
@@ -753,11 +770,13 @@ func (s *surface) hand(st *seat, w http.ResponseWriter, r *http.Request, body []
 			if repo, number, head, ok := current.PullPushed(kind, body); ok {
 				s.dismissApprovalsBefore(st, repo, number, head)
 			}
-			// Only people who may ask are acted on (GitHubAsker). A comment,
-			// a review or a pull request from anyone else starts nothing at
+			// Only people who may ask are acted on (GitHubAskerResolved: write
+			// access, a linked account or the people map). A comment, a
+			// review or a pull request from anyone else starts nothing at
 			// all; an issue from them still meets the client's own rules,
 			// which are written to read issues, but asks no agent.
-			if _, allowed, why := current.GitHubAsker(kind, body); !allowed {
+			linked := func(_ string, id int64) (string, bool) { return s.p.githubLinkFound(current.Tenant, id) }
+			if _, allowed, why := current.GitHubAskerResolved(kind, body, linked); !allowed {
 				if kind != "issues" {
 					s.logIgnored(r, body, &current, http.StatusOK, why)
 					w.WriteHeader(http.StatusOK)
@@ -792,7 +811,7 @@ func (s *surface) hand(st *seat, w http.ResponseWriter, r *http.Request, body []
 					}
 				}
 				if repo, number, ok := current.MentionOnPullRequest(kind, body); ok {
-					by, _, _ := current.GitHubAsker(kind, body)
+					by, _, _ := current.GitHubAskerResolved(kind, body, linked)
 					if err := s.p.resumeAutoReview(current, repo, number, by, clients.GitHubAskerID(kind, body)); err != nil {
 						http.Error(w, "automatic review could not resume", http.StatusServiceUnavailable)
 						return

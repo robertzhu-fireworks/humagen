@@ -18,6 +18,7 @@ import {
   USER,
   type World,
 } from "./harness.ts";
+import { HumagenError } from "./humagen.ts";
 
 // Deny by default: a Slack message, command, shortcut or button starts
 // something only for a person the app's client maps. Anyone else (a new
@@ -63,6 +64,60 @@ test("a direct message from someone the client maps to nobody starts nothing, an
   await deliver(w, direct("delete the prod database", TS, { user: STRANGER }));
   nothingAsked(w);
   toldOnce(w, { channel: DM });
+});
+
+test("someone who linked their Slack account asks as themselves, though the client's map leaves them out", async () => {
+  const w = mappedWorld();
+  w.humagen.links.set("app", [{ id: STRANGER, team: TEAM, subject: "okta|linked" }]);
+  await w.app.handle(direct("what changed?", TS, { user: STRANGER }));
+  await settle();
+  assert.deepEqual(
+    w.humagen.posts.map((p) => p.act_as),
+    [{ client: "app", user: STRANGER }],
+    "their message is posted as theirs",
+  );
+  assert.equal(w.slack.of("chat.postEphemeral").length, 0, "they are not told to link");
+  for (const r of w.humagen.runs.values()) {
+    w.humagen.emit(r.id, "run.accepted.v1");
+    w.humagen.emit(r.id, "run.completed.v1", { text: "ok" });
+  }
+  await settle();
+  await w.app.idle();
+});
+
+test("a link from another team is nobody's here", async () => {
+  const w = mappedWorld();
+  w.humagen.links.set("app", [{ id: STRANGER, team: OTHER_TEAM, subject: "okta|linked" }]);
+  await deliver(w, direct("what changed?", TS, { user: STRANGER }));
+  nothingAsked(w);
+  toldOnce(w, { channel: DM });
+});
+
+test("a link that cannot be read leaves the person unknown, though the map names them", async () => {
+  const w = mappedWorld();
+  w.humagen.refuseLinks = new HumagenError(500, "the store is down");
+  await deliver(w, direct("what changed?", TS));
+  assert.equal(w.humagen.posts.length, 0, "nothing is asked for them");
+  assert.equal(w.slack.of("chat.postEphemeral").length, 1, "they are told, as anyone unknown");
+});
+
+test("where linking is on, someone of this team is told how to link, with the console's address; someone of another team is not", async () => {
+  const w = mappedWorld({ publicUrl: "https://humagen.test" }, undefined, {
+    account_linking: true,
+  });
+  await deliver(w, direct("hello", TS, { user: STRANGER }));
+  const told = w.slack.of("chat.postEphemeral") as { text: string }[];
+  assert.equal(
+    told[0]?.text,
+    defaultCopy.threads.notLinked("Humagen", "https://humagen.test/settings/connections"),
+  );
+  const v = mappedWorld({ publicUrl: "https://humagen.test" }, undefined, {
+    account_linking: true,
+  });
+  await deliver(v, direct("hello", TS, { user: STRANGER, user_team: OTHER_TEAM }));
+  const other = v.slack.of("chat.postEphemeral") as { text: string }[];
+  assert.equal(other[0]?.text, NOT_CONNECTED, "another team's sender gets no address");
+  assert.ok(!other[0]?.text.includes("humagen.test"));
 });
 
 test("a mention in a channel bound to nothing, from someone the client maps to nobody, starts nothing", async () => {
