@@ -110,6 +110,9 @@ type hidden struct {
 	// file, its alert and its inbox message are hidden, and everything
 	// else is theirs to see.
 	private bool
+	// restricted is true when what is hidden lives in a shared thread of a
+	// restricted channel the outsider is not in, rather than a private one.
+	restricted bool
 }
 
 // confined is the fixture every sweep reads in: acme also offers a tool that
@@ -1148,7 +1151,11 @@ func sweepWrites(t *testing.T, f *fixture, owner, outsider string, h hidden) {
 			}
 		}
 		_, th := get(t, f, owner, "/api/threads/"+h.thread)
-		if !strings.Contains(th, `"visibility":"private"`) || strings.Contains(th, "svc-nonmember") {
+		visibility := `"visibility":"private"`
+		if h.restricted {
+			visibility = `"visibility":"shared"`
+		}
+		if !strings.Contains(th, visibility) || strings.Contains(th, "svc-nonmember") {
 			t.Errorf("after the sweep the private thread is %s", th)
 		}
 		for _, a := range kept(f.p.Alerts.Alerts("acme")) {

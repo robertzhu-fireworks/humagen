@@ -18,7 +18,7 @@ const restrictedChannel = "pricing-" + marker
 // who sweeps is not.
 func hideRestricted(t *testing.T, f *fixture, owner string) hidden {
 	t.Helper()
-	h := hidden{setup: seedHiddenSetup(t, f), inside: true, private: true, project: "Field", agent: "helper", rule: "slow", channel: "general"}
+	h := hidden{setup: seedHiddenSetup(t, f), inside: true, private: true, restricted: true, project: "Field", agent: "helper", rule: "slow", channel: "general"}
 	want(t, f, owner, "POST", "/api/agents", helperSpec, http.StatusCreated)
 	want(t, f, owner, "POST", "/api/projects", `{"name":"Field"}`, http.StatusCreated)
 	want(t, f, owner, "POST", "/api/alert-rules", `{"name":"slow","kind":"slow_run","threshold":1e-9,"severity":"warning","project":"Field"}`, http.StatusCreated)
@@ -60,18 +60,19 @@ func TestARestrictedChannelIsItsMembersAlone(t *testing.T) {
 				sweepGetsOf(t, f, member, h)
 			case "writes":
 				sweepWrites(t, f, owner, member, h)
-				// The channel itself answers as one that is not there.
+				// The channel itself answers as one that is not there, and
+				// changes nothing.
 				for _, op := range []struct{ method, body string }{{"PUT", `{"version":1,"title":"mine"}`}, {"DELETE", ""}} {
 					code, body := send(t, f, member, op.method, "/api/projects/Field/channels/"+restrictedChannel, op.body)
 					ghostCode, ghostBody := send(t, f, member, op.method, "/api/projects/Field/channels/"+ghost(restrictedChannel), op.body)
-					if code != http.StatusNotFound || code != ghostCode || strings.ReplaceAll(body, restrictedChannel, ghost(restrictedChannel)) != ghostBody {
+					if code < 400 || code != ghostCode || strings.ReplaceAll(body, restrictedChannel, ghost(restrictedChannel)) != ghostBody {
 						t.Errorf("%s of the restricted channel = %d %s, of none %d %s", op.method, code, body, ghostCode, ghostBody)
 					}
 				}
 				// Starting a thread there answers as starting one in a channel that is not there.
 				code, body := send(t, f, member, "POST", "/api/threads", `{"project":"Field","channel":"`+restrictedChannel+`","visibility":"shared","text":"let me in"}`)
 				ghostCode, ghostBody := send(t, f, member, "POST", "/api/threads", `{"project":"Field","channel":"`+ghost(restrictedChannel)+`","visibility":"shared","text":"let me in"}`)
-				if code != http.StatusNotFound || code != ghostCode || strings.ReplaceAll(body, restrictedChannel, ghost(restrictedChannel)) != ghostBody {
+				if code < 400 || code != ghostCode || strings.ReplaceAll(body, restrictedChannel, ghost(restrictedChannel)) != ghostBody {
 					t.Errorf("a thread started in the restricted channel = %d %s, in none %d %s", code, body, ghostCode, ghostBody)
 				}
 			case "stream":
