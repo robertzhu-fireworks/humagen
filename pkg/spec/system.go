@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -164,6 +165,85 @@ type Server struct {
 	// stores and this bus. Left out, 1. More than one needs a bus they
 	// share: the in-memory bus reaches one process only, so it is refused.
 	Replicas int `json:"replicas,omitempty"`
+	// GitHubLinks is whether what Humagen posts on GitHub links to the
+	// console: auto (the default) links only to a console that people
+	// outside this machine and its tailnet sign in to, always links, and
+	// never links nothing (GitHubLinksPublished).
+	GitHubLinks string `json:"github_links,omitempty"`
+}
+
+// The values of server.github_links.
+const (
+	GitHubLinksAuto   = "auto"
+	GitHubLinksAlways = "always"
+	GitHubLinksNever  = "never"
+)
+
+// CheckGitHubLinks refuses a server.github_links that is not one of its
+// values. Empty is auto.
+func CheckGitHubLinks(v string) error {
+	switch v {
+	case "", GitHubLinksAuto, GitHubLinksAlways, GitHubLinksNever:
+		return nil
+	}
+	return fmt.Errorf("server: github_links %q is not auto, always or never", v)
+}
+
+// GitHubLinksPublished reports whether posts on GitHub may link to the
+// console, from server.github_links, the sign-in kind and the console's
+// public URL. auto links only under oidc (or its alias okta) at a public
+// address (publicHost): under tailscale the console is on the owner's
+// tailnet, dev and mock answer on loopback, and a private address cannot
+// be opened from the internet either, so a reader on GitHub could not open
+// the link, and it would only publish the console's address. Any other
+// kind, one a program built on humagen added among them, links nothing
+// under auto. An unknown setting links nothing.
+func GitHubLinksPublished(setting, authKind, publicURL string) bool {
+	switch setting {
+	case GitHubLinksAlways:
+		return true
+	case GitHubLinksAuto, "":
+	default:
+		return false
+	}
+	if authKind != "oidc" && authKind != "okta" {
+		return false
+	}
+	u, err := url.Parse(publicURL)
+	return err == nil && publicHost(u.Hostname())
+}
+
+// privateSuffixes are the names reached only on a tailnet or a local
+// network: Tailscale's MagicDNS, mDNS, the names reserved for private and
+// loopback use and for home networks (home.arpa), and the common .lan.
+var privateSuffixes = []string{".ts.net", ".local", ".internal", ".localhost", ".home.arpa", ".lan"}
+
+// cgnat is the shared address space (RFC 6598), where Tailscale gives its
+// nodes their addresses.
+var cgnat = net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+
+// publicHost reports a host a reader on the internet may reach: not an IP
+// address that is loopback, private, shared (CGNAT), link-local or
+// unspecified, and not a name of one label or under privateSuffixes.
+func publicHost(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	if host == "" {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		private := ip.IsLoopback() || ip.IsPrivate() || cgnat.Contains(ip) || ip.IsLinkLocalUnicast() ||
+			ip.IsLinkLocalMulticast() || ip.IsUnspecified()
+		return !private
+	}
+	if !strings.Contains(host, ".") || host == "localhost" {
+		return false
+	}
+	for _, suffix := range privateSuffixes {
+		if strings.HasSuffix(host, suffix) {
+			return false
+		}
+	}
+	return true
 }
 
 // Defaults for Server's durations.
@@ -172,7 +252,8 @@ const (
 	DefaultShutdownTimeout = 10 * time.Second
 )
 
-// check refuses a duration that is not one, or is negative.
+// check refuses a duration that is not one, or is negative, and a
+// github_links that is not one of its values.
 func (s Server) check() error {
 	for _, f := range []struct{ name, v string }{{"drain_grace", s.DrainGrace}, {"shutdown_timeout", s.ShutdownTimeout}} {
 		if f.v == "" {
@@ -185,7 +266,7 @@ func (s Server) check() error {
 	if s.Replicas < 0 {
 		return fmt.Errorf("server: replicas %d is negative; give the number of server processes, 1 or more, or leave it out for 1", s.Replicas)
 	}
-	return nil
+	return CheckGitHubLinks(s.GitHubLinks)
 }
 
 // MemoryBusReplicas refuses more than one replica on the in-memory bus.
@@ -568,6 +649,9 @@ func (s *System) Defaults() {
 	}
 	if sp.Server.Replicas == 0 {
 		sp.Server.Replicas = 1
+	}
+	if sp.Server.GitHubLinks == "" {
+		sp.Server.GitHubLinks = GitHubLinksAuto
 	}
 	if sp.Auth.Kind == "" {
 		sp.Auth.Kind = "dev"
