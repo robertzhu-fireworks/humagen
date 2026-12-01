@@ -10,9 +10,11 @@ import {
 import {
   ActionsExtraContext,
   BellIcon,
+  BringBackIcon,
   ForkIcon,
   GitHubRefKindsContext,
   githubRefKinds,
+  MessageSquareIcon,
   WebSurface,
 } from "@humagen/render-web";
 import {
@@ -66,7 +68,7 @@ import {
 import { agentShown, brandShown } from "./branding.ts";
 import { Composer, type ComposerSeed } from "./Composer.tsx";
 import { type ConversationForkActions, ConversationForkPanels } from "./ConversationForkPanels.tsx";
-import { ConversationInfo, ConversationPage } from "./ConversationShell.tsx";
+import { ConversationInfo, ConversationPage, headerIcon } from "./ConversationShell.tsx";
 import { Reference } from "./cards.tsx";
 import { type Completion, useCompletion } from "./completion.ts";
 import { deriveTitle } from "./conversationList.ts";
@@ -111,6 +113,7 @@ import { OriginButton, referenceOfPlace, SessionPlace, usePlace } from "./Sessio
 import { ComposerFooter, UsageRing } from "./SessionUsage.tsx";
 import { type SessionView, SessionViews, useUnavailableViews } from "./SessionViews.tsx";
 import { ShareDialog } from "./Share.tsx";
+import { offersSideThread } from "./SideThread.tsx";
 import { type Alert, openAlert } from "./sessionCenter.ts";
 import { useSessionOptions } from "./sessionOptions.ts";
 import { useItemStops, useSessionBackground, useSessionStop } from "./stops.tsx";
@@ -1209,25 +1212,39 @@ export function ThreadRoom({
               }
               title={title}
               actions={
-                waiting > 0 ? (
-                  <button
-                    type="button"
-                    data-alert-jump=""
-                    className="inline-flex h-9 pointer-coarse:h-11 shrink-0 items-center gap-1 rounded-aui px-1.5 text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
-                    aria-label={defaultCopy.attention.jump(waiting)}
-                    title={defaultCopy.attention.jump(waiting)}
-                    onClick={() => jumpToOpenAlert()}
-                  >
-                    <span className="relative inline-flex">
-                      <BellIcon size={18} aria-hidden />
-                      <span
-                        aria-hidden
-                        className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-aui-warn ring-2 ring-aui-bg"
-                      />
-                    </span>
-                    <span className="text-aui-xs tabular-nums">{waiting}</span>
-                  </button>
-                ) : undefined
+                <>
+                  {posts && forkActions?.onSide && offersSideThread(th, me) && (
+                    <button
+                      type="button"
+                      data-side-thread-open=""
+                      className={headerIcon}
+                      aria-label={defaultCopy.sideThread.open}
+                      title={defaultCopy.sideThread.open}
+                      onClick={() => forkActions.onSide?.()}
+                    >
+                      <MessageSquareIcon size={18} />
+                    </button>
+                  )}
+                  {waiting > 0 && (
+                    <button
+                      type="button"
+                      data-alert-jump=""
+                      className="inline-flex h-9 pointer-coarse:h-11 shrink-0 items-center gap-1 rounded-aui px-1.5 text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
+                      aria-label={defaultCopy.attention.jump(waiting)}
+                      title={defaultCopy.attention.jump(waiting)}
+                      onClick={() => jumpToOpenAlert()}
+                    >
+                      <span className="relative inline-flex">
+                        <BellIcon size={18} aria-hidden />
+                        <span
+                          aria-hidden
+                          className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-aui-warn ring-2 ring-aui-bg"
+                        />
+                      </span>
+                      <span className="text-aui-xs tabular-nums">{waiting}</span>
+                    </button>
+                  )}
+                </>
               }
               // The reader's own Personal project is not named: a session is there unless it was filed elsewhere.
               project={
@@ -1509,20 +1526,16 @@ export function ThreadRoom({
                             focused={focus === t.message.id}
                             fromWeb={place?.kind !== "console" && t.message.via === "console"}
                             actions={
-                              posts ? (
-                                <>
-                                  {forkActions?.onFork && (
-                                    <button
-                                      type="button"
-                                      className={messageActionButton}
-                                      aria-label={defaultCopy.forking.fromHere}
-                                      title={defaultCopy.forking.fromHere}
-                                      onClick={() => forkActions.onFork?.(t.message!.id)}
-                                    >
-                                      <ForkIcon size={16} />
-                                    </button>
-                                  )}
-                                </>
+                              posts && forkActions?.onFork && !th.session?.side ? (
+                                <button
+                                  type="button"
+                                  className={messageActionButton}
+                                  aria-label={defaultCopy.forking.fromHere}
+                                  title={defaultCopy.forking.fromHere}
+                                  onClick={() => forkActions.onFork?.(t.message!.id)}
+                                >
+                                  <ForkIcon size={16} />
+                                </button>
                               ) : undefined
                             }
                           />
@@ -1550,7 +1563,18 @@ export function ThreadRoom({
                               !th.read_only && t.run.status === "completed" ? (
                                 <>
                                   <OutcomeActions run={t.run} canWrite={canLearn} />
-                                  {posts && forkActions?.onFork && (
+                                  {posts && th.session?.side && forkActions?.onBringBack && (
+                                    <button
+                                      type="button"
+                                      className={messageActionButton}
+                                      aria-label={defaultCopy.sideThread.postBack}
+                                      title={defaultCopy.sideThread.postBack}
+                                      onClick={() => forkActions.onBringBack?.(t.run!.id)}
+                                    >
+                                      <BringBackIcon size={16} />
+                                    </button>
+                                  )}
+                                  {posts && !th.session?.side && forkActions?.onFork && (
                                     <button
                                       type="button"
                                       className={messageActionButton}

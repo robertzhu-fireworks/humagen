@@ -2,7 +2,6 @@ import { defaultCopy } from "@humagen/components";
 import { Inspector } from "@humagen/web";
 import { type FormEvent, useEffect, useState } from "react";
 import { api, coworking, type Thread } from "./api.ts";
-import { href } from "./route.ts";
 import { button, field, Label, Problem, primary } from "./ui.tsx";
 
 const words = defaultCopy.sideThread;
@@ -103,21 +102,5 @@ export function SideThreadSheet({
         </div>
       </form>
     </Inspector>
-  );
-}
-
-/** Under a side thread's title: whose it is, and the way back to the conversation it came from. */
-export function SideThreadMark({ thread }: { thread: Thread }) {
-  if (!thread.session?.side) return null;
-  return (
-    <span className="inline-flex items-center gap-x-3" data-side-thread>
-      <span>{words.only}</span>
-      <a
-        className="text-aui-accent underline-offset-2 hover:underline"
-        href={href({ page: "conversation", id: thread.session.parent })}
-      >
-        {words.from}
-      </a>
-    </span>
   );
 }

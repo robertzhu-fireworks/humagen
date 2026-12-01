@@ -17,19 +17,25 @@ import (
 	"github.com/urmzd/humagen/pkg/threads"
 )
 
-// sharedSession is a session ada started in Field and shared there, which
-// opal, a member of Field, reads and posts in. Its first answer has ended.
+// otto is a second member of Vault, who reads by his own roles alone.
+var otto = auth.Principal{Subject: "otto", Tenant: tenant, Kind: auth.User, Roles: []auth.Role{auth.Operator}}
+
+// sharedSession is a session ada started in Vault, an account read by its
+// members alone, and shared there, which opal and otto, members of Vault,
+// read and post in. Its first answer has ended.
 func sharedSession(t *testing.T, p *platform.Platform) platform.SessionView {
 	t.Helper()
-	field(t, p)
-	seePeople(t, p, admin, operator)
-	workIn(t, p, "Field", operator)
-	root, err := p.StartSession(t.Context(), admin, platform.SessionInput{Project: "Field", Agent: "lead", Text: "Plan the Globex renewal"})
+	if _, err := p.CreateProject(t.Context(), tenant, ada, platform.ProjectInput{Name: "Vault", Kind: projects.Account}); err != nil {
+		t.Fatal(err)
+	}
+	seePeople(t, p, admin, operator, otto)
+	workIn(t, p, "Vault", operator, otto)
+	root, err := p.StartSession(t.Context(), admin, platform.SessionInput{Project: "Vault", Agent: "lead", Text: "Plan the Globex renewal"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	sessionAnswers(t, p, admin, root.ID)
-	preview, err := p.PreviewPlacement(t.Context(), admin, root.ID, "Field", "general")
+	preview, err := p.PreviewPlacement(t.Context(), admin, root.ID, "Vault", "general")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +94,7 @@ func TestASideThreadIsItsStartersAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	th := side.Thread
-	if !threads.Side(th) || th.Visibility != threads.Private || th.Session.Parent != root.ID || th.Fork == nil || th.Fork.SourceThread != root.ID || th.Project != "Field" {
+	if !threads.Side(th) || th.Visibility != threads.Private || th.Session.Parent != root.ID || th.Fork == nil || th.Fork.SourceThread != root.ID || th.Project != "Vault" {
 		t.Fatalf("the side thread is %+v", th)
 	}
 	for _, pt := range th.Participants {
@@ -134,7 +140,7 @@ func TestASideThreadIsItsStartersAlone(t *testing.T) {
 	for _, list := range [][]platform.SessionSummary{
 		kept2(p.ListSessions(t.Context(), operator, "", "", "", "")),
 		kept2(p.ListSessions(t.Context(), operator, root.ID, "", "", "")),
-		kept2(p.ListSessions(t.Context(), operator, "", "helper", "Field", "")),
+		kept2(p.ListSessions(t.Context(), operator, "", "helper", "Vault", "")),
 	} {
 		if slices.ContainsFunc(list, func(s platform.SessionSummary) bool { return s.ID == side.ID }) {
 			t.Fatalf("opal's session list holds ada's side thread: %+v", list)
@@ -159,13 +165,10 @@ func TestASideThreadIsItsStartersAlone(t *testing.T) {
 	}
 
 	// No one else is let in, and no one else is told of what is said there.
-	tagged := post(t, p, admin, side.ID, platform.MessageInput{Text: "@opal should see this, and @lead too"})
-	if len(tagged.Notified) != 0 || len(tagged.Runs) != 0 || len(tagged.Refused) != 2 {
-		t.Fatalf("tags in the side thread did %+v", tagged)
-	}
-	for _, m := range tagged.Refused {
-		if !strings.Contains(m.Refused, "side thread") {
-			t.Fatalf("a tag was refused for %q", m.Refused)
+	for _, text := range []string{"@opal should see this", "@lead what do you think?"} {
+		tagged := post(t, p, admin, side.ID, platform.MessageInput{Text: text})
+		if len(tagged.Notified) != 0 || len(tagged.Runs) != 0 || len(tagged.Refused) != 1 || !strings.Contains(tagged.Refused[0].Refused, "side thread") {
+			t.Fatalf("%q in the side thread did %+v", text, tagged)
 		}
 	}
 	cur, _ := p.Threads.Get(tenant, side.ID)
@@ -203,8 +206,8 @@ func TestASideThreadIsItsStartersAlone(t *testing.T) {
 	}
 }
 
-// Each reader's side threads are theirs: opal's is hidden from ada, though
-// ada started and owns the session, and opal's is closed to opal herself
+// Each reader's side threads are theirs: opal's is hidden from the others,
+// ada, who started the session, included, and opal's is closed to opal herself
 // once she no longer reads the session it came from.
 func TestASideThreadFollowsItsStartersAccessToTheSession(t *testing.T) {
 	p := start(t, call.Limits{})
@@ -217,19 +220,19 @@ func TestASideThreadFollowsItsStartersAccessToTheSession(t *testing.T) {
 		t.Fatalf("a side thread naming no agent is with %q, not the session's", side.Thread.Session.Agent)
 	}
 	sessionAnswers(t, p, operator, side.ID)
-	if p.Seer(admin).Ordinary().Place(platform.Place{Project: "Field", Thread: side.ID}) {
-		t.Fatal("ada reads opal's side thread by her own roles")
+	if p.Seer(admin).Ordinary().Place(platform.Place{Project: "Vault", Thread: side.ID}) || p.SeesSession(otto, side.ID) {
+		t.Fatal("someone else reads opal's side thread by their own roles")
 	}
-	children, err := p.ListSessions(t.Context(), admin, root.ID, "", "", "")
+	children, err := p.ListSessions(t.Context(), otto, root.ID, "", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if slices.ContainsFunc(children, func(s platform.SessionSummary) bool { return s.ID == side.ID }) {
-		t.Fatalf("ada's view lists opal's side thread: %+v", children)
+		t.Fatalf("otto's view lists opal's side thread: %+v", children)
 	}
 
-	pr, _ := p.Projects.Tree(tenant).Get("Field")
-	if _, err := p.Projects.Update(tenant, "Field", pr.Version, ada, time.Now(), func(pr *projects.Project) error {
+	pr, _ := p.Projects.Tree(tenant).Get("Vault")
+	if _, err := p.Projects.Update(tenant, "Vault", pr.Version, ada, time.Now(), func(pr *projects.Project) error {
 		pr.Members = slices.DeleteFunc(pr.Members, func(e projects.Entry) bool { return e.Who == operator.Subject })
 		return nil
 	}); err != nil {
@@ -238,7 +241,7 @@ func TestASideThreadFollowsItsStartersAccessToTheSession(t *testing.T) {
 	if p.SeesSession(operator, side.ID) {
 		t.Fatal("opal still reads her side thread after losing the session it came from")
 	}
-	if _, err := p.PostMessage(t.Context(), operator, side.ID, platform.MessageInput{Text: "still here?"}); !errors.Is(err, threads.ErrNotFound) {
+	if _, err := p.PostMessage(t.Context(), operator, side.ID, platform.MessageInput{Text: "still here?"}); !errors.Is(err, threads.ErrNotFound) && !errors.Is(err, projects.ErrNotFound) {
 		t.Fatalf("opal posting after losing the session = %v", err)
 	}
 }

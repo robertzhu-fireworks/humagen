@@ -228,16 +228,18 @@ function ContextTurns({ turns }: { turns: ContextTurn[] }) {
 
 export function ForkContext({ thread }: { thread: Thread }) {
   if (!thread.fork) return null;
+  // A side thread says it is the reader's own, and leads back to where it came from.
+  const side = !!thread.session?.side;
   return (
-    <section className="flex min-w-0 flex-col gap-3">
+    <section className="flex min-w-0 flex-col gap-3" data-side-thread={side ? "" : undefined}>
       <h3 className="text-aui-sm font-medium">
-        {thread.read_only ? words.archive : words.context}
+        {side ? sided.only : thread.read_only ? words.archive : words.context}
       </h3>
       <a
-        className="text-aui-sm text-aui-accent underline"
+        className="inline-flex min-h-9 items-center self-start text-aui-sm text-aui-accent underline pointer-coarse:min-h-11"
         href={href({ page: "conversation", id: thread.fork.source_thread })}
       >
-        {words.parent}
+        {side ? sided.from : words.parent}
       </a>
       <p className="text-aui-xs text-aui-muted">
         Saved context through the selected message. Replies continue here.

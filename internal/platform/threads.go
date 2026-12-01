@@ -1301,9 +1301,11 @@ func (p *Platform) carryOut(ctx context.Context, poster auth.Principal, tenant s
 		case len(others) > 1:
 			keep = func(name string) bool { return slices.Contains(others, name) }
 		}
-		// A mention refused here stays, so the poster is told why.
+		// A mention refused here stays, so the poster is told why, and so
+		// does one a side thread refused (sideTags): another agent is not
+		// asked there, and the message starts nothing.
 		m.Mentions = slices.DeleteFunc(slices.Clone(m.Mentions), func(mn threads.Mention) bool {
-			return mn.Kind == threads.Agent && !keep(mn.Name) && !slices.Contains(barred, mn.Name)
+			return mn.Kind == threads.Agent && !keep(mn.Name) && !slices.Contains(barred, mn.Name) && !(threads.Side(th) && mn.Refused != "")
 		})
 		if len(mentioned) > 0 {
 			root = entry

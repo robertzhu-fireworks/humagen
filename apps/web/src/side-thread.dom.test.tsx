@@ -4,8 +4,8 @@ import { defaultCopy } from "@humagen/components";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { Thread } from "./api.ts";
 import { stubFetch } from "./dom.ts";
-import { BringBackResult } from "./ForkConversation.tsx";
-import { offersSideThread, SideThreadMark, SideThreadSheet } from "./SideThread.tsx";
+import { BringBackResult, ForkContext } from "./ForkConversation.tsx";
+import { offersSideThread, SideThreadSheet } from "./SideThread.tsx";
 
 const words = defaultCopy.sideThread;
 const at = "2026-12-01T12:00:00Z";
@@ -53,7 +53,7 @@ test("a side thread is offered from a session others read, never from a side thr
   assert.equal(offersSideThread({ ...session, visibility: "private" }, "ana"), true);
   assert.equal(
     offersSideThread(
-      { ...session, visibility: "private", participants: [session.participants[0]] },
+      { ...session, visibility: "private", participants: session.participants.slice(0, 1) },
       "ana",
     ),
     false,
@@ -100,15 +100,16 @@ test("the sheet opens a side thread with the agent picked and the message writte
 });
 
 test("a side thread says it is the reader's own and leads back, and posts back in its own words", async () => {
-  render(<SideThreadMark thread={side} />);
+  render(<ForkContext thread={side} />);
   assert.ok(screen.getByText(words.only));
   assert.equal(
     screen.getByRole("link", { name: words.from }).getAttribute("href"),
     `/messages/${session.id}`,
   );
   cleanup();
-  render(<SideThreadMark thread={session} />);
+  render(<ForkContext thread={{ ...side, session: { agent: "helper", parent: session.id } }} />);
   assert.equal(screen.queryByText(words.only), null);
+  assert.ok(screen.getByText(defaultCopy.forking.context));
   cleanup();
   let posted: unknown;
   net = stubFetch({

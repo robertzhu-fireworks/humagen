@@ -1820,7 +1820,7 @@ export const defaultCopy = {
     start: "Start Side Thread",
     failed: "The side thread could not be opened.",
     loading: "Loading agents…",
-    /** Under a side thread's title: whose it is, and a link to where it came from. */
+    /** Heading a side thread: whose it is, and the way back to where it came from. */
     only: "Side thread, only you",
     from: "Open Conversation",
     postBack: "Post to Conversation",
