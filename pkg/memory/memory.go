@@ -761,6 +761,37 @@ func Line(n Note) string {
 	return n.Text + " (source: " + n.By + ")"
 }
 
+// agentPrefix marks a memory owner that is one agent's notes in a project.
+// Neither an agent's name nor a project's holds a colon or a slash, so
+// "agent:<project>/<agent>" is read back one way only.
+const agentPrefix = "agent:"
+
+// AgentOwnerIn is the owner under which an agent's notes in a project are
+// kept. In the workspace itself, the root, it is the agent's own name: its
+// workspace-wide notes, as they always were.
+func AgentOwnerIn(project, agent string) string {
+	if project == "" {
+		return agent
+	}
+	return agentPrefix + project + "/" + agent
+}
+
+// OwnerAgent reports the project and the agent an owner names, if it names
+// an agent's notes: "" is the workspace's, for an agent's own name.
+func OwnerAgent(owner string) (project, agent string, ok bool) {
+	if rest, in := strings.CutPrefix(owner, agentPrefix); in {
+		project, agent, ok = strings.Cut(rest, "/")
+		if !ok || project == "" || agent == "" || strings.Contains(agent, "/") {
+			return "", "", false
+		}
+		return project, agent, true
+	}
+	if owner == "" || strings.ContainsAny(owner, ":/") {
+		return "", "", false
+	}
+	return "", owner, true
+}
+
 // conversationPrefix marks a memory owner that is one conversation. An
 // agent's name cannot contain a colon, so it never collides with one.
 const conversationPrefix = "conversation:"

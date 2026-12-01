@@ -1,0 +1,101 @@
+package platform_test
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/internal/wire"
+	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/call"
+	"github.com/urmzd/humagen/pkg/drive"
+	"github.com/urmzd/humagen/pkg/memory"
+	"github.com/urmzd/humagen/pkg/runs"
+)
+
+// An agent's notes in a project are sent to its turns there, ahead of what
+// it keeps across the workspace, and to none of its turns anywhere else.
+func TestAnAgentsNotesInAProjectAreSentThereNearestFirst(t *testing.T) {
+	p := start(t, call.Limits{})
+	field(t, p)
+	ctx := t.Context()
+	const here, everywhere = "In Field, invoices are called bills.", "Answer in plain words."
+	if _, err := p.Memory.Add(tenant, memory.AgentOwnerIn("Field", "lead"), here, memory.Person, memory.Approved, "ada", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Memory.Add(tenant, "lead", everywhere, memory.Person, memory.Approved, "ada", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	turn := func(id, project string) string {
+		t.Helper()
+		r, err := p.Converse(ctx, tenant, platform.Turn{ID: id, Agent: "lead", Text: "Hello", Project: project})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return wire.TextOf(await(t, p, r.ID, runs.Completed).Tag())
+	}
+	got := turn("in-field", "Field")
+	if !strings.Contains(got, here) || !strings.Contains(got, everywhere) || strings.Index(got, here) > strings.Index(got, everywhere) {
+		t.Fatalf("a turn in Field: %q", got)
+	}
+	if !strings.Contains(got, "What you remember from earlier conversations in Field engineering:") {
+		t.Fatalf("the project's notes are not headed by the project: %q", got)
+	}
+	for _, elsewhere := range []string{"Initech", ""} {
+		if got := turn("in-"+elsewhere+"-x", elsewhere); strings.Contains(got, here) || !strings.Contains(got, everywhere) {
+			t.Fatalf("a turn in %q: %q", elsewhere, got)
+		}
+	}
+}
+
+// A run in a project changes its agent's notes there; what the agent keeps
+// across the workspace is beside them, read only.
+func TestARunsAgentMemoryIsWhereTheRunIsFiled(t *testing.T) {
+	p := start(t, call.Limits{})
+	field(t, p)
+	who := auth.Principal{Kind: auth.User, Tenant: tenant, Subject: "ada", Roles: []auth.Role{auth.Admin}}
+	r, err := p.Converse(t.Context(), tenant, platform.Turn{ID: "filed", Agent: "lead", Text: "Hello", Project: "Field", Actor: platform.ActorOf(who)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := await(t, p, r.ID, runs.Completed)
+	var own, wide *drive.Mount
+	for _, m := range p.MemoryMounts(run) {
+		if m.Tree.Kind != drive.AgentKind {
+			continue
+		}
+		switch m.Tree.Project {
+		case "Field":
+			own = &m
+		case "":
+			wide = &m
+		default:
+			t.Fatalf("an agent mount in %q", m.Tree.Project)
+		}
+	}
+	if own == nil || own.ReadOnly || own.Dir != "project/memory/lead" {
+		t.Fatalf("the agent's notes where the run is filed: %+v", own)
+	}
+	if wide == nil || !wide.ReadOnly || wide.Dir != "project/memory/@workspace-agent/lead" {
+		t.Fatalf("the agent's workspace-wide notes: %+v", wide)
+	}
+}
+
+// An agent's notes in a project are read where both the agent and the
+// project are: not in a project the reader does not see.
+func TestAnAgentsNotesInAProjectAreReadWhereTheProjectIs(t *testing.T) {
+	p := start(t, call.Limits{})
+	field(t, p)
+	if !p.Seer(admin).MemoryOwner(memory.AgentOwnerIn("Initech", "lead")) {
+		t.Fatal("Initech's owner does not read lead's notes there")
+	}
+	if p.Seer(admin).MemoryOwner(memory.AgentOwnerIn("Nowhere", "lead")) {
+		t.Fatal("lead's notes in a project that does not exist are read")
+	}
+	other := admin
+	other.Tenant = "another"
+	if p.Seer(other).MemoryOwner(memory.AgentOwnerIn("Initech", "lead")) {
+		t.Fatal("another tenant reads lead's notes in Initech")
+	}
+}

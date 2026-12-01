@@ -201,6 +201,14 @@ func (p *Platform) allows(tree *projects.Tree, who auth.Principal, part inbox.Pa
 		}
 	}
 	if part.Type == inbox.PartMemory && part.Memory != nil {
+		if project, agent, ok := memory.OwnerAgent(part.Memory.Owner); ok && project != "" {
+			// An agent's notes in a project take what its notes anywhere
+			// take, and the right to change that project's notes.
+			if err := p.ownsHome(tree, who, agent); err != nil {
+				return err
+			}
+			return p.mayChangeNotes(tree, who, project)
+		}
 		return p.ownsHome(tree, who, part.Memory.Owner)
 	}
 	if part.Type == inbox.PartFailure && action == ActRetry && part.Failure != nil {
@@ -894,6 +902,8 @@ func (p *Platform) inboxMemoryCompletion(run runs.Run, owner string, notes []mem
 		}
 		// A project's notes are its owners' to decide.
 		audience = []string{inbox.OwnersAudience(project)}
+	} else if project, agent, ok := memory.OwnerAgent(owner); ok && project != "" {
+		part.Agent, about = agent, agent+" in the project "+project
 	} else {
 		part.Agent = owner
 	}

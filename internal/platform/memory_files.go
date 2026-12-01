@@ -105,13 +105,21 @@ func (p *Platform) runActor(run runs.Run) drive.Actor {
 }
 
 // MemoryMounts are the memory trees a run's instance is given: its agent's
-// memory and each project's on its chain, read-only above its own project,
+// memory where the run is filed, with its workspace-wide memory read-only
+// beside it, and each project's on its chain, read-only above its own project,
 // and its requester's own memory where their notes reach the run, by the rule
 // the turn's context follows. A conversation's notes are not mounted: the
 // turn's text carries them.
 func (p *Platform) MemoryMounts(run runs.Run) []drive.Mount {
 	project := p.RunPlace(run.Tenant, run).Project
-	mounts := []drive.Mount{{Tree: drive.Agent("", run.Agent), Dir: drive.Agent("", run.Agent).Mount()}}
+	// The agent's notes where the run is filed are its own to change; what
+	// it keeps across the workspace is read beside them.
+	own := drive.Agent(project, run.Agent)
+	mounts := []drive.Mount{{Tree: own, Dir: own.Mount()}}
+	if project != "" {
+		wide := drive.Agent("", run.Agent)
+		mounts = append(mounts, drive.Mount{Tree: wide, Dir: "project/memory/@workspace-agent/" + run.Agent, ReadOnly: true})
+	}
 	chain := p.Projects.Tree(run.Tenant).Chain(project)
 	for i, pr := range chain {
 		tree := drive.Project(pr.Name)

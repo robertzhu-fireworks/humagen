@@ -1190,6 +1190,8 @@ export interface Approved {
 /** A proposed note, for an agent or for a project. */
 export interface MemoryProposal {
   agent?: string;
+  /** For an agent's note, the project it keeps the note in; absent for its workspace-wide notes. */
+  agent_project?: string;
   /** The project the note is for, `~` for the workspace's own. */
   project?: string;
   note: Note;
