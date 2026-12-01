@@ -14,10 +14,12 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	saigetypes "github.com/urmzd/saige/agent/types"
 
+	"github.com/urmzd/humagen/internal/toolprovider"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/personctx"
+	"github.com/urmzd/humagen/pkg/runctx"
 	"github.com/urmzd/humagen/pkg/runs"
 	runsettings "github.com/urmzd/humagen/pkg/settings"
 	"github.com/urmzd/humagen/pkg/threads"
@@ -28,6 +30,12 @@ var threadSeq atomic.Int64
 // recordRunIn records a run of agent for person in a new thread shaped as
 // th, and returns its id.
 func recordRunIn(t *testing.T, p *Platform, tenant, agent, person string, th threads.Thread) string {
+	t.Helper()
+	return recordRunWith(t, p, tenant, agent, person, th, nil)
+}
+
+// recordRunWith is recordRunIn with a pinned run context.
+func recordRunWith(t *testing.T, p *Platform, tenant, agent, person string, th threads.Thread, pinned *runctx.Context) string {
 	t.Helper()
 	n := threadSeq.Add(1)
 	th.ID = fmt.Sprintf("th-%016x", n)
@@ -41,7 +49,13 @@ func recordRunIn(t *testing.T, p *Platform, tenant, agent, person string, th thr
 		t.Fatal(err)
 	}
 	id := fmt.Sprintf("run-%d", n)
-	tag := wire.NewEvent(wire.Raise{ID: id, Origin: runs.OriginAPI, Tenant: tenant, Agent: agent, Actor: PersonActor(person), At: p.now(), Context: map[string]string{runs.MetaThread: th.ID}})
+	meta := map[string]string{runs.MetaThread: th.ID}
+	if pinned != nil {
+		if err := runctx.Pin(meta, *pinned); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tag := wire.NewEvent(wire.Raise{ID: id, Origin: runs.OriginAPI, Tenant: tenant, Agent: agent, Actor: PersonActor(person), At: p.now(), Context: meta})
 	if err := p.Runs.Record(id, tag, 1); err != nil {
 		t.Fatal(err)
 	}
@@ -237,10 +251,14 @@ func TestPersonToolsWorkOnlyWhereThePersonAloneReads(t *testing.T) {
 	}
 }
 
-// A run that may have read a person's own plugins is answered by that person
-// alone: another reader's reply would steer what is read next with their
-// account. A run of an agent granted person_tools, for a person, counts.
-func TestARunGrantedPersonToolsIsSteeredForItsPerson(t *testing.T) {
+// A run that may reach a person's own plugins is answered by that person
+// alone: another reader's reply, or a note on an approval, would steer what
+// is read next with their account. A run of an agent granted person_tools
+// counts when it already used a person's account, or when it answers where
+// the person alone reads and holds a server of theirs. A run for a person
+// who connected nothing, or in a conversation others read, reaches nobody's
+// account, and anyone its rules allow answers it.
+func TestARunThatMayReachAPersonsPluginsIsSteeredForThem(t *testing.T) {
 	p, err := New(Config{Workspace: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
@@ -254,20 +272,43 @@ func TestARunGrantedPersonToolsIsSteeredForItsPerson(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	server := personctx.ToolServer{Name: "notes", URL: "https://notes.example.com/mcp", Tools: []toolprovider.Tool{{Name: "lookup", SchemaHash: "sha256:00"}}}
+	connected := &runctx.Context{Person: "ana", ToolServers: []personctx.ToolServer{server}}
+	connected.Settings.Ceilings.ToolServers = []string{server.Host()}
+	none := &runctx.Context{Person: "ana", ToolServers: []personctx.ToolServer{}}
+	own := threads.Thread{Visibility: threads.Private, Participants: participantsNamed("ana")}
 	shared := threads.Thread{Visibility: threads.Shared, Participants: participantsNamed("ana", "bo")}
-	granted, err := p.Runs.Get("acme", recordRunIn(t, p, "acme", "lead", "ana", shared))
-	if err != nil {
-		t.Fatal(err)
+	steered := func(agent string, th threads.Thread, pinned *runctx.Context, used bool) string {
+		t.Helper()
+		id := recordRunWith(t, p, "acme", agent, "ana", th, pinned)
+		if used {
+			if err := p.MarkPrivateContext("acme", id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		run, err := p.Runs.Get("acme", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p.steeredFor(t.Context(), run)
 	}
-	if got := p.steeredFor(t.Context(), granted); got != "ana" {
-		t.Errorf("a person_tools run for ana is steered for %q, want ana", got)
-	}
-	plain, err := p.Runs.Get("acme", recordRunIn(t, p, "acme", "plain", "ana", shared))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := p.steeredFor(t.Context(), plain); got != "" {
-		t.Errorf("a run with no person's tools is steered for %q, want nobody", got)
+	for _, c := range []struct {
+		name   string
+		agent  string
+		thread threads.Thread
+		pinned *runctx.Context
+		used   bool
+		want   string
+	}{
+		{"granted, in her own conversation, with a server", "lead", own, connected, false, "ana"},
+		{"granted, having used her account", "lead", shared, none, true, "ana"},
+		{"granted, in a conversation others read", "lead", shared, connected, false, ""},
+		{"granted, for her with no server", "lead", own, none, false, ""},
+		{"not granted", "plain", own, connected, false, ""},
+	} {
+		if got := steered(c.agent, c.thread, c.pinned, c.used); got != c.want {
+			t.Errorf("%s: steered for %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 

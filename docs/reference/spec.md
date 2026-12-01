@@ -1729,8 +1729,10 @@ of their tools and is told to ask the person for a direct message. Each call
 checks this again, so sharing a conversation or adding a participant after
 the tools were offered stops them.
 
-A run that may use them is answered by that person alone: a reply or a choice
-it asks is theirs, as for a person-scoped provider ([Who is
+A run that may reach them (it used a person's account, or it answers where
+that person alone reads with a server of theirs) is answered by that person
+alone: a reply or a choice it asks, or its callees ask, is theirs, and anyone
+else approves its calls only as asked, as for a person-scoped provider ([Who is
 asked](../architecture/overview.md#who-is-asked)). What such a run read is not
 taught to shared memory, and a write never goes to the approval agent in Auto:
 it waits for the person.
