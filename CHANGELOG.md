@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.211.0 (2026-12-01)
+
+### Features
+
+- **github**: opaque links to the console, opened only by someone who may read them (#603) ([7ddb083](https://github.com/urmzd/humagen/commit/7ddb0834d87b5381e6b6e4fa09a2aedc94de8728))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.210.2...v0.211.0)
+
+
 ## 0.210.2 (2026-12-01)
 
 ### Bug Fixes
