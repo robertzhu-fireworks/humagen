@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.210.0 (2026-12-01)
+
+### Features
+
+- **agents**: a step limit per agent, and an answer at the limit instead of a failure (#601) ([d35f033](https://github.com/urmzd/humagen/commit/d35f03372826b47fe0cdcc23cb3e547de0977fc7))
+
+### Misc
+
+- **go**: Go 1.27.4 and klauspost/compress v1.20.5 (GO-2026-6865) (#600) ([15792bf](https://github.com/urmzd/humagen/commit/15792bf7e372c4849009c14e2a761f446bde9ea3))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.209.0...v0.210.0)
+
+
 ## 0.209.0 (2026-12-01)
 
 ### Features
