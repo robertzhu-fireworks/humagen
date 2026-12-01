@@ -1,7 +1,7 @@
 import { defaultCopy } from "@humagen/components";
 import { Inspector } from "@humagen/web";
 import { type FormEvent, useEffect, useState } from "react";
-import { api, coworking, type Thread } from "./api.ts";
+import { api, call, coworking, type Thread } from "./api.ts";
 import { button, field, Label, Problem, primary } from "./ui.tsx";
 
 const words = defaultCopy.sideThread;
@@ -59,8 +59,10 @@ export function SideThreadSheet({
     event.preventDefault();
     setSaving(true);
     setProblem(null);
-    coworking
-      .side(thread.id, { text, ...(agent && agent !== own ? { agent } : {}) })
+    call<{ id: string }>("POST", `/api/sessions/${encodeURIComponent(thread.id)}/side`, {
+      text,
+      ...(agent && agent !== own ? { agent } : {}),
+    })
       .then((opened) => onOpened(opened.id))
       .catch((error: unknown) => setProblem(error instanceof Error ? error.message : words.failed))
       .finally(() => setSaving(false));

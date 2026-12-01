@@ -1216,7 +1216,6 @@ export function ThreadRoom({
                   {posts && forkActions?.onSide && offersSideThread(th, me) && (
                     <button
                       type="button"
-                      data-side-thread-open=""
                       className={headerIcon}
                       aria-label={defaultCopy.sideThread.open}
                       title={defaultCopy.sideThread.open}

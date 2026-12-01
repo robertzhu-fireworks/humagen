@@ -2229,7 +2229,6 @@ export interface Thread {
     source_alert?: string;
     image?: string;
     repos?: string[];
-    /** A private side thread: its starter's alone, with one agent, opened from the session `parent` names. */
     side?: boolean;
   };
   version: number;
@@ -2655,13 +2654,6 @@ export const coworking = {
       "GET",
       `/api/mentions?${new URLSearchParams({ project: project === "" ? "~" : project, kind, q })}`,
     ).then((r) => r.items ?? []),
-  /**
-   * Opens a private side thread from a session: the caller's alone with one agent
-   * (the session's own when none is named), starting with the session so far. The
-   * session shows nothing of it.
-   */
-  side: (id: string, input: { text: string; agent?: string }) =>
-    call<AgentSession>("POST", `/api/sessions/${encodeURIComponent(id)}/side`, input),
   post: (id: string, m: SessionPostInput) =>
     id.startsWith("s_")
       ? call<AgentSession>("POST", `/api/sessions/${encodeURIComponent(id)}/messages`, m).then(

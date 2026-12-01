@@ -294,7 +294,6 @@ export type Route =
       id: string;
       message?: string;
       share?: boolean;
-      /** The Side Thread sheet over it (`?side=1`): a private side thread opened from it. */
       side?: boolean;
       fork?: string;
       bringBack?: string;
@@ -814,7 +813,7 @@ function read(pathname: string, search: string): Route {
         fork: queryText(q, "fork", 512),
         bringBack: queryText(q, "bringBack", 512),
         share: q.get("share") === "1" || undefined,
-        side: q.get("side") === "1" || undefined,
+        side: q.has("side") || undefined,
         contextTab: oneOf(q.get("contextTab"), ["sources", "instructions"] as const),
         filter: oneOf(q.get("filter"), ["all", "handoffs", "tools", "decisions"] as const),
         showTools: q.get("tools") === "0" ? false : undefined,
