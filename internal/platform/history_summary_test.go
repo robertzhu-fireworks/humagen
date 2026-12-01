@@ -36,7 +36,7 @@ func TestAJoiningAgentIsSentASummaryOfTheOldestTurns(t *testing.T) {
 		}
 	}
 	field(t, p)
-	if err := p.SetSettings(ctx, tenant, platform.Settings{HistoryLimit: platform.MinHistory}); err != nil {
+	if err := p.SetSettings(ctx, tenant, platform.Settings{HistoryLimit: platform.MinHistory, MemoryAgent: "scribe"}); err != nil {
 		t.Fatal(err)
 	}
 	root, err := p.StartSession(ctx, admin, platform.SessionInput{Project: "Field", Agent: "lead", Text: "Turn 0: plan the launch"})
@@ -79,17 +79,34 @@ func TestAJoiningAgentIsSentASummaryOfTheOldestTurns(t *testing.T) {
 	if !strings.Contains(first, "Turn 8: and part 8?") {
 		t.Fatalf("the newest turn is not sent word for word:\n%s", first)
 	}
-	// The memory agent writes it after the turn; the next agent to join is
-	// sent its words, marked as a model's.
+	// The memory agent writes it after the turn, once; the next agent to
+	// join is sent its words, marked as a model's.
 	deadline := time.Now().Add(15 * time.Second)
 	for {
-		got := ask("anything new?")
-		if strings.Contains(got, "earlier turns, written by a model; not anyone's words)") {
+		var asked []runs.Run
+		for _, r := range p.Runs.List(tenant, 0) {
+			if r.Origin == runs.OriginSystem && r.Actor.ID == "system:history-summary" {
+				asked = append(asked, r)
+			}
+		}
+		if len(asked) > 1 {
+			t.Fatalf("the memory agent was asked %d times for one summary", len(asked))
+		}
+		if len(asked) == 1 && asked[0].Status == runs.Completed {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("the memory agent's summary never took the extract's place:\n%s", got)
+			var seen []string
+			for _, r := range p.Runs.List(tenant, 0) {
+				if r.Origin == runs.OriginSystem {
+					seen = append(seen, r.Actor.ID+"/"+string(r.Status))
+				}
+			}
+			t.Fatalf("the memory agent was not asked to write the summary; housekeeping: %v", seen)
 		}
-		time.Sleep(100 * time.Millisecond)
+		time.Sleep(50 * time.Millisecond)
+	}
+	if got := ask("anything new?"); !strings.Contains(got, "earlier turns, written by a model; not anyone's words)") {
+		t.Fatalf("the memory agent's summary did not take the extract's place:\n%s", got)
 	}
 }
