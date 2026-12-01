@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.214.0 (2026-12-01)
+
+### Features
+
+- **slack**: drop the Run Details button from answers (#608) ([636d913](https://github.com/urmzd/humagen/commit/636d9136b5e7cf65ef374c59a740ac36898f6757))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.213.0...v0.214.0)
+
+
 ## 0.213.0 (2026-12-01)
 
 ### Features
