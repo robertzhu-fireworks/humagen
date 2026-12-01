@@ -517,7 +517,7 @@ An agent's turn is given, in this order:
 | 3 | The agent's instructions | the pinned revision's `AgentSpec.SystemPrompt`, which fiber sends as the system message | fiber's |
 | 4 | The agent's memory, nearest first: its notes in the thread's project, then its workspace-wide notes | `pkg/memory` owners `agent:<project>/<agent>` and `<agent>` | 16,000 characters for the two together, the project's first |
 | 5 | The conversation's memory: what its people keep for every agent answering in it | `pkg/memory` owner `conversation:<thread>` | 16,000 characters, as layer 2's own |
-| 6 | The thread | the branch so far, one turn a line: human messages, and follow-ups through the API, by the name and handle of who wrote or asked them, agents' answers by agent name, then a line that ends it and names who posted the message | the workspace history limit, as today |
+| 6 | The thread | the branch so far, one turn a line: human messages, and follow-ups through the API, by the name and handle of who wrote or asked them, agents' answers by agent name, then a line that ends it and names who posted the message | the workspace history limit; past it, the oldest turns are one marked summary line and the newest are word for word (docs/architecture/overview.md, Summarizing history) |
 | 7 | The message | as posted | 8,000 characters |
 
 Which wins on conflict: the later instruction layer. The agent's

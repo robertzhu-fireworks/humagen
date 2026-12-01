@@ -235,6 +235,13 @@ func (p *Platform) afterTurn(ctx context.Context, run runs.Run) error {
 	if err != nil {
 		return err
 	}
+	// A conversation whose oldest turns were folded into an extract has
+	// them summarized by the memory agent, once.
+	if cfg.MemoryAgent != "" {
+		if err := p.summarizeAfter(ctx, run, cfg.MemoryAgent); err != nil {
+			return err
+		}
+	}
 	if cfg.TitleAgent != "" && run.Prev == "" {
 		if err := p.startHook(ctx, run, cfg.TitleAgent, hookTitle, run.Thread, fmt.Sprintf(titlePrompt, clip(run.Text, 2000))); err != nil {
 			return err
@@ -534,6 +541,8 @@ func (p *Platform) fileHook(run runs.Run) error {
 		if title := oneLine(run.Answer, maxTitle); title != "" {
 			return p.Runs.SetTitleChecked(run.Tenant, target, title)
 		}
+	case hookHistory:
+		return p.fileSummary(run, target)
 	case hookMemory, hookConversation:
 		kept := 0
 		var proposed []memory.Note
