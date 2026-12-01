@@ -140,7 +140,6 @@ func TestEachProjectCheckNamesItsPath(t *testing.T) {
 		},
 		// A restricted channel's members: never null, general or bound, and
 		// each a subject or role once.
-		"members written as null":    {tree(`{name: Field, channels: [{name: ops, members: null}]}`), `members: null is not a list`},
 		"members on general":         {tree(`{name: Field, channels: [{name: general, members: [ana]}]}`), `workspace.projects[0].channels[0].members: general is read by everyone`},
 		"members on a bound channel": {tree(`{name: Field, channels: [{name: ops, members: [ana], slack: {client: slack-acme, channel: C0123}}]}`), `workspace.projects[0].channels[0].slack: a restricted channel is bound to no Slack channel`},
 		"everyone as a member":       {tree(`{name: Field, channels: [{name: ops, members: ["*"]}]}`), `workspace.projects[0].channels[0].members[0]: a channel names people or roles, not *`},
@@ -402,6 +401,10 @@ func TestTheLanguagesBoundsAreTheProjectStores(t *testing.T) {
 // A channel's members keep absent, empty and listed apart through a load
 // and back out of the file the console writes.
 func TestAChannelsMembersKeepAbsentEmptyAndListedApart(t *testing.T) {
+	// null is refused, so a list written wrong never opens a channel.
+	if _, err := loadBody(t, platformWith(tree(`{name: Field, channels: [{name: ops, members: null}]}`))); err == nil || !strings.Contains(err.Error(), "members: null is not a list") {
+		t.Fatalf("members written as null = %v", err)
+	}
 	body := tree(`{name: Field, channels: [{name: open}, {name: closed, members: []}, {name: deals, members: ["okta|00u1ana", "role:sales"]}]}`)
 	cfg, err := loadBody(t, platformWith(body))
 	if err != nil {

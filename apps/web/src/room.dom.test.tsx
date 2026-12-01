@@ -3911,3 +3911,52 @@ test("Retry on a failed call asks its own agent alone, for the person the run ac
   net?.restore();
   net = undefined;
 });
+
+test("Share marks a channel restricted to its members, and says who reads it once chosen", async () => {
+  net = stubFetch({
+    "GET /api/projects/Globex/channels": () => ({
+      channels: [
+        { project: "Globex", name: "general", version: 0, created_at: at, updated_at: at },
+        {
+          project: "Globex",
+          name: "pricing",
+          members: ["ana"],
+          version: 1,
+          created_at: at,
+          updated_at: at,
+        },
+        { project: "Globex", name: "renewals", version: 1, created_at: at, updated_at: at },
+      ],
+    }),
+    "GET /api/threads/th-00000000000000aa/placement": () => ({
+      thread: mine.thread.id,
+      project: "Globex",
+      channel: "pricing",
+      audience: "Only the destination channel's members",
+      runs: 0,
+      workspace_files: 0,
+      token: "t",
+      exclusions: [],
+    }),
+  });
+  render(
+    <ShareDialog
+      thread={mine.thread}
+      hasRuns={false}
+      projects={tree}
+      workspaceName="Acme"
+      me="ana"
+      onShared={() => {}}
+      onClose={() => {}}
+    />,
+  );
+  const dialog = await screen.findByRole("dialog", { name: defaultCopy.conversation.people });
+  const option = await within(dialog).findByRole("option", {
+    name: words.membersOnly(words.channel("pricing")),
+  });
+  assert.ok(within(dialog).getByRole("option", { name: words.channel("renewals") }));
+  assert.equal(within(dialog).queryByText(words.membersOnlyHint), null);
+  const select = option.closest("select") as HTMLSelectElement;
+  fireEvent.change(select, { target: { value: "pricing" } });
+  assert.ok(await within(dialog).findByText(words.membersOnlyHint));
+});
