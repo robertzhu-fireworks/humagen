@@ -289,6 +289,7 @@ import type {
   StoreInstall,
   StoreRemoval,
   StreamEventsStreamEvent,
+  SuggestSkillsResponse,
   Summary,
   TestLibrarySkillBody,
   Thread,
@@ -8680,6 +8681,39 @@ answers 404, as one that does not exist.
     const _qs = _q.toString();
     if (_qs) path += `?${_qs}`;
     return this.rawRequest<ListSkillsResponse>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** For a person who turned on `suggest_skills`, at most three published
+skills a message posted in the project could name that match the
+draft, best first, found by BM25 over each skill's name, description
+and instructions; only strong matches are offered. A draft that names
+a skill already gets none. `enabled` is false, with no skills, for
+anyone who has not turned suggestions on. A suggestion is only
+offered: nothing is applied until the person names the skill. A
+project the caller cannot see answers 404, as one that does not exist.
+ */
+  async suggestSkills(project?: string, text?: string, options?: RequestOptions): Promise<SuggestSkillsResponse> {
+    let path = "/api/skills/suggestions";
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    if (text !== undefined && text !== null) _q.set("text", String(text));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.request<SuggestSkillsResponse>("GET", path, {
+      ...options,
+    });
+  }
+
+  async suggestSkillsRaw(project?: string, text?: string, options?: RequestOptions): Promise<ApiResponse<SuggestSkillsResponse>> {
+    let path = "/api/skills/suggestions";
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    if (text !== undefined && text !== null) _q.set("text", String(text));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.rawRequest<SuggestSkillsResponse>("GET", path, {
       ...options,
     });
   }

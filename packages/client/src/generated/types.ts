@@ -3261,6 +3261,8 @@ export interface PersonalPreferences {
   timezone: string;
   remember: boolean;
   use_personal_memory_in_projects: boolean;
+  /** Offer published skills that match a message that names none, for the person to pick, and tell an agent that may load skills the same shortlist. Off by default. */
+  suggest_skills?: boolean;
 }
 
 /** How the console brands itself for the caller's workspace. */
@@ -7358,6 +7360,11 @@ export interface GetProjectInboxResponse {
 }
 
 export interface ListSkillsResponse {
+  skills: ProjectSkillRef[];
+}
+
+export interface SuggestSkillsResponse {
+  enabled: boolean;
   skills: ProjectSkillRef[];
 }
 

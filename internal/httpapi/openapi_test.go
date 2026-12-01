@@ -2370,6 +2370,14 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	}
 	c.call(acme, "GET", "/api/skills", "/api/skills", "", http.StatusOK)
 	c.call(acme, "GET", "/api/skills", "/api/skills?project=Nowhere", "", http.StatusNotFound)
+	// Skill suggestions are a person's opt-in: off, a draft gets none.
+	sug := "/api/skills/suggestions"
+	got = c.call(acme, "GET", sug, "/api/skills/suggestions?project=Field&text=review+the+renewal", "", http.StatusOK)
+	if got.field("enabled") != false || len(sliceOf(got.field("skills"))) != 0 {
+		t.Errorf("suggestions for someone who did not turn them on are %s", got.raw)
+	}
+	c.call(acme, "GET", sug, "/api/skills/suggestions?project=Field&text="+strings.Repeat("a", 4001), "", http.StatusBadRequest)
+	c.call(acme, "GET", sug, "/api/skills/suggestions?project=Nowhere&text=review", "", http.StatusNotFound)
 	got = c.call(acme, "GET", "/api/mentions", "/api/mentions?project=Field", "", http.StatusOK)
 	if k := sliceOf(got.field("kinds")); len(k) != 1 || obj(k[0])["kind"] != "skill" {
 		t.Errorf("the mention kinds are %s", got.raw)

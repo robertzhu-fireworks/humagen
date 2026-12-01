@@ -1,0 +1,131 @@
+package platform_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	saigetypes "github.com/urmzd/saige/agent/types"
+
+	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/internal/wire"
+	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/call"
+	"github.com/urmzd/humagen/pkg/library"
+	"github.com/urmzd/humagen/pkg/prefs"
+	"github.com/urmzd/humagen/pkg/projects"
+	"github.com/urmzd/humagen/pkg/runs"
+)
+
+// suggesting is a platform with three workspace skills, one of ada's own,
+// and two agents: mine may load any skill, plain loads none.
+func suggesting(t *testing.T, c *cast) *platform.Platform {
+	t.Helper()
+	p := loading(t, c, map[string][]string{"mine": {wire.AnySkill}}, platform.Config{Limits: call.Limits{MaxDepth: 2, MaxFanOut: 4}})
+	workspace := library.Scope{Kind: "workspace"}
+	publishSkill(t, p, admin.Subject, workspace, "secure-review", "Look for leaked tokens, secrets and unsafe logging in the login handler.", nil)
+	publishSkill(t, p, admin.Subject, workspace, "go-style", "Check Go formatting and naming.", nil)
+	publishSkill(t, p, admin.Subject, workspace, "release-notes", "Write the release notes for a version.", nil)
+	publishSkill(t, p, admin.Subject, library.Scope{Kind: "personal", Subject: admin.Subject}, "token-audit", "Audit where tokens are kept.", nil)
+	return p
+}
+
+func suggestFor(t *testing.T, p *platform.Platform, subject string, on bool) {
+	t.Helper()
+	pref := prefs.DefaultPersonal()
+	pref.SuggestSkills = on
+	if _, err := p.Prefs.SetPersonal(tenant, subject, pref); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func suggested(t *testing.T, p *platform.Platform, who auth.Principal, text string) (bool, []string) {
+	t.Helper()
+	got, err := p.SuggestSkills(who, projects.Root, text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, s := range got.Skills {
+		names = append(names, s.Name)
+	}
+	return got.Enabled, names
+}
+
+// Skills are suggested only to a person who turned suggestions on: at most
+// three strong matches for a draft that names no skill, their own skills
+// among them and nobody else's.
+func TestSkillsAreSuggestedOnlyToAPersonWhoTurnedThemOn(t *testing.T) {
+	p := suggesting(t, &cast{})
+	draft := "Look for leaked tokens in the login handler"
+	if on, names := suggested(t, p, admin, draft); on || len(names) != 0 {
+		t.Fatalf("suggestions before opting in: %v %v", on, names)
+	}
+	suggestFor(t, p, admin.Subject, true)
+	on, names := suggested(t, p, admin, draft)
+	if !on || !slices.Contains(names, "secure-review") || !slices.Contains(names, "token-audit") || slices.Contains(names, "release-notes") || len(names) > platform.MaxSkillSuggestions {
+		t.Fatalf("suggested %v", names)
+	}
+	if _, names := suggested(t, p, admin, "$go-style "+draft); len(names) != 0 {
+		t.Fatalf("a draft that names a skill was offered %v", names)
+	}
+	if _, names := suggested(t, p, admin, "hello there"); len(names) != 0 {
+		t.Fatalf("a draft that fits nothing was offered %v", names)
+	}
+	eve := auth.Principal{Subject: "eve", Tenant: tenant, Kind: auth.User}
+	suggestFor(t, p, "eve", true)
+	if _, names := suggested(t, p, eve, draft); slices.Contains(names, "token-audit") || !slices.Contains(names, "secure-review") {
+		t.Fatalf("eve was offered %v", names)
+	}
+	machine := auth.Principal{Subject: "svc", Tenant: tenant, Kind: auth.Machine}
+	if on, names := suggested(t, p, machine, draft); on || len(names) != 0 {
+		t.Fatalf("a machine was offered %v", names)
+	}
+	if _, err := p.SuggestSkills(admin, projects.Root, strings.Repeat("a", platform.MaxSuggestText+1)); err == nil {
+		t.Fatal("an unbounded draft was searched")
+	}
+}
+
+// An agent that may load skills is told the shortlist of a message that
+// names none, for a person who turned suggestions on. Nothing is pinned or
+// loaded for it, and an agent that loads no skill is told nothing.
+func TestAnAgentThatLoadsSkillsIsToldWhichMayFit(t *testing.T) {
+	c := &cast{says: map[string][][]saigetypes.Delta{
+		"mine":  {say("Done."), say("Done."), say("Done.")},
+		"plain": {say("Done.")},
+	}, tools: map[string][]string{"plain": {}}}
+	p := suggesting(t, c)
+	ask := func(text string) runs.Run {
+		t.Helper()
+		v, err := p.StartSession(t.Context(), admin, platform.SessionInput{Project: "~", Text: text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return await(t, p, sessionRun(t, v).ID, runs.Completed)
+	}
+	last := func(agent string) string {
+		sent := c.requests(agent)
+		return sent[len(sent)-1]
+	}
+	ask("@mine look for leaked tokens in the login handler")
+	if strings.Contains(last("mine"), "<skills>") {
+		t.Fatalf("an agent was told skills before the person opted in: %s", last("mine"))
+	}
+	suggestFor(t, p, admin.Subject, true)
+	run := ask("@mine look for leaked tokens in the login handler")
+	sent := last("mine")
+	if !strings.Contains(sent, "<skills>") || !strings.Contains(sent, "- secure-review") || !strings.Contains(sent, "- token-audit") || strings.Contains(sent, "release-notes") {
+		t.Fatalf("the agent was told %s", sent)
+	}
+	if got := pinnedNames(t, run); len(got) != 0 || len(skillRunners(t, p, run.ID)) != 0 {
+		t.Fatalf("a hint pinned %v or loaded a skill", got)
+	}
+	ask("@mine $go-style look for leaked tokens")
+	if strings.Contains(last("mine"), "<skills>") {
+		t.Fatalf("a message that names a skill was given hints: %s", last("mine"))
+	}
+	ask("@plain look for leaked tokens in the login handler")
+	if strings.Contains(last("plain"), "<skills>") {
+		t.Fatalf("an agent that loads no skill was given hints: %s", last("plain"))
+	}
+}

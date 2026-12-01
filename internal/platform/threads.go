@@ -1638,7 +1638,10 @@ func (p *Platform) answerDirect(ctx context.Context, tenant string, th threads.T
 		}
 		text := body
 		if hints := p.entryHintsFor(ctx, tenant, th.Project, a.agent, m.Text, sees); hints != "" {
-			text = hints + "\n\n" + body
+			text = hints + "\n\n" + text
+		}
+		if hints := p.skillHintsFor(ctx, tenant, th.Project, a.agent, actor.User, m.Text, len(skills) > 0); hints != "" {
+			text = hints + "\n\n" + text
 		}
 		mt := meta
 		if a.picked != "" {
