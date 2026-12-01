@@ -265,12 +265,15 @@ func TestARefusedListenedReplyAsksNothing(t *testing.T) {
 		settle(t, p, r.ID)
 	}
 	awaitListener(t, p, first.Thread.ID, "ana")
-	pr, _ := p.Projects.Tree(tenant).Get("Field")
-	if _, err := p.Projects.Update(tenant, "Field", pr.Version, ada, time.Now(), func(pr *projects.Project) error {
-		pr.Members = []projects.Entry{{Who: projects.Everyone, Role: projects.Viewer}, {Who: "ada", Role: projects.Owner}}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
+	// Field and its sub-projects narrow to viewers, sub-projects first.
+	for _, name := range []string{"Initech", "Field"} {
+		pr, _ := p.Projects.Tree(tenant).Get(name)
+		if _, err := p.Projects.Update(tenant, name, pr.Version, ada, time.Now(), func(pr *projects.Project) error {
+			pr.Members = []projects.Entry{{Who: projects.Everyone, Role: projects.Viewer}, {Who: "ada", Role: projects.Owner}}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	before := stub.Calls()
 	in := fromSlack("C01RENEW", root, "1700000000.000200", "and the terms?")
