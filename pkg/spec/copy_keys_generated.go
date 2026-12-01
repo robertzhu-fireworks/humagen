@@ -2700,6 +2700,7 @@ var copyKeyList = []string{
 	"routerSettings.denied",
 	"routerSettings.enabled",
 	"routerSettings.enabledHint",
+	"routerSettings.failed",
 	"routerSettings.model",
 	"routerSettings.modelHint",
 	"routerSettings.modelPlaceholder",
