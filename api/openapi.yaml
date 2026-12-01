@@ -13907,10 +13907,13 @@ components:
       type: object
       required: [kind]
       properties:
-        kind: {type: string, enum: [person, project, agent]}
+        kind: {type: string, enum: [person, project, agent, conversation]}
         person: {type: string}
         project: {type: string}
         agent: {type: string}
+        thread:
+          description: The conversation a conversation's tree belongs to.
+          type: string
     DriveEntry:
       type: object
       required: [path, hash, size]

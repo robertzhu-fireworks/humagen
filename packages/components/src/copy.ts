@@ -5180,7 +5180,7 @@ export const defaultCopy = {
     /** Memory: what this session keeps for every agent answering in it. */
     memory: "Memory",
     memoryEmpty: "Nothing kept yet",
-    memoryPlaceholder: "Something every agent here should know",
+    memoryPlaceholder: "Add a note",
     memoryAdd: "Keep",
     memoryProposed: "Proposed",
     memoryApprove: "Approve",

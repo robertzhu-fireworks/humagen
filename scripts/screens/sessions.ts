@@ -103,14 +103,17 @@ async function memoryReady(page: Page, session: string): Promise<void> {
   const id = session.split("/").pop() ?? "";
   const origin = new URL(page.url()).origin;
   const path = `/api/sessions/${id}/memory`;
-  const held = await page.request.get(path);
+  const held = await page.request.get(`${origin}${path}`);
   const notes = ((await held.json()) as { notes: { text: string }[] }).notes;
   for (const text of [
     "We keep the launch on November 12; marketing has booked the press slot.",
     "The developer owns the briefing; review the draft with Lena on Monday.",
   ])
     if (!notes.some((n) => n.text === text)) {
-      const r = await page.request.post(path, { data: { text }, headers: { origin } });
+      const r = await page.request.post(`${origin}${path}`, {
+        data: { text },
+        headers: { origin },
+      });
       assert.equal(r.status(), 201, await r.text());
     }
   await page.route(new RegExp(`${path}$`), async (route) => {

@@ -742,7 +742,11 @@ export function MemorySection({ thread }: { thread: string | undefined }) {
                 <span className="line-clamp-4 break-words text-aui-fg">{n.text}</span>
                 {(n.status === "pending" || memory.canWrite) && (
                   <span className="-ml-1 flex flex-wrap items-center gap-1">
-                    {n.status === "pending" && <Pill size="compact">{words.memoryProposed}</Pill>}
+                    {n.status === "pending" && (
+                      <span className="ml-1">
+                        <Pill size="compact">{words.memoryProposed}</Pill>
+                      </span>
+                    )}
                     {memory.canWrite && n.status === "pending" && (
                       <button
                         type="button"
