@@ -11,7 +11,6 @@
 package credref
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -133,8 +132,11 @@ func (r Resolver) Resolve(ctx context.Context, raw string) (string, error) {
 		if look == nil {
 			look = legacy.LookupEnv
 		}
+		// The value's surrounding whitespace is trimmed, as a tool's is
+		// (mcptools.TrimCredential).
 		v, ok := look(ref.Name)
-		if !ok || strings.TrimSpace(v) == "" {
+		v = mcptools.TrimCredential(v)
+		if !ok || v == "" {
 			return "", fmt.Errorf("%w: %s is not set", ErrUnavailable, ref.Raw)
 		}
 		return v, nil
@@ -185,8 +187,8 @@ func (r Resolver) run(ctx context.Context, ref Ref, name string, args ...string)
 	if err != nil {
 		return "", fmt.Errorf("%w: %s: %s could not read it", ErrUnavailable, ref.Raw, name)
 	}
-	v := string(bytes.TrimRight(out, "\r\n"))
-	if strings.TrimSpace(v) == "" {
+	v := mcptools.TrimCredential(string(out))
+	if v == "" {
 		return "", fmt.Errorf("%w: %s is empty", ErrUnavailable, ref.Raw)
 	}
 	return v, nil
