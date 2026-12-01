@@ -6,8 +6,8 @@ import {
   ALERT_TITLE,
   FINDING_TITLE,
   REVIEW_TITLE,
-  SIDE_ASK,
   type SessionFixtures,
+  SIDE_ASK,
   STEP_LIMIT_ANSWER,
 } from "./session-fixtures.ts";
 import {
@@ -88,19 +88,17 @@ async function filesReady(page: Page): Promise<void> {
 export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
   const session = `/messages/${ids.work.id}`;
   return [
-    // A shared session, whose header offers Side Thread; before side threads, without it.
-    { name: "session-shared", path: `/messages/${ids.shared.id}`, act: readySession },
-    ...(ids.side ? sideThreadScreens(ids.shared.id, ids.side.id) : []),
-    // Share offers #pricing, restricted to its members; before restricted channels, open.
+    // A shared session's menu, which offers Side Thread; before side threads, without it.
     {
-      name: "share-restricted-channel",
-      path: `/messages/${ids.draft}?share=1`,
+      name: "session-shared",
+      path: `/messages/${ids.shared.id}`,
       act: async (page) => {
-        const channel = page.locator('select:has(option[value="pricing"])');
-        await channel.waitFor();
-        await channel.selectOption("pricing");
+        await readySession(page);
+        await page.locator('h1 button[aria-haspopup="menu"]').click();
+        await page.getByRole("menu", { name: "Session actions" }).waitFor();
       },
     },
+    ...(ids.side ? sideThreadScreens(ids.shared.id, ids.side.id) : []),
     {
       name: "session-inline-code",
       path: `/messages/${ids.inlineCode.id}`,
