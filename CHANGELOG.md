@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.210.2 (2026-12-01)
+
+### Bug Fixes
+
+- **github**: link the session by an arrow, and only where readers can open the console (#602) ([cd29d4e](https://github.com/urmzd/humagen/commit/cd29d4e5a65cbfd9672288849bda3016f65b8001))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.210.1...v0.210.2)
+
+
 ## 0.210.1 (2026-12-01)
 
 ### Bug Fixes
