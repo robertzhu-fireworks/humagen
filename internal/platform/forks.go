@@ -112,7 +112,9 @@ func (p *Platform) ForksOf(who auth.Principal, id string) ([]ForkSummary, error)
 		return nil, threads.ErrNotFound
 	}
 	found, err := p.Threads.Records(who.Tenant, func(th threads.Thread) bool {
-		return th.Fork != nil && th.Fork.SourceThread == id && th.Archive == nil && !th.ReadOnly
+		// A side thread is listed with the session's children, to its
+		// starter alone, not as a fork.
+		return th.Fork != nil && th.Fork.SourceThread == id && th.Archive == nil && !th.ReadOnly && !threads.Side(th)
 	})
 	if err != nil {
 		return nil, err
@@ -174,7 +176,13 @@ func (p *Platform) BringBackResult(ctx context.Context, who auth.Principal, id s
 	if text == "" {
 		text = run.Answer
 	}
-	text = "Result brought back from " + id + " (" + run.Agent + ", " + run.ID + "):\n\n" + text
+	if threads.Side(fork) {
+		// A side thread is its starter's alone: what they post back names
+		// the agent, and nothing the others cannot open.
+		text = "From a side thread with " + run.Agent + ":\n\n" + text
+	} else {
+		text = "Result brought back from " + id + " (" + run.Agent + ", " + run.ID + "):\n\n" + text
+	}
 	if err = threads.CheckText(text); err != nil {
 		return threads.Message{}, err
 	}

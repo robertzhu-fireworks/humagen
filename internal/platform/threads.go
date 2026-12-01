@@ -1057,7 +1057,7 @@ func (p *Platform) PostMessage(ctx context.Context, who auth.Principal, id strin
 	if mentions, err = skillTags(mentions, on != nil, console, slices.ContainsFunc(th.Agents, sees)); err != nil {
 		return Posted{}, err
 	}
-	mentions = p.checkTags(who.Tenant, tree, th.Project, mentions)
+	mentions = sideTags(th, p.checkTags(who.Tenant, tree, th.Project, mentions))
 	msg := threads.Message{By: by, Name: name, Text: text, Mentions: mentions, Via: via, Prev: prev, SurfaceID: surfaceID, Spoken: in.Spoken, Heard: in.heard && on != nil}
 	if on != nil && len(in.Uploads) > 0 {
 		return Posted{}, fmt.Errorf("%w: surface files cannot be mixed with inline uploads", threads.ErrInvalid)
@@ -1604,9 +1604,10 @@ func (p *Platform) answerDirect(ctx context.Context, tenant string, th threads.T
 	// A conversation adopted as a session (threads.Adopted) has no
 	// transcript of its agent's until that agent first answers it as the
 	// session's: that answer is sent the room, which its transcript then
-	// carries.
+	// carries. A side thread is the same: its agent's first answer there
+	// is sent the conversation it was opened from, as the room starts.
 	adoptedFirst := sync.OnceValue(func() bool {
-		if !threads.Adopted(th) {
+		if !threads.Adopted(th) && !threads.Side(th) {
 			return false
 		}
 		bound, err := p.Sessions.Runs(ctx, tenant, th.ID, 1)
@@ -2015,6 +2016,9 @@ func (p *Platform) UpdateThread(ctx context.Context, who auth.Principal, id stri
 	if err != nil {
 		return threads.Thread{}, err
 	}
+	if threads.Side(th) && in.Visibility != "" && in.Visibility != th.Visibility {
+		return threads.Thread{}, errSide
+	}
 	seer := p.Seer(who)
 	// A default naming an agent the caller may not read was not shown to
 	// them, so naming none keeps it; and so is a selected agent.
@@ -2142,6 +2146,9 @@ func (p *Platform) SetParticipants(ctx context.Context, who auth.Principal, id s
 		if err := p.MayPost(who, Place{Project: th.Project, Thread: th.ID}); err != nil {
 			return threads.Thread{}, err
 		}
+	}
+	if threads.Side(th) && slices.ContainsFunc(in.Add, func(a threads.Participant) bool { return a.Kind == threads.Person }) {
+		return threads.Thread{}, errSide
 	}
 	if in.Version != th.Version {
 		return threads.Thread{}, fmt.Errorf("%w: %q is at version %d, not %d", threads.ErrVersion, id, th.Version, in.Version)
@@ -2298,6 +2305,9 @@ func (p *Platform) share(ctx context.Context, who auth.Principal, id string, in 
 	}
 	if err := p.changesThread(who, th); err != nil {
 		return Shared{}, err
+	}
+	if threads.Side(th) {
+		return Shared{}, errSide
 	}
 	if !takesPart(th, who.Subject) {
 		return Shared{}, fmt.Errorf("%w: only its participants share a conversation", projects.ErrForbidden)

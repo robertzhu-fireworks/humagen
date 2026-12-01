@@ -33,7 +33,7 @@ const focus =
 /** A row in the settings menu. */
 const control = `inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-2 px-2.5 text-aui-xs ${focus}`;
 /** Header actions are dense, like the console's other headers: icon-sized, one 4px gap, no side padding. */
-const headerIcon = `inline-flex size-9 shrink-0 pointer-coarse:size-11 items-center justify-center ${focus}`;
+export const headerIcon = `inline-flex size-9 shrink-0 pointer-coarse:size-11 items-center justify-center ${focus}`;
 
 /**
  * Who took part, at a glance: the first few agents by mark and name, then how

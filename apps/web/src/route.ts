@@ -294,6 +294,8 @@ export type Route =
       id: string;
       message?: string;
       share?: boolean;
+      /** The Side Thread sheet over it (`?side=1`): a private side thread opened from it. */
+      side?: boolean;
       fork?: string;
       bringBack?: string;
     } & ConversationView)
@@ -582,6 +584,7 @@ export function href(r: Route): string {
         if (r.benchRef) q.set("benchRef", r.benchRef);
       }
       if (r.share) q.set("share", "1");
+      if (r.side) q.set("side", "1");
       if (r.showTools === false) q.set("tools", "0");
       if (r.tabs?.length) q.set("tabs", r.tabs.map(encodeURIComponent).join(","));
       if (r.expanded) q.set("full", "1");
@@ -811,6 +814,7 @@ function read(pathname: string, search: string): Route {
         fork: queryText(q, "fork", 512),
         bringBack: queryText(q, "bringBack", 512),
         share: q.get("share") === "1" || undefined,
+        side: q.get("side") === "1" || undefined,
         contextTab: oneOf(q.get("contextTab"), ["sources", "instructions"] as const),
         filter: oneOf(q.get("filter"), ["all", "handoffs", "tools", "decisions"] as const),
         showTools: q.get("tools") === "0" ? false : undefined,

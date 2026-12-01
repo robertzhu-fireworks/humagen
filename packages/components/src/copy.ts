@@ -1810,6 +1810,23 @@ export const defaultCopy = {
   },
   /** The product, as a sender: what every system message is shown from, whatever name its record keeps. */
   product: "Humagen",
+  /** A private side thread: one person's own conversation with one agent, opened from a shared one. */
+  sideThread: {
+    open: "Side Thread",
+    title: "Side Thread",
+    hint: "Only you and the agent read it. It starts with this conversation so far. Nothing of it shows here unless you post it back.",
+    agent: "Agent",
+    message: "Message",
+    start: "Start Side Thread",
+    failed: "The side thread could not be opened.",
+    loading: "Loading agents…",
+    /** Under a side thread's title: whose it is, and a link to where it came from. */
+    only: "Side thread, only you",
+    from: "Open Conversation",
+    postBack: "Post to Conversation",
+    postHint:
+      "Post this as your own message in the conversation the side thread came from. Nothing else of the side thread shows there.",
+  },
   forking: {
     fromHere: "Fork",
     /** Replay with another agent (DES-058): the same prompt, in a fork at that turn. */

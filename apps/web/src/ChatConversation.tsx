@@ -1,6 +1,6 @@
 import { defaultCopy } from "@humagen/components";
 import { ActionId, type UiAction } from "@humagen/core";
-import { ForkIcon, WebSurface } from "@humagen/render-web";
+import { BringBackIcon, ForkIcon, MessageSquareIcon, WebSurface } from "@humagen/render-web";
 import {
   AgentMessage,
   AgentNameContext,
@@ -17,7 +17,7 @@ import { agentShown } from "./branding.ts";
 import { notAskable, siblingsOf } from "./Chat.tsx";
 import type { ComposerSeed } from "./Composer.tsx";
 import { type ConversationForkActions, ConversationForkPanels } from "./ConversationForkPanels.tsx";
-import { ConversationInfo, ConversationPage } from "./ConversationShell.tsx";
+import { ConversationInfo, ConversationPage, headerIcon } from "./ConversationShell.tsx";
 import { Deliverables, revisionPrompt } from "./Deliverables.tsx";
 import { GitHubTab, reviewText, reviewView } from "./GitHubTab.tsx";
 import { itemActions } from "./itemActions.tsx";
@@ -34,6 +34,7 @@ import { type ConversationPanel, type ConversationView, href } from "./route.ts"
 import { SessionDetailsProvider } from "./SessionDetails.tsx";
 import { SessionDetailsPanel, sessionFiles, sessionProgress } from "./SessionPanel.tsx";
 import { OriginButton, referenceOfPlace, SessionPlace, usePlace } from "./SessionPlace.tsx";
+import { offersSideThread, SideThreadMark } from "./SideThread.tsx";
 import { useItemStops } from "./stops.tsx";
 import { AgentTint, Checkpoint, cause, Mentioned, Presence } from "./ui.tsx";
 import { Workspace } from "./Workspace.tsx";
@@ -266,7 +267,24 @@ export function RunsConversation({
           origin={<OriginButton place={chatPlace} />}
           progress={sessionProgress(turns)}
           location={
-            chatPlace && <SessionPlace place={chatPlace} sender={path[0]?.actor?.display} />
+            room?.thread.session?.side ? (
+              <SideThreadMark thread={room.thread} />
+            ) : (
+              chatPlace && <SessionPlace place={chatPlace} sender={path[0]?.actor?.display} />
+            )
+          }
+          actions={
+            room && canRun && forkActions?.onSide && offersSideThread(room.thread, me) ? (
+              <button
+                type="button"
+                className={headerIcon}
+                aria-label={defaultCopy.sideThread.open}
+                title={defaultCopy.sideThread.open}
+                onClick={() => forkActions.onSide?.()}
+              >
+                <MessageSquareIcon size={18} />
+              </button>
+            ) : undefined
           }
           agents={summary?.agents ?? [...new Set(turns.map((t) => t.agent))]}
           people={room?.thread.participants?.filter((p) => p.kind === "person").map((p) => p.name)}
@@ -302,7 +320,18 @@ export function RunsConversation({
                       !room?.thread.read_only && run.status === "completed" ? (
                         <>
                           <OutcomeActions run={run} canWrite={canLearn} />
-                          {canRun && forkActions?.onFork && (
+                          {canRun && room?.thread.session?.side && forkActions?.onBringBack && (
+                            <button
+                              type="button"
+                              className={messageActionButton}
+                              aria-label={defaultCopy.sideThread.postBack}
+                              title={defaultCopy.sideThread.postBack}
+                              onClick={() => forkActions.onBringBack?.(run.id)}
+                            >
+                              <BringBackIcon size={16} />
+                            </button>
+                          )}
+                          {canRun && !room?.thread.session?.side && forkActions?.onFork && (
                             <button
                               type="button"
                               className={messageActionButton}

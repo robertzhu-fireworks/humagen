@@ -8,6 +8,7 @@ import { href } from "./route.ts";
 import { AgentMark, button, field, Label, Problem, primary } from "./ui.tsx";
 
 const words = defaultCopy.forking;
+const sided = defaultCopy.sideThread;
 const imported = defaultCopy.continueImport;
 
 /** Saved branch creation. The host owns navigation to the resulting thread. */
@@ -390,10 +391,11 @@ export function BringBackResult({
   onPosted: () => void;
 }) {
   const [text, setText] = useState(initial);
+  const side = !!thread.session?.side;
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   return (
-    <Inspector open={open} title={words.bringBack} onClose={onClose}>
+    <Inspector open={open} title={side ? sided.postBack : words.bringBack} onClose={onClose}>
       <form
         className="flex min-w-0 flex-col gap-4"
         onSubmit={(event) => {
@@ -409,7 +411,7 @@ export function BringBackResult({
             .finally(() => setSaving(false));
         }}
       >
-        <p className="text-aui-sm text-aui-muted">{words.bringHint}</p>
+        <p className="text-aui-sm text-aui-muted">{side ? sided.postHint : words.bringHint}</p>
         <Label text={words.result}>
           <textarea
             className={`${field} min-h-64`}
@@ -420,7 +422,7 @@ export function BringBackResult({
         </Label>
         <Problem message={problem} />
         <button type="submit" className={primary} disabled={saving || !text.trim()}>
-          {words.bringBack}
+          {side ? sided.postBack : words.bringBack}
         </button>
       </form>
     </Inspector>
