@@ -9966,7 +9966,7 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         "500": {$ref: "#/components/responses/ServerError"}
   /api/skills/suggestions:
-    get:
+    post:
       operationId: suggestSkills
       tags: [projects]
       summary: Suggest skills that may fit a draft
@@ -9974,21 +9974,29 @@ paths:
         For a person who turned on `suggest_skills`, at most three published
         skills a message posted in the project could name that match the
         draft, best first, found by BM25 over each skill's name, description
-        and instructions; only strong matches are offered. A draft that names
-        a skill already gets none. `enabled` is false, with no skills, for
-        anyone who has not turned suggestions on. A suggestion is only
-        offered: nothing is applied until the person names the skill. A
-        project the caller cannot see answers 404, as one that does not exist.
+        and instructions; only strong matches are offered. The project
+        chain's skills come first; the person's own are offered only for a
+        new conversation or one they alone read, and never in place of a
+        chain skill of the same name. A draft that names a skill already
+        gets none. `enabled` is false, with no skills, for anyone who has not
+        turned suggestions on. A suggestion is only offered: nothing is
+        applied until the person names the skill. The draft is in the body,
+        never the address. A project or conversation the caller cannot see
+        answers 404, as one that does not exist.
       x-permission: projects:read
-      parameters:
-        - name: project
-          in: query
-          description: The project a message is posted in; `~`, or left out, for the workspace.
-          schema: {type: string, maxLength: 63}
-        - name: text
-          in: query
-          description: The draft, at most 4000 characters.
-          schema: {type: string, maxLength: 4000}
+      x-readonly: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text]
+              properties:
+                project: {type: string, maxLength: 63, description: "The project a message is posted in; `~`, or left out, for the workspace."}
+                thread: {type: string, maxLength: 200, description: The conversation the draft is posted in; left out for a new one.}
+                text: {type: string, maxLength: 4000, description: The draft.}
       responses:
         "200":
           description: The skills that may fit the draft.

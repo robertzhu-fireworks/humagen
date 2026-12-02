@@ -59,7 +59,7 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/projects/{name}/skills", s.authed(auth.ProjectsRead, s.seenProject(s.getProjectSkills)))
 	mux.HandleFunc("PUT /api/projects/{name}/skills", s.authed(auth.ProjectsWrite, s.seenProject(s.putProjectSkills)))
 	mux.HandleFunc("GET /api/skills", s.authed(auth.ProjectsRead, s.listSkills))
-	mux.HandleFunc("GET /api/skills/suggestions", s.authed(auth.ProjectsRead, s.suggestSkills))
+	mux.HandleFunc("POST /api/skills/suggestions", s.authed(auth.ProjectsRead, s.suggestSkills))
 	mux.HandleFunc("GET /api/mentions", s.authed(auth.ProjectsRead, s.listMentions))
 }
 

@@ -289,6 +289,7 @@ import type {
   StoreInstall,
   StoreRemoval,
   StreamEventsStreamEvent,
+  SuggestSkillsBody,
   SuggestSkillsResponse,
   Summary,
   TestLibrarySkillBody,
@@ -8688,32 +8689,30 @@ answers 404, as one that does not exist.
   /** For a person who turned on `suggest_skills`, at most three published
 skills a message posted in the project could name that match the
 draft, best first, found by BM25 over each skill's name, description
-and instructions; only strong matches are offered. A draft that names
-a skill already gets none. `enabled` is false, with no skills, for
-anyone who has not turned suggestions on. A suggestion is only
-offered: nothing is applied until the person names the skill. A
-project the caller cannot see answers 404, as one that does not exist.
+and instructions; only strong matches are offered. The project
+chain's skills come first; the person's own are offered only for a
+new conversation or one they alone read, and never in place of a
+chain skill of the same name. A draft that names a skill already
+gets none. `enabled` is false, with no skills, for anyone who has not
+turned suggestions on. A suggestion is only offered: nothing is
+applied until the person names the skill. The draft is in the body,
+never the address. A project or conversation the caller cannot see
+answers 404, as one that does not exist.
  */
-  async suggestSkills(project?: string, text?: string, options?: RequestOptions): Promise<SuggestSkillsResponse> {
-    let path = "/api/skills/suggestions";
-    const _q = new URLSearchParams();
-    if (project !== undefined && project !== null) _q.set("project", String(project));
-    if (text !== undefined && text !== null) _q.set("text", String(text));
-    const _qs = _q.toString();
-    if (_qs) path += `?${_qs}`;
-    return this.request<SuggestSkillsResponse>("GET", path, {
+  async suggestSkills(body: SuggestSkillsBody, options?: RequestOptions): Promise<SuggestSkillsResponse> {
+    const path = "/api/skills/suggestions";
+    return this.request<SuggestSkillsResponse>("POST", path, {
+      body,
+      contentType: "application/json",
       ...options,
     });
   }
 
-  async suggestSkillsRaw(project?: string, text?: string, options?: RequestOptions): Promise<ApiResponse<SuggestSkillsResponse>> {
-    let path = "/api/skills/suggestions";
-    const _q = new URLSearchParams();
-    if (project !== undefined && project !== null) _q.set("project", String(project));
-    if (text !== undefined && text !== null) _q.set("text", String(text));
-    const _qs = _q.toString();
-    if (_qs) path += `?${_qs}`;
-    return this.rawRequest<SuggestSkillsResponse>("GET", path, {
+  async suggestSkillsRaw(body: SuggestSkillsBody, options?: RequestOptions): Promise<ApiResponse<SuggestSkillsResponse>> {
+    const path = "/api/skills/suggestions";
+    return this.rawRequest<SuggestSkillsResponse>("POST", path, {
+      body,
+      contentType: "application/json",
       ...options,
     });
   }

@@ -7368,6 +7368,12 @@ export interface SuggestSkillsResponse {
   skills: ProjectSkillRef[];
 }
 
+export interface SuggestSkillsBody {
+  project?: string;
+  thread?: string;
+  text: string;
+}
+
 export interface ListMentionsResponse {
   kinds?: MentionKind[];
   items?: MentionItem[];

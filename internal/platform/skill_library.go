@@ -579,6 +579,17 @@ func (p *Platform) warnUnreadSkills(tenant string, scope library.Scope, unreadab
 // AvailableSkills is the bounded completion list for the same resolver that
 // pins a skill. Only published library versions participate in real turns.
 func (p *Platform) AvailableSkills(tenant, project, person string) []projects.SkillRef {
+	out := []projects.SkillRef{}
+	for _, s := range p.resolveSkills(tenant, project, person, p.skillNames(tenant, project, person)) {
+		out = append(out, skillRef(s))
+	}
+	return out
+}
+
+// skillNames is the names AvailableSkills resolves: person's own, then each
+// project's on the chain nearest first, each once, at most
+// projects.MaxChainSkills.
+func (p *Platform) skillNames(tenant, project, person string) []string {
 	names := []string{}
 	add := func(name string) {
 		if len(names) < projects.MaxChainSkills && !slices.Contains(names, name) {
@@ -607,11 +618,46 @@ func (p *Platform) AvailableSkills(tenant, project, person string) []projects.Sk
 			add(r.Name)
 		}
 	}
-	out := []projects.SkillRef{}
+	return names
+}
+
+// resolveSkills resolves each of names once, as librarySkill does, leaving
+// out any no longer published.
+func (p *Platform) resolveSkills(tenant, project, person string, names []string) []pinnedSkill {
+	var out []pinnedSkill
 	for _, name := range names {
 		if r, ok := p.librarySkill(tenant, project, person, name); ok {
-			out = append(out, projects.SkillRef{Name: r.Name, Description: r.Description, From: r.From})
+			out = append(out, r)
 		}
 	}
 	return out
+}
+
+// chainSkills is the published skills of project's chain, resolved once
+// each, as AvailableSkills lists them for nobody's own.
+func (p *Platform) chainSkills(tenant, project string) []pinnedSkill {
+	return p.resolveSkills(tenant, project, "", p.skillNames(tenant, project, ""))
+}
+
+// ownSkills is a person's own published skills whose names are not among
+// taken, resolved once each, at most room of them.
+func (p *Platform) ownSkills(tenant, person string, taken []pinnedSkill, room int) []pinnedSkill {
+	own := library.Scope{Kind: "personal", Subject: person}
+	published, unreadable, err := p.SkillLibrary.ListPublished(tenant, own)
+	p.warnUnreadSkills(tenant, own, unreadable, err)
+	var out []pinnedSkill
+	for _, r := range published {
+		if len(out) >= room {
+			break
+		}
+		if !slices.ContainsFunc(taken, func(s pinnedSkill) bool { return s.Name == r.Name }) {
+			out = append(out, pinRevision(r))
+		}
+	}
+	return out
+}
+
+// skillRef is a resolved skill as a list names it.
+func skillRef(s pinnedSkill) projects.SkillRef {
+	return projects.SkillRef{Name: s.Name, Description: s.Description, From: s.From}
 }

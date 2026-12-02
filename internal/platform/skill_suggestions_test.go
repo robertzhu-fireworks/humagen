@@ -1,9 +1,11 @@
 package platform_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	saigetypes "github.com/urmzd/saige/agent/types"
 
@@ -15,6 +17,7 @@ import (
 	"github.com/urmzd/humagen/pkg/prefs"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
+	"github.com/urmzd/humagen/pkg/threads"
 )
 
 // suggesting is a platform with three workspace skills, one of ada's own,
@@ -41,7 +44,7 @@ func suggestFor(t *testing.T, p *platform.Platform, subject string, on bool) {
 
 func suggested(t *testing.T, p *platform.Platform, who auth.Principal, text string) (bool, []string) {
 	t.Helper()
-	got, err := p.SuggestSkills(who, projects.Root, text)
+	got, err := p.SuggestSkills(who, platform.SkillSuggestionsInput{Project: projects.Root, Text: text})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,8 +84,37 @@ func TestSkillsAreSuggestedOnlyToAPersonWhoTurnedThemOn(t *testing.T) {
 	if on, names := suggested(t, p, machine, draft); on || len(names) != 0 {
 		t.Fatalf("a machine was offered %v", names)
 	}
-	if _, err := p.SuggestSkills(admin, projects.Root, strings.Repeat("a", platform.MaxSuggestText+1)); err == nil {
+	if _, err := p.SuggestSkills(admin, platform.SkillSuggestionsInput{Project: projects.Root, Text: strings.Repeat("a", platform.MaxSuggestText+1)}); err == nil {
 		t.Fatal("an unbounded draft was searched")
+	}
+	// In a conversation others read, her own skills are not offered.
+	v, err := p.StartSession(t.Context(), admin, platform.SessionInput{Project: "~", Text: "hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := platform.SkillSuggestionsInput{Project: projects.Root, Thread: v.ID, Text: draft}
+	if got, err := p.SuggestSkills(admin, in); err != nil || !slices.ContainsFunc(got.Skills, func(s projects.SkillRef) bool { return s.Name == "token-audit" }) {
+		t.Fatalf("her own private conversation was offered %+v, %v", got.Skills, err)
+	}
+	if _, err := p.SuggestSkills(eve, in); !errors.Is(err, threads.ErrNotFound) {
+		t.Fatalf("someone who cannot read her private conversation was answered: %v", err)
+	}
+	share(t, p, v.ID)
+	got, err := p.SuggestSkills(admin, in)
+	if err != nil || slices.ContainsFunc(got.Skills, func(s projects.SkillRef) bool { return s.Name == "token-audit" }) || !slices.ContainsFunc(got.Skills, func(s projects.SkillRef) bool { return s.Name == "secure-review" }) {
+		t.Fatalf("a shared conversation was offered %+v, %v", got.Skills, err)
+	}
+}
+
+// share makes a conversation one everyone who reads its project reads.
+func share(t *testing.T, p *platform.Platform, id string) {
+	t.Helper()
+	th, err := p.Threads.Get(tenant, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Threads.Update(tenant, th.ID, th.Version, time.Now(), func(th *threads.Thread) error { th.Visibility = threads.Shared; return nil }); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -119,6 +151,20 @@ func TestAnAgentThatLoadsSkillsIsToldWhichMayFit(t *testing.T) {
 	}
 	if got := pinnedNames(t, run); len(got) != 0 || len(skillRunners(t, p, run.ID)) != 0 {
 		t.Fatalf("a hint pinned %v or loaded a skill", got)
+	}
+	// The same, once the conversation is shared: her own skills are left out.
+	v, err := p.StartSession(t.Context(), admin, platform.SessionInput{Project: "~", Text: "@mine hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	await(t, p, sessionRun(t, v).ID, runs.Completed)
+	share(t, p, v.ID)
+	if _, err := p.PostSession(t.Context(), admin, v.ID, platform.MessageInput{Text: "look for leaked tokens in the login handler"}); err != nil {
+		t.Fatal(err)
+	}
+	answers(t, p, v.ID, 2)
+	if sent := last("mine"); !strings.Contains(sent, "- secure-review") || strings.Contains(sent, "- token-audit") {
+		t.Fatalf("an agent in a shared conversation was told %s", sent)
 	}
 	ask("@mine $go-style look for leaked tokens")
 	if strings.Contains(last("mine"), "<skills>") {

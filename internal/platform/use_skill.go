@@ -180,22 +180,27 @@ func loadsPersonal(spec wire.AgentSpec) bool {
 }
 
 // loadableSkills is the skills a run's agent may load where it runs, with
-// what each is for: the published library skills of its project chain its
-// pinned spec allows, then, for "*", the person's own whose names the chain
-// does not have (loadingPerson), at most projects.MaxChainSkills.
+// what each is for (loadablePinned).
 func (p *Platform) loadableSkills(req runtime.Request) []projects.SkillRef {
+	var out []projects.SkillRef
+	for _, s := range p.loadablePinned(req) {
+		out = append(out, skillRef(s))
+	}
+	return out
+}
+
+// loadablePinned is the skills a run's agent may load where it runs,
+// resolved once each: the published library skills of its project chain
+// its pinned spec allows, then, for "*", the person's own whose names the
+// chain does not have (loadingPerson), at most projects.MaxChainSkills.
+func (p *Platform) loadablePinned(req runtime.Request) []pinnedSkill {
 	spec, err := p.pinnedSpec(req)
 	if err != nil || spec.Skills == nil {
 		return nil
 	}
 	project, _ := p.operationPlace(req)
-	var out []projects.SkillRef
-	chain := p.AvailableSkills(req.Tenant, project, "")
-	for _, s := range chain {
-		if spec.Loads(s.Name) {
-			out = append(out, s)
-		}
-	}
+	chain := p.chainSkills(req.Tenant, project)
+	out := slices.DeleteFunc(slices.Clone(chain), func(s pinnedSkill) bool { return !spec.Loads(s.Name) })
 	if !loadsPersonal(spec) {
 		return out
 	}
@@ -203,18 +208,7 @@ func (p *Platform) loadableSkills(req runtime.Request) []projects.SkillRef {
 	if person == "" {
 		return out
 	}
-	own := library.Scope{Kind: "personal", Subject: person}
-	published, unreadable, err := p.SkillLibrary.ListPublished(req.Tenant, own)
-	p.warnUnreadSkills(req.Tenant, own, unreadable, err)
-	for _, r := range published {
-		if len(out) >= projects.MaxChainSkills {
-			break
-		}
-		if !slices.ContainsFunc(chain, func(s projects.SkillRef) bool { return s.Name == r.Name }) {
-			out = append(out, projects.SkillRef{Name: r.Name, Description: r.Description})
-		}
-	}
-	return out
+	return append(out, p.ownSkills(req.Tenant, person, chain, projects.MaxChainSkills-len(out))...)
 }
 
 // loadableSkill resolves a skill a run's agent loads: the chain's first,
