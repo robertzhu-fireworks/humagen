@@ -6,9 +6,12 @@ import (
 	"slices"
 
 	saigetypes "github.com/urmzd/saige/agent/types"
+	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/runtime"
 
 	"github.com/urmzd/humagen/internal/legacy"
+	"github.com/urmzd/humagen/internal/wire"
+	"github.com/urmzd/humagen/pkg/call"
 	"github.com/urmzd/humagen/pkg/operations"
 	"github.com/urmzd/humagen/pkg/runs"
 )
@@ -37,12 +40,24 @@ var staysInTheRun = []string{ToolMemorySearch, ToolBackgroundList, ToolReadEvals
 // leavesTheRun reports whether a call of the tool may carry what it is given
 // out of the run: to another agent, the web, a message, a publication, the
 // shell, new background work or a schedule, an agent's or the workspace's
-// instructions, or a tool the registry does not know, such as a tool
-// provider's. The person's own plugin does not count: its writes already
-// wait for that person.
+// instructions, a query sent with the person's account, any tool of a tool
+// provider's group, or a tool the registry does not know. Only the person's
+// own plugin tools their server marks read-only stay.
 func (t *operationTool) leavesTheRun() bool {
+	// The person's own plugin stays only when its server marks the tool
+	// read-only: one that writes, or takes an address, may send anything.
+	if _, own := t.Tool.(*personServerTool); own {
+		return t.Definition().Capability != saigetypes.ToolCapabilityRead
+	}
+	// Another tool acting with the person's account sends its query to a
+	// provider (a catalog, a source, a corpus).
 	if t.ActsForPerson() {
-		return false
+		return true
+	}
+	// A tool of a group a run is granted, a tool provider's, may send what
+	// it is given to wherever its server reaches, whatever its grant says.
+	if t.decl.Group != "" {
+		return true
 	}
 	name := t.decl.Name
 	if name == "" {
@@ -62,14 +77,40 @@ func (t *operationTool) leavesTheRun() bool {
 	return true
 }
 
-// privateTree reports whether a run carries a person's private context:
-// it, any turn whose words it is sent (turnsBefore), or a run that called
-// it, used a tool acting with a person's own account. person is whom the
-// tree acts for, its root's person, who alone may let anything out. What
-// cannot be read counts as private, for nobody, except a run the index does
-// not hold at all: it read nothing with anyone's account, since a tool that
-// acts with one marks its run first and is refused when that run cannot be
-// found (MarkPrivateContext).
+// privateThread is the key a conversation that read with a person's own
+// account is marked under in the context flags.
+func privateThread(thread string) string { return "thread:" + thread }
+
+// threadMarked reports whether a conversation was marked as having read
+// with a person's own account. A mark that cannot be read counts as set
+// (contextflags.Has).
+func (p *Platform) threadMarked(tenant, thread string) bool {
+	return thread != "" && p.ContextFlags != nil && p.ContextFlags.Has(tenant, privateThread(thread))
+}
+
+// admittedPrivate reports whether a run being admitted carries a person's
+// private context from the start: the run that called it does, or its
+// conversation was marked by an earlier turn.
+func (p *Platform) admittedPrivate(tag event.Envelope, edge call.Edge) bool {
+	if edge.Parent != "" {
+		if _, private := p.privateTree(tag.Tenant, runtime.RunID(tag.Tenant, edge.Parent)); private {
+			return true
+		}
+	}
+	thread := wire.Meta(tag)[runs.MetaThread]
+	return p.threadMarked(tag.Tenant, thread)
+}
+
+// privateTree reports whether a run carries a person's private context: it
+// read with a person's own account, or was admitted private (a run that
+// called it, or an earlier turn of its conversation, had), or its
+// conversation was marked since. person is whom the tree acts for, its
+// root's person, who alone may let anything out. It reads the run, the
+// conversation's mark and, when private and called, the root: never the
+// turns before it. What cannot be read counts as private, for nobody,
+// except a run the index does not hold at all: it read nothing with
+// anyone's account, since a tool that acts with one marks its run first and
+// is refused when that run cannot be found (MarkPrivateContext).
 func (p *Platform) privateTree(tenant, runID string) (person string, private bool) {
 	run, err := p.Runs.Get(tenant, runID)
 	if errors.Is(err, runs.ErrNotFound) {
@@ -78,33 +119,16 @@ func (p *Platform) privateTree(tenant, runID string) (person string, private boo
 	if err != nil {
 		return nobody, true
 	}
-	cur := run
-	for range run.Depth + 1 {
-		if !private {
-			if cur.UsesPrivateContext() {
-				private = true
-			} else if path, known, err := p.turnsBefore(cur); err != nil || !known {
-				private = true
-			} else if slices.ContainsFunc(path, runs.Run.UsesPrivateContext) {
-				private = true
-			}
-		}
-		if cur.Parent == "" {
-			break
-		}
-		parent, err := p.Runs.Get(tenant, cur.Parent)
-		if err != nil {
-			return nobody, true
-		}
-		cur = parent
-	}
-	if !private {
+	if !run.UsesPrivateContext() && !p.threadMarked(tenant, run.Thread) {
 		return "", false
 	}
-	if cur.Parent != "" {
-		return nobody, true
+	root := run
+	if run.Parent != "" {
+		if root, err = p.Runs.Get(tenant, run.Root); err != nil {
+			return nobody, true
+		}
 	}
-	if person = personOf(cur.Actor); person == "" {
+	if person = personOf(root.Actor); person == "" {
 		return nobody, true
 	}
 	return person, true

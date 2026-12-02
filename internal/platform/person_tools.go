@@ -305,9 +305,15 @@ func (p *Platform) aloneWith(req runtime.Request, person string) error {
 }
 
 // othersPosted reports whether a conversation holds a message anyone but
-// person posted. A thread holds at most threads.MaxMessages, read a page at
-// a time.
+// person posted: read from the thread's record (threads.PostedOnlyBy), or,
+// for a record from before it kept who posted, from its messages, at most
+// threads.MaxMessages a page at a time.
 func (p *Platform) othersPosted(tenant, thread, person string) (bool, error) {
+	if only, known, err := p.Threads.PostedOnlyBy(tenant, thread, person); err != nil {
+		return false, err
+	} else if known {
+		return !only, nil
+	}
 	after := ""
 	for range threads.MaxMessages/threads.MaxPage + 1 {
 		msgs, next, err := p.Threads.Messages(tenant, thread, after, threads.MaxPage)
