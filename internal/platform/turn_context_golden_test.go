@@ -4,7 +4,6 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -74,11 +73,10 @@ func TestTheComposedTurnMatchesItsGolden(t *testing.T) {
 		t.Fatalf("prompt snapshot: %v %v", ok, err)
 	}
 	tag := completed.Tag()
-	shared, body := wire.SharedOf(tag), wire.TextOf(tag)
-	if !strings.Contains(shared, "The renewal is in March.") || strings.Contains(body, "The renewal is in March.") {
-		t.Fatalf("project notes are not isolated in the shared block: shared=%q body=%q", shared, body)
+	if wire.SharedOf(tag) != "" {
+		t.Fatal("the run index did not project the accepted shared block into its text")
 	}
-	got := "[SYSTEM]\n" + pin.System("") + "[USER]\n" + shared + "\n\n" + body
+	got := "[SYSTEM]\n" + pin.System("") + "[USER]\n" + wire.TextOf(tag)
 	golden := filepath.Join("testdata", "turn_context.golden")
 	if *update {
 		if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
