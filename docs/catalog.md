@@ -64,6 +64,7 @@
 | [RFC 0009: One entry point](rfcs/0009-one-entry-point.md) | RFC, Proposed | One agent, named for the platform, routes each ask to the specialists and answers once |
 | [RFC 0010: Corpora and the workspace graph](rfcs/0010-corpora.md) | RFC, Proposed | Managed knowledge, search, tools and ownership; supersedes the corpus model of RFC 0003 |
 | [RFC 0011: Handoffs and threads](rfcs/0011-handoffs-and-threads.md) | RFC, Proposed | Who answers, how agents reach each other by tool call, and where their work shows |
+| [RFC 0016: Lanes in shared sessions, and prompt caching](rfcs/0016-lanes-and-prompt-caching.md) | RFC, Proposed | One private lane for each person in a shared session and one coordinator; prompt cache hit rate measured, and the layer order that keeps lanes affordable |
 | [Roadmap](plans/roadmap.md) | Plan | Product direction by area and the next delivery boundary |
 | [Task queue](plans/2026-10-ui-task-queue.md) | Plan | Current UI delivery and follow-on platform work, in order |
 | [Workspace implementation plan](plans/2026-10-workspace-implementation.md) | Plan | Tasks and requirement traceability for the workspace and control plane |
