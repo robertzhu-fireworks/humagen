@@ -93,12 +93,10 @@ const MOTION: Partial<Record<OrbState, Motion>> = {
 /**
  * The motion Humagen's mark is drawn with for each state. Thinking grades
  * the squares round. Work with something in hand (searching, running a tool,
- * calling another agent, writing the answer) hops them in turn. An idle mark
- * rests and makes one small hop now and then. A state that is not here
- * (waiting on a person, the outcomes) is a still mark.
+ * calling another agent, writing the answer) hops them in turn. A state that
+ * is not here (idle, waiting on a person, the outcomes) is a still mark.
  */
 const MARK_MOTION: Partial<Record<OrbState, HumagenMarkMotion>> = {
-  idle: "idle",
   thinking: "thinking",
   searching: "working",
   calling: "working",
@@ -106,9 +104,14 @@ const MARK_MOTION: Partial<Record<OrbState, HumagenMarkMotion>> = {
   composing: "working",
 };
 
-/** How Humagen's mark moves in this state; undefined is a still mark. */
-export function markMotionOf(state: OrbState): HumagenMarkMotion | undefined {
-  return MARK_MOTION[state];
+/**
+ * How Humagen's mark moves in this state; undefined is a still mark. An idle
+ * mark is still. It makes its small hop now and then only where the place
+ * that draws it asks (`hop`): where the product's own mark is the subject.
+ * A mark that waits on a person, or has ended, never hops.
+ */
+export function markMotionOf(state: OrbState, hop = false): HumagenMarkMotion | undefined {
+  return state === "idle" && hop ? "idle" : MARK_MOTION[state];
 }
 
 /** The smallest footprint the drawn orb reads at; under it the mark is the plain dot. */
@@ -171,17 +174,21 @@ function useInk<T extends HTMLElement>() {
 const tone = (s: OrbState) => (s === "error" ? "bad" : s === "stopped" ? "muted" : undefined);
 
 /**
- * The activity mark where no mascot is drawn: Humagen's own mark, in the
- * accent (follows --aui-accent). Its squares grade round while the agent
- * thinks and hop in turn while it works (`markMotionOf`). An idle mark rests
- * and makes one small hop now and then, its first set by `agent`, as a
- * mascot's idle glance is. Waiting on a person and every outcome hold still,
- * a failure in the color of one and a stop in the muted color. Reduced
- * motion holds it still in every state.
+ * The activity mark where no mascot is drawn. For the product itself it is
+ * Humagen's own mark, in the theme's own black or white, never an agent's
+ * color and never an outcome's. Its squares grade round while the agent
+ * thinks and hop in turn while it works (`markMotionOf`). Idle, waiting on a
+ * person and every outcome hold still: what says a run failed or stopped is
+ * the word, pill or dot beside the mark. An idle mark makes its small hop
+ * only with `hop`. Reduced motion holds it still in every state.
  *
+ * With `agent`, the mark stands for that agent. Only the entry agent is the
+ * product: any other agent, and an entry agent that picked a character, is
+ * drawn as the orb in its own color, as before, so agents are told apart.
  * A workspace with a logo of its own never shows Humagen's mark: there the
- * orb is drawn as before, each state with its own motion. The `ring`, `dots`
- * and `wave` variants are always drawn as before.
+ * orb is always drawn. The `ring`, `dots` and `wave` variants are always
+ * drawn as before. In the orb each state has its own motion, a failure is in
+ * the color of one and a stop in the muted color.
  *
  * `label` defaults to the state; pass "" when visible text already says it.
  * `size` is the full footprint in pixels, including room for motion and glow.
@@ -192,6 +199,7 @@ export function AgentOrb({
   size = "md",
   label,
   className,
+  hop,
   agent,
 }: {
   state: OrbState;
@@ -199,7 +207,9 @@ export function AgentOrb({
   size?: OrbSize;
   label?: string;
   className?: string;
-  /** The agent it stands for: sets when its idle hop falls, so a list does not hop in unison. */
+  /** An idle mark makes its small hop now and then. Off unless asked for. */
+  hop?: boolean;
+  /** The agent the mark stands for. Without one it stands for the product. */
   agent?: string;
 }) {
   const name = label ?? orbLabel[state];
@@ -212,22 +222,20 @@ export function AgentOrb({
   const px = typeof size === "number" ? size : PX[size];
   const motion = variant === "orb" && px >= DRAWN_FROM ? MOTION[state] : undefined;
   const { ref, ink, dark } = useInk<HTMLSpanElement>();
-  const ownLogo = !!useEntryAgent().logo;
-  if (variant === "orb" && !ownLogo)
+  const entry = useEntryAgent();
+  const character = useBotLook(agent ?? "")?.character;
+  // The product's own mark: for no agent at all, or for the entry agent as itself.
+  const product = agent === undefined || (!!entry.agent && agent === entry.agent && !character);
+  if (variant === "orb" && !entry.logo && product)
     return (
       <span
         className={`aui-orb-mark ${className ?? ""}`}
         data-state={state}
-        data-tone={tone(state)}
-        // Its color is the style sheet's: the accent, or its outcome's tone.
+        // Its color is the style sheet's: the theme's own black or white.
         style={{ "--orb-size": `${px}px` } as CSSProperties}
         {...(name ? { role: "img", "aria-label": name } : { "aria-hidden": true })}
       >
-        <HumagenMark
-          size={px}
-          motion={markMotionOf(state)}
-          phase={agent ? glanceOffset(agent) : undefined}
-        />
+        <HumagenMark size={px} motion={markMotionOf(state, hop)} />
       </span>
     );
   if (motion && ink)
@@ -922,7 +930,9 @@ function useFinish(ref: RefObject<HTMLElement | null>, moving: boolean, color?: 
  * on it is the agent's initials in a thin ring, with the same prop.
  *
  * The entry agent (`configureEntryAgent`) is the product itself, so with no
- * character of its own its face is the product's mark (`EntryMark`).
+ * character of its own its face is the product's mark (`EntryMark`). That
+ * mark moves only by a state it is given: with none it is still. `hop` asks
+ * for its idle hop, for the few places where the mark itself is the subject.
  */
 export function AgentInitials({
   name,
@@ -931,7 +941,10 @@ export function AgentInitials({
   className,
   look: given,
   lookOf,
+  hop,
 }: {
+  /** The product's mark, idle, makes one small hop now and then. A mascot ignores it. */
+  hop?: boolean;
   /** The agent's handle, or the name its default shape is drawn from. */
   name: string;
   state?: OrbState;
@@ -948,13 +961,7 @@ export function AgentInitials({
   const look = given ?? kept;
   if (entry.agent && handle === entry.agent && !look?.character)
     return (
-      <EntryMark
-        state={state}
-        size={size}
-        className={className}
-        logo={entry.logo}
-        phase={glanceOffset(handle)}
-      />
+      <EntryMark state={state} size={size} className={className} logo={entry.logo} hop={hop} />
     );
   return (
     <BotMark
@@ -969,26 +976,28 @@ export function AgentInitials({
 }
 
 /**
- * The entry agent's face: Humagen's mark in the agent's color, moving as the
- * activity mark does (`markMotionOf`): at work it thinks or hops, idle it
- * rests with one small hop now and then, and it is still while it waits on a
- * person or has ended. A workspace with a logo of its own shows that logo,
- * always still, and never Humagen's squares. It needs no canvas.
+ * The entry agent's face: Humagen's mark in the theme's own black or white,
+ * never the agent's color and never an outcome's, moving as the
+ * activity mark does (`markMotionOf`): at work it thinks or hops, and it is
+ * still while it is idle, waits on a person or has ended. With `hop` an idle
+ * mark makes one small hop now and then. A workspace with a logo of its own
+ * shows that logo, always still, and never Humagen's squares. It needs no
+ * canvas.
  */
 function EntryMark({
   state,
   size,
   className,
   logo,
-  phase,
+  hop,
 }: {
   state: OrbState;
   size: number;
   className?: string;
   logo?: { src: string; dark?: string };
-  phase?: number;
+  hop?: boolean;
 }) {
-  const motion = logo ? undefined : markMotionOf(state);
+  const motion = logo ? undefined : markMotionOf(state, hop);
   const img = "size-full object-contain";
   return (
     <span
@@ -1000,7 +1009,7 @@ function EntryMark({
       style={{ "--initials-size": `${size}px` } as CSSProperties}
     >
       {!logo ? (
-        <HumagenMark size={size} motion={motion} phase={phase} />
+        <HumagenMark size={size} motion={motion} />
       ) : !logo.dark ? (
         <img src={logo.src} alt="" className={img} />
       ) : (

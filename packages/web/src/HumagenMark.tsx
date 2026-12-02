@@ -1,11 +1,10 @@
-import type { CSSProperties } from "react";
-
 /**
  * How the mark moves. `thinking`: each square is one degree larger than the
  * one before it, and the largest place goes round clockwise. `working`: the
  * squares hop in turn. `idle`: the mark rests, and once in each period its
  * squares make one small hop in turn, smaller and softer than the working
- * hop. Without a motion the mark is still.
+ * hop. Without a motion the mark is still, and still is what every mark is
+ * unless the place that draws it asks for a motion.
  */
 export type HumagenMarkMotion = "thinking" | "working" | "idle";
 
@@ -21,26 +20,12 @@ export const HUMAGEN_MARK_IDLE_MS = 7_000;
  * each about its own centre, and the mark itself stays as drawn. The motion
  * is in `theme.css` (`.hm-mark`), and stops under reduced motion.
  */
-export function HumagenMark({
-  size = 24,
-  motion,
-  phase,
-}: {
-  size?: number;
-  motion?: HumagenMarkMotion;
-  /** 0 to 1: where in its period an idle mark starts, so a list of marks does not hop in unison. */
-  phase?: number;
-}) {
+export function HumagenMark({ size = 24, motion }: { size?: number; motion?: HumagenMarkMotion }) {
   return (
     <svg
       className="hm-mark"
       data-motion={motion}
       data-small={motion === "thinking" && size <= HUMAGEN_MARK_SMALL ? "" : undefined}
-      style={
-        motion === "idle" && phase
-          ? ({ "--hm-mark-phase": phase.toFixed(3) } as CSSProperties)
-          : undefined
-      }
       width={size}
       height={size}
       viewBox="0 0 32 32"

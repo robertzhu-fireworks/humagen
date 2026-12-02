@@ -1023,6 +1023,7 @@ export function Chat({
         banner={banner}
         greeting={greeting}
         branding={branding}
+        sending={queue.running}
         canRun={canRun}
         hasAgents={!agentsRead || agentsFailed || agents.length > 0}
         below={home}

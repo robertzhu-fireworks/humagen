@@ -2102,7 +2102,9 @@
    * The product's mark is the mark of work under way: the entry agent's face
    * and the activity mark where no mascot is drawn. The mark stays as drawn.
    * Only its four squares move, each about its own centre. A mark with no
-   * motion (waiting on a person, an outcome) has no animation at all.
+   * motion has no animation at all, and that is every mark at rest, waiting
+   * on a person or ended, unless the place that draws it asks for the idle
+   * hop.
    */
   .hm-mark[data-motion] rect {
     transform-box: fill-box;
@@ -2194,26 +2196,27 @@
       transform: translateY(0) scale(1, 1);
     }
   }
-  /* Idle: the mark rests, and once in 7 s (HUMAGEN_MARK_IDLE_MS) its squares
-     make one small hop in the same order: half the working hop's height and
-     a lighter squash, so idle never reads as work. The hop is the first
-     second of the loop and the rest is rest. Each mark starts at its own
-     place in the loop (--hm-mark-phase, from the agent's name), so a list
-     does not hop in unison. */
+  /* Idle, where it was asked for: the mark rests, and once in 7 s
+     (HUMAGEN_MARK_IDLE_MS) its squares make one small hop in the same order:
+     half the working hop's height and a lighter squash, so idle never reads
+     as work. The hop is the first second of the loop and the rest is rest.
+     Only the product's own mark where it is the subject asks for it: Home's
+     headline and the default agent's own pages (DES-094). */
   .hm-mark[data-motion="idle"] rect {
-    --hm-mark-at: calc(var(--hm-mark-phase, 0) * -7s);
     transform-origin: 50% 100%;
     animation: hm-mark-idle 7s linear infinite;
-    animation-delay: var(--hm-mark-at);
+  }
+  .hm-mark[data-motion="idle"] .tl {
+    animation-delay: 0s;
   }
   .hm-mark[data-motion="idle"] .tr {
-    animation-delay: calc(var(--hm-mark-at) + 0.13s);
+    animation-delay: 0.13s;
   }
   .hm-mark[data-motion="idle"] .bl {
-    animation-delay: calc(var(--hm-mark-at) + 0.26s);
+    animation-delay: 0.26s;
   }
   .hm-mark[data-motion="idle"] .br {
-    animation-delay: calc(var(--hm-mark-at) + 0.39s);
+    animation-delay: 0.39s;
   }
   @keyframes hm-mark-idle {
     0% {
@@ -2242,21 +2245,17 @@
       animation: none !important;
     }
   }
-  /* The activity mark where no mascot is drawn (AgentOrb): Humagen's mark in
-     the accent, a failure in the color of one and a stop in the muted color. */
+  /* Humagen's mark is always the system's own ink: black on light, white on
+     dark. It is never drawn in an agent's color, and never in an outcome's:
+     what says a run failed or stopped is the word, pill or dot beside it. */
+  /* The product's activity mark where no mascot is drawn (AgentOrb). */
   .aui-orb-mark {
     display: inline-flex;
     flex-shrink: 0;
     width: var(--orb-size);
     height: var(--orb-size);
-    color: var(--aui-accent);
+    color: var(--aui-fg);
     vertical-align: middle;
-  }
-  .aui-orb-mark[data-tone="bad"] {
-    color: var(--aui-bad);
-  }
-  .aui-orb-mark[data-tone="muted"] {
-    color: var(--aui-neutral);
   }
   /* The entry agent's face (AgentInitials): the product's mark, or the
      workspace's own logo, in the place a bot takes. */
@@ -2269,7 +2268,7 @@
     justify-content: center;
     width: var(--s);
     height: var(--s);
-    color: var(--aui-accent);
+    color: var(--aui-fg);
   }
   .aui-initials[data-live="true"] {
     animation: aui-initials-glow 2.4s ease-in-out infinite;

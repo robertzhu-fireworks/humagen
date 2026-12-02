@@ -263,7 +263,8 @@ export function AgentGeneral({
   return (
     <div className="flex flex-col gap-4" data-testid="agent-general">
       <section className="flex flex-col items-center gap-3 rounded-aui-lg border border-aui-border bg-aui-hover/60 px-6 py-8 text-center">
-        <AgentMark name={name} size={88} />
+        {/* The agent is this page's subject: the product's own mark hops at rest. */}
+        <AgentMark name={name} size={88} hop />
         {renaming ? (
           <form
             className="flex w-full max-w-sm flex-wrap items-center justify-center gap-2"

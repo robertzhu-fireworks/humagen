@@ -291,7 +291,7 @@ export function AgentLookEditor({
         <div className="flex flex-col items-center gap-3 self-start rounded-aui border border-aui-border bg-aui-surface p-6 md:sticky md:top-4">
           {/* A bot reads its color once, so a new color draws a new one. */}
           <span key={hue} data-accent="agent" style={tint(hue)} className="inline-flex">
-            <AgentInitials name={base} lookOf={name} look={drawn(look)} size={120} />
+            <AgentInitials name={base} lookOf={name} look={drawn(look)} size={120} hop />
           </span>
           <div className="flex min-w-0 flex-col items-center">
             <span className="max-w-full truncate font-semibold text-aui-lg" data-testid="look-name">

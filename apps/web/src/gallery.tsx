@@ -156,15 +156,39 @@ function Gallery() {
                   className="flex items-center gap-2 overflow-hidden text-aui-xs"
                   style={{ height: size }}
                 >
-                  <AgentMark name="humagen" size={size} state={state} />
+                  {/* Asked to hop, so the idle column shows the hop; a mark not asked is still. */}
+                  <AgentMark name="humagen" size={size} state={state} hop />
                   <span>humagen | {size}px</span>
                 </div>
               ))}
               <div data-mark-size="status" className="flex h-6 items-center gap-1.5 text-aui-2xs">
-                <AgentOrb state={state} size="xs" label="" />
+                <AgentOrb state={state} size="xs" label="" hop />
                 <span>status line</span>
               </div>
             </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Under 16px: the default agent beside other agents">
+        <div
+          id="small-marks"
+          data-testid="gallery-small-marks"
+          className="flex max-w-xl flex-col gap-3"
+        >
+          {[12, 14].map((size) => (
+            <ul key={size} className="flex flex-col" aria-label={`Agents at ${size}px`}>
+              {["humagen", ...agents].map((a) => (
+                <li
+                  key={a}
+                  className="flex items-center gap-2 border-b border-aui-border py-1.5 text-aui-sm"
+                >
+                  <AgentMark name={a} size={size} />
+                  <span className="text-aui-fg">{a}</span>
+                  <span className="ml-auto text-aui-xs text-aui-muted">{size}px</span>
+                </li>
+              ))}
+            </ul>
           ))}
         </div>
       </Section>
