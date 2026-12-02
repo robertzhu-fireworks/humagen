@@ -328,6 +328,11 @@ func (t *operationTool) Approval(c saigetypes.ToolCallPart) (native.ApprovalRequ
 	q, needed := t.ownApproval(c)
 	if t.leavesTheRun() {
 		if person, private := t.p.privateTree(t.req.Tenant, t.req.RunID); private {
+			if needed && slices.Equal(q.Approvers, []string{person}) {
+				// The tool's own approval is the person's already (their
+				// plugin's write).
+				return q, true
+			}
 			if needed {
 				// Asking anyone else would show them what was read
 				// with the person's account: check refuses the call.
@@ -736,6 +741,7 @@ func (p *Platform) wrapOperationGroup(req runtime.Request, name string, ts []sai
 			decl = personal.declaration()
 		}
 		decl.Category = category
+		decl.Group = name
 		readPersonal := name == personToolsGrant && t.Definition().Capability == saigetypes.ToolCapabilityRead
 		if readPersonal {
 			decl.Category = operations.ReadContext

@@ -328,8 +328,17 @@ func (p *Platform) turnsBefore(run runs.Run) (path []runs.Run, known bool, err e
 // sends nothing while metadata is unavailable and retries after recovery.
 func (p *Platform) completionPersonData(ctx context.Context, run runs.Run) (bool, error) {
 	path, known, err := p.turnsBefore(run)
-	if err != nil || !known {
+	if err != nil {
 		return true, err
+	}
+	if !known {
+		// Failing closed keeps this conversation out of shared memory for
+		// good. Say so once, so an operator can see why.
+		if _, seen := p.unknownTurns.LoadOrStore(run.Tenant+"\x00"+run.Thread, struct{}{}); !seen {
+			p.log.Warn("platform: a turn before this one cannot be read, so the conversation is treated as carrying a person's private data and nothing in it is taught to shared memory",
+				"tenant", run.Tenant, "thread", run.Thread, "run", run.ID)
+		}
+		return true, nil
 	}
 	checked := map[string]bool{}
 	for _, turn := range path {

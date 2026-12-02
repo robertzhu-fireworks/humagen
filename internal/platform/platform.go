@@ -346,6 +346,9 @@ type Platform struct {
 	// renamedProviders notes, once per workspace and name, a stored model
 	// provider name read as the name it was renamed to (readProvider).
 	renamedProviders sync.Map
+	// unknownTurns notes, once per conversation, that a turn before one
+	// could not be read (completionPersonData).
+	unknownTurns     sync.Map
 	surfaceRecords   *surfaceRecords
 	ConnectionAuth   *connectionauth.Manager
 	GitHubInstall    *githubinstall.Manager
@@ -1016,14 +1019,11 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	if err := p.Runs.Record(acc.RunID, tag, wire.RevOf(acc.Version)); err != nil {
 		return runs.Run{}, err
 	}
-	// A run a tree that read with a person's own account calls carries that
-	// mark (private_tree.go). The lock is held, so the index is written
-	// directly.
-	if edge.Parent != "" {
-		if _, private := p.privateTree(tag.Tenant, runtime.RunID(tag.Tenant, edge.Parent)); private {
-			if err := p.Runs.MarkPrivateContext(tag.Tenant, acc.RunID); err != nil {
-				return runs.Run{}, err
-			}
+	// A run a tree that read with a person's own account calls, and a later
+	// turn of a conversation that did, carries that mark (private_tree.go).
+	if p.admittedPrivate(tag, edge) {
+		if err := p.markPrivateLocked(tag.Tenant, acc.RunID); err != nil {
+			return runs.Run{}, err
 		}
 	}
 	p.recordContextUse(tag, project)
