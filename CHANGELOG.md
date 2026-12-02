@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.222.0 (2026-12-02)
+
+### Features
+
+- **alerts**: suggest a triage for every alert as it opens (#621) ([e31ae76](https://github.com/urmzd/humagen/commit/e31ae76a4a29a50eaab3ede3a54d822f1dc724f2))
+- **voice**: live voice in a console session through a realtime provider (#618) ([c766da2](https://github.com/urmzd/humagen/commit/c766da27f5c88dbfc165fb6e6856cc35c2e8dd8e))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.221.0...v0.222.0)
+
+
 ## 0.218.0 (2026-12-02)
 
 ### Features
