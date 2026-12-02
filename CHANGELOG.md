@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.240.0 (2026-12-02)
+
+### Features
+
+- **spec**: workload identity for anthropic and openai models (#666) ([30beff0](https://github.com/urmzd/humagen/commit/30beff0b68ffc4c940eb086789c55c2f282f13b8))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.239.2...v0.240.0)
+
+
 ## 0.239.2 (2026-12-02)
 
 ### Bug Fixes
