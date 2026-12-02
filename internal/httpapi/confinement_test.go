@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/urmzd/humagen/internal/toolprovider"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/background"
 	"github.com/urmzd/humagen/pkg/catalog"
 	"github.com/urmzd/humagen/pkg/graph"
+	"github.com/urmzd/humagen/pkg/toolprovider"
 	"github.com/urmzd/saige/flow/event"
 
 	"github.com/urmzd/humagen/internal/platform"
@@ -61,7 +61,9 @@ const marker = "zqx"
 
 // hidden is what one workspace holds that an outsider must not see.
 type hidden struct {
-	session, sessionMessage                                       string
+	session, sessionMessage string
+	// sessionNote is a note the hidden session keeps for its agents.
+	sessionNote                                                   string
 	setup                                                         string
 	handoff                                                       string
 	notificationID                                                string
@@ -110,6 +112,9 @@ type hidden struct {
 	// file, its alert and its inbox message are hidden, and everything
 	// else is theirs to see.
 	private bool
+	// restricted is true when what is hidden lives in a shared thread of a
+	// restricted channel the outsider is not in, rather than a private one.
+	restricted bool
 }
 
 // confined is the fixture every sweep reads in: acme also offers a tool that
@@ -528,6 +533,11 @@ func (h *hidden) seedSession(t *testing.T, f *fixture, owner string) {
 			if run, ok := message["run"].(map[string]any); ok {
 				h.sessionMessage = message["id"].(string)
 				ended(t, f, owner, run["id"].(string))
+				note, err := f.p.Memory.Add("acme", memory.ConversationOwner(h.session), "Session note "+marker, memory.Person, memory.Approved, "canary-memory-owner", time.Now())
+				if err != nil {
+					t.Fatal(err)
+				}
+				h.sessionNote = note.ID
 				return
 			}
 		}
@@ -770,6 +780,10 @@ func (h hidden) value(path, param string) (string, bool) {
 	case "mid":
 		if prefix("/api/sessions/") {
 			return h.sessionMessage, h.sessionMessage != ""
+		}
+	case "note":
+		if prefix("/api/sessions/") {
+			return h.sessionNote, h.sessionNote != ""
 		}
 	case "n":
 		// The first file attached to the hidden session's message.
@@ -1148,7 +1162,11 @@ func sweepWrites(t *testing.T, f *fixture, owner, outsider string, h hidden) {
 			}
 		}
 		_, th := get(t, f, owner, "/api/threads/"+h.thread)
-		if !strings.Contains(th, `"visibility":"private"`) || strings.Contains(th, "svc-nonmember") {
+		visibility := `"visibility":"private"`
+		if h.restricted {
+			visibility = `"visibility":"shared"`
+		}
+		if !strings.Contains(th, visibility) || strings.Contains(th, "svc-nonmember") {
 			t.Errorf("after the sweep the private thread is %s", th)
 		}
 		for _, a := range kept(f.p.Alerts.Alerts("acme")) {

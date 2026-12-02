@@ -31,8 +31,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/urmzd/humagen/internal/mcptools"
-	"github.com/urmzd/humagen/internal/toolprovider"
 	"github.com/urmzd/humagen/internal/wire"
+	"github.com/urmzd/humagen/pkg/toolprovider"
 	"github.com/urmzd/saige/agent/agenttest"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/connectors/cron"
@@ -2900,6 +2900,9 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		"/api/sessions/{id}/handoff":                        {"id": sessionContract["id"]},
 		"/api/sessions/{id}/links":                          {"id": sessionContract["id"]},
 		"/api/sessions/{id}/alerts":                         {"id": sessionContract["id"]},
+		"/api/sessions/{id}/memory":                         {"id": sessionContract["id"]},
+		"/api/sessions/{id}/memory/approve":                 {"id": sessionContract["id"]},
+		"/api/sessions/{id}/memory/{note}":                  {"id": sessionContract["id"]},
 		"/api/alerts/{id}":                                  {"id": sessionContract["alert"]},
 		"/api/alerts/{id}/review":                           {"id": sessionContract["alert"]},
 		"/api/sessions/{id}/messages/{mid}/attachments/{n}": {"id": sessionContract["review"], "mid": "m-1", "n": "0"},

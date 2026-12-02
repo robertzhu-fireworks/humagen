@@ -659,10 +659,12 @@ func (s *Server) agentHistory(w http.ResponseWriter, r *http.Request, who auth.P
 // agentOwner resolves the agent in the path to its memory owner, or answers
 // 404. A name that is a project's owner is no agent's, whatever the agents
 // are called, so a project's notes are reached only through the project's
-// routes, where projects:govern is asked for the wide ones.
+// routes, where projects:govern is asked for the wide ones. With ?project=
+// it is the agent's notes in that project, which the caller must see; with
+// none, or the workspace's, its workspace-wide notes.
 func (s *Server) agentOwner(w http.ResponseWriter, r *http.Request, who auth.Principal) (string, bool) {
 	name := r.PathValue("name")
-	if _, isProject := memory.OwnerProject(name); isProject {
+	if _, isProject := memory.OwnerProject(name); isProject || strings.ContainsAny(name, ":/") {
 		s.problem(w, fmt.Errorf("%w: no agent called %q", wire.ErrNotFound, name))
 		return "", false
 	}
@@ -670,19 +672,33 @@ func (s *Server) agentOwner(w http.ResponseWriter, r *http.Request, who auth.Pri
 		s.problem(w, err)
 		return "", false
 	}
-	return name, true
+	project := projects.NameOf(r.URL.Query().Get("project"))
+	if project != projects.Root && (!s.P.HasProject(who.Tenant, project) || !s.P.Seer(who).Project(project)) {
+		s.problem(w, fmt.Errorf("%w: %q", projects.ErrNotFound, project))
+		return "", false
+	}
+	return memory.AgentOwnerIn(project, name), true
 }
 
 // agentToChange is agentOwner for a change to what the agent remembers. An
-// agent that lives in a project is that project's to change, as its spec is.
+// agent that lives in a project is that project's to change, as its spec is,
+// and its notes in a project take, too, the right to change that project's
+// notes.
 func (s *Server) agentToChange(w http.ResponseWriter, r *http.Request, who auth.Principal) (string, bool) {
 	owner, found := s.agentOwner(w, r, who)
 	if !found {
 		return "", false
 	}
-	if err := s.P.OwnsHome(who, owner); err != nil {
+	project, agent, _ := memory.OwnerAgent(owner)
+	if err := s.P.OwnsHome(who, agent); err != nil {
 		s.problem(w, err)
 		return "", false
+	}
+	if project != projects.Root {
+		if err := s.P.MayChangeNotes(who, project); err != nil {
+			s.problem(w, err)
+			return "", false
+		}
 	}
 	return owner, true
 }
@@ -726,7 +742,7 @@ func (s *Server) addMemory(w http.ResponseWriter, r *http.Request, who auth.Prin
 		return
 	}
 	// A person writing a note is the approval.
-	attempt, err := s.P.BeginAudit(who, audit.Change{Action: "memory.remember", Resource: "memory", ID: owner, Scope: "agent", Agent: owner, Route: "POST /api/agents/{name}/memory", Rule: string(auth.AgentsWrite)})
+	attempt, err := s.P.BeginAudit(who, auditedOwner(audit.Change{Action: "memory.remember", Resource: "memory", ID: owner, Route: "POST /api/agents/{name}/memory", Rule: string(auth.AgentsWrite)}, owner))
 	if err != nil {
 		s.problem(w, err)
 		return
@@ -767,9 +783,12 @@ func (s *Server) approveMemory(w http.ResponseWriter, r *http.Request, who auth.
 // an agent or for a project, and says which.
 func (s *Server) pendingMemory(w http.ResponseWriter, _ *http.Request, who auth.Principal) {
 	type proposal struct {
-		Agent   string   `json:"agent,omitempty"`
-		Project string   `json:"project,omitempty"`
-		Note    noteView `json:"note"`
+		Agent string `json:"agent,omitempty"`
+		// AgentProject is the project an agent keeps the note in, for its
+		// notes there.
+		AgentProject string   `json:"agent_project,omitempty"`
+		Project      string   `json:"project,omitempty"`
+		Note         noteView `json:"note"`
 	}
 	out := []proposal{}
 	seer := s.P.Seer(who)
@@ -789,6 +808,8 @@ func (s *Server) pendingMemory(w http.ResponseWriter, _ *http.Request, who auth.
 				project = projects.RootAddress
 			}
 			out = append(out, proposal{Project: project, Note: s.viewNoteAs(who, p.Note)})
+		} else if project, agent, ok := memory.OwnerAgent(p.Agent); ok && project != projects.Root {
+			out = append(out, proposal{Agent: agent, AgentProject: project, Note: s.viewNoteAs(who, p.Note)})
 		} else {
 			out = append(out, proposal{Agent: p.Agent, Note: s.viewNoteAs(who, p.Note)})
 		}

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { defaultCopy } from "@humagen/components";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Me } from "./api.ts";
-import { servedBranding } from "./branding.ts";
+import { brandCopy, servedBranding } from "./branding.ts";
 import { Splash } from "./Splash.tsx";
 
 const nell = {
@@ -31,6 +31,22 @@ test("the splash names the product, says its one line, and offers the way out", 
   assert.ok(text(html).includes(defaultCopy.splash.soon), "the line is not on the page");
   assert.match(text(html), /Signed in as Nell Nobody\./);
   assert.match(html, /<button[^>]*>Sign Out<\/button>/);
+});
+
+test("a workspace says its own line in place of the console's", () => {
+  const own = defaultCopy.splash.soon;
+  const line = "You are early. Your team's agents arrive here soon.";
+  try {
+    brandCopy(defaultCopy, { ...servedBranding("Humagen"), copy: { "splash.soon": line } });
+    const html = renderToStaticMarkup(
+      <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
+    );
+    assert.ok(text(html).includes(line), "the workspace's line is not on the page");
+    assert.ok(!text(html).includes(own), "the console's own line is still on the page");
+  } finally {
+    brandCopy(defaultCopy, { ...servedBranding("Humagen"), copy: { "splash.soon": own } });
+  }
+  assert.equal(defaultCopy.splash.soon, own);
 });
 
 test("Humagen's own mark arrives as four cubes with eyes, hidden from a screen reader", () => {
