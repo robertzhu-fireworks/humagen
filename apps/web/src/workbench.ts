@@ -5,6 +5,7 @@ import { type ComponentType, createContext, useContext } from "react";
 import type { Run } from "./adapter.ts";
 import { lazyView } from "./lazy.tsx";
 import type { PaneTab } from "./pane.ts";
+import type { RunGuidance } from "./RepositoryGuidance.tsx";
 import {
   type ConversationView,
   MAX_BENCH_REF,
@@ -33,6 +34,8 @@ export interface WorkbenchSession {
   runs: Run[];
   /** Each answer's activity, folded from its trace. Undefined while it is read. */
   responses: ResponseState[] | undefined;
+  /** Repository guidance recorded by runs the reader can see. */
+  guidance?: RunGuidance[];
   /** What the session did, sorted (sessionSummary.ts). Undefined while it is read. */
   summary: SessionSummary | undefined;
   /** Whether the reader may post in the conversation. A tab that acts for them needs it. */

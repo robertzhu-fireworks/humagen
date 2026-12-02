@@ -22,13 +22,15 @@ import type { Run } from "./adapter.ts";
 import { SessionBackground } from "./Background.tsx";
 import { agentShown } from "./branding.ts";
 import { Reference } from "./cards.tsx";
+import { guidanceOf, RepositoryGuidance, type RunGuidance } from "./RepositoryGuidance.tsx";
 import { AgentCallLane } from "./ResponseActivity.tsx";
 import { OriginMark } from "./refChips.tsx";
 import {
   defaultTraceLoader,
-  eventsOfTrace,
   followTraces,
+  readTrace,
   type TraceLoader,
+  traceEvents,
 } from "./responseSource.ts";
 import {
   type PanelOpen,
@@ -57,22 +59,45 @@ const words = defaultCopy.details;
 /** The most answers whose activity the panel reads, newest kept. */
 export const PANEL_RESPONSES = 20;
 
-/** Every answer of a session, folded from its trace, oldest first, kept current while any runs. */
-export function useSessionResponses(runs: Run[], loader?: TraceLoader) {
+type SessionResponses = {
+  responses?: ResponseState[];
+  guidance?: RunGuidance[];
+};
+
+/** Answers and their recorded repository guidance, read once from the same trace. */
+function useSessionResponses(runs: Run[], loader?: TraceLoader) {
   const answers = runs.filter((r) => !r.parent).slice(-PANEL_RESPONSES);
   const key = answers.map((r) => `${r.id}:${r.status}`).join("|");
-  const [states, setStates] = useState<ResponseState[]>();
+  const [snapshot, setSnapshot] = useState<SessionResponses>({});
   // biome-ignore lint/correctness/useExhaustiveDependencies: keyed by each answer's id and status.
   useEffect(() => {
     let on = true;
     const read = () =>
       Promise.all(
         answers.map((r) =>
-          eventsOfTrace(r, loader)
-            .then((events) => foldAll(events))
+          readTrace(r, loader)
+            .then((trace) => ({
+              response: foldAll(traceEvents(trace)),
+              guidance: guidanceOf(trace),
+            }))
             .catch(() => undefined),
         ),
-      ).then((all) => on && setStates(all.filter((s): s is ResponseState => !!s)));
+      ).then((all) => {
+        if (!on) return;
+        const responses = [];
+        const guidance = new Map<string, RunGuidance>();
+        for (const item of all) {
+          if (!item) continue;
+          responses.push(item.response);
+          for (const entry of item.guidance) guidance.set(entry.run, entry);
+        }
+        setSnapshot({
+          responses,
+          guidance: [...guidance.values()].sort(
+            (a, b) => Date.parse(b.started_at) - Date.parse(a.started_at),
+          ),
+        });
+      });
     void read();
     // While an answer runs, its session's work is read again as it happens.
     const thread = answers.find((r) => r.thread)?.thread;
@@ -86,7 +111,7 @@ export function useSessionResponses(runs: Run[], loader?: TraceLoader) {
       stop();
     };
   }, [key, loader]);
-  return states;
+  return snapshot;
 }
 
 const ENDED_RUN = new Set(["completed", "failed", "stopped"]);
@@ -140,6 +165,7 @@ function memoryValue(items: UsedItem[]): string {
  */
 export function SessionPanel({
   responses,
+  guidance,
   summary,
   origin,
   leaving,
@@ -147,6 +173,7 @@ export function SessionPanel({
   onOpenFile,
   messageId,
 }: {
+  guidance?: RunGuidance[];
   responses: ResponseState[] | undefined;
   summary: SessionSummary | undefined;
   origin?: Ref;
@@ -162,6 +189,7 @@ export function SessionPanel({
         view={view}
         onView={setView}
         responses={responses}
+        guidance={guidance}
         summary={summary}
         origin={origin}
         onOpenFile={onOpenFile}
@@ -188,6 +216,7 @@ function titleOf(view: View): string {
  */
 export function DetailsTab({
   responses,
+  guidance,
   summary,
   origin,
   openFile,
@@ -204,6 +233,7 @@ export function DetailsTab({
       onView={setView}
       heading={view.kind === "summary" ? undefined : titleOf(view)}
       responses={responses}
+      guidance={guidance}
       summary={summary}
       origin={origin}
       onOpenFile={openFile}
@@ -218,6 +248,7 @@ function SessionDetailsBody({
   onView: setView,
   heading,
   responses,
+  guidance,
   summary,
   origin,
   onOpenFile,
@@ -229,6 +260,7 @@ function SessionDetailsBody({
   /** The workbench's own: the sections that need the session's runs and its other views. */
   panel?: { thread: string; runs: Run[]; open: PanelOpen; chosen?: SessionChoice };
   heading?: string;
+  guidance?: RunGuidance[];
   responses: ResponseState[] | undefined;
   summary: SessionSummary | undefined;
   origin?: Ref;
@@ -295,6 +327,7 @@ function SessionDetailsBody({
         <Summary
           summary={summary}
           responses={responses}
+          guidance={guidance}
           origin={origin}
           onView={setView}
           onOpenFile={onOpenFile}
@@ -308,12 +341,14 @@ function SessionDetailsBody({
 function Summary({
   summary,
   responses,
+  guidance,
   origin,
   onView,
   onOpenFile,
   panel,
 }: {
   summary: SessionSummary;
+  guidance?: RunGuidance[];
   responses: ResponseState[];
   panel?: { thread: string; runs: Run[]; open: PanelOpen; chosen?: SessionChoice };
   origin?: Ref;
@@ -342,6 +377,7 @@ function Summary({
         </Section>
       )}
       {panel && <SessionBackground session={panel.thread} version={panel.runs.length} />}
+      {guidance && <RepositoryGuidance guidance={guidance} />}
       {panel && (
         <SessionSections
           thread={panel.thread}
@@ -454,7 +490,7 @@ export function SessionDetailsPanel({
   loader?: TraceLoader;
   files?: (thread: string) => Promise<{ files: SavedFile[]; sandbox?: string }>;
 }) {
-  const { responses, summary } = useSessionSummary({
+  const { responses, guidance, summary } = useSessionSummary({
     runs,
     thread,
     uploads,
@@ -464,6 +500,7 @@ export function SessionDetailsPanel({
   return (
     <SessionPanel
       responses={responses}
+      guidance={guidance}
       summary={summary}
       origin={origin}
       leaving={leaving}
@@ -486,8 +523,8 @@ export function useSessionSummary({
   uploads?: string[];
   loader?: TraceLoader;
   files?: (thread: string) => Promise<{ files: SavedFile[]; sandbox?: string }>;
-}): { responses: ResponseState[] | undefined; summary: SessionSummary | undefined } {
-  const responses = useSessionResponses(runs, loader);
+}): SessionResponses & { summary: SessionSummary | undefined } {
+  const { responses, guidance } = useSessionResponses(runs, loader);
   const [extra, setExtra] = useState<{ files: SavedFile[]; sandbox?: string }>();
   useEffect(() => {
     let on = true;
@@ -503,7 +540,7 @@ export function useSessionSummary({
     };
   }, [thread, loadFiles]);
   const summary = responses && extra ? summarize(responses, { ...extra, uploads }) : undefined;
-  return { responses, summary };
+  return { responses, guidance, summary };
 }
 
 /**

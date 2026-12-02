@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.234.0 (2026-12-02)
+
+### Features
+
+- **github**: configure repository guidance settings (#654) ([24e46af](https://github.com/urmzd/humagen/commit/24e46af092019fe751e87dd6e171c79e6a9407f6))
+
+### Bug Fixes
+
+- **console**: prevent overlap in the installed phone app (#648) ([f5fd664](https://github.com/urmzd/humagen/commit/f5fd664fdb41758e2f4187bdebd8ff551ce5f039))
+
+### Performance
+
+- **cache**: keep authorized tools and context in a stable prefix (#652) ([46ced74](https://github.com/urmzd/humagen/commit/46ced743bd003492cad496971b531dd5c126b4da))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.233.1...v0.234.0)
+
+
 ## 0.232.0 (2026-12-02)
 
 ### Features
