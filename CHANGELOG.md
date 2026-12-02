@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.239.2 (2026-12-02)
+
+### Bug Fixes
+
+- **prompts**: tell every run today's date in the asker's time zone (#662) ([c48bf67](https://github.com/urmzd/humagen/commit/c48bf67f51984460b12bba262d9b523a0ecab2aa))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.239.1...v0.239.2)
+
+
 ## 0.239.0 (2026-12-02)
 
 ### Features
