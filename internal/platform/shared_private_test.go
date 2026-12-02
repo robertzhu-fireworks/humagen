@@ -178,6 +178,73 @@ func TestGetContextAndApprovalsDoNotHandAnotherPersonsPrivateAnswerOut(t *testin
 	}
 }
 
+// In a session ana and ben both read, the session's agent answers ben from
+// its transcript, which holds what ana's turn found with her credential, and
+// repeats it. That answer acts for ben but carries ana's, so it is nobody's:
+// when ben then asks an agent that holds the shared wiki, that agent is sent
+// a note in its place, never the answer: that agent's run is not held as
+// private, so whatever it is sent may leave through the wiki. Ana's own
+// later request is still sent her own answer.
+func TestAnAnswerDrawnFromAnotherPersonsTranscriptIsNotSentOnAsTheAskers(t *testing.T) {
+	c := &cast{
+		says: map[string][][]saigetypes.Delta{
+			"worker": {
+				say("Hello."),
+				agenttest.ToolCallResponse("s1", "issues__search", map[string]any{"q": "open bugs"}),
+				say("The tracker holds " + privateFound + "."),
+				say("To recap: " + privateFound + "."),
+			},
+			"wiki": {say("Filed it."), say("Done.")},
+		},
+		tools:     map[string][]string{"worker": {"mcp:issues"}, "wiki": {"mcp:wiki"}},
+		continues: true,
+	}
+	p, issues, _ := sharedPrivateWorld(t, c)
+
+	v, err := p.StartSession(t.Context(), ana, platform.SessionInput{Project: "~", Agent: "worker", Text: "hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	await(t, p, sessionRun(t, v).ID, runs.Completed)
+	// Ben reads the session before ana's account is used in it.
+	if invited := post(t, p, ana, v.ID, platform.MessageInput{Text: "@ben join us"}); len(invited.Runs) != 0 {
+		t.Fatalf("tagging ben started %d runs", len(invited.Runs))
+	}
+	asked := post(t, p, ana, v.ID, platform.MessageInput{Text: "any open bugs?"})
+	if run := await(t, p, asked.Runs[0].ID, runs.Completed); !run.UsesPrivateContext() || len(issues.Calls()) != 1 {
+		t.Fatalf("ana's turn: private=%v, %d tracker calls", run.UsesPrivateContext(), len(issues.Calls()))
+	}
+	recap := post(t, p, ben, v.ID, platform.MessageInput{Text: "recap that for me"})
+	if len(recap.Runs) != 1 {
+		t.Fatalf("ben's recap started %d runs", len(recap.Runs))
+	}
+	if done := await(t, p, recap.Runs[0].ID, runs.Completed); done.Agent != "worker" || !strings.Contains(done.Answer, privateFound) {
+		t.Fatalf("ben's recap from %s answered %q", done.Agent, done.Answer)
+	}
+	onward := post(t, p, ben, v.ID, platform.MessageInput{Text: "@wiki file the recap"})
+	if len(onward.Runs) != 1 {
+		t.Fatalf("ben's mention started %d runs", len(onward.Runs))
+	}
+	await(t, p, onward.Runs[0].ID, runs.Completed)
+	sent := c.requests("wiki")
+	if len(sent) == 0 {
+		t.Fatal("the wiki agent was sent nothing")
+	}
+	if strings.Contains(sent[0], "PRIV-7") {
+		t.Fatalf("ben's request to the wiki agent was sent ana's answer through his recap:\n%s", sent[0])
+	}
+	if !strings.Contains(sent[0], "own account") {
+		t.Fatalf("ben's request to the wiki agent was not sent a note in place of the recap:\n%s", sent[0])
+	}
+
+	// Ana carrying on herself is still sent her own answer.
+	hers := post(t, p, ana, v.ID, platform.MessageInput{Text: "@wiki and close it"})
+	await(t, p, hers.Runs[0].ID, runs.Completed)
+	if sent := c.requests("wiki"); !strings.Contains(sent[len(sent)-1], "PRIV-7") {
+		t.Fatalf("ana's own later request was not sent her answer:\n%s", sent[len(sent)-1])
+	}
+}
+
 // Ana's own account was used by an agent she mentioned, which keeps its
 // own transcript: the session agent's transcript holds nothing private. So
 // ben's turn to the session agent may still send out what he asks for.

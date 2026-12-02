@@ -1952,8 +1952,9 @@ answered stays with its person:
 - a turn a session's agent answers from its own transcript, when that
   transcript holds such an answer of someone else's, is refused every call
   out of the run (agents, the web, tool providers, messages) without asking
-  anyone. An answer another agent gave, one a message mentioned, is not in
-  that transcript and holds nothing back;
+  anyone. Its answer may repeat that transcript, so it is a note for every
+  later request, the asker's own too. An answer another agent gave, one a
+  message mentioned, is not in that transcript and holds nothing back;
 - a turn in a conversation marked by someone else's own account (one that
   person alone read when it was used) is refused every call out of the run
   too: only the person whose account it was may let it out, and they are not
