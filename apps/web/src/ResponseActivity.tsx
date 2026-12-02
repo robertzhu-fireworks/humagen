@@ -69,9 +69,24 @@ export function useResponse(source: ResponseSource | undefined) {
   const pending = useRef<string[]>([]);
   const last = useRef(0);
   const key = source?.key;
+  // A response already on hand is drawn in this frame, not after the source opens.
+  const drawn = useRef<string | undefined>(undefined);
+  if (source && key !== drawn.current) {
+    const now = source.now?.();
+    if (now) {
+      const next = emptyResponse();
+      for (const e of now) applyResponse(next, e);
+      state.current = next;
+      drawn.current = key;
+    }
+  }
   // biome-ignore lint/correctness/useExhaustiveDependencies: a source is the same stream while its key is.
   useEffect(() => {
     if (!source) return;
+    if (drawn.current === key) {
+      setEnded(true);
+      return;
+    }
     state.current = emptyResponse();
     pending.current = [];
     setEnded(false);
@@ -113,7 +128,12 @@ export function useResponse(source: ResponseSource | undefined) {
       if (timer) clearTimeout(timer);
     };
   }, [key]);
-  return { state: state.current, version, ended, said };
+  return {
+    state: state.current,
+    version,
+    ended: ended || (key !== undefined && drawn.current === key),
+    said,
+  };
 }
 
 /**

@@ -1,8 +1,9 @@
-import { endedRunTurn, replay as fold, settled } from "@humagen/adapter";
+import { replay as fold, settled } from "@humagen/adapter";
 import { emptyTurn, reduce, type Turn } from "@humagen/core";
 import { type RefObject, useEffect, useReducer, useRef, useState } from "react";
 import { adapter, type Run, type RunEvent, turnOf } from "./adapter.ts";
 import { api, subscribe } from "./api.ts";
+import { rebuildTurn, rebuiltTurn } from "./runTurns.ts";
 import { followSession } from "./sessionStream.ts";
 import { hueOf, isEnded } from "./ui.tsx";
 
@@ -15,14 +16,6 @@ const make = () => adapter({ hue: hueOf, writing: true });
 export function replay(run: Run, events: RunEvent[]): Turn | undefined {
   return fold(run, events, { hue: hueOf });
 }
-
-/**
- * The turns of ended runs already rebuilt from the journal, by run and when it
- * last changed. An ended run's journal does not change, so an answer shown
- * again, in this conversation or on coming back to it, is not read again.
- */
-const rebuilt = new Map<string, Turn>();
-const MOST_REBUILT = 300;
 
 /**
  * Whether an element has been on view: once it is, it stays so. Where the
@@ -70,7 +63,13 @@ export function useRunTurn(run: Run | undefined, seen = true): Turn | undefined 
         }
       }
     },
-    { to: make(), fresh: true },
+    run,
+    // An answer whose journal was read already, as a conversation's last
+    // answers are before it shows (runTurns.ts), is drawn whole at once.
+    (run): { turn?: Turn; to: ReturnType<typeof adapter>; fresh: boolean } => {
+      const kept = run ? rebuiltTurn(run) : undefined;
+      return kept ? { turn: kept, to: make(), fresh: false } : { to: make(), fresh: true };
+    },
   );
 
   const latest = useRef(run);
@@ -92,17 +91,13 @@ export function useRunTurn(run: Run | undefined, seen = true): Turn | undefined 
     // before each one into its first line. Its record stands in until then, and
     // stays if the journal no longer holds the run whole.
     if (isEnded(run)) {
-      const key = `${id}:${run.updated_at}`;
-      const kept = rebuilt.get(key);
+      const kept = rebuiltTurn(run);
       if (kept) return dispatch({ type: "seed", turn: kept });
       if (!ready) return;
       let on = true;
-      endedRunTurn(run, api.runEvents, { hue: hueOf })
+      rebuildTurn(run)
         .then((turn) => {
-          if (!turn) return;
-          rebuilt.set(key, turn);
-          if (rebuilt.size > MOST_REBUILT) rebuilt.delete(rebuilt.keys().next().value ?? key);
-          if (on) dispatch({ type: "seed", turn });
+          if (turn && on) dispatch({ type: "seed", turn });
         })
         .catch(() => {});
       return () => {

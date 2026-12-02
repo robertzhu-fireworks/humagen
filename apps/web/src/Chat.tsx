@@ -35,6 +35,7 @@ import { LazyFrame } from "./lazy.tsx";
 import { PlusMenu, RunsConversation, SettingsMenu, SkillSuggestions, ThreadRoom } from "./pages.ts";
 import { emptySelection, mentionPicks, type Selection } from "./plusSelection.ts";
 import { type ConversationPanel, type ConversationView, href } from "./route.ts";
+import { rebuildLast } from "./runTurns.ts";
 import { ComposerFooter } from "./SessionUsage.tsx";
 import { DEFAULT_SETUP, type SessionSetup, useSessionOptions } from "./sessionOptions.ts";
 import { mentionsIn } from "./tags.ts";
@@ -415,6 +416,8 @@ export function Chat({
   const [read, setRead] = useState<"reading" | "read" | "missing" | "failed">(
     threadId ? "reading" : "read",
   );
+  // The conversation whose first screen has been drawn: a refresh of it does not wait on journals.
+  const opened = useRef<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is the refresh signal
   useEffect(() => {
     if (!threadId) {
@@ -436,6 +439,17 @@ export function Chat({
         })
       : readFromStart((before) => coworking.thread(threadId, before))
     )
+      // Opening it, its last answers' journals are read before it shows, so
+      // each answer is drawn whole: what the agents it called said does not
+      // push into the conversation after it appears (runTurns.ts).
+      .then((p) =>
+        opened.current === threadId
+          ? p
+          : rebuildLast(p.turns.flatMap((t) => (t.run ? [t.run] : []))).then(() => {
+              opened.current = threadId;
+              return p;
+            }),
+      )
       .then((p) => {
         if (!live) return;
         setRoom(p);

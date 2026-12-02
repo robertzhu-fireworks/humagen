@@ -889,6 +889,7 @@ export function Sidebar({
   sessionMode = false,
   sessionAlerts = [],
   drawer = false,
+  changes,
 }: {
   open: boolean;
   /**
@@ -922,6 +923,12 @@ export function Sidebar({
   notificationCount?: number;
   sessionMode?: boolean;
   sessionAlerts?: Alert[];
+  /**
+   * Changes when a run starts or ends, which reads the first page of Recents
+   * again. Without it, a change of `threads` does; the first read of
+   * `threads` is not a change.
+   */
+  changes?: unknown;
 }) {
   const projectTitle = (project?: string) =>
     me.personal_project && project === me.personal_project
@@ -955,7 +962,7 @@ export function Sidebar({
     stalled,
     retry,
     more,
-  } = useRecents(agent, standing, threads, sessionMode);
+  } = useRecents(agent, standing, changes === undefined ? threads : changes, sessionMode);
   const filters = (agent ? 1 : 0) + (standing ? 1 : 0);
   // The row the open session is shown as: its own, or its root's when it is an agent's session under one.
   const openRow = useRecentsRow(
@@ -1235,8 +1242,13 @@ export function Sidebar({
   const recentRows = unpinned.filter((t) => !t.joined);
   // Opening a conversation reads it, and so does staying in it while it moves.
   const selectedUpdated = (selected ? known.get(selected) : undefined)?.updated_at;
+  // Its time first becoming known is not an update: opening it has just read it.
+  const markedAt = useRef<{ id?: string; at?: string }>({});
   // biome-ignore lint/correctness/useExhaustiveDependencies: a newer update is the reason to mark it read again
   useEffect(() => {
+    const was = markedAt.current;
+    markedAt.current = { id: selected ?? undefined, at: selectedUpdated };
+    if (was.id === selected && was.at === undefined && selectedUpdated !== undefined) return;
     if (selected && can("runs:read")) markRead(selected);
   }, [selected, selectedUpdated, markRead, can]);
   const noConversations = recents.length === 0 && unpinned.length === 0;
