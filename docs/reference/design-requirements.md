@@ -1453,6 +1453,15 @@ control per job.
   opens the new revision. The API checks the previewed commit and package
   hash and refuses an existing name in the destination library.
 
+Completed Slack answers with recorded repository instructions link to the
+session from one context line. GitHub answers and review summaries carry a
+footnote with the same names and pinned revision. GitHub limits the footnote
+to the destination repository. Outcome bridges omit the context line.
+The integration tests cover a streamed Slack answer and native GitHub
+review recovery. See the local [phone](../assets/repository-guidance-attribution/after-phone.png)
+and [desktop](../assets/repository-guidance-attribution/after-desktop.png)
+previews of the rendered output.
+
 ### DES-089: No Side Chat
 
 Owner request, 2026-11-21: "remove the side chat". A chat nested in the

@@ -16,6 +16,7 @@ import (
 	ghtransport "github.com/urmzd/saige/flow/connectors/github"
 	"github.com/urmzd/saige/flow/connectors/mention"
 	slacktransport "github.com/urmzd/saige/flow/connectors/slack"
+	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/signature"
 
 	"github.com/urmzd/humagen/internal/legacy"
@@ -608,6 +609,7 @@ func (p *Platform) dial(c clients.Client, secrets resolved) (*seat, error) {
 		_, cfg.StatusReactions = api.(ghtransport.ReactionAPI)
 		cfg.StatusReactions = cfg.StatusReactions && cfg.Login != ""
 		cfg.ReviewText = func(v ghtransport.View) (string, error) { return p.reviewView(c, v) }
+		cfg.RepositoryGuidance = func(v ghtransport.View) *event.ContextLoaded { return p.githubRepositoryGuidance(c, v) }
 		cfg.AsksReview = func(v ghtransport.View) (bool, error) { return p.asksReview(c, v) }
 		cfg.ReviewPolicy = func(ctx context.Context, v ghtransport.View) (github.ReviewGrant, error) {
 			return p.reviewGrant(ctx, c, v)

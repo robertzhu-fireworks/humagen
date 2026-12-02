@@ -3507,6 +3507,8 @@ export const defaultCopy = {
    * up and right, held to text (U+FE0E) so it is not drawn as an emoji. Slack
    * gives a link no label of its own, so this is also what a screen reader says.
    */
+  repositoryGuidance: (files: string[], repository: string, ref: string) =>
+    `Followed ${files.join(", ")} from ${repository}@${ref}`,
   conversationLink: "↗︎",
   /** What a run used, shown on request to the one person who asked. */
   runDetails: {

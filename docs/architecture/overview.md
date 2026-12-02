@@ -1289,6 +1289,12 @@ routes too long for a table column. Each is followed by its state.
     recorded. Details shows the commit, files and hashes, file status, and
     skill names. The panel evidence covers light and dark at phone and
     desktop widths ([captures](../assets/repository-guidance-panel/)).
+- Repository guidance on Slack and GitHub (RFC 0014)
+  - Built. A completed Slack answer links to its session from a context line.
+    GitHub adds a footnote to the answer or review summary for the same
+    repository. Native review recovery keeps the posted footnote. Outcome
+    bridges omit the line. Both surfaces use recorded file names and the
+    pinned revision.
 - Console layout check: `make screens` starts Humagen with the development sign-in, seeded agents and example data through the API, captures every page and tab at 390x844 and 1280x800 with an installed Chromium, and fails on horizontal overflow, anything past the 16px phone gutter, a control under 24px, a page without exactly one h1, or text over text in the main column (`scripts/screens`). CI runs it on pull requests that change the console or packages and uploads the screenshots. It also captures the chat's states, each a page and what a person does on it: `@` completion open, the `/` command menu (`chat-slash`, `chat-slash-picked`), the + menu with two agents checked, the box with their mentions (`chat-mentions`), a private conversation answered, its Share dialog, a shared conversation, and answers routed to the selected agents; a menu or list that opens over the page (`data-layer`) is checked for overlap only against itself
   - Built. The checks are a pure function of the measured page, tested on their own. The agent status-badge case checks dark mode and enlarged text containment. `SCREENS_SHOWCASE=1 make screens` refreshes the eight committed showcase images after the layout checks pass, using the same seed and the existing console gallery for primitives and the approval card
 - Console menu: Home, New conversation, Inbox, then Work, Build, Watch and Workspace. An entry is hidden from someone who may not read what it opens
