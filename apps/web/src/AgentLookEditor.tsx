@@ -3,6 +3,7 @@ import {
   AgentInitials,
   AgentStill,
   type BotLook,
+  entryAgent,
   type MascotPersona,
   mascotPersonaOf,
   mascotPersonas,
@@ -78,7 +79,8 @@ export function CharacterPicker({
 }: {
   /** The handle the agent's marks are drawn for. */
   base: string;
-  character: MascotPersona;
+  /** The one picked; none for the entry agent drawn as the product's mark. */
+  character: MascotPersona | undefined;
   hue: number;
   onPick: (character: MascotPersona) => void;
   label?: string;
@@ -210,7 +212,11 @@ export function AgentLookEditor({
   if (!view) return problem ? <Problem message={problem} /> : <SkeletonRows count={4} />;
 
   const base = brandShown(name);
-  const character = (look.character ?? mascotPersonaOf(name)) as MascotPersona;
+  // The entry agent with no character picked is the product's mark, here as everywhere.
+  const plain = entryAgent().agent === name && !look.character;
+  const character = (look.character ?? (plain ? undefined : mascotPersonaOf(name))) as
+    | MascotPersona
+    | undefined;
   const dirty = !sameLook(look, view.look) || hue !== view.hue;
   const isDefault = Object.keys(trimLook(look)).length === 0;
   const set = (patch: Partial<AgentLook>) => {
@@ -219,7 +225,7 @@ export function AgentLookEditor({
   };
   const drawn = (l: AgentLook): BotLook => ({
     ...botLook(trimLook(l)),
-    character: (l.character ?? character) as MascotPersona,
+    character: (l.character ?? character) as MascotPersona | undefined,
   });
   const tint = (h: number | undefined) => ({ "--aui-accent-h": h ?? view.hue }) as CSSProperties;
   const swatches = SWATCHES.includes(view.hue)
@@ -285,7 +291,7 @@ export function AgentLookEditor({
         <div className="flex flex-col items-center gap-3 self-start rounded-aui border border-aui-border bg-aui-surface p-6 md:sticky md:top-4">
           {/* A bot reads its color once, so a new color draws a new one. */}
           <span key={hue} data-accent="agent" style={tint(hue)} className="inline-flex">
-            <AgentInitials name={base} lookOf={name} look={drawn(look)} size={120} />
+            <AgentInitials name={base} lookOf={name} look={drawn(look)} size={120} hop />
           </span>
           <div className="flex min-w-0 flex-col items-center">
             <span className="max-w-full truncate font-semibold text-aui-lg" data-testid="look-name">
@@ -314,7 +320,8 @@ export function AgentLookEditor({
               zIndex: -1,
             }}
           >
-            {ink && (
+            {/* The product's mark is no mascot, so it sends no mascot's picture. */}
+            {ink && !plain && (
               <AgentStill ref={still} key={`${hue}`} name={base} look={drawn(look)} color={ink} />
             )}
           </span>

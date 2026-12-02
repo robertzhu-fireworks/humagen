@@ -803,21 +803,25 @@ export function AgentTint({
 }
 
 /**
- * An agent's mark is its initials in its own color, ringed by a glow that
- * tells an agent from a person. The same mark sits beside its answers, where
- * the glow breathes and the orb moves while the agent works, so the mark in a
- * list and the presence in a conversation are one thing. Below 16px there is
- * no room for letters, and the mark is the orb alone. The entry agent's
- * letters are the workspace's name's, in its own color.
+ * An agent's mark is its bot in its own color. The same mark sits beside its
+ * answers, where it moves while the agent works, so the mark in a list and
+ * the presence in a conversation are one thing. Below 16px there is no room
+ * for a bot, and the mark is the orb alone, in the agent's color. The entry
+ * agent is the product itself: its mark is Humagen's at every size, in the
+ * theme's own black or white, or the workspace's logo when it has one.
+ * Humagen's mark moves only by the `state` it is given: with none it is
+ * still. `hop` asks for its idle hop, where the mark is the subject.
  */
 export function AgentMark({
   name,
   size = 18,
   state = "idle",
+  hop,
 }: {
   name: string;
   size?: number;
   state?: OrbState;
+  hop?: boolean;
 }) {
   const hue = useAgentHue(name);
   if (hue === undefined)
@@ -831,9 +835,9 @@ export function AgentMark({
       style={{ "--aui-accent-h": hueOf(name) } as CSSProperties}
     >
       {size >= 16 ? (
-        <AgentInitials name={brandShown(name)} lookOf={name} state={state} size={size} />
+        <AgentInitials name={brandShown(name)} lookOf={name} state={state} size={size} hop={hop} />
       ) : (
-        <AgentOrb state={state} size={size} label="" />
+        <AgentOrb state={state} size={size} label="" hop={hop} agent={name} />
       )}
     </span>
   );

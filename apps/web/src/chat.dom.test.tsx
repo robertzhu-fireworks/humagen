@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { forgetApprover } from "./ApprovalToggle.tsx";
 import type { Run } from "./adapter.ts";
 import { api, type ProjectAgentsView, type Revision, type ThreadPage } from "./api.ts";
+import { servedBranding } from "./branding.ts";
 import { Chat } from "./Chat.tsx";
 import { takeDeparture } from "./dockArrival.ts";
 import { stubEventSource, stubFetch } from "./dom.ts";
@@ -1010,6 +1011,34 @@ test("Home's first message says what it did in the conversation it opens", async
   await waitFor(() => assert.deepEqual(opened, ["th-00000000000000ad"]));
 });
 
+test("Home's mark hops at rest, thinks from Send until the conversation opens, and rests again when the send fails", async () => {
+  const motion = () => document.querySelector("svg.hm-mark")?.getAttribute("data-motion");
+  const { opened } = openChat(workspace("lead"), { branding: servedBranding() });
+  assert.equal(motion(), "idle", "at rest");
+  // Naming an agent in the composer changes nothing about the mark.
+  fireEvent.change(box(), { target: { value: "@lead what changed this week?" } });
+  assert.equal(motion(), "idle");
+
+  // The send is held open, so the wait between Send and the conversation can be seen.
+  let answer: (value: Response) => void = () => {};
+  net?.restore();
+  net = stubChatFetch({
+    "GET /api/projects/~/agents": () => workspace("lead"),
+    "POST /api/sessions": () => new Promise<Response>((done) => (answer = done)),
+  });
+  fireEvent.keyDown(box(), { key: "Enter" });
+  await waitFor(() => assert.equal(motion(), "thinking"));
+  await waitFor(() => assert.ok(net?.seen.some((r) => r.method === "POST")));
+  assert.equal(motion(), "thinking", "it thinks while the send is on its way");
+  assert.deepEqual(opened, [], "the conversation is not open yet");
+
+  // The send fails: the mark goes back to rest, and the words go back to the box.
+  answer(new Response(JSON.stringify({ error: "no" }), { status: 500 }));
+  await waitFor(() => assert.equal(motion(), "idle"));
+  assert.deepEqual(opened, []);
+  await waitFor(() => assert.equal(box().value, "@lead what changed this week?"));
+});
+
 test("a conversation of runs has the + menu: its agents are saved on its thread so a follow-up goes to them, and it picks no project", async () => {
   restoreEvents ??= stubEventSource();
   const ana = { id: "ana", display: "Ana", user: "ana" };
@@ -1549,4 +1578,40 @@ test("the project picked in the settings menu files the first message there, and
   assert.match(left_behind.html, /data-approval-mode=/);
   assert.doesNotMatch(left_behind.html, /data-layer="ai-notice"/);
   assert.match(left_behind.html, /humagen-composer-row/);
+});
+
+test("the bar offers skills that may fit a draft, and picking one writes it ahead of the words", async () => {
+  const asked: unknown[] = [];
+  openChat(
+    workspace("lead"),
+    { suggestSkills: true },
+    {
+      "POST /api/skills/suggestions": (body) => {
+        asked.push(body);
+        return {
+          enabled: true,
+          skills: [
+            { name: "review", description: "Reviews a change", argument_hint: "", from: "" },
+          ],
+        };
+      },
+    },
+  );
+  fireEvent.change(box(), { target: { value: "Look over the login change for leaks" } });
+  const pick = await screen.findByRole("button", { name: defaultCopy.threads.pickSkill("review") });
+  // Home starts a private conversation, and says so.
+  assert.equal((asked[0] as { visibility?: string }).visibility, "private");
+  fireEvent.click(pick);
+  await waitFor(() => assert.equal(box().value, "$review Look over the login change for leaks"));
+});
+
+test("without skill suggestions turned on, the bar never asks for them", async () => {
+  openChat(workspace("lead"));
+  fireEvent.change(box(), { target: { value: "Look over the login change for leaks" } });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal(
+    net?.seen.some((r) => r.path.startsWith("/api/skills/suggestions")),
+    false,
+  );
+  assert.equal(screen.queryByText(defaultCopy.threads.skillsSuggested), null);
 });

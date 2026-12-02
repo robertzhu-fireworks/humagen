@@ -26,6 +26,15 @@ expiry cross the reviewed audience boundary. Its new attribution names the
 copier, while original private provenance stays private. The destination receives
 a pending suggestion for its owners to review, and the source stays in place.
 
+Suggest skills (off by default, in Settings, Profile) offers, while a person
+types a message that names no skill, at most three published skills they may
+name whose name, description or instructions match its words. The project
+chain's skills come first; the person's own are offered only where they alone
+read the conversation. Picking one writes it into the message; nothing is
+applied until the message names it. An agent that may load skills answering
+such a person's message is told the same shortlist, drawn from what its pinned
+revision may load where it runs, and loads one only by calling `use_skill`.
+
 Profile names are consumed by new messages and real turn actors without changing
 the authenticated subject. Briefing preferences enter real turns. Personal
 memory enters a shared project only after explicit opt-in. Both go only with

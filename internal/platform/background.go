@@ -520,10 +520,11 @@ func (p *Platform) startBackgroundRun(ctx context.Context, tenant string, it bac
 	if it.Kind == background.Goal && it.Last != "" {
 		meta[runs.MetaPrev] = it.Last
 	}
+	text, personal := p.turnContext(tenant, it.Project, "", it.Agent, it.Owner, ask, meta)
 	_, err = p.Invoke(ctx, wire.NewEvent(wire.Raise{
 		ID: backgroundTag(it.ID, n), Tenant: tenant, Agent: it.Agent, Origin: runs.OriginAPI,
 		Actor: p.namedActor(tenant, event.Actor{User: it.Owner}), Context: meta,
-		Text: p.turnContext(tenant, it.Project, "", it.Agent, it.Owner, ask, meta),
+		Text: text, Ephemeral: personal,
 	}))
 	if err != nil {
 		fail("the run was refused", err)

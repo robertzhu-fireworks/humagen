@@ -366,6 +366,45 @@ Not yet: project history is filtered after its page is cut, so a page can
 come back shorter than asked; and a turn queued before a member was removed
 is not rechecked before it runs.
 
+### Who takes part, and saige's membership
+
+**Decision: Humagen keeps its own participant list and channel members, and
+does not compose `saige/flow/membership`.** AGENTS.md says to compose what
+saige owns; saige does not own this concern. The two answer different
+questions:
+
+| | `saige/flow/membership` | Humagen's participants and channel members |
+|---|---|---|
+| Question | which agents wake for events on a bus channel | who reads a conversation or channel, and who has taken part |
+| Who | agents only, by event token (`event.ValidToken`) | people (subjects), `role:<name>`, and agents |
+| Rule | a `Rule` over event types, addressed or ambient | the read rule in `platform.Seer` (project role, channel members, private participation) |
+| Record | `(tenant, channel prefix, agent) → rule, joined` | `threads.Thread.Participants` (owner, added by, when) and `projects.Channel.Members`, written with the thread or channel record |
+| Reader | saige's dispatcher, which was not carried into saige | every read path, through one seer |
+
+Three reasons not to wire it:
+
+1. **It cannot hold what the read rule needs.** A person's subject (such as
+   `okta|00u1ana`) is not a valid event token, a role is not an agent, and a
+   membership has no owner, no adder and no order. Read confinement would
+   still need Humagen's records beside it.
+2. **One write, one rule.** A participant change is written with its thread
+   record under the thread's version, in the same write that checks it (a
+   side thread's `sideHeld`, Share, invitations by tag); a channel's members
+   are written with the channel under its version. Splitting the audience
+   across a second store with no shared transaction opens a window where a
+   read and a write disagree, which fails open.
+3. **Nothing would read it.** Humagen decides who answers in
+   `threads.Decide`, the entry agent and `pkg/join`, with its call and
+   availability policies. saige's dispatcher, the one reader of
+   `Members`, is not in saige, and Humagen's cron connector passes no
+   membership store (`Members` is nil). Wiring a store nothing reads adds a
+   second source of truth and no behavior.
+
+Revisit when saige ships a dispatcher and Humagen moves agent wake-up to bus
+subscriptions, for example agents that listen to a channel ambiently. Then
+the agents in a conversation could join through `flow/membership`, while
+people, roles and read confinement stay in Humagen's records.
+
 ### Tagging and defaults
 
 One grammar, parsed by the platform for every surface (`pkg/threads`):

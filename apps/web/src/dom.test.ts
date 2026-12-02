@@ -49,6 +49,7 @@ await loadTests([
   "/src/agent-review-settings.dom.test.tsx",
   "/src/agent-look.dom.test.tsx",
   "/src/agent-props.dom.test.tsx",
+  "/src/entry-mark.dom.test.tsx",
   "/src/agent-slack-app.dom.test.tsx",
   "/src/agent-home.dom.test.tsx",
   "/src/agent-create.dom.test.tsx",
