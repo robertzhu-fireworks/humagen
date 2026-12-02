@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.233.1 (2026-12-02)
+
+### Bug Fixes
+
+- **platform**: an answer drawn from another person's transcript is a note for its asker's later requests too (#650) ([844c157](https://github.com/urmzd/humagen/commit/844c1572948ba34c83af74bc34a8d7302c107e8a))
+
+### Misc
+
+- **platform**: let ordinary tool retries finish (#651) ([c53c194](https://github.com/urmzd/humagen/commit/c53c194e4ea2fc67e509a70681210e1729bcb831))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.233.0...v0.233.1)
+
+
 ## 0.232.0 (2026-12-02)
 
 ### Features
