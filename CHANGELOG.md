@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.231.0 (2026-12-02)
+
+### Features
+
+- **console**: Humagen's mark is the default agent's face and the mark of work under way (#645) ([1dfbc73](https://github.com/urmzd/humagen/commit/1dfbc73088870dd10f5df1a94738375d0cc82c28))
+- **console**: a person with no role sees the product's intro, not an empty console (#642) ([c6abc67](https://github.com/urmzd/humagen/commit/c6abc67b98de0557e18e7f6703fafc41c1079876))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.230.0...v0.231.0)
+
+
 ## 0.224.0 (2026-12-02)
 
 ### Features
