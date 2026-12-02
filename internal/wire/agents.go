@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/urmzd/humagen/pkg/agents"
@@ -71,9 +72,23 @@ type Agents struct {
 	// server runs. Nil admits none.
 	accept func(string) bool
 	now    func() time.Time
+	// wrote is told the tenant of every write: a create, a revision, a
+	// deletion or a retirement, made or attempted (OnWrite).
+	wrote atomic.Pointer[func(tenant string)]
 }
 
 var _ AgentStore = (*Agents)(nil)
+
+// OnWrite has fn told the tenant of every write to its agents through this
+// store, after the write, whether it was taken or refused. It replaces any
+// fn set before.
+func (a *Agents) OnWrite(fn func(tenant string)) { a.wrote.Store(&fn) }
+
+func (a *Agents) written(tenant string) {
+	if fn := a.wrote.Load(); fn != nil && *fn != nil {
+		(*fn)(tenant)
+	}
+}
 
 // NewAgents returns a store over src that accepts the named providers.
 func NewAgents(src *agents.Store, providers ...string) *Agents {
@@ -131,6 +146,7 @@ func (a *Agents) Resolver() *definition.Resolver {
 
 // Create implements AgentStore.
 func (a *Agents) Create(ctx context.Context, tenant string, spec AgentSpec, by string) (Revision, error) {
+	defer a.written(tenant)
 	if tenant == "" {
 		return Revision{}, fmt.Errorf("%w: no tenant", ErrInvalidAgent)
 	}
@@ -162,6 +178,7 @@ func (a *Agents) Create(ctx context.Context, tenant string, spec AgentSpec, by s
 
 // Revise implements AgentStore.
 func (a *Agents) Revise(ctx context.Context, tenant string, spec AgentSpec, expectedRev int, by string) (Revision, error) {
+	defer a.written(tenant)
 	if expectedRev < 0 {
 		return Revision{}, fmt.Errorf("%w: expected revision %d is negative", ErrInvalidAgent, expectedRev)
 	}
@@ -217,6 +234,7 @@ func (a *Agents) write(ctx context.Context, tenant string, spec AgentSpec, held 
 
 // Delete implements AgentStore.
 func (a *Agents) Delete(ctx context.Context, tenant, name string, expectedRev int) error {
+	defer a.written(tenant)
 	if expectedRev < 0 {
 		return fmt.Errorf("%w: expected revision %d is negative", ErrInvalidAgent, expectedRev)
 	}
@@ -237,6 +255,7 @@ func (a *Agents) Delete(ctx context.Context, tenant, name string, expectedRev in
 // Retire retires an agent for good: its name stays taken (agents.Store.Keep).
 // expectedRev, when not 0, is the revision the caller read.
 func (a *Agents) Retire(ctx context.Context, tenant, name string, expectedRev int, by string) error {
+	defer a.written(tenant)
 	if expectedRev < 0 {
 		return fmt.Errorf("%w: expected revision %d is negative", ErrInvalidAgent, expectedRev)
 	}

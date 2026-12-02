@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
+	"time"
 
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/internal/wire"
@@ -268,6 +270,85 @@ func (p *Platform) builtinSpecs() []wire.AgentSpec {
 		}
 	}
 	return append(specs, p.entryBuiltin(specs[0]))
+}
+
+// BuiltinsRecheck is how long a read of a workspace's agents trusts the last
+// check of its built-in agents (EnsureBuiltinsOnRead). A minute: the agents
+// list is read by every console page as it opens, and checking costs a read
+// of each built-in's record, so a person moving between pages checks once.
+// A write through this process (a deletion, a revision) is seen at once; one
+// made by another process is put right within this.
+const BuiltinsRecheck = time.Minute
+
+// builtinChecks is, by workspace, when its built-in agents were last made
+// sure of for a read, and a count of the writes to its agents, so a check
+// that a write overlapped is not trusted.
+type builtinChecks struct {
+	mu sync.Mutex
+	by map[string]builtinCheck
+}
+
+type builtinCheck struct {
+	at     time.Time
+	writes uint64
+}
+
+// writes is the count of writes to a workspace's agents seen so far.
+func (c *builtinChecks) writes(tenant string) uint64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.by[tenant].writes
+}
+
+// fresh reports whether a check made at or after now less BuiltinsRecheck,
+// with no write since, still stands.
+func (c *builtinChecks) fresh(tenant string, now time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	last, ok := c.by[tenant]
+	return ok && !last.at.IsZero() && now.Sub(last.at) < BuiltinsRecheck
+}
+
+// checked records a check begun when the workspace had seen `writes`
+// writes. One that a write overlapped is not recorded.
+func (c *builtinChecks) checked(tenant string, at time.Time, writes uint64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.by == nil {
+		c.by = map[string]builtinCheck{}
+	}
+	if c.by[tenant].writes == writes {
+		c.by[tenant] = builtinCheck{at: at, writes: writes}
+	}
+}
+
+// forget is told of every write to a workspace's agents: the next read
+// checks its built-ins again.
+func (c *builtinChecks) forget(tenant string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.by == nil {
+		c.by = map[string]builtinCheck{}
+	}
+	c.by[tenant] = builtinCheck{writes: c.by[tenant].writes + 1}
+}
+
+// EnsureBuiltinsOnRead is EnsureBuiltins for a read of a workspace's agents:
+// it checks at most once a BuiltinsRecheck, and again after any write to
+// the workspace's agents through this process. Every path that acts on an
+// agent calls EnsureBuiltins itself, unthrottled.
+func (p *Platform) EnsureBuiltinsOnRead(ctx context.Context, tenant string) error {
+	now := p.now()
+	if p.builtinsRead.fresh(tenant, now) {
+		return nil
+	}
+	writes := p.builtinsRead.writes(tenant)
+	if err := p.EnsureBuiltins(ctx, tenant); err != nil {
+		return err
+	}
+	// Its own writes count: the next read checks once more, and finds nothing to do.
+	p.builtinsRead.checked(tenant, now, writes)
+	return nil
 }
 
 // EnsureBuiltins makes sure a tenant has the agents every workspace has, the

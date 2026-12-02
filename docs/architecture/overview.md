@@ -1519,6 +1519,10 @@ Only a latest revision written by `platform` receives automatic upgrades.
 Workspace edits retain the package version they were based on and are never
 overwritten by `EnsureBuiltins`, which adds the entry and approval agents and
 only keeps the store's installed agents current: it never adds or restores one.
+`GET /api/agents`, which every console page reads as it opens, runs it at most
+once a minute per workspace (`BuiltinsRecheck`), and again on the next read
+after any write to the workspace's agents through the same process. A
+built-in removed by another process comes back within that minute.
 
 Whether a package is installed is read from the workspace's agents, never
 stored: it is installed while any of its agents is there, not retired.
