@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.228.0 (2026-12-02)
+
+### Features
+
+- **humagen**: record the public face, and hold a breaking change to its conditions (#637) ([8ea10b4](https://github.com/urmzd/humagen/commit/8ea10b43c30d34d7ecc8087bd528554c9ec4f8e7))
+
+### Performance
+
+- **console**: read an answer's journal when the answer comes on view, not for every answer on open (#644) ([8e14f97](https://github.com/urmzd/humagen/commit/8e14f97683a22b92e41373d98be1c21656dae808))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.227.0...v0.228.0)
+
+
 ## 0.224.0 (2026-12-02)
 
 ### Features
