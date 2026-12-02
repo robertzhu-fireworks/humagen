@@ -505,7 +505,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		// administrators add in the console.
 		ConfiguredModelsOnly: true,
 		ShipBuiltins:         true,
-		ModelKinds:           platform.ModelKinds{Build: workspaceModel, Probe: workspaceProbe},
+		ModelKinds:           platform.ModelKinds{Build: workspaceModel, Probe: workspaceProbe, BuildNative: workspaceNativeModel},
 		DeclaredKinds:        declaredKinds(file.cfg),
 		Blobs:                blobs,
 		Embedder:             embedder,

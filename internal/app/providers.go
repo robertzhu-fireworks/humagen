@@ -37,7 +37,15 @@ import (
 // is built, which is every turn, and is held only by the adapter that turn
 // uses.
 func modelProvider(kind, name string, b spec.ModelBlock, keys credref.Resolver) native.ProviderFunc {
-	return modelProviderKey(kind, name, b, refKey(b, keys))
+	return modelProviderKey(kind, name, b, refKey(b, keys), nil)
+}
+
+// nativeModel is a declared model block as its native tools need it: what
+// it allows, and the provider built with tools sent as native tools.
+func nativeModel(kind, name string, b spec.ModelBlock, keys credref.Resolver) platform.NativeModel {
+	return platform.NativeModel{Allowed: slices.Clone(b.NativeTools), Build: func(tools []saigetypes.ServerTool) native.ProviderFunc {
+		return modelProviderKey(kind, name, b, refKey(b, keys), tools)
+	}}
 }
 
 // refKey reads a declared model's key reference with keys; a model with no
@@ -54,7 +62,13 @@ func refKey(b spec.ModelBlock, keys credref.Resolver) platform.KeyFunc {
 // workspaceModel builds a provider a workspace's administrators set up
 // (platform.ModelKinds.Build), with its key read by the platform.
 func workspaceModel(kind, name string, b spec.ModelBlock, key platform.KeyFunc) native.ProviderFunc {
-	return modelProviderKey(kind, name, spec.ModelDefaults(kind, b), key)
+	return modelProviderKey(kind, name, spec.ModelDefaults(kind, b), key, nil)
+}
+
+// workspaceNativeModel is workspaceModel with tools sent as native tools
+// (platform.ModelKinds.BuildNative).
+func workspaceNativeModel(kind, name string, b spec.ModelBlock, key platform.KeyFunc, tools []saigetypes.ServerTool) native.ProviderFunc {
+	return modelProviderKey(kind, name, spec.ModelDefaults(kind, b), key, tools)
 }
 
 // anthropicAdapter builds the adapter an Anthropic model block asks for.
@@ -151,8 +165,10 @@ func workspaceProbe(kind string, b spec.ModelBlock, key platform.KeyFunc) platfo
 }
 
 // modelProviderKey is modelProvider with its key read by key, when a turn
-// builds the provider.
-func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFunc) native.ProviderFunc {
+// builds the provider. tools are sent as the provider's own server tools:
+// Anthropic's and Google's adapters send them, and the OpenAI adapter
+// refuses any, as the platform never asks it for one.
+func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFunc, tools []saigetypes.ServerTool) native.ProviderFunc {
 	return func(s native.Spec) (saigetypes.Provider, error) {
 		if s.Model == "" {
 			return nil, fmt.Errorf("%w: agent %q asks for the %s provider with no model", native.ErrInvalid, s.Name, name)
@@ -164,8 +180,12 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFu
 		var p saigetypes.Provider
 		switch kind {
 		case "anthropic":
+			var more []anthropic.Option
+			if len(tools) > 0 {
+				more = append(more, anthropic.WithServerTools(tools...))
+			}
 			var a *anthropic.Adapter
-			a, err = anthropicAdapter(anthropic.Config{APIKey: key, Model: saigetypes.ModelID(s.Model)}, b, s.Effort, os.Getenv("ANTHROPIC_BASE_URL"))
+			a, err = anthropicAdapter(anthropic.Config{APIKey: key, Model: saigetypes.ModelID(s.Model)}, b, s.Effort, os.Getenv("ANTHROPIC_BASE_URL"), more...)
 			p = a
 		case "google":
 			var opts []google.Option
@@ -178,8 +198,14 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFu
 					MaxOutputTokens: int32(min(n, math.MaxInt32)), //nolint:gosec // G115: held to 32 bits here
 				}))
 			}
+			if len(tools) > 0 {
+				opts = append(opts, google.WithServerTools(tools...))
+			}
 			p, err = google.New(context.Background(), google.Config{APIKey: key, Model: saigetypes.ModelID(s.Model)}, opts...)
 		default:
+			if len(tools) > 0 {
+				return nil, fmt.Errorf("%w: agent %q: the %s provider cannot send native tools", native.ErrInvalid, s.Name, name)
+			}
 			base := b.BaseURL
 			if base == "" {
 				base = native.DefaultOpenAIBaseURL

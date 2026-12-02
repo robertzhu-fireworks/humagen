@@ -945,8 +945,24 @@ export interface ModelProvider {
   key_stored?: boolean;
   /** The provider is off and its configuration and key are retained. */
   disabled?: boolean;
+  /** The tools the provider may run itself. Empty allows none. */
+  native_tools?: NativeToolName[];
   added_by?: string;
   added_at?: string;
+}
+
+/** A tool a model's provider may run itself, in place of Humagen's tool of the same name. */
+export type NativeToolName = "web_search";
+
+/** The native tools of one model behind one provider. */
+export interface ModelNativeTools {
+  provider: string;
+  model: string;
+  kind?: string;
+  /** The server tool kinds saige's catalog lists for the model where the adapter can send them. It may name tools Humagen does not run yet. */
+  available: string[];
+  allowed: NativeToolName[];
+  runs: NativeToolName[];
 }
 
 /** One agent's answer to whether it should take a message that names no agent. */
@@ -7240,6 +7256,7 @@ export interface ListModelProvidersResponseProvidersItem {
   declared: boolean;
   kind?: "anthropic" | "google" | "openai";
   source?: "deployment" | "workspace";
+  native_tools?: NativeToolName[];
 }
 
 export interface ListModelProvidersResponse {
@@ -7254,6 +7271,7 @@ export interface SetModelProviderBody {
   vertex?: ModelProviderVertex;
   key_ref?: string;
   key?: string;
+  native_tools?: NativeToolName[];
 }
 
 export interface SetModelProviderEnabledBody {

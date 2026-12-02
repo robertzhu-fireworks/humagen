@@ -604,6 +604,35 @@ func TestAModelBlocksOutputCapIsReadFromTheFile(t *testing.T) {
 	}
 }
 
+// A model block allows no native tool unless it names one, and names only
+// the ones Humagen can run.
+func TestAModelBlocksNativeToolsAreReadFromTheFile(t *testing.T) {
+	load := func(block string) (ModelBlock, error) {
+		path := filepath.Join(t.TempDir(), "humagen.yaml")
+		writeFile(t, path, "api_version: humagen/v1\nkind: System\n---\napi_version: humagen/v1\nkind: Platform\nmetadata: {name: default}\nspec:\n  models:\n    - name: gemini\n      kind: google\n      google: "+block+"\n")
+		cfg, err := Load(path)
+		if err == nil {
+			err = cfg.Check(Kinds{})
+		}
+		if err != nil {
+			return ModelBlock{}, err
+		}
+		return Block[ModelBlock](cfg.Platforms[0].Spec.Models[0].Slot)
+	}
+	b, err := load("{key: {ref: env:K}}")
+	if err != nil || len(b.NativeTools) != 0 {
+		t.Fatalf("a block that names no native tool read as %v, %v", b.NativeTools, err)
+	}
+	if b, err = load("{key: {ref: env:K}, native_tools: [web_search]}"); err != nil || !slices.Equal(b.NativeTools, []string{NativeWebSearch}) {
+		t.Fatalf("native_tools read as %v, %v", b.NativeTools, err)
+	}
+	for _, bad := range []string{"[code_execution]", "[web_search, web_search]", "[shell]"} {
+		if _, err := load("{key: {ref: env:K}, native_tools: " + bad + "}"); err == nil || !strings.Contains(err.Error(), "native_tools") {
+			t.Errorf("native_tools: %s: %v", bad, err)
+		}
+	}
+}
+
 func TestRoomsAreBounded(t *testing.T) {
 	for _, bad := range []Rooms{{TailInterval: "soon"}, {TailInterval: "10ms"}, {CoalesceAbove: -1}, {MaxRunsPerPerson: 5000}} {
 		if _, err := bad.Config(); err == nil {

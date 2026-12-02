@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -327,5 +328,108 @@ func TestAModelBlocksOutputCapIsSentToEveryKind(t *testing.T) {
 				t.Fatalf("%s = %d, want %d (-1 is no cap sent)", strings.Join(c.field, "."), got, c.want)
 			}
 		})
+	}
+}
+
+// A declared model block that allows native web search builds a provider
+// that sends the provider's own search tool when the platform asks for it:
+// Anthropic's web search tool with its use cap, and Gemini's grounding with
+// Google Search. The OpenAI adapter cannot send one, so asking it is an
+// error, and the platform never asks it (platform's
+// TestNativeWebSearchReplacesTheWebSearchToolOnlyWhereAllowedAndSupported).
+func TestANativeWebSearchReachesEachProvidersRequest(t *testing.T) {
+	keys := credref.Resolver{LookupEnv: func(string) (string, bool) { return "k", true }}
+	tools := []saigetypes.ServerTool{saigetypes.WebSearchTool(5)}
+	for _, c := range []struct{ kind, model string }{
+		{"anthropic", "claude-sonnet-5-5"},
+		{"google", "gemini-3-flash-preview"},
+	} {
+		t.Run(c.kind, func(t *testing.T) {
+			srv, seen := bodiesSent(t)
+			b := spec.ModelBlock{Key: &spec.Ref{Ref: "env:K"}, BaseURL: srv.URL, NativeTools: []string{spec.NativeWebSearch}}
+			if c.kind == "google" {
+				b.BaseURL = ""
+				t.Setenv("GOOGLE_GEMINI_BASE_URL", srv.URL)
+			}
+			n := nativeModel(c.kind, c.kind, b, keys)
+			if !slices.Equal(n.Allowed, []string{spec.NativeWebSearch}) {
+				t.Fatalf("allowed = %v", n.Allowed)
+			}
+			p, err := n.Build(tools)(native.Spec{Name: "a", Model: c.model})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ask(t, p)
+			var body map[string]any
+			select {
+			case body = <-seen:
+			default:
+				t.Fatal("no request reached the provider")
+			}
+			raw, _ := json.Marshal(body["tools"])
+			t.Logf("%s tools = %s", c.kind, raw)
+			list, _ := body["tools"].([]any)
+			found := false
+			for _, tool := range list {
+				m, _ := tool.(map[string]any)
+				switch c.kind {
+				case "anthropic":
+					if typ, _ := m["type"].(string); strings.HasPrefix(typ, "web_search") {
+						found = m["max_uses"] == float64(5)
+					}
+				case "google":
+					if _, ok := m["googleSearch"]; ok {
+						found = true
+					}
+				}
+			}
+			if !found {
+				t.Fatalf("the %s request carries no native web search: %s", c.kind, raw)
+			}
+			// The same block built for a turn without native tools sends none.
+			srv2, seen2 := bodiesSent(t)
+			if c.kind == "google" {
+				t.Setenv("GOOGLE_GEMINI_BASE_URL", srv2.URL)
+			} else {
+				b.BaseURL = srv2.URL
+			}
+			plain, err := modelProvider(c.kind, c.kind, b, keys)(native.Spec{Name: "a", Model: c.model})
+			if err != nil {
+				t.Fatal(err)
+			}
+			ask(t, plain)
+			if body := <-seen2; body["tools"] != nil {
+				raw, _ := json.Marshal(body["tools"])
+				t.Fatalf("a turn without native tools sent %s", raw)
+			}
+		})
+	}
+	t.Run("openai", func(t *testing.T) {
+		b := spec.ModelBlock{Key: &spec.Ref{Ref: "env:K"}, NativeTools: []string{spec.NativeWebSearch}}
+		if _, err := nativeModel("openai", "openai", b, keys).Build(tools)(native.Spec{Name: "a", Model: "gpt-5"}); err == nil || !strings.Contains(err.Error(), "cannot send native tools") {
+			t.Fatalf("the openai provider built with a native tool: %v", err)
+		}
+	})
+}
+
+// Only a declared block that allows a native tool is offered to the platform
+// as a native model: default deny.
+func TestOnlyABlockThatAllowsANativeToolIsANativeModel(t *testing.T) {
+	cfg := spec.Config{Platforms: []spec.Platform{{Metadata: spec.Metadata{Name: "default"}, Spec: spec.PlatformSpec{Models: []spec.Model{
+		{Slot: spec.Slot{Kind: "google", Block: json.RawMessage(`{"key": {"ref": "env:K"}, "native_tools": ["web_search"]}`)}, ModelShared: spec.ModelShared{Name: "gemini"}},
+		{Slot: spec.Slot{Kind: "anthropic", Block: json.RawMessage(`{"key": {"ref": "env:K"}}`)}, ModelShared: spec.ModelShared{Name: "claude"}},
+	}}}}}
+	ext, err := fileExtensions(t.Context(), Options{}, cfg, credref.Resolver{LookupEnv: func(string) (string, bool) { return "k", true }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ext.Providers["gemini"] == nil || ext.Providers["claude"] == nil {
+		t.Fatalf("providers = %v", ext.ProviderNames())
+	}
+	if _, ok := ext.Native["claude"]; ok {
+		t.Fatal("a block that allows no native tool is a native model")
+	}
+	if n, ok := ext.Native["gemini"]; !ok || !slices.Equal(n.Allowed, []string{spec.NativeWebSearch}) {
+		t.Fatalf("native = %+v", ext.Native)
 	}
 }

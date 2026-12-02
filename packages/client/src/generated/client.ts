@@ -194,6 +194,7 @@ import type {
   MessageNode,
   MessageTrace,
   MessagesInput,
+  ModelNativeTools,
   ModelProvider,
   Note,
   NoteInput,
@@ -2702,6 +2703,37 @@ turned off until those assignments are moved.
     return this.rawRequest<ModelProvider>("PATCH", path, {
       body,
       contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** A native tool runs inside the provider's own model call. `available`
+is what saige's model catalog lists for the model where the provider's
+adapter can send it, and may name tools Humagen does not run yet.
+`allowed` is what the provider allows. `runs` is what a turn on this
+model alone uses for an agent granted the tool of the same name; a
+turn whose fallback cannot run one keeps Humagen's own tool.
+ */
+  async getModelNativeTools(name: string, model: string, options?: RequestOptions): Promise<ModelNativeTools> {
+    let path = "/api/model-providers/{name}/native-tools";
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (model !== undefined && model !== null) _q.set("model", String(model));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.request<ModelNativeTools>("GET", path, {
+      ...options,
+    });
+  }
+
+  async getModelNativeToolsRaw(name: string, model: string, options?: RequestOptions): Promise<ApiResponse<ModelNativeTools>> {
+    let path = "/api/model-providers/{name}/native-tools";
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (model !== undefined && model !== null) _q.set("model", String(model));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.rawRequest<ModelNativeTools>("GET", path, {
       ...options,
     });
   }

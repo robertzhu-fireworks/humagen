@@ -79,8 +79,9 @@ func (p *Platform) sourcesFor(tag event.Envelope, edge call.Edge, project string
 // workspace's model policy for the one the agent names (resolveModel), the
 // knowledge sources the run was pinned with (withSources), and the skills it
 // was told to use, ahead of its text (withSkills), and the background tools
-// every agent's turn for a person has (withBackgroundTools). The pinned
-// definition itself is never changed.
+// every agent's turn for a person has (withBackgroundTools), and, last, the
+// tools its models run themselves (withNativeTools). The pinned definition
+// itself is never changed.
 func (p *Platform) resolveRevision(req runtime.Request) (runtime.Request, error) {
 	var promptErr error
 	if req, promptErr = withPromptLayers(req); promptErr != nil {
@@ -125,7 +126,10 @@ func (p *Platform) resolveRevision(req runtime.Request) (runtime.Request, error)
 		return req, err
 	}
 	req, err = withSkills(p.withSkillHints(req), p.hostSkillFiles)
-	return triageTools(req), err
+	if err != nil {
+		return triageTools(req), err
+	}
+	return p.withNativeTools(triageTools(req)), nil
 }
 
 // withSources adds the knowledge sources a run's tag was pinned with to its

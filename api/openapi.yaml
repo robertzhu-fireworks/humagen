@@ -2597,6 +2597,10 @@ paths:
                         declared: {type: boolean}
                         kind: {type: string, enum: [anthropic, google, openai]}
                         source: {type: string, enum: [deployment, workspace]}
+                        native_tools:
+                          description: The tools the provider may run itself, for an agent granted the tool of the same name. Empty allows none.
+                          type: array
+                          items: {$ref: "#/components/schemas/NativeToolName"}
                   kinds:
                     description: The kinds an administrator may set up.
                     type: array
@@ -2639,6 +2643,14 @@ paths:
                 vertex: {$ref: "#/components/schemas/ModelProviderVertex"}
                 key_ref: {type: string}
                 key: {type: string, maxLength: 4096, writeOnly: true}
+                native_tools:
+                  description: |
+                    The tools the provider may run itself, in place of Humagen's
+                    tool of the same name, for an agent granted it. Left out, a
+                    replaced provider keeps its list and a new one allows none.
+                  type: array
+                  maxItems: 8
+                  items: {$ref: "#/components/schemas/NativeToolName"}
       responses:
         "200":
           description: The provider as set up, with no key.
@@ -2701,6 +2713,34 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /api/model-providers/{name}/native-tools:
+    get:
+      operationId: getModelNativeTools
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string, pattern: "^[a-z0-9][a-z0-9-]{0,62}$"}}
+        - {name: model, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 200}}
+      tags: [agents]
+      summary: Report the native tools of one model behind one provider
+      description: |
+        A native tool runs inside the provider's own model call. `available`
+        is what saige's model catalog lists for the model where the provider's
+        adapter can send it, and may name tools Humagen does not run yet.
+        `allowed` is what the provider allows. `runs` is what a turn on this
+        model alone uses for an agent granted the tool of the same name; a
+        turn whose fallback cannot run one keeps Humagen's own tool.
+      x-permission: agents:read
+      x-readonly: true
+      responses:
+        "200":
+          description: The model's native tools.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ModelNativeTools"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
         "500": {$ref: "#/components/responses/ServerError"}
   /api/model-providers/{name}/check:
     post:
@@ -14077,8 +14117,34 @@ components:
         key_ref: {type: string, description: "The key's env:NAME reference, when it is one."}
         key_stored: {type: boolean, description: A value is kept for it in the secret store.}
         disabled: {type: boolean, description: The provider is off and its configuration and key are retained.}
+        native_tools:
+          description: The tools the provider may run itself. Empty allows none.
+          type: array
+          items: {$ref: "#/components/schemas/NativeToolName"}
         added_by: {type: string}
         added_at: {type: string, format: date-time}
+    NativeToolName:
+      description: A tool a model's provider may run itself, in place of Humagen's tool of the same name.
+      type: string
+      enum: [web_search]
+    ModelNativeTools:
+      description: The native tools of one model behind one provider.
+      type: object
+      required: [provider, model, available, allowed, runs]
+      properties:
+        provider: {type: string}
+        model: {type: string}
+        kind: {type: string}
+        available:
+          description: The server tool kinds saige's catalog lists for the model where the adapter can send them. It may name tools Humagen does not run yet.
+          type: array
+          items: {type: string}
+        allowed:
+          type: array
+          items: {$ref: "#/components/schemas/NativeToolName"}
+        runs:
+          type: array
+          items: {$ref: "#/components/schemas/NativeToolName"}
     JoinDecision:
       description: One agent's answer to whether it should take a message that names no agent.
       type: object

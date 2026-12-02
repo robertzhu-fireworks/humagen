@@ -31,6 +31,10 @@ type Extensions struct {
 	// Probes check a provider of the same name for Health, without a
 	// completion. A provider with none is listed, unchecked.
 	Probes map[string]Probe
+	// Native are the providers of Providers that can run native tools, by
+	// name: what each allows and how to build it with some
+	// (native_tools.go). A provider not here runs none.
+	Native map[string]NativeModel
 	// Catalogs resolve tool names no connector or built-in tool does, in order.
 	Catalogs []runtime.Catalog
 	// ToolProviders are MCP servers recorded at startup, each with the tools

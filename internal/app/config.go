@@ -379,6 +379,12 @@ func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credre
 				}
 				b = spec.ModelDefaults(m.Kind, b)
 				ext.Providers[m.Name] = modelProvider(m.Kind, m.Name, b, keys)
+				if len(b.NativeTools) > 0 {
+					if ext.Native == nil {
+						ext.Native = map[string]platform.NativeModel{}
+					}
+					ext.Native[m.Name] = nativeModel(m.Kind, m.Name, b, keys)
+				}
 				ext.Probes[m.Name] = modelProbe(m.Kind, b, keys)
 			default:
 				fn, err := build[native.ProviderFunc](ctx, o, spec.SlotModels, m.Slot)
