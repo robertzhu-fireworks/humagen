@@ -73,7 +73,7 @@ func TestAJoiningAgentIsSentASummaryOfTheOldestTurns(t *testing.T) {
 		return wire.TextOf(r.Tag())
 	}
 	first := ask("catch up")
-	if strings.Contains(first, "earlier turns omitted") || !strings.Contains(first, "earlier turns, made by Humagen without a model; not anyone's words)") {
+	if strings.Contains(first, "earlier turns omitted") || !strings.Contains(first, "earlier turns, shortened by Humagen without a model to who spoke and how each turn began)") {
 		t.Fatalf("the joining agent is not sent a marked summary:\n%s", first)
 	}
 	if !strings.Contains(first, "Turn 8: and part 8?") {
@@ -108,5 +108,18 @@ func TestAJoiningAgentIsSentASummaryOfTheOldestTurns(t *testing.T) {
 	}
 	if got := ask("anything new?"); !strings.Contains(got, "earlier turns, written by a model; not anyone's words)") {
 		t.Fatalf("the memory agent's summary did not take the extract's place:\n%s", got)
+	}
+	// Deleting the session removes its summaries with its notes.
+	if !p.HasHistorySummary(tenant, root.ID) {
+		t.Fatal("the session keeps no summary")
+	}
+	if _, err := p.ArchiveThread(admin, root.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.ApproveDeletion(admin, root.ID); err != nil {
+		t.Fatal(err)
+	}
+	if p.HasHistorySummary(tenant, root.ID) {
+		t.Fatal("a deleted session keeps its summary")
 	}
 }

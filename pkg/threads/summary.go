@@ -84,15 +84,15 @@ func summaryBudget(limit int) int { return max(0, min(MaxSummary, limit/4)) }
 // summaryLine is the line a summary is sent as, marked as a summary and
 // as no one's words. It starts with "(", which no speaker's label does.
 func summaryLine(s HistorySummary, limit int) string {
-	by := "made by Humagen without a model"
-	if s.Model {
-		by = "written by a model"
-	}
 	text := flat(s.Text)
 	if budget := summaryBudget(limit); utf8.RuneCountInString(text) > budget {
 		text = string([]rune(text)[:max(0, budget-1)]) + "…"
 	}
-	return fmt.Sprintf("(summary of the %d earlier turns, %s; not anyone's words) %s", s.Turns, by, text)
+	if s.Model {
+		return fmt.Sprintf("(summary of the %d earlier turns, written by a model; not anyone's words) %s", s.Turns, text)
+	}
+	// An extract quotes who spoke and how each turn began: it says so.
+	return fmt.Sprintf("(the %d earlier turns, shortened by Humagen without a model to who spoke and how each turn began) %s", s.Turns, text)
 }
 
 // Fold reports how many of the oldest turns of before a new summary should

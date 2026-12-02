@@ -47,7 +47,7 @@ func TestASummaryStandsForTheTurnsLeftOut(t *testing.T) {
 	if strings.Contains(got, "earlier turns omitted)") {
 		t.Fatalf("turns are still left out beside the summary:\n%s", got)
 	}
-	marked := fmt.Sprintf("(summary of the %d earlier turns, made by Humagen without a model; not anyone's words) ", cut)
+	marked := fmt.Sprintf("(the %d earlier turns, shortened by Humagen without a model to who spoke and how each turn began) ", cut)
 	if !strings.Contains(got, "\n"+marked) {
 		t.Fatalf("the summary is not marked:\n%s", got)
 	}
