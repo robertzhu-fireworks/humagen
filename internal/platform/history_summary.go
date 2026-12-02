@@ -58,18 +58,27 @@ type branchSummary struct {
 	Asked  string `json:"asked,omitempty"`
 }
 
-// bestFor is the kept summary that stands for the most turns of before.
+// bestFor is the kept summary that stands for the most turns of before. A
+// summary is one only when before holds as many turns up to its last as it
+// was made from: a view of the room that holds turns its maker's did not
+// (a follow-up posted in between) is not sent a summary that would drop
+// them, and gets one made from its own turns.
 func (r historyRecord) bestFor(before []threads.Turn) threads.HistorySummary {
 	keys := threads.Keys(before)
-	at := map[string]int{}
+	at, upTo := map[string]int{}, map[string]int{}
+	n := 0
 	for i, k := range keys {
-		at[k] = i
+		if k == "" {
+			continue
+		}
+		n++
+		at[k], upTo[k] = i, n
 	}
 	var best threads.HistorySummary
-	n := -1
+	most := -1
 	for _, b := range r.Branches {
-		if i, ok := at[b.Through]; ok && i > n {
-			best, n = b.HistorySummary, i
+		if i, ok := at[b.Through]; ok && i > most && upTo[b.Through] == b.Turns {
+			best, most = b.HistorySummary, i
 		}
 	}
 	return best
@@ -91,7 +100,7 @@ func (p *Platform) askSummarized(tenant string, th threads.Thread, room []thread
 	if th.ID == "" || p.histories == nil {
 		return threads.Ask(before, limit, names, by, text)
 	}
-	shared := p.withheld(tenant, room, "")
+	shared := p.sharedRoom(tenant, room)
 	var cur threads.HistorySummary
 	if rec, err := p.histories.Lookup(tenant, th.ID); err == nil {
 		cur = rec.Value.bestFor(before)
@@ -125,6 +134,28 @@ func (p *Platform) askSummarized(tenant string, th threads.Thread, room []thread
 	}
 	return threads.AskSummarized(before, limit, names, by, text, cur)
 }
+
+// sharedRoom is the room as a summary everyone in the conversation is sent
+// may hold it: every answer that carried something private of a person
+// (carriesPrivate: their own account, their own notes, their own skill, a
+// private flag) replaced by a note, the same rule a session's notes keep.
+func (p *Platform) sharedRoom(tenant string, room []threads.Turn) []threads.Turn {
+	out := p.withheld(tenant, room, "")
+	ctx := context.Background()
+	for i, turn := range out {
+		if turn.Run == nil || !p.carriesPrivate(ctx, *turn.Run) {
+			continue
+		}
+		r := *turn.Run
+		r.Answer = privateAnswerNote
+		out[i] = threads.RunTurn(r)
+	}
+	return out
+}
+
+// privateAnswerNote is what a summary holds in place of an answer that
+// carried something private of a person.
+const privateAnswerNote = "(This answer used what one person keeps to themselves, so it is not summarized.)"
 
 // summarySource is what a model is asked to summarize: the summary before,
 // then the turns after it up to the nth, bounded, the newest kept.
