@@ -74,6 +74,9 @@ func (p *Platform) recordContextUse(tag event.Envelope, project string) {
 	if personal := wire.EphemeralOf(tag); personal != "" {
 		sent = personal + "\n\n" + sent
 	}
+	if shared := wire.SharedOf(tag); shared != "" {
+		sent = shared + "\n\n" + sent
+	}
 	for _, owner := range owners {
 		if err := p.Memory.UsedRendered(tag.Tenant, owner, sent, p.now()); err != nil {
 			p.log.Warn("platform: memory use could not be recorded", "error", err)
@@ -106,17 +109,12 @@ func (p *Platform) personalReaches(tenant, project, thread, subject string) bool
 // reaches a model. Ask is an explicit tool approval path, never an automatic read.
 // The conversation whose notes the turn is sent is the one meta files it in.
 //
-// It is, in this order: how the person prefers to be briefed and the
-// channel's purpose; then every layer of notes, held together to
-// memory.MaxTurnNotes (fitNotes) and fenced off as remembered data that
-// ranks below instructions; then body. A person's own layers go only where
-// they alone read the answer (personalReaches).
-//
-// The person's own layers are returned apart, as ephemeral: they are sent
-// with this turn only (wire.Raise.Ephemeral), ahead of its text, and a
-// session's transcript never keeps them. Their notes share the turn's
-// budget with the rest and keep the same fence.
-func (p *Platform) turnContext(tenant, project, channel, agent, subject, body string, meta map[string]string) (text, ephemeral string) {
+// The shared block holds the channel purpose and authorized shared notes.
+// A person's own layers go only where they alone read the answer
+// (personalReaches). A shared notes budget (fitNotes) applies to both.
+// The runtime sends those blocks before the request and leaves them out of
+// the session transcript, so later turns read only the layers they can use.
+func (p *Platform) turnContext(tenant, project, channel, agent, subject, body string, meta map[string]string) (text, shared, ephemeral string) {
 	decision := p.ActionDecision(tenant, project, agent, subject, operations.ReadContext)
 	withheld := decision == operations.Ask || decision == operations.Never || meta[operations.MetaForceAsk] == "true"
 	thread := meta[runs.MetaThread]
@@ -134,7 +132,7 @@ func (p *Platform) turnContext(tenant, project, channel, agent, subject, body st
 		layers = slices.DeleteFunc(layers, func(l ContextLayer) bool { return noteKinds[l.Kind] })
 	}
 	p.fitNotes(layers)
-	var personal, shared []ContextLayer
+	var personal, common []ContextLayer
 	for _, l := range layers {
 		if l.Kind == "personal_notes" && l.Sent {
 			meta["_humagen.context.personal_memory"] = "true"
@@ -142,10 +140,16 @@ func (p *Platform) turnContext(tenant, project, channel, agent, subject, body st
 		if personalKinds[l.Kind] {
 			personal = append(personal, l)
 		} else {
-			shared = append(shared, l)
+			common = append(common, l)
 		}
 	}
-	return renderTurnLayers(shared, body), renderLayers(personal)
+	shared, ephemeral = renderLayers(common), renderLayers(personal)
+	// Configured runtimes receive the request text in its established form.
+	// The native runtime supports the separate cacheable block.
+	if p.cfg.Runtime != nil && shared != "" {
+		return shared + "\n\n" + body, "", ephemeral
+	}
+	return body, shared, ephemeral
 }
 
 // personalKinds are the layers that belong to the person asking

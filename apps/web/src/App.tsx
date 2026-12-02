@@ -98,8 +98,8 @@ import {
   type AgentProfile,
   AgentProfiles,
   button,
-  HubTabLabel,
   Page,
+  PageChrome,
   Presence,
   Problem,
   primary,
@@ -410,6 +410,7 @@ function Console({
       return !was;
     });
   const narrow = useNarrow();
+  const [phoneBar, setPhoneBar] = useState<HTMLDivElement | null>(null);
   const drawer = open && narrow;
 
   // With no model provider at all, nothing can answer: an administrator's first stop is
@@ -772,8 +773,6 @@ function Console({
             />
           )}
         </Presence>
-        <DrawerButton open={open} inboxCount={badge} onOpen={() => setOpen(true)} />
-        {/* On a phone the drawer button sits in the corner, so the page starts below it. */}
         <main
           ref={content}
           data-arriving={arrived ? undefined : ""}
@@ -781,13 +780,21 @@ function Console({
           inert={drawer || undefined}
           className="humagen-content flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
         >
-          <HubTabLabel.Provider
-            value={
+          {narrow && (
+            <div className="humagen-phone-bar" data-phone-bar>
+              <DrawerButton open={open} inboxCount={badge} onOpen={() => setOpen(true)} />
+              <div ref={setPhoneBar} className="min-w-0 flex-1" />
+            </div>
+          )}
+          <PageChrome.Provider
+            value={{
+              bar: narrow ? phoneBar : null,
               // A hub with one tab shows no strip; its page keeps its own title.
-              workspaceHub(route) && hubTabs(workspaceHub(route)!, route, can).length > 1
-                ? hubTabs(workspaceHub(route)!, route, can).find((tab) => tab.active)?.label
-                : undefined
-            }
+              hubLabel:
+                workspaceHub(route) && hubTabs(workspaceHub(route)!, route, can).length > 1
+                  ? hubTabs(workspaceHub(route)!, route, can).find((tab) => tab.active)?.label
+                  : undefined,
+            }}
           >
             {(() => {
               const pages = (
@@ -1742,7 +1749,7 @@ function Console({
                 pages
               );
             })()}
-          </HubTabLabel.Provider>
+          </PageChrome.Provider>
         </main>
         <div id="humagen-inspector-dock" className="humagen-inspector-dock" />
       </div>
