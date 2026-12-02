@@ -1056,11 +1056,15 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	if p.afterAccept != nil {
 		p.afterAccept(tag)
 	}
-	// The run's record keeps what was asked, never the person's own layers
-	// sent with it for this turn only (turnContext): those stay in the
-	// ledger alone, which every attempt of the turn reads.
+	// The run index keeps the existing text projection for inspection. The
+	// accepted tag keeps the shared block separate for inference and replay.
+	// The asker's own layers stay in the ledger alone.
 	recorded := tag
 	wire.SetEphemeral(&recorded, "")
+	if shared := wire.SharedOf(recorded); shared != "" {
+		wire.SetText(&recorded, shared+"\n\n"+wire.TextOf(recorded))
+		wire.SetShared(&recorded, "")
+	}
 	if err := p.Runs.Record(acc.RunID, recorded, wire.RevOf(acc.Version)); err != nil {
 		return runs.Run{}, err
 	}
@@ -1141,8 +1145,9 @@ func (p *Platform) pin(tag event.Envelope, edge call.Edge, project string, withi
 	if scheduled {
 		// turnContext marks meta when it sends a person's own notes
 		// (MetaPersonalMemoryContext), so the mark is kept on the tag.
-		text, personal := p.turnContext(tag.Tenant, project, "", tag.Agent, personOf(wire.ActorOf(tag)), wire.TextOf(tag), meta)
+		text, shared, personal := p.turnContext(tag.Tenant, project, "", tag.Agent, personOf(wire.ActorOf(tag)), wire.TextOf(tag), meta)
 		wire.SetText(&tag, text)
+		wire.SetShared(&tag, shared)
 		wire.SetEphemeral(&tag, personal)
 	}
 	wire.SetContext(&tag, meta)
