@@ -25,11 +25,11 @@ test("the splash names the product, says its one line, and offers the way out", 
   assert.match(html, /<button[^>]*>Sign Out<\/button>/);
 });
 
-test("Humagen's own mark arrives as four solid blocks with eyes, hidden from a screen reader", () => {
+test("Humagen's own mark arrives as four cubes with eyes, hidden from a screen reader", () => {
   const html = renderToStaticMarkup(
     <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
   );
-  assert.equal((html.match(/class="splash-block /g) ?? []).length, 4);
+  assert.equal((html.match(/class="splash-cube /g) ?? []).length, 4);
   assert.match(html, /<div class="splash-solid [^"]*" aria-hidden="true"/);
   assert.equal((html.match(/class="splash-eyes /g) ?? []).length, 4, "each block has its eyes");
 });
@@ -60,11 +60,13 @@ test("nothing moves for someone who asked for less motion", () => {
   assert.doesNotMatch(outside, /animation\s*:/, "an animation is set outside the query");
   // Only keyframes stand outside the query, and a keyframe does nothing alone.
   assert.equal(css.slice(0, start).trim(), "", "a rule is set outside the query");
-  // A block starts behind the viewer and needs no fade. A fade would flatten it.
-  assert.doesNotMatch(
-    css.slice(css.indexOf("@keyframes splash-fly"), css.indexOf("@keyframes splash-drift")),
-    /opacity/,
-  );
+  // A cube starts behind the viewer and needs no fade. A fade on it, or on
+  // anything that holds it, would flatten it to a tile.
+  for (const part of ["orbit", "arm-0", "upright-0", "turn-0"]) {
+    const rule = css.match(new RegExp(`@keyframes splash-${part}\\{.*`))?.[0] ?? "";
+    assert.ok(rule.length > 0, `splash-${part} has keyframes`);
+    assert.doesNotMatch(rule, /opacity/, `splash-${part} fades`);
+  }
   // The blocks are not drawn at all without the query: the flat mark is the page.
   assert.match(html, /<div class="splash-solid [^"]*hidden[^"]*"/);
   assert.doesNotMatch(css, /infinite/, "the intro plays once");
@@ -74,7 +76,7 @@ test("a workspace with its own logo shows that logo, and no intro", () => {
   const acme = { ...servedBranding("Acme"), logo: "/branding/logo.svg", logo_alt: "Acme" };
   const html = renderToStaticMarkup(<Splash me={nell} branding={acme} onSignOut={noop} />);
   assert.match(html, /<img[^>]*src="\/branding\/logo\.svg"/);
-  assert.doesNotMatch(html, /splash-block|<style>|splash-flat|splash-card|splash-foot/);
+  assert.doesNotMatch(html, /splash-cube|<style>|splash-flat|splash-card|splash-foot/);
   assert.match(html, /<h1[^>]*>Acme<\/h1>/);
 });
 
