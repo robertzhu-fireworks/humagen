@@ -26,18 +26,22 @@ export function asksForSkills(draft: string): boolean {
 }
 
 /**
- * The skills that may fit a draft that names none, for a person who turned
- * suggestions on (Settings, Profile). A pause in typing asks the server; a
- * person who has not turned them on is asked once and then left alone.
+ * The skills that may fit a draft that names none, drawn only for a person
+ * who turned suggestions on (Settings, Profile). A pause in typing asks the
+ * server, with the draft in the request's body; a person's own skills are
+ * offered only where they alone read the conversation.
  * Picking one hands its name to the bar, which writes it into the message:
  * nothing is used until the message names it.
  */
 export function SkillSuggestions({
   project,
+  thread,
   draft,
   onPick,
 }: {
   project: string;
+  /** The conversation the draft is posted in, "" for a new one. */
+  thread: string;
   draft: string;
   onPick: (name: string) => void;
 }) {
@@ -51,11 +55,11 @@ export function SkillSuggestions({
     }
     let live = true;
     const timer = setTimeout(() => {
-      const q = new URLSearchParams({
+      call<{ enabled: boolean; skills: SuggestedSkill[] }>("POST", "/api/skills/suggestions", {
         project: project === "" ? "~" : project,
+        ...(thread ? { thread } : {}),
         text: draft.slice(0, MAX_DRAFT),
-      });
-      call<{ enabled: boolean; skills: SuggestedSkill[] }>("GET", `/api/skills/suggestions?${q}`)
+      })
         .then((r) => {
           if (!r.enabled) off.current = true;
           if (live) setSkills(r.skills);
@@ -68,7 +72,7 @@ export function SkillSuggestions({
       live = false;
       clearTimeout(timer);
     };
-  }, [project, draft]);
+  }, [project, thread, draft]);
   if (skills.length === 0) return null;
   return (
     <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

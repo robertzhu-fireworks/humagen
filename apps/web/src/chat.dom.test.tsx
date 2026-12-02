@@ -1563,9 +1563,9 @@ test("the project picked in the settings menu files the first message there, and
 test("the bar offers skills that may fit a draft, and picking one writes it ahead of the words", async () => {
   openChat(
     workspace("lead"),
-    {},
+    { suggestSkills: true },
     {
-      "GET /api/skills/suggestions": () => ({
+      "POST /api/skills/suggestions": () => ({
         enabled: true,
         skills: [{ name: "review", description: "Reviews a change", argument_hint: "", from: "" }],
       }),
@@ -1575,4 +1575,15 @@ test("the bar offers skills that may fit a draft, and picking one writes it ahea
   const pick = await screen.findByRole("button", { name: defaultCopy.threads.pickSkill("review") });
   fireEvent.click(pick);
   await waitFor(() => assert.equal(box().value, "$review Look over the login change for leaks"));
+});
+
+test("without skill suggestions turned on, the bar never asks for them", async () => {
+  openChat(workspace("lead"));
+  fireEvent.change(box(), { target: { value: "Look over the login change for leaks" } });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal(
+    net?.seen.some((r) => r.path.startsWith("/api/skills/suggestions")),
+    false,
+  );
+  assert.equal(screen.queryByText(defaultCopy.threads.skillsSuggested), null);
 });

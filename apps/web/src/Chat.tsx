@@ -153,8 +153,11 @@ function ChatBar({
   besideFor,
   onAvailable,
   agentsRead,
+  thread,
   ...rest
 }: Omit<Parameters<typeof Composer>[0], "tags" | "plus"> & {
+  /** Where the draft is posted, "" for a new conversation: given, skills that may fit it are offered. */
+  thread?: string;
   /** The row under the bar, built from what the bar completes, in place of `footer`. */
   besideFor?: (choices: Completion) => ReactNode;
   /** Called with the agents that may answer in the project, once they are read. */
@@ -199,9 +202,10 @@ function ChatBar({
       }}
       note={
         rest.note ??
-        (draft.trim().length > 11 && (
+        (thread !== undefined && draft.trim().length > 11 && (
           <SkillSuggestions
             project={project}
+            thread={thread}
             draft={draft}
             onPick={(name) => setPicked([{ text: `$${name} `, mode: "prepend" }, rest.seed])}
           />
@@ -264,7 +268,10 @@ export function Chat({
   findHelp,
   personalProject,
   starters: ownStarters,
+  suggestSkills = false,
 }: {
+  /** The person turned skill suggestions on: the bar offers skills that may fit a draft. */
+  suggestSkills?: boolean;
   /** The workspace's suggestions on an empty conversation. Null or left out is the console's own. */
   starters?: Starter[] | null;
   /**
@@ -827,6 +834,7 @@ export function Chat({
       )}
       <ChatBar
         project={where}
+        thread={suggestSkills ? (threadId ?? "") : undefined}
         agents={agents}
         agentsRead={agentsRead && !agentsFailed}
         homes={homes}

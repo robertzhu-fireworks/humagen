@@ -118,8 +118,11 @@ function chain(seen: Map<string, string>, file: string): string {
  * when to take a new version (updateMoment.ts) are read only once one waits.
  * Raised by 1 kB for dropPointerFocus, which every tab strip and settings item
  * shares so a pointer's click leaves no keyboard ring behind.
+ * Raised by 1.5 kB for the chat bar's skill suggestions: the bar keeps the
+ * draft and the picked skill, and reads the person's setting; the view that
+ * asks for them (SkillSuggestions.tsx) is read on demand.
  */
-const HOME_SOURCE_BUDGET = 876_000;
+const HOME_SOURCE_BUDGET = 876_500;
 
 // main.tsx reads the console, the update prompt and the API once the branding is in.
 const main = join(src, "main.tsx");

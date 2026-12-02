@@ -30,20 +30,19 @@ test("a draft that names something, or is short, is not searched", () => {
 });
 
 test("the skills that may fit are offered, and picking one hands its name to the bar", async () => {
-  const asked: URLSearchParams[] = [];
+  const asked: { project?: string; thread?: string; text?: string }[] = [];
   net = stubFetch({
-    "GET /api/skills/suggestions": (_, q) => {
-      asked.push(q);
+    "POST /api/skills/suggestions": (body) => {
+      asked.push(body as { project?: string; thread?: string; text?: string });
       return { enabled: true, skills: [secure] };
     },
   });
   const picked: string[] = [];
-  render(<SkillSuggestions project="" draft={draft} onPick={(name) => picked.push(name)} />);
+  render(<SkillSuggestions thread="" project="" draft={draft} onPick={(name) => picked.push(name)} />);
   const pick = await screen.findByRole("button", { name: copy.pickSkill("secure-review") });
   assert.equal(pick.textContent, "$secure-review");
   assert.ok(screen.getByText(copy.skillsSuggested));
-  assert.equal(asked[0]?.get("project"), "~");
-  assert.equal(asked[0]?.get("text"), draft);
+  assert.deepEqual(asked[0], { project: "~", text: draft });
   fireEvent.click(pick);
   assert.deepEqual(picked, ["secure-review"]);
 });
@@ -51,16 +50,16 @@ test("the skills that may fit are offered, and picking one hands its name to the
 test("a person who has not turned suggestions on is asked once and shown nothing", async () => {
   let asked = 0;
   net = stubFetch({
-    "GET /api/skills/suggestions": () => {
+    "POST /api/skills/suggestions": () => {
       asked++;
       return { enabled: false, skills: [] };
     },
   });
   const { container, rerender } = render(
-    <SkillSuggestions project="Field" draft={draft} onPick={() => {}} />,
+    <SkillSuggestions thread="" project="Field" draft={draft} onPick={() => {}} />,
   );
   await waitFor(() => assert.equal(asked, 1));
-  rerender(<SkillSuggestions project="Field" draft={`${draft} again`} onPick={() => {}} />);
+  rerender(<SkillSuggestions thread="" project="Field" draft={`${draft} again`} onPick={() => {}} />);
   await new Promise((resolve) => setTimeout(resolve, 600));
   assert.equal(asked, 1);
   assert.equal(container.textContent, "");
@@ -68,9 +67,9 @@ test("a person who has not turned suggestions on is asked once and shown nothing
 
 test("a failed read shows nothing", async () => {
   net = stubFetch({
-    "GET /api/skills/suggestions": () => new Response("{}", { status: 500 }),
+    "POST /api/skills/suggestions": () => new Response("{}", { status: 500 }),
   });
-  const { container } = render(<SkillSuggestions project="" draft={draft} onPick={() => {}} />);
+  const { container } = render(<SkillSuggestions thread="" project="" draft={draft} onPick={() => {}} />);
   await new Promise((resolve) => setTimeout(resolve, 600));
   assert.equal(container.textContent, "");
 });
