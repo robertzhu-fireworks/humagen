@@ -45,6 +45,24 @@ test("the mark, the name and the line are one column, and the way out is apart f
   assert.doesNotMatch(card, /<button/, "the card holds no control");
 });
 
+test("the cubes become the mark by landing on it, with no wipe and no light", () => {
+  const html = renderToStaticMarkup(
+    <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
+  );
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
+  assert.doesNotMatch(css, /clip-path/, "something wipes");
+  assert.doesNotMatch(html, /<canvas|splash-flare|splash-line/);
+  // The cubes go and the flat mark comes at one and the same moment.
+  const gone = css.match(/splash-gone 1ms linear (\d+)ms/)?.[1];
+  const there = css.match(/splash-there 1ms linear (\d+)ms/)?.[1];
+  assert.ok(gone && gone === there, `the cubes go at ${gone} and the mark comes at ${there}`);
+  // Each cube has turned right round by then, so its blank back is toward us.
+  assert.match(css, /@keyframes splash-turn-0\{[^\n]*rotateY\(180deg\) rotateZ\(0deg\)\}\}/);
+  assert.match(css, /@keyframes splash-turn-1\{[^\n]*rotateY\(-180deg\) rotateZ\(0deg\)\}\}/);
+  // A landed cube has no shadow left, since a square of the mark has none.
+  assert.match(css, /@keyframes splash-shadow-0\{[^\n]*opacity:0\}\}/);
+});
+
 test("nothing moves for someone who asked for less motion", () => {
   const html = renderToStaticMarkup(
     <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
@@ -67,8 +85,9 @@ test("nothing moves for someone who asked for less motion", () => {
     assert.ok(rule.length > 0, `splash-${part} has keyframes`);
     assert.doesNotMatch(rule, /opacity/, `splash-${part} fades`);
   }
-  // The blocks are not drawn at all without the query: the flat mark is the page.
-  assert.match(html, /<div class="splash-solid [^"]*hidden[^"]*"/);
+  // The cubes are not drawn at all without the query, and nothing hides the
+  // flat mark: it is the page.
+  assert.match(html, /<div class="splash-solid [^"]*\bhidden\b[^"]*"/);
   assert.doesNotMatch(css, /infinite/, "the intro plays once");
 });
 
@@ -76,7 +95,10 @@ test("a workspace with its own logo shows that logo, and no intro", () => {
   const acme = { ...servedBranding("Acme"), logo: "/branding/logo.svg", logo_alt: "Acme" };
   const html = renderToStaticMarkup(<Splash me={nell} branding={acme} onSignOut={noop} />);
   assert.match(html, /<img[^>]*src="\/branding\/logo\.svg"/);
-  assert.doesNotMatch(html, /splash-cube|<style>|splash-flat|splash-card|splash-foot/);
+  assert.doesNotMatch(
+    html,
+    /splash-cube|<style>|splash-stage|splash-light|<canvas|splash-card|splash-foot/,
+  );
   assert.match(html, /<h1[^>]*>Acme<\/h1>/);
 });
 

@@ -18,8 +18,13 @@ import { button } from "./ui.tsx";
  *      the page.
  *   2. They turn to look at each other, and blink.
  *   3. They go once round clockwise, further apart, still looking in.
- *   4. They come together and land on the page, face on, one after another.
- *   5. A flare of light crosses them. Behind it they are the flat mark.
+ *   4. They come together and go down to the page, one after another. On
+ *      the way down each turns right round, so the face that lands toward
+ *      us is its back, which has no eyes. Each lands exactly on one square
+ *      of the mark, and its shadow closes under it and is gone.
+ *   5. A cube's blank face, seen head on with no shadow, is a square: they
+ *      are the mark now. Nothing wipes and nothing flashes. The flat mark
+ *      takes their place in the same frame, and it is the same picture.
  *
  * The name is then drawn up under the mark, the card settles, and after that
  * nothing moves. A workspace with a logo of its own shows that logo, still.
@@ -52,10 +57,9 @@ const FLY = 1300; // every cube has arrived and hovers
 const LOOK = 1500; // they start to turn to each other
 const SPIN = 2300; // the round starts
 const ROUND = 1600; // and takes this long
-const LAND = 3950; // the first cube starts down
-const ACT = 5800; // the cubes' keyframes end here
-const FLARE = 4900; // the flare starts across
-const FLARE_FOR = 1400;
+const LAND = 3950; // the first cube starts down, turning round as it goes
+const DOWN = 640; // how long one cube takes to land
+const REST = 5120; // every cube is down, blank face up: the flat mark takes their place
 const HOVER = 0.85; // how far in front of the page they hover, in marks
 const FAR = 6.3; // where they start: just behind the viewer, who is 6 marks away
 const APART = 0.9; // how much further apart they go round
@@ -76,7 +80,7 @@ function pose(c: (typeof cubes)[number], i: number, t: number) {
   const angle = turned(t);
   const apart =
     APART * (ease(span(t, SPIN, SPIN + 500)) - ease(span(t, SPIN + ROUND - 500, SPIN + ROUND)));
-  const down = span(t, LAND + i * 110, LAND + i * 110 + 420);
+  const down = span(t, LAND + i * 130, LAND + i * 130 + DOWN);
   // The cube's place on the page while the group turns, as a direction from the centre.
   const a = (angle * Math.PI) / 180;
   const ux = (c.ox * Math.cos(a) - c.oy * Math.sin(a)) / Math.hypot(c.ox, c.oy);
@@ -87,9 +91,9 @@ function pose(c: (typeof cubes)[number], i: number, t: number) {
   const bob = 0.025 * Math.sin((t / 1000) * 2.4 + i) * arrive * (1 - clamp(down * 3));
   // How much it looks at the others: not on the way in, not once it is down.
   const looking = ease(span(t, LOOK, LOOK + 400)) * (1 - ease(clamp(down * 1.4)));
-  // The flare comes from the left: once down, the eyes meet it and follow it.
-  const meet = ease(span(t, FLARE - 150, FLARE + 250));
-  const follow = span(t, FLARE + 250, FLARE + FLARE_FOR * 0.66);
+  // On the way down it turns right round, the way it was already turned to
+  // look in, so its back is what lands toward us.
+  const about = (c.ox < 0 ? 180 : -180) * ease(down);
   return {
     far: 1 - arrive,
     z: mix(FAR, height + bob, arrive),
@@ -98,10 +102,11 @@ function pose(c: (typeof cubes)[number], i: number, t: number) {
     // Tumbling on the way in, then turned to the centre. A positive turn about
     // the upright axis faces right, and one about the level axis faces up.
     rx: c.rx * (1 - arrive) + 24 * uy * looking,
-    ry: c.ry * (1 - arrive) - 28 * ux * looking,
+    ry: c.ry * (1 - arrive) - 28 * ux * looking + about,
     rz: c.rz * (1 - arrive),
-    ex: -0.95 * ux * looking + meet * mix(-0.85, 0.85, ease(follow)),
+    ex: -0.95 * ux * looking,
     ey: -0.8 * uy * looking,
+    // How high it is, from 0 on the page to 1 at its hover, for its shadow.
     lift: clamp((height + bob) / HOVER) * arrive,
     seen: arrive,
   };
@@ -120,8 +125,8 @@ function track(name: string, frames: string[]) {
 
 /** The cubes' keyframes: for each, where it is, its counter-turn, its own turn, its eyes and its shadow. */
 function act() {
-  const steps = Math.round((ACT / 1000) * 24);
-  const times = Array.from({ length: steps + 1 }, (_, k) => (ACT * k) / steps);
+  const steps = Math.round((REST / 1000) * 24);
+  const times = Array.from({ length: steps + 1 }, (_, k) => (REST * k) / steps);
   const rules = [
     track(
       "splash-orbit",
@@ -152,24 +157,19 @@ function act() {
         poses.map((p) => `translate:calc(var(--u)*${n(p.ex)}) calc(var(--u)*${n(p.ey)})`),
       ),
       // The shadow stays on the page under the cube: wide and faint while the
-      // cube is high, close and firm when it is down.
+      // cube is high, and gone when it is down, since a square of the mark
+      // has none.
       track(
         `splash-shadow-${i}`,
         poses.map(
           (p) =>
-            `transform:translate3d(calc(var(--u)*${n(p.apart * c.ox)}),calc(var(--u)*${n(p.apart * c.oy + 0.8)}),calc(var(--u)*${-DEPTH})) rotateZ(${n(-p.angle)}deg) scale(${n(1 + 0.5 * p.lift)});opacity:${n(p.seen * (0.34 - 0.2 * p.lift))}`,
+            `transform:translate3d(calc(var(--u)*${n(p.apart * c.ox)}),calc(var(--u)*${n(p.apart * c.oy + 1.4 * p.lift)}),calc(var(--u)*${-DEPTH})) rotateZ(${n(-p.angle)}deg) scale(${n(1 + 0.45 * p.lift)});opacity:${n(p.seen * 0.3 * Math.min(1, p.lift * 6))}`,
         ),
       ),
     );
   });
   return rules.join("\n");
 }
-
-// The flare crosses a path 4.2 marks long, and the mark is the part of it
-// from 1.6 to 2.6. The cubes give way to the flat mark exactly while the
-// flare's core is over the mark.
-const CROSS_AT = FLARE + (FLARE_FOR * 1.6) / 4.2;
-const CROSS_FOR = FLARE_FOR / 4.2;
 
 /*
  * The intro's motion. It is here, not in the console's stylesheet, so it is
@@ -178,47 +178,38 @@ const CROSS_FOR = FLARE_FOR / 4.2;
  */
 const motion = `
 @media (prefers-reduced-motion: no-preference) {
-  .splash-card { animation: splash-settle 1100ms cubic-bezier(0.65, 0, 0.35, 1) ${CROSS_AT}ms both; }
+  .splash-card { animation: splash-settle 1100ms cubic-bezier(0.65, 0, 0.35, 1) ${REST + 150}ms both; }
   .splash-solid {
     display: block;
     animation:
       splash-focus 1300ms cubic-bezier(0.33, 1, 0.68, 1) both,
-      splash-leave ${CROSS_FOR}ms linear ${CROSS_AT}ms forwards;
+      splash-gone 1ms linear ${REST}ms forwards;
   }
-  .splash-orbit { animation: splash-orbit ${ACT}ms linear both; }
+  .splash-flat { animation: splash-there 1ms linear ${REST}ms backwards; }
+  .splash-orbit { animation: splash-orbit ${REST}ms linear both; }
 ${cubes
   .map(
-    (_, i) => `  .splash-arm-${i} { animation: splash-arm-${i} ${ACT}ms linear both; }
-  .splash-upright-${i} { animation: splash-upright-${i} ${ACT}ms linear both; }
-  .splash-turn-${i} { animation: splash-turn-${i} ${ACT}ms linear both; }
-  .splash-shadow-${i} { animation: splash-shadow-${i} ${ACT}ms linear both; }
+    (_, i) => `  .splash-arm-${i} { animation: splash-arm-${i} ${REST}ms linear both; }
+  .splash-upright-${i} { animation: splash-upright-${i} ${REST}ms linear both; }
+  .splash-turn-${i} { animation: splash-turn-${i} ${REST}ms linear both; }
+  .splash-shadow-${i} { animation: splash-shadow-${i} ${REST}ms linear both; }
   .splash-eyes-${i} {
     animation:
-      splash-eyes-${i} ${ACT}ms linear both,
+      splash-eyes-${i} ${REST}ms linear both,
       splash-blink 240ms ease-in-out ${LOOK + 420 + i * 70}ms,
-      splash-blink 240ms ease-in-out ${LAND + 780 + i * 45}ms;
+      splash-blink 240ms ease-in-out ${SPIN + ROUND + 60 + i * 40}ms;
   }`,
   )
   .join("\n")}
-  .splash-flat { clip-path: inset(-50% 100% -50% 0); animation: splash-arrive ${CROSS_FOR}ms linear ${CROSS_AT}ms forwards; }
-  .splash-flare { animation: splash-flare ${FLARE_FOR}ms linear ${FLARE}ms both; }
-  .splash-name { animation: splash-draw 1100ms cubic-bezier(0.22, 1, 0.36, 1) ${CROSS_AT + 80}ms both; }
-  .splash-soon { animation: splash-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) ${CROSS_AT + 950}ms both; }
-  .splash-foot { animation: splash-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) ${CROSS_AT + 1450}ms both; }
+  .splash-name { animation: splash-draw 1100ms cubic-bezier(0.22, 1, 0.36, 1) ${REST + 230}ms both; }
+  .splash-soon { animation: splash-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) ${REST + 1100}ms both; }
+  .splash-foot { animation: splash-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) ${REST + 1600}ms both; }
 }
 ${act()}
 @keyframes splash-blink { 50% { scale: 1 0.1; } }
 @keyframes splash-focus { from { filter: blur(12px); } to { filter: blur(0); } }
-@keyframes splash-leave {
-  from { clip-path: inset(-100vmax -100vmax -100vmax 0); }
-  to { clip-path: inset(-100vmax -100vmax -100vmax 100%); }
-}
-@keyframes splash-arrive { to { clip-path: inset(-50% 0 -50% 0); } }
-@keyframes splash-flare {
-  0% { left: -160%; opacity: 0; }
-  14%, 86% { opacity: 1; }
-  100% { left: 260%; opacity: 0; }
-}
+@keyframes splash-gone { to { visibility: hidden; } }
+@keyframes splash-there { from { visibility: hidden; } }
 @keyframes splash-settle { from { translate: 0 var(--splash-shift); } }
 @keyframes splash-draw {
   from { opacity: 0; letter-spacing: 0.42em; text-indent: 0.42em; filter: blur(10px); }
@@ -227,8 +218,9 @@ ${act()}
 `;
 
 /**
- * One sheet of a cube: its face in front, and the sheets of its depth behind
- * it. Each sheet is lighter at the top than at the foot, so the top of the
+ * One sheet of a cube: its face in front, its back, and the sheets of its
+ * depth between them. The face and the back are the mark's own colour. Each
+ * sheet between is lighter at the top than at the foot, so the top of the
  * cube reads as lit and its underside as in shade.
  */
 function sheet(k: number): CSSProperties {
@@ -236,7 +228,7 @@ function sheet(k: number): CSSProperties {
   return {
     transform: `translateZ(calc(var(--u) * ${n((-DEPTH * k) / (SHEETS - 1))}))`,
     background:
-      k === 0
+      k === 0 || k === SHEETS - 1
         ? "var(--aui-fg)"
         : `linear-gradient(180deg, ${tone(74 - k)}, ${tone(54 - k)} 45%, ${tone(34 - k)})`,
   };
@@ -261,7 +253,7 @@ function Cubes() {
             return (
               <div key={`${c.x}-${c.y}`} className={solid}>
                 <span
-                  className={`splash-shadow-${i} absolute size-[calc(var(--u)*9)] rounded-[calc(var(--u)*2.5)] bg-black opacity-0 blur-[calc(var(--u)*1.1)]`}
+                  className={`splash-shadow-${i} absolute size-[calc(var(--u)*9)] rounded-[calc(var(--u)*2.5)] bg-black opacity-0 blur-[calc(var(--u)*1.2)]`}
                   style={slot}
                 />
                 <div
@@ -269,7 +261,9 @@ function Cubes() {
                   style={slot}
                 >
                   <div className={`splash-upright-${i} ${solid}`}>
-                    <div className={`splash-turn-${i} ${solid}`}>
+                    <div
+                      className={`splash-turn-${i} ${solid} origin-[50%_50%_calc(var(--u)*-4.5)]`}
+                    >
                       {Array.from({ length: SHEETS }, (_, k) => SHEETS - 1 - k).map((k) => (
                         <span
                           key={k}
@@ -292,29 +286,6 @@ function Cubes() {
         </div>
       </div>
     </div>
-  );
-}
-
-/** The flare: a bright core, a long thin streak through it, and a soft bloom round it. */
-function Flare() {
-  const glow = (pc: number) => `color-mix(in oklab, var(--aui-fg) ${pc}%, transparent)`;
-  return (
-    <span
-      aria-hidden="true"
-      className="splash-flare pointer-events-none absolute top-1/2 left-0 size-0 opacity-0"
-    >
-      <i
-        className="absolute top-[calc(var(--splash-mark)*-0.7)] left-[calc(var(--splash-mark)*-0.7)] size-[calc(var(--splash-mark)*1.4)] rounded-full"
-        style={{ background: `radial-gradient(closest-side, ${glow(26)}, transparent)` }}
-      />
-      <i
-        className="absolute -top-px left-[calc(var(--splash-mark)*-2.4)] h-0.5 w-[calc(var(--splash-mark)*4.8)]"
-        style={{
-          background: `radial-gradient(closest-side, var(--aui-fg), ${glow(40)} 35%, transparent)`,
-        }}
-      />
-      <i className="absolute top-[calc(var(--splash-mark)*-0.85)] -left-px h-[calc(var(--splash-mark)*1.7)] w-0.5 rounded-full bg-aui-fg shadow-[0_0_22px_2px_var(--aui-fg)]" />
-    </span>
   );
 }
 
@@ -362,7 +333,6 @@ export function Splash({
               <BrandMark branding={branding} prominent />
             </span>
           )}
-          {intro && <Flare />}
         </div>
         <h1
           className={`${intro ? "splash-name" : ""} mt-[calc(var(--splash-mark)*0.36)] text-[calc(var(--splash-mark)*0.54)] leading-none font-semibold tracking-tight text-aui-fg`}
