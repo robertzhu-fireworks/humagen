@@ -244,8 +244,11 @@ func (p *Platform) withheld(tenant string, turns []threads.Turn, person string) 
 // withheldText is a run's answer as a request made for person is shown it:
 // a note in its place when it used someone else's own account.
 func (p *Platform) withheldText(tenant string, r runs.Run, person string) string {
+	if !r.UsesPrivateContext() {
+		return r.Answer
+	}
 	owner := p.answerOwner(tenant, r)
-	if !r.UsesPrivateContext() || (owner != "" && owner == person) {
+	if owner != "" && owner == person {
 		return r.Answer
 	}
 	return withheldAnswer(p.NameOf(tenant, owner))
