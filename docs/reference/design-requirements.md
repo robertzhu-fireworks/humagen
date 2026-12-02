@@ -3399,6 +3399,12 @@ Context and Connectors are rows that open in place, between rules; the
 other sections are headed. Rows that leave the console show an external
 mark; rows that open a view show a chevron.
 
+**Repository guidance.** When a visible run records repository guidance,
+Details names its agent, links the pinned commit and files, and shows each
+file's hash on hover. It marks files the runtime cut or skipped and lists
+the skills the runtime offered. The existing message trace supplies metadata.
+A session without recorded guidance leaves the section out.
+
 The header's view controls are, in order: Details (with how many calls are
 working), Terminal, Changes, Browser and Files, then More Views. More Views
 holds Artifacts, Search (⌘⇧F or Ctrl Shift F),
