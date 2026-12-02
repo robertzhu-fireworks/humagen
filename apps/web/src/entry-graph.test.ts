@@ -125,8 +125,10 @@ function chain(seen: Map<string, string>, file: string): string {
  * says what it did.
  * Raised by 1 kB for the composer's Talk Live button and the lazy live voice view's entry;
  * the view itself, its hook and its audio code are read only when a session opens it.
+ * Raised by 1 kB for transition.ts, which numbers the reads in flight so a
+ * change of screen waits on its own and not on every read there is.
  */
-const HOME_SOURCE_BUDGET = 883_500;
+const HOME_SOURCE_BUDGET = 884_500;
 
 // main.tsx reads the console, the update prompt and the API once the branding is in.
 const main = join(src, "main.tsx");
