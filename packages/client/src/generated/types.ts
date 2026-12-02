@@ -1072,10 +1072,12 @@ export interface Note {
 
 /** A memory tree. Project "" is the workspace. */
 export interface DriveTree {
-  kind: "person" | "project" | "agent";
+  kind: "person" | "project" | "agent" | "conversation";
   person?: string;
   project?: string;
   agent?: string;
+  /** The conversation a conversation's tree belongs to. */
+  thread?: string;
 }
 
 export interface DriveEntry {
@@ -1184,6 +1186,12 @@ export interface NoteList {
   notes: Note[];
 }
 
+/** A session's own notes, and whether the caller may add, approve and remove them. */
+export interface SessionNoteList {
+  notes: Note[];
+  can_write: boolean;
+}
+
 export interface NoteInput {
   text: string;
   kind?: "fact" | "decision" | "preference" | "person" | "risk";
@@ -1201,6 +1209,8 @@ export interface Approved {
 /** A proposed note, for an agent or for a project. */
 export interface MemoryProposal {
   agent?: string;
+  /** For an agent's note, the project it keeps the note in; absent for its workspace-wide notes. */
+  agent_project?: string;
   /** The project the note is for, `~` for the workspace's own. */
   project?: string;
   note: Note;

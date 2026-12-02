@@ -292,3 +292,10 @@ func (p *Platform) BreakAnswerViews() { p.breakAnswerView = true }
 // PrivateThread is privateThread: whether nothing of a conversation becomes
 // project-wide.
 func (p *Platform) PrivateThread(tenant, id string) bool { return p.privateThread(tenant, id) }
+
+// HasHistorySummary reports whether a conversation keeps a summary of its
+// oldest turns.
+func (p *Platform) HasHistorySummary(tenant, thread string) bool {
+	_, err := p.histories.Lookup(tenant, thread)
+	return err == nil
+}

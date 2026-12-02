@@ -264,6 +264,7 @@ import type {
   SearchKnowledgeResponse,
   SearchMemoryResponse,
   SessionInput,
+  SessionNoteList,
   SessionOptions,
   SessionPostInput,
   SetAgentHomeBody,
@@ -1010,6 +1011,84 @@ visible older history pages on reset.
     return this.rawRequest<void>("POST", path, {
       body,
       contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** What every agent answering in the session is sent beside it. Readable by whoever reads the session. */
+  async listSessionMemory(id: string, options?: RequestOptions): Promise<SessionNoteList> {
+    let path = "/api/sessions/{id}/memory";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.request<SessionNoteList>("GET", path, {
+      ...options,
+    });
+  }
+
+  async listSessionMemoryRaw(id: string, options?: RequestOptions): Promise<ApiResponse<SessionNoteList>> {
+    let path = "/api/sessions/{id}/memory";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<SessionNoteList>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** A note a person writes is in use at once. Takes posting in the session. */
+  async addSessionMemory(id: string, body: NoteInput, options?: RequestOptions): Promise<Note> {
+    let path = "/api/sessions/{id}/memory";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.request<Note>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async addSessionMemoryRaw(id: string, body: NoteInput, options?: RequestOptions): Promise<ApiResponse<Note>> {
+    let path = "/api/sessions/{id}/memory";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<Note>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Approve proposed notes of a session's memory */
+  async approveSessionMemory(id: string, body: NoteSelection, options?: RequestOptions): Promise<Approved> {
+    let path = "/api/sessions/{id}/memory/approve";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.request<Approved>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async approveSessionMemoryRaw(id: string, body: NoteSelection, options?: RequestOptions): Promise<ApiResponse<Approved>> {
+    let path = "/api/sessions/{id}/memory/approve";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<Approved>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Remove a note or a proposal from a session's memory */
+  async forgetSessionMemory(id: string, note: string, options?: RequestOptions): Promise<void> {
+    let path = "/api/sessions/{id}/memory/{note}";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{note}", encodeURIComponent(String(note)));
+    await this.request<void>("DELETE", path, {
+      ...options,
+    });
+  }
+
+  async forgetSessionMemoryRaw(id: string, note: string, options?: RequestOptions): Promise<ApiResponse<void>> {
+    let path = "/api/sessions/{id}/memory/{note}";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{note}", encodeURIComponent(String(note)));
+    return this.rawRequest<void>("DELETE", path, {
       ...options,
     });
   }
@@ -3099,17 +3178,25 @@ own routes (`listProjectMemory`), so a name that is no agent's, a
 project's memory owner such as `project:News` among them, is 404 here
 and on every agent memory route.
  */
-  async listAgentMemory(name: string, options?: RequestOptions): Promise<NoteList> {
+  async listAgentMemory(name: string, project?: string, options?: RequestOptions): Promise<NoteList> {
     let path = "/api/agents/{name}/memory";
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.request<NoteList>("GET", path, {
       ...options,
     });
   }
 
-  async listAgentMemoryRaw(name: string, options?: RequestOptions): Promise<ApiResponse<NoteList>> {
+  async listAgentMemoryRaw(name: string, project?: string, options?: RequestOptions): Promise<ApiResponse<NoteList>> {
     let path = "/api/agents/{name}/memory";
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.rawRequest<NoteList>("GET", path, {
       ...options,
     });
@@ -3121,9 +3208,13 @@ project's to change: without owning its home it is 403, here and on
 approving and removing its notes. A name that is a project's memory
 owner is no agent's, and answers 404.
  */
-  async addAgentMemory(name: string, body: NoteInput, options?: RequestOptions): Promise<Note> {
+  async addAgentMemory(name: string, body: NoteInput, project?: string, options?: RequestOptions): Promise<Note> {
     let path = "/api/agents/{name}/memory";
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.request<Note>("POST", path, {
       body,
       contentType: "application/json",
@@ -3131,9 +3222,13 @@ owner is no agent's, and answers 404.
     });
   }
 
-  async addAgentMemoryRaw(name: string, body: NoteInput, options?: RequestOptions): Promise<ApiResponse<Note>> {
+  async addAgentMemoryRaw(name: string, body: NoteInput, project?: string, options?: RequestOptions): Promise<ApiResponse<Note>> {
     let path = "/api/agents/{name}/memory";
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.rawRequest<Note>("POST", path, {
       body,
       contentType: "application/json",
@@ -3142,9 +3237,13 @@ owner is no agent's, and answers 404.
   }
 
   /** Keeps the proposals named. The rest stay pending. */
-  async approveAgentMemory(name: string, body: NoteSelection, options?: RequestOptions): Promise<Approved> {
+  async approveAgentMemory(name: string, body: NoteSelection, project?: string, options?: RequestOptions): Promise<Approved> {
     let path = "/api/agents/{name}/memory/approve";
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.request<Approved>("POST", path, {
       body,
       contentType: "application/json",
@@ -3152,9 +3251,13 @@ owner is no agent's, and answers 404.
     });
   }
 
-  async approveAgentMemoryRaw(name: string, body: NoteSelection, options?: RequestOptions): Promise<ApiResponse<Approved>> {
+  async approveAgentMemoryRaw(name: string, body: NoteSelection, project?: string, options?: RequestOptions): Promise<ApiResponse<Approved>> {
     let path = "/api/agents/{name}/memory/approve";
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.rawRequest<Approved>("POST", path, {
       body,
       contentType: "application/json",
@@ -3163,10 +3266,14 @@ owner is no agent's, and answers 404.
   }
 
   /** Correct a visible memory while retaining its provenance */
-  async editAgentMemory(id: string, name: string, body: NoteInput, options?: RequestOptions): Promise<Note> {
+  async editAgentMemory(id: string, name: string, body: NoteInput, project?: string, options?: RequestOptions): Promise<Note> {
     let path = "/api/agents/{name}/memory/{id}";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.request<Note>("PUT", path, {
       body,
       contentType: "application/json",
@@ -3174,10 +3281,14 @@ owner is no agent's, and answers 404.
     });
   }
 
-  async editAgentMemoryRaw(id: string, name: string, body: NoteInput, options?: RequestOptions): Promise<ApiResponse<Note>> {
+  async editAgentMemoryRaw(id: string, name: string, body: NoteInput, project?: string, options?: RequestOptions): Promise<ApiResponse<Note>> {
     let path = "/api/agents/{name}/memory/{id}";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.rawRequest<Note>("PUT", path, {
       body,
       contentType: "application/json",
@@ -3186,19 +3297,27 @@ owner is no agent's, and answers 404.
   }
 
   /** An agent that does not exist, or a note that is not its own, is 404. */
-  async removeAgentMemory(name: string, id: string, options?: RequestOptions): Promise<void> {
+  async removeAgentMemory(name: string, id: string, project?: string, options?: RequestOptions): Promise<void> {
     let path = "/api/agents/{name}/memory/{id}";
     path = path.replace("{name}", encodeURIComponent(String(name)));
     path = path.replace("{id}", encodeURIComponent(String(id)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     await this.request<void>("DELETE", path, {
       ...options,
     });
   }
 
-  async removeAgentMemoryRaw(name: string, id: string, options?: RequestOptions): Promise<ApiResponse<void>> {
+  async removeAgentMemoryRaw(name: string, id: string, project?: string, options?: RequestOptions): Promise<ApiResponse<void>> {
     let path = "/api/agents/{name}/memory/{id}";
     path = path.replace("{name}", encodeURIComponent(String(name)));
     path = path.replace("{id}", encodeURIComponent(String(id)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.rawRequest<void>("DELETE", path, {
       ...options,
     });
