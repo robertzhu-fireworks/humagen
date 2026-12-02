@@ -111,7 +111,9 @@ export function Splash({
             />
           )}
         </div>
-        <p className={`${intro ? "splash-soon" : ""} mt-6 text-aui-base leading-6 text-aui-muted`}>
+        <p
+          className={`${intro ? "splash-soon" : ""} mt-6 text-aui-base leading-6 text-balance text-aui-muted`}
+        >
           {words.soon}
         </p>
       </div>
