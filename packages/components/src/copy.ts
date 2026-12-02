@@ -3878,16 +3878,16 @@ export const defaultCopy = {
     /** The menu's heading, and the control's name for assistive technology. */
     label: "Approval mode",
     /** The question over the menu's rows. */
-    question: "Who approves gated actions?",
+    question: "Who approves actions?",
     /** The two modes, each with the one line its menu row says. The API calls Manual "ask". */
     ask: "Manual",
-    askHint: "You approve every gated action.",
+    askHint: "You review each approval request.",
     auto: "Auto",
-    autoHint: "The approval agent approves and answers for you, and asks when unsure.",
+    autoHint: "The approval agent reviews requests and asks you when unsure.",
     autoFor: (name: string) => `Auto, chosen by ${name}`,
     /** Under the menu's rows, when someone else set the session's mode. */
     chosenBy: (name: string) => `Chosen by ${name}.`,
-    waiting: "No model is enabled for the approval agent yet, so every action waits for a person.",
+    waiting: "Auto needs a configured approval agent. Until then, you review each request.",
     failed: "Could not change the approval mode. Try again.",
     /** In the menu of an approval waiting in a Slack thread: sets the conversation, not the call. */
     letAgentDecide: "Set this thread to Auto",
@@ -4269,7 +4269,7 @@ export const defaultCopy = {
   },
   chat: {
     /** The + button, which opens the menu. */
-    plus: "Add files or agents",
+    plus: "Add to conversation",
     /** The shortcut that opens it, said in its tooltip: Cmd+/ on a Mac, Ctrl+/ elsewhere. */
     plusShortcut: (mac: boolean) => (mac ? "Cmd+/" : "Ctrl+/"),
     /** The sidebar's filter of conversations, and how many filters are on. */
@@ -4354,7 +4354,7 @@ export const defaultCopy = {
     /** The agents could not be read. The draft stays in the bar. */
     agentsFailed: "Agents could not be loaded.",
     /** Home's suggestions, as a list. */
-    suggestions: "Suggestions",
+    suggestions: "Suggested prompts",
     scrollBack: "Scroll Back",
     scrollOn: "Scroll On",
     /** The selection could not be saved on the conversation. */
@@ -5244,7 +5244,7 @@ export const defaultCopy = {
     collapse: (what: string) => `Hide ${what}`,
   },
   /**
-   * A new session's setup beside the composer's plus (SessionPickers.tsx):
+   * A new session's setup in the composer's plus menu (SettingsMenu.tsx):
    * where its tools run, and the repositories it works in.
    */
   sessionSetup: {

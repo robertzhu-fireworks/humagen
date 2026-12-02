@@ -61,7 +61,7 @@ planned collections, browser, protocol and improvement work from this UI pass.
 | DES-010 | Notifications consolidates actionable work and delivered updates | Implemented; one Notifications feed, one status/type filter panel and a permission-aware Alert Rules companion tab |
 | DES-011 | Conversation drawers reflow desktop content, with a compact header and consistent controls | Implemented; shared inspector dock, mobile native dialogs and responsive browser regressions |
 | DES-012 | Workspace search is a centered modal with indexed content and native destinations | Implemented; permission-confined content indexes, API contract, replay and search interaction tests |
-| DES-013 | Project selection is directly editable before starting work; every starter suggestion remains available | Implemented; stacked project glyph, searchable drawer, draft-preserving selection and wrapping starters |
+| DES-013 | Project selection is directly editable before starting work; every starter suggestion remains available | Implemented; searchable project selection and draft-preserving prompts in the + menu |
 | DES-014 | Composer context choices use named categories and scoped subpanes | Implemented; Agents, Projects and Skills preserve the draft, and channel choices stay inside their project |
 | DES-015 | Shared web controls use one semantic theme, font and responsive sizing | Implemented; standard shadcn Radix controls, renderer adapters and foundation stories |
 | DES-016 | Skills packages and managed Memory chains have browsable, scoped files | Implemented; immutable packages, folder import/editor, native memory review and private contextual chat |
@@ -223,10 +223,9 @@ connection control is implied.
 
 - The console fills the dynamic viewport. Main content scrolls inside its own
   column without moving the sidebar or the document.
-- New, Search and the section links stay fixed. Only the session lists
-  scroll, and only when that area is scrolled. Below 600px of viewport height
-  the fixed block would leave the lists no room, so the whole navigation
-  scrolls instead. Reaching the boundary must not scroll the main content.
+- New, Search, section links and sessions share one scroll area at every height.
+  Space separates navigation from Recent. Scrolling over either group moves
+  the entire list. Reaching its boundary leaves the main content in place.
 - Keep the sidebar header and account controls visible while its lists scroll,
   including in the phone drawer.
 - Evidence: `App.tsx`, `Sidebar.tsx`, and `styles.css` constrain the shell and
@@ -588,19 +587,14 @@ browser state checks centering, keyboard traversal and focus return.
 
 ### DES-013: Project selection and starter suggestions
 
-Projects use a folder with a small second edge underneath. The composer footer
-opens a searchable project drawer directly, including when Personal is selected.
-Personal and Company remain explicit homes; selecting another project resets
-only the channel. Draft text and attachments stay in the mounted composer.
-Existing conversations retain their fixed placement and Share review.
+The + menu opens the project picker before a session starts. It shows the
+current project. Choosing a different project preserves the draft and its files.
+An existing conversation keeps its project.
 
-Starter suggestions wrap with consistent marks and touch targets. They stay
-visible while the person edits a draft and change context only when the project
-changes. No action is hidden at phone widths. A suggestion fills an editable draft with its agent
-@mentioned first while retaining the project (DES-041); sending remains explicit. DOM regressions cover
-Personal selection, preserved drafts and project-aware starters. The
-`home-project-picker` screen exercises the complete selection flow and checks
-all three suggestion buttons fit within the phone viewport.
+On the first visit, + offers Suggested prompts when a starter agent is available
+in the selected project. Choosing a prompt appends its agent and text, closes
+the menu and returns focus to the draft. Sending requires a separate action.
+The `home-starters` screen checks that each choice fits at phone width.
 
 Validation for DES-011 through DES-013: production build; 15 workspace
 typechecks; 593 console tests; complete text-index, thread, run and artifact
@@ -1153,7 +1147,7 @@ Owner request, 2026-11-21: add "Humagen is AI and can make mistakes." under the
 composer, as the Claude app shows it, with a link to the terms where there are
 any. This reverses the first point of DES-030.
 
-- A composer ends with one line: "{name} is AI and can make mistakes.", where
+- An unsent first draft has no notice. After the first posted message or run, the composer shows one line: "{name} is AI and can make mistakes.", where
   {name} is the product's name from the branding (`branding.name`), not the
   copy key `product`, which names the sender of the product's own messages.
   A workspace may reword the sentence with the copy key `dock.aiNotice`.
@@ -1513,11 +1507,15 @@ same activity again makes no sense.
 
 ### DES-036: The composer holds the pick; the first message goes first
 
+- The composer has one + menu. Attach Files and Agents come first in new
+  and existing conversations. A new conversation also offers Project,
+  Repositories and Image. Each choice opens in the same scrollable menu.
+  Manual and Auto remain visible beside the input on New.
+
 - A project picked from the plus menu shows inside the prompt bar, not under
   it, so the bar keeps its height. Nothing is below it. An agent
   picked there is a mention in the box (DES-041).
-- Starter suggestions are centered. When they overflow, they scroll sideways
-  with fades and chevrons at the ends.
+- Suggested prompts open inside + on demand. Selecting a prompt appends its agent and text to the draft.
 - A new conversation's first message posts before anything queued behind it.
   If it fails, its words return to the composer and nothing queued is sent.
 - Binary image, PDF, Office, audio and video files travel as bounded uploads,
@@ -2287,8 +2285,8 @@ Rules:
 - Home holds its project picker in the composer toolbar at every width. The
   person's own project reads **No project** on desktop and uses its folder on
   a phone (DES-045). One picker is drawn at a time.
-- A conversation's composer has one approval mode control, **Ask** or
-  **Auto** with its icon, before Send. Its menu, headed **Approval mode**,
+- A conversation's composer has one approval mode control, **Manual** or
+  **Auto**, as a text button. Its menu, headed **Approval mode**,
   says what each does (DES-079). Someone else's choice reads "Auto, chosen
   by <name>". A refused change puts it back and says so.
 - **Approve for Me** answers, as the person who chose it, an approval of a
@@ -2500,7 +2498,7 @@ Removed 2026-11-07 with DES-067: agents no longer offer per-message choices.
 DES-017 and DES-062 retain page h1 headings across Customize, Library and
 Operations; the current hub link is visually hidden until focused, retaining
 its accessible name and destination. Agent metrics have one shared header.
-DES-013 and DES-057 keep starters immediately after the composer, with
+At that review, DES-013 and DES-057 kept starters immediately after the composer, with
 the project picker inside the toolbar.
 DES-069 groups sandbox workspace links under each agent without raw IDs and
 shows context percentage once. Thread content reserves space beneath the
@@ -2676,8 +2674,8 @@ provider behavior are not claimed by these automated tests.
 ### DES-074: Navigation recovery, readable context and priority preferences
 
 Unknown addresses stay on a Page not found screen with a Home link; compatibility
-routes retain their canonical destination. New and Search stay outside the
-sidebar's scrolling session list. Recents, Projects and Archived are directly
+routes retain their canonical destination. New and Search scroll with the
+sidebar's sessions. Recents, Projects and Archived are directly
 selectable, and Failed has the same meaning in the sidebar and Sessions. A touch
 row reveals its menu when selected or previewed; keyboard focus keeps it usable.
 Appearance owns theme changes; the account menu links there. Normal navigation
@@ -2718,6 +2716,11 @@ and split-pane visual acceptance, live provider behavior and measured browser
 request totals remain open.
 
 ### DES-075: A calm Home and states that say whose move it is
+
+New centers the workspace logo and one question above the composer. The approval mode sits beside the input.
+Available first-visit prompts open on demand inside +. The AI notice first appears after a message is posted.
+The returning view keeps the prompt in the same place.
+[Light and dark phone and desktop captures](../assets/flat-landing/) cover the ready, loading, failed and empty agent states.
 
 Home is the greeting and the composer, with nothing listed under them (owner
 request, 2026-11-21: "no need to show projects or anything"). The Projects
@@ -3083,14 +3086,12 @@ Rules:
   under the answer, or **Approval agent: Asked a person** with the reason
   above the options. The answer is recorded as the person's, so they see it
   and can correct the agent in the session.
-- The composer shows one control under the bar: a pill with the mode's icon
-  (a hand for **Manual**, fast-forward for **Auto**) and its word. It opens a
-  menu headed by one question, "Who approves gated actions?", with the two,
-  each with its icon, one line on what happens in that mode and a check on
-  the one in use; Auto's row carries the warning tint. Someone else's choice
-  reads "Auto, chosen by <name>", and the menu says so; it also says when the
-  approval agent has no model to run on. Slack sets a thread to Auto from a
-  waiting call's menu and back with **Switch to Manual** (DES-057).
+- The composer shows the current approval mode as a text button.
+  Its menu describes Manual and Auto and checks the selected mode.
+  The Auto row explains when a person still handles approvals.
+  The menu identifies another person who selected Auto.
+  Slack sets a thread to Auto from a waiting call's menu and back with
+  **Switch to Manual** (DES-057).
 - A workspace's own output schema for the approval agent keeps working: the
   `answer` field is optional, and a schema without it decides calls only, so
   every question goes to a person.

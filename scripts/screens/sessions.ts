@@ -208,9 +208,9 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       path: "/",
       act: async (page) => {
         await composer(page).fill("Keep this unsent draft while choosing context.");
-        // The session's settings beside +: the menu opens with its rows, and the draft stays.
-        await page.getByRole("button", { name: defaultCopy.chat.setup.label, exact: true }).click();
-        const menu = page.getByRole("dialog", { name: defaultCopy.chat.setup.label, exact: true });
+        // The session's settings under +: the menu opens with its rows, and the draft stays.
+        await page.getByRole("button", { name: defaultCopy.chat.plus, exact: true }).click();
+        const menu = page.getByRole("dialog", { name: defaultCopy.chat.menu, exact: true });
         for (const id of ["project", "agents", "repos", "image"])
           await menu.locator(`[data-pane-row="${id}"]`).waitFor();
         assert.equal(
@@ -635,21 +635,15 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
           if (icon)
             assert.deepEqual(icon, { width: 18, height: 18 }, "Composer icons share a size");
         }
-        // The approval mode is a pill with its icon and word: as tall as the
-        // controls beside it, at least as wide, with a smaller icon.
-        const pill = await page
-          .getByRole("button", { name: /^Approval mode: / })
-          .evaluateAll(measure);
-        assert.equal(pill.buttons.length, 1, "the approval mode is one control");
-        for (const { width, height, icon } of pill.buttons) {
-          assert.equal(
-            height,
-            pill.target,
-            "the approval pill is as tall as the composer's controls",
-          );
-          assert.ok(width >= pill.target, "the approval pill is at least a target wide");
-          assert.deepEqual(icon, { width: 14, height: 14 }, "the approval pill's icon is 14px");
-        }
+        const mode = page.getByRole("button", { name: /^Approval mode: / });
+        assert.equal(await mode.count(), 1, "the composer has one approval mode button");
+        assert.match((await mode.innerText()).trim(), /^(Manual|Auto)$/);
+        const { target, buttons } = await mode.evaluateAll(measure);
+        const [button] = buttons;
+        assert.ok(button);
+        assert.equal(button.height, target, "the mode matches the other controls' height");
+        assert.ok(button.width >= target, "the mode has a full hit target");
+        assert.equal(button.icon, undefined, "the mode button shows only its name");
         // An answer shows its steps and called agents in itself: nothing under it opens them again.
         assert.equal(
           await page.getByTestId("worked").count(),
