@@ -305,7 +305,8 @@ func (p *Platform) afterTurn(ctx context.Context, run runs.Run) error {
 // what a turn settled for its session's notes. A session's notes reach every
 // agent answering there, whoever it acts for, so a turn is not taught when
 // it, or a turn before it on its branch, acted with a person's own
-// credential (completionPersonData) or read private context.
+// credential (completionPersonData) or carried anything private
+// (carriesPrivate).
 func (p *Platform) conversationNotesMayLearn(ctx context.Context, run runs.Run) (bool, error) {
 	sensitive, err := p.completionPersonData(ctx, run)
 	if err != nil || sensitive {
@@ -319,11 +320,20 @@ func (p *Platform) conversationNotesMayLearn(ctx context.Context, run runs.Run) 
 		return false, err
 	}
 	for _, turn := range path {
-		if turn.UsesPrivateContext() {
+		if p.carriesPrivate(ctx, turn) {
 			return false, nil
 		}
 	}
 	return true, nil
+}
+
+// carriesPrivate reports whether a turn carried anything private: context
+// read with a person's own credential, a person's own notes, a skill from a
+// private library, a private context flag, or a person's own sources.
+func (p *Platform) carriesPrivate(ctx context.Context, turn runs.Run) bool {
+	meta := wire.Meta(turn.Tag())
+	return turn.UsesPrivateContext() || meta[MetaPersonalMemoryContext] == "true" || meta[MetaPrivateLibraryContext] == "true" ||
+		p.ContextFlags.Has(turn.Tenant, turn.ID) || p.RunUsesPersonalSources(ctx, turn)
 }
 
 // mayCarryPersonData reports whether a turn's answer may carry what a
@@ -535,6 +545,13 @@ func (p *Platform) fileHook(run runs.Run) error {
 			return nil
 		}
 		if conversation {
+			// A session deleted since the turn keeps nothing: filing would
+			// bring back the tree its deletion removed.
+			thread, _ := memory.OwnerConversation(target)
+			th, err := p.Threads.Get(run.Tenant, thread)
+			if err != nil || th.Session == nil {
+				return nil
+			}
 			// What the turn carried is checked again before anything is
 			// kept: a private result or person data found since it ended
 			// keeps it out of the session's notes.
