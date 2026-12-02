@@ -105,7 +105,12 @@ Repository settings gain one field:
   "repo_context": {
     "instructions": true,
     "skills": "offer",
-    "formats": ["agents-md", "claude-md", "claude-rule", "gemini-md", "copilot", "copilot-path", "cursor-rule"]
+    "formats": [
+      "agents-md", "agents-override-md", "claude-md", "claude-rule", "gemini-md",
+      "copilot", "copilot-path", "cursor-rule", "cursorrules",
+      "agents-skill", "claude-skill", "copilot-skill", "gemini-skill", "codex-skill",
+      "claude-command", "gemini-command"
+    ]
   }
 }
 ```
@@ -114,7 +119,7 @@ Repository settings gain one field:
 |---|---|---|
 | `instructions` | `false` | Give the repository's instructions to runs here. |
 | `skills` | `off` | `offer`: list the repository's skills to agents that may load skills here; `off`: never. |
-| `formats` | every format saige recognizes | Narrow which formats are read. |
+| `formats` | every format saige recognizes | Narrow which formats are read. It names skill formats too: a skill format left out is never offered, even with `skills: offer`. Refused files are listed whatever it says. |
 
 The client may set a default for every repository it covers
 (`github.repo_context` in the client's spec, same shape, default off), and a
@@ -221,12 +226,23 @@ shown in the preview and never run.
 |---|---|---|
 | On a GitHub issue or pull request | `github.TreeFS` at the default branch head | At accept, inside the webhook budget: at most 2 seconds, after the pre-run reads. A read that does not finish is named in the layer, and the run starts without it. |
 | From Slack or the console, on a session attached to a repository | Same | At accept |
-| A session with checked-out repositories | The `pkg/checkouts` entry for the default branch commit, through its `os.Root` | When the entry is filled, once per commit. Never the run's instance, which the agent can change, and never an entry for a pull request's head. |
+| A session with checked-out repositories | The `pkg/checkouts` entry for the default branch commit | When the entry is filled, once per commit. Never the run's instance, which the agent can change, and never an entry for a pull request's head. |
 | A model whose program reads files itself | The manifest's projection, placed by `pkg/skillfiles` | Per turn, removed at its end. The program starts with project settings off, and the projection never holds `.claude/settings.json`, `.mcp.json`, `.codex/config.toml`, `.gemini/settings.json` or hooks. |
 
-The manifest is stored once per (repository, SHA, formats) in `pkg/blob`, so
-runs on one commit share it. Reads are bounded by saige's defaults; the
-platform lowers them, never raises them.
+Whatever the reader, `Discover` checks every component of every path it
+opens and never passes a symbolic link. `os.Root` alone is not enough: it
+follows a link that stays inside the root, so a checkout's `docs/claude`
+linked to `.claude` would otherwise reach `.claude/settings.json`. Refused
+names are matched as any component and in any letter case.
+
+The manifest is stored in `pkg/blob` under its digest, and looked up by
+(repository, SHA, formats, limits), so runs on one commit with one setting
+share it. The digest covers every field of the result (scopes, imports,
+`excludeAgent` audiences, ignored fields, skill resources, skipped files)
+and the formats and limits used, so a change to any of them is a new digest
+and a pinned run never silently reads another. Reads are bounded by saige's
+defaults, checked before each read, with a 16 MiB cap on everything one
+manifest reads; the platform lowers them, never raises them.
 
 ### 9. Reviewers
 
@@ -237,7 +253,10 @@ scope matches the pull request's changed files, selected at accept with
 the repository's conventions for style and structure; report a conflict
 between the repository's guidance and these instructions as a finding of
 severity `info`, and follow these instructions. Copilot's `excludeAgent:
-code-review` is honored: such a file is not given to a review.
+code-review` is honored: such a file is not given to a review. The
+audience is part of the pinned digest, so every attempt of a review is given
+the same files, and a change to `excludeAgent` on the default branch reaches
+the next review, never a review already accepted.
 
 ### 10. Events and the API
 
