@@ -70,10 +70,12 @@ import { href, type ProjectSort } from "./route.ts";
 import { type AgentSessionSummary, isRootSession, sessionCenter } from "./sessionCenter.ts";
 import {
   ago,
+  barHeader,
   button,
   Confirm,
   FlashNote,
   field,
+  InBar,
   Label,
   MoreMenu,
   Page,
@@ -2062,38 +2064,45 @@ export function ProjectPage({
     </Setup>
   );
 
+  const heading = (
+    <>
+      <nav aria-label={here.where} className="humagen-conversation-title min-w-0">
+        <ol className="flex min-w-0 items-center gap-2 text-aui-sm">
+          <li className="shrink-0">
+            <Go
+              to={href({ page: "projects" })}
+              onGo={onOpenAll}
+              className="rounded-aui text-aui-muted transition-colors hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
+            >
+              {words.title}
+            </Go>
+          </li>
+          <li aria-hidden className="shrink-0 text-aui-muted">
+            /
+          </li>
+          <li aria-current="page" className="min-w-0 truncate text-aui-fg">
+            {title}
+          </li>
+        </ol>
+      </nav>
+      <div className="humagen-conversation-actions flex min-w-0 items-center justify-end gap-1">
+        {menu.length > 0 && (
+          <span className="relative inline-flex items-center">
+            <MoreMenu items={menu} />
+            <FlashNote flash={flash} align="right" />
+          </span>
+        )}
+      </div>
+    </>
+  );
+
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {/* The title's row, as a conversation's: where the page sits, and its menu. */}
-      <header className="humagen-conversation-header humagen-beside-drawer relative z-(--aui-z-sticky) grid shrink-0 items-center gap-x-4 border-aui-border border-b px-4 py-3 max-md:min-h-[3.75rem] md:px-6">
-        <nav aria-label={here.where} className="humagen-conversation-title min-w-0">
-          <ol className="flex min-w-0 items-center gap-2 text-aui-sm">
-            <li className="shrink-0">
-              <Go
-                to={href({ page: "projects" })}
-                onGo={onOpenAll}
-                className="rounded-aui text-aui-muted transition-colors hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
-              >
-                {words.title}
-              </Go>
-            </li>
-            <li aria-hidden className="shrink-0 text-aui-muted">
-              /
-            </li>
-            <li aria-current="page" className="min-w-0 truncate text-aui-fg">
-              {title}
-            </li>
-          </ol>
-        </nav>
-        <div className="humagen-conversation-actions flex min-w-0 items-center justify-end gap-1">
-          {menu.length > 0 && (
-            <span className="relative inline-flex items-center">
-              <MoreMenu items={menu} />
-              <FlashNote flash={flash} align="right" />
-            </span>
-          )}
-        </div>
-      </header>
+      <InBar phone={<header className={barHeader}>{heading}</header>}>
+        <header className="humagen-conversation-header relative z-(--aui-z-sticky) grid shrink-0 items-center gap-x-4 border-aui-border border-b px-4 py-3 md:px-6">
+          {heading}
+        </header>
+      </InBar>
       <div ref={host} className="@container relative flex min-h-0 flex-1 flex-col">
         <div
           ref={scroller}

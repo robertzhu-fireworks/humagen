@@ -125,6 +125,43 @@ func (p *Platform) sourceOfRepositoryGuidance(ctx context.Context, tag event.Env
 	return guidanceSource{}
 }
 
+// The incoming repository is derived separately from the session. A
+// GitHub trigger may only reuse a pin from its own client's surface thread.
+func (p *Platform) repositoryGuidanceThread(tag event.Envelope) string {
+	if wire.Origin(tag) == runs.OriginGitHub {
+		_, surface, ok := githubPlace(tag, runs.ClientOf(tag))
+		if ok {
+			thread, found, err := p.Threads.BySurface(tag.Tenant, surface)
+			if err == nil && found {
+				return thread.ID
+			}
+		}
+		return ""
+	}
+	return wire.Meta(tag)[runs.MetaThread]
+}
+
+func (p *Platform) keepPreviousGuidance(tag event.Envelope, current *wire.RepositoryGuidance) bool {
+	thread := p.repositoryGuidanceThread(tag)
+	if thread == "" {
+		return false
+	}
+	previous, err := p.Runs.LatestConversationTurn(tag.Tenant, thread)
+	if err != nil {
+		return false
+	}
+	old, err := wire.DecodeRepositoryGuidance(wire.Meta(previous.Tag())[wire.MetaRepositoryGuidance])
+	if err != nil || old.Unavailable || old.Pin.SHA256 == "" || old.Pin.Repository != current.Pin.Repository || old.Policy != current.Policy {
+		return false
+	}
+	if current.SubjectCommit != "" && !strings.EqualFold(old.SubjectCommit, current.SubjectCommit) {
+		return false
+	}
+	current.Pin, current.Paths, current.SubjectCommit = old.Pin, old.Paths, old.SubjectCommit
+	current.Unavailable = false
+	return true
+}
+
 // pinRepositoryGuidance runs before acceptance and only reads live guidance
 // for a new root. Child runs keep their parent's pin rather than reading a
 // moving branch. A deadline or unavailable source leaves a notice in the turn.
@@ -146,25 +183,57 @@ func (p *Platform) pinRepositoryGuidance(ctx context.Context, tag *event.Envelop
 		return nil
 	}
 	g := wire.RepositoryGuidance{
+		Pin:          repoguidance.Pin{Repository: "github.com/" + strings.ToLower(src.repo)},
 		Instructions: src.policy.Instructions,
 		Skills:       src.policy.Skills == reposettings.SkillsOffer,
 		Review:       wire.ShapeOf(*tag) == wire.ShapeReview,
+		Policy:       fmt.Sprintf("%t/%s/%v", src.policy.Instructions, src.policy.Skills, src.policy.DiscoveryFormats()),
 	}
-	manifest, err := p.discoverRepositoryGuidance(ctx, src.seat, src.repo, src.policy)
-	if err == nil {
-		g.Pin, err = repoguidance.Save(ctx, p.Blobs, dirName(tag.Tenant), manifest)
+	if src.kind == "pull" {
+		g.SubjectCommit = pinnedHead(*tag)
 	}
-	if err != nil {
-		p.log.Warn("platform: repository guidance unavailable", "tenant", tag.Tenant, "repository", src.repo)
-		g = wire.RepositoryGuidance{Pin: repoguidance.Pin{Repository: "github.com/" + strings.ToLower(src.repo)}, Unavailable: true}
-	} else if src.kind == "pull" && g.Instructions {
-		g.Paths = guidancePaths(ctx, src)
+	if !p.keepPreviousGuidance(*tag, &g) {
+		manifest, err := p.discoverRepositoryGuidance(ctx, src.seat, src.repo, src.policy)
+		if err == nil {
+			var pin repoguidance.Pin
+			pin, err = repoguidance.Save(ctx, p.Blobs, dirName(tag.Tenant), manifest)
+			if err == nil {
+				g.Pin = pin
+			}
+		}
+		if err != nil {
+			p.log.Warn("platform: repository guidance unavailable", "tenant", tag.Tenant, "repository", src.repo)
+			g.Unavailable = true
+		} else if src.kind == "pull" && g.Instructions {
+			g.Paths = guidancePaths(ctx, src)
+		}
 	}
-	raw, err := g.Encode()
+	return setRepositoryGuidance(tag, g)
+}
+
+func setRepositoryGuidance(tag *event.Envelope, guidance wire.RepositoryGuidance) error {
+	raw, err := guidance.Encode()
 	if err != nil {
 		return err
 	}
 	wire.SetMeta(tag, wire.MetaRepositoryGuidance, raw)
+	return nil
+}
+
+// A first turn may have been admitted while we read outside the lock. Use
+// its pin for a follow-up on the same subject and with the same policy.
+func (p *Platform) keepAcceptedRepositoryGuidance(tag *event.Envelope, edge call.Edge) error {
+	raw := wire.Meta(*tag)[wire.MetaRepositoryGuidance]
+	if raw == "" || !edge.IsRoot() {
+		return nil
+	}
+	g, err := wire.DecodeRepositoryGuidance(raw)
+	if err != nil {
+		return err
+	}
+	if p.keepPreviousGuidance(*tag, &g) {
+		return setRepositoryGuidance(tag, g)
+	}
 	return nil
 }
 

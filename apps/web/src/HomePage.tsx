@@ -52,11 +52,11 @@ export function HomePage({
   return (
     <section
       aria-label="New session"
-      className="humagen-home aui-scroll humagen-fade relative min-h-0 flex-1 overflow-y-auto pb-8"
+      className="humagen-home aui-scroll humagen-fade relative min-h-0 flex-1 overflow-y-auto md:pb-8"
     >
-      <div className="mx-auto w-full max-w-2xl">
+      <div className="humagen-home-layout mx-auto flex w-full max-w-2xl flex-col">
         {banner && <AnnouncementBanner announcement={banner} />}
-        <div className="flex items-center justify-center gap-2 px-4 pb-6">
+        <div className="humagen-home-greeting flex items-center justify-center gap-2 px-4 pb-6">
           {branding && (
             <span aria-hidden className="flex shrink-0 text-aui-fg">
               <BrandMark branding={branding} prominent motion={sending ? "thinking" : "idle"} />
@@ -66,17 +66,19 @@ export function HomePage({
             {greeting}
           </h1>
         </div>
-        {!canRun ? (
-          <p className="px-6 text-center text-aui-sm text-aui-muted">
-            You do not have permission to start conversations in this workspace.
-          </p>
-        ) : !hasAgents ? (
-          <p className="px-6 text-center text-aui-sm text-aui-muted">
-            An agent needs to be configured before you can start a conversation.
-          </p>
-        ) : (
-          children
-        )}
+        <div className="humagen-home-prompt">
+          {!canRun ? (
+            <p className="px-6 text-center text-aui-sm text-aui-muted">
+              You do not have permission to start conversations in this workspace.
+            </p>
+          ) : !hasAgents ? (
+            <p className="px-6 text-center text-aui-sm text-aui-muted">
+              An agent needs to be configured before you can start a conversation.
+            </p>
+          ) : (
+            children
+          )}
+        </div>
         {below && <div className="max-md:pb-6">{below}</div>}
       </div>
     </section>

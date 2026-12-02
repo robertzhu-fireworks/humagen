@@ -2201,18 +2201,18 @@ test("a run held at a limit reads in the mailbox as a grant or a stop, with the 
 });
 
 test("under a hub's tabs, a page whose title repeats the open tab says it once", async () => {
-  const { HubTabLabel, Page } = await import("./ui.tsx");
+  const { PageChrome, Page } = await import("./ui.tsx");
   const hub = renderToStaticMarkup(
-    <HubTabLabel.Provider value="Agents">
+    <PageChrome.Provider value={{ hubLabel: "Agents" }}>
       <Page title="Agents">body</Page>
-    </HubTabLabel.Provider>,
+    </PageChrome.Provider>,
   );
   assert.match(hub, /<h1 class="sr-only">Agents<\/h1>/);
   // A page inside the hub with its own name keeps its visible title.
   const detail = renderToStaticMarkup(
-    <HubTabLabel.Provider value="Agents">
+    <PageChrome.Provider value={{ hubLabel: "Agents" }}>
       <Page title="lead">body</Page>
-    </HubTabLabel.Provider>,
+    </PageChrome.Provider>,
   );
   assert.doesNotMatch(detail, /class="sr-only">lead/);
   assert.match(detail, />lead<\/h1>/);
