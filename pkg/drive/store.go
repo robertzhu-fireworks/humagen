@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -241,13 +242,30 @@ func (s *Store) check(who Actor, tree Tree, need func(Grant) bool) error {
 // cursor, and the cursor of the next page, "" when none follow. A tree that
 // was dropped may still be listed, and reads as an empty tree.
 func (s *Store) Trees(ctx context.Context, tenant, after string, limit int) ([]Tree, string, error) {
+	return s.TreesOf(ctx, tenant, "", after, limit)
+}
+
+// Prefixes of tree keys (Tree.Key), for TreesOf: every person's trees, every
+// project's shared tree, and every agent's trees, or an agent's trees in one
+// project (AgentsIn).
+const (
+	PersonTrees  = "person/"
+	ProjectTrees = "project/"
+	AgentTrees   = "agent/"
+)
+
+// AgentsIn is the prefix of the keys of every agent's tree in a project.
+func AgentsIn(project string) string { return AgentTrees + url.PathEscape(project) + "/" }
+
+// TreesOf is Trees of the trees whose keys start with prefix.
+func (s *Store) TreesOf(ctx context.Context, tenant, prefix, after string, limit int) ([]Tree, string, error) {
 	if tenant == "" {
 		return nil, "", nil
 	}
 	if limit <= 0 || limit > MaxTrees {
 		limit = MaxTrees
 	}
-	recs, next, err := s.st.List(ctx, nsDir, tenant, state.Query{After: after, Limit: limit})
+	recs, next, err := s.st.List(ctx, nsDir, tenant, state.Query{Prefix: prefix, After: after, Limit: limit})
 	if err != nil {
 		return nil, "", fmt.Errorf("drive: list trees: %w", err)
 	}
@@ -1057,6 +1075,24 @@ func (s *Store) Edit(ctx context.Context, tenant string, who Actor, tree Tree, f
 		s.notify(Event{Tenant: tenant, Tree: tree, Version: r.version.N, Origin: origin})
 	}
 	return r.version, nil
+}
+
+// Delist takes a tree that holds nothing out of a tenant's listing of trees,
+// so a tree gone for good is not read again by every listing. A tree that
+// holds a head is left listed; a write to a delisted tree lists it again.
+func (s *Store) Delist(ctx context.Context, tenant string, tree Tree) error {
+	if err := tree.Valid(); err != nil {
+		return err
+	}
+	if _, rev, err := s.head(ctx, tenant, tree); err != nil {
+		return err
+	} else if rev != state.Missing {
+		return nil
+	}
+	if err := s.st.Write(ctx, nsDir, state.Delete(tenant, tree.Key())); err != nil && !errors.Is(err, state.ErrNotFound) {
+		return fmt.Errorf("drive: delist: %w", err)
+	}
+	return nil
 }
 
 // Drop forgets a tree: its head, its proposals and its versions, in one

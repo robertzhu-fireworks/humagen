@@ -80,9 +80,6 @@ type corpusAudience struct {
 func (a corpusAudience) direct() bool { return a.kind == AudienceDirect }
 
 func (p *Platform) corpusAudienceOf(req runtime.Request) (corpusAudience, error) {
-	if _, person, err := p.ownPrivateConversation(req); err == nil {
-		return p.directAudience(req.Tenant, person), nil
-	}
 	run, err := p.Runs.Get(req.Tenant, req.RunID)
 	if err != nil {
 		return corpusAudience{}, knowledge.ErrNotFound
@@ -91,32 +88,42 @@ func (p *Platform) corpusAudienceOf(req runtime.Request) (corpusAudience, error)
 	if person == "" {
 		return corpusAudience{}, fmt.Errorf("%w: a corpus is read for a person", corpora.ErrInvalid)
 	}
-	th, err := p.Threads.Get(req.Tenant, run.Thread)
+	return p.threadAudience(req.Tenant, run.Thread, person)
+}
+
+// threadAudience is who an answer person asked for in thread reaches: the
+// test corpusAudienceOf makes of a run's conversation, made of the
+// conversation itself, so it can be made before the run exists.
+func (p *Platform) threadAudience(tenant, thread, person string) (corpusAudience, error) {
+	if p.ownPrivateThread(tenant, thread, person) == nil {
+		return p.directAudience(tenant, person), nil
+	}
+	th, err := p.Threads.Get(tenant, thread)
 	if err != nil {
 		return corpusAudience{}, knowledge.ErrNotFound
 	}
-	public := corpusAudience{kind: AudiencePublic, person: person, readers: []auth.Principal{p.invitationReader(req.Tenant, person)}}
+	public := corpusAudience{kind: AudiencePublic, person: person, readers: []auth.Principal{p.invitationReader(tenant, person)}}
 	// A session in a tree a surface started reaches whom that surface
 	// reaches, as its root does: a child an agent handed work to copies the
 	// root's people but answers in the same Slack thread.
-	root, ok := p.surfaceRoot(req.Tenant, th.ID)
+	root, ok := p.surfaceRoot(tenant, th.ID)
 	if !ok {
 		return corpusAudience{}, knowledge.ErrNotFound
 	}
 	if root.Surface == nil {
-		return p.groupAudience(req.Tenant, person, participantsOf(th), 0), nil
+		return p.groupAudience(tenant, person, participantsOf(th), 0), nil
 	}
 	th = root
-	if c, err := p.Clients.Get(req.Tenant, th.Surface.Client); err != nil {
+	if c, err := p.Clients.Get(tenant, th.Surface.Client); err != nil {
 		return public, nil
 	} else if c.Surface == clients.GitHub {
 		public.kind = AudienceGitHub
 		return public, nil
 	}
 	if directMessage(th.Surface.Channel) {
-		return p.directAudience(req.Tenant, person), nil
+		return p.directAudience(tenant, person), nil
 	}
-	au, ok := p.reportedAudience(req.Tenant, th.ID)
+	au, ok := p.reportedAudience(tenant, th.ID)
 	if !ok {
 		return public, nil
 	}
@@ -125,7 +132,7 @@ func (p *Platform) corpusAudienceOf(req runtime.Request) (corpusAudience, error)
 	// never makes one person the only reader.
 	switch au.Kind {
 	case "private", AudienceGroup:
-		return p.groupAudience(req.Tenant, person, au.Members, au.Unmapped), nil
+		return p.groupAudience(tenant, person, au.Members, au.Unmapped), nil
 	}
 	return public, nil
 }
