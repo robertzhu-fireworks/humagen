@@ -3,6 +3,9 @@ package projects_test
 import (
 	"encoding/json"
 	"errors"
+	"maps"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -171,5 +174,69 @@ func TestAChannelsMembersOutliveAWriteThatDoesNotKnowThem(t *testing.T) {
 	got, err := reopened.Channel("acme", "Field", "deals")
 	if err != nil || got.Purpose != "rewritten" || got.Members == nil || len(*got.Members) != 1 {
 		t.Fatalf("after a write that knows nothing of members: %+v, %v", got, err)
+	}
+}
+
+// A deleted project's restricted channels are kept closed for a binary from
+// before restricted channels too: besides the tombstone, which such a binary
+// reads without the channels' members, a record it does not know stays, so
+// it refuses the workspace rather than read those channels open. A newer
+// binary loads it and reads the channel as its members alone.
+func TestADeletedProjectsRestrictedChannelsRefuseAnOlderBinary(t *testing.T) {
+	db := state.NewMemory()
+	s, err := projects.Open(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustCreate(t, s, "acme", team("Field", ""), ada)
+	c := channel("Field", "deals")
+	c.Members = chMembers("ana")
+	if _, err := s.CreateChannel("acme", c, ada, t0); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Delete("acme", "Field", ada, t0, nil); err != nil {
+		t.Fatal(err)
+	}
+	recs, _, err := db.List(t.Context(), "projects", "acme", state.Query{Limit: state.MaxList})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// What the store before restricted channels loads: anything else it
+	// refuses ("nothing is kept under").
+	known := func(key string) bool {
+		for _, prefix := range []string{"p:", "h:", "x:", "c:", "a:"} {
+			if strings.HasPrefix(key, prefix) {
+				return true
+			}
+		}
+		return !strings.Contains(key, ":")
+	}
+	refused := false
+	dump := map[string]json.RawMessage{}
+	for _, r := range recs {
+		refused = refused || !known(r.Key)
+		dump[r.Key] = r.Value
+	}
+	if !refused {
+		t.Fatalf("an older binary would load the deleted project's restricted channel open: %v", slices.Collect(maps.Keys(dump)))
+	}
+	if path := os.Getenv("HUMAGEN_PROBE_DUMP"); path != "" {
+		raw, _ := json.Marshal(dump)
+		if err := os.WriteFile(path, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reopened, err := projects.Open(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ms, ok := reopened.ChannelAudience("acme", "Field", "deals"); !ok || ms == nil || (*ms)[0] != "ana" {
+		t.Fatalf("the deleted channel's audience = %v, %v", ms, ok)
+	}
+	// Taking the name again forgets the tombstone and its record.
+	mustCreate(t, reopened, "acme", team("Field", ""), projects.Writer{By: "ada", Govern: true})
+	recs, _, _ = db.List(t.Context(), "projects", "acme", state.Query{Prefix: "cx:", Limit: state.MaxList})
+	if len(recs) != 0 {
+		t.Fatalf("a reused name keeps the buried channels' record: %v", recs)
 	}
 }

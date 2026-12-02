@@ -17,8 +17,10 @@ until a newer binary runs. It never reads such a channel as open.
   first restriction on.
 - **Rollback:** first remove every channel's `members`, with
   `PUT /api/projects/{name}/channels/{channel}` and `"members": null`, or
-  by removing the field from the platform file, and check that no `cm:`
-  record is left. Otherwise, restore a snapshot taken before the first
+  by removing the field from the platform file, and check that no `cm:` or
+  `cx:` record is left. A `cx:` record stands for a deleted project whose
+  restricted channels its tombstone keeps; it goes only when that name is
+  taken again, so rolling back past one needs the snapshot. Otherwise, restore a snapshot taken before the first
   restriction. Removing members opens those channels to their projects'
   readers, so do it only when that is acceptable.
 

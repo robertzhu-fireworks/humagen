@@ -35,6 +35,12 @@ const (
 	// before restricted channels refuses a workspace holding one of these
 	// keys rather than read it open (docs/guides/upgrading.md).
 	keyChannelMembers = "cm:"
+	// keyBuriedMembers marks a deleted project whose tombstone keeps
+	// restricted channels' members ("cx:" and the name in lower case). It
+	// holds them again, for a binary from before restricted channels, which
+	// would read the tombstone without them, to refuse rather than read
+	// those channels open.
+	keyBuriedMembers = "cx:"
 )
 
 // stored is a project as it is written: the record, and the fields the file
@@ -382,6 +388,13 @@ func (t *tenant) load(key string, raw json.RawMessage) error {
 		t.tombs[strings.ToLower(x.Name)] = x
 	case strings.HasPrefix(key, keyChannelMembers):
 		return t.loadChannelMembers(key, raw)
+	case strings.HasPrefix(key, keyBuriedMembers):
+		// The tombstone holds the same members; this record is for older
+		// binaries to refuse. One that cannot be read refuses this one too.
+		var held map[string][]string
+		if err := json.Unmarshal(raw, &held); err != nil {
+			return fmt.Errorf("buried channel members %q: %w", key, err)
+		}
 	case strings.HasPrefix(key, keyChannel):
 		return t.loadChannel(key, raw)
 	case strings.HasPrefix(key, keyHome):
@@ -633,7 +646,19 @@ func (w *write) bury(x Tombstone) error {
 	}
 	w.t.tombs[low] = x
 	w.put(keyTombstone+low, x)
+	if len(x.Channels) > 0 {
+		w.put(keyBuriedMembers+low, x.Channels)
+	} else {
+		w.delete(keyBuriedMembers + low)
+	}
 	return nil
+}
+
+// unbury forgets a tombstone, and the record of its restricted channels.
+func (w *write) unbury(low string) {
+	delete(w.t.tombs, low)
+	w.delete(keyTombstone + low)
+	w.delete(keyBuriedMembers + low)
 }
 
 // forget drops the oldest tombstone whose name has nothing filed under it,
@@ -651,8 +676,7 @@ func (w *write) forget(filed func(string) bool) bool {
 	})
 	for _, k := range keys {
 		if !filed(w.t.tombs[k].Name) {
-			delete(w.t.tombs, k)
-			w.delete(keyTombstone + k)
+			w.unbury(k)
 			return true
 		}
 	}
@@ -812,8 +836,7 @@ func (s *Store) create(tenantName string, p Project, w Writer, at time.Time, cre
 		}
 	}
 	if deleted {
-		delete(tx.t.tombs, strings.ToLower(p.Name))
-		tx.delete(keyTombstone + strings.ToLower(p.Name))
+		tx.unbury(strings.ToLower(p.Name))
 	}
 	tx.record(Change{At: at, By: w.By, Project: p.Name, What: Created, Note: note, After: ptr(p)})
 	seenChannels := map[string]bool{}
