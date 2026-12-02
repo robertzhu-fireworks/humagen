@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.238.0 (2026-12-02)
+
+### Features
+
+- **skills**: load pinned repository skills (#658) ([962227a](https://github.com/urmzd/humagen/commit/962227a12cdceca00a230b5ab09cee79eaa0ee45))
+- **github**: import repository skills into the library (#660) ([0dfdf67](https://github.com/urmzd/humagen/commit/0dfdf67f786ee975ef60deb10155d059f299ae08))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.237.0...v0.238.0)
+
+
 ## 0.237.0 (2026-12-02)
 
 ### Features
