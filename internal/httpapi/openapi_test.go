@@ -719,7 +719,8 @@ func TestSpecSchemasHaveTheFieldsTheGoTypesMarshal(t *testing.T) {
 		"GitHubRepository": {typ: platform.GitHubRepository{}}, "GitHubRepositories": {typ: platform.GitHubRepositories{}},
 		"GitHubRepositoryDefaults": {typ: platform.GitHubRepositoryDefaults{}}, "GitHubRepositoryInput": {typ: githubRepoBody{}, written: true},
 		"GitHubRepositoryContextPreview": {typ: platform.GitHubRepositoryContextPreview{}}, "GitHubRepositoryContextPreviewFile": {typ: platform.GitHubRepositoryContextPreviewFile{}},
-		"Provenance": {typ: event.Provenance{}}, "Question": {typ: event.Question{}}, "Answer": {typ: struct {
+		"RepositorySkillImport": {typ: platform.RepositorySkillImport{}, written: true},
+		"Provenance":            {typ: event.Provenance{}}, "Question": {typ: event.Question{}}, "Answer": {typ: struct {
 			event.Answer
 			// What a route hands out beside the subject (shownEvent).
 			ByName string `json:"by_name,omitempty"`
@@ -2185,6 +2186,8 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	const repoRoute = "/api/clients/{id}/repositories/{owner}/{repo}"
 	const previewRoute = repoRoute + "/context"
 	const previewPath = "/api/clients/gh/repositories/acme/site/context"
+	const repoImportRoute = previewRoute + "/skills/{name}/import"
+	const repoImportPath = previewPath + "/skills/contract-guidance/import"
 	if got := c.call(acme, "GET", "/api/clients/{id}/repositories", "/api/clients/gh/repositories", "", http.StatusOK); obj(got.field("defaults"))["agent"] != "helper" {
 		t.Errorf("the GitHub client's repository defaults are %s", got.raw)
 	}
@@ -2235,11 +2238,18 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	c.call(acme, "GET", previewRoute, previewPath, "", http.StatusServiceUnavailable)
 	const defaultHead = "abcdef0123456789abcdef0123456789abcdef01"
 	const guidanceText = "Use this text only inside a run."
+	const repoSkillFile = "---\nname: contract-guidance\ndescription: Evaluate guidance.\n---\nKeep the related reference.\n"
+	const repoSkillPath = ".agents/skills/contract-guidance/SKILL.md"
+	importBody := func(sha, hash string) string { return fmt.Sprintf(`{"project":"~","sha":%q,"hash":%q}`, sha, hash) }
+	c.call(acme, "POST", repoImportRoute, repoImportPath, `{}`, http.StatusBadRequest)
+	c.call(acme, "POST", repoImportRoute, repoImportPath, importBody(defaultHead, "sha256:"+strings.Repeat("a", 64)), http.StatusServiceUnavailable)
 	ref := github.Ref{Owner: "acme", Repo: "site"}
 	sourceFake.SeedDefaultBranch(ref, saigegithub.RepositoryBase{Name: "trunk", SHA: defaultHead})
 	if err := sourceFake.SeedTree(ref, defaultHead, saigegithub.FakeTree{Files: map[string]string{
 		"AGENTS.md":             guidanceText,
 		".claude/settings.json": "{}",
+		repoSkillPath:           repoSkillFile,
+		".agents/skills/contract-guidance/references/details.md": "Original supporting file.",
 	}}); err != nil {
 		t.Fatal(err)
 	}
@@ -2247,6 +2257,30 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	if preview.str("sha") != defaultHead || !bytes.Contains(preview.raw, []byte("AGENTS.md")) || !bytes.Contains(preview.raw, []byte(`"reason":"refused"`)) || bytes.Contains(preview.raw, []byte(guidanceText)) {
 		t.Errorf("the preview must give metadata from the default branch only: %s", preview.raw)
 	}
+	var skillHash string
+	for _, entry := range sliceOf(preview.field("files")) {
+		if item := obj(entry); item["name"] == "contract-guidance" {
+			skillHash, _ = item["hash"].(string)
+		}
+	}
+	if skillHash == "" {
+		t.Fatal("the preview did not identify the importable package")
+	}
+	c.call(globex, "POST", repoImportRoute, repoImportPath, importBody(defaultHead, skillHash), http.StatusNotFound)
+	beforeTreeReads = sourceFake.TreeReads()
+	c.call(acme, "POST", repoImportRoute, repoImportPath, importBody(strings.Repeat("a", 40), skillHash), http.StatusConflict)
+	if sourceFake.TreeReads() != beforeTreeReads {
+		t.Error("a stale preview read the replacement tree")
+	}
+	importedSkill := c.call(acme, "POST", repoImportRoute, repoImportPath, importBody(defaultHead, skillHash), http.StatusCreated)
+	if importedSkill.str("repository_source") != "github.com/acme/site/"+repoSkillPath+"@"+defaultHead || importedSkill.field("published_at") != nil || importedSkill.field("files") != nil || importedSkill.str("package_hash") != skillHash {
+		t.Errorf("the import must create one pinned, unpublished draft: %s", importedSkill.raw)
+	}
+	draftRow, draftErr := f.p.SkillLibrary.Find("acme", importedSkill.str("id"))
+	if draftErr != nil || len(draftRow.Files) != 2 || string(draftRow.Files[0].Data) != repoSkillFile {
+		t.Fatalf("the draft did not preserve the package bytes: %+v, %v", draftRow.Files, draftErr)
+	}
+	c.call(acme, "POST", repoImportRoute, repoImportPath, importBody(defaultHead, skillHash), http.StatusConflict)
 	noFormats := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":{"instructions":true,"formats":[]}}`, inherited.field("version")), http.StatusOK)
 	beforeTreeReads = sourceFake.TreeReads()
 	if got := c.call(acme, "GET", previewRoute, previewPath, "", http.StatusOK); len(sliceOf(got.field("files"))) != 0 || sourceFake.TreeReads() != beforeTreeReads {
@@ -3054,6 +3088,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		"/api/agents/{name}":                    revised, "/api/agents/{name}/memory": `{"text":"x"}`, "/api/agents/{name}/call-policy": `{"callers":"anyone","approval":"never"}`, "/api/agents/{name}/memory/approve": `{"ids":[]}`,
 		"/api/projects/{name}/fork":                     `{"name":"ForkedGhost"}`,
 		"/api/clients/{id}/repositories/{owner}/{repo}": `{"version":1,"agent":"helper"}`,
+		repoImportRoute:                                 importBody(defaultHead, skillHash),
 		"/api/clients/{id}":                             `{"name":"Support","surface":"slack","identity":{"team":"T01ABCDEF"}}`, "/api/evals/{name}": `{"name":"smoke","target":"agent","subject":"helper","cases":[]}`,
 		"/api/inbox/{id}/read": `{}`, "/api/inbox/{id}/snooze": `{"until":"2999-01-01T00:00:00Z"}`,
 		"/api/inbox/{id}/parts/{part}/resolve": `{"action":"acknowledge"}`, "/api/knowledge/{name}/documents": `{"title":"t","text":"words here"}`,

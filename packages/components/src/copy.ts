@@ -152,6 +152,16 @@ export const defaultCopy = {
       files: "Repository guidance files",
       commit: (sha: string) => `Default branch · ${sha}`,
       truncated: "Showing the first 128 files.",
+      importSkill: {
+        open: "Import into Library",
+        project: "Destination project",
+        choose: "Choose a project",
+        create: "Create Draft",
+        cancel: "Cancel",
+        saving: "Creating draft…",
+        view: "View Draft",
+        failed: "The skill draft could not be created.",
+      },
       kinds: {
         instruction: "Instructions",
         import: "Imported text",

@@ -8,12 +8,14 @@ import type {
   GitHubRepository,
   GitHubRepositoryContextPreview,
   GitHubRepositoryInput,
+  LibrarySkill,
   GitHubRepositories as Repositories,
+  RepositorySkillImport,
 } from "../../../packages/client/src/generated/types.ts";
 import { api, type Client, call } from "./api.ts";
 import { Tag } from "./cards.tsx";
 import { DataTable } from "./DataTable.tsx";
-import { RepositoryGuidancePreview } from "./RepositoryGuidancePreview.tsx";
+import { type ImportProject, RepositoryGuidancePreview } from "./RepositoryGuidancePreview.tsx";
 import { href, type Route } from "./route.ts";
 import { button, card, field, Label, Page, Problem, primary, SkeletonRows, Switch } from "./ui.tsx";
 
@@ -32,6 +34,12 @@ const repos = {
   get: (client: string, repo: string) => call<GitHubRepository>("GET", at(client, repo)),
   guidance: (client: string, repo: string) =>
     call<GitHubRepositoryContextPreview>("GET", `${at(client, repo)}/context`),
+  importSkill: (client: string, repo: string, name: string, input: RepositorySkillImport) =>
+    call<LibrarySkill>(
+      "POST",
+      `${at(client, repo)}/context/skills/${encodeURIComponent(name)}/import`,
+      input,
+    ),
   save: (client: string, repo: string, input: GitHubRepositoryInput) =>
     call<GitHubRepository>("PUT", at(client, repo), input),
   reset: (client: string, repo: string, version: number) =>
@@ -60,11 +68,13 @@ export function GitHubRepositories({
   client,
   repo,
   canWrite,
+  importProjects,
   onNavigate,
 }: {
   client: string;
   repo?: string;
   canWrite: boolean;
+  importProjects?: ImportProject[];
   onNavigate: (route: Route) => void;
 }) {
   return repo ? (
@@ -73,6 +83,7 @@ export function GitHubRepositories({
       client={client}
       repo={repo}
       canWrite={canWrite}
+      importProjects={importProjects}
       onNavigate={onNavigate}
     />
   ) : (
@@ -222,11 +233,13 @@ function RepositorySettings({
   client,
   repo,
   canWrite,
+  importProjects,
   onNavigate,
 }: {
   client: string;
   repo: string;
   canWrite: boolean;
+  importProjects?: ImportProject[];
   onNavigate: (route: Route) => void;
 }) {
   const [view, setView] = useState<GitHubRepository | null>(null);
@@ -438,7 +451,26 @@ function RepositorySettings({
             {guidance === undefined &&
               view.cross_surface_reads &&
               (effectiveGuidance.instructions || effectiveGuidance.skills === "offer") && (
-                <RepositoryGuidancePreview load={() => repos.guidance(client, repo)} />
+                <RepositoryGuidancePreview
+                  load={() => repos.guidance(client, repo)}
+                  importer={
+                    importProjects?.length
+                      ? {
+                          projects: importProjects,
+                          create: (name, input) => repos.importSkill(client, repo, name, input),
+                          open: (draft) =>
+                            onNavigate({
+                              page: "library",
+                              section: "skills",
+                              scope: draft.scope.kind === "workspace" ? "workspace" : "project",
+                              project: draft.scope.project,
+                              skill: draft.id,
+                              version: draft.version,
+                            }),
+                        }
+                      : undefined
+                  }
+                />
               )}
           </div>
           <fieldset disabled={!canWrite || busy} className="flex min-w-0 flex-col gap-5">

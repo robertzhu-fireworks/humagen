@@ -1,14 +1,30 @@
 import { defaultCopy } from "@humagen/components";
 import { useId, useRef, useState } from "react";
-import type { GitHubRepositoryContextPreview } from "../../../packages/client/src/generated/types.ts";
+import type {
+  GitHubRepositoryContextPreview,
+  LibrarySkill,
+  RepositorySkillImport,
+} from "../../../packages/client/src/generated/types.ts";
 import { Reference } from "./cards.tsx";
-import { button, Problem, SkeletonRows } from "./ui.tsx";
+import { button, field, Label, Problem, SkeletonRows } from "./ui.tsx";
 
 const words = defaultCopy.githubRepos.preview;
 
 type Preview = GitHubRepositoryContextPreview;
+export type ImportProject = { name: string; label: string };
+type Importer = {
+  projects: ImportProject[];
+  create: (name: string, input: RepositorySkillImport) => Promise<LibrarySkill>;
+  open: (draft: LibrarySkill) => void;
+};
 
-export function RepositoryGuidancePreview({ load }: { load: () => Promise<Preview> }) {
+export function RepositoryGuidancePreview({
+  load,
+  importer,
+}: {
+  load: () => Promise<Preview>;
+  importer?: Importer;
+}) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<Preview | null>(null);
@@ -53,7 +69,7 @@ export function RepositoryGuidancePreview({ load }: { load: () => Promise<Previe
               }
             />
           ) : result ? (
-            <PreviewFiles result={result} />
+            <PreviewFiles result={result} importer={importer} />
           ) : (
             <SkeletonRows count={3} height="1.5rem" />
           )}
@@ -70,7 +86,8 @@ function previewURL(result: Preview): string | undefined {
   return `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 }
 
-function PreviewFiles({ result }: { result: Preview }) {
+function PreviewFiles({ result, importer }: { result: Preview; importer?: Importer }) {
+  const [selected, setSelected] = useState<string>();
   if (!result.enabled) {
     return <p className="text-aui-sm text-aui-muted">{words.disabled}</p>;
   }
@@ -112,11 +129,100 @@ function PreviewFiles({ result }: { result: Preview }) {
                     words.kinds.skipped)
                   : words.kinds[file.kind]}
               </span>
+              {importer && file.name && file.hash && result.sha && (
+                <div className="basis-full">
+                  {selected === file.name ? (
+                    <DraftImport
+                      key={file.name}
+                      importer={importer}
+                      name={file.name}
+                      sha={result.sha}
+                      hash={file.hash}
+                      cancel={() => setSelected(undefined)}
+                    />
+                  ) : (
+                    <button type="button" className={button} onClick={() => setSelected(file.name)}>
+                      {words.importSkill.open}
+                    </button>
+                  )}
+                </div>
+              )}
             </li>
           ))}
         </ul>
       )}
       {result.truncated && <p className="text-aui-xs text-aui-muted">{words.truncated}</p>}
     </>
+  );
+}
+
+function DraftImport({
+  importer,
+  name,
+  sha,
+  hash,
+  cancel,
+}: {
+  importer: Importer;
+  name: string;
+  sha: string;
+  hash: string;
+  cancel: () => void;
+}) {
+  const [project, setProject] = useState("");
+  const [draft, setDraft] = useState<LibrarySkill>();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    if (!project || busy) return;
+    setProblem(null);
+    setBusy(true);
+    try {
+      setDraft(await importer.create(name, { project, sha, hash }));
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : words.importSkill.failed);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (draft) {
+    return (
+      <button type="button" className={button} onClick={() => importer.open(draft)}>
+        {words.importSkill.view}
+      </button>
+    );
+  }
+  return (
+    <div className="flex max-w-md flex-col gap-2 pt-1">
+      <Problem message={problem} />
+      <Label text={words.importSkill.project}>
+        <select
+          className={field}
+          value={project}
+          disabled={busy}
+          onChange={(event) => setProject(event.target.value)}
+        >
+          <option value="">{words.importSkill.choose}</option>
+          {importer.projects.map((item) => (
+            <option key={item.name} value={item.name}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      </Label>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          className={button}
+          disabled={!project || busy}
+          onClick={() => void create()}
+        >
+          {busy ? words.importSkill.saving : words.importSkill.create}
+        </button>
+        <button type="button" className={button} disabled={busy} onClick={cancel}>
+          {words.importSkill.cancel}
+        </button>
+      </div>
+    </div>
   );
 }

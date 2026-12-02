@@ -62,17 +62,17 @@ func skillChange(action string, scope library.Scope, id string, version int) aud
 	return change
 }
 func (p *Platform) DraftSkill(who auth.Principal, scope library.Scope, definition library.Definition, expected int, from *library.Provenance) (library.Revision, error) {
-	return p.draftSkill(who, scope, definition, expected, from, "")
+	return p.draftSkill(who, scope, definition, expected, from, "", "")
 }
 
 // ImportSkill is DraftSkill for a revision read from a skill folder on
 // someone's machine: the same checks and the same unpublished draft, which
 // records that it was imported (library.ViaImport).
 func (p *Platform) ImportSkill(who auth.Principal, scope library.Scope, definition library.Definition, expected int) (library.Revision, error) {
-	return p.draftSkill(who, scope, definition, expected, nil, library.ViaImport)
+	return p.draftSkill(who, scope, definition, expected, nil, library.ViaImport, "")
 }
 
-func (p *Platform) draftSkill(who auth.Principal, scope library.Scope, definition library.Definition, expected int, from *library.Provenance, via string) (library.Revision, error) {
+func (p *Platform) draftSkill(who auth.Principal, scope library.Scope, definition library.Definition, expected int, from *library.Provenance, via, repositorySource string) (library.Revision, error) {
 	if err := p.LibraryScope(who, scope, true); err != nil {
 		return library.Revision{}, err
 	}
@@ -115,12 +115,17 @@ func (p *Platform) draftSkill(who auth.Principal, scope library.Scope, definitio
 	if via != "" {
 		change.After["via"] = via
 	}
+	if repositorySource != "" {
+		change.After["repository_source"] = repositorySource
+	}
 	attempt, err := p.BeginAudit(who, change)
 	if err != nil {
 		return library.Revision{}, err
 	}
 	var r library.Revision
-	if via == library.ViaImport {
+	if repositorySource != "" {
+		r, err = p.SkillLibrary.ImportFromRepository(who.Tenant, who.Subject, scope, definition, repositorySource, p.now())
+	} else if via == library.ViaImport {
 		r, err = p.SkillLibrary.Import(who.Tenant, who.Subject, scope, definition, expected, p.now())
 	} else {
 		r, err = p.SkillLibrary.Draft(who.Tenant, who.Subject, scope, definition, expected, from, p.now())

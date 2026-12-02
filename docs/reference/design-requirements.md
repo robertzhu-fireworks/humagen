@@ -1447,6 +1447,11 @@ control per job.
   captures also show [loading](../assets/repo-guidance-preview/loading-dark-390x844.png),
   [empty](../assets/repo-guidance-preview/empty-dark-390x844.png), and
   [failure](../assets/repo-guidance-preview/failure-dark-390x844.png).
+- Import into Library creates a draft in a project where the person can
+  edit skills. The [phone capture](../assets/repository-skill-import/choose-dark-390x844.png)
+  shows the project choice. [View Draft](../assets/repository-skill-import/draft-dark-390x844.png)
+  opens the new revision. The API checks the previewed commit and package
+  hash and refuses an existing name in the destination library.
 
 Completed Slack answers with recorded repository instructions link to the
 session from one context line. GitHub answers and review summaries carry a
