@@ -16,6 +16,7 @@ import {
 } from "@humagen/render-web";
 import { Input } from "@humagen/render-web/ui/input";
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
+import type { RunRepoCheckout } from "../../../packages/client/src/generated/types.ts";
 import type { Run } from "./adapter.ts";
 import { api, type Note, type ToolCredential } from "./api.ts";
 import { Pill, Reference } from "./cards.tsx";
@@ -23,6 +24,7 @@ import type { PaneTab } from "./pane.ts";
 import { href, type WorkbenchTabId } from "./route.ts";
 import {
   type ContextUse,
+  checkoutOf,
   contextUse,
   localChanges,
   type PullFacts,
@@ -30,6 +32,7 @@ import {
   pullFacts,
   pullKey,
   pullsOf,
+  repoChoice,
   reposOf,
   type SandboxState,
   sandboxState,
@@ -180,7 +183,7 @@ export function chosenImage(
   };
 }
 
-/** What a session was set up with before its first message (SessionPickers.tsx). */
+/** What a session was set up with before its first message (SettingsMenu.tsx). */
 export interface SessionChoice {
   /** The image's id; "default" or none is the deployment's own. */
   image?: string;
@@ -276,10 +279,11 @@ export function EnvironmentSection({
     Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, v ?? undefined])),
   );
   // The repositories chosen for the session come first, then those its pull requests name.
-  const repos = [
+  const repos: { repo: string; ref?: string; branches: string[] }[] = [
     ...(chosen?.repos ?? [])
-      .filter((r) => !fromPulls.some((p) => p.repo === r))
-      .map((repo) => ({ repo, branches: [] as string[] })),
+      .map(repoChoice)
+      .filter((c) => !fromPulls.some((p) => p.repo === c.repo))
+      .map((c) => ({ ...c, branches: [] as string[] })),
     ...fromPulls,
   ];
   const files = boxes?.session.files;
@@ -343,19 +347,47 @@ export function EnvironmentSection({
         />
       )}
       {repos.map((r) => (
-        <RepoRows key={r.repo} repo={r.repo} branches={r.branches} />
+        <RepoRows
+          key={r.repo}
+          repo={r.repo}
+          pin={r.ref}
+          checkout={checkoutOf(boxes, r.repo)}
+          branches={r.branches}
+        />
       ))}
     </Section>
   );
 }
 
-function RepoRows({ repo, branches }: { repo: string; branches: string[] }) {
+/**
+ * A repository the session works on, and under it what its latest run did
+ * with it: the commit checked out into the sandbox, or why it was not.
+ */
+function RepoRows({
+  repo,
+  pin,
+  checkout,
+  branches,
+}: {
+  repo: string;
+  pin?: string;
+  checkout?: RunRepoCheckout;
+  branches: string[];
+}) {
+  const sub = checkout
+    ? checkout.status === "checked_out" && checkout.commit
+      ? words.checkedOut(checkout.commit)
+      : words.notCheckedOut(checkout.reason ?? checkout.status)
+    : pin
+      ? words.pinnedTo(pin)
+      : undefined;
   return (
     <>
       <Row
         testId="panel-repo"
         mark={<GitHubIcon size={16} />}
         label={words.repo(repo)}
+        sub={sub && <span title={sub}>{sub}</span>}
         href={`https://github.com/${repo}`}
       />
       {branches.map((b) => (
