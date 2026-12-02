@@ -63,20 +63,27 @@ func (p *Platform) repositoryGuidancePolicy(ctx context.Context, st *seat, repo,
 func (p *Platform) discoverRepositoryGuidance(ctx context.Context, st *seat, repo string, policy reposettings.RepoContext) (projectcontext.Manifest, error) {
 	ctx, cancel := context.WithTimeout(ctx, guidanceTimeout)
 	defer cancel()
+	api, ref, err := repositoryGuidanceReader(ctx, st, repo)
+	if err != nil {
+		return projectcontext.Manifest{}, err
+	}
+	return repoguidance.DiscoverGitHub(ctx, api, ref, projectcontext.WithFormats(policy.DiscoveryFormats()...))
+}
+
+func repositoryGuidanceReader(ctx context.Context, st *seat, repo string) (repoguidance.GitHubAPI, github.Ref, error) {
 	owner, name, _ := strings.Cut(repo, "/")
 	api := st.guidance
 	if st.repos != nil {
 		scoped, err := st.repos.RepoReader(ctx, owner, name)
 		if err != nil {
-			return projectcontext.Manifest{}, err
+			return nil, github.Ref{}, err
 		}
 		api, _ = scoped.(repoguidance.GitHubAPI)
 	}
 	if api == nil {
-		return projectcontext.Manifest{}, fmt.Errorf("repository guidance: GitHub client has no tree reader")
+		return nil, github.Ref{}, fmt.Errorf("repository guidance: GitHub client has no tree reader")
 	}
-	return repoguidance.DiscoverGitHub(ctx, api, github.Ref{Owner: owner, Repo: name},
-		projectcontext.WithFormats(policy.DiscoveryFormats()...))
+	return api, github.Ref{Owner: owner, Repo: name}, nil
 }
 
 type guidanceSource struct {

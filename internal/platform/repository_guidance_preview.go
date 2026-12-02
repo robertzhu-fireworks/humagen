@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/urmzd/humagen/pkg/clients"
+	"github.com/urmzd/humagen/pkg/reposettings"
 	"github.com/urmzd/saige/agent/projectcontext"
 )
 
@@ -29,6 +30,7 @@ type GitHubRepositoryContextPreview struct {
 type GitHubRepositoryContextPreviewFile struct {
 	Path   string `json:"path"`
 	Kind   string `json:"kind"`
+	Name   string `json:"name,omitempty"`
 	Format string `json:"format,omitempty"`
 	Hash   string `json:"hash,omitempty"`
 	Reason string `json:"reason,omitempty"`
@@ -39,32 +41,17 @@ type GitHubRepositoryContextPreviewFile struct {
 func (p *Platform) GitHubRepositoryContext(ctx context.Context, tenant, id, repo string) (GitHubRepositoryContextPreview, error) {
 	ctx, cancel := context.WithTimeout(ctx, guidanceTimeout)
 	defer cancel()
-	c, err := p.githubClient(tenant, id)
+	name, policy, err := p.repositoryPreviewPolicy(ctx, tenant, id, repo)
 	if err != nil {
 		return GitHubRepositoryContextPreview{}, err
 	}
-	name, kept, installed, covered, err := p.coveredRepo(ctx, c, repo)
-	if err != nil {
-		return GitHubRepositoryContextPreview{}, err
-	}
-	if !covered || !c.Enabled || !p.readableElsewhere(tenant, name) {
-		return GitHubRepositoryContextPreview{}, clients.ErrNotFound
-	}
-	policy := repositoryView(c, name, kept, installed, covered).RepoContext
 	out := GitHubRepositoryContextPreview{Repository: name, Enabled: policy.Enabled(), Files: []GitHubRepositoryContextPreviewFile{}}
 	if !out.Enabled || len(policy.DiscoveryFormats()) == 0 {
 		return out, nil
 	}
-	surface := p.surfaces["github"]
-	if surface == nil {
-		return GitHubRepositoryContextPreview{}, ErrRepositoryGuidanceUnavailable
-	}
-	st := surface.seat(tenant, id)
-	if st == nil {
-		return GitHubRepositoryContextPreview{}, ErrRepositoryGuidanceUnavailable
-	}
-	if _, enabled := p.currentInstallation(st.client); !enabled {
-		return GitHubRepositoryContextPreview{}, clients.ErrNotFound
+	st, err := p.repositoryPreviewSeat(tenant, id)
+	if err != nil {
+		return GitHubRepositoryContextPreview{}, err
 	}
 	manifest, err := p.discoverRepositoryGuidance(ctx, st, name, policy)
 	if err != nil {
@@ -73,6 +60,36 @@ func (p *Platform) GitHubRepositoryContext(ctx context.Context, tenant, id, repo
 	out.SHA = manifest.Origin.Ref
 	out.Files, out.Truncated = repositoryGuidancePreviewFiles(manifest)
 	return out, nil
+}
+
+func (p *Platform) repositoryPreviewPolicy(ctx context.Context, tenant, id, repo string) (string, reposettings.RepoContext, error) {
+	c, err := p.githubClient(tenant, id)
+	if err != nil {
+		return "", reposettings.RepoContext{}, err
+	}
+	name, kept, installed, covered, err := p.coveredRepo(ctx, c, repo)
+	if err != nil {
+		return "", reposettings.RepoContext{}, err
+	}
+	if !covered || !c.Enabled || !p.readableElsewhere(tenant, name) {
+		return "", reposettings.RepoContext{}, clients.ErrNotFound
+	}
+	return name, repositoryView(c, name, kept, installed, covered).RepoContext, nil
+}
+
+func (p *Platform) repositoryPreviewSeat(tenant, id string) (*seat, error) {
+	surface := p.surfaces["github"]
+	if surface == nil {
+		return nil, ErrRepositoryGuidanceUnavailable
+	}
+	st := surface.seat(tenant, id)
+	if st == nil {
+		return nil, ErrRepositoryGuidanceUnavailable
+	}
+	if _, enabled := p.currentInstallation(st.client); !enabled {
+		return nil, clients.ErrNotFound
+	}
+	return st, nil
 }
 
 func repositoryGuidancePreviewFiles(m projectcontext.Manifest) ([]GitHubRepositoryContextPreviewFile, bool) {
@@ -100,10 +117,14 @@ func repositoryGuidancePreviewFiles(m projectcontext.Manifest) ([]GitHubReposito
 	}
 	for _, skill := range m.Skills {
 		kind := "skill"
+		name := ""
+		if importableRepositorySkill(skill) {
+			name = skill.Package.Name
+		}
 		if skill.Invocation == projectcontext.InvocationPerson {
 			kind = "command"
 		}
-		add(GitHubRepositoryContextPreviewFile{Path: skill.Path, Kind: kind, Format: string(skill.Format), Hash: skill.Package.Hash})
+		add(GitHubRepositoryContextPreviewFile{Path: skill.Path, Kind: kind, Name: name, Format: string(skill.Format), Hash: skill.Package.Hash})
 	}
 	for _, agent := range m.Agents {
 		add(GitHubRepositoryContextPreviewFile{Path: agent.Path, Kind: "agent", Format: string(agent.Format), Hash: agent.Hash})

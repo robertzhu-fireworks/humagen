@@ -6,6 +6,7 @@ package repoguidance
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"strings"
@@ -17,6 +18,9 @@ import (
 )
 
 const githubReadTimeout = 2 * time.Second
+
+// ErrDefaultBranchChanged reports that the previewed commit is no longer the default branch head.
+var ErrDefaultBranchChanged = errors.New("repository guidance: default branch changed")
 
 // GitHubAPI is the read-only API required to discover guidance at a default
 // branch commit. A repository reference may omit the issue number.
@@ -30,26 +34,37 @@ type GitHubAPI interface {
 func DiscoverGitHub(ctx context.Context, api GitHubAPI, ref github.Ref, opts ...projectcontext.Option) (projectcontext.Manifest, error) {
 	ctx, cancel := context.WithTimeout(ctx, githubReadTimeout)
 	defer cancel()
+	manifest, _, err := DiscoverGitHubTree(ctx, api, ref, "", opts...)
+	return manifest, err
+}
 
+// DiscoverGitHubTree also returns the same read-only tree used by discovery.
+// The caller supplies the deadline and may read an accepted source file at
+// the commit already pinned on the manifest.
+func DiscoverGitHubTree(ctx context.Context, api GitHubAPI, ref github.Ref, expectedSHA string, opts ...projectcontext.Option) (projectcontext.Manifest, fs.FS, error) {
 	repository := github.Ref{Owner: ref.Owner, Repo: ref.Repo}
 	base, err := api.ReadDefaultBranch(ctx, repository)
 	if err != nil {
-		return projectcontext.Manifest{}, fmt.Errorf("repository guidance: resolve default branch: %w", err)
+		return projectcontext.Manifest{}, nil, fmt.Errorf("repository guidance: resolve default branch: %w", err)
 	}
 	if base.Name == "" {
-		return projectcontext.Manifest{}, fmt.Errorf("repository guidance: default branch is missing")
+		return projectcontext.Manifest{}, nil, fmt.Errorf("repository guidance: default branch is missing")
+	}
+	if expectedSHA != "" && base.SHA != expectedSHA {
+		return projectcontext.Manifest{}, nil, ErrDefaultBranchChanged
 	}
 
 	fsys, err := github.TreeFS(ctx, api, repository, base.SHA)
 	if err != nil {
-		return projectcontext.Manifest{}, fmt.Errorf("repository guidance: read default branch tree: %w", err)
+		return projectcontext.Manifest{}, nil, fmt.Errorf("repository guidance: read default branch tree: %w", err)
 	}
 	origin := projectcontext.Origin{
 		Repository: "github.com/" + strings.ToLower(repository.String()),
 		Ref:        base.SHA,
 		Reader:     "github-tree",
 	}
-	return projectcontext.Discover(ctx, fsys, origin, opts...)
+	manifest, err := projectcontext.Discover(ctx, fsys, origin, opts...)
+	return manifest, fsys, err
 }
 
 // DiscoverCheckout reads an immutable default-branch checkout. The caller

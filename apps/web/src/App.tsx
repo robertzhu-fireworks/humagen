@@ -1710,6 +1710,16 @@ function Console({
                       client={route.client}
                       repo={route.repo}
                       canWrite={can("clients:write")}
+                      importProjects={
+                        can("projects:write")
+                          ? (projects ?? [])
+                              .filter((project) => project.actions.includes("notes"))
+                              .map((project) => ({
+                                name: project.name || "~",
+                                label: project.title || project.name || workspaceName,
+                              }))
+                          : undefined
+                      }
                       onNavigate={go}
                     />
                   )}

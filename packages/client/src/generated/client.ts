@@ -242,6 +242,7 @@ import type {
   ReimportKnowledgeDocumentBody,
   RememberOutcomeDecisionBody,
   ReplaceKnowledgeDocumentTextBody,
+  RepositorySkillImport,
   ResetAgentBody,
   Resolution,
   ReviewedPullsResponse,
@@ -1632,6 +1633,33 @@ agent must be one the client may route to.
     path = path.replace("{owner}", encodeURIComponent(String(owner)));
     path = path.replace("{repo}", encodeURIComponent(String(repo)));
     return this.rawRequest<GitHubRepositoryContextPreview>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** Copy a previewed repository skill into the library as a new draft */
+  async importGitHubRepositorySkill(id: string, owner: string, repo: string, name: string, body: RepositorySkillImport, options?: RequestOptions): Promise<LibrarySkill> {
+    let path = "/api/clients/{id}/repositories/{owner}/{repo}/context/skills/{name}/import";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{owner}", encodeURIComponent(String(owner)));
+    path = path.replace("{repo}", encodeURIComponent(String(repo)));
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    return this.request<LibrarySkill>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async importGitHubRepositorySkillRaw(id: string, owner: string, repo: string, name: string, body: RepositorySkillImport, options?: RequestOptions): Promise<ApiResponse<LibrarySkill>> {
+    let path = "/api/clients/{id}/repositories/{owner}/{repo}/context/skills/{name}/import";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{owner}", encodeURIComponent(String(owner)));
+    path = path.replace("{repo}", encodeURIComponent(String(repo)));
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    return this.rawRequest<LibrarySkill>("POST", path, {
+      body,
+      contentType: "application/json",
       ...options,
     });
   }

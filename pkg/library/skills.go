@@ -110,6 +110,8 @@ type Revision struct {
 	// changed folder may follow, from one a person edited, which it may not
 	// write over unasked.
 	Via string `json:"via,omitempty"`
+	// RepositorySource pins a repository import to its original path and commit.
+	RepositorySource string `json:"repository_source,omitempty"`
 	Definition
 	Scope       Scope     `json:"scope"`
 	Version     int       `json:"version"`
@@ -385,17 +387,25 @@ const fullSkill = "a skill's revisions are never removed, so save this one as an
 // Draft appends an immutable revision; expected is the latest version read.
 // Provenance is validated by the platform before entering this store.
 func (s *Store) Draft(tenant, by string, scope Scope, d Definition, expected int, from *Provenance, at time.Time, trustedOrigin ...string) (Revision, error) {
-	return s.draft(tenant, by, scope, d, expected, from, at, "", trustedOrigin)
+	return s.draft(tenant, by, scope, d, expected, from, at, "", "", trustedOrigin)
 }
 
 // Import is Draft for a revision read from a skill folder: the same
 // immutable, unpublished revision, marked ViaImport. It publishes nothing
 // and changes no revision already there.
 func (s *Store) Import(tenant, by string, scope Scope, d Definition, expected int, at time.Time) (Revision, error) {
-	return s.draft(tenant, by, scope, d, expected, nil, at, ViaImport, nil)
+	return s.draft(tenant, by, scope, d, expected, nil, at, ViaImport, "", nil)
 }
 
-func (s *Store) draft(tenant, by string, scope Scope, d Definition, expected int, from *Provenance, at time.Time, via string, trustedOrigin []string) (Revision, error) {
+// ImportFromRepository creates a new unpublished skill from an approved source.
+func (s *Store) ImportFromRepository(tenant, by string, scope Scope, d Definition, source string, at time.Time) (Revision, error) {
+	if source == "" || len(source) > 2048 || !utf8.ValidString(source) || strings.ContainsAny(source, "\x00\r\n") {
+		return Revision{}, ErrInvalid
+	}
+	return s.draft(tenant, by, scope, d, 0, nil, at, ViaImport, source, nil)
+}
+
+func (s *Store) draft(tenant, by string, scope Scope, d Definition, expected int, from *Provenance, at time.Time, via, repositorySource string, trustedOrigin []string) (Revision, error) {
 	var err error
 	if via == ViaImport {
 		if d, err = ImportTools(d); err != nil {
@@ -430,7 +440,7 @@ func (s *Store) draft(tenant, by string, scope Scope, d Definition, expected int
 		if held > MaxSkillBytes {
 			return fmt.Errorf("%w: the revisions of %s would hold more than %d bytes of files together; %s", ErrInvalid, d.Name, MaxSkillBytes, fullSkill)
 		}
-		r := clone(Revision{OriginRun: outcomeOrigin(previous, from, trustedOrigin), ID: ID(scope, d.Name), Via: via, Definition: d, Scope: scope, Version: len(previous) + 1, By: by, At: at, Tests: []string{}, From: from})
+		r := clone(Revision{OriginRun: outcomeOrigin(previous, from, trustedOrigin), ID: ID(scope, d.Name), Via: via, RepositorySource: repositorySource, Definition: d, Scope: scope, Version: len(previous) + 1, By: by, At: at, Tests: []string{}, From: from})
 		next := append(slices.Clone(previous), r)
 		o := &ops{}
 		o.put(tenant, skillKey(scope, d.Name), records(next), ver)
