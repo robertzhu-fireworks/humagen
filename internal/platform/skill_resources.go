@@ -70,6 +70,7 @@ func (p *Platform) skillFileTool(req runtime.Request) saigetypes.Tool {
 func (t *skillFileTool) Definition() saigetypes.ToolDef {
 	return saigetypes.ToolDef{
 		Name:        ToolSkillFileRead,
+		Volatile:    true,
 		Description: "Read a supporting file of a skill this turn uses, with the exact path the turn lists: skill:<name>/<path>. It reads only the files of those skills, at most 131072 bytes a file. Reading a script does not execute it.",
 		Parameters:  schema([]string{"path"}, map[string]string{"path": "skill:<name>/<path>, as the turn lists it"}),
 	}

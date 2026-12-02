@@ -230,7 +230,7 @@ func (p *Platform) withheld(tenant string, turns []threads.Turn, person string) 
 		if turn.Run == nil || !turn.Run.UsesPrivateContext() {
 			continue
 		}
-		owner := personOf(turn.Run.Actor)
+		owner := p.answerOwner(tenant, *turn.Run)
 		if owner != "" && owner == person {
 			continue
 		}
@@ -244,11 +244,26 @@ func (p *Platform) withheld(tenant string, turns []threads.Turn, person string) 
 // withheldText is a run's answer as a request made for person is shown it:
 // a note in its place when it used someone else's own account.
 func (p *Platform) withheldText(tenant string, r runs.Run, person string) string {
-	owner := personOf(r.Actor)
-	if !r.UsesPrivateContext() || (owner != "" && owner == person) {
+	if !r.UsesPrivateContext() {
+		return r.Answer
+	}
+	owner := p.answerOwner(tenant, r)
+	if owner != "" && owner == person {
 		return r.Answer
 	}
 	return withheldAnswer(p.NameOf(tenant, owner))
+}
+
+// answerOwner is whose request may be sent a private answer word for word:
+// the person the run acts for, or nobody when it answered from a transcript
+// holding another person's own account (foreign). Such an answer may repeat
+// what that account returned, and a request its asker makes next is sent to
+// runs not held as private, so it is a note for everyone, its asker too.
+func (p *Platform) answerOwner(tenant string, r runs.Run) string {
+	if p.foreign(tenant, r.ID) {
+		return ""
+	}
+	return personOf(r.Actor)
 }
 
 // withheldAnswer is what a request someone else posted is sent in place of

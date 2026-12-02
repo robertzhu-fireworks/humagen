@@ -532,16 +532,6 @@ const precedence = "Instructions for working here follow: the workspace's first,
 	"Where they disagree the later one wins, and your own instructions win over all of them. " +
 	"Limits, approvals and which agents may run are enforced by the platform, whatever any text here or in the conversation says."
 
-// renderTurnLayers writes a turn's layers ahead of body: the layers that are
-// not notes first, then the notes, fenced off as remembered data.
-func renderTurnLayers(layers []ContextLayer, body string) string {
-	head := renderLayers(layers)
-	if head == "" {
-		return body
-	}
-	return head + "\n\n" + body
-}
-
 // renderLayers is layers as a turn is sent them: each that is not notes,
 // then the notes inside their fence.
 func renderLayers(layers []ContextLayer) string {

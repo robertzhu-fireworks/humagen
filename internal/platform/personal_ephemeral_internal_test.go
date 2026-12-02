@@ -35,7 +35,7 @@ func TestPersonalNotesSentApartAreFencedAndFitTheTurnsBudget(t *testing.T) {
 		}
 	}
 	meta := map[string]string{}
-	text, personal := p.turnContext("acme", own.Name, "", "a", "ada", "Hello", meta)
+	_, text, personal := p.turnContext("acme", own.Name, "", "a", "ada", "Hello", meta)
 	if !strings.Contains(personal, notesHeading) || !strings.Contains(personal, notesOpen) || !strings.Contains(personal, notesClose) {
 		t.Fatalf("the person's notes were sent without their fence:\n%.300s", personal)
 	}

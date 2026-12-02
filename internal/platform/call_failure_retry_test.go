@@ -224,10 +224,11 @@ func TestACallerIsRetriedWhenTheAgentItCalledFailedOnAPassingFault(t *testing.T)
 // fault may be a passing one.
 func TestACallerIsRetriedWhenAnOrdinaryToolKeepsFailing(t *testing.T) {
 	c := &cast{
+		continues: true,
 		says: map[string][][]saigetypes.Delta{"lead": {
 			agenttest.ToolCallResponse("read-1", platform.ToolFileRead, map[string]any{"path": "missing-1.md"}),
 			agenttest.ToolCallResponse("read-2", platform.ToolFileRead, map[string]any{"path": "missing-2.md"}),
-			say("unreached"),
+			say("Recovered"),
 		}},
 		tools: map[string][]string{"lead": {platform.ToolFileRead}},
 	}
@@ -236,9 +237,9 @@ func TestACallerIsRetriedWhenAnOrdinaryToolKeepsFailing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	within(t, "the caller's first attempt failed and a second started", func() bool { return len(failures(p, r.ID)) >= 2 })
-	if got := failures(p, r.ID); got[0].Terminal || !strings.Contains(got[0].Error, saigetypes.ErrToolErrorLimit.Error()) {
-		t.Fatalf("the caller's first failure = %+v, want the tool error limit, retried", got[0])
+	await(t, p, r.ID, runs.Completed)
+	if got := failures(p, r.ID); len(got) != 1 || got[0].Attempt != 1 || got[0].Terminal || !strings.Contains(got[0].Error, saigetypes.ErrToolErrorLimit.Error()) {
+		t.Fatalf("the caller's failures = %+v, want one at the tool error limit on attempt 1, retried", got)
 	}
 }
 
@@ -246,11 +247,12 @@ func TestACallerIsRetriedWhenAnOrdinaryToolKeepsFailing(t *testing.T) {
 // the agent called beside it failed for good.
 func TestACallerIsRetriedWhenAnOrdinaryToolFailedAmongItsAgentCalls(t *testing.T) {
 	c := &cast{
+		continues: true,
 		says: map[string][][]saigetypes.Delta{
 			"lead": {
 				calling("call-1", "helper", "Write the report"),
 				agenttest.ToolCallResponse("read-1", platform.ToolFileRead, map[string]any{"path": "missing-1.md"}),
-				say("unreached"),
+				say("Recovered"),
 			},
 			"helper": {},
 		},
@@ -263,9 +265,9 @@ func TestACallerIsRetriedWhenAnOrdinaryToolFailedAmongItsAgentCalls(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	within(t, "the caller's first attempt failed and a second started", func() bool { return len(failures(p, r.ID)) >= 2 })
-	if got := failures(p, r.ID); got[0].Terminal || !strings.Contains(got[0].Error, saigetypes.ErrToolErrorLimit.Error()) {
-		t.Fatalf("the caller's first failure = %+v, want the tool error limit, retried", got[0])
+	await(t, p, r.ID, runs.Completed)
+	if got := failures(p, r.ID); len(got) != 1 || got[0].Attempt != 1 || got[0].Terminal || !strings.Contains(got[0].Error, saigetypes.ErrToolErrorLimit.Error()) {
+		t.Fatalf("the caller's failures = %+v, want one at the tool error limit on attempt 1, retried", got)
 	}
 	if called := calledRuns(p, r.ID); len(called) != 1 || !endedForGood(p, called[0]) {
 		t.Fatalf("the caller's call made %v, want one run that failed for good", called)

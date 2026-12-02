@@ -72,7 +72,11 @@ func TestTheComposedTurnMatchesItsGolden(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("prompt snapshot: %v %v", ok, err)
 	}
-	got := "[SYSTEM]\n" + pin.System("") + "[USER]\n" + wire.TextOf(completed.Tag())
+	tag := completed.Tag()
+	if wire.SharedOf(tag) != "" {
+		t.Fatal("the run index did not project the accepted shared block into its text")
+	}
+	got := "[SYSTEM]\n" + pin.System("") + "[USER]\n" + wire.TextOf(tag)
 	golden := filepath.Join("testdata", "turn_context.golden")
 	if *update {
 		if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {
