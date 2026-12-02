@@ -106,6 +106,7 @@ import type {
   GitHubRepositoryInput,
   GraphNodeView,
   GraphView,
+  HandOffSessionBody,
   HandoffContract,
   HandoffUpdate,
   Health,
@@ -272,6 +273,7 @@ import type {
   SetKnowledgeSyncSettingsBody,
   SetModelProviderBody,
   SetModelProviderEnabledBody,
+  SetWhoAnswersBody,
   Settings,
   SkillUsage,
   SnoozeInboxMessageBody,
@@ -1024,6 +1026,36 @@ visible older history pages on reset.
 
   async inviteSessionPersonRaw(id: string, body: InviteSessionPersonBody, options?: RequestOptions): Promise<ApiResponse<AgentSession>> {
     let path = "/api/sessions/{id}/people";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<AgentSession>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** From now on the session's messages that tag no agent go to `agent`,
+which is sent the conversation as an agent joining it is. The
+session records the handoff as a message of the caller's, which
+starts no run, and the turns already taken keep their agent. A child
+session keeps the agent it was opened for (400). Takes whoever
+started the session or an owner of its project (only an owner, for a
+session nobody started), and an
+agent the caller reads, available where the session is filed, that
+everyone reading the session may read and its surface may route to.
+ */
+  async handOffSession(id: string, body: HandOffSessionBody, options?: RequestOptions): Promise<AgentSession> {
+    let path = "/api/sessions/{id}/handoff";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.request<AgentSession>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async handOffSessionRaw(id: string, body: HandOffSessionBody, options?: RequestOptions): Promise<ApiResponse<AgentSession>> {
+    let path = "/api/sessions/{id}/handoff";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     return this.rawRequest<AgentSession>("POST", path, {
       body,
@@ -4903,6 +4935,34 @@ whoever started the thread or an owner of its project (403).
     let path = "/api/threads/{id}/publication";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     return this.rawRequest<Thread>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** `agent`, `decide` or `named` (see `WhoAnswersMode`), or an empty
+mode for the session's default. Only for a session, other than a
+GitHub one (400). Takes a person, never a credential, who may post in
+the session; `decide`, which may start several runs a message, takes
+whoever started the session or an owner of its project. Audited, and
+said in the session's transcript as a message of the caller's. A
+message's tags and `post_only` still decide for that message.
+ */
+  async setWhoAnswers(id: string, body: SetWhoAnswersBody, options?: RequestOptions): Promise<Thread> {
+    let path = "/api/threads/{id}/who-answers";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.request<Thread>("PUT", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async setWhoAnswersRaw(id: string, body: SetWhoAnswersBody, options?: RequestOptions): Promise<ApiResponse<Thread>> {
+    let path = "/api/threads/{id}/who-answers";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<Thread>("PUT", path, {
       body,
       contentType: "application/json",
       ...options,
