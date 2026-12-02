@@ -572,9 +572,9 @@ type Proposal struct {
 func (s *Store) Pending(tenant string) ([]Proposal, error) {
 	ctx, cancel := ctxTimeout()
 	defer cancel()
-	trees, _, err := s.drive.Trees(ctx, tenant, "", drive.MaxTrees)
+	trees, err := s.treesInOrder(ctx, tenant, drive.MaxTrees)
 	if err != nil {
-		return nil, fmt.Errorf("memory: read: %w", err)
+		return nil, err
 	}
 	var out []Proposal
 	for _, tree := range trees {
@@ -594,6 +594,47 @@ func (s *Store) Pending(tenant string) ([]Proposal, error) {
 	}
 	slices.SortStableFunc(out, func(a, b Proposal) int { return a.Note.At.Compare(b.Note.At) })
 	return out, nil
+}
+
+// treesInOrder is at most most of a tenant's trees, projects' first, then
+// people's, then agents', so the many trees agents keep in projects never
+// push a project's or a person's out of a bounded read.
+func (s *Store) treesInOrder(ctx context.Context, tenant string, most int) ([]drive.Tree, error) {
+	var out []drive.Tree
+	for _, prefix := range []string{drive.ProjectTrees, drive.PersonTrees, drive.AgentTrees} {
+		after := ""
+		for len(out) < most {
+			page, next, err := s.drive.TreesOf(ctx, tenant, prefix, after, min(drive.MaxTrees, most-len(out)))
+			if err != nil {
+				return nil, fmt.Errorf("memory: read: %w", err)
+			}
+			out = append(out, page...)
+			if next == "" || len(page) == 0 {
+				break
+			}
+			after = next
+		}
+	}
+	return out, nil
+}
+
+// AgentOwnersIn is every owner of an agent's notes in a project, at most
+// drive.MaxTrees of them a call, after a cursor; the cursor of the next page
+// is "" when none follow.
+func (s *Store) AgentOwnersIn(tenant, project, after string) ([]string, string, error) {
+	ctx, cancel := ctxTimeout()
+	defer cancel()
+	trees, next, err := s.drive.TreesOf(ctx, tenant, drive.AgentsIn(project), after, drive.MaxTrees)
+	if err != nil {
+		return nil, "", fmt.Errorf("memory: read: %w", err)
+	}
+	var out []string
+	for _, t := range trees {
+		if t.Kind == drive.AgentKind && t.Project == project && project != "" {
+			out = append(out, AgentOwnerIn(t.Project, t.Agent))
+		}
+	}
+	return out, next, nil
 }
 
 // List returns an agent's notes, oldest first.
@@ -759,6 +800,37 @@ func Line(n Note) string {
 		return n.Text
 	}
 	return n.Text + " (source: " + n.By + ")"
+}
+
+// agentPrefix marks a memory owner that is one agent's notes in a project.
+// Neither an agent's name nor a project's holds a colon or a slash, so
+// "agent:<project>/<agent>" is read back one way only.
+const agentPrefix = "agent:"
+
+// AgentOwnerIn is the owner under which an agent's notes in a project are
+// kept. In the workspace itself, the root, it is the agent's own name: its
+// workspace-wide notes, as they always were.
+func AgentOwnerIn(project, agent string) string {
+	if project == "" {
+		return agent
+	}
+	return agentPrefix + project + "/" + agent
+}
+
+// OwnerAgent reports the project and the agent an owner names, if it names
+// an agent's notes: "" is the workspace's, for an agent's own name.
+func OwnerAgent(owner string) (project, agent string, ok bool) {
+	if rest, in := strings.CutPrefix(owner, agentPrefix); in {
+		project, agent, ok = strings.Cut(rest, "/")
+		if !ok || project == "" || agent == "" || strings.Contains(agent, "/") {
+			return "", "", false
+		}
+		return project, agent, true
+	}
+	if owner == "" || strings.ContainsAny(owner, ":/") {
+		return "", "", false
+	}
+	return "", owner, true
 }
 
 // conversationPrefix marks a memory owner that is one conversation. An

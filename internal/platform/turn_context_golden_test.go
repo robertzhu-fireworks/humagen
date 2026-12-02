@@ -20,9 +20,11 @@ import (
 var update = flag.Bool("update", false, "rewrite the golden files")
 
 // The text a turn is raised with is composed from the project chain's
-// instructions, its notes, the agent's notes and the person's own context,
-// then the message. It is pinned byte for byte: a change to how a turn is
-// composed shows here as a diff to review.
+// instructions, its notes and the agent's notes, then the message. It is
+// pinned byte for byte: a change to how a turn is composed shows here as a
+// diff to review. The person's own briefing and notes are set, and left
+// out: a run of a shared project with no conversation is read by the
+// project's readers (personalReaches).
 func TestTheComposedTurnMatchesItsGolden(t *testing.T) {
 	p := start(t, call.Limits{})
 	ctx := t.Context()

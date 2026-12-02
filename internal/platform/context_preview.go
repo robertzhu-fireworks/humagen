@@ -54,7 +54,18 @@ func (p *Platform) turnLayers(tenant string, tree *projects.Tree, chain []projec
 	}
 
 	out = append(out, p.noteLayers(tenant, chain, workspace)...)
-	if l, ok := p.noteLayer(tenant, "agent_notes", agent, agent, "What you remember from earlier conversations:"); ok {
+	// The agent's own notes, nearest first: what it keeps in the project the
+	// turn is filed in, then what it keeps across the workspace, the two
+	// within one memory.MaxPrompt.
+	left := memory.MaxPrompt
+	if own := chain[0]; !own.IsRoot() {
+		heading := fmt.Sprintf("What you remember from earlier conversations in %s:", titleOf(own, workspace))
+		if l, ok := p.noteLayerWithin(tenant, "agent_project_notes", own.Name, memory.AgentOwnerIn(own.Name, agent), heading, left); ok {
+			out = append(out, l)
+			left -= l.Used
+		}
+	}
+	if l, ok := p.noteLayerWithin(tenant, "agent_notes", agent, agent, "What you remember from earlier conversations:", left); ok {
 		out = append(out, l)
 	}
 	if thread != "" {
@@ -68,12 +79,17 @@ func (p *Platform) turnLayers(tenant string, tree *projects.Tree, chain []projec
 // noteLayer is one owner's notes as a turn is sent them, within
 // memory.MaxPrompt, under a heading, or false when none is in use.
 func (p *Platform) noteLayer(tenant, kind, from, owner, heading string) (ContextLayer, bool) {
+	return p.noteLayerWithin(tenant, kind, from, owner, heading, memory.MaxPrompt)
+}
+
+// noteLayerWithin is noteLayer within budget characters.
+func (p *Platform) noteLayerWithin(tenant, kind, from, owner, heading string, budget int) (ContextLayer, bool) {
 	notes := p.notesOf(tenant, owner)
-	text, used, omitted := memory.Render(notes, heading, p.now(), memory.MaxPrompt)
+	text, used, omitted := memory.Render(notes, heading, p.now(), budget)
 	if text == "" {
 		return ContextLayer{}, false
 	}
-	return ContextLayer{Kind: kind, From: from, Text: text, Budget: memory.MaxPrompt, Used: used, Omitted: omitted, Sent: used > 0, Unit: "characters", notes: notes, heading: heading}, true
+	return ContextLayer{Kind: kind, From: from, Text: text, Budget: budget, Used: used, Omitted: omitted, Sent: used > 0, Unit: "characters", notes: notes, heading: heading}, true
 }
 
 // notesFirst is the order the turn's budget for notes is spent in: the
@@ -157,7 +173,18 @@ func (p *Platform) ProjectContextAs(ctx context.Context, who auth.Principal, pro
 		}
 		out.Layers = append(out.Layers, l)
 	}
-	out.Layers = append(out.Layers, p.personalLayers(who.Tenant, project, who.Subject)...)
+	// A person's own layers are shown as a turn of the project with no
+	// conversation is sent them: only in their own project (personalReaches).
+	reaches := p.personalReaches(who.Tenant, project, "", who.Subject)
+	for _, l := range p.personalLayers(who.Tenant, project, who.Subject) {
+		if !reaches {
+			l.Sent = false
+			l.Omitted += l.Used
+			l.Used = 0
+			l.Text = ""
+		}
+		out.Layers = append(out.Layers, l)
+	}
 	// The preview shows the notes as a turn is sent them: within the turn's
 	// budget.
 	p.fitNotes(out.Layers)

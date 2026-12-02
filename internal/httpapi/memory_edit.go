@@ -73,17 +73,7 @@ func (s *Server) editMemory(w http.ResponseWriter, r *http.Request, who auth.Pri
 		}
 		details = &next
 	}
-	change := audit.Change{Action: "memory.edit", Resource: "memory", ID: before.ID, Route: route, Rule: rule, Before: map[string]string{"kind": string(before.Kind), "status": string(before.Status)}}
-	if project, ok := memory.OwnerProject(owner); ok {
-		change.Scope = "project"
-		change.Project = project
-	} else if subject, ok := memory.OwnerPerson(owner); ok {
-		change.Scope = "personal"
-		change.Subject = subject
-	} else {
-		change.Scope = "agent"
-		change.Agent = owner
-	}
+	change := auditedOwner(audit.Change{Action: "memory.edit", Resource: "memory", ID: before.ID, Route: route, Rule: rule, Before: map[string]string{"kind": string(before.Kind), "status": string(before.Status)}}, owner)
 	attempt, err := s.P.BeginAudit(who, change)
 	if err != nil {
 		s.problem(w, err)
@@ -98,4 +88,20 @@ func (s *Server) editMemory(w http.ResponseWriter, r *http.Request, who auth.Pri
 		return
 	}
 	ok(w, 200, s.viewNoteAs(who, note))
+}
+
+// auditedOwner files an audit record of a change to an owner's notes under
+// that owner: a project's, a person's, or an agent's, with the project it
+// keeps them in when that is not the workspace.
+func auditedOwner(change audit.Change, owner string) audit.Change {
+	if project, ok := memory.OwnerProject(owner); ok {
+		change.Scope, change.Project = "project", project
+	} else if subject, ok := memory.OwnerPerson(owner); ok {
+		change.Scope, change.Subject = "personal", subject
+	} else if project, agent, ok := memory.OwnerAgent(owner); ok {
+		change.Scope, change.Agent, change.Project = "agent", agent, project
+	} else {
+		change.Scope, change.Agent = "agent", owner
+	}
+	return change
 }

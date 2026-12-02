@@ -23,12 +23,14 @@ import (
 // header above it. Which tree an owner is:
 //
 //	an agent's name       drive.Agent("", agent)        /project/memory/<agent>
+//	agent:<project>/<a>   drive.Agent(project, a)       /project/memory/<a>
 //	project:<name>        drive.Project(name)           /project/memory/@project
 //	person:<subject>      drive.Person(subject)         /me/memory
 //	conversation:<id>     drive.Conversation(id)        /project/memory/@conversation
 //
-// An agent's notes are the workspace's, as they always were: the root
-// project's tree for that agent.
+// An agent's own name is its workspace-wide notes, as they always were: the
+// root project's tree for that agent. Its notes in a project are that
+// project's tree for it.
 //
 // How often a note was used, and the run a reviewed note came from, are not
 // content, so they are kept beside the files and not in them: counting a use
@@ -50,6 +52,12 @@ func TreeOf(owner string) (drive.Tree, error) {
 		t = drive.Project(strings.TrimPrefix(owner, projectPrefix))
 	case strings.HasPrefix(owner, conversationPrefix):
 		t = drive.Conversation(strings.TrimPrefix(owner, conversationPrefix))
+	case strings.HasPrefix(owner, agentPrefix):
+		project, agent, ok := OwnerAgent(owner)
+		if !ok {
+			return drive.Tree{}, fmt.Errorf("%w: owner %q", ErrInvalid, owner)
+		}
+		t = drive.Agent(project, agent)
 	default:
 		t = drive.Agent("", owner)
 	}
@@ -70,9 +78,7 @@ func OwnerOf(t drive.Tree) (string, bool) {
 	case drive.ConversationKind:
 		return ConversationOwner(t.Thread), true
 	case drive.AgentKind:
-		if t.Project == "" {
-			return t.Agent, true
-		}
+		return AgentOwnerIn(t.Project, t.Agent), true
 	}
 	return "", false
 }
