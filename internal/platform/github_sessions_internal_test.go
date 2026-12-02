@@ -17,6 +17,7 @@ import (
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/saige/flow/address"
 	"github.com/urmzd/saige/flow/connector"
+	github "github.com/urmzd/saige/flow/connectors/github"
 	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/runtime"
 	"github.com/urmzd/saige/flow/turn/native"
@@ -155,6 +156,40 @@ func TestAGitHubSessionsReviewKeepsItsEvidence(t *testing.T) {
 		if got == reviewEvidenceUnavailable || got == reviewNeedsCorrection || evidenceOf(t, got)[0].Step != "real" {
 			t.Fatalf("the GitHub run's review lost its evidence: %q", got)
 		}
+	}
+}
+
+func TestRepositoryGuidanceStaysWithItsGitHubRun(t *testing.T) {
+	p, root, child, reply, at := githubSessionRuns(t)
+	c, err := p.Clients.Get("t", "gh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	view := github.View{Tenant: "t", RunID: root.ID, Channel: githubPull}
+	if got := p.githubRepositoryGuidance(c, view); got != nil {
+		t.Fatalf("a run without guidance returned %+v", got)
+	}
+	guidance := event.ContextLoaded{Repository: "github.com/acme/repo", Ref: strings.Repeat("a", 40)}
+	for _, run := range []runs.Run{root, child, reply} {
+		reviewAppend(t, p, run, 1, at.Add(time.Second), guidance)
+	}
+	if got := p.githubRepositoryGuidance(c, view); got == nil || got.Repository != guidance.Repository {
+		t.Fatalf("the original GitHub run returned %+v", got)
+	}
+	for _, other := range []github.View{
+		{Tenant: "other", RunID: root.ID, Channel: githubPull},
+		{Tenant: "t", RunID: root.ID, Channel: "github://acme/other/pull/7"},
+		{Tenant: "t", RunID: child.ID, Channel: githubPull},
+		{Tenant: "t", RunID: reply.ID, Channel: githubPull},
+	} {
+		if got := p.githubRepositoryGuidance(c, other); got != nil {
+			t.Fatalf("out-of-scope GitHub reply %+v returned %+v", other, got)
+		}
+	}
+	guidance.Repository = "github.com/acme/other"
+	reviewAppend(t, p, root, 2, at.Add(2*time.Second), guidance)
+	if got := p.githubRepositoryGuidance(c, view); got != nil {
+		t.Fatalf("a run with mismatched guidance returned %+v", got)
 	}
 }
 
