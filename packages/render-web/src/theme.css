@@ -2098,6 +2098,136 @@
     color: var(--aui-accent);
     vertical-align: middle;
   }
+  /* ---------- Humagen's mark in motion (HumagenMark) ----------
+   * The product's mark is the mark of work under way: the entry agent's face
+   * and the activity mark where no mascot is drawn. The mark stays as drawn.
+   * Only its four squares move, each about its own centre. A mark with no
+   * motion (idle, waiting on a person, an outcome) has no animation at all.
+   */
+  .hm-mark[data-motion] rect {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  /* Thinking: each square is one degree larger than the one before it, and
+     the largest place goes round clockwise. One period is 1.6 s. */
+  .hm-mark[data-motion="thinking"] rect {
+    animation: hm-mark-grade 1.6s linear infinite;
+  }
+  /* At 24px and under the range is narrower, so the smallest square stays a square. */
+  .hm-mark[data-motion="thinking"][data-small] rect {
+    animation-name: hm-mark-grade-small;
+  }
+  .hm-mark[data-motion="thinking"] .tl {
+    animation-delay: 0s;
+  }
+  .hm-mark[data-motion="thinking"] .tr {
+    animation-delay: -1.2s;
+  }
+  .hm-mark[data-motion="thinking"] .br {
+    animation-delay: -0.8s;
+  }
+  .hm-mark[data-motion="thinking"] .bl {
+    animation-delay: -0.4s;
+  }
+  @keyframes hm-mark-grade {
+    0% {
+      transform: scale(0.56);
+      animation-timing-function: linear;
+    }
+    75% {
+      transform: scale(1.16);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1);
+    }
+    100% {
+      transform: scale(0.56);
+    }
+  }
+  @keyframes hm-mark-grade-small {
+    0% {
+      transform: scale(0.7);
+      animation-timing-function: linear;
+    }
+    75% {
+      transform: scale(1.14);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.3, 1);
+    }
+    100% {
+      transform: scale(0.7);
+    }
+  }
+  /* Working: the squares hop in turn, with a squash before and after. */
+  .hm-mark[data-motion="working"] rect {
+    transform-origin: 50% 100%;
+    animation: hm-mark-hop 1.5s linear infinite;
+  }
+  .hm-mark[data-motion="working"] .tl {
+    animation-delay: 0s;
+  }
+  .hm-mark[data-motion="working"] .tr {
+    animation-delay: 0.13s;
+  }
+  .hm-mark[data-motion="working"] .bl {
+    animation-delay: 0.26s;
+  }
+  .hm-mark[data-motion="working"] .br {
+    animation-delay: 0.39s;
+  }
+  @keyframes hm-mark-hop {
+    0% {
+      transform: translateY(0) scale(1, 1);
+      animation-timing-function: ease-out;
+    }
+    8% {
+      transform: translateY(0) scale(1.1, 0.86);
+      animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
+    }
+    24% {
+      transform: translateY(-2.4px) scale(0.95, 1.07);
+      animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5);
+    }
+    38% {
+      transform: translateY(0) scale(1.1, 0.88);
+      animation-timing-function: ease-out;
+    }
+    48%,
+    100% {
+      transform: translateY(0) scale(1, 1);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hm-mark rect {
+      animation: none !important;
+    }
+  }
+  /* The activity mark where no mascot is drawn (AgentOrb): Humagen's mark in
+     the accent, a failure in the color of one and a stop in the muted color. */
+  .aui-orb-mark {
+    display: inline-flex;
+    flex-shrink: 0;
+    width: var(--orb-size);
+    height: var(--orb-size);
+    color: var(--aui-accent);
+    vertical-align: middle;
+  }
+  .aui-orb-mark[data-tone="bad"] {
+    color: var(--aui-bad);
+  }
+  .aui-orb-mark[data-tone="muted"] {
+    color: var(--aui-neutral);
+  }
+  /* The entry agent's face (AgentInitials): the product's mark, or the
+     workspace's own logo, in the place a bot takes. */
+  .aui-entry-mark {
+    --s: var(--initials-size, 28px);
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: var(--s);
+    height: var(--s);
+    color: var(--aui-accent);
+  }
   .aui-initials[data-live="true"] {
     animation: aui-initials-glow 2.4s ease-in-out infinite;
   }

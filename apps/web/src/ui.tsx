@@ -803,12 +803,12 @@ export function AgentTint({
 }
 
 /**
- * An agent's mark is its initials in its own color, ringed by a glow that
- * tells an agent from a person. The same mark sits beside its answers, where
- * the glow breathes and the orb moves while the agent works, so the mark in a
- * list and the presence in a conversation are one thing. Below 16px there is
- * no room for letters, and the mark is the orb alone. The entry agent's
- * letters are the workspace's name's, in its own color.
+ * An agent's mark is its bot in its own color. The same mark sits beside its
+ * answers, where it moves while the agent works, so the mark in a list and
+ * the presence in a conversation are one thing. Below 16px there is no room
+ * for a bot, and the mark is Humagen's own, which moves the same way. The
+ * entry agent is the product itself: its mark is Humagen's at every size, or
+ * the workspace's logo when it has one.
  */
 export function AgentMark({
   name,

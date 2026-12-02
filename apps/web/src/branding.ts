@@ -1,4 +1,5 @@
 import { spelled } from "@humagen/core/spelling";
+import { configureEntryAgent } from "@humagen/web/entryAgent";
 import { agentLook } from "./agentHues.ts";
 import type { Branding } from "./api.ts";
 
@@ -59,9 +60,19 @@ function httpsAddress(address: string | null | undefined): string | null {
 /** The entry agent's own name, and the name people see it by, once branding is applied. */
 let entry = { agent: "", name: "" };
 
-/** Remember the workspace's entry agent and the name it is shown by. Empty forgets it. */
-export function setEntryAgent(agent: string, name: string): void {
+/**
+ * Remember the workspace's entry agent and the name it is shown by. Empty
+ * forgets it. Every mark is told too (`configureEntryAgent`): the entry
+ * agent's face is the product's mark, or the workspace's `logo` when it has
+ * one.
+ */
+export function setEntryAgent(
+  agent: string,
+  name: string,
+  logo?: { src: string; dark?: string },
+): void {
   entry = { agent, name };
+  configureEntryAgent({ agent, name, logo });
 }
 
 /** The name the workspace typed for its entry agent, when `name` is that agent. */
@@ -135,7 +146,11 @@ export function accentAttribute(accent?: string): string {
  */
 export function brandCopy(target: { product?: unknown }, branding: Branding): void {
   if (typeof target.product === "string") target.product = branding.name;
-  setEntryAgent(branding.entry_agent || "", branding.name);
+  setEntryAgent(
+    branding.entry_agent || "",
+    branding.name,
+    branding.logo ? { src: branding.logo, dark: branding.logo_dark || undefined } : undefined,
+  );
   setBrand(branding.name, branding.terms_url);
   applyCopy(target, branding.copy ?? {});
 }

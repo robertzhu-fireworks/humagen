@@ -1,9 +1,10 @@
-import { type OrbState, orbLabel, useQueue } from "@humagen/web";
+import { AgentOrb, type OrbState, orbLabel, useQueue } from "@humagen/web";
 import { StrictMode, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@humagen/render-web/fonts.css";
 import "./styles.css";
 import { sampleTrees } from "./activity.fixtures.ts";
+import { setEntryAgent } from "./branding.ts";
 import { Composer } from "./Composer.tsx";
 import { InboxPage } from "./InboxPage.tsx";
 import { LimitsPanel } from "./Limits.tsx";
@@ -29,13 +30,36 @@ import {
 
 /**
  * Every state of the console's own primitives, drawn from props alone. Open
- * /gallery.html on the dev server. Rendering calls nothing on the platform, so
- * it is also what a browser test can load. It is not part of the built console.
+ * /gallery.html on the dev server; add `?brand=own` for a workspace with a logo
+ * of its own. Rendering calls nothing on the platform, so it is also what a
+ * browser test can load. It is not part of the built console.
  */
 const states: StrokeState[] = ["idle", "working", "waiting", "failed", "done"];
 const agents = ["lead", "oncall", "releaser", "helper", "billing", "triage"];
 // The page calls nothing, so the hues the server would give are given here.
 setAgentHues(Object.fromEntries(agents.map((a, i) => [a, (25 + i * 58) % 360])));
+// The default agent, as the workspace's branding names it. `?brand=own`
+// draws the page as a workspace with a logo of its own (a made-up one).
+setAgentHues({ humagen: 255 });
+const ownLogo =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='%2300a37a'/%3E%3Cpath d='M10 21 16 9l6 12z' fill='white'/%3E%3C/svg%3E";
+setEntryAgent(
+  "humagen",
+  "Humagen",
+  new URLSearchParams(window.location.search).get("brand") === "own" ? { src: ownLogo } : undefined,
+);
+const orbStates: OrbState[] = [
+  "idle",
+  "thinking",
+  "searching",
+  "calling",
+  "delegating",
+  "composing",
+  "waiting",
+  "done",
+  "error",
+  "stopped",
+];
 const M = 1_000_000;
 // One inbox for the page's life, so what is resolved in it stays resolved.
 const inbox = memoryTransport();
@@ -97,20 +121,7 @@ function Gallery() {
           data-testid="gallery-agent-marks"
           className="grid grid-cols-2 gap-4 sm:grid-cols-5"
         >
-          {(
-            [
-              "idle",
-              "thinking",
-              "searching",
-              "calling",
-              "delegating",
-              "composing",
-              "waiting",
-              "done",
-              "error",
-              "stopped",
-            ] as OrbState[]
-          ).map((state) => (
+          {orbStates.map((state) => (
             <div key={state} className="flex flex-col gap-2">
               <span className="text-aui-xs text-aui-muted">{orbLabel[state]}</span>
               {[12, 14, 16, 18, 24, 32].map((size) => (
@@ -124,6 +135,35 @@ function Gallery() {
                   <span>oncall | {size}px</span>
                 </div>
               ))}
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="The default agent, and the mark where no mascot is drawn">
+        <div
+          id="default-agent"
+          data-testid="gallery-default-agent"
+          className="grid grid-cols-2 gap-4 sm:grid-cols-5"
+        >
+          {orbStates.map((state) => (
+            <div key={state} className="flex flex-col gap-2">
+              <span className="text-aui-xs text-aui-muted">{orbLabel[state]}</span>
+              {[12, 14, 16, 18, 24, 28, 32, 48].map((size) => (
+                <div
+                  key={size}
+                  data-mark-size={size}
+                  className="flex items-center gap-2 overflow-hidden text-aui-xs"
+                  style={{ height: size }}
+                >
+                  <AgentMark name="humagen" size={size} state={state} />
+                  <span>humagen | {size}px</span>
+                </div>
+              ))}
+              <div data-mark-size="status" className="flex h-6 items-center gap-1.5 text-aui-2xs">
+                <AgentOrb state={state} size="xs" label="" />
+                <span>status line</span>
+              </div>
             </div>
           ))}
         </div>

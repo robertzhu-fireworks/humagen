@@ -12,6 +12,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { type OrbState as Motion, ThinkingOrb } from "thinking-orbs";
+import { entryHandle, useEntryAgent } from "./entryAgent.ts";
+import { HumagenMark, type HumagenMarkMotion } from "./HumagenMark.tsx";
 import { Mascot, type MascotPersona, mascotPersonaOf } from "./Mascot.tsx";
 
 /**
@@ -88,6 +90,25 @@ const MOTION: Partial<Record<OrbState, Motion>> = {
   composing: "composing",
 };
 
+/**
+ * The motion Humagen's mark is drawn with for each state. Thinking grades
+ * the squares round. Work with something in hand (searching, running a tool,
+ * calling another agent, writing the answer) hops them in turn. A state that
+ * is not here (idle, waiting on a person, the outcomes) is a still mark.
+ */
+const MARK_MOTION: Partial<Record<OrbState, HumagenMarkMotion>> = {
+  thinking: "thinking",
+  searching: "working",
+  calling: "working",
+  delegating: "working",
+  composing: "working",
+};
+
+/** How Humagen's mark moves in this state; undefined is a still mark. */
+export function markMotionOf(state: OrbState): HumagenMarkMotion | undefined {
+  return MARK_MOTION[state];
+}
+
 /** The smallest footprint the drawn orb reads at; under it the mark is the plain dot. */
 const DRAWN_FROM = 12;
 
@@ -148,10 +169,15 @@ function useInk<T extends HTMLElement>() {
 const tone = (s: OrbState) => (s === "error" ? "bad" : s === "stopped" ? "muted" : undefined);
 
 /**
- * The agent's ambient activity mark. Accent by default (follows --aui-accent).
- * Each state has its own motion: thinking breathes, searching sweeps, calling
- * ripples out, delegating sends a satellite, composing converges, and waiting
- * holds still. Reduced motion shows one static frame per state.
+ * The activity mark where no mascot is drawn: Humagen's own mark, in the
+ * accent (follows --aui-accent). Its squares grade round while the agent
+ * thinks and hop in turn while it works (`markMotionOf`); idle, waiting on a
+ * person and every outcome hold still, a failure in the color of one and a
+ * stop in the muted color. Reduced motion holds it still in every state.
+ *
+ * A workspace with a logo of its own never shows Humagen's mark: there the
+ * orb is drawn as before, each state with its own motion. The `ring`, `dots`
+ * and `wave` variants are always drawn as before.
  *
  * `label` defaults to the state; pass "" when visible text already says it.
  * `size` is the full footprint in pixels, including room for motion and glow.
@@ -179,6 +205,20 @@ export function AgentOrb({
   const px = typeof size === "number" ? size : PX[size];
   const motion = variant === "orb" && px >= DRAWN_FROM ? MOTION[state] : undefined;
   const { ref, ink, dark } = useInk<HTMLSpanElement>();
+  const ownLogo = !!useEntryAgent().logo;
+  if (variant === "orb" && !ownLogo)
+    return (
+      <span
+        className={`aui-orb-mark ${className ?? ""}`}
+        data-state={state}
+        data-tone={tone(state)}
+        // Its color is the style sheet's: the accent, or its outcome's tone.
+        style={{ "--orb-size": `${px}px` } as CSSProperties}
+        {...(name ? { role: "img", "aria-label": name } : { "aria-hidden": true })}
+      >
+        <HumagenMark size={px} motion={markMotionOf(state)} />
+      </span>
+    );
   if (motion && ink)
     return (
       <span
@@ -869,6 +909,9 @@ function useFinish(ref: RefObject<HTMLElement | null>, moving: boolean, color?: 
  * From 24px it holds a prop at its top right that says what it is doing
  * (`AgentProp`); it never carries the orb. Where there is no canvas to draw
  * on it is the agent's initials in a thin ring, with the same prop.
+ *
+ * The entry agent (`configureEntryAgent`) is the product itself, so with no
+ * character of its own its face is the product's mark (`EntryMark`).
  */
 export function AgentInitials({
   name,
@@ -888,10 +931,86 @@ export function AgentInitials({
   /** The handle its look is kept under, when `name` is a name shown instead. */
   lookOf?: string;
 }) {
+  const entry = useEntryAgent();
+  const handle = lookOf ?? entryHandle(name, entry);
+  const kept = useBotLook(handle);
+  const look = given ?? kept;
+  if (entry.agent && handle === entry.agent && !look?.character)
+    return <EntryMark state={state} size={size} className={className} logo={entry.logo} />;
+  return (
+    <BotMark
+      name={name}
+      handle={handle}
+      state={state}
+      size={size}
+      className={className}
+      look={look}
+    />
+  );
+}
+
+/**
+ * The entry agent's face: Humagen's mark in the agent's color, moving as the
+ * activity mark does (`markMotionOf`) and still while it is idle, waits on a
+ * person or has ended. A workspace with a logo of its own shows that logo,
+ * always still, and never Humagen's squares. It needs no canvas.
+ */
+function EntryMark({
+  state,
+  size,
+  className,
+  logo,
+}: {
+  state: OrbState;
+  size: number;
+  className?: string;
+  logo?: { src: string; dark?: string };
+}) {
+  const motion = logo ? undefined : markMotionOf(state);
+  const img = "size-full object-contain";
+  return (
+    <span
+      aria-hidden
+      className={`aui-entry-mark ${className ?? ""}`}
+      data-state={state}
+      data-live={motion ? true : undefined}
+      data-brand={logo ? "own" : "humagen"}
+      style={{ "--initials-size": `${size}px` } as CSSProperties}
+    >
+      {!logo ? (
+        <HumagenMark size={size} motion={motion} />
+      ) : !logo.dark ? (
+        <img src={logo.src} alt="" className={img} />
+      ) : (
+        // One per theme, so a logo in dark ink is not lost on a dark page.
+        <>
+          <img src={logo.src} alt="" className={`${img} dark:hidden`} />
+          <img src={logo.dark} alt="" className={`${img} hidden dark:block`} />
+        </>
+      )}
+    </span>
+  );
+}
+
+/** An agent's bot, or its initials where there is no canvas (`AgentInitials`). */
+function BotMark({
+  name,
+  handle,
+  state,
+  size,
+  className,
+  look,
+}: {
+  name: string;
+  /** The handle its look is kept under and its persona is drawn from. */
+  handle: string;
+  state: OrbState;
+  size: number;
+  className?: string;
+  look?: BotLook;
+}) {
   const live = !["idle", "done", "error", "stopped", "waiting"].includes(state);
   const { ref, ink } = useInk<HTMLSpanElement>();
-  const kept = useBotLook(lookOf ?? name);
-  const look = given ?? kept;
   // Under the pointer a mark comes alive: it moves and its eyes follow, whatever its size.
   const [hovered, setHovered] = useState(false);
   // A small idle mark holds still, but now and then makes a small move of
@@ -902,7 +1021,7 @@ export function AgentInitials({
   const glancing = useIdleGlance(
     ref,
     !!ink && !stirring && state !== "waiting" && size < 32,
-    lookOf ?? name,
+    handle,
   );
   // And it stops on open eyes, never mid-blink.
   const finishing = useFinish(ref, stirring || glancing, size < 32 ? ink : undefined);
@@ -925,7 +1044,7 @@ export function AgentInitials({
       >
         {/* Humagen's own mascot: a persona with arms that use its tools. */}
         <Mascot
-          persona={look?.character ?? mascotPersonaOf(lookOf ?? name)}
+          persona={look?.character ?? mascotPersonaOf(handle)}
           state={state}
           size={size}
           color={ink}
