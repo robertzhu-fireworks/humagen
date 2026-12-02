@@ -91,7 +91,7 @@ planned collections, browser, protocol and improvement work from this UI pass.
 | DES-036 | The composer holds what is picked, and the first message posts before anything else runs | Implemented in `Composer.tsx` and `Chat.tsx`; web tests and the `home` screens pass |
 | DES-037 | Health reports active model providers and dependencies. Workspace settings group configured and available providers, put Add in the header and offer a reversible switch for workspace-managed providers | Implemented: `GET /api/health`, `Health.tsx`, `ModelProviders.tsx`, `PATCH /api/model-providers/{name}`; platform, HTTP and web DOM coverage |
 | DES-038 | Screens open ready to read, filter once, and keep message actions quiet at rest | Implemented in #112; web, core and Slack tests pass; phone and desktop screens pass |
-| DES-039 | Changing screens never blanks or jumps; chrome is glass on one app frame | Implemented: `transition.ts`, delayed skeletons, frame and chrome glass; web tests and Console screens pass; navigation CLS measured 0 at no added latency. Revised 2026-12-01: a change of screen waits on its own reads alone, drops the hold where reads are too slow for it to bridge, and pictures only the content area, so a press on the sidebar during the fade is taken; the hold measured about 95ms where it was about 350ms at 250ms a read |
+| DES-039 | Changing screens never blanks or jumps; chrome is glass on one app frame | Implemented: `transition.ts`, delayed skeletons, frame and chrome glass; web tests and Console screens pass; navigation CLS measured 0 at no added latency. Revised 2026-12-01: a change of screen waits on its own reads alone, drops the hold where reads are too slow for it to bridge, and pictures only the content area, so a press on the sidebar during the fade is taken; the hold measured about 95ms where it was about 350ms at 250ms a read. Revised 2026-12-02: a session's page reads its session first and draws its last answers whole, with what the agents they called answered, so nothing jumps into the thread; layout shift 0.0001 to 0.0009 where it was 0.037 to 0.11 |
 | DES-040 | The console works on a phone and installs as an app: touch targets, the keyboard, safe areas, a modal drawer, an Inspector sheet, an offline screen and a prompt for new versions | Implemented: `styles.css`, `viewport.ts`, `pwa.ts`, `sw.ts`; web and Go tests pass; Console screens pass at 320, 375, 390, 430 and 844x390 with 44px touch targets and 16px fields; iOS keyboard and install need a real device |
 | DES-041 | Agents a message goes to are its @mentions, never chips beside the project; a message has no cap on mentioned agents | Implemented: `mentionsIn`, `withMention`, `withoutMention` in `tags.ts`, `mentionPicks` in `Plus.tsx`; `pkg/threads.Decide` runs every tagged agent; web, tags and platform tests pass; `chat-mentions`, `channel-plus` and `workspace-find-help-selection` screens pass |
 | DES-042 | On a phone the console fills the installed app's screen, the navigation bar keeps page controls clear of the drawer button, and Home keeps the chat bar in reach of a thumb | Implemented: `App.tsx`, `viewport.ts`, `styles.css`, `HomePage.tsx`, `PaneMenu.tsx`; the screen harness rejects drawer overlap; Chromium captures use simulated device insets; installed iOS needs device verification |
@@ -1854,6 +1854,45 @@ sidebar shows its new selection at once where it cross-faded.
 reads it starts and not on one already in flight, that a read its own read
 starts is waited for too, and that the hold is kept where reads are fast and
 dropped where they outlast it.
+
+Revised 2026-12-02: a session's page loads first and whole. Production, on a
+link of about 550ms a round trip, showed the thread after 7 seconds, behind
+about 25 reads at once, and the answer of an agent the answer called pushed
+into the middle of it seconds later.
+
+- The first screen's reads start with the page's entry (`early.ts`), before
+  the console's code: who the reader is, and on `/messages/<id>` the session,
+  then the journal and trace of its last three finished answers. The first
+  call for the same path takes the read in flight; leaving the first screen
+  drops the rest.
+- The page names the shell's scripts for the browser to fetch beside the
+  entry (`shellPreloads` in `swPolicy.ts`), and the entry reads them
+  together.
+- A conversation's first screen waits, up to `JOURNAL_WAIT_MS`, for its last
+  answers' journals and traces (`runTurns.ts`), and an answer whose trace is
+  on hand draws it in its first frame (`useResponse`, `ResponseSource.now`).
+- The workspace's lists are read on the pages that show them
+  (`shellLists.ts`), not on every page. A view that opens reads with
+  `opening` in `api.ts`, sharing the same read in flight or arrived in the
+  last few seconds; a write forgets the reads of its collection.
+- An answer shows the time it ended (`answeredAt`), not the time of the
+  message it answers.
+- The service worker registers once the first screen's reads are done, and
+  its install takes a built asset from the HTTP cache (`precacheMode`).
+
+Evidence: the session page at 1280x800 and 390x844, light and dark, behind a
+local HTTP/2 link adding 550ms to each request and sharing 10 Mbit/s
+(`ReadSession` on memory state), timed with a MutationObserver from the
+navigation:
+
+| Case | Before | After |
+|------|--------|-------|
+| Cold load, thread on screen | 4.5 to 4.6s | 2.8 to 3.0s |
+| Cold load, called agent's answer on screen | 5.1 to 5.2s | with the thread |
+| Warm reload, thread on screen | 2.4s | 1.8 to 1.9s |
+| Warm reload, called agent's answer on screen | 3.0s | with the thread |
+| Layout shift, desktop / phone | 0.037 / 0.11 | 0.0001 / 0.0009 |
+| API requests, duplicates | 50 to 51, 21 duplicates | 33 to 34, none |
 
 
 ### DES-040: A phone, and an installed app
