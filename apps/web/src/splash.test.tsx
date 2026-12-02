@@ -25,14 +25,24 @@ test("the splash names the product, says its one line, and offers the way out", 
   assert.match(html, /<button[^>]*>Sign Out<\/button>/);
 });
 
-test("Humagen's own mark arrives as four boxes, hidden from a screen reader", () => {
+test("Humagen's own mark arrives as four solid blocks, hidden from a screen reader", () => {
   const html = renderToStaticMarkup(
     <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
   );
-  assert.equal((html.match(/class="splash-box"/g) ?? []).length, 4);
-  const boxes = html.slice(html.indexOf("splash-boxes"));
-  assert.match(html, /<div class="[^"]*splash-boxes[^"]*" aria-hidden="true"/);
-  assert.ok(boxes.includes("splash-eyes"), "each box has its eyes");
+  assert.equal((html.match(/class="splash-block /g) ?? []).length, 4);
+  assert.match(html, /<div class="splash-solid [^"]*" aria-hidden="true"/);
+  assert.doesNotMatch(html, /eyes/, "a block is a block: it has no face");
+});
+
+test("the mark, the name and the line are one column, and the way out is apart from it", () => {
+  const html = renderToStaticMarkup(
+    <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
+  );
+  const card = html.slice(html.indexOf('class="splash-card'), html.indexOf('class="splash-foot'));
+  assert.match(card, /flex-col items-center/);
+  assert.match(card, /<h1/);
+  assert.match(card, new RegExp(defaultCopy.splash.soon.replace(".", "\\.")));
+  assert.doesNotMatch(card, /<button/, "the card holds no control");
 });
 
 test("nothing moves for someone who asked for less motion", () => {
@@ -48,13 +58,15 @@ test("nothing moves for someone who asked for less motion", () => {
   const end = css.indexOf("@keyframes");
   const outside = css.slice(0, start) + css.slice(end);
   assert.doesNotMatch(outside, /animation\s*:/, "an animation is set outside the query");
+  // Only keyframes stand outside the query, and a keyframe does nothing alone.
+  assert.equal(css.slice(0, start).trim(), "", "a rule is set outside the query");
+  // A block starts behind the viewer and needs no fade. A fade would flatten it.
   assert.doesNotMatch(
-    outside,
-    /clip-path\s*:\s*inset\(-50% 100%/,
-    "the name is hidden outside the query",
+    css.slice(css.indexOf("@keyframes splash-fly"), css.indexOf("@keyframes splash-drift")),
+    /opacity/,
   );
-  // The boxes are not drawn at all without the query: the flat mark is the page.
-  assert.match(html, /<div class="[^"]*splash-boxes[^"]*hidden[^"]*"/);
+  // The blocks are not drawn at all without the query: the flat mark is the page.
+  assert.match(html, /<div class="splash-solid [^"]*hidden[^"]*"/);
   assert.doesNotMatch(css, /infinite/, "the intro plays once");
 });
 
@@ -62,7 +74,7 @@ test("a workspace with its own logo shows that logo, and no intro", () => {
   const acme = { ...servedBranding("Acme"), logo: "/branding/logo.svg", logo_alt: "Acme" };
   const html = renderToStaticMarkup(<Splash me={nell} branding={acme} onSignOut={noop} />);
   assert.match(html, /<img[^>]*src="\/branding\/logo\.svg"/);
-  assert.doesNotMatch(html, /splash-box|<style>|splash-flat|splash-after/);
+  assert.doesNotMatch(html, /splash-block|<style>|splash-flat|splash-card|splash-foot/);
   assert.match(html, /<h1[^>]*>Acme<\/h1>/);
 });
 
