@@ -62,11 +62,11 @@ upload location even when `pnpm --filter` runs the script from this package.
 Reports update after every state. A partial artifact is diagnostic evidence;
 acceptance requires `complete: true`, `passed: true`, the expected count for all
 five widths in both themes, and visual inspection of the final tested commit.
-The checks measure overflow, text overlap, targets, gutters and field text size.
+The checks measure overflow, text overlap, drawer overlap, targets, gutters and field text size.
 They do not replace visual review or live-provider validation.
 
 The runner accepts `SCREENS_VIEWPORTS`, `SCREENS_COLOR_SCHEME`, `SCREENS_OUT` and
-`SCREENS_ONLY`. Filtered captures record their smaller expected set, so they
+`SCREENS_ONLY`. Set `SCREENS_SAFE_AREA=59,34` to simulate phone status and home indicator insets. Filtered captures record their smaller expected set, so they
 must not be described as full acceptance. `SCREENS_SUITE=legacy` retains the
 historical screen and showcase fixtures; it is not final session-UI evidence.
 

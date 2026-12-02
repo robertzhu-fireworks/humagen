@@ -43,6 +43,8 @@ export interface Control {
   navigationBackdrop?: boolean;
   /** A fixed navigation drawer constrains the raw hitbox, not its clipped paint. */
   navigationDrawer?: { bounds: Box; hitbox: Box };
+  /** A control on the page itself, outside a floating surface. */
+  pageControl?: boolean;
   /** A field a person types into: its text size, which below 16px makes Safari zoom on focus. */
   font?: number;
 }
@@ -56,6 +58,8 @@ export interface Snapshot {
   titles: string[];
   texts: TextRun[];
   controls: Control[];
+  /** The phone navigation button must keep the page controls beside it reachable. */
+  drawerButton?: Box;
 }
 
 export type Check = "overflow" | "gutter" | "target" | "title" | "overlap" | "zoom";
@@ -133,6 +137,12 @@ export function judge(s: Snapshot, rules: Rules): Problem[] {
     }
   }
   for (const c of s.controls) {
+    if (s.drawerButton && c.pageControl) {
+      const shared = overlap(s.drawerButton, c.box);
+      if (shared.w > SLACK && shared.h > SLACK) {
+        problems.push({ check: "overlap", detail: `the drawer button covers "${c.label}"` });
+      }
+    }
     if (c.navigationDrawer) {
       const { bounds, hitbox } = c.navigationDrawer;
       if (
@@ -252,6 +262,7 @@ export function collect(): Snapshot {
   }
 
   const controls: Control[] = [];
+  let drawerButton: Box | undefined;
   const selector =
     "button, a[href], input:not([type=hidden]), select, textarea, summary, [role=button], [role=tab], [role=link], [role=menuitem], [role=option], [role=switch], [role=checkbox], [role=radio]";
   for (const el of document.querySelectorAll(selector)) {
@@ -262,6 +273,8 @@ export function collect(): Snapshot {
     if (el.parentElement?.closest(selector)) continue;
     const box = cut(el, el.getBoundingClientRect());
     if (!box) continue;
+    const opensDrawer = el.matches('[data-testid="drawer-button"]');
+    if (opensDrawer) drawerButton = box;
     // Pressing a field's or a checkbox's label works it, so the label is its target.
     const target = (el.matches("input, select, textarea") && el.closest("label")) || el;
     const drawn = target.getBoundingClientRect();
@@ -384,11 +397,12 @@ export function collect(): Snapshot {
       box,
       size: { width: whole.width, height: whole.height },
       inline,
+      ...(!opensDrawer && main?.contains(el) && !el.closest(FLOATING) ? { pageControl: true } : {}),
       ...(navigationBackdrop ? { navigationBackdrop: true } : {}),
       ...(navigationDrawer ? { navigationDrawer } : {}),
       ...(typed ? { font: Number.parseFloat(st.fontSize) } : {}),
     });
   }
 
-  return { width, height, scrollWidth: root.scrollWidth, titles, texts, controls };
+  return { width, height, scrollWidth: root.scrollWidth, titles, texts, controls, drawerButton };
 }

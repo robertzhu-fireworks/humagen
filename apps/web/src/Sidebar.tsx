@@ -1844,9 +1844,7 @@ export function Sidebar({
 }
 
 /**
- * On a phone the sidebar is a drawer, opened from one small button in the
- * corner, as Claude's own app does it. Nothing else sits over the page. A dot
- * on it says something in the inbox is unread.
+ * On a phone the bar opens the navigation drawer. A dot marks unread inbox items.
  */
 export function DrawerButton({
   open,
@@ -1864,7 +1862,7 @@ export function DrawerButton({
       data-testid="drawer-button"
       onClick={onOpen}
       aria-label={inboxCount > 0 ? `Open sidebar, ${inboxCount} unread` : "Open sidebar"}
-      className="humagen-drawer-button fixed top-[calc(0.5rem+env(safe-area-inset-top))] left-[max(1rem,env(safe-area-inset-left))] z-30 inline-flex size-11 items-center justify-center rounded-full border border-aui-border text-aui-fg transition-colors hover:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg/50 md:hidden"
+      className="humagen-drawer-button relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-aui-border text-aui-fg transition-colors hover:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg/50 md:hidden"
     >
       <PanelLeftOpenIcon size={20} />
       {inboxCount > 0 && (
