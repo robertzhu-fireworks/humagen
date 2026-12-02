@@ -112,6 +112,12 @@ type head struct {
 	Head int `json:"head,omitempty"`
 	// First is the start of the first message, at most MaxTitle characters.
 	First string `json:"first,omitempty"`
+	// Posters are the people who posted a message, at most maxPosters, and
+	// PostersMore that more did. PostersKept says they were kept from the
+	// thread's first message: a record from before holds none.
+	Posters     []string `json:"posters,omitempty"`
+	PostersMore bool     `json:"posters_more,omitempty"`
+	PostersKept bool     `json:"posters_kept,omitempty"`
 }
 
 // counts is how many threads a tenant holds records of, and each project,
@@ -464,9 +470,10 @@ func (s *Store) open(tenantName string, in Thread, m *Message, at time.Time) (Th
 				return err
 			}
 		}
-		h := head{Thread: t, Layout: layout}
+		h := head{Thread: t, Layout: layout, PostersKept: true}
 		if m != nil {
 			first = m.clone()
+			h = h.posted(first.By)
 			first.ID, first.Thread = MessageID(1), t.ID
 			h.Head, h.First = 1, clipText(first.Text, MaxTitle)
 		}
@@ -808,6 +815,10 @@ func (s *Store) Post(tenantName, id string, m Message, at time.Time) (Message, b
 		if !rec.has(Person, next.By) && len(rec.Participants) < MaxHeld {
 			rec.Participants = append(rec.Participants, Participant{Kind: Person, Name: next.By, At: at})
 		}
+		if n == 1 {
+			rec.PostersKept = true
+		}
+		rec = rec.posted(next.By)
 		w := s.write()
 		w.at(tenantName, threadKey(id), rec, v)
 		w.moved(tenantName, &cur, rec)
@@ -1636,4 +1647,46 @@ func clipText(text string, n int) string {
 		return text
 	}
 	return string([]rune(text)[:n])
+}
+
+// PostedOnlyBy reports whether every message a thread holds was posted by
+// person, read from its record alone. known is false for a thread that held
+// messages before its posters were kept: the caller reads its messages.
+func (s *Store) PostedOnlyBy(tenantName, id, person string) (only, known bool, err error) {
+	h, _, err := s.lookup(tenantName, id)
+	if err != nil {
+		return false, false, err
+	}
+	if !h.PostersKept {
+		// A record from before posters were kept: known only when nothing
+		// was ever posted.
+		return h.Head == 0, h.Head == 0, nil
+	}
+	if h.PostersMore {
+		return false, true, nil
+	}
+	for _, who := range h.Posters {
+		if who != person {
+			return false, true, nil
+		}
+	}
+	return true, true, nil
+}
+
+// maxPosters is how many people's names a thread's record keeps as having
+// posted. Past it, the record says only that more did.
+const maxPosters = 32
+
+// posted is posters with by added: a new slice, so the record it was read
+// from is left as it was.
+func (h head) posted(by string) head {
+	if slices.Contains(h.Posters, by) {
+		return h
+	}
+	if len(h.Posters) >= maxPosters {
+		h.PostersMore = true
+		return h
+	}
+	h.Posters = append(slices.Clone(h.Posters), by)
+	return h
 }
