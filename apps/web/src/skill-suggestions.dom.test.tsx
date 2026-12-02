@@ -38,7 +38,9 @@ test("the skills that may fit are offered, and picking one hands its name to the
     },
   });
   const picked: string[] = [];
-  render(<SkillSuggestions thread="" project="" draft={draft} onPick={(name) => picked.push(name)} />);
+  render(
+    <SkillSuggestions thread="" project="" draft={draft} onPick={(name) => picked.push(name)} />,
+  );
   const pick = await screen.findByRole("button", { name: copy.pickSkill("secure-review") });
   assert.equal(pick.textContent, "$secure-review");
   assert.ok(screen.getByText(copy.skillsSuggested));
@@ -59,7 +61,9 @@ test("a person who has not turned suggestions on is asked once and shown nothing
     <SkillSuggestions thread="" project="Field" draft={draft} onPick={() => {}} />,
   );
   await waitFor(() => assert.equal(asked, 1));
-  rerender(<SkillSuggestions thread="" project="Field" draft={`${draft} again`} onPick={() => {}} />);
+  rerender(
+    <SkillSuggestions thread="" project="Field" draft={`${draft} again`} onPick={() => {}} />,
+  );
   await new Promise((resolve) => setTimeout(resolve, 600));
   assert.equal(asked, 1);
   assert.equal(container.textContent, "");
@@ -69,7 +73,9 @@ test("a failed read shows nothing", async () => {
   net = stubFetch({
     "POST /api/skills/suggestions": () => new Response("{}", { status: 500 }),
   });
-  const { container } = render(<SkillSuggestions thread="" project="" draft={draft} onPick={() => {}} />);
+  const { container } = render(
+    <SkillSuggestions thread="" project="" draft={draft} onPick={() => {}} />,
+  );
   await new Promise((resolve) => setTimeout(resolve, 600));
   assert.equal(container.textContent, "");
 });
