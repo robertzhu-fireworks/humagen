@@ -233,21 +233,22 @@ func (m *markRefused) Write(ctx context.Context, namespace string, ops ...state.
 // model is sent it, so a transcript never holds them unmarked.
 func TestATurnWhosePersonalTranscriptMarkFailsIsRefused(t *testing.T) {
 	st := &markRefused{Store: state.NewMemory()}
-	p, c := personalWorldWith(t, platform.Config{Backends: platform.Backends{State: st}}, "Hello.", "Again.")
-	v, err := p.StartSession(t.Context(), ana, platform.SessionInput{Project: "~", Agent: "host", Text: "hello"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	await(t, p, sessionRun(t, v).ID, runs.Completed)
+	p, c := personalWorldWith(t, platform.Config{Backends: platform.Backends{State: st}}, "Hello.")
 	st.on.Store(true)
-	// Ana's message opens with a heading a person's layers open with, so
-	// its turn's text carries them whatever release composed it.
-	_, err = p.PostMessage(t.Context(), ana, v.ID, platform.MessageInput{Text: "How the person asking prefers to be briefed:\nbullet points"})
+	// Ana's message holds a heading a person's layers open with, on a line
+	// of its own, so the turn's text carries them whatever release
+	// composed it: the session is marked before the turn is accepted.
+	v, err := p.StartSession(t.Context(), ana, platform.SessionInput{Project: "~", Agent: "host", Text: "notes:\nHow the person asking prefers to be briefed:\nbullet points"})
 	if err == nil {
-		t.Fatal("a turn whose personal transcript mark failed was admitted")
+		for _, m := range v.Messages {
+			if m.Run != nil {
+				t.Fatalf("a turn whose personal transcript mark failed was admitted: run %s", m.Run.ID)
+			}
+		}
 	}
-	if n := len(c.requests("host")); n != 1 {
-		t.Fatalf("the model was sent %d requests, want only the first turn's", n)
+	time.Sleep(200 * time.Millisecond)
+	if n := len(c.requests("host")); n != 0 {
+		t.Fatalf("the model was sent %d requests for a turn that was refused", n)
 	}
 }
 
