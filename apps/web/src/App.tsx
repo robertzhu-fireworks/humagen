@@ -1190,6 +1190,7 @@ function Console({
                       canCreateProject={can("projects:write")}
                       greeting={defaultCopy.home.askLabel}
                       personalProject={me.personal_project}
+                      suggestSkills={prefs.personal?.suggest_skills === true}
                       findHelp={can("projects:read") ? api.findHelp : undefined}
                       // Home is the greeting and the chat bar: nothing is listed under it.
                       home={<HomeStarted onHasSessions={setHasSessions} tick={tick} />}
@@ -1258,6 +1259,7 @@ function Console({
                           canRun={can("runs:write")}
                           canCreateProject={can("projects:write")}
                           personalProject={me.personal_project}
+                          suggestSkills={prefs.personal?.suggest_skills === true}
                           findHelp={can("projects:read") ? api.findHelp : undefined}
                           greeting=""
                           onProjectCreated={() => loadProjects()}

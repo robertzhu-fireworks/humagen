@@ -10235,6 +10235,60 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "500": {$ref: "#/components/responses/ServerError"}
+  /api/skills/suggestions:
+    post:
+      operationId: suggestSkills
+      tags: [projects]
+      summary: Suggest skills that may fit a draft
+      description: |
+        For a person who turned on `suggest_skills`, at most three published
+        skills a message posted in the project could name that match the
+        draft, best first, found by BM25 over each skill's name, description
+        and instructions; only strong matches are offered. The project
+        chain's skills come first; the person's own are offered only for a
+        new conversation that starts `private`, or one they alone read (a
+        private console conversation in no tree a surface started), and
+        never in place of a chain skill of the same name. A draft that names a skill already
+        gets none. `enabled` is false, with no skills, for anyone who has not
+        turned suggestions on. A suggestion is only offered: nothing is
+        applied until the person names the skill. The draft is in the body,
+        never the address. A project or conversation the caller cannot see
+        answers 404, as one that does not exist.
+      x-permission: projects:read
+      x-readonly: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text]
+              properties:
+                project: {type: string, maxLength: 63, description: "The project a message is posted in; `~`, or left out, for the workspace."}
+                thread: {type: string, maxLength: 200, description: The conversation the draft is posted in; left out for a new one.}
+                visibility: {type: string, enum: [private, shared], description: "For a new conversation, how it starts. The person's own skills are offered only for `private`."}
+                text: {type: string, maxLength: 4000, description: The draft.}
+      responses:
+        "200":
+          description: The skills that may fit the draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [enabled, skills]
+                properties:
+                  enabled: {type: boolean, description: Whether the caller turned skill suggestions on.}
+                  skills:
+                    type: array
+                    maxItems: 3
+                    items: {$ref: "#/components/schemas/ProjectSkillRef"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
   /api/mentions:
     get:
       operationId: listMentions
@@ -17892,6 +17946,7 @@ components:
         timezone: {type: string}
         remember: {type: boolean}
         use_personal_memory_in_projects: {type: boolean}
+        suggest_skills: {type: boolean, default: false, description: "Offer published skills that match a message that names none, for the person to pick, and tell an agent that may load skills the same shortlist. Off by default."}
     Branding:
       description: How the console brands itself for the caller's workspace.
       type: object

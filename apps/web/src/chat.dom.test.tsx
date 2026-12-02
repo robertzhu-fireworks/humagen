@@ -1550,3 +1550,39 @@ test("the project picked in the settings menu files the first message there, and
   assert.doesNotMatch(left_behind.html, /data-layer="ai-notice"/);
   assert.match(left_behind.html, /humagen-composer-row/);
 });
+
+test("the bar offers skills that may fit a draft, and picking one writes it ahead of the words", async () => {
+  const asked: unknown[] = [];
+  openChat(
+    workspace("lead"),
+    { suggestSkills: true },
+    {
+      "POST /api/skills/suggestions": (body) => {
+        asked.push(body);
+        return {
+          enabled: true,
+          skills: [
+            { name: "review", description: "Reviews a change", argument_hint: "", from: "" },
+          ],
+        };
+      },
+    },
+  );
+  fireEvent.change(box(), { target: { value: "Look over the login change for leaks" } });
+  const pick = await screen.findByRole("button", { name: defaultCopy.threads.pickSkill("review") });
+  // Home starts a private conversation, and says so.
+  assert.equal((asked[0] as { visibility?: string }).visibility, "private");
+  fireEvent.click(pick);
+  await waitFor(() => assert.equal(box().value, "$review Look over the login change for leaks"));
+});
+
+test("without skill suggestions turned on, the bar never asks for them", async () => {
+  openChat(workspace("lead"));
+  fireEvent.change(box(), { target: { value: "Look over the login change for leaks" } });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal(
+    net?.seen.some((r) => r.path.startsWith("/api/skills/suggestions")),
+    false,
+  );
+  assert.equal(screen.queryByText(defaultCopy.threads.skillsSuggested), null);
+});

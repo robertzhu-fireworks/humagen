@@ -981,7 +981,7 @@ export function Composer({
           </p>
         )}
         {!notice && (kept || note) && (
-          <output data-layer="note" className={floatNote}>
+          <output data-layer="note" className={`${floatNote} empty:hidden`}>
             {kept || note}
           </output>
         )}
