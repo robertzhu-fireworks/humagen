@@ -212,7 +212,7 @@ var _ turn.Runtime = callExecutor{}
 func (e callExecutor) Turn(ctx context.Context, def turn.Pinned, in turn.Input, emit func(context.Context, event.Body) error) (turn.Result, error) {
 	req, ok := runtime.RequestFrom(ctx)
 	if !ok {
-		req = runtime.Request{Definition: def, Tenant: in.Tenant, RunID: in.Trigger.Run, Text: wire.TextOf(in.Trigger), Ephemeral: wire.EphemeralOf(in.Trigger), Meta: wire.Meta(in.Trigger), Origin: wire.Origin(in.Trigger)}
+		req = runtime.Request{Definition: def, Tenant: in.Tenant, RunID: in.Trigger.Run, Text: wire.TextOf(in.Trigger), Ephemeral: wire.EphemeralOf(in.Trigger), Shared: wire.SharedOf(in.Trigger), Meta: wire.Meta(in.Trigger), Origin: wire.Origin(in.Trigger)}
 	}
 	defer func() {
 		if e.release != nil {

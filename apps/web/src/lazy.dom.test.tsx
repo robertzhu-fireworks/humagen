@@ -4,7 +4,7 @@ import { defaultCopy } from "@humagen/components";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Component, type ComponentType, type ReactNode, useState } from "react";
 import { again, LazyFrame, lazyHost, lazyPage, lazyView, moduleAddress, sparing } from "./lazy.tsx";
-import { HubTabLabel } from "./ui.tsx";
+import { PageChrome } from "./ui.tsx";
 
 // Loading the console again is counted, not done.
 let reloads = 0;
@@ -109,9 +109,9 @@ test("under a hub's tabs the open tab heads the failure, which is said once", as
   const reports = code(Reports);
   const Page = lazyPage(reports.load, same, { title: () => "Reports" });
   render(
-    <HubTabLabel.Provider value="Agents">
+    <PageChrome.Provider value={{ hubLabel: "Agents" }}>
       <Page who="Ada" />
-    </HubTabLabel.Provider>,
+    </PageChrome.Provider>,
   );
   await reports.fail();
   // The tab already names the page: no second title, and the message says what happened.

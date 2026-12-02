@@ -852,7 +852,9 @@ that kind.
 - In a shared conversation, an answer that used a person's own account is
   not sent to later turns other people post: they get a note in its place.
   A session turn answered from a transcript that holds such an answer of
-  someone else's sends nothing out of the run, and asks nobody. A GitHub run acts for nobody
+  someone else's sends nothing out of the run, and asks nobody. Its answer
+  may repeat what that account returned, so it is a note for every later
+  request, its own asker's too. A GitHub run acts for nobody
   too, since no client maps GitHub logins.
 - A conversation's transcript does not say who wrote what. A turn is sent
   every earlier turn as the user's, whoever asked it, and an answer drawn

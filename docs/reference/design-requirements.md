@@ -94,7 +94,7 @@ planned collections, browser, protocol and improvement work from this UI pass.
 | DES-039 | Changing screens never blanks or jumps; chrome is glass on one app frame | Implemented: `transition.ts`, delayed skeletons, frame and chrome glass; web tests and Console screens pass; navigation CLS measured 0 at no added latency. Revised 2026-12-01: a change of screen waits on its own reads alone, drops the hold where reads are too slow for it to bridge, and pictures only the content area, so a press on the sidebar during the fade is taken; the hold measured about 95ms where it was about 350ms at 250ms a read |
 | DES-040 | The console works on a phone and installs as an app: touch targets, the keyboard, safe areas, a modal drawer, an Inspector sheet, an offline screen and a prompt for new versions | Implemented: `styles.css`, `viewport.ts`, `pwa.ts`, `sw.ts`; web and Go tests pass; Console screens pass at 320, 375, 390, 430 and 844x390 with 44px touch targets and 16px fields; iOS keyboard and install need a real device |
 | DES-041 | Agents a message goes to are its @mentions, never chips beside the project; a message has no cap on mentioned agents | Implemented: `mentionsIn`, `withMention`, `withoutMention` in `tags.ts`, `mentionPicks` in `Plus.tsx`; `pkg/threads.Decide` runs every tagged agent; web, tags and platform tests pass; `chat-mentions`, `channel-plus` and `workspace-find-help-selection` screens pass |
-| DES-042 | On a phone the console fills the installed app's screen, the drawer button floats instead of taking a row, and Home keeps the chat bar in reach of a thumb | Implemented: `viewport.ts`, `styles.css`, `HomePage.tsx`; web tests pass; Console screens pass at 320x568, 390x844 and 844x390; the iOS height needs a real device |
+| DES-042 | On a phone the console fills the installed app's screen, the navigation bar keeps page controls clear of the drawer button, and Home keeps the chat bar in reach of a thumb | Implemented: `App.tsx`, `viewport.ts`, `styles.css`, `HomePage.tsx`, `PaneMenu.tsx`; the screen harness rejects drawer overlap; Chromium captures use simulated device insets; installed iOS needs device verification |
 | DES-043 | The brand's colors edge the page round its corners and glow round the chat bar, turning while a reply is in flight | Implemented: `styles.css`, `Composer.tsx`; web tests pass; screens pass light and dark at 1280x800 and 390x844 |
 | DES-044 | A conversation has a wave down its left edge to scan and scrub through its turns, and the keyboard opens and closes cleanly on a phone | Implemented: `TurnRail.tsx`, `Thread.tsx`, `Chat.tsx`, `Room.tsx`, `viewport.ts`; web tests pass (`wave.dom.test.tsx`, `pwa.test.ts`); screens pass at 390x844 and 1280x800; the keyboard on iOS needs a real device |
 | DES-045 | A phone reads like a native chat app: quiet message actions, a one-line chat bar and header, Chat and Work at the top of Home, a swipe from the edge for the drawer, and the installed app opening on Chat | Implemented: `theme.css`, `styles.css`, `Composer.tsx`, `ConversationShell.tsx`, `ModeSwitch.tsx`, `Sidebar.tsx`, `manifest.webmanifest`; web tests pass; screens pass at 390x844 and 1280x800 |
@@ -1984,12 +1984,18 @@ Rules:
   `--humagen-app-height`, which the console, the drawer and the Inspector
   sheet are sized from. While the keyboard is up it hands back to `100dvh`,
   which the keyboard's height is measured against.
-- On a phone the drawer button is round, on glass, and floats over the top
-  left corner. A conversation's header and a hub's tabs start beside it; a
-  page's title starts just under it. Anything else keeps the reserved row.
-- On a phone Home keeps the chat bar at the bottom with its suggestions above
-  it, and centers the greeting in the space left. The boxes scroll under the
-  bar. A wide window is unchanged.
+- The phone shell owns a navigation bar outside the scroll pane. The drawer
+  button shares that bar with conversation headers and workspace tabs.
+  Pages with their own title put that title in the scroll pane.
+- Home docks the chat bar against the bottom of the visible app. The greeting
+  and updates can scroll above it.
+- The composer's add menu opens as a bottom sheet on phones. The sheet stops
+  at the keyboard or the home indicator and scrolls if its choices need room.
+
+Before the navigation bar, the drawer button covered the first Sessions
+filter after scrolling. The composer menu could also extend behind the
+software keyboard. The screen harness rejects overlaps between the drawer
+button and page controls.
 
 Evidence: `cd apps/web && pnpm test` covers the installed-app height and the
 handover to the keyboard (`pwa.test.ts`). `make screens` passes with

@@ -5711,6 +5711,8 @@ export interface EventRequest {
   context?: Record<string, string>;
   /** What the model is sent ahead of this request for its turn only, such as the asking person's briefing and notes. A conversation's history never keeps it, so no later turn is sent it. */
   ephemeral?: string;
+  /** Authorized host context placed before the turn's personal context and request text. It has a separate prompt cache boundary, and the conversation history leaves it out. */
+  shared?: string;
 }
 
 /** One thing a request refers to, an agent or a person it names, a place it points at, or a link it carries. */

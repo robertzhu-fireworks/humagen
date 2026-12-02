@@ -34,10 +34,13 @@ type Raise struct {
 	// Channel is where the run answers. Empty is Channel(Tenant).
 	Channel string
 	Text    string
-	// Ephemeral is sent to the model ahead of Text for this turn only, and
+	// Ephemeral is sent to the model after Shared and ahead of Text for this turn only, and
 	// never kept in a session's transcript (event.Request.Ephemeral): what
 	// belongs to the person asking, such as their briefing and notes.
-	Ephemeral   string
+	Ephemeral string
+	// Shared leads the request as a cacheable block for this turn only
+	// (event.Request.Shared).
+	Shared      string
 	Actor       event.Actor
 	Context     map[string]string
 	Attachments []attachment.Attachment
@@ -48,7 +51,7 @@ type Raise struct {
 // NewEvent is the message.posted.v1 event r describes. Every run Humagen
 // raises itself, a call's child among them, is built here.
 func NewEvent(r Raise) event.Envelope {
-	req := event.Request{Text: r.Text, Ephemeral: r.Ephemeral, Actor: r.Actor, Attachments: r.Attachments}
+	req := event.Request{Text: r.Text, Ephemeral: r.Ephemeral, Shared: r.Shared, Actor: r.Actor, Attachments: r.Attachments}
 	if r.Agent != "" {
 		req.Mentions = []string{r.Agent}
 	}
@@ -151,6 +154,9 @@ func TextOf(e event.Envelope) string { return RequestOf(e).Text }
 // (Raise.Ephemeral).
 func EphemeralOf(e event.Envelope) string { return RequestOf(e).Ephemeral }
 
+// SharedOf is the shared context a turn sends ahead of its text.
+func SharedOf(e event.Envelope) string { return RequestOf(e).Shared }
+
 // ActorOf is who raised an event.
 func ActorOf(e event.Envelope) event.Actor { return RequestOf(e).Actor }
 
@@ -201,6 +207,9 @@ func SetText(e *event.Envelope, text string) { update(e, func(r *event.Request) 
 func SetEphemeral(e *event.Envelope, text string) {
 	update(e, func(r *event.Request) { r.Ephemeral = text })
 }
+
+// SetShared replaces the shared context a turn sends ahead of its text.
+func SetShared(e *event.Envelope, text string) { update(e, func(r *event.Request) { r.Shared = text }) }
 
 // SetActor replaces who an event is from.
 func SetActor(e *event.Envelope, a event.Actor) { update(e, func(r *event.Request) { r.Actor = a }) }
