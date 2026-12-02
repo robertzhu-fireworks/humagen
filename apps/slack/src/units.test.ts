@@ -455,9 +455,7 @@ test("the event stream hands each event on once across a reconnect, and ends on 
     if (item.type === "event" && item.event.type === "run.completed.v1") stop.abort();
   }
   assert.deepEqual(got, ["run.accepted.v1", "inbox:m1", "run.completed.v1"]);
-  const runQuery = new URL(asked[0]!.url).searchParams;
-  assert.equal(runQuery.get("run"), "r1");
-  assert.deepEqual(runQuery.getAll("type"), ["run", "run.context.loaded.v1"]);
+  assert.equal(asked[0]?.url, "http://humagen.test/api/events?run=r1");
 });
 
 test("the inbox stream says each time it opens, first and after every reconnect, before what it carries", async () => {
