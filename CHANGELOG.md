@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.239.1 (2026-12-02)
+
+### Bug Fixes
+
+- **web**: load the session page first and whole (#664) ([855cf56](https://github.com/urmzd/humagen/commit/855cf56a08326c5e1dbb6c948a563bf17fc18acc))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.239.0...v0.239.1)
+
+
 ## 0.239.0 (2026-12-02)
 
 ### Features
