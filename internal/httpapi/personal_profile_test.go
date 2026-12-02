@@ -24,7 +24,7 @@ func TestSavedProfileNamesNewMessagesAndBriefsRealTurnsWithoutChangingIdentity(t
 	if principal["subject"] != "profile-person" || principal["name"] != "Identity Provider Name" {
 		t.Fatalf("profile rewrote authoritative identity: %+v", principal)
 	}
-	response, posted := f.do(t, nil, "POST", "/api/threads", person, `{"project":"`+project+`","agents":["helper"],"text":"Hello"}`)
+	response, posted := f.do(t, nil, "POST", "/api/threads", person, `{"project":"`+project+`","visibility":"private","agents":["helper"],"text":"Hello"}`)
 	if response.StatusCode != 201 {
 		t.Fatalf("thread: %d %+v", response.StatusCode, posted)
 	}

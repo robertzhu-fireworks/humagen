@@ -993,6 +993,13 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 			return runs.Run{}, err
 		}
 	}
+	// A turn sent a person's own layers in its text marks its conversation
+	// before it is accepted, so a session's transcript never holds them
+	// unmarked (personalTranscriptShared).
+	if err := p.markPersonalTranscript(tag.Tenant, wire.Meta(tag)[runs.MetaThread], wire.TextOf(tag)); err != nil {
+		p.appendUsage(usage.Entry{Kind: usage.Ended, Tenant: tag.Tenant, RunID: runID, At: p.now()})
+		return runs.Run{}, err
+	}
 	// Accepting publishes the run's first event before the run is recorded,
 	// and delivering that event needs to know which client raised it.
 	p.admitting.Store(runID, admitted{tenant: tag.Tenant, client: client, origin: wire.Origin(tag), actor: wire.ActorOf(tag), person: p.operationTagPerson(tag, edge), operationMeta: operationMetaOf(wire.Meta(tag)), place: p.placeAdmitted(tag, edge, runID, project)})
@@ -1123,10 +1130,12 @@ func (p *Platform) pin(tag event.Envelope, edge call.Edge, project string, withi
 	if scheduled {
 		meta[runs.MetaAsk] = wire.TextOf(tag)
 	}
-	wire.SetContext(&tag, meta)
 	if scheduled {
-		wire.SetText(&tag, p.turnContext(tag.Tenant, project, "", tag.Agent, personOf(wire.ActorOf(tag)), wire.TextOf(tag), wire.Meta(tag)))
+		// turnContext marks meta when it sends a person's own notes
+		// (MetaPersonalMemoryContext), so the mark is kept on the tag.
+		wire.SetText(&tag, p.turnContext(tag.Tenant, project, "", tag.Agent, personOf(wire.ActorOf(tag)), wire.TextOf(tag), meta))
 	}
+	wire.SetContext(&tag, meta)
 	return tag
 }
 

@@ -72,6 +72,8 @@ type cast struct {
 	cut map[string]chan struct{}
 	// sent is every request each agent's model was sent, flattened to text.
 	sent map[string][]string
+	// raw is every request each agent's model was sent, as it was sent.
+	raw map[string][]saigetypes.Request
 	// shown is what every request showed each agent's model.
 	shown map[string][]modelTurn
 	// schemas is every response schema each agent's model was asked for.
@@ -118,6 +120,14 @@ func (c *cast) requests(agent string) []string {
 	return slices.Clone(c.sent[agent])
 }
 
+// rawRequests returns the requests an agent's model has been sent, as they
+// were sent, oldest first.
+func (c *cast) rawRequests(agent string) []saigetypes.Request {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.raw[agent])
+}
+
 // modelTurn is what one request showed a model beside its text: the tools it
 // was offered, and how many tool calls and tool results its messages held.
 type modelTurn struct {
@@ -151,6 +161,7 @@ type recorded struct {
 func (r *recorded) Stream(ctx context.Context, req saigetypes.Request) (<-chan saigetypes.Delta, error) {
 	r.c.mu.Lock()
 	r.c.sent[r.agent] = append(r.c.sent[r.agent], fmt.Sprintf("%+v", req.Messages))
+	r.c.raw[r.agent] = append(r.c.raw[r.agent], req)
 	shown := modelTurn{}
 	for _, d := range req.Tools {
 		shown.tools = append(shown.tools, d.Name)
@@ -255,6 +266,7 @@ func stage(t *testing.T, c *cast, cfg platform.Config) *platform.Platform {
 		c.once[name] = &sync.Once{}
 	}
 	c.instances, c.cut, c.sent = map[string]int{}, map[string]chan struct{}{}, map[string][]string{}
+	c.raw = map[string][]saigetypes.Request{}
 	c.schemas = map[string][]*saigetypes.ParameterSchema{}
 	c.shown = map[string][]modelTurn{}
 	c.described = map[string]map[string]string{}

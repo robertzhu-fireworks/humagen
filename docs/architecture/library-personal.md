@@ -28,7 +28,9 @@ a pending suggestion for its owners to review, and the source stays in place.
 
 Profile names are consumed by new messages and real turn actors without changing
 the authenticated subject. Briefing preferences enter real turns. Personal
-memory enters a shared project only after explicit opt-in. Notification choices
+memory enters a shared project only after explicit opt-in. Both go only with
+a turn the person alone reads the answer to: see
+[security](security.md#rules-the-code-holds). Notification choices
 feed the bounded durable native console delivery worker, with hourly digests,
 quiet hours and Off behavior. Dismissal changes the delivery projection alone.
 Email remains explicitly unavailable. See [native notifications](native-notifications.md).
