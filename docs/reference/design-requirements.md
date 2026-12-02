@@ -2286,7 +2286,7 @@ Rules:
   person's own project reads **No project** on desktop and uses its folder on
   a phone (DES-045). One picker is drawn at a time.
 - A conversation's composer has one approval mode control, **Manual** or
-  **Auto** with a dropdown arrow. Its menu, headed **Approval mode**,
+  **Auto**, as a text button. Its menu, headed **Approval mode**,
   says what each does (DES-079). Someone else's choice reads "Auto, chosen
   by <name>". A refused change puts it back and says so.
 - **Approve for Me** answers, as the person who chose it, an approval of a
@@ -3086,7 +3086,7 @@ Rules:
   under the answer, or **Approval agent: Asked a person** with the reason
   above the options. The answer is recorded as the person's, so they see it
   and can correct the agent in the session.
-- The composer shows the current approval mode and a dropdown arrow.
+- The composer shows the current approval mode as a text button.
   Its menu describes Manual and Auto and checks the selected mode.
   The Auto row explains when a person still handles approvals.
   The menu identifies another person who selected Auto.

@@ -1,14 +1,14 @@
 import { defaultCopy } from "@humagen/components";
-import { CheckIcon, ChevronDownIcon, FastForwardIcon, HandIcon } from "@humagen/render-web";
+import { CheckIcon, FastForwardIcon, HandIcon } from "@humagen/render-web";
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { ApiError, api, coworking, type Revision, type Thread } from "./api.ts";
 import { useConfiguredProviders } from "./ModelChain.tsx";
 import { POLICY } from "./models.ts";
 import { Popover } from "./ui.tsx";
 
-/** The current mode and its dropdown arrow share one tap target. */
+/** Keep the mode name large enough to tap at either label length. */
 const pill =
-  "inline-flex h-8 pointer-coarse:h-11 shrink-0 items-center gap-1.5 rounded-aui px-2 text-aui-xs text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent aria-expanded:bg-aui-hover aria-expanded:text-aui-fg";
+  "inline-flex h-8 pointer-coarse:h-11 shrink-0 min-w-11 items-center justify-center rounded-aui px-2 text-aui-xs text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent aria-expanded:bg-aui-hover aria-expanded:text-aui-fg";
 
 /**
  * How a session's gated actions are approved: ✋ Ask, a person, or ⏩ Auto,
@@ -144,23 +144,18 @@ export function ApprovalToggle({
     rows[to]?.focus();
   };
 
-  const face = (
-    <>
-      <span>{mode === "ask" ? words.ask : words.auto}</span>
-      <ChevronDownIcon aria-hidden size={12} />
-    </>
-  );
+  const modeName = mode === "ask" ? words.ask : words.auto;
   if (disabled)
     return (
       <span className="inline-flex min-w-0 items-center gap-1" data-approval-mode="loading">
         <button
           type="button"
           // The name starts with the words the pill shows, as the enabled one's does.
-          aria-label={`${mode === "ask" ? words.ask : words.auto}, ${words.label}`}
+          aria-label={`${modeName}, ${words.label}`}
           aria-disabled
           className={`${pill} cursor-default opacity-60 hover:bg-aui-hover/60 hover:text-aui-muted`}
         >
-          {face}
+          {modeName}
         </button>
       </span>
     );
@@ -171,7 +166,7 @@ export function ApprovalToggle({
         popup="menu"
         label={`${words.label}: ${label}`}
         className={pill}
-        button={face}
+        button={modeName}
       >
         {(close) => (
           <div
