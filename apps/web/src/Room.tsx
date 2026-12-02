@@ -124,6 +124,7 @@ import {
   AgentMark,
   AgentTint,
   ago,
+  answeredAt,
   button,
   Checkpoint,
   field,
@@ -784,7 +785,7 @@ function AnswerView({
                     itemStops={itemStops}
                     disclaimer={false}
                     activity={false}
-                    timestamp={<MessageTime at={run.created_at} />}
+                    timestamp={<MessageTime at={answeredAt(run)} />}
                     turn={ownsRun ? rated : { ...rated, needsConnection: undefined }}
                     copy={copyFor(ask)}
                     itemActions={itemActions(run)}

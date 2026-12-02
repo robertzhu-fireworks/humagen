@@ -28,6 +28,12 @@ export type ResponseSource = {
   /** Events arrive as they happen, so changes are worth announcing. */
   live?: boolean;
   /**
+   * The whole response, when it is on hand already, such as an ended
+   * answer's trace read before its conversation showed: drawn with the
+   * answer's first frame, and not opened. Undefined when it must be opened.
+   */
+  now?: () => ResponseEvent[] | undefined;
+  /**
    * Start sending events; the returned function stops. `onEnd` follows the
    * first full response. A source that reads its response again sends the
    * whole of it to `onSnapshot`, which replaces what came before.
@@ -186,6 +192,10 @@ export function traceSource(
 ): ResponseSource {
   return {
     key: `trace:${run.id}:${run.status}`,
+    now: () => {
+      const trace = loader === traceLoader ? known.get(`${run.id}:${run.status}`) : undefined;
+      return trace && ENDED.has(run.status) ? traceEvents(trace) : undefined;
+    },
     open: (onEvent, onEnd, onSnapshot) => {
       let live = true;
       let stop = () => {};
@@ -232,6 +242,8 @@ export function traceSource(
 
 // An ended run's trace does not change, so it is read once per page load.
 const read = new Map<string, Promise<MessageTrace>>();
+/** The ended runs' traces that have arrived, for a source to draw at once (`now`). */
+const known = new Map<string, MessageTrace>();
 
 export function readTrace(run: Run, loader: TraceLoader = traceLoader): Promise<MessageTrace> {
   const key = `${run.id}:${run.status}`;
@@ -241,7 +253,12 @@ export function readTrace(run: Run, loader: TraceLoader = traceLoader): Promise<
   const trace = loader.trace(messageIdOf(run));
   if (cache) {
     read.set(key, trace);
-    trace.catch(() => read.delete(key));
+    trace.then(
+      (t) => {
+        known.set(key, t);
+      },
+      () => read.delete(key),
+    );
   }
   return trace;
 }

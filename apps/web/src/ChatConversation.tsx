@@ -35,7 +35,7 @@ import { SessionDetailsProvider } from "./SessionDetails.tsx";
 import { SessionDetailsPanel, sessionFiles, sessionProgress } from "./SessionPanel.tsx";
 import { OriginButton, referenceOfPlace, SessionPlace, usePlace } from "./SessionPlace.tsx";
 import { useItemStops } from "./stops.tsx";
-import { AgentTint, Checkpoint, cause, Mentioned, Presence } from "./ui.tsx";
+import { AgentTint, answeredAt, Checkpoint, cause, Mentioned, Presence } from "./ui.tsx";
 import { Workspace } from "./Workspace.tsx";
 
 /*
@@ -124,7 +124,7 @@ function TurnView({
                 itemStops={itemStops}
                 disclaimer={false}
                 activity={false}
-                timestamp={<MessageTime at={run.created_at} />}
+                timestamp={<MessageTime at={answeredAt(run)} />}
                 turn={rated}
                 copy={copyFor(ask)}
                 itemActions={itemActions(run)}

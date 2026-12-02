@@ -331,3 +331,58 @@ test("Sessions lists newest first; an alert marks its row without moving it; ale
   const deploy = screen.getByRole("link", { name: /Why did the deploy fail/ }).closest("tr");
   assert.match(deploy?.textContent ?? "", /Urgent/, "the alert still marks its row");
 });
+
+test("an open session is marked read when it is first listed with a newer answer, and not again for the time it was opened at", async () => {
+  const marked: string[] = [];
+  net = stubFetch({
+    "GET /api/marks": () => ({ archived: [], read: {}, tips: [] }),
+    "GET /api/sessions": () => ({ sessions: [], next: "" }),
+    "PATCH /api/threads/s_old/marks": () => {
+      marked.push("s_old");
+      return { archived: [], read: {}, tips: [] };
+    },
+    "PATCH /api/threads/s_quiet/marks": () => {
+      marked.push("s_quiet");
+      return { archived: [], read: {}, tips: [] };
+    },
+  });
+  const sidebar = (id: string, threads: ThreadSummary[]) => (
+    <Sidebar
+      open
+      sessionMode
+      changes={0}
+      onToggle={() => {}}
+      route={{ page: "conversation", id }}
+      go={() => {}}
+      me={me}
+      prefs={prefs}
+      can={(p) => me.permissions.includes(p)}
+      threads={threads}
+      projects={[]}
+      pinned={[]}
+      onPin={async () => {}}
+      inboxCount={0}
+      live
+      onSignOut={() => {}}
+      sessionAlerts={[]}
+    />
+  );
+  const settle = () => new Promise((done) => setTimeout(done, 20));
+  // An older session, on no page of the list yet: opening it reads it.
+  const view = render(sidebar("s_old", []));
+  await settle();
+  assert.deepEqual(marked, ["s_old"]);
+  // An agent answers: the session is listed for the first time, newer than when it was opened.
+  view.rerender(sidebar("s_old", [session("s_old", "Old", at(Date.now() + 5000), { agents: [] })]));
+  await settle();
+  assert.deepEqual(marked, ["s_old", "s_old"], "the answer on screen is read");
+
+  // Listed for the first time at the time it already had when opened: nothing new to read.
+  view.rerender(sidebar("s_quiet", []));
+  await settle();
+  view.rerender(sidebar("s_quiet", [session("s_quiet", "Quiet", lastWeek, { agents: [] })]));
+  await settle();
+  assert.deepEqual(marked, ["s_old", "s_old", "s_quiet"]);
+  view.unmount();
+  await new Promise((done) => setTimeout(done, 600));
+});

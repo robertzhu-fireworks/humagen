@@ -139,7 +139,7 @@ export function Chip({ children }: { children: ReactNode }) {
 }
 
 // Formatting with no React in it lives in format.ts, so plain modules and their tests can use it too.
-export { ago, cause, elapsed, isEnded, took, usd } from "./format.ts";
+export { ago, answeredAt, cause, elapsed, isEnded, took, usd } from "./format.ts";
 
 /**
  * Every page sits in the same left-aligned column, so the title and the first

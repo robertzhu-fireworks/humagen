@@ -515,7 +515,9 @@ func (s *Server) me(w http.ResponseWriter, _ *http.Request, who auth.Principal) 
 }
 
 func (s *Server) listAgents(w http.ResponseWriter, r *http.Request, who auth.Principal) {
-	if err := s.P.EnsureBuiltins(r.Context(), who.Tenant); err != nil {
+	// Every page reads this list as it opens: the built-ins are checked at
+	// most once a minute, and after any change to the agents.
+	if err := s.P.EnsureBuiltinsOnRead(r.Context(), who.Tenant); err != nil {
 		s.Log.Warn("httpapi: built-in agents", "error", err)
 	}
 	var all []wire.Revision

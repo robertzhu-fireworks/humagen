@@ -3,11 +3,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, type Plugin, type Rollup } from "vite";
 import { defaultCopy } from "../../packages/components/src/copy.ts";
 import { apiTarget } from "./src/legacy.ts";
 import { offlinePage } from "./src/offlinePage.ts";
-import { precacheList, shellFiles } from "./src/swPolicy.ts";
+import { type BuiltScript, precacheList, shellFiles, shellPreloads } from "./src/swPolicy.ts";
 
 // The server from `make dev`. The console never talks to it cross-origin: the
 // dev server proxies, so the session cookie and the cross-origin check behave
@@ -39,21 +39,7 @@ function serviceWorker(): Plugin {
     writeBundle(options, bundle) {
       const dir = options.dir ?? "dist";
       // The shell alone is precached: a page's script is kept when it is first opened.
-      const shell = shellFiles(
-        Object.values(bundle).flatMap((file) =>
-          file.type === "chunk"
-            ? [
-                {
-                  fileName: file.fileName,
-                  isEntry: file.isEntry,
-                  imports: file.imports,
-                  dynamicImports: file.dynamicImports,
-                  css: [...(file.viteMetadata?.importedCss ?? [])],
-                },
-              ]
-            : [],
-        ),
-      );
+      const shell = shellFiles(builtScripts(bundle));
       const precache = precacheList(Object.keys(bundle), shell);
       const hash = createHash("sha256");
       for (const url of precache) hash.update(url).update(readFileSync(join(dir, url)));
@@ -71,8 +57,61 @@ function serviceWorker(): Plugin {
   };
 }
 
+/** The scripts a build wrote, as swPolicy.ts describes them. */
+function builtScripts(
+  bundle: Record<string, Rollup.OutputAsset | Rollup.OutputChunk>,
+): BuiltScript[] {
+  return Object.values(bundle).flatMap((file) =>
+    file.type === "chunk"
+      ? [
+          {
+            fileName: file.fileName,
+            isEntry: file.isEntry,
+            imports: file.imports,
+            dynamicImports: file.dynamicImports,
+            css: [...(file.viteMetadata?.importedCss ?? [])],
+          },
+        ]
+      : [],
+  );
+}
+
+/**
+ * The page names the shell's scripts and stylesheets for the browser to
+ * fetch at once (swPolicy.ts `shellPreloads`), beside the entry, the branding
+ * and the first reads, rather than after them.
+ */
+function shellPreload(): Plugin {
+  return {
+    name: "humagen-shell-preload",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(_html, ctx) {
+        if (!ctx.bundle) return;
+        const { scripts, styles } = shellPreloads(
+          builtScripts(ctx.bundle),
+          shellFiles(builtScripts(ctx.bundle)),
+        );
+        return [
+          ...scripts.map((href) => ({
+            tag: "link",
+            attrs: { rel: "modulepreload", crossorigin: "", href },
+            injectTo: "head" as const,
+          })),
+          ...styles.map((href) => ({
+            tag: "link",
+            attrs: { rel: "preload", as: "style", crossorigin: "", href },
+            injectTo: "head" as const,
+          })),
+        ];
+      },
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), serviceWorker()],
+  plugins: [react(), tailwindcss(), serviceWorker(), shellPreload()],
   resolve: {
     // Shared workspace packages use the console's React instance.
     dedupe: ["react", "react-dom"],

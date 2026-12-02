@@ -346,6 +346,9 @@ type Platform struct {
 	// fileAgents is the agents the platform file (or an -agent flag)
 	// declares in this process, by workspace and name (DeclareFileAgent).
 	fileAgents sync.Map
+	// builtinsRead is when a read of each workspace's agents last made sure
+	// of its built-in agents (EnsureBuiltinsOnRead).
+	builtinsRead builtinChecks
 	// systemTools is the registry's own tools and how its API operations
 	// reach the routes (systemtools.go).
 	systemTools systemRegistry
@@ -695,6 +698,10 @@ func New(cfg Config) (*Platform, error) {
 	}
 	if p.Agents == nil {
 		p.Agents = wire.NewMemoryAgentsAccepting(acceptProviderName, append(providers(), cfg.Ext.ProviderNames()...)...)
+	}
+	// A write to a workspace's agents has its next read check the built-ins again.
+	if a, ok := p.Agents.(*wire.Agents); ok {
+		a.OnWrite(p.builtinsRead.forget)
 	}
 	if p.ledger == nil {
 		p.ledger, p.queue = ledger.NewMemory(), dqueue.NewMemory()

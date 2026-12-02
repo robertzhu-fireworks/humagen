@@ -28,6 +28,7 @@ import { accentAttribute, agentShown, brandCopy, servedBranding } from "./brandi
 import { Chat } from "./Chat.tsx";
 import { CONNECT_PERMISSION } from "./connections.ts";
 import { signInAddress } from "./consentReturn.ts";
+import { forgetEarly } from "./early.ts";
 import type { Source as About } from "./mail.ts";
 import { useNotifications } from "./notificationDelivery.ts";
 import {
@@ -91,6 +92,7 @@ import {
 import { reflects } from "./runsRead.ts";
 import { HomeStarted, SessionsPage, useSessionAttention } from "./SessionCenter.tsx";
 import { DrawerButton, Sidebar, useEdgeSwipe } from "./Sidebar.tsx";
+import { type ShellList, shellLists } from "./shellLists.ts";
 import { DRAWER_BELOW, SIDEBAR_KEY, sidebarStartsOpen } from "./sidebarState.ts";
 import { syncThemeColor } from "./standalone.ts";
 import { arrive, FIRST_HOLD_MS, settled } from "./transition.ts";
@@ -280,6 +282,18 @@ function Console({
 }) {
   const can = useCallback((p: string) => me.permissions.includes(p), [me]);
   const [route, go] = useRoute();
+  // The workspace lists the page on view shows (shellLists.ts): read when a
+  // page that shows them opens, and kept current only while one is open.
+  const listKey = [...shellLists(route)].sort().join(",");
+  const lists = useRef<ReadonlySet<ShellList>>(new Set());
+  lists.current = new Set(listKey.split(",").filter(Boolean) as ShellList[]);
+  // Reads started before the console loaded serve the first screen only (early.ts).
+  const firstRoute = useRef(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: on a change of page only
+  useEffect(() => {
+    if (firstRoute.current) firstRoute.current = false;
+    else forgetEarly();
+  }, [route]);
   const canNotify =
     (route.page === "inbox" || route.page === "notifications") &&
     can("runs:read") &&
@@ -465,7 +479,7 @@ function Console({
   const loadInbox = useCallback(() => {
     attention.refresh();
     setInboxTick((t) => t + 1);
-    if (can("alerts:read"))
+    if (can("alerts:read") && lists.current.has("alerts"))
       api
         .alerts()
         .then(setAlerts)
@@ -518,6 +532,13 @@ function Console({
       .then(setRules)
       .catch(() => {});
   }, [can]);
+  const loadAnalytics = useCallback(() => {
+    if (can("runs:read"))
+      api
+        .analytics("24h")
+        .then(setDay)
+        .catch(() => {});
+  }, [can]);
   const loadSchedules = useCallback(() => {
     if (can("schedules:read"))
       api
@@ -562,26 +583,41 @@ function Console({
       .threads()
       .then(setThreads)
       .catch(() => {});
-    api
-      .analytics("24h")
-      .then(setDay)
-      .catch(() => {});
-    loadAlerts();
-    loadSchedules();
-    loadSuites();
-    loadInbox();
     loadProjects();
     // The read made on arrival is no change: the page on view has just read
     // what it shows, and a tick would have it read all of it a second time.
-    if (read.arrived) setTick((t) => t + 1);
+    // Its lists read themselves as it opens, and the alerts that need the
+    // reader read theirs (useSessionAttention).
+    if (read.arrived) {
+      setTick((t) => t + 1);
+      if (lists.current.has("analytics")) loadAnalytics();
+      if (lists.current.has("alerts"))
+        api
+          .alertRules()
+          .then(setRules)
+          .catch(() => {});
+      if (lists.current.has("schedules")) loadSchedules();
+      if (lists.current.has("suites")) loadSuites();
+      loadInbox();
+    }
     read.arrived = true;
-  }, [can, loadAlerts, loadSchedules, loadSuites, loadInbox, loadProjects]);
+  }, [can, loadAnalytics, loadSchedules, loadSuites, loadInbox, loadProjects]);
 
   useEffect(() => {
     loadRuns();
     loadAgents();
-    loadSources();
-  }, [loadRuns, loadAgents, loadSources]);
+  }, [loadRuns, loadAgents]);
+
+  // A page's own lists, read as it opens.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: listKey names the lists
+  useEffect(() => {
+    const open = lists.current;
+    if (open.has("analytics")) loadAnalytics();
+    if (open.has("alerts")) loadAlerts();
+    if (open.has("schedules")) loadSchedules();
+    if (open.has("suites")) loadSuites();
+    if (open.has("sources")) loadSources();
+  }, [listKey]);
 
   // One stream of the tenant's run state changes keeps every list current.
   // The reload is coalesced rather than run per event. Agents change only
@@ -602,9 +638,9 @@ function Console({
         onOpen: (resumed) => {
           // The first connection follows the read made on arrival, and its
           // replay says what changed since. A later one missed what was sent
-          // while it was away, so everything is read again.
+          // while it was away, so everything is read again, the agents too.
           if (resumed || (read.held === null && read.flying === 0)) loadRuns();
-          loadAgents();
+          if (resumed) loadAgents();
         },
         onState: setLive,
         onInbox: () => {
@@ -721,6 +757,7 @@ function Console({
       <div className="humagen-shell flex h-full min-h-0 overflow-hidden text-aui-fg">
         <Sidebar
           sessionMode
+          changes={tick}
           sessionAlerts={attention.alerts}
           open={open}
           drawer={drawer}
