@@ -269,6 +269,12 @@ var (
 	repositorySkillName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 )
 
+// ValidRepositorySkill reports whether name names one repository skill.
+func ValidRepositorySkill(name string) bool {
+	slug, ok := strings.CutPrefix(name, RepositorySkillPrefix)
+	return ok && len(slug) <= 64 && repositorySkillName.MatchString(slug)
+}
+
 // validSkills checks Skills.Loadable: "*" alone, or distinct skill names.
 func validSkills(c AgentSpec) error {
 	if c.Skills == nil {
@@ -282,7 +288,7 @@ func validSkills(c AgentSpec) error {
 		return err
 	}
 	for _, name := range names {
-		slug, repo := strings.CutPrefix(name, RepositorySkillPrefix)
+		repo := strings.HasPrefix(name, RepositorySkillPrefix)
 		switch {
 		case name == AnySkill:
 			for _, other := range names {
@@ -291,7 +297,7 @@ func validSkills(c AgentSpec) error {
 				}
 			}
 		case name == AnyRepositorySkill:
-		case repo && (len(slug) > 64 || !repositorySkillName.MatchString(slug)):
+		case repo && !ValidRepositorySkill(name):
 			return fmt.Errorf("%w: agent %q may load %q, which is not a repository skill name", ErrInvalidAgent, c.Name, name)
 		case !repo && (len(name) > 64 || !loadableSkill.MatchString(name)):
 			return fmt.Errorf("%w: agent %q may load %q, which is not a skill name", ErrInvalidAgent, c.Name, name)

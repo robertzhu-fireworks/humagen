@@ -21,6 +21,7 @@ type repoSkillPin struct {
 	Manifest repoguidance.Pin `json:"manifest"`
 	Path     string           `json:"path"`
 	Hash     string           `json:"hash"`
+	Person   bool             `json:"person,omitempty"`
 }
 
 func repositorySkillOffers(m projectcontext.Manifest) []turn.RepositorySkill {
@@ -93,8 +94,12 @@ func (p *Platform) repositorySkill(ctx context.Context, tenant, name string, pin
 	if err != nil {
 		return projectcontext.Skill{}, err
 	}
+	invocation := projectcontext.InvocationModel
+	if pin.Person {
+		invocation = projectcontext.InvocationPerson
+	}
 	for _, s := range m.Skills {
-		if s.Path == pin.Path && s.Package.Hash == pin.Hash && s.Invocation == projectcontext.InvocationModel &&
+		if s.Path == pin.Path && s.Package.Hash == pin.Hash && s.Invocation == invocation &&
 			wire.RepositorySkillPrefix+s.Package.Name == name {
 			return s, nil
 		}
