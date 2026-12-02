@@ -367,6 +367,9 @@ type Platform struct {
 	// conversation (link_prompts.go), and notes counts the notes being
 	// posted on GitHub.
 	linkPrompts *state.Table[linkPrompt]
+	// histories keeps each conversation's summary of its oldest turns
+	// (history_summary.go).
+	histories   *state.Table[historyRecord]
 	promptSweep promptSweeper
 	notes       sync.WaitGroup
 	// pullReviews keeps automatic review's count and pause per pull request.

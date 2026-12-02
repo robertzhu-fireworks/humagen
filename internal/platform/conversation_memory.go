@@ -1,10 +1,12 @@
 package platform
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/memory"
+	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/threads"
 )
 
@@ -27,7 +29,16 @@ import (
 // forgetConversation removes what a conversation keeps of its own: its
 // notes, their versions and proposals, and its tree from the listing.
 func (p *Platform) forgetConversation(tenant, thread string) error {
-	return p.Memory.Forget(tenant, memory.ConversationOwner(thread))
+	if err := p.Memory.Forget(tenant, memory.ConversationOwner(thread)); err != nil {
+		return err
+	}
+	// And the summaries of its oldest turns (history_summary.go).
+	if p.histories != nil {
+		if err := p.histories.Delete(tenant, thread); err != nil && !errors.Is(err, state.ErrNotFound) {
+			return err
+		}
+	}
+	return nil
 }
 
 // ConversationNotesView is a conversation's notes as one reader sees them.
