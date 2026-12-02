@@ -20,9 +20,11 @@ func (p *Platform) githubRepositoryGuidance(c clients.Client, v github.View) *ev
 	if !ok {
 		return nil
 	}
+	owner, _, _ := strings.Cut(repo, "/")
 	run, err := p.Runs.Get(c.Tenant, v.RunID)
 	current, enabled := p.currentInstallation(c)
-	if err != nil || !enabled || !current.Routes(run.Agent) {
+	if err != nil || !enabled || !current.AllowsOutcomes() || !current.Routes(run.Agent) ||
+		(current.Managed != clients.ManagedStatic && !current.Serves(owner)) {
 		return nil
 	}
 	tag := run.Tag()

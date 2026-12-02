@@ -186,6 +186,21 @@ func TestRepositoryGuidanceStaysWithItsGitHubRun(t *testing.T) {
 			t.Fatalf("out-of-scope GitHub reply %+v returned %+v", other, got)
 		}
 	}
+	withoutOwner := c
+	withoutOwner.Identity.Owners = []string{"another-owner"}
+	withoutOutcomes := c
+	withoutOutcomes.Capabilities = &clients.Capabilities{Events: []string{}, Actions: []string{}}
+	for _, retired := range []clients.Client{withoutOwner, withoutOutcomes} {
+		if _, err := p.Clients.Update("t", retired, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if got := p.githubRepositoryGuidance(c, view); got != nil {
+			t.Fatalf("a retired GitHub connector returned %+v", got)
+		}
+	}
+	if _, err := p.Clients.Update("t", c, time.Now()); err != nil {
+		t.Fatal(err)
+	}
 	guidance.Repository = "github.com/acme/other"
 	reviewAppend(t, p, root, 2, at.Add(2*time.Second), guidance)
 	if got := p.githubRepositoryGuidance(c, view); got != nil {

@@ -52,12 +52,12 @@ func (l *layouts) key(v transport.View) deliverystate.Key {
 	return deliverystate.Key{Tenant: tenant, Scope: l.scope, Run: v.RunID, Channel: v.Channel, Target: "review"}
 }
 
-// markArrow records the link and rendered footnote before the first post.
-// Every retry uses the same rendered values, even after journal retention.
+// markArrow records the rendered footnote before posting. The transport checks
+// for a posted review first and sends that recovery through posted instead.
 func (l *layouts) markArrow(v transport.View, link, footnote string) (string, string, error) {
 	record, err := l.update(v, func(old string) string {
 		if strings.HasPrefix(old, arrowLayout+"\n") {
-			return old
+			_, link, _ = layoutParts(old)
 		}
 		return arrowLayout + "\n" + link + "\n" + footnote
 	})
