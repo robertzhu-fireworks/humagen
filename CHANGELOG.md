@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.241.0 (2026-12-02)
+
+### Features
+
+- **auth**: sign in behind Google Cloud Identity-Aware Proxy (-auth=iap) (#665) ([64933b7](https://github.com/urmzd/humagen/commit/64933b75ae685a9958a4c2fdc2248f8e2fa5dfa9))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.240.0...v0.241.0)
+
+
 ## 0.240.0 (2026-12-02)
 
 ### Features
