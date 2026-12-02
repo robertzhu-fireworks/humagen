@@ -1,6 +1,6 @@
 import { defaultCopy } from "@humagen/components";
 import { MarkIntro, markIntroRest } from "@humagen/web/MarkIntro";
-import { useEffect } from "react";
+import { type CSSProperties, useEffect } from "react";
 import type { Branding, Me } from "./api.ts";
 import { BrandMark } from "./BrandMark.tsx";
 import { syncThemeColor } from "./standalone.ts";
@@ -88,7 +88,16 @@ export function Splash({
   return (
     // --splash-shift is half of what stands under the mark, so the card can
     // begin with the mark alone at the centre of the page.
-    <main className="relative flex h-full flex-col items-center justify-center overflow-clip px-6 text-center [--splash-mark:6rem] [--splash-shift:calc(var(--splash-mark)*0.45+1.5rem)] sm:[--splash-mark:8.5rem]">
+    <main
+      className="relative flex h-full flex-col items-center justify-center overflow-clip px-6 text-center"
+      style={
+        {
+          // The mark is 6rem on a phone and grows with the page to 8.5rem.
+          "--splash-mark": "clamp(6rem, 4rem + 6vw, 8.5rem)",
+          "--splash-shift": "calc(var(--splash-mark) * 0.45 + 1.5rem)",
+        } as CSSProperties
+      }
+    >
       {intro && <style>{motion}</style>}
       <div className={`${intro ? "splash-card" : ""} flex flex-col items-center`}>
         {intro ? (
