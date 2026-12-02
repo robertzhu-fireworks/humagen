@@ -44,6 +44,7 @@ import (
 	"unicode"
 
 	"github.com/urmzd/humagen/internal/legacy"
+	"github.com/urmzd/humagen/pkg/reposettings"
 )
 
 // Errors.
@@ -338,9 +339,12 @@ type GitHubOptions struct {
 	// nothing. A repository's settings in the console (pkg/reposettings)
 	// override it there.
 	AutoReview *AutoReview `json:"auto_review,omitempty"`
-	Checks     bool        `json:"checks,omitempty"`
-	Guides     bool        `json:"guides,omitempty"`
-	Mutations  bool        `json:"mutations,omitempty"`
+	// RepoContext supplies the repository guidance policy for covered
+	// repositories that have no override. The default is off.
+	RepoContext *reposettings.RepoContext `json:"repo_context,omitempty"`
+	Checks      bool                      `json:"checks,omitempty"`
+	Guides      bool                      `json:"guides,omitempty"`
+	Mutations   bool                      `json:"mutations,omitempty"`
 	// ReadRepositories are "owner/repo" names a run from another surface may
 	// read through this client.
 	ReadRepositories []string `json:"read_repositories,omitempty"`
@@ -636,6 +640,9 @@ func (c Client) validateGitHub() error {
 		return nil
 	}
 	g := c.GitHub
+	if err := g.RepoContext.Validate(); err != nil {
+		return bad("%s", err)
+	}
 	if len(g.Automations) > 50 {
 		return bad("a client has at most 50 automations")
 	}
@@ -749,6 +756,7 @@ func (c Client) clone() Client {
 	}
 	if c.GitHub != nil {
 		g := *c.GitHub
+		g.RepoContext = g.RepoContext.Clone()
 		g.Automations = slices.Clone(g.Automations)
 		if g.People != nil {
 			g.People = map[string]string{}

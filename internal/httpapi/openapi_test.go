@@ -714,7 +714,7 @@ func TestSpecSchemasHaveTheFieldsTheGoTypesMarshal(t *testing.T) {
 		"ClientIdentity": {typ: clients.Identity{}}, "SecretRef": {typ: clients.SecretRef{}}, "SecretInput": {typ: clients.SecretInput{}},
 		"SlackCommand": {typ: clients.Command{}}, "SlackOptions": {typ: clients.SlackOptions{}}, "GitHubOptions": {typ: clients.GitHubOptions{}},
 		"ClientView": {typ: clientView{}}, "ClientCaps": {typ: clients.Caps{}}, "ClientInput": {typ: clientBody{}, written: true},
-		"GitHubRepoAutoReview": {typ: reposettings.AutoReview{}}, "GitHubRepoSettings": {typ: reposettings.Settings{}},
+		"GitHubRepoAutoReview": {typ: reposettings.AutoReview{}}, "GitHubRepoSettings": {typ: reposettings.Settings{}}, "GitHubRepoContext": {typ: reposettings.RepoContext{}},
 		"GitHubRepository": {typ: platform.GitHubRepository{}}, "GitHubRepositories": {typ: platform.GitHubRepositories{}},
 		"GitHubRepositoryDefaults": {typ: platform.GitHubRepositoryDefaults{}}, "GitHubRepositoryInput": {typ: githubRepoBody{}, written: true},
 		"Provenance": {typ: event.Provenance{}}, "Question": {typ: event.Question{}}, "Answer": {typ: struct {
@@ -2185,7 +2185,11 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		t.Errorf("the GitHub client's repository defaults are %s", got.raw)
 	}
 	c.call(acme, "GET", "/api/clients/{id}/repositories", "/api/clients/support/repositories", "", http.StatusNotFound)
-	c.call(acme, "GET", repoRoute, "/api/clients/gh/repositories/acme/site", "", http.StatusOK)
+	if got := c.call(acme, "GET", repoRoute, "/api/clients/gh/repositories/acme/site", "", http.StatusOK); len(obj(got.field("repo_context"))) != 0 {
+		t.Errorf("repository guidance defaults to off: %s", got.raw)
+	}
+	c.call(globex, "GET", repoRoute, "/api/clients/gh/repositories/acme/site", "", http.StatusNotFound)
+	c.call(globex, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", `{"version":0,"repo_context":{"instructions":true}}`, http.StatusNotFound)
 	c.call(acme, "GET", repoRoute, "/api/clients/gh/repositories/globex/site", "", http.StatusNotFound)
 	setRepo := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", `{"version":0,"auto_review":{"opened":true,"pushes":false},"agent":"helper","instructions":"Run make check.","reads":["pull_diff"]}`, http.StatusOK)
 	c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", `{"version":0,"agent":"helper"}`, http.StatusConflict)
@@ -2204,6 +2208,20 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	cleared := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"instructions":"Kept for the contract.","approve":""}`, keptNever.field("version")), http.StatusOK)
 	if _, has := obj(cleared.field("settings"))["approve"]; has {
 		t.Errorf("an empty approve: %s", cleared.raw)
+	}
+	clientGuidance := strings.Replace(gh, `"read_repositories"`, `"repo_context":{"instructions":true,"skills":"offer"},"read_repositories"`, 1)
+	c.call(acme, "PUT", "/api/clients/{id}", "/api/clients/gh", clientGuidance, http.StatusOK)
+	if got := c.call(acme, "GET", repoRoute, "/api/clients/gh/repositories/acme/site", "", http.StatusOK); obj(got.field("repo_context"))["skills"] != "offer" {
+		t.Errorf("repository did not inherit guidance: %s", got.raw)
+	}
+	disabled := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":{"instructions":false,"skills":"off"}}`, cleared.field("version")), http.StatusOK)
+	if got := obj(disabled.field("repo_context")); got["instructions"] == true || got["skills"] != "off" {
+		t.Errorf("repository guidance did not turn off: %s", disabled.raw)
+	}
+	c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":{"formats":["unknown"]}}`, disabled.field("version")), http.StatusBadRequest)
+	inherited := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":null,"instructions":"Kept for the contract."}`, disabled.field("version")), http.StatusOK)
+	if got := obj(inherited.field("repo_context")); got["instructions"] != true || got["skills"] != "offer" {
+		t.Errorf("repository guidance did not return to app defaults: %s", inherited.raw)
 	}
 	c.call(acme, "DELETE", repoRoute, "/api/clients/gh/repositories/acme/site?version=9", "", http.StatusConflict)
 	c.call(acme, "PUT", "/api/policies", "/api/policies", `{"scope":{"kind":"client","name":"support"},"period":"day","max_runs":3}`, http.StatusOK)

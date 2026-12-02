@@ -1433,6 +1433,12 @@ control per job.
   version read; a conflict asks to reload. Use App Defaults removes the
   settings.
 - Someone without `clients:write` sees the settings with the controls disabled.
+- Repository guidance has separate switches for reading instructions and
+  offering skills. Both default to Off when the app has no guidance policy.
+  Follow App Guidance clears only the guidance override. Evidence: the
+  repository settings DOM test and [desktop](../assets/repo-guidance/after-light-1280x800.png)
+  and [phone](../assets/repo-guidance/after-dark-390x844.png) captures using a
+  local GitHub fixture. Both themes were checked at both sizes.
 
 ### DES-089: No Side Chat
 

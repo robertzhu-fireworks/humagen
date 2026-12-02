@@ -3,7 +3,10 @@ import { afterEach, test } from "node:test";
 import { defaultCopy } from "@humagen/components";
 import { WebSurface } from "@humagen/render-web";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { GitHubRepository } from "../../../packages/client/src/generated/types.ts";
+import type {
+  GitHubRepoContext,
+  GitHubRepository,
+} from "../../../packages/client/src/generated/types.ts";
 import { stubFetch } from "./dom.ts";
 import { GitHubRepositories } from "./GitHubRepositories.tsx";
 import type { Route } from "./route.ts";
@@ -20,6 +23,7 @@ function repo(name: string, extra: Partial<GitHubRepository> = {}): GitHubReposi
     version: 0,
     installed: true,
     auto_review: off,
+    repo_context: {},
     agent: "lead",
     cross_surface_reads: true,
     ...extra,
@@ -27,9 +31,9 @@ function repo(name: string, extra: Partial<GitHubRepository> = {}): GitHubReposi
 }
 
 /** A server holding one app's repositories, which follow the app until one is set. */
-function server() {
+function server(guidance: GitHubRepoContext = {}) {
   const repos: Record<string, GitHubRepository> = {
-    "acme/api": repo("acme/api"),
+    "acme/api": repo("acme/api", { repo_context: guidance }),
     "acme/site": repo("acme/site", {
       version: 2,
       auto_review: { opened: true, pushes: false },
@@ -45,7 +49,7 @@ function server() {
   const net = stubFetch({
     "GET /api/clients/gh/repositories": () => ({
       repositories: Object.values(repos),
-      defaults: { auto_review: off, agent: "lead" },
+      defaults: { auto_review: off, agent: "lead", repo_context: guidance },
       listed: true,
     }),
     "GET /api/clients/gh/repositories/acme/api": () => repos["acme/api"],
@@ -57,6 +61,7 @@ function server() {
         reads: string[];
         cross_surface_reads: boolean;
         auto_review?: { opened: boolean; pushes: boolean };
+        repo_context?: GitHubRepoContext | null;
       };
       if (b.version !== repos["acme/api"]?.version)
         return new Response(
@@ -67,9 +72,12 @@ function server() {
             status: 409,
           },
         );
+      const override =
+        b.repo_context === undefined ? repos["acme/api"]?.settings?.repo_context : b.repo_context;
       repos["acme/api"] = repo("acme/api", {
         version: b.version + 1,
         auto_review: b.auto_review ?? off,
+        repo_context: override ?? guidance,
         agent: b.agent || "lead",
         cross_surface_reads: b.cross_surface_reads,
         settings: {
@@ -77,6 +85,7 @@ function server() {
           auto_review: b.auto_review,
           agent: b.agent || undefined,
           instructions: b.instructions || undefined,
+          repo_context: override ?? undefined,
           reads: b.reads as ("pull_diff" | "linked_issues")[],
           cross_surface_reads: b.cross_surface_reads ? undefined : false,
           updated_at: "2026-11-22T00:00:00Z",
@@ -85,7 +94,7 @@ function server() {
       return repos["acme/api"];
     },
     "DELETE /api/clients/gh/repositories/acme/api": () => {
-      repos["acme/api"] = repo("acme/api");
+      repos["acme/api"] = repo("acme/api", { repo_context: guidance });
       return repos["acme/api"];
     },
     "GET /api/clients": () => ({
@@ -199,6 +208,43 @@ test("a repository's settings are saved with the version read, and reset to the 
       assert.equal(within(form).queryByRole("button", { name: words.form.reset }), null),
     );
     assert.equal((within(form).getByLabelText(words.form.review) as HTMLSelectElement).value, "");
+  } finally {
+    net.restore();
+  }
+});
+
+test("repository guidance can override the app and then inherit it again", async () => {
+  const guidance = { instructions: true, skills: "offer", formats: ["agents-md"] } as const;
+  const { net, repos } = server({ ...guidance, formats: [...guidance.formats] });
+  try {
+    render(
+      <WebSurface>
+        <GitHubRepositories client="gh" repo="acme/api" canWrite onNavigate={() => {}} />
+      </WebSurface>,
+    );
+    const form = within(await screen.findByRole("form", { name: "acme/api" }));
+    const instructions = form.getByRole<HTMLInputElement>("checkbox", {
+      name: words.form.guidanceInstructions,
+    });
+    const skills = form.getByRole<HTMLInputElement>("checkbox", {
+      name: words.form.guidanceSkills,
+    });
+    assert.equal(instructions.checked && skills.checked, true);
+    fireEvent.click(instructions);
+    fireEvent.click(skills);
+    fireEvent.click(form.getByRole("button", { name: words.form.save }));
+    await waitFor(() =>
+      assert.deepEqual(repos["acme/api"]?.settings?.repo_context, {
+        instructions: false,
+        skills: "off",
+        formats: ["agents-md"],
+      }),
+    );
+    fireEvent.click(await form.findByRole("button", { name: words.form.guidanceDefault }));
+    fireEvent.click(form.getByRole("button", { name: words.form.save }));
+    await waitFor(() => assert.equal(repos["acme/api"]?.version, 2));
+    assert.equal(repos["acme/api"]?.settings?.repo_context, undefined);
+    assert.equal(instructions.checked && skills.checked, true);
   } finally {
     net.restore();
   }

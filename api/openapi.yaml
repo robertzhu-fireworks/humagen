@@ -20229,6 +20229,21 @@ components:
       properties:
         opened: {type: boolean, description: "Review a pull request when it opens or reopens ready for review, or leaves draft."}
         pushes: {type: boolean, description: Review the commits each push adds.}
+    GitHubRepoContext:
+      type: object
+      description: Repository guidance policy. Instructions and skill offers are off unless enabled.
+      additionalProperties: false
+      properties:
+        instructions: {type: boolean, description: Read instructions from the repository.}
+        skills: {type: string, enum: [off, offer], description: Offer repository skills when the agent can load them.}
+        formats:
+          type: array
+          description: Allowed formats. Omit to allow every supported format, or use an empty list to allow none.
+          maxItems: 16
+          uniqueItems: true
+          items:
+            type: string
+            enum: [agents-md, agents-override-md, claude-md, claude-rule, gemini-md, copilot, copilot-path, cursor-rule, cursorrules, agents-skill, claude-skill, copilot-skill, gemini-skill, codex-skill, claude-command, gemini-command]
     GitHubRepoSettings:
       type: object
       description: What the workspace set for one repository. A field left out follows the client.
@@ -20238,6 +20253,7 @@ components:
         auto_review: {$ref: '#/components/schemas/GitHubRepoAutoReview'}
         agent: {type: string, maxLength: 63, description: "Answers a mention that names no agent, and reviews pull requests, in place of the client's default agent."}
         instructions: {type: string, maxLength: 4000, description: "Given to every run on the repository, after the workspace's and the project's instructions."}
+        repo_context: {$ref: '#/components/schemas/GitHubRepoContext'}
         reads:
           type: array
           description: What the platform reads before a run here starts.
@@ -20248,13 +20264,14 @@ components:
         updated_by: {type: string}
     GitHubRepository:
       type: object
-      required: [repository, version, installed, auto_review, cross_surface_reads]
+      required: [repository, version, installed, auto_review, cross_surface_reads, repo_context]
       properties:
         repository: {type: string}
         settings: {$ref: '#/components/schemas/GitHubRepoSettings'}
         version: {type: integer, minimum: 0, description: The settings' version; 0 while the repository follows its client.}
         installed: {type: boolean, description: The client's GitHub App installation covers it.}
         auto_review: {$ref: '#/components/schemas/GitHubRepoAutoReview'}
+        repo_context: {$ref: '#/components/schemas/GitHubRepoContext'}
         agent: {type: string, description: "The agent that answers here, the repository's or the client's default."}
         cross_surface_reads: {type: boolean, description: "Runs other than the repository's own, and the console, may read it, in the whole workspace: false when any GitHub client keeps it to its own runs."}
         kept_by:
@@ -20264,9 +20281,10 @@ components:
     GitHubRepositoryDefaults:
       type: object
       description: What a repository with no settings follows, from the client (and so from the environment for a client the environment configures).
-      required: [auto_review]
+      required: [auto_review, repo_context]
       properties:
         auto_review: {$ref: '#/components/schemas/GitHubRepoAutoReview'}
+        repo_context: {$ref: '#/components/schemas/GitHubRepoContext'}
         agent: {type: string}
     GitHubRepositories:
       type: object
@@ -20291,6 +20309,11 @@ components:
             - {type: 'null'}
         agent: {type: string, maxLength: 63}
         instructions: {type: string, maxLength: 4000}
+        repo_context:
+          description: An object replaces the policy, null follows the app, and omission preserves the existing override.
+          oneOf:
+            - {$ref: '#/components/schemas/GitHubRepoContext'}
+            - {type: 'null'}
         reads:
           type: array
           maxItems: 2
@@ -20333,6 +20356,9 @@ components:
               type: object
               maxProperties: 64
               additionalProperties: {type: boolean}
+        repo_context:
+          description: Default guidance policy for repositories this client covers.
+          $ref: '#/components/schemas/GitHubRepoContext'
         askers:
           description: When set, the only GitHub logins whose mentions, reviews and pull requests the client acts on, among people with write access to the repository (owner, member or collaborator) and people it maps.
           type: array
