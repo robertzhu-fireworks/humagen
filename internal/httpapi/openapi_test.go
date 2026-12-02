@@ -36,6 +36,7 @@ import (
 	"github.com/urmzd/saige/agent/agenttest"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/connectors/cron"
+	saigegithub "github.com/urmzd/saige/flow/connectors/github"
 	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/runtime"
 	orchsession "github.com/urmzd/saige/flow/session"
@@ -717,6 +718,7 @@ func TestSpecSchemasHaveTheFieldsTheGoTypesMarshal(t *testing.T) {
 		"GitHubRepoAutoReview": {typ: reposettings.AutoReview{}}, "GitHubRepoSettings": {typ: reposettings.Settings{}}, "GitHubRepoContext": {typ: reposettings.RepoContext{}},
 		"GitHubRepository": {typ: platform.GitHubRepository{}}, "GitHubRepositories": {typ: platform.GitHubRepositories{}},
 		"GitHubRepositoryDefaults": {typ: platform.GitHubRepositoryDefaults{}}, "GitHubRepositoryInput": {typ: githubRepoBody{}, written: true},
+		"GitHubRepositoryContextPreview": {typ: platform.GitHubRepositoryContextPreview{}}, "GitHubRepositoryContextPreviewFile": {typ: platform.GitHubRepositoryContextPreviewFile{}},
 		"Provenance": {typ: event.Provenance{}}, "Question": {typ: event.Question{}}, "Answer": {typ: struct {
 			event.Answer
 			// What a route hands out beside the subject (shownEvent).
@@ -2181,6 +2183,8 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	// A GitHub client's repositories follow it until one is given settings
 	// of its own; a write names the version it read.
 	const repoRoute = "/api/clients/{id}/repositories/{owner}/{repo}"
+	const previewRoute = repoRoute + "/context"
+	const previewPath = "/api/clients/gh/repositories/acme/site/context"
 	if got := c.call(acme, "GET", "/api/clients/{id}/repositories", "/api/clients/gh/repositories", "", http.StatusOK); obj(got.field("defaults"))["agent"] != "helper" {
 		t.Errorf("the GitHub client's repository defaults are %s", got.raw)
 	}
@@ -2190,6 +2194,11 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	}
 	c.call(globex, "GET", repoRoute, "/api/clients/gh/repositories/acme/site", "", http.StatusNotFound)
 	c.call(globex, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", `{"version":0,"repo_context":{"instructions":true}}`, http.StatusNotFound)
+	beforeTreeReads := sourceFake.TreeReads()
+	if got := c.call(acme, "GET", previewRoute, previewPath, "", http.StatusOK); got.field("enabled") != false || len(sliceOf(got.field("files"))) != 0 || sourceFake.TreeReads() != beforeTreeReads {
+		t.Errorf("an off guidance preview read files or enabled guidance: %s", got.raw)
+	}
+	c.call(globex, "GET", previewRoute, previewPath, "", http.StatusNotFound)
 	c.call(acme, "GET", repoRoute, "/api/clients/gh/repositories/globex/site", "", http.StatusNotFound)
 	setRepo := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", `{"version":0,"auto_review":{"opened":true,"pushes":false},"agent":"helper","instructions":"Run make check.","reads":["pull_diff"]}`, http.StatusOK)
 	c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", `{"version":0,"agent":"helper"}`, http.StatusConflict)
@@ -2223,7 +2232,30 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	if got := obj(inherited.field("repo_context")); got["instructions"] != true || got["skills"] != "offer" {
 		t.Errorf("repository guidance did not return to app defaults: %s", inherited.raw)
 	}
-	c.call(acme, "DELETE", repoRoute, "/api/clients/gh/repositories/acme/site?version=9", "", http.StatusConflict)
+	c.call(acme, "GET", previewRoute, previewPath, "", http.StatusServiceUnavailable)
+	const defaultHead = "abcdef0123456789abcdef0123456789abcdef01"
+	const guidanceText = "Use this text only inside a run."
+	ref := github.Ref{Owner: "acme", Repo: "site"}
+	sourceFake.SeedDefaultBranch(ref, saigegithub.RepositoryBase{Name: "trunk", SHA: defaultHead})
+	if err := sourceFake.SeedTree(ref, defaultHead, saigegithub.FakeTree{Files: map[string]string{
+		"AGENTS.md":             guidanceText,
+		".claude/settings.json": "{}",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	preview := c.call(acme, "GET", previewRoute, previewPath, "", http.StatusOK)
+	if preview.str("sha") != defaultHead || !bytes.Contains(preview.raw, []byte("AGENTS.md")) || !bytes.Contains(preview.raw, []byte(`"reason":"refused"`)) || bytes.Contains(preview.raw, []byte(guidanceText)) {
+		t.Errorf("the preview must give metadata from the default branch only: %s", preview.raw)
+	}
+	noFormats := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":{"instructions":true,"formats":[]}}`, inherited.field("version")), http.StatusOK)
+	beforeTreeReads = sourceFake.TreeReads()
+	if got := c.call(acme, "GET", previewRoute, previewPath, "", http.StatusOK); len(sliceOf(got.field("files"))) != 0 || sourceFake.TreeReads() != beforeTreeReads {
+		t.Errorf("an empty allowlist must read no files: %s", got.raw)
+	}
+	confined := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"cross_surface_reads":false}`, noFormats.field("version")), http.StatusOK)
+	c.call(acme, "GET", previewRoute, previewPath, "", http.StatusNotFound)
+	c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":null,"instructions":"Kept for the contract."}`, confined.field("version")), http.StatusOK)
+	c.call(acme, "DELETE", repoRoute, "/api/clients/gh/repositories/acme/site?version=1", "", http.StatusConflict)
 	c.call(acme, "PUT", "/api/policies", "/api/policies", `{"scope":{"kind":"client","name":"support"},"period":"day","max_runs":3}`, http.StatusOK)
 	c.call(acme, "GET", "/api/clients/{id}", "/api/clients/support", "", http.StatusOK)
 	c.call(globex, "GET", "/api/clients/{id}", "/api/clients/support", "", http.StatusNotFound)

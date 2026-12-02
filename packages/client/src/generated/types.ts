@@ -5119,6 +5119,25 @@ export interface GitHubRepoAutoReview {
   pushes: boolean;
 }
 
+export interface GitHubRepositoryContextPreview {
+  /** "owner/name". */
+  repository: string;
+  enabled: boolean;
+  /** The full commit SHA of the default branch. */
+  sha?: string;
+  files: GitHubRepositoryContextPreviewFile[];
+  truncated?: boolean;
+}
+
+export interface GitHubRepositoryContextPreviewFile {
+  path: string;
+  kind: "instruction" | "import" | "skill" | "command" | "agent" | "skipped";
+  format?: string;
+  hash?: string;
+  /** Code for why the file was skipped. */
+  reason?: string;
+}
+
 /** Repository guidance policy. Instructions and skill offers are off unless enabled. */
 export interface GitHubRepoContext {
   /** Read instructions from the repository. */

@@ -3,9 +3,11 @@ package httpapi
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 
+	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/reposettings"
 )
@@ -19,6 +21,7 @@ import (
 func (s *Server) githubRepoRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/clients/{id}/repositories", s.authed(auth.ClientsRead, s.listGitHubRepositories))
 	mux.HandleFunc("GET /api/clients/{id}/repositories/{owner}/{repo}", s.authed(auth.ClientsRead, s.getGitHubRepository))
+	mux.HandleFunc("GET /api/clients/{id}/repositories/{owner}/{repo}/context", s.authed(auth.ClientsRead, s.getGitHubRepositoryContext))
 	mux.HandleFunc("PUT /api/clients/{id}/repositories/{owner}/{repo}", s.authed(auth.ClientsWrite, s.putGitHubRepository))
 	mux.HandleFunc("DELETE /api/clients/{id}/repositories/{owner}/{repo}", s.authed(auth.ClientsWrite, s.deleteGitHubRepository))
 }
@@ -55,6 +58,20 @@ func (s *Server) getGitHubRepository(w http.ResponseWriter, r *http.Request, who
 		s.problem(w, err)
 		return
 	}
+	ok(w, http.StatusOK, out)
+}
+
+func (s *Server) getGitHubRepositoryContext(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	out, err := s.P.GitHubRepositoryContext(r.Context(), who.Tenant, r.PathValue("id"), repoPath(r))
+	if errors.Is(err, platform.ErrRepositoryGuidanceUnavailable) {
+		fail(w, http.StatusServiceUnavailable, platform.ErrRepositoryGuidanceUnavailable.Error())
+		return
+	}
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
 	ok(w, http.StatusOK, out)
 }
 

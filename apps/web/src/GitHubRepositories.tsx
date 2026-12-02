@@ -6,12 +6,14 @@ import type {
   GitHubRepoAutoReview,
   GitHubRepoContext,
   GitHubRepository,
+  GitHubRepositoryContextPreview,
   GitHubRepositoryInput,
   GitHubRepositories as Repositories,
 } from "../../../packages/client/src/generated/types.ts";
 import { api, type Client, call } from "./api.ts";
 import { Tag } from "./cards.tsx";
 import { DataTable } from "./DataTable.tsx";
+import { RepositoryGuidancePreview } from "./RepositoryGuidancePreview.tsx";
 import { href, type Route } from "./route.ts";
 import { button, card, field, Label, Page, Problem, primary, SkeletonRows, Switch } from "./ui.tsx";
 
@@ -28,6 +30,8 @@ const repos = {
   list: (client: string) =>
     call<Repositories>("GET", `/api/clients/${encodeURIComponent(client)}/repositories`),
   get: (client: string, repo: string) => call<GitHubRepository>("GET", at(client, repo)),
+  guidance: (client: string, repo: string) =>
+    call<GitHubRepositoryContextPreview>("GET", `${at(client, repo)}/context`),
   save: (client: string, repo: string, input: GitHubRepositoryInput) =>
     call<GitHubRepository>("PUT", at(client, repo), input),
   reset: (client: string, repo: string, version: number) =>
@@ -398,34 +402,46 @@ function RepositorySettings({
                 onChange={(e) => setInstructions(e.target.value)}
               />
             </Label>
-            <div
-              role="group"
-              aria-labelledby="repo-guidance"
-              className={`${card} flex min-w-0 flex-col gap-3 [&>label]:items-center pointer-coarse:gap-1 pointer-coarse:pb-2`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span id="repo-guidance" className="text-aui-xs font-medium text-aui-muted">
-                  {words.form.guidance}
-                </span>
-                {canWrite && customGuidance && defaults && (
-                  <button type="button" className={button} onClick={() => setGuidance(null)}>
-                    {words.form.guidanceDefault}
-                  </button>
-                )}
-              </div>
-              <Switch
-                label={words.form.guidanceInstructions}
-                checked={effectiveGuidance.instructions === true}
-                onChange={(instructions) => setGuidance({ ...effectiveGuidance, instructions })}
-              />
-              <Switch
-                label={words.form.guidanceSkills}
-                checked={effectiveGuidance.skills === "offer"}
-                onChange={(on) =>
-                  setGuidance({ ...effectiveGuidance, skills: on ? "offer" : "off" })
-                }
-              />
+          </fieldset>
+          <div
+            role="group"
+            aria-labelledby="repo-guidance"
+            className={`${card} flex min-w-0 flex-col gap-3 [&>label]:items-center pointer-coarse:gap-1 pointer-coarse:pb-2`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span id="repo-guidance" className="text-aui-xs font-medium text-aui-muted">
+                {words.form.guidance}
+              </span>
+              {canWrite && customGuidance && defaults && (
+                <button
+                  type="button"
+                  className={button}
+                  disabled={busy}
+                  onClick={() => setGuidance(null)}
+                >
+                  {words.form.guidanceDefault}
+                </button>
+              )}
             </div>
+            <Switch
+              label={words.form.guidanceInstructions}
+              checked={effectiveGuidance.instructions === true}
+              disabled={!canWrite || busy}
+              onChange={(instructions) => setGuidance({ ...effectiveGuidance, instructions })}
+            />
+            <Switch
+              label={words.form.guidanceSkills}
+              checked={effectiveGuidance.skills === "offer"}
+              disabled={!canWrite || busy}
+              onChange={(on) => setGuidance({ ...effectiveGuidance, skills: on ? "offer" : "off" })}
+            />
+            {guidance === undefined &&
+              view.cross_surface_reads &&
+              (effectiveGuidance.instructions || effectiveGuidance.skills === "offer") && (
+                <RepositoryGuidancePreview load={() => repos.guidance(client, repo)} />
+              )}
+          </div>
+          <fieldset disabled={!canWrite || busy} className="flex min-w-0 flex-col gap-5">
             <div
               role="group"
               aria-labelledby="repo-reads"
