@@ -126,6 +126,12 @@ type head struct {
 	// agent's own, so its transcript holds what their account returned.
 	TranscriptPrivateFor     []string `json:"transcript_private_for,omitempty"`
 	TranscriptPrivateForMore bool     `json:"transcript_private_for_more,omitempty"`
+	// PersonalTranscript says a turn here was sent a person's own layers
+	// (their briefing or notes) in the text a session agent's transcript
+	// keeps. PersonalScanned says the thread's turns from before this was
+	// kept were read for one: a thread made since holds none.
+	PersonalTranscript bool `json:"personal_transcript,omitempty"`
+	PersonalScanned    bool `json:"personal_scanned,omitempty"`
 }
 
 // counts is how many threads a tenant holds records of, and each project,
@@ -478,7 +484,7 @@ func (s *Store) open(tenantName string, in Thread, m *Message, at time.Time) (Th
 				return err
 			}
 		}
-		h := head{Thread: t, Layout: layout, PostersKept: true}
+		h := head{Thread: t, Layout: layout, PostersKept: true, PersonalScanned: true}
 		if m != nil {
 			first = m.clone()
 			h = h.posted(first.By)
@@ -1728,6 +1734,40 @@ func (s *Store) MarkPrivateFor(tenantName, id, person string, transcript bool) e
 		w.at(tenantName, threadKey(id), rec, v)
 		return w.commit(s)
 	})
+}
+
+// MarkPersonalTranscript records that a turn in a thread was sent a person's
+// own layers in the text a session agent's transcript keeps; scanned also
+// records that the thread's older turns were read for one. Marking what is
+// already marked writes nothing. The thread's version is unchanged.
+func (s *Store) MarkPersonalTranscript(tenantName, id string, held, scanned bool) error {
+	return state.Retry(func() error {
+		cur, v, err := s.writable(tenantName, id)
+		if err != nil {
+			return err
+		}
+		if (!held || cur.PersonalTranscript) && (!scanned || cur.PersonalScanned) {
+			return nil
+		}
+		rec := cur
+		rec.Thread = cur.clone()
+		rec.PersonalTranscript = cur.PersonalTranscript || held
+		rec.PersonalScanned = cur.PersonalScanned || scanned
+		w := s.write()
+		w.at(tenantName, threadKey(id), rec, v)
+		return w.commit(s)
+	})
+}
+
+// PersonalTranscript reports whether a turn in a thread was sent a person's
+// own layers in the text a session agent's transcript keeps, and whether
+// the thread's older turns were read for one (MarkPersonalTranscript).
+func (s *Store) PersonalTranscript(tenantName, id string) (held, scanned bool, err error) {
+	h, _, err := s.lookup(tenantName, id)
+	if err != nil {
+		return false, false, err
+	}
+	return h.PersonalTranscript, h.PersonalScanned, nil
 }
 
 // addCapped is names with name added, at most maxPosters of them, and more
