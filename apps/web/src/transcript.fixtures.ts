@@ -4,7 +4,8 @@ import type { Task, Turn } from "@humagen/core";
  * Turns a conversation transcript draws, written as the adapter folds them
  * from a run's events: a repository check that failed in two steps and in
  * the agent it delegated to, an answer that names pull requests, a group of
- * steps with a command and a connector call, and a command still running.
+ * steps with a command and a connector call, a command still running, and
+ * an answer not yet begun.
  * The transcript gallery (`transcript-gallery.html`) and its DOM tests read
  * them; nothing here calls the platform.
  */
@@ -245,6 +246,20 @@ export function runningTurn(now = Date.now(), elapsedMs = 112_000): Turn {
   };
 }
 
+/** An answer not yet begun: the agent is thinking, with no words and no steps. */
+export function thinkingTurn(): Turn {
+  return {
+    id: "turn-thinking",
+    agent,
+    status: "working",
+    text: "",
+    tasks: [],
+    citations: [],
+    interrupts: [],
+    notices: [],
+  };
+}
+
 const retriedIntro = "Reading the pull request before I review it.";
 
 /**
@@ -294,6 +309,7 @@ export const transcriptScenes = {
   refs: { ask: "Why is the stack blocked?", turn: referencesTurn },
   tools: { ask: "Fix CI on the first PR.", turn: toolsTurn },
   running: { ask: "Lint the top branch before pushing.", turn: runningTurn },
+  thinking: { ask: "Lint the top branch before pushing.", turn: thinkingTurn },
   retried: { ask: "Review urmzd/humagen#541.", turn: retriedTurn },
 } as const;
 

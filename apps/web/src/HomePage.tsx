@@ -19,10 +19,19 @@ const URGENCY_TINT: Partial<Record<string, string>> = {
   warning: "text-aui-warn",
 };
 
-/** Before the first message, the prompt is the page. Chat owns its controls and submission. */
+/**
+ * Before the first message, the prompt is the page. Chat owns its controls and submission.
+ *
+ * The headline mark is the product at rest: Humagen's mark, in the brand's
+ * own ink, makes one small hop about every 7 seconds, and it thinks from
+ * Send until the conversation opens (`sending`). It is the one thing on Home
+ * that moves while Home waits on the person, by the owner's exception
+ * (DES-094). A workspace's own logo is still, and so is reduced motion.
+ */
 export function HomePage({
   greeting,
   branding,
+  sending = false,
   canRun,
   hasAgents,
   banner,
@@ -32,6 +41,8 @@ export function HomePage({
   banner?: HomeAnnouncement;
   greeting: string;
   branding?: Branding;
+  /** A first message is on its way: the mark thinks until its conversation opens. */
+  sending?: boolean;
   canRun: boolean;
   hasAgents: boolean;
   /** Optional project and artifact shortcuts under the prompt. */
@@ -48,7 +59,7 @@ export function HomePage({
         <div className="flex items-center justify-center gap-2 px-4 pb-6">
           {branding && (
             <span aria-hidden className="flex shrink-0 text-aui-fg">
-              <BrandMark branding={branding} prominent />
+              <BrandMark branding={branding} prominent motion={sending ? "thinking" : "idle"} />
             </span>
           )}
           <h1 className="humagen-display text-balance text-center text-[clamp(1.5rem,3vw,2rem)] font-medium leading-tight text-aui-fg">
@@ -81,8 +92,9 @@ export type Loaded<T> = { state: "loading" } | { state: "failed" } | { state: "r
  * in all) and What's new (announcements in their projects, unread marked,
  * where each was posted). Every row opens where it lives. A box with nothing
  * in it says so; a person with nothing in either is told what Home is for, in
- * one box. A box left out is one the person may not read. Nothing here moves:
- * it waits on the person.
+ * one box. A box left out is one the person may not read. Nothing in these
+ * boxes moves: they wait on the person. The one thing on Home that moves is
+ * its headline mark (`HomePage`).
  */
 export function HomeBoxes({
   notifications,

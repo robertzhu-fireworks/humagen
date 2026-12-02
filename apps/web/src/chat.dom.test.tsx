@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { forgetApprover } from "./ApprovalToggle.tsx";
 import type { Run } from "./adapter.ts";
 import { api, type ProjectAgentsView, type Revision, type ThreadPage } from "./api.ts";
+import { servedBranding } from "./branding.ts";
 import { Chat } from "./Chat.tsx";
 import { takeDeparture } from "./dockArrival.ts";
 import { stubEventSource, stubFetch } from "./dom.ts";
@@ -1008,6 +1009,34 @@ test("Home's first message says what it did in the conversation it opens", async
   fireEvent.change(box(), { target: { value: "@nobody hello" } });
   fireEvent.keyDown(box(), { key: "Enter" });
   await waitFor(() => assert.deepEqual(opened, ["th-00000000000000ad"]));
+});
+
+test("Home's mark hops at rest, thinks from Send until the conversation opens, and rests again when the send fails", async () => {
+  const motion = () => document.querySelector("svg.hm-mark")?.getAttribute("data-motion");
+  const { opened } = openChat(workspace("lead"), { branding: servedBranding() });
+  assert.equal(motion(), "idle", "at rest");
+  // Naming an agent in the composer changes nothing about the mark.
+  fireEvent.change(box(), { target: { value: "@lead what changed this week?" } });
+  assert.equal(motion(), "idle");
+
+  // The send is held open, so the wait between Send and the conversation can be seen.
+  let answer: (value: Response) => void = () => {};
+  net?.restore();
+  net = stubChatFetch({
+    "GET /api/projects/~/agents": () => workspace("lead"),
+    "POST /api/sessions": () => new Promise<Response>((done) => (answer = done)),
+  });
+  fireEvent.keyDown(box(), { key: "Enter" });
+  await waitFor(() => assert.equal(motion(), "thinking"));
+  await waitFor(() => assert.ok(net?.seen.some((r) => r.method === "POST")));
+  assert.equal(motion(), "thinking", "it thinks while the send is on its way");
+  assert.deepEqual(opened, [], "the conversation is not open yet");
+
+  // The send fails: the mark goes back to rest, and the words go back to the box.
+  answer(new Response(JSON.stringify({ error: "no" }), { status: 500 }));
+  await waitFor(() => assert.equal(motion(), "idle"));
+  assert.deepEqual(opened, []);
+  await waitFor(() => assert.equal(box().value, "@lead what changed this week?"));
 });
 
 test("a conversation of runs has the + menu: its agents are saved on its thread so a follow-up goes to them, and it picks no project", async () => {
