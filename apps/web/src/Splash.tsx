@@ -256,7 +256,9 @@ const solid = "absolute inset-0 [transform-style:preserve-3d]";
 function Cubes() {
   return (
     <div
-      className="splash-solid absolute inset-0 hidden [--u:calc(var(--splash-mark)/32)]"
+      className="splash-solid absolute inset-0 hidden"
+      // One unit of the mark's 32 by 32 grid.
+      style={{ "--u": "calc(var(--splash-mark) / 32)" } as CSSProperties}
       aria-hidden="true"
     >
       <div className="absolute inset-0 [perspective:calc(var(--splash-mark)*6)]">
@@ -335,7 +337,16 @@ export function Splash({
   return (
     // --splash-shift is half of what stands under the mark, so the card can
     // begin with the mark alone at the centre of the page.
-    <main className="relative flex h-full flex-col items-center justify-center overflow-clip px-6 text-center [--splash-mark:6rem] [--splash-shift:calc(var(--splash-mark)*0.45+1.5rem)] sm:[--splash-mark:8.5rem]">
+    <main
+      className="relative flex h-full flex-col items-center justify-center overflow-clip px-6 text-center"
+      style={
+        {
+          // The mark is 6rem on a phone and grows with the page to 8.5rem.
+          "--splash-mark": "clamp(6rem, 4rem + 6vw, 8.5rem)",
+          "--splash-shift": "calc(var(--splash-mark) * 0.45 + 1.5rem)",
+        } as CSSProperties
+      }
+    >
       {intro && <style>{motion}</style>}
       <div className={`${intro ? "splash-card" : ""} flex flex-col items-center`}>
         <div className="relative size-[var(--splash-mark)]">

@@ -35,7 +35,7 @@ test("Humagen's own mark arrives as four cubes with eyes, hidden from a screen r
     <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
   );
   assert.equal((html.match(/class="splash-cube /g) ?? []).length, 4);
-  assert.match(html, /<div class="splash-solid [^"]*" aria-hidden="true"/);
+  assert.match(html, /<div class="splash-solid [^"]*"[^>]* aria-hidden="true"/);
   assert.equal((html.match(/class="splash-eyes /g) ?? []).length, 4, "each block has its eyes");
 });
 
