@@ -79,6 +79,11 @@ export interface SessionFixtures {
   /** A session shared in Launch, which offers a side thread, and the side thread opened from it. */
   shared: AgentSession;
   side?: AgentSession;
+  /** DES-093: sessions answered by their agent, by the agents, only when named, and one handed off. */
+  whoAgent: AgentSession;
+  whoDecide: AgentSession;
+  whoNamed: AgentSession;
+  handedOff: AgentSession;
 }
 
 /** Real session, run, approval, alert and file APIs, backed by the existing local model. */
@@ -220,6 +225,21 @@ export async function seedSessionFixtures(call: Call): Promise<SessionFixtures> 
   } catch (error) {
     if (!(error instanceof Error) || !/side: (404|405) /.test(error.message)) throw error;
   }
+  const who = (mode?: "decide" | "named") =>
+    start({ agent: "screens-writer", text: INLINE_CODE_ASK }).then(async (session) => {
+      if (mode)
+        await call("PUT", `/api/threads/${session.id}/who-answers`, { mode } satisfies {
+          mode: string;
+        });
+      return session;
+    });
+  const whoAgent = await who();
+  const whoDecide = await who("decide");
+  const whoNamed = await who("named");
+  // A message that names no agent there: nothing answers it, and it says so.
+  await call("POST", `/api/sessions/${whoNamed.id}/messages`, { text: "Just between us for now." });
+  const handedOff = await start({ agent: "screens-writer", text: INLINE_CODE_ASK });
+  await call("POST", `/api/sessions/${handedOff.id}/handoff`, { agent: "screens-reader" });
   return {
     work,
     review,
@@ -228,6 +248,10 @@ export async function seedSessionFixtures(call: Call): Promise<SessionFixtures> 
     inlineCode,
     stepLimit,
     stepLimitFailed,
+    whoAgent,
+    whoDecide,
+    whoNamed,
+    handedOff,
     shared,
     ...(side ? { side } : {}),
   };
