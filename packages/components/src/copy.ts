@@ -3497,6 +3497,16 @@ export const defaultCopy = {
   budgetBody: (used: string, limit: string, period?: string, needs?: string) =>
     `${used} of ${limit} used${period ? ` this ${period}` : ""}.${needs ? ` This run needs ${needs} more.` : ""}`,
   noPermission: "You can read this, but you don't have permission to act on it.",
+  /**
+   * What a person sees in place of the console when they are signed in and no
+   * rule grants them a role: the product's name, one line, and the way out.
+   */
+  splash: {
+    /** The line under the name. A deployment says its own with branding.copy. */
+    soon: "To be announced soon.",
+    signedInAs: (name: string) => `Signed in as ${name}.`,
+    signOut: "Sign Out",
+  },
   /** A page of the console whose code could not be read, as after an update or without a network. */
   pageLoad: {
     title: "This page did not load",

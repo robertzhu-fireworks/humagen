@@ -71,6 +71,7 @@ import {
   Settings,
   SettingsFrame,
   SkillsLibrary,
+  Splash,
   Storage,
   Usage,
   WorkspaceGraph,
@@ -184,16 +185,22 @@ export function App({ preloaded = null }: { preloaded?: Branding | null } = {}) 
       </Centered>
     );
   }
-  return (
-    <>
-      <Console
+  const signedOut = () => {
+    configureAgentHues(undefined);
+    setSession({ state: "signed-out" });
+  };
+  // Signed in, and no rule grants a role: there is no console to show.
+  if (session.me.permissions.length === 0 && session.me.principal.kind === "user")
+    return (
+      <Splash
         me={session.me}
         branding={session.branding}
-        onSignedOut={() => {
-          configureAgentHues(undefined);
-          setSession({ state: "signed-out" });
-        }}
+        onSignOut={() => api.logout().then(signedOut, signedOut)}
       />
+    );
+  return (
+    <>
+      <Console me={session.me} branding={session.branding} onSignedOut={signedOut} />
       <Toaster position="bottom-right" />
     </>
   );
