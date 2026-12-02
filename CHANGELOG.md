@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.242.0 (2026-12-02)
+
+### Features
+
+- **console**: Humagen's mark while the console loads, and one title card for every sign-in page (#667) ([958664d](https://github.com/urmzd/humagen/commit/958664d814369968e23b0f83f16237b840234653))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.241.0...v0.242.0)
+
+
 ## 0.241.0 (2026-12-02)
 
 ### Features
