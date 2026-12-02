@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.228.1 (2026-12-02)
+
+### Bug Fixes
+
+- **platform**: send a person's briefing and notes only where they alone read (#640) ([347b0d9](https://github.com/urmzd/humagen/commit/347b0d9977773665e9e26dd17a33f5d4291f5565))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.228.0...v0.228.1)
+
+
 ## 0.224.0 (2026-12-02)
 
 ### Features
