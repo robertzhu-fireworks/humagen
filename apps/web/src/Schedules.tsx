@@ -440,7 +440,7 @@ export function Schedules({
                     id="schedule-enabled"
                     aria-disabled={toggling}
                     aria-busy={toggling}
-                    className="relative before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2"
+                    className="relative before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 data-[state=unchecked]:border-aui-muted"
                     checked={!s.paused}
                     onCheckedChange={setEnabled}
                   />
