@@ -1345,6 +1345,25 @@ func firstLine(text string) string {
 	return ""
 }
 
+// LatestConversationTurn reads the most recently accepted turn of a thread.
+func (x *Index) LatestConversationTurn(tenant, thread string) (Run, error) {
+	keys, _, err := x.page(tenant, state.Query{Prefix: turnPrefix(thread), Limit: 1, Desc: true})
+	if err != nil {
+		return Run{}, err
+	}
+	if len(keys) == 0 {
+		return Run{}, ErrNotFound
+	}
+	run, _, err := x.at(tenant, seqOf(keys[0].Key))
+	if err != nil {
+		return Run{}, err
+	}
+	if run == nil {
+		return Run{}, ErrNotFound
+	}
+	return *run, nil
+}
+
 // Conversation returns the turns of a thread, oldest first. Runs an agent
 // called along the way are not turns and are left out: they hang off a turn's
 // call tree.

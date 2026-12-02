@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -132,8 +133,9 @@ type callExecutor struct {
 	// the one an agent names, the knowledge sources the run's project chain
 	// was pinned with, and the skills the run was told to use
 	// (resolveRevision). Nil leaves the definition as it is.
-	resolve func(runtime.Request) (runtime.Request, error)
-	release func(runtime.Request)
+	resolve    func(runtime.Request) (runtime.Request, error)
+	repository func(context.Context, string, string, string) (*turn.RepositoryContext, error)
+	release    func(runtime.Request)
 	// hear puts the words of a voice note that arrived with the turn's
 	// event, from a surface that posts it as a run (a Slack clip), in its
 	// text (voice_turn.go). Nil hears nothing.
@@ -217,6 +219,17 @@ func (e callExecutor) Turn(ctx context.Context, def turn.Pinned, in turn.Input, 
 			e.release(req)
 		}
 	}()
+	if raw := wire.Meta(in.Trigger)[wire.MetaRepositoryGuidance]; e.repository != nil && raw != "" {
+		repository, err := e.repository(ctx, req.Tenant, def.Name, raw)
+		if err != nil {
+			return turn.Result{}, err
+		}
+		in.Repository, req.Repository = repository, repository
+		in.Trigger = wire.Clone(in.Trigger)
+		wire.DeleteMeta(&in.Trigger, wire.MetaRepositoryGuidance)
+		req.Meta = maps.Clone(req.Meta)
+		delete(req.Meta, wire.MetaRepositoryGuidance)
+	}
 	asked := req.Text
 	if e.resolve != nil {
 		var err error

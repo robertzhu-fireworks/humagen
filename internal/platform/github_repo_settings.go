@@ -155,6 +155,10 @@ func (p *Platform) clientRepos(ctx context.Context, c clients.Client) (installed
 			installed, listed = st.installed.Repos(ctx)
 		}
 	}
+	return installed, namedGitHubRepositories(c), listed
+}
+
+func namedGitHubRepositories(c clients.Client) (named []string) {
 	if g := c.GitHub; g != nil {
 		named = slices.Concat(g.ReadRepositories, g.ActionRepositories)
 		if g.AutoReview != nil {
@@ -166,7 +170,7 @@ func (p *Platform) clientRepos(ctx context.Context, c clients.Client) (installed
 			named = append(named, a.Repository)
 		}
 	}
-	return installed, named, listed
+	return named
 }
 
 // GitHubRepositories lists the repositories a GitHub client of the tenant
