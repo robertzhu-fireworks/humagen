@@ -63,6 +63,21 @@ test("the cubes become the mark by landing on it, with no wipe and no light", ()
   assert.match(css, /@keyframes splash-shadow-0\{[^\n]*opacity:0\}\}/);
 });
 
+test("the name is revealed by a line that is drawn and then turns over", () => {
+  const html = renderToStaticMarkup(
+    <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
+  );
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
+  // The line is not read aloud, and is not on the page without the intro's motion.
+  assert.match(html, /<span aria-hidden="true" class="splash-rule [^"]*\bopacity-0\b[^"]*"/);
+  // It is drawn first, and the name turns up as it turns over: both at one moment.
+  const drawn = Number(css.match(/splash-rule 520ms [^)]*\) (\d+)ms/)?.[1]);
+  const edge = Number(css.match(/splash-edge 620ms [^)]*\) (\d+)ms/)?.[1]);
+  const flip = Number(css.match(/splash-flip 620ms [^)]*\) (\d+)ms/)?.[1]);
+  assert.ok(drawn + 520 <= edge, `the line turns at ${edge}, before it is drawn at ${drawn + 520}`);
+  assert.equal(edge, flip, "the line and the name turn at different moments");
+});
+
 test("nothing moves for someone who asked for less motion", () => {
   const html = renderToStaticMarkup(
     <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,

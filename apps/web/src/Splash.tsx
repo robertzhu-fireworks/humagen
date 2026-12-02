@@ -26,8 +26,9 @@ import { button } from "./ui.tsx";
  *      are the mark now. Nothing wipes and nothing flashes. The flat mark
  *      takes their place in the same frame, and it is the same picture.
  *
- * The name is then drawn up under the mark, the card settles, and after that
- * nothing moves. A workspace with a logo of its own shows that logo, still.
+ * Then the name. A line is drawn under the mark, from its middle out. The
+ * line is the name seen edge on: it turns over, and the name is on it. The
+ * card settles, and after that nothing moves. A workspace with a logo of its own shows that logo, still.
  * So does anyone who asked for less motion.
  */
 
@@ -201,9 +202,14 @@ ${cubes
   }`,
   )
   .join("\n")}
-  .splash-name { animation: splash-draw 1100ms cubic-bezier(0.22, 1, 0.36, 1) ${REST + 230}ms both; }
-  .splash-soon { animation: splash-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) ${REST + 1100}ms both; }
-  .splash-foot { animation: splash-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) ${REST + 1600}ms both; }
+  .splash-rule {
+    animation:
+      splash-rule 520ms cubic-bezier(0.65, 0, 0.35, 1) ${REST + 200}ms both,
+      splash-edge 620ms cubic-bezier(0.5, 0, 0.2, 1) ${REST + 780}ms forwards;
+  }
+  .splash-name { animation: splash-flip 620ms cubic-bezier(0.5, 0, 0.2, 1) ${REST + 780}ms both; }
+  .splash-soon { animation: splash-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) ${REST + 1500}ms both; }
+  .splash-foot { animation: splash-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) ${REST + 2000}ms both; }
 }
 ${act()}
 @keyframes splash-blink { 50% { scale: 1 0.1; } }
@@ -211,8 +217,18 @@ ${act()}
 @keyframes splash-gone { to { visibility: hidden; } }
 @keyframes splash-there { from { visibility: hidden; } }
 @keyframes splash-settle { from { translate: 0 var(--splash-shift); } }
-@keyframes splash-draw {
-  from { opacity: 0; letter-spacing: 0.42em; text-indent: 0.42em; filter: blur(10px); }
+/* The line is drawn from its middle out. */
+@keyframes splash-rule { from { opacity: 1; scale: 0 1; } to { opacity: 1; scale: 1 1; } }
+/* It turns over about its own length, away from the viewer, and is edge on to nothing. */
+@keyframes splash-edge {
+  from { opacity: 1; transform: perspective(40rem) rotateX(0deg); }
+  to { opacity: 0; transform: perspective(40rem) rotateX(90deg); }
+}
+/* The name turns up about the same line, from edge on to face on. */
+@keyframes splash-flip {
+  0% { opacity: 0; transform: perspective(40rem) rotateX(-90deg); }
+  1% { opacity: 1; transform: perspective(40rem) rotateX(-89deg); }
+  100% { opacity: 1; transform: perspective(40rem) rotateX(0deg); }
 }
 @keyframes splash-rise { from { opacity: 0; translate: 0 6px; } }
 `;
@@ -334,11 +350,19 @@ export function Splash({
             </span>
           )}
         </div>
-        <h1
-          className={`${intro ? "splash-name" : ""} mt-[calc(var(--splash-mark)*0.36)] text-[calc(var(--splash-mark)*0.54)] leading-none font-semibold tracking-tight text-aui-fg`}
-        >
-          {branding.name}
-        </h1>
+        <div className="relative mt-[calc(var(--splash-mark)*0.36)]">
+          <h1
+            className={`${intro ? "splash-name" : ""} text-[calc(var(--splash-mark)*0.54)] leading-none font-semibold tracking-tight text-aui-fg`}
+          >
+            {branding.name}
+          </h1>
+          {intro && (
+            <span
+              aria-hidden="true"
+              className="splash-rule pointer-events-none absolute inset-x-0 top-1/2 -mt-px h-0.5 rounded-full bg-aui-fg opacity-0"
+            />
+          )}
+        </div>
         <p className={`${intro ? "splash-soon" : ""} mt-6 text-aui-base leading-6 text-aui-muted`}>
           {words.soon}
         </p>
