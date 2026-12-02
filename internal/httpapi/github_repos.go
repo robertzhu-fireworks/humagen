@@ -1,6 +1,8 @@
 package httpapi
 
 import (
+	"bytes"
+	"encoding/json"
 	"net/http"
 	"strconv"
 
@@ -29,6 +31,8 @@ type githubRepoBody struct {
 	Instructions      string                   `json:"instructions"`
 	Reads             []string                 `json:"reads"`
 	CrossSurfaceReads *bool                    `json:"cross_surface_reads"`
+	// RepoContext left out keeps what was set; null removes it.
+	RepoContext json.RawMessage `json:"repo_context"`
 	// Approve left out keeps what was set; "" removes it.
 	Approve *string `json:"approve"`
 	Version int64   `json:"version"`
@@ -60,6 +64,15 @@ func (s *Server) putGitHubRepository(w http.ResponseWriter, r *http.Request, who
 		return
 	}
 	in := reposettings.Settings{AutoReview: body.AutoReview, Agent: body.Agent, Instructions: body.Instructions, Reads: body.Reads, CrossSurfaceReads: body.CrossSurfaceReads}
+	if body.RepoContext != nil {
+		dec := json.NewDecoder(bytes.NewReader(body.RepoContext))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&in.RepoContext); err != nil {
+			fail(w, http.StatusBadRequest, "repo_context must contain repository guidance settings or null")
+			return
+		}
+		in.ClearRepoContext = in.RepoContext == nil
+	}
 	if body.Approve != nil {
 		in.Approve, in.ClearApprove = *body.Approve, *body.Approve == ""
 	}

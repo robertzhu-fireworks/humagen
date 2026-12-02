@@ -881,6 +881,10 @@ spec:
       token: {ref: env:HUMAGEN_GITHUB_TOKEN}
       webhook_secret: {ref: env:HUMAGEN_GITHUB_WEBHOOK_SECRET}
       login: humagen[bot]      # the app's own login; see github.md, "Who a comment asks"
+      repo_context:           # defaults for repositories this app covers
+        instructions: false
+        skills: off
+        formats: [agents-md, agents-skill]
 
   branding:                 # this workspace's, over the System document's, once its people sign in
     wordmark: Acme Field
@@ -891,6 +895,16 @@ spec:
     copy:                   # the console's own text, by key: humagen config copy-keys lists them
       navigation.projects: Accounts
 ```
+
+### Repository guidance policy
+
+`surfaces.github.repo_context` sets the guidance policy for repositories this
+GitHub app covers. `instructions` defaults to `false`. `skills` defaults to
+`off`. Set `skills: offer` to allow repository skills for agents that can
+load them. Leave out `formats` to allow all supported formats. Use `[]` to
+allow none. The formats are listed in [RFC 0014](../rfcs/0014-repository-instructions-and-skills.md#3-who-turns-it-on).
+Each repository can override the policy in its settings. This phase stores
+the policy. Run-time reading and skill offers are tracked in RFC 0014.
 
 ### Model output cap
 

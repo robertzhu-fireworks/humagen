@@ -19,6 +19,7 @@ import (
 	"github.com/urmzd/humagen/pkg/evals"
 	"github.com/urmzd/humagen/pkg/inbox"
 	"github.com/urmzd/humagen/pkg/prompts"
+	"github.com/urmzd/humagen/pkg/reposettings"
 	"github.com/urmzd/humagen/pkg/settings"
 )
 
@@ -858,16 +859,17 @@ func (s Slack) CheckSignIn(auth string) error {
 
 // GitHub is a GitHub App installation answering through signed webhooks.
 type GitHub struct {
-	Enabled       bool     `json:"enabled"`
-	Owners        []string `json:"owners"`
-	App           string   `json:"app,omitempty"`
-	Installation  string   `json:"installation,omitempty"`
-	Token         *Ref     `json:"token"`
-	WebhookSecret *Ref     `json:"webhook_secret"`
-	ReadRepos     []string `json:"read_repositories,omitempty"`
-	Checks        bool     `json:"checks,omitempty"`
-	Guides        bool     `json:"guides,omitempty"`
-	Mutations     bool     `json:"mutations,omitempty"`
+	Enabled       bool                      `json:"enabled"`
+	Owners        []string                  `json:"owners"`
+	App           string                    `json:"app,omitempty"`
+	Installation  string                    `json:"installation,omitempty"`
+	Token         *Ref                      `json:"token"`
+	WebhookSecret *Ref                      `json:"webhook_secret"`
+	ReadRepos     []string                  `json:"read_repositories,omitempty"`
+	Checks        bool                      `json:"checks,omitempty"`
+	Guides        bool                      `json:"guides,omitempty"`
+	Mutations     bool                      `json:"mutations,omitempty"`
+	RepoContext   *reposettings.RepoContext `json:"repo_context,omitempty"`
 	// Login is the app's own login, such as "humagen[bot]". A comment that
 	// mentions it and names no agent is answered by the client's default,
 	// then by the default chain of the client's home. Left empty, only a
@@ -1035,8 +1037,11 @@ func (p Platform) check(kinds Kinds) error {
 			}
 		}
 	}
-	if g := sp.Surfaces.GitHub; g != nil && g.Enabled {
-		if len(g.Owners) == 0 || !g.Token.Set() || !g.WebhookSecret.Set() {
+	if g := sp.Surfaces.GitHub; g != nil {
+		if err := g.RepoContext.Validate(); err != nil {
+			return fmt.Errorf("%s: surfaces.github: %w", where, err)
+		}
+		if g.Enabled && (len(g.Owners) == 0 || !g.Token.Set() || !g.WebhookSecret.Set()) {
 			return fmt.Errorf("%s: surfaces.github: owners, token and webhook_secret are required", where)
 		}
 	}

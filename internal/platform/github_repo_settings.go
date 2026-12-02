@@ -50,6 +50,8 @@ type GitHubRepository struct {
 	// settings, else the client's.
 	AutoReview reposettings.AutoReview `json:"auto_review"`
 	Agent      string                  `json:"agent,omitempty"`
+	// RepoContext is the policy that applies to this repository.
+	RepoContext reposettings.RepoContext `json:"repo_context"`
 	// CrossSurfaceReads says runs other than the repository's own, and the
 	// console, may read it: in the whole workspace, so it is false when any
 	// GitHub client keeps the repository to its own runs.
@@ -80,8 +82,9 @@ func (p *Platform) keptView(tenant string, v GitHubRepository) GitHubRepository 
 
 // GitHubRepositoryDefaults is what a repository with no settings follows.
 type GitHubRepositoryDefaults struct {
-	AutoReview reposettings.AutoReview `json:"auto_review"`
-	Agent      string                  `json:"agent,omitempty"`
+	AutoReview  reposettings.AutoReview  `json:"auto_review"`
+	Agent       string                   `json:"agent,omitempty"`
+	RepoContext reposettings.RepoContext `json:"repo_context"`
 }
 
 // GitHubRepositories is a GitHub client's repositories.
@@ -114,12 +117,19 @@ func (p *Platform) githubClient(tenant, id string) (clients.Client, error) {
 // clientDefaults is what a repository with no settings follows in c.
 func clientDefaults(c clients.Client, repo string) GitHubRepositoryDefaults {
 	on := c.GitHub != nil && c.GitHub.AutoReview.Reviews(repo)
-	return GitHubRepositoryDefaults{AutoReview: reposettings.AutoReview{Opened: on, Pushes: on}, Agent: c.DefaultAgent}
+	d := GitHubRepositoryDefaults{AutoReview: reposettings.AutoReview{Opened: on, Pushes: on}, Agent: c.DefaultAgent}
+	if c.GitHub != nil && c.GitHub.RepoContext != nil {
+		d.RepoContext = *c.GitHub.RepoContext
+	}
+	return d
 }
 
-func repositoryView(c clients.Client, repo string, it *reposettings.Item, installed bool) GitHubRepository {
+func repositoryView(c clients.Client, repo string, it *reposettings.Item, installed, covered bool) GitHubRepository {
 	d := clientDefaults(c, repo)
 	v := GitHubRepository{Repository: repo, Installed: installed, AutoReview: d.AutoReview, Agent: d.Agent, CrossSurfaceReads: true}
+	if covered {
+		v.RepoContext = d.RepoContext
+	}
 	if it != nil {
 		s := it.Settings
 		v.Settings, v.Version = &s, it.Version
@@ -129,6 +139,9 @@ func repositoryView(c clients.Client, repo string, it *reposettings.Item, instal
 		}
 		if s.Agent != "" {
 			v.Agent = s.Agent
+		}
+		if covered && s.RepoContext != nil {
+			v.RepoContext = *s.RepoContext
 		}
 	}
 	return v
@@ -178,7 +191,7 @@ func (p *Platform) GitHubRepositories(ctx context.Context, tenant, id string) (G
 	installed, named, listed := p.clientRepos(ctx, c)
 	out := GitHubRepositories{Repositories: []GitHubRepository{}, Defaults: clientDefaults(c, ""), Listed: listed}
 	seen := map[string]bool{}
-	add := func(repo string, inst bool) {
+	add := func(repo string, inst, covered bool) {
 		k, err := reposettings.RepoKey(repo)
 		if err != nil || seen[k] {
 			return
@@ -188,7 +201,7 @@ func (p *Platform) GitHubRepositories(ctx context.Context, tenant, id string) (G
 			out.Truncated = true
 			return
 		}
-		v := repositoryView(c, repo, byKey[k], inst)
+		v := repositoryView(c, repo, byKey[k], inst, covered)
 		if keptOK {
 			v = keptIn(v, workspace)
 		} else {
@@ -197,13 +210,13 @@ func (p *Platform) GitHubRepositories(ctx context.Context, tenant, id string) (G
 		out.Repositories = append(out.Repositories, v)
 	}
 	for _, r := range installed {
-		add(r, true)
+		add(r, true, true)
 	}
 	for _, r := range named {
-		add(r, false)
+		add(r, false, true)
 	}
 	for _, it := range kept {
-		add(it.Repository, false)
+		add(it.Repository, false, false)
 	}
 	slices.SortFunc(out.Repositories, func(a, b GitHubRepository) int {
 		return strings.Compare(strings.ToLower(a.Repository), strings.ToLower(b.Repository))
@@ -215,32 +228,31 @@ func (p *Platform) GitHubRepositories(ctx context.Context, tenant, id string) (G
 // installation lists it, the client names it, or settings are kept for it
 // (so they can still be removed). Any other repository is not found, even
 // one of an account the client serves.
-func (p *Platform) coveredRepo(ctx context.Context, c clients.Client, repo string) (string, *reposettings.Item, bool, error) {
+func (p *Platform) coveredRepo(ctx context.Context, c clients.Client, repo string) (name string, kept *reposettings.Item, installed, covered bool, err error) {
 	k, err := reposettings.RepoKey(repo)
 	if err != nil {
-		return "", nil, false, clients.ErrNotFound
+		return "", nil, false, false, clients.ErrNotFound
 	}
-	var kept *reposettings.Item
 	if it, err := p.RepoSettings.Get(c.Tenant, c.ID, k); err == nil {
 		kept = &it
 	} else if !errors.Is(err, reposettings.ErrNotFound) {
-		return "", nil, false, err
+		return "", nil, false, false, err
 	}
-	installed, named, _ := p.clientRepos(ctx, c)
-	for _, r := range installed {
+	listed, named, _ := p.clientRepos(ctx, c)
+	for _, r := range listed {
 		if strings.EqualFold(r, k) {
-			return r, kept, true, nil
+			return r, kept, true, true, nil
 		}
 	}
 	for _, r := range named {
 		if strings.EqualFold(r, k) {
-			return r, kept, false, nil
+			return r, kept, false, true, nil
 		}
 	}
 	if kept != nil {
-		return kept.Repository, kept, false, nil
+		return kept.Repository, kept, false, false, nil
 	}
-	return "", nil, false, clients.ErrNotFound
+	return "", nil, false, false, clients.ErrNotFound
 }
 
 // GitHubRepository is one repository of a GitHub client of the tenant, or
@@ -250,11 +262,11 @@ func (p *Platform) GitHubRepository(ctx context.Context, tenant, id, repo string
 	if err != nil {
 		return GitHubRepository{}, err
 	}
-	name, kept, inst, err := p.coveredRepo(ctx, c, repo)
+	name, kept, inst, covered, err := p.coveredRepo(ctx, c, repo)
 	if err != nil {
 		return GitHubRepository{}, err
 	}
-	return p.keptView(tenant, repositoryView(c, name, kept, inst)), nil
+	return p.keptView(tenant, repositoryView(c, name, kept, inst, covered)), nil
 }
 
 // SetGitHubRepository keeps what the caller set for a repository the client
@@ -265,12 +277,15 @@ func (p *Platform) SetGitHubRepository(ctx context.Context, who auth.Principal, 
 	if err != nil {
 		return GitHubRepository{}, err
 	}
-	name, _, inst, err := p.coveredRepo(ctx, c, repo)
+	name, _, inst, covered, err := p.coveredRepo(ctx, c, repo)
 	if err != nil {
 		return GitHubRepository{}, err
 	}
 	in.Repository = name
 	in = in.Normalize()
+	if !covered && in.RepoContext.Enabled() {
+		return GitHubRepository{}, clients.ErrNotFound
+	}
 	if in.Agent != "" {
 		if !c.Routes(in.Agent) {
 			return GitHubRepository{}, fmt.Errorf("%w: %s does not answer through this client; add it to the client's agents first", reposettings.ErrInvalid, in.Agent)
@@ -285,9 +300,9 @@ func (p *Platform) SetGitHubRepository(ctx context.Context, who auth.Principal, 
 	}
 	p.log.Info("platform: GitHub repository settings changed", "tenant", who.Tenant, "client", id, "repository", name, "by", who.Subject)
 	if kept.Version == 0 {
-		return p.keptView(who.Tenant, repositoryView(c, name, nil, inst)), nil
+		return p.keptView(who.Tenant, repositoryView(c, name, nil, inst, covered)), nil
 	}
-	return p.keptView(who.Tenant, repositoryView(c, name, &kept, inst)), nil
+	return p.keptView(who.Tenant, repositoryView(c, name, &kept, inst, covered)), nil
 }
 
 // ResetGitHubRepository returns a repository to its client's defaults.
@@ -296,7 +311,7 @@ func (p *Platform) ResetGitHubRepository(ctx context.Context, who auth.Principal
 	if err != nil {
 		return GitHubRepository{}, err
 	}
-	name, _, inst, err := p.coveredRepo(ctx, c, repo)
+	name, _, inst, covered, err := p.coveredRepo(ctx, c, repo)
 	if err != nil {
 		return GitHubRepository{}, err
 	}
@@ -304,7 +319,7 @@ func (p *Platform) ResetGitHubRepository(ctx context.Context, who auth.Principal
 		return GitHubRepository{}, err
 	}
 	p.log.Info("platform: GitHub repository settings reset", "tenant", who.Tenant, "client", id, "repository", name, "by", who.Subject)
-	return p.keptView(who.Tenant, repositoryView(c, name, nil, inst)), nil
+	return p.keptView(who.Tenant, repositoryView(c, name, nil, inst, covered)), nil
 }
 
 // repoSettingsOf is what the workspace set for repo in c, the zero settings
