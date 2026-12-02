@@ -36,12 +36,15 @@ export function asksForSkills(draft: string): boolean {
 export function SkillSuggestions({
   project,
   thread,
+  visibility,
   draft,
   onPick,
 }: {
   project: string;
-  /** The conversation the draft is posted in, or for a new one "private" or "shared". */
-  thread: string;
+  /** The conversation the draft is posted in; left out for a new one. */
+  thread?: string;
+  /** How a new conversation starts: the person's own skills are offered only for "private". */
+  visibility?: "private" | "shared";
   draft: string;
   onPick: (name: string) => void;
 }) {
@@ -57,7 +60,7 @@ export function SkillSuggestions({
     const timer = setTimeout(() => {
       call<{ enabled: boolean; skills: SuggestedSkill[] }>("POST", "/api/skills/suggestions", {
         project: project === "" ? "~" : project,
-        ...(thread === "private" || thread === "shared" ? { visibility: thread } : { thread }),
+        ...(thread ? { thread } : { visibility }),
         text: draft.slice(0, MAX_DRAFT),
       })
         .then((r) => {
@@ -72,7 +75,7 @@ export function SkillSuggestions({
       live = false;
       clearTimeout(timer);
     };
-  }, [project, thread, draft]);
+  }, [project, thread, visibility, draft]);
   if (skills.length === 0) return null;
   return (
     <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

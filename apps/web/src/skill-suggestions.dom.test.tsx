@@ -40,7 +40,7 @@ test("the skills that may fit are offered, and picking one hands its name to the
   const picked: string[] = [];
   render(
     <SkillSuggestions
-      thread="private"
+      visibility="private"
       project=""
       draft={draft}
       onPick={(name) => picked.push(name)}
@@ -63,12 +63,12 @@ test("a person who has not turned suggestions on is asked once and shown nothing
     },
   });
   const { container, rerender } = render(
-    <SkillSuggestions thread="private" project="Field" draft={draft} onPick={() => {}} />,
+    <SkillSuggestions visibility="private" project="Field" draft={draft} onPick={() => {}} />,
   );
   await waitFor(() => assert.equal(asked, 1));
   rerender(
     <SkillSuggestions
-      thread="private"
+      visibility="private"
       project="Field"
       draft={`${draft} again`}
       onPick={() => {}}
@@ -84,8 +84,29 @@ test("a failed read shows nothing", async () => {
     "POST /api/skills/suggestions": () => new Response("{}", { status: 500 }),
   });
   const { container } = render(
-    <SkillSuggestions thread="private" project="" draft={draft} onPick={() => {}} />,
+    <SkillSuggestions visibility="private" project="" draft={draft} onPick={() => {}} />,
   );
   await new Promise((resolve) => setTimeout(resolve, 600));
   assert.equal(container.textContent, "");
+});
+
+test("a draft in a conversation names the conversation, and not how a new one starts", async () => {
+  const asked: unknown[] = [];
+  net = stubFetch({
+    "POST /api/skills/suggestions": (body) => {
+      asked.push(body);
+      return { enabled: true, skills: [secure] };
+    },
+  });
+  render(
+    <SkillSuggestions
+      thread="s_1"
+      visibility="private"
+      project=""
+      draft={draft}
+      onPick={() => {}}
+    />,
+  );
+  await screen.findByRole("button", { name: copy.pickSkill("secure-review") });
+  assert.deepEqual(asked[0], { project: "~", thread: "s_1", text: draft });
 });

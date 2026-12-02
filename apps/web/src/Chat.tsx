@@ -151,14 +151,17 @@ function ChatBar({
   plus,
   onAvailable,
   agentsRead,
+  suggestSkills,
   thread,
+  visibility,
   ...rest
 }: Omit<Parameters<typeof Composer>[0], "tags" | "plus"> & {
-  /**
-   * Where the draft is posted: a conversation's id, or for a new one how it
-   * starts, "private" or "shared". Given, skills that may fit it are offered.
-   */
+  /** The person turned skill suggestions on: skills that may fit the draft are offered. */
+  suggestSkills?: boolean;
+  /** The conversation the draft is posted in; left out for a new one. */
   thread?: string;
+  /** How a new conversation starts. */
+  visibility?: "private" | "shared";
   /** Called with the agents that may answer in the project, once they are read. */
   onAvailable?: (available: { name: string }[]) => void;
   project: string;
@@ -201,10 +204,11 @@ function ChatBar({
       }}
       note={
         rest.note ??
-        (thread !== undefined && draft.trim().length > 11 && (
+        (suggestSkills && draft.trim().length > 11 && (
           <SkillSuggestions
             project={project}
             thread={thread}
+            visibility={visibility}
             draft={draft}
             onPick={(name) => setPicked([{ text: `$${name} `, mode: "prepend" }, rest.seed])}
           />
@@ -841,7 +845,9 @@ export function Chat({
       )}
       <ChatBar
         project={where}
-        thread={suggestSkills ? (threadId ?? (startChannel ? "shared" : "private")) : undefined}
+        suggestSkills={suggestSkills}
+        thread={threadId ?? undefined}
+        visibility={startChannel ? "shared" : "private"}
         agents={agents}
         agentsRead={agentsRead && !agentsFailed}
         homes={homes}
