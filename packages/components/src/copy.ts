@@ -5381,6 +5381,14 @@ export const defaultCopy = {
     context: "Context",
     contextOf: (percent: number) => `${percent}%`,
     contextNone: "Not reported",
+    repositoryGuidance: {
+      title: "Repository guidance",
+      ref: (repository: string, ref: string) => `${repository} @ ${ref}`,
+      source: "Repository file",
+      cut: "Cut",
+      notSent: "Not sent",
+      offered: "Offered skills",
+    },
     contextRows: {
       window: "Window",
       model: "Model",

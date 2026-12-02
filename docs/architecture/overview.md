@@ -1282,6 +1282,11 @@ routes too long for a table column. Each is followed by its state.
     docks the composer above the device inset. The composer menu opens in a
     sheet above the keyboard. The screen harness checks drawer overlap
     ([DES-042](../reference/design-requirements.md#des-042-a-phone-closer-to-a-native-app)).
+- Repository guidance in Details (RFC 0014)
+  - Built. The authorized message trace carries the provenance the runtime
+    recorded. Details shows the commit, files and hashes, file status, and
+    skill names. The panel evidence covers light and dark at phone and
+    desktop widths ([captures](../assets/repository-guidance-panel/)).
 - Repository guidance on Slack and GitHub (RFC 0014)
   - Built. A completed Slack answer links to its session from a context line.
     GitHub adds a footnote to the answer or review summary for the same
