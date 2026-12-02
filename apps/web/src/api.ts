@@ -1045,11 +1045,33 @@ export function forgetReads(): void {
 /** The collection a path is in: `/api/agents/x/skills` is in `/api/agents`. */
 const collectionOf = (path: string) => path.split(/[/?]/, 3).join("/");
 
+/**
+ * The collections a write changes: its own, and the agents where it makes
+ * or removes them elsewhere, as installing or removing a store package and
+ * activating an agent's setup do.
+ */
+export function writtenBy(path: string): string[] {
+  const own = collectionOf(path);
+  return own === "/api/store" || /^\/api\/agent-setups\/[^/?]+\/activate\b/.test(path)
+    ? [own, "/api/agents"]
+    : [own];
+}
+
+/** Forgets the reads of what a write changes. */
+function forgetWritten(path: string): void {
+  const written = writtenBy(path);
+  for (const read of reading.keys()) if (written.includes(collectionOf(read))) reading.delete(read);
+}
+
 export function call<T>(method: string, path: string, json?: unknown): Promise<T> {
   if (method !== "GET") {
-    const written = collectionOf(path);
-    for (const read of reading.keys()) if (collectionOf(read) === written) reading.delete(read);
-    return send<T>(method, path, json);
+    // Before it is sent, and again once it settles: a read begun while it
+    // was in flight may hold what it replaced.
+    forgetWritten(path);
+    const write = send<T>(method, path, json);
+    const settled = () => forgetWritten(path);
+    write.then(settled, settled);
+    return write;
   }
   const read = track(send<T>(method, path, json));
   if (json === undefined) {

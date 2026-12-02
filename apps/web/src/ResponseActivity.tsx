@@ -69,16 +69,19 @@ export function useResponse(source: ResponseSource | undefined) {
   const pending = useRef<string[]>([]);
   const last = useRef(0);
   const key = source?.key;
-  // A response already on hand is drawn in this frame, not after the source opens.
+  // A response already on hand is drawn in this frame, not after the source
+  // opens. Asked once per source: one that has nothing on hand is opened,
+  // and stands for nothing drawn before it.
   const drawn = useRef<string | undefined>(undefined);
-  if (source && key !== drawn.current) {
-    const now = source.now?.();
-    if (now) {
-      const next = emptyResponse();
-      for (const e of now) applyResponse(next, e);
-      state.current = next;
-      drawn.current = key;
-    }
+  const asked = useRef<string | undefined>(undefined);
+  if (key !== asked.current) {
+    asked.current = key;
+    drawn.current = undefined;
+    const now = source?.now?.();
+    const next = emptyResponse();
+    for (const e of now ?? []) applyResponse(next, e);
+    state.current = next;
+    if (now) drawn.current = key;
   }
   // biome-ignore lint/correctness/useExhaustiveDependencies: a source is the same stream while its key is.
   useEffect(() => {

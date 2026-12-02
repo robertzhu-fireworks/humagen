@@ -1242,13 +1242,26 @@ export function Sidebar({
   const recentRows = unpinned.filter((t) => !t.joined);
   // Opening a conversation reads it, and so does staying in it while it moves.
   const selectedUpdated = (selected ? known.get(selected) : undefined)?.updated_at;
-  // Its time first becoming known is not an update: opening it has just read it.
-  const markedAt = useRef<{ id?: string; at?: string }>({});
+  // Its time first becoming known is not an update when it is no later than
+  // the moment it was opened, which read it. One later is an answer that came
+  // while it was open, as when an older session first enters the list.
+  const markedAt = useRef<{ id?: string; at?: string; opened: number }>({ opened: 0 });
   // biome-ignore lint/correctness/useExhaustiveDependencies: a newer update is the reason to mark it read again
   useEffect(() => {
     const was = markedAt.current;
-    markedAt.current = { id: selected ?? undefined, at: selectedUpdated };
-    if (was.id === selected && was.at === undefined && selectedUpdated !== undefined) return;
+    const same = was.id === (selected ?? undefined);
+    markedAt.current = {
+      id: selected ?? undefined,
+      at: selectedUpdated,
+      opened: same ? was.opened : Date.now(),
+    };
+    if (
+      same &&
+      was.at === undefined &&
+      selectedUpdated !== undefined &&
+      Date.parse(selectedUpdated) <= was.opened
+    )
+      return;
     if (selected && can("runs:read")) markRead(selected);
   }, [selected, selectedUpdated, markRead, can]);
   const noConversations = recents.length === 0 && unpinned.length === 0;
