@@ -8,8 +8,8 @@ import type {
   GitHubRepository,
   GitHubRepositoryContextPreview,
   GitHubRepositoryInput,
-  GitHubRepositories as Repositories,
   LibrarySkill,
+  GitHubRepositories as Repositories,
   RepositorySkillImport,
 } from "../../../packages/client/src/generated/types.ts";
 import { api, type Client, call } from "./api.ts";
