@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.220.0 (2026-12-02)
+
+### Features
+
+- **sessions**: check a session's repositories out into its runs' sandboxes (#622) ([143f0c8](https://github.com/urmzd/humagen/commit/143f0c83fb7f8200b5c2c599067d9c9f95be6af7))
+- **sessions**: choose who answers a conversation, and hand a session to another agent (#623) ([8fee270](https://github.com/urmzd/humagen/commit/8fee270d3a32baf7bc9ae680e04c19aac610c088))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.219.0...v0.220.0)
+
+
 ## 0.218.0 (2026-12-02)
 
 ### Features
