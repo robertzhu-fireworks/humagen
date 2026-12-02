@@ -21,6 +21,7 @@ export type TurnEvent =
   | { type: "plan.updated"; title: string }
   | { type: "task.upserted"; task: Task }
   | { type: "citation.added"; citation: Citation }
+  | { type: "repository.guidance"; guidance: Turn["repositoryGuidance"] }
   | { type: "interrupt.raised"; interrupt: Interrupt }
   | { type: "interrupt.resolved"; interrupt: Interrupt }
   | { type: "notice"; notice: Notice }
@@ -98,6 +99,8 @@ export function reduce(turn: Turn, event: TurnEvent): Turn {
         ...(event.source ? { source: event.source } : {}),
         ...(event.disclaimer ? { disclaimer: event.disclaimer } : {}),
       };
+    case "repository.guidance":
+      return { ...turn, repositoryGuidance: event.guidance };
     case "text.delta":
       return { ...turn, status: "working", text: turn.text + event.text };
     case "reasoning.delta": {

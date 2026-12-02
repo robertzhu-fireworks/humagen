@@ -1193,15 +1193,21 @@ export function TurnView({
   // One link: the session, where a person goes to see the run. The source's own page
   // stands in only when there is no session.
   const runUrl = turn.sessionUrl ?? turn.source?.url;
+  const guidance = final && !!turn.text.trim() && turn.repositoryGuidance;
+  const context =
+    guidance && copy.repositoryGuidance(guidance.files, guidance.repository, guidance.ref);
   const disclaimer = turn.disclaimer ?? copy.disclaimer(turn.agent.name);
   const footer = disclaimer && turn.status !== "queued";
-  // On Slack the session is one small arrow, on no line of its own: at the end of
-  // a finished answer's last line, or else at the end of the disclaimer.
+  // A guidance line links to the session. Other Slack answers use the arrow.
   const slack = useSurface().surface === "slack";
+  const guidanceLink = slack && context && turn.sessionUrl;
   // Slack shows the answer as one text with its steps above it: words said
   // before a call and after it are kept apart as paragraphs, as a stream does.
   const words = slack ? paragraphsAtSteps(turn.text, turn.tasks) : turn.text;
-  const arrow = slack && turn.sessionUrl ? `[${copy.conversationLink}](${turn.sessionUrl})` : "";
+  const arrow =
+    slack && turn.sessionUrl && !guidanceLink
+      ? `[${copy.conversationLink}](${turn.sessionUrl})`
+      : "";
   const answerDrawn =
     !streamed &&
     !!turn.text.trim() &&
@@ -1224,7 +1230,7 @@ export function TurnView({
         // Where the arrow would push the answer into another message, the disclaimer has it.
         before + answer.length + arrow.length + 1 <= SLACK_MARKDOWN);
   const inFooter = !!arrow && !inAnswer && !!footer;
-  const session = arrow ? (
+  const session = guidanceLink ? null : arrow ? (
     !inAnswer && !inFooter ? (
       <Context items={[arrow]} />
     ) : null
@@ -1305,6 +1311,9 @@ export function TurnView({
             copy={copy}
           />
         )}
+      {slack && context && (
+        <Context items={[turn.sessionUrl ? `[${context}](${turn.sessionUrl})` : context]} />
+      )}
       {turn.attachments?.map((a) => (
         <AttachmentView key={a.id} attachment={a} />
       ))}

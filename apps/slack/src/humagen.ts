@@ -629,6 +629,8 @@ export function httpHumagen(cfg: {
         const query = new URLSearchParams();
         if ("run" in filter) {
           query.set("run", filter.run);
+          query.append("type", "run");
+          query.append("type", "run.context.loaded.v1");
           if (from !== undefined) query.set("from", String(from));
         } else {
           query.set("inbox", "true");
