@@ -94,6 +94,52 @@ const VIEWPORTS = process.env.SCREENS_VIEWPORTS
     ? legacyViewports
     : viewports();
 
+/**
+ * SCREENS_SAFE_AREA="top,bottom" (59,34 is an iPhone with a Dynamic Island)
+ * captures a phone as the installed app sees it: the page runs under the
+ * status bar and the home indicator, and both are drawn over the capture, so
+ * anything of the page under either shows.
+ */
+const safeArea = (() => {
+  const value = process.env.SCREENS_SAFE_AREA;
+  if (!value) return null;
+  const [top, bottom] = value.split(",").map(Number);
+  assert.ok(
+    Number.isFinite(top) && Number.isFinite(bottom),
+    "SCREENS_SAFE_AREA must be top,bottom",
+  );
+  return { top: top ?? 0, bottom: bottom ?? 0 };
+})();
+
+async function installedPhone(page: Page, insets: { top: number; bottom: number }) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send(
+    "Emulation.setSafeAreaInsetsOverride" as never,
+    {
+      insets: { top: insets.top, bottom: insets.bottom, left: 0, right: 0 },
+    } as never,
+  );
+  await page.addInitScript((i) => {
+    const draw = () => {
+      if (document.getElementById("screens-device")) return;
+      const el = document.createElement("div");
+      el.id = "screens-device";
+      el.setAttribute("aria-hidden", "true");
+      el.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none";
+      el.innerHTML =
+        `<div style="position:absolute;top:0;left:0;right:0;height:${i.top}px;outline:1px dashed #f0f;outline-offset:-1px">` +
+        `<div style="position:absolute;top:11px;left:50%;width:124px;height:36px;margin-left:-62px;border-radius:18px;background:#000"></div>` +
+        `<div style="position:absolute;top:20px;left:34px;font:600 16px -apple-system,system-ui;mix-blend-mode:difference;color:#fff">9:41</div>` +
+        `<div style="position:absolute;top:22px;right:30px;width:64px;height:13px;border-radius:4px;background:#fff;mix-blend-mode:difference"></div></div>` +
+        `<div style="position:absolute;bottom:0;left:0;right:0;height:${i.bottom}px;outline:1px dashed #f0f;outline-offset:-1px">` +
+        `<div style="position:absolute;bottom:8px;left:50%;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:#fff;mix-blend-mode:difference"></div></div>`;
+      document.documentElement.append(el);
+    };
+    document.addEventListener("DOMContentLoaded", draw);
+    new MutationObserver(draw).observe(document, { childList: true, subtree: false });
+  }, insets);
+}
+
 interface Screen {
   name: string;
   path: string;
@@ -1974,6 +2020,7 @@ async function capture(
       timezoneId: "UTC",
     });
     const page = await context.newPage();
+    if (phone && safeArea) await installedPhone(page, safeArea);
     for (const s of list) {
       const screen = `${s.name}${tag}`;
       const { problems, full } = await shoot(page, base, vp, { ...s, name: screen });
