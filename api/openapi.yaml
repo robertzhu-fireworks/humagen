@@ -1419,6 +1419,55 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /api/clients/{id}/repositories/{owner}/{repo}/context:
+    get:
+      operationId: getGitHubRepositoryContext
+      parameters:
+        - {$ref: '#/components/parameters/ClientID'}
+        - {name: owner, in: path, required: true, schema: {type: string, maxLength: 39}}
+        - {name: repo, in: path, required: true, schema: {type: string, maxLength: 100}}
+      tags: [clients]
+      summary: Preview saved repository guidance at the default branch head
+      description: Returns metadata only. An off policy returns no files. An uncovered or cross-surface restricted repository is not found.
+      x-permission: clients:read
+      responses:
+        '200':
+          description: Repository guidance preview
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GitHubRepositoryContextPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/clients/{id}/repositories/{owner}/{repo}/context/skills/{name}/import:
+    post:
+      operationId: importGitHubRepositorySkill
+      parameters:
+        - {$ref: '#/components/parameters/ClientID'}
+        - {name: owner, in: path, required: true, schema: {type: string, maxLength: 39}}
+        - {name: repo, in: path, required: true, schema: {type: string, maxLength: 100}}
+        - {name: name, in: path, required: true, schema: {type: string, maxLength: 64}}
+      tags: [clients]
+      summary: Copy a previewed repository skill into the library as a new draft
+      x-permission: projects:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RepositorySkillImport'}
+      responses:
+        '201':
+          description: The new unpublished skill draft
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibrarySkill'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/clients/{id}/delivery:
     get:
       operationId: clientBridgeDelivery
@@ -14091,6 +14140,14 @@ components:
         can_chat: {type: boolean}
         chat_project: {type: string}
         chat_agent: {type: string}
+    RepositorySkillImport:
+      type: object
+      required: [project, sha, hash]
+      additionalProperties: false
+      properties:
+        project: {type: string, minLength: 1, maxLength: 512, description: The destination project. Use ~ for workspace scope.}
+        sha: {type: string, pattern: '^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$', description: The default-branch commit from the preview.}
+        hash: {type: string, pattern: '^sha256:[a-fA-F0-9]{64}$', description: The package hash from the preview.}
     LibrarySkillDefinition:
       type: object
       required: [name, description]
@@ -14161,8 +14218,9 @@ components:
                     maxItems: 5
                     items: {type: string, maxLength: 300}
             from: {$ref: '#/components/schemas/LibraryProvenance'}
+            repository_source: {type: string, maxLength: 2048, description: Source path and immutable commit for a draft imported from a repository.}
             via:
-              description: "`import` when the revision was drafted from a skill folder by `humagen import skills`. Absent for one saved in the editor, promoted, or imported by an earlier release. An import follows only a newest revision it wrote: any other is reported as a conflict, not written over."
+              description: "`import` for a draft from a local or repository skill folder. A repository import can only create a new draft. An existing name in the destination is a conflict."
               type: string
               enum: [import]
             package_hash:
@@ -20229,6 +20287,30 @@ components:
       properties:
         opened: {type: boolean, description: "Review a pull request when it opens or reopens ready for review, or leaves draft."}
         pushes: {type: boolean, description: Review the commits each push adds.}
+    GitHubRepositoryContextPreview:
+      type: object
+      required: [repository, enabled, files]
+      additionalProperties: false
+      properties:
+        repository: {type: string, description: '"owner/name".'}
+        enabled: {type: boolean}
+        sha: {type: string, description: The full commit SHA of the default branch.}
+        files:
+          type: array
+          maxItems: 128
+          items: {$ref: '#/components/schemas/GitHubRepositoryContextPreviewFile'}
+        truncated: {type: boolean}
+    GitHubRepositoryContextPreviewFile:
+      type: object
+      required: [path, kind]
+      additionalProperties: false
+      properties:
+        path: {type: string}
+        kind: {type: string, enum: [instruction, import, skill, command, agent, skipped]}
+        name: {type: string, maxLength: 64, description: The name of an importable skill.}
+        format: {type: string}
+        hash: {type: string}
+        reason: {type: string, description: Code for why the file was skipped.}
     GitHubRepoContext:
       type: object
       description: Repository guidance policy. Instructions and skill offers are off unless enabled.

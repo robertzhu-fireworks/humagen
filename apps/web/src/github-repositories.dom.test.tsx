@@ -250,6 +250,55 @@ test("repository guidance can override the app and then inherit it again", async
   }
 });
 
+test("repository guidance preview reads on demand and retries a failed default branch read", async () => {
+  const current = repo("acme/site", { repo_context: { instructions: true } });
+  const sha = "abcdef0123456789abcdef0123456789abcdef01";
+  const path = "/api/clients/gh/repositories/acme/site";
+  let deny: ((response: Response) => void) | undefined;
+  let attempts = 0;
+  const net = stubFetch({
+    [`GET ${path}`]: () => current,
+    [`GET ${path}/context`]: () => {
+      if (++attempts === 1)
+        return new Promise<Response>((resolve) => {
+          deny = resolve;
+        });
+      return {
+        repository: "acme/site",
+        enabled: true,
+        sha,
+        files: [
+          { path: "AGENTS.md", format: "agents-md", kind: "instruction", hash: "sha256:sample" },
+          { path: ".claude/settings.json", kind: "skipped", reason: "refused" },
+        ],
+      };
+    },
+  });
+  try {
+    render(
+      <WebSurface>
+        <GitHubRepositories client="gh" repo="acme/site" canWrite={false} onNavigate={() => {}} />
+      </WebSurface>,
+    );
+    const open = await screen.findByRole("button", { name: words.preview.open });
+    assert.equal(attempts, 0);
+    fireEvent.click(open);
+    assert.ok(await screen.findByTestId("skeleton"));
+    assert.ok(deny);
+    deny(new Response(JSON.stringify({ error: "upstream error withheld" }), { status: 503 }));
+    assert.ok(await screen.findByText(words.preview.failed));
+    fireEvent.click(screen.getByRole("button", { name: words.preview.retry }));
+    assert.equal(
+      (await screen.findByRole("link", { name: "AGENTS.md" })).getAttribute("href"),
+      `https://github.com/acme/site/blob/${sha}/AGENTS.md`,
+    );
+    assert.ok(screen.getByText(words.preview.reasons.refused));
+    assert.equal(screen.queryByRole("link", { name: ".claude/settings.json" }), null);
+  } finally {
+    net.restore();
+  }
+});
+
 test("a save keeps a repository's approve setting, which the form does not show", async () => {
   const kept = repo("acme/site", {
     version: 3,

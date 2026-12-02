@@ -142,6 +142,54 @@ export const defaultCopy = {
     noAgent: "No agent",
     readable: "Readable",
     ownRuns: "Own runs only",
+    preview: {
+      open: "Preview Guidance",
+      hide: "Hide Guidance Preview",
+      retry: "Retry",
+      failed: "Repository guidance could not be read.",
+      disabled: "Repository guidance is off.",
+      empty: "No guidance files match this policy.",
+      files: "Repository guidance files",
+      commit: (sha: string) => `Default branch · ${sha}`,
+      truncated: "Showing the first 128 files.",
+      importSkill: {
+        open: "Import into Library",
+        project: "Destination project",
+        choose: "Choose a project",
+        create: "Create Draft",
+        cancel: "Cancel",
+        saving: "Creating draft…",
+        view: "View Draft",
+        failed: "The skill draft could not be created.",
+      },
+      kinds: {
+        instruction: "Instructions",
+        import: "Imported text",
+        skill: "Skill",
+        command: "Command",
+        agent: "Listed only",
+        skipped: "Skipped",
+      },
+      reasons: {
+        refused: "Refused file",
+        personal: "Personal file",
+        "symbolic-link": "Symbolic link",
+        "too-large": "File too large",
+        binary: "Binary file",
+        malformed: "Malformed file",
+        unreadable: "File unreadable",
+        overridden: "Overridden",
+        "duplicate-name": "Duplicate name",
+        "depth-limit": "Directory depth limit",
+        "directory-limit": "Directory limit",
+        "count-limit": "File count limit",
+        "total-limit": "Total size limit",
+        "import-outside-root": "Import outside repository",
+        "import-depth-limit": "Import depth limit",
+        "import-cycle": "Import cycle",
+        "import-count-limit": "Import count limit",
+      },
+    },
     form: {
       review: "Automatic review",
       agent: "Answers a mention that names no agent",
@@ -3459,6 +3507,8 @@ export const defaultCopy = {
    * up and right, held to text (U+FE0E) so it is not drawn as an emoji. Slack
    * gives a link no label of its own, so this is also what a screen reader says.
    */
+  repositoryGuidance: (files: string[], repository: string, ref: string) =>
+    `Followed ${files.join(", ")} from ${repository}@${ref}`,
   conversationLink: "↗︎",
   /** What a run used, shown on request to the one person who asked. */
   runDetails: {

@@ -999,6 +999,15 @@ export interface MemoryFolder {
   chat_agent?: string;
 }
 
+export interface RepositorySkillImport {
+  /** The destination project. Use ~ for workspace scope. */
+  project: string;
+  /** The default-branch commit from the preview. */
+  sha: string;
+  /** The package hash from the preview. */
+  hash: string;
+}
+
 export interface LibrarySkillDefinition {
   name: string;
   description: string;
@@ -1024,7 +1033,7 @@ export interface LibraryProvenance {
   version: number;
 }
 
-export type LibrarySkill = LibrarySkillDefinition & { id: string; scope: LibraryScope; version: number; by: string; at: string; published_at?: string; published_by?: string; tests: string[]; test_results?: { run: string; verdict: "passed" | "failed" | "unknown"; reason?: string; warnings?: string[] }[]; from?: LibraryProvenance; via?: "import"; package_hash?: string; origin_run?: string };
+export type LibrarySkill = LibrarySkillDefinition & { id: string; scope: LibraryScope; version: number; by: string; at: string; published_at?: string; published_by?: string; tests: string[]; test_results?: { run: string; verdict: "passed" | "failed" | "unknown"; reason?: string; warnings?: string[] }[]; from?: LibraryProvenance; repository_source?: string; via?: "import"; package_hash?: string; origin_run?: string };
 
 export interface AuditRecord {
   id: string;
@@ -5117,6 +5126,27 @@ export interface GitHubRepoAutoReview {
   opened: boolean;
   /** Review the commits each push adds. */
   pushes: boolean;
+}
+
+export interface GitHubRepositoryContextPreview {
+  /** "owner/name". */
+  repository: string;
+  enabled: boolean;
+  /** The full commit SHA of the default branch. */
+  sha?: string;
+  files: GitHubRepositoryContextPreviewFile[];
+  truncated?: boolean;
+}
+
+export interface GitHubRepositoryContextPreviewFile {
+  path: string;
+  kind: "instruction" | "import" | "skill" | "command" | "agent" | "skipped";
+  /** The name of an importable skill. */
+  name?: string;
+  format?: string;
+  hash?: string;
+  /** Code for why the file was skipped. */
+  reason?: string;
 }
 
 /** Repository guidance policy. Instructions and skill offers are off unless enabled. */

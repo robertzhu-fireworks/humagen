@@ -1439,6 +1439,28 @@ control per job.
   repository settings DOM test and [desktop](../assets/repo-guidance/after-light-1280x800.png)
   and [phone](../assets/repo-guidance/after-dark-390x844.png) captures using a
   local GitHub fixture. Both themes were checked at both sizes.
+- Preview Guidance opens the saved policy's default-branch commit and file
+  metadata. The preview is available to readers of repository settings.
+  The [desktop](../assets/repo-guidance-preview/open-light-1280x800.png) and
+  [phone](../assets/repo-guidance-preview/open-dark-390x844.png) captures use
+  a local GitHub fixture. Both themes and sizes were checked. The phone
+  captures also show [loading](../assets/repo-guidance-preview/loading-dark-390x844.png),
+  [empty](../assets/repo-guidance-preview/empty-dark-390x844.png), and
+  [failure](../assets/repo-guidance-preview/failure-dark-390x844.png).
+- Import into Library creates a draft in a project where the person can
+  edit skills. The [phone capture](../assets/repository-skill-import/choose-dark-390x844.png)
+  shows the project choice. [View Draft](../assets/repository-skill-import/draft-dark-390x844.png)
+  opens the new revision. The API checks the previewed commit and package
+  hash and refuses an existing name in the destination library.
+
+Completed Slack answers with recorded repository instructions link to the
+session from one context line. GitHub answers and review summaries carry a
+footnote with the same names and pinned revision. GitHub limits the footnote
+to the destination repository. Outcome bridges omit the context line.
+The integration tests cover a streamed Slack answer and native GitHub
+review recovery. See the local [phone](../assets/repository-guidance-attribution/after-phone.png)
+and [desktop](../assets/repository-guidance-attribution/after-desktop.png)
+previews of the rendered output.
 
 ### DES-089: No Side Chat
 
