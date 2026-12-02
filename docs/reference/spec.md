@@ -62,6 +62,7 @@ spec:
     addr: 127.0.0.1:8080
     public_url: http://localhost:8080   # where browsers reach the server. Unset, $HUMAGEN_PUBLIC_URL, then this default
     webhook_addr: ""        # a second listener that serves only signed webhooks
+    metrics_addr: ""        # a second listener that serves only /metrics, with no sign-in (metrics.md)
     console: {enabled: true, dir: auto}      # auto finds a built apps/web
     drain_grace: 25s        # after SIGTERM, how long runs in flight may finish before they are handed back
     shutdown_timeout: 10s   # then how long open requests and event streams may take to end
@@ -589,9 +590,9 @@ million people in one room").
 
 | Role | Runs | Listens |
 |------|------|---------|
-| `all` (the default) | the API and the turns, in one process | `server.addr`, and `webhook_addr` when set |
+| `all` (the default) | the API and the turns, in one process | `server.addr`, and `webhook_addr` and `metrics_addr` when set |
 | `api` | the API, sign-in, the event stream and webhooks; it admits runs onto the queue and executes none | as `all` |
-| `worker` | the turns on the run queue (anchor's worker) and what they need: models, tools, the sandbox | nothing |
+| `worker` | the turns on the run queue (anchor's worker) and what they need: models, tools, the sandbox | nothing but `metrics_addr` when set |
 
 `humagen worker` is `humagen serve` with the `worker` role, whatever the
 file's `server.role` says; a different `-role` on its command line is
@@ -669,6 +670,7 @@ spec:
   workspace:                # a field left out is left to the console
     history: {mode: recent, limit: 8000}
     agents: {default: "*"}  # the workspace's own: each agent decides on untagged messages, anywhere
+    router: {enabled: true, provider: anthropic, model: claude-haiku-4-5}   # the model that asks them; see The router
     instructions: Acme sells warehouse robots. Answer plainly.   # the workspace's own, sent first
     channels: [{name: announcements, purpose: Company news}]      # the workspace's own; every project has general
     experts: [{who: "role:security", topics: [security]}]         # answer anywhere a nearer project names nobody
@@ -851,6 +853,52 @@ so one call may pass the budget by up to this much output.
 
 A provider a workspace's administrators set up in the console has no such
 field: it runs as a block that leaves it out.
+
+### The router
+
+`workspace.router` is the model that asks the workspace's agents whether to
+take a message that names none, and reads what a message posted while agents
+work does to that work (queue, replace or stop). It is off by default: then
+no agent takes a message on its own, a console message goes to the best
+search match, a reply a Slack thread listens to is kept unanswered, and
+every follow-up queues.
+
+| Field | What it is | Left out |
+|-------|------------|----------|
+| `enabled` | Turns the router on | Off |
+| `provider` | A provider in `models`, or one the workspace's administrators set up in the console and left on. Not `policy` | None. Required when enabled |
+| `model` | One of the provider's models. A small, fast one is enough | None. Required when enabled |
+
+The key is the provider's, read as its reference says when each question is
+asked. It is never part of the router's setting. A provider that is not set
+up fails the start.
+
+Each question is bounded: one call with no tools, low reasoning effort where
+the model takes it, an answer of at most 256 tokens where the provider takes
+a cap, a reply of at most 4 KiB, and 8 seconds. How many are asked is
+bounded on every path:
+
+| Path | Who is asked |
+|------|--------------|
+| A message that names no agent where the default is `*` | the best 3 matches search finds; none when nothing matches |
+| A reply a Slack thread listens to | the thread's own agents (those it selected, its default, the Slack app's named `default_agent`, else those that answered in it), at most 5; a thread with none asks the best 3 matches, and none when nothing matches. A reply its poster may not post is refused first, and asks nothing |
+| A message posted while agents work | one question, about the follow-up |
+| `GET /api/join` | the best 3 matches, and only for a caller who holds `runs:write`; anyone else gets what search found, with nothing asked |
+
+Each call is counted in the usage ledger as a model call, toward the
+workspace, the project and the agent it asked about. A call the provider
+reports no usage for is counted at a conservative estimate: a token for every
+three bytes sent, and the whole output cap. A scope at its spend or token
+limit asks nothing: every agent stays out and a follow-up queues. Limits on
+runs started or in flight do not apply, since a question starts no run. A
+question that fails or times out is a no.
+
+Set here, it is applied at every start; left out, it is the console's
+(Settings, Workspace, Routing). It changes through its own route,
+`PUT /api/settings/router`, which takes `clients:write`; a workspace settings
+write keeps it as it is.
+A program built on Humagen may pass its own asker as `platform.Config.Router`,
+which comes first.
 
 ### Branding
 
@@ -1714,6 +1762,67 @@ servers and reviews their tool lists in Customize. Changes to schemas,
 metadata or read-only hints require another review; every write tool asks
 that person for approval. MCP clients and credential resolution run in the
 trusted worker, outside the agent sandbox.
+
+Only a run the person's own request started uses their tools. A run another
+agent called acts for nobody and gets none, even when its agent holds
+`person_tools`: a direct call, a nested call, a handoff and a background call
+alike. A person's own background task, a root run in a session only they
+read, still uses them.
+
+They are used only where that person alone reads the answer: their own
+private conversation in the console, with no other participant, or a direct
+message with a Slack app. In a shared conversation, a private one someone
+else takes part in, or a public or private Slack channel, the agent has none
+of their tools and is told to ask the person for a direct message. Each call
+checks this again, so sharing a conversation or adding a participant after
+the tools were offered stops them.
+
+A run that may reach them (it used a person's account, or it answers where
+that person alone reads with a server of theirs) is answered by that person
+alone: a reply or a choice it asks, or its callees ask, is theirs, and anyone
+else approves its calls only as asked, as for a person-scoped provider ([Who is
+asked](../architecture/overview.md#who-is-asked)). What such a run read is not
+taught to shared memory, and a write never goes to the approval agent in Auto:
+it waits for the person.
+
+A conversation that has read with a person's own account keeps it in. From
+the turn that read it, in that turn, every later turn of a conversation that
+person alone reads, and every run any of them calls:
+
+- a call to another agent, and every tool that sends what it is given out of
+  the run (the web, messages, publishing, the shell, new background work or
+  schedules, changes to agents, a query sent with the person's account such
+  as `catalog_query` or `source_search`, and every tool of a tool provider,
+  reads included), waits for that person's approval, which shows the call's
+  arguments: the agent called and its brief, or the address fetched. Nobody
+  else may approve it;
+- a call that also needs someone else's approval is refused, since asking
+  them would show them what was read;
+- a run it calls carries the same mark, so its own outbound tools wait for
+  the person too, and nothing it says is taught to shared memory;
+- Auto hands nothing in it to the approval agent.
+
+Reads and file writes inside the run, and the person's own plugin tools their
+server marks read-only, do not wait; a plugin's other tools wait for the
+person, as they always do. Plugins are not offered in a conversation that
+holds a message from anyone else, even after they were removed from it.
+
+The mark is kept on the run, set when it first reads with a person's account
+or is admitted into such a tree, and on its conversation when that person
+alone reads it, so every later turn there is admitted marked. In a
+conversation others read, what a run found was answered to all of them and
+each later turn is its own poster's request, so only the run that read is
+marked. A call reads two small records to decide. A conversation whose plugins
+were used before this release is marked when they are next used. When a turn
+before one cannot be read, the conversation is kept out of shared memory for
+good, and the server logs it once (`a turn before this one cannot be read`).
+
+The entry agent (`humagen`, or `branding.entry_agent`) ships with
+`person_tools`, so a person reaches their plugins through it without a
+separate agent. It opens nothing on its own: with no `tool_servers` ceiling no
+host is allowed, and a person who connected nothing has no tools. To take the
+grant away, list the tools runs keep in `run.ceilings.tools` and leave
+`person_tools` out.
 
 ### Prompt and evaluation policy
 
