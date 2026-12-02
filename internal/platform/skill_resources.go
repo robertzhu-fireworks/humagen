@@ -113,7 +113,7 @@ func (p *Platform) readPinnedSkillFile(req runtime.Request, tool, requested stri
 		return "", fmt.Errorf("%w: invalid pinned skills", ErrSandbox)
 	}
 	for _, skill := range pinned {
-		if skill.Name != name || skill.PackageID == "" || skill.Version < 1 {
+		if skill.Name != name || skill.Repository == nil && (skill.PackageID == "" || skill.Version < 1) {
 			continue
 		}
 		pkg, err := p.pinnedPackage(req.Tenant, skill)
@@ -142,6 +142,10 @@ func (p *Platform) readPinnedSkillFile(req runtime.Request, tool, requested stri
 // hash the run was admitted with. A later draft is another version, so it
 // is never what this reads.
 func (p *Platform) pinnedPackage(tenant string, skill pinnedSkill) (saigeskills.Skill, error) {
+	if skill.Repository != nil {
+		s, err := p.repositorySkill(context.Background(), tenant, skill.Name, *skill.Repository)
+		return s.Package, err
+	}
 	latest, err := p.SkillLibrary.Find(tenant, skill.PackageID)
 	if err != nil {
 		return saigeskills.Skill{}, fmt.Errorf("%w: no pinned skill file", ErrSandbox)
@@ -233,7 +237,7 @@ func (p *Platform) hostSkillFiles(req runtime.Request, skills []pinnedSkill) (ho
 		if len(skill.Resources) == 0 {
 			continue
 		}
-		if skill.PackageID == "" || skill.Version < 1 || !projects.ValidSkill(skill.Name) {
+		if skill.Repository == nil && (skill.PackageID == "" || skill.Version < 1 || !projects.ValidSkill(skill.Name)) {
 			return hostFiles{}, fmt.Errorf("%w: skill %q is not a pinned package", ErrSandbox, skill.Name)
 		}
 		pkg, err := p.pinnedPackage(req.Tenant, skill)
@@ -250,7 +254,7 @@ func (p *Platform) hostSkillFiles(req runtime.Request, skills []pinnedSkill) (ho
 			if err != nil {
 				return hostFiles{}, fmt.Errorf("%w: a file of skill %q is not in the version this run is pinned to", ErrSandbox, skill.Name)
 			}
-			files = append(files, skillfiles.File{Path: path.Join(skill.Name, clean), Data: data})
+			files = append(files, skillfiles.File{Path: path.Join(skillFileDirectory(skill), clean), Data: data})
 		}
 	}
 	dir, err := skillfiles.Place(req.Tenant, req.RunID, files, skillfiles.Limits{Files: packages * library.MaxPackageFiles, Bytes: packages * library.MaxPackageBytes})

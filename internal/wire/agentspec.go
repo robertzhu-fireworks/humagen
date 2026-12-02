@@ -242,6 +242,13 @@ type Skills struct {
 // project chain.
 const AnySkill = "*"
 
+// RepositorySkillPrefix separates repository skill names from library names.
+const RepositorySkillPrefix = "repo:"
+
+// AnyRepositorySkill opts into any model-invoked skill from a repository
+// whose settings offer skills.
+const AnyRepositorySkill = RepositorySkillPrefix + "*"
+
 // MaxLoadableSkills bounds Skills.Loadable.
 const MaxLoadableSkills = 32
 
@@ -250,11 +257,17 @@ func (s AgentSpec) Loads(name string) bool {
 	if s.Skills == nil || name == "" {
 		return false
 	}
+	if strings.HasPrefix(name, RepositorySkillPrefix) {
+		return slices.Contains(s.Skills.Loadable, AnyRepositorySkill) || slices.Contains(s.Skills.Loadable, name)
+	}
 	return slices.Contains(s.Skills.Loadable, AnySkill) || slices.Contains(s.Skills.Loadable, name)
 }
 
 // loadableSkill is a skill's name as the library takes it (projects.ValidSkill).
-var loadableSkill = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
+var (
+	loadableSkill       = regexp.MustCompile(`^[a-z][a-z0-9]*(-[a-z0-9]+)*$`)
+	repositorySkillName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+)
 
 // validSkills checks Skills.Loadable: "*" alone, or distinct skill names.
 func validSkills(c AgentSpec) error {
@@ -269,10 +282,18 @@ func validSkills(c AgentSpec) error {
 		return err
 	}
 	for _, name := range names {
+		slug, repo := strings.CutPrefix(name, RepositorySkillPrefix)
 		switch {
-		case name == AnySkill && len(names) > 1:
-			return fmt.Errorf("%w: agent %q names %q with other skills; %q already loads any", ErrInvalidAgent, c.Name, AnySkill, AnySkill)
-		case name != AnySkill && (len(name) > 64 || !loadableSkill.MatchString(name)):
+		case name == AnySkill:
+			for _, other := range names {
+				if other != AnySkill && !strings.HasPrefix(other, RepositorySkillPrefix) {
+					return fmt.Errorf("%w: agent %q names %q with other library skills", ErrInvalidAgent, c.Name, AnySkill)
+				}
+			}
+		case name == AnyRepositorySkill:
+		case repo && (len(slug) > 64 || !repositorySkillName.MatchString(slug)):
+			return fmt.Errorf("%w: agent %q may load %q, which is not a repository skill name", ErrInvalidAgent, c.Name, name)
+		case !repo && (len(name) > 64 || !loadableSkill.MatchString(name)):
 			return fmt.Errorf("%w: agent %q may load %q, which is not a skill name", ErrInvalidAgent, c.Name, name)
 		}
 	}

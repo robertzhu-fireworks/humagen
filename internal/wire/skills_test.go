@@ -55,3 +55,19 @@ func TestAnAgentsLoadableSkillsAreKeptWithItsRevision(t *testing.T) {
 		t.Fatalf("valid loadable skills = %v", err)
 	}
 }
+
+func TestRepositorySkillSelectorsRequireTheirOwnOptIn(t *testing.T) {
+	spec := AgentSpec{Name: "reviewer", Provider: "anthropic", Model: "test", SystemPrompt: "Review."}
+	spec.Skills = &Skills{Loadable: []string{AnySkill}}
+	if spec.Loads("repo:review") {
+		t.Fatal("the library wildcard enabled a repository skill")
+	}
+	spec.Skills.Loadable = append(spec.Skills.Loadable, "repo:review")
+	if err := spec.Validate(); err != nil || !spec.Loads("repo:review") || spec.Loads("repo:other") {
+		t.Fatalf("explicit repository skill selection failed: %v", err)
+	}
+	spec.Skills.Loadable = []string{AnyRepositorySkill}
+	if err := spec.Validate(); err != nil || !spec.Loads("repo:review") || spec.Loads("review") {
+		t.Fatalf("repository wildcard also enabled a library skill: %v", err)
+	}
+}
