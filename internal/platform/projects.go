@@ -107,9 +107,15 @@ func (p *Platform) CreateProject(_ context.Context, tenant string, w projects.Wr
 		Kind: in.Kind, Parent: projects.NameOf(in.Parent), Account: in.Account, Instructions: in.Instructions,
 		Members: slices.Clone(in.Members),
 	}
-	// What agents kept under the name before is not the new project's.
-	if err := p.forgetAgentNotesIn(tenant, projects.NameOf(record.Name)); err != nil {
-		return projects.Project{}, fmt.Errorf("platform: the notes agents kept under %q before could not be forgotten: %w", record.Name, err)
+	// What agents kept under the name before is not the new project's. It
+	// is forgotten only when no project holds the name: a create the store
+	// refuses because the name is taken forgets nothing of that project.
+	if _, err := p.Projects.Get(tenant, record.Name); errors.Is(err, projects.ErrNotFound) {
+		if err := p.forgetAgentNotesIn(tenant, projects.NameOf(record.Name)); err != nil {
+			return projects.Project{}, fmt.Errorf("platform: the notes agents kept under %q before could not be forgotten: %w", record.Name, err)
+		}
+	} else if err != nil {
+		return projects.Project{}, err
 	}
 	if in.Template != "" {
 		for _, template := range p.cfg.ProjectTemplates {
