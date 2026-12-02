@@ -30,21 +30,26 @@ test("a draft that names something, or is short, is not searched", () => {
 });
 
 test("the skills that may fit are offered, and picking one hands its name to the bar", async () => {
-  const asked: { project?: string; thread?: string; text?: string }[] = [];
+  const asked: { project?: string; thread?: string; visibility?: string; text?: string }[] = [];
   net = stubFetch({
     "POST /api/skills/suggestions": (body) => {
-      asked.push(body as { project?: string; thread?: string; text?: string });
+      asked.push(body as { project?: string; thread?: string; visibility?: string; text?: string });
       return { enabled: true, skills: [secure] };
     },
   });
   const picked: string[] = [];
   render(
-    <SkillSuggestions thread="" project="" draft={draft} onPick={(name) => picked.push(name)} />,
+    <SkillSuggestions
+      thread="private"
+      project=""
+      draft={draft}
+      onPick={(name) => picked.push(name)}
+    />,
   );
   const pick = await screen.findByRole("button", { name: copy.pickSkill("secure-review") });
   assert.equal(pick.textContent, "$secure-review");
   assert.ok(screen.getByText(copy.skillsSuggested));
-  assert.deepEqual(asked[0], { project: "~", text: draft });
+  assert.deepEqual(asked[0], { project: "~", visibility: "private", text: draft });
   fireEvent.click(pick);
   assert.deepEqual(picked, ["secure-review"]);
 });
@@ -58,11 +63,16 @@ test("a person who has not turned suggestions on is asked once and shown nothing
     },
   });
   const { container, rerender } = render(
-    <SkillSuggestions thread="" project="Field" draft={draft} onPick={() => {}} />,
+    <SkillSuggestions thread="private" project="Field" draft={draft} onPick={() => {}} />,
   );
   await waitFor(() => assert.equal(asked, 1));
   rerender(
-    <SkillSuggestions thread="" project="Field" draft={`${draft} again`} onPick={() => {}} />,
+    <SkillSuggestions
+      thread="private"
+      project="Field"
+      draft={`${draft} again`}
+      onPick={() => {}}
+    />,
   );
   await new Promise((resolve) => setTimeout(resolve, 600));
   assert.equal(asked, 1);
@@ -74,7 +84,7 @@ test("a failed read shows nothing", async () => {
     "POST /api/skills/suggestions": () => new Response("{}", { status: 500 }),
   });
   const { container } = render(
-    <SkillSuggestions thread="" project="" draft={draft} onPick={() => {}} />,
+    <SkillSuggestions thread="private" project="" draft={draft} onPick={() => {}} />,
   );
   await new Promise((resolve) => setTimeout(resolve, 600));
   assert.equal(container.textContent, "");

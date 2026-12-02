@@ -175,3 +175,44 @@ func TestAnAgentThatLoadsSkillsIsToldWhichMayFit(t *testing.T) {
 		t.Fatalf("an agent that loads no skill was given hints: %s", last("plain"))
 	}
 }
+
+// A person's own skills are suggested for a new conversation only when it
+// starts private, and in an existing one only where she alone reads it as
+// her plugins and live sources require (ownThread): a session in a tree a
+// Slack thread started is not hers alone, though no one else is in it.
+func TestOwnSkillsAreSuggestedOnlyWhereSheAloneReads(t *testing.T) {
+	p := suggesting(t, &cast{})
+	suggestFor(t, p, admin.Subject, true)
+	draft := "Look for leaked tokens in the login handler"
+	own := func(in platform.SkillSuggestionsInput) bool {
+		t.Helper()
+		in.Project, in.Text = projects.Root, draft
+		got, err := p.SuggestSkills(admin, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(got.Skills, func(s projects.SkillRef) bool { return s.Name == "token-audit" })
+	}
+	if !own(platform.SkillSuggestionsInput{Visibility: "private"}) {
+		t.Fatal("a new private conversation was not offered her skill")
+	}
+	if own(platform.SkillSuggestionsInput{Visibility: "shared"}) || own(platform.SkillSuggestionsInput{}) {
+		t.Fatal("a new conversation started in a channel, or one that says nothing, was offered her skill")
+	}
+	root, err := p.Threads.Create(tenant, threads.Thread{ID: "th-00000000005ac1a0", Channel: "general", Visibility: threads.Private, CreatedBy: admin.Subject,
+		Participants: []threads.Participant{{Kind: threads.Person, Name: admin.Subject, Owner: true}},
+		Surface:      &threads.Surface{Client: "slack", Channel: "C01SHARED", TS: "1700000000.000100"},
+		Session:      &threads.SessionIdentity{Agent: "mine", Parent: "slack://T0/C01SHARED/1700000000.000100"}}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := p.Threads.Create(tenant, threads.Thread{ID: "th-00000000005ac1a1", Channel: "general", Visibility: threads.Private, CreatedBy: admin.Subject,
+		Participants: []threads.Participant{{Kind: threads.Person, Name: admin.Subject, Owner: true}},
+		Session:      &threads.SessionIdentity{Agent: "mine", Parent: root.ID}}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if own(platform.SkillSuggestionsInput{Thread: child.ID}) {
+		t.Fatal("a session in a tree a Slack thread started was offered her skill")
+	}
+}

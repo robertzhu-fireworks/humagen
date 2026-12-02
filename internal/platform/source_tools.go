@@ -127,27 +127,37 @@ func (p *Platform) ownPrivateConversation(req runtime.Request) (runs.Run, string
 	if person == "" {
 		return runs.Run{}, "", knowledge.ProviderError{Cause: knowledge.AuthExpired}
 	}
-	thread, err := p.Threads.Get(req.Tenant, run.Thread)
-	if err != nil || thread.Visibility != threads.Private {
-		return runs.Run{}, "", fmt.Errorf("%w: live results require your own private conversation", knowledge.ErrInvalid)
+	if err := p.ownThread(req.Tenant, run.Thread, person); err != nil {
+		return runs.Run{}, "", err
 	}
-	// A session in a tree a surface started answers on that surface, a
-	// child session that copied its root's people too: it is not the
-	// person's own private conversation.
-	if sf, ok := p.treeSurface(req.Tenant, run.Thread); !ok || sf != nil {
-		return runs.Run{}, "", fmt.Errorf("%w: live results require your own private conversation", knowledge.ErrInvalid)
+	return run, person, nil
+}
+
+// ownThread is nil when person alone reads a console conversation: a
+// private one they take part in, with no other person, in no tree a
+// surface started. A session in a tree a surface started answers on that
+// surface, a child session that copied its root's people too: it is not
+// the person's own private conversation.
+func (p *Platform) ownThread(tenant, id, person string) error {
+	notOwn := fmt.Errorf("%w: live results require your own private conversation", knowledge.ErrInvalid)
+	thread, err := p.Threads.Get(tenant, id)
+	if err != nil || thread.Visibility != threads.Private {
+		return notOwn
+	}
+	if sf, ok := p.treeSurface(tenant, id); !ok || sf != nil {
+		return notOwn
 	}
 	own := false
 	for _, participant := range thread.Participants {
 		if participant.Kind == threads.Person {
 			if participant.Name != person {
-				return runs.Run{}, "", fmt.Errorf("%w: live results require your own private conversation", knowledge.ErrInvalid)
+				return notOwn
 			}
 			own = true
 		}
 	}
 	if !own {
-		return runs.Run{}, "", knowledge.ErrNotFound
+		return knowledge.ErrNotFound
 	}
-	return run, person, nil
+	return nil
 }

@@ -156,7 +156,10 @@ function ChatBar({
   thread,
   ...rest
 }: Omit<Parameters<typeof Composer>[0], "tags" | "plus"> & {
-  /** Where the draft is posted, "" for a new conversation: given, skills that may fit it are offered. */
+  /**
+   * Where the draft is posted: a conversation's id, or for a new one how it
+   * starts, "private" or "shared". Given, skills that may fit it are offered.
+   */
   thread?: string;
   /** The row under the bar, built from what the bar completes, in place of `footer`. */
   besideFor?: (choices: Completion) => ReactNode;
@@ -834,7 +837,7 @@ export function Chat({
       )}
       <ChatBar
         project={where}
-        thread={suggestSkills ? (threadId ?? "") : undefined}
+        thread={suggestSkills ? (threadId ?? (startChannel ? "shared" : "private")) : undefined}
         agents={agents}
         agentsRead={agentsRead && !agentsFailed}
         homes={homes}

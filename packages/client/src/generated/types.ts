@@ -7371,6 +7371,7 @@ export interface SuggestSkillsResponse {
 export interface SuggestSkillsBody {
   project?: string;
   thread?: string;
+  visibility?: "private" | "shared";
   text: string;
 }
 

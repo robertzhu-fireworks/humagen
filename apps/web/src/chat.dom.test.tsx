@@ -1561,18 +1561,26 @@ test("the project picked in the settings menu files the first message there, and
 });
 
 test("the bar offers skills that may fit a draft, and picking one writes it ahead of the words", async () => {
+  const asked: unknown[] = [];
   openChat(
     workspace("lead"),
     { suggestSkills: true },
     {
-      "POST /api/skills/suggestions": () => ({
-        enabled: true,
-        skills: [{ name: "review", description: "Reviews a change", argument_hint: "", from: "" }],
-      }),
+      "POST /api/skills/suggestions": (body) => {
+        asked.push(body);
+        return {
+          enabled: true,
+          skills: [
+            { name: "review", description: "Reviews a change", argument_hint: "", from: "" },
+          ],
+        };
+      },
     },
   );
   fireEvent.change(box(), { target: { value: "Look over the login change for leaks" } });
   const pick = await screen.findByRole("button", { name: defaultCopy.threads.pickSkill("review") });
+  // Home starts a private conversation, and says so.
+  assert.equal((asked[0] as { visibility?: string }).visibility, "private");
   fireEvent.click(pick);
   await waitFor(() => assert.equal(box().value, "$review Look over the login change for leaks"));
 });

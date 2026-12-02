@@ -40,7 +40,7 @@ export function SkillSuggestions({
   onPick,
 }: {
   project: string;
-  /** The conversation the draft is posted in, "" for a new one. */
+  /** The conversation the draft is posted in, or for a new one "private" or "shared". */
   thread: string;
   draft: string;
   onPick: (name: string) => void;
@@ -57,7 +57,7 @@ export function SkillSuggestions({
     const timer = setTimeout(() => {
       call<{ enabled: boolean; skills: SuggestedSkill[] }>("POST", "/api/skills/suggestions", {
         project: project === "" ? "~" : project,
-        ...(thread ? { thread } : {}),
+        ...(thread === "private" || thread === "shared" ? { visibility: thread } : { thread }),
         text: draft.slice(0, MAX_DRAFT),
       })
         .then((r) => {

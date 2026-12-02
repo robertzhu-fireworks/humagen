@@ -8691,8 +8691,9 @@ skills a message posted in the project could name that match the
 draft, best first, found by BM25 over each skill's name, description
 and instructions; only strong matches are offered. The project
 chain's skills come first; the person's own are offered only for a
-new conversation or one they alone read, and never in place of a
-chain skill of the same name. A draft that names a skill already
+new conversation that starts `private`, or one they alone read (a
+private console conversation in no tree a surface started), and
+never in place of a chain skill of the same name. A draft that names a skill already
 gets none. `enabled` is false, with no skills, for anyone who has not
 turned suggestions on. A suggestion is only offered: nothing is
 applied until the person names the skill. The draft is in the body,

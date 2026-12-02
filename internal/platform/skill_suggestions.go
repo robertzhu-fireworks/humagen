@@ -40,11 +40,13 @@ const MaxSkillSuggestions = join.Shortlist
 const MaxSuggestText = 4000
 
 // SkillSuggestionsInput is a draft to suggest skills for: where it is
-// posted, and its text. Thread is "" for a new conversation.
+// posted, and its text. Thread is "" for a new conversation, which
+// Visibility says how it starts: "private" or "shared".
 type SkillSuggestionsInput struct {
-	Project string `json:"project,omitempty"`
-	Thread  string `json:"thread,omitempty"`
-	Text    string `json:"text"`
+	Project    string `json:"project,omitempty"`
+	Thread     string `json:"thread,omitempty"`
+	Visibility string `json:"visibility,omitempty"`
+	Text       string `json:"text"`
 }
 
 // SkillSuggestions is what a person is offered for a draft: whether they
@@ -63,18 +65,17 @@ func (p *Platform) SuggestSkills(who auth.Principal, in SkillSuggestionsInput) (
 	if utf8.RuneCountInString(in.Text) > MaxSuggestText {
 		return out, fmt.Errorf("%w: a draft is searched for skills up to %d characters", threads.ErrInvalid, MaxSuggestText)
 	}
-	alone := true
+	person := humanSubject(who)
+	// Her own skills only where she alone reads: a new conversation that
+	// starts private, or her own private one as her plugins and live
+	// sources require (ownThread).
+	alone := in.Visibility == string(threads.Private)
 	if in.Thread != "" {
 		if !p.SeesThread(who, in.Thread) {
 			return out, threads.ErrNotFound
 		}
-		th, err := p.ThreadRecord(who.Tenant, in.Thread)
-		if err != nil {
-			return out, threads.ErrNotFound
-		}
-		alone = onlyFor(th, humanSubject(who))
+		alone = person != "" && p.ownThread(who.Tenant, in.Thread, person) == nil
 	}
-	person := humanSubject(who)
 	if person == "" || !p.suggestsSkills(who.Tenant, person) {
 		return out, nil
 	}
@@ -87,20 +88,6 @@ func (p *Platform) SuggestSkills(who auth.Principal, in SkillSuggestionsInput) (
 		out.Skills = append(out.Skills, skillRef(m.pinnedSkill))
 	}
 	return out, nil
-}
-
-// onlyFor reports whether person alone reads a console conversation: a
-// private one with no other person in it, on no surface.
-func onlyFor(th threads.Thread, person string) bool {
-	if person == "" || th.Visibility != threads.Private || th.Surface != nil {
-		return false
-	}
-	for _, pt := range th.Participants {
-		if pt.Kind == threads.Person && pt.Name != person {
-			return false
-		}
-	}
-	return true
 }
 
 // suggestsSkills reports whether person turned skill suggestions on.
