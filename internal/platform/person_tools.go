@@ -304,6 +304,21 @@ func (p *Platform) aloneWith(req runtime.Request, person string) error {
 	return nil
 }
 
+// aloneIn is aloneWith made of a conversation rather than a run, so it can
+// be asked before the run exists: nil when person alone reads thread and
+// nobody else has posted in it.
+func (p *Platform) aloneIn(tenant, thread, person string) error {
+	refused := &notOffered{err: errNotAlone, note: notAloneNote}
+	a, err := p.threadAudience(tenant, thread, person)
+	if err != nil || !a.direct() || a.person != person {
+		return refused
+	}
+	if others, err := p.othersPosted(tenant, thread, person); err != nil || others {
+		return refused
+	}
+	return nil
+}
+
 // othersPosted reports whether a conversation holds a message anyone but
 // person posted: read from the thread's record (threads.PostedOnlyBy), or,
 // for a record from before it kept who posted, from its messages, at most

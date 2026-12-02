@@ -62,7 +62,13 @@ func TestPersonalMemoryStaysWithOwnerAndNeedsSharedProjectOptIn(t *testing.T) {
 	if _, err := p.Prefs.SetPersonal(tenant, who.Subject, next); err != nil {
 		t.Fatal(err)
 	}
-	if got := run("shared-with-opt-in", "Shared"); !strings.Contains(wire.TextOf(got.Tag()), note.Text) || !strings.Contains(wire.TextOf(got.Tag()), next.Briefing) {
+	// A run of a shared project with no conversation is read by the
+	// project's readers: the person's own layers stay out of it even with
+	// the opt-in (TestOptedInNotesReachOnlyWhereThePersonAloneReads).
+	if got := run("shared-with-opt-in", "Shared"); strings.Contains(wire.TextOf(got.Tag()), note.Text) || strings.Contains(wire.TextOf(got.Tag()), next.Briefing) {
+		t.Fatal("personal context sent to a run other people read")
+	}
+	if got := run("own-with-briefing", personal.Name); !strings.Contains(wire.TextOf(got.Tag()), note.Text) || !strings.Contains(wire.TextOf(got.Tag()), next.Briefing) {
 		t.Fatal("explicit personal context choices ignored")
 	}
 	before := notesOf(t, p.Memory, tenant, owner)[0].Uses

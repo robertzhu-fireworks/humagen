@@ -2,6 +2,27 @@
 
 Steps an operator runs once, after a release that needs them.
 
+## A person's briefing and notes stay with that person
+
+From this release a person's briefing, and the personal notes they let into
+a project, go with a turn only where that person alone reads the answer:
+their own private console conversation, a direct message with the Slack
+app, or a run in their own project with no conversation. Nothing needs to
+be run.
+
+- A shared conversation, a session someone else was brought into, a
+  schedule's session and a run of a shared project (`POST /api/runs`
+  without a conversation) no longer get them.
+- A session started before this release whose agent was sent someone's
+  briefing or notes keeps them in its transcript. Once anyone else reads
+  that session, every later turn in it, its starter's too, is answered as a
+  handed-off session is: on its own, sent the conversation, and never that
+  transcript. The session is read once for this, on its next message.
+- Replace every process at once, or stop the old ones before the new ones
+  answer. A process still on an earlier release does not mark a session it
+  sends a briefing in, so a session it answers after a new process read it
+  is not found holding one.
+
 ## Restricted channels and rolling back
 
 **Warning: once any channel is restricted, do not run a binary from before
