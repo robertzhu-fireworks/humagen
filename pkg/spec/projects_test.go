@@ -138,6 +138,13 @@ func TestEachProjectCheckNamesItsPath(t *testing.T) {
 			tree(`{name: Field, channels: [{name: ops, slack: {client: slack-acme, channel: C0123}}]}`, `{name: Launch, channels: [{name: general, slack: {client: slack-acme, channel: C0123}}]}`),
 			`workspace.projects[1].channels[0].slack.channel: C0123 of slack-acme is bound at workspace.projects[0].channels[0].slack.channel already`,
 		},
+		// A restricted channel's members: never null, general or bound, and
+		// each a subject or role once.
+		"members on general":         {tree(`{name: Field, channels: [{name: general, members: [ana]}]}`), `workspace.projects[0].channels[0].members: general is read by everyone`},
+		"members on a bound channel": {tree(`{name: Field, channels: [{name: ops, members: [ana], slack: {client: slack-acme, channel: C0123}}]}`), `workspace.projects[0].channels[0].slack: a restricted channel is bound to no Slack channel`},
+		"everyone as a member":       {tree(`{name: Field, channels: [{name: ops, members: ["*"]}]}`), `workspace.projects[0].channels[0].members[0]: a channel names people or roles, not *`},
+		"one member twice":           {tree(`{name: Field, channels: [{name: ops, members: [ana, ana]}]}`), `workspace.projects[0].channels[0].members[1]: "ana" is members[0] again`},
+		"a member role with a space": {"    channels: [{name: ops, members: [\"role:field eng\"]}]\n", `workspace.channels[0].members[0]: "role:field eng" is not a role`},
 		// Experts: who, 1 to 8 topics, at most 50.
 		"an expert with no topics":    {tree(`{name: Field, experts: [{who: "okta|00u1ana", topics: []}]}`), `workspace.projects[0].experts[0].topics: from 1 to 8 topics, not 0`},
 		"an expert topic in capitals": {tree(`{name: Field, experts: [{who: "okta|00u1ana", topics: [Billing]}]}`), `workspace.projects[0].experts[0].topics[0]: "Billing" is not a topic`},
@@ -389,4 +396,41 @@ func TestTheLanguagesBoundsAreTheProjectStores(t *testing.T) {
 	if RootParent != projects.RootAddress {
 		t.Errorf("the workspace is written %q in the spec and %q in addresses", RootParent, projects.RootAddress)
 	}
+}
+
+// A channel's members keep absent, empty and listed apart through a load
+// and back out of the file the console writes.
+func TestAChannelsMembersKeepAbsentEmptyAndListedApart(t *testing.T) {
+	// null is refused, so a list written wrong never opens a channel.
+	if _, err := loadBody(t, platformWith(tree(`{name: Field, channels: [{name: ops, members: null}]}`))); err == nil || !strings.Contains(err.Error(), "members: null is not a list") {
+		t.Fatalf("members written as null = %v", err)
+	}
+	body := tree(`{name: Field, channels: [{name: open}, {name: closed, members: []}, {name: deals, members: ["okta|00u1ana", "role:sales"]}]}`)
+	cfg, err := loadBody(t, platformWith(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(cfg Config) {
+		t.Helper()
+		cs := cfg.Platforms[0].Spec.Workspace.Projects[0].Channels
+		if cs[0].Members.Set || !cs[1].Members.Set || len(cs[1].Members.List) != 0 || !cs[2].Members.Set || len(cs[2].Members.List) != 2 {
+			t.Fatalf("members read as %+v, %+v, %+v", cs[0].Members, cs[1].Members, cs[2].Members)
+		}
+		if cs[0].Members.Ptr() != nil || cs[1].Members.Ptr() == nil || len(*cs[1].Members.Ptr()) != 0 {
+			t.Fatal("the record's members lose absent or empty")
+		}
+	}
+	check(cfg)
+	out, err := Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(out), "members: []") {
+		t.Fatalf("the written file lost the closed channel's []:\n%s", out)
+	}
+	again, err := loadBody(t, string(out))
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	check(again)
 }

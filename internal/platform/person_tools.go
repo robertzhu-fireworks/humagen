@@ -14,10 +14,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/urmzd/humagen/internal/mcptools"
-	"github.com/urmzd/humagen/internal/toolprovider"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/personctx"
 	"github.com/urmzd/humagen/pkg/threads"
+	"github.com/urmzd/humagen/pkg/toolprovider"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/runtime"
@@ -299,6 +299,21 @@ func (p *Platform) aloneWith(req runtime.Request, person string) error {
 		return refused
 	}
 	if others, err := p.othersPosted(req.Tenant, run.Thread, person); err != nil || others {
+		return refused
+	}
+	return nil
+}
+
+// aloneIn is aloneWith made of a conversation rather than a run, so it can
+// be asked before the run exists: nil when person alone reads thread and
+// nobody else has posted in it.
+func (p *Platform) aloneIn(tenant, thread, person string) error {
+	refused := &notOffered{err: errNotAlone, note: notAloneNote}
+	a, err := p.threadAudience(tenant, thread, person)
+	if err != nil || !a.direct() || a.person != person {
+		return refused
+	}
+	if others, err := p.othersPosted(tenant, thread, person); err != nil || others {
 		return refused
 	}
 	return nil

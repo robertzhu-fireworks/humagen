@@ -109,42 +109,45 @@ func askerOfRun(r runs.Run) Asker {
 // "(imported, not said here)"; the opening line then says what that mark
 // means.
 // The newest turns that fit in limit bytes are kept, at least the newest one,
-// and it says how many earlier turns were left out. Nothing is summarized.
+// and it says how many earlier turns were left out. Ask summarizes nothing:
+// AskSummarized stands a summary in for the turns left out.
 // With no turn before it, it is the words alone.
 func Ask(before []Turn, limit int, names Names, by Asker, text string) string {
 	if countTurns(before) == 0 {
 		return text
 	}
+	s := speakersOf(before, names)
+	return s.render(before, before, "", limit, by, text)
+}
+
+// speakersOf labels the people of a whole room, in the order they speak.
+func speakersOf(before []Turn, names Names) *speakers {
 	s := &speakers{names: names, numbers: map[string]int{}}
 	for _, t := range before {
 		for _, a := range askers(t) {
 			s.asker(a)
 		}
 	}
-	var kept [][]string
-	size := 0
-	for i := len(before) - 1; i >= 0; i-- {
-		ls := s.lines(before[i])
-		if len(ls) == 0 {
-			continue
-		}
-		n := 0
-		for _, l := range ls {
-			n += len(l) + 1
-		}
-		if size+n > limit && len(kept) > 0 {
-			break
-		}
-		size += n
-		kept = append(kept, ls)
-	}
+	return s
+}
+
+// render writes the transcript of the turns of rest that fit in limit
+// bytes, newest first, at least the newest one, after head, a line that
+// stands for the turns of before ahead of rest. It says how many turns of
+// rest were left out.
+func (s *speakers) render(before, rest []Turn, head string, limit int, by Asker, text string) string {
+	kept := s.newest(rest, limit)
 	var b strings.Builder
 	b.WriteString(transcriptOpen)
 	if slices.ContainsFunc(before, func(t Turn) bool { return t.Imported != nil }) {
 		b.WriteString(importedNote)
 	}
 	b.WriteString("\n")
-	if omitted := countTurns(before) - len(kept); omitted > 0 {
+	if head != "" {
+		b.WriteString(head)
+		b.WriteString("\n")
+	}
+	if omitted := countTurns(rest) - len(kept); omitted > 0 {
 		fmt.Fprintf(&b, "(%d earlier turns omitted)\n", omitted)
 	}
 	for i := len(kept) - 1; i >= 0; i-- {
@@ -157,6 +160,35 @@ func Ask(before []Turn, limit int, names Names, by Asker, text string) string {
 	b.WriteString("\n\n")
 	b.WriteString(text)
 	return b.String()
+}
+
+// newest is the lines of the newest turns that fit in limit bytes, newest
+// first, at least the newest one.
+func (s *speakers) newest(turns []Turn, limit int) [][]string {
+	var kept [][]string
+	size := 0
+	for i := len(turns) - 1; i >= 0; i-- {
+		ls := s.lines(turns[i])
+		if len(ls) == 0 {
+			continue
+		}
+		n := linesSize(ls)
+		if size+n > limit && len(kept) > 0 {
+			break
+		}
+		size += n
+		kept = append(kept, ls)
+	}
+	return kept
+}
+
+// linesSize is what a turn's lines take in a transcript, in bytes.
+func linesSize(ls []string) int {
+	n := 0
+	for _, l := range ls {
+		n += len(l) + 1
+	}
+	return n
 }
 
 // What the agent is told about the turns ahead of the words it answers.

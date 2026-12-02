@@ -79,6 +79,8 @@ export interface SessionFixtures {
   /** A session shared in Launch, which offers a side thread, and the side thread opened from it. */
   shared: AgentSession;
   side?: AgentSession;
+  /** A private conversation in Launch, whose Share dialog offers #pricing, restricted to the reader. */
+  draft: string;
   /** DES-093: sessions answered by their agent, by the agents, only when named, and one handed off. */
   whoAgent: AgentSession;
   whoDecide: AgentSession;
@@ -225,6 +227,27 @@ export async function seedSessionFixtures(call: Call): Promise<SessionFixtures> 
   } catch (error) {
     if (!(error instanceof Error) || !/side: (404|405) /.test(error.message)) throw error;
   }
+  // #pricing is restricted to the reader where the server restricts channels;
+  // a checkout from before them creates it open, as the "before" picture.
+  const me = await call<{ principal: { subject: string } }>("GET", "/api/me");
+  try {
+    await call("POST", "/api/projects/Launch/channels", {
+      name: "pricing",
+      purpose: "Price sheets",
+      members: [me.principal.subject],
+    });
+  } catch (error) {
+    if (!(error instanceof Error) || !/channels: 400 /.test(error.message)) throw error;
+    await call("POST", "/api/projects/Launch/channels", {
+      name: "pricing",
+      purpose: "Price sheets",
+    });
+  }
+  const draft = await call<{ thread: { id: string } }>("POST", "/api/threads", {
+    project: "Launch",
+    visibility: "private",
+    text: "Draft the price sheet for the partners.",
+  });
   const who = (mode?: "decide" | "named") =>
     start({ agent: "screens-writer", text: INLINE_CODE_ASK }).then(async (session) => {
       if (mode)
@@ -241,6 +264,7 @@ export async function seedSessionFixtures(call: Call): Promise<SessionFixtures> 
   const handedOff = await start({ agent: "screens-writer", text: INLINE_CODE_ASK });
   await call("POST", `/api/sessions/${handedOff.id}/handoff`, { agent: "screens-reader" });
   return {
+    draft: draft.thread.id,
     work,
     review,
     child,

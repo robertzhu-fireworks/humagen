@@ -22,6 +22,9 @@ import { clamp, ease, mix, n, out, span, track } from "./motion.ts";
  * It is markup and a stylesheet, with no script, so a page of static HTML
  * can hold it. Anyone who asked for less motion sees the mark, still.
  *
+ * A page that has more to say than the mark plays the landing alone (4 and
+ * 5): the cubes are already in their places, looking in, and go down.
+ *
  * The host sets its size with --mark-intro-size (6rem when unset), and its
  * colours with --mark-intro-ink and --mark-intro-ground (the theme's
  * foreground and background when unset).
@@ -60,8 +63,13 @@ const HOVER = 0.85; // how far in front of the page they hover, in marks
 const FAR = 6.3; // where they start: just behind the viewer, who is 6 marks away
 const APART = 0.9; // how much further apart they go round
 
+/** Where the landing alone starts: the round is over, and the cubes hover in their places. */
+const LANDING = SPIN + ROUND;
+
 /** When the act is over and the mark stands: a host times what follows from this. */
 export const markIntroRest = REST;
+/** The same for the landing alone. */
+export const markIntroLandingRest = REST - LANDING;
 
 /** How far round the group has gone at a moment, in degrees. */
 const turned = (t: number) => 360 * ease(span(t, SPIN, SPIN + ROUND));
@@ -104,13 +112,17 @@ function pose(c: (typeof cubes)[number], i: number, t: number) {
   };
 }
 
-/** The cubes' keyframes: for each, where it is, its counter-turn, its own turn, its eyes and its shadow. */
-function act() {
-  const steps = Math.round((REST / 1000) * 24);
-  const times = Array.from({ length: steps + 1 }, (_, k) => (REST * k) / steps);
+/**
+ * The cubes' keyframes from a moment of the act to its end: for each, where
+ * it is, its counter-turn, its own turn, its eyes and its shadow. key names
+ * them, so the whole act and the landing alone can be on one page.
+ */
+function act(from: number, key: string) {
+  const steps = Math.round(((REST - from) / 1000) * 24);
+  const times = Array.from({ length: steps + 1 }, (_, k) => from + ((REST - from) * k) / steps);
   const rules = [
     track(
-      "mark-intro-orbit",
+      `${key}-orbit`,
       times.map((t) => `transform:rotateZ(${n(turned(t))}deg)`),
     ),
   ];
@@ -120,28 +132,28 @@ function act() {
       `calc(${n(p.far * c.dx)}vmin + var(--u)*${n(p.apart * c.ox)}),calc(${n(p.far * c.dy)}vmin + var(--u)*${n(p.apart * c.oy)})`;
     rules.push(
       track(
-        `mark-intro-arm-${i}`,
+        `${key}-arm-${i}`,
         poses.map((p) => `transform:translate3d(${place(p)},calc(var(--m)*${n(p.z)}))`),
       ),
       track(
-        `mark-intro-upright-${i}`,
+        `${key}-upright-${i}`,
         poses.map((p) => `transform:rotateZ(${n(-p.angle)}deg)`),
       ),
       track(
-        `mark-intro-turn-${i}`,
+        `${key}-turn-${i}`,
         poses.map(
           (p) => `transform:rotateX(${n(p.rx)}deg) rotateY(${n(p.ry)}deg) rotateZ(${n(p.rz)}deg)`,
         ),
       ),
       track(
-        `mark-intro-eyes-${i}`,
+        `${key}-eyes-${i}`,
         poses.map((p) => `translate:calc(var(--u)*${n(p.ex)}) calc(var(--u)*${n(p.ey)})`),
       ),
       // The shadow stays on the page under the cube: wide and faint while the
       // cube is high, and gone when it is down, since a square of the mark
       // has none.
       track(
-        `mark-intro-shadow-${i}`,
+        `${key}-shadow-${i}`,
         poses.map(
           (p) =>
             `transform:translate3d(calc(var(--u)*${n(p.apart * c.ox)}),calc(var(--u)*${n(p.apart * c.oy + 1.4 * p.lift)}),calc(var(--u)*${-DEPTH})) rotateZ(${n(-p.angle)}deg) scale(${n(1 + 0.45 * p.lift)});opacity:${n(p.seen * 0.3 * Math.min(1, p.lift * 6))}`,
@@ -170,7 +182,7 @@ const sheetOf = (k: number) => {
   return `.mark-intro-sheet-${k}{transform:${back};background:${paint}}`;
 };
 
-const styles = `
+const fixed = `
 .mark-intro{position:relative;display:block;--m:var(--mark-intro-size,6rem);--u:calc(var(--m)/32);--ink:var(--mark-intro-ink,var(--aui-fg));--ground:var(--mark-intro-ground,var(--aui-bg));width:var(--m);height:var(--m)}
 .mark-intro-flat{display:block;width:100%;height:100%;color:var(--ink)}
 .mark-intro-flat>svg{display:block;width:100%;height:100%}
@@ -187,44 +199,83 @@ ${Array.from({ length: SHEETS }, (_, k) => sheetOf(k)).join("\n")}
 .mark-intro-eyes>i{position:absolute;top:33.3%;width:14.4%;height:22.2%;border-radius:999px;background:var(--ground)}
 .mark-intro-eyes>i:first-child{left:26.1%}
 .mark-intro-eyes>i:last-child{left:59.4%}
-@media (prefers-reduced-motion: no-preference) {
-  .mark-intro-solid {
+`;
+
+/**
+ * What moves, from a moment of the act to its end. The whole act comes into
+ * focus as it flies in. The landing alone starts in focus, and its rules are
+ * said for its own root, so they win where both are on one page.
+ */
+function moving(from: number) {
+  const whole = from === 0;
+  const key = whole ? "mark-intro" : "mark-intro-landing";
+  const at = whole ? "" : ".mark-intro-landing ";
+  const len = REST - from;
+  const focus = whole ? "mark-intro-focus 1300ms cubic-bezier(0.33, 1, 0.68, 1) both,\n      " : "";
+  // A blink that is before the start is not played.
+  const blinks = (i: number) =>
+    [LOOK + 420 + i * 70, SPIN + ROUND + 60 + i * 40]
+      .filter((when) => when >= from)
+      .map((when) => `,\n      mark-intro-blink 240ms ease-in-out ${when - from}ms`)
+      .join("");
+  return `@media (prefers-reduced-motion: no-preference) {
+  ${at}.mark-intro-solid {
     display: block;
     animation:
-      mark-intro-focus 1300ms cubic-bezier(0.33, 1, 0.68, 1) both,
-      mark-intro-gone 1ms linear ${REST}ms forwards;
+      ${focus}mark-intro-gone 1ms linear ${len}ms forwards;
   }
-  .mark-intro-flat { animation: mark-intro-there 1ms linear ${REST}ms backwards; }
-  .mark-intro-orbit { animation: mark-intro-orbit ${REST}ms linear both; }
+  ${at}.mark-intro-flat { animation: mark-intro-there 1ms linear ${len}ms backwards; }
+  ${at}.mark-intro-orbit { animation: ${key}-orbit ${len}ms linear both; }
 ${cubes
   .map(
-    (_, i) => `  .mark-intro-arm-${i} { animation: mark-intro-arm-${i} ${REST}ms linear both; }
-  .mark-intro-upright-${i} { animation: mark-intro-upright-${i} ${REST}ms linear both; }
-  .mark-intro-turn-${i} { animation: mark-intro-turn-${i} ${REST}ms linear both; }
-  .mark-intro-shadow-${i} { animation: mark-intro-shadow-${i} ${REST}ms linear both; }
-  .mark-intro-eyes-${i} {
+    (_, i) => `  ${at}.mark-intro-arm-${i} { animation: ${key}-arm-${i} ${len}ms linear both; }
+  ${at}.mark-intro-upright-${i} { animation: ${key}-upright-${i} ${len}ms linear both; }
+  ${at}.mark-intro-turn-${i} { animation: ${key}-turn-${i} ${len}ms linear both; }
+  ${at}.mark-intro-shadow-${i} { animation: ${key}-shadow-${i} ${len}ms linear both; }
+  ${at}.mark-intro-eyes-${i} {
     animation:
-      mark-intro-eyes-${i} ${REST}ms linear both,
-      mark-intro-blink 240ms ease-in-out ${LOOK + 420 + i * 70}ms,
-      mark-intro-blink 240ms ease-in-out ${SPIN + ROUND + 60 + i * 40}ms;
+      ${key}-eyes-${i} ${len}ms linear both${blinks(i)};
   }`,
   )
   .join("\n")}
 }
-${act()}
+${act(from, key)}
 @keyframes mark-intro-blink { 50% { scale: 1 0.1; } }
-@keyframes mark-intro-focus { from { filter: blur(12px); } to { filter: blur(0); } }
-@keyframes mark-intro-gone { to { visibility: hidden; } }
+${whole ? "@keyframes mark-intro-focus { from { filter: blur(12px); } to { filter: blur(0); } }\n" : ""}@keyframes mark-intro-gone { to { visibility: hidden; } }
 @keyframes mark-intro-there { from { visibility: hidden; } }
 `;
+}
+
+/** A stylesheet is made when it is first asked for, and once. */
+const sheets = new Map<number, string>();
+function styles(from: number) {
+  let css = sheets.get(from);
+  if (css === undefined) {
+    css = fixed + moving(from);
+    sheets.set(from, css);
+  }
+  return css;
+}
 
 const solid = "mark-intro-3d";
 
-/** The Humagen mark, arriving once and then still. */
-export function MarkIntro({ className, style }: { className?: string; style?: CSSProperties }) {
+/**
+ * The Humagen mark, arriving once and then still. With landing it plays the
+ * end of the act alone: the cubes are in their places and go down.
+ */
+export function MarkIntro({
+  className,
+  style,
+  landing = false,
+}: {
+  className?: string;
+  style?: CSSProperties;
+  landing?: boolean;
+}) {
+  const root = landing ? "mark-intro mark-intro-landing" : "mark-intro";
   return (
-    <div className={className ? `mark-intro ${className}` : "mark-intro"} style={style}>
-      <style>{styles}</style>
+    <div className={className ? `${root} ${className}` : root} style={style}>
+      <style>{styles(landing ? LANDING : 0)}</style>
       <div className="mark-intro-solid" aria-hidden="true">
         <div className="mark-intro-view">
           <div className={`mark-intro-orbit ${solid}`}>

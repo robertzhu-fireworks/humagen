@@ -767,6 +767,7 @@ spec:
         channels:
           - {name: renewals, purpose: Renewal work}
           - {name: general, slack: {client: slack-acme, channel: C0123GLOBEX}}  # a Slack thread there is a shared thread here
+          - {name: pricing, members: ["okta|00u1ana", "role:pricing"]}      # read by these alone; left out, the project's readers. [] closes it
         experts: [{who: "okta|00u1ana", topics: [billing, renewals]}]
         agents: {allow: [globex-helper, lead]}  # narrows: only these run here and below
         members: [{who: "okta|00u1ana", role: owner}]   # no "*": members only, read by its members alone
@@ -1457,6 +1458,7 @@ or declares `general` to set its purpose:
 | `purpose` | none | one line, at most 200 characters, sent to every agent answering in the channel |
 | `default` | none | no longer read: the workspace default answers a message that tags no agent. A file that sets it still starts, with a load note |
 | `slack` | unbound | `{client, channel}`: a Slack client's id and a Slack channel's (`C...` or `G...`, never a direct message) whose threads are shared threads here. One Slack channel is bound once in the file. The client need not exist yet: until it does the binding binds nothing. The app's bot must already be in the channel |
+| `members` | the project's readers | a list that restricts the channel, and every thread, run, file and notification in it, to the project's readers who match one entry: a subject, or `role:<name>` for its holders (a machine matches only its own subject). At most 100, none blank, `*` or twice. `[]` closes it to everyone but `projects:govern`; `null` is refused. Not on `general`, not with `slack`, and not on a channel that is a client's home or holds threads from Slack or GitHub. The file owns a list it declares; removing the field restores the project's audience, and a file that never declared it keeps what the console set |
 
 `experts` names who answers for some topics, here and below: at most 50, each
 `{who, topics}`, where `who` is a person's subject or `role:<name>` and
@@ -1762,14 +1764,27 @@ when a run uses it, so there is nothing to read or pass when deploying:
 |------|----------|---------------------------|
 | `system.blobs` | disk, memory, s3, gcs | a `blob.Store` |
 | `system.bus` | memory, postgres | a `bus.Bus` |
+| `system.knowledge.embedder` | none, hashing, openai, vertex | a `knowledge.Embedder` |
+| `system.sandbox` | docker, local, unisolated | an `isolation.Leaser` |
+| `system.speech` | none, groq, openai | a `speech.Transcriber` |
+| `system.realtime` | none, openai | a `realtime.Provider` |
 | `system.extensions[]` | none | something with `Run(ctx) error`, run beside the server |
-| `platform.models[]` | anthropic, openai, google | a `native.ProviderFunc` |
+| `platform.models[]` | anthropic, openai, google, groq | a `native.ProviderFunc` |
 | `platform.tools[]` | mcp | a `runtime.Catalog` |
+| `platform.connectors[]` | bigquery, snowflake, gcs, s3 | a `catalog.Crawler`, a `catalog.Querier`, or both |
 
-`humagen.WithKind(slot, name, factory)` registers one. The factory is given its
-block as JSON and decodes it strictly itself, so its fields get the same
-unknown-field errors as the built-ins'. Sign-in and stores are built in only,
-for now.
+`humagen.WithKind(slot, name, factory)` registers one, and the `humagen` package
+has a constant for each slot (`humagen.Embedder`, `humagen.Connectors` and the
+rest). The factory is given its block as JSON and decodes it strictly itself,
+so its fields get the same unknown-field errors as the built-ins'. Sign-in,
+stores, egress and deploy are built in only
+([RFC 0015](../rfcs/0015-distributions.md) says why, and what changes).
+
+Every option of the `humagen` package takes types a program in another module
+can name: `toolprovider.Provider`, `toolprovider.Tool` and `toolprovider.Store`
+from `github.com/urmzd/humagen/pkg/toolprovider`, `secret.Resolver` from
+`pkg/secret`, and `humagen.Peer` for a connector. `TestPublicFaceNamesNoInternalType`
+fails when an option names a type under `internal/`.
 
 `humagen.WithRuntime(rt)` runs every turn on your own `turn.Runtime`
 (`github.com/urmzd/saige/flow/turn`) in place of the native saige
@@ -1824,7 +1839,8 @@ file:
 | `github.com/urmzd/orchagent/sandbox/...` | `github.com/urmzd/saige/sandbox/...` |
 | `flow/turn/native/saigetypes`, `ragtypes`, `agenttest` | `github.com/urmzd/saige/agent/types`, `rag/types`, `agent/agenttest` |
 | `flow/runschema` | Humagen's `internal/runschema` |
-| `flow/toolprovider`, `flow/mcptools` | Humagen's `internal/toolprovider`, `internal/mcptools` |
+| `flow/toolprovider` | `github.com/urmzd/humagen/pkg/toolprovider` |
+| `flow/mcptools` | Humagen's `internal/mcptools`; its `Secret` and `Resolver` are `github.com/urmzd/humagen/pkg/secret` |
 | the embedders of `flow/knowledge` | `github.com/urmzd/humagen/pkg/dense` |
 | orchagent's `flow` root package (`flow.New`, `flow.App`) | gone: compose `runtime.New(durable.New(ledger, queue), resolver, bus, ...)` from `saige/flow/runtime`, as `internal/platform/platform.go` does |
 | `flow/dispatch`, the Jira, webhook and author connectors, the knowledge store | not carried into saige, and not used by Humagen |

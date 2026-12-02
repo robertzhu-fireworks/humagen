@@ -63,7 +63,9 @@ func TestARunsMemoryIsInstalledAndItsChangesKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"me/memory/" + memory.NotePath(mine.ID), "project/memory/lead/" + memory.NotePath(agent.ID)} {
+	// The agent's workspace-wide notes are read-only beside its notes in
+	// the project the run is filed in.
+	for _, name := range []string{"me/memory/" + memory.NotePath(mine.ID), "project/memory/@workspace-agent/lead/" + memory.NotePath(agent.ID)} {
 		if _, err := root.Stat(name); err != nil {
 			t.Fatalf("%s was not installed: %v", name, err)
 		}
@@ -91,17 +93,22 @@ func TestARunsMemoryIsInstalledAndItsChangesKept(t *testing.T) {
 	if got := promptAtOf(t, p.Memory, tenant, memory.PersonalOwner("ada"), "Notes", time.Now()); !strings.Contains(got, "Ada works from Toronto.") {
 		t.Fatalf("the person's own memory did not keep the run's note: %q", got)
 	}
-	if got := promptOf(t, p.Memory, tenant, "lead"); strings.Contains(got, "noon") {
+	// It is the agent's in the project the run is filed in.
+	here := memory.AgentOwnerIn(personal.Name, "lead")
+	if got := promptOf(t, p.Memory, tenant, here); strings.Contains(got, "noon") {
 		t.Fatal("a run's write to the agent's memory skipped approval")
 	}
 	pending := pendingOf(t, p.Memory, tenant)
-	if len(pending) != 1 || pending[0].Agent != "lead" || pending[0].Note.Text != "Deploys happen at noon." || pending[0].Note.By != run.ID {
+	if len(pending) != 1 || pending[0].Agent != here || pending[0].Note.Text != "Deploys happen at noon." || pending[0].Note.By != run.ID {
 		t.Fatalf("pending = %+v", pending)
 	}
-	if n, err := p.ApproveMemory(tenant, "lead", []string{pending[0].Note.ID}); n != 1 || err != nil {
+	if n, err := p.ApproveMemory(tenant, here, []string{pending[0].Note.ID}); n != 1 || err != nil {
 		t.Fatalf("approve = %d, %v", n, err)
 	}
-	if got := promptOf(t, p.Memory, tenant, "lead"); !strings.Contains(got, "noon") {
+	if got := promptOf(t, p.Memory, tenant, "lead"); strings.Contains(got, "noon") {
+		t.Fatal("a note the run wrote in a project reached the agent's workspace-wide notes")
+	}
+	if got := promptOf(t, p.Memory, tenant, here); !strings.Contains(got, "noon") {
 		t.Fatalf("an approved proposal is not sent: %q", got)
 	}
 

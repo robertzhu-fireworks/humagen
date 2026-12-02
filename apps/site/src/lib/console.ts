@@ -49,12 +49,14 @@ export function mark(size = 23): string {
 }
 
 /**
- * The mark, arriving: four cubes with eyes fly in, look at each other, go
- * round and land as the mark, once. It is markup and a stylesheet, so it
- * ships no JavaScript either. With less motion asked for it is the mark.
+ * The mark, landing: four cubes with eyes hover in their places, turn round
+ * and go down as the mark, once, in a little over a second. The page has a
+ * headline to get to, so it does not play the whole act. It is markup and a
+ * stylesheet, so it ships no JavaScript either. With less motion asked for
+ * it is the mark.
  */
 export function markIntro(): string {
-  return renderToStaticMarkup(createElement(MarkIntro));
+  return renderToStaticMarkup(createElement(MarkIntro, { landing: true }));
 }
 
 export { agentInitials };

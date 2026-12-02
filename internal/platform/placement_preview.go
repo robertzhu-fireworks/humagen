@@ -121,6 +121,9 @@ func (p *Platform) previewPlacement(ctx context.Context, who auth.Principal, th 
 	}
 	digest := sha256.Sum256(raw)
 	audience := "Everyone who can read the destination project"
+	if channelRecord.Restricted() {
+		audience = "Only the destination channel's members"
+	}
 	if target, ok := tree.Get(project); ok && target.PersonalOwner != "" {
 		audience = "Only the destination personal project's owner"
 	}

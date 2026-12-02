@@ -3504,10 +3504,10 @@ export const defaultCopy = {
   splash: {
     /**
      * The line under the name, for a person who is here before they have a
-     * place: it says so, and says what is coming. A deployment says its own
-     * with branding.copy.
+     * place: it says so, and says who gives them one. A deployment that has
+     * more to promise says its own, as "splash.soon" in branding.copy.
      */
-    soon: "You are early. Your team's agents arrive here soon.",
+    soon: "You do not have a role in this workspace yet. Ask an admin for one.",
     signedInAs: (name: string) => `Signed in as ${name}.`,
     signOut: "Sign Out",
   },
@@ -5381,6 +5381,18 @@ export const defaultCopy = {
       cost: "Cost",
     },
     contextUsed: (used: string, window: string) => `${used} of ${window} tokens`,
+    /** Memory: what this session keeps for every agent answering in it. */
+    memory: "Memory",
+    memoryEmpty: "Nothing kept yet",
+    memoryPlaceholder: "Add a note",
+    memoryAdd: "Keep",
+    memoryProposed: "Proposed",
+    memoryApprove: "Approve",
+    memoryRemove: "Remove",
+    memoryDiscard: "Discard",
+    memoryFailed: "Memory could not be read.",
+    memorySaveFailed: "That change was not kept. Try again.",
+    memoryCount: (n: number) => `${n} kept`,
     /** Connectors. */
     connectors: "Connectors",
     connected: (n: number) => `${n} connected`,
@@ -6064,6 +6076,10 @@ export const defaultCopy = {
     /** Under the project, once an agent has run in the conversation. */
     shareProjectFixed: "The project can't change once an agent has answered here.",
     shareChannel: "Channel",
+    /** A channel restricted to its members, as the Share dialog names it, and what sharing into one means in place of shareLede. */
+    membersOnly: (channel: string) => `${channel} (members only)`,
+    shareLedeMembers:
+      "Only the channel's members read it there. Each person you add is told in their inbox; someone who isn't a member of the channel isn't added. Selected agents that can't answer there are taken off.",
     shareAdd: "People to add",
     shareAddHint: "Type a name or a handle",
     /** Once shared: who was told, and who the share named but did not add, each with the platform's reason. */

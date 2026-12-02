@@ -16,7 +16,6 @@ import (
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/runtime"
 
-	"github.com/urmzd/humagen/internal/toolprovider"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
@@ -25,6 +24,7 @@ import (
 	"github.com/urmzd/humagen/pkg/runs"
 	runsettings "github.com/urmzd/humagen/pkg/settings"
 	"github.com/urmzd/humagen/pkg/threads"
+	"github.com/urmzd/humagen/pkg/toolprovider"
 )
 
 var threadSeq atomic.Int64

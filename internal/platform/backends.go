@@ -370,6 +370,9 @@ func (p *Platform) openStores(cfg Config) error {
 	// Who was told how to link is kept with the reviews' count, in memory
 	// without a store, so a note is still sent once.
 	p.linkPrompts = state.NewTable[linkPrompt](reviews, "link_prompts")
+	// One summary per conversation, its text bounded (threads.MaxSummary)
+	// and its source too (maxSummarySource), kept with the reviews' count.
+	p.histories = state.NewTable[historyRecord](reviews, "history_summaries")
 	p.approvalClaims = reviews
 	p.RepoSettings = reposettings.Open(perRequest)
 	if cfg.ConnectionAuth != nil {
