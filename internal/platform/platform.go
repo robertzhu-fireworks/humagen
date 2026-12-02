@@ -959,6 +959,9 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	if existing, err := p.Runs.Get(tag.Tenant, runID); err == nil {
 		return existing, nil
 	}
+	if err := p.keepAcceptedRepositoryGuidance(&tag, edge); err != nil {
+		return runs.Run{}, err
+	}
 	project, within, client, err := p.placeOf(tag, edge)
 	if err != nil {
 		return runs.Run{}, err
