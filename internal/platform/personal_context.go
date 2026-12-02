@@ -18,7 +18,7 @@ import (
 
 // noteKinds are the layers of remembered notes, which a read policy of Ask or
 // Never withholds.
-var noteKinds = map[string]bool{"agent_notes": true, "notes": true, "project_notes": true, "ancestor_notes": true, "personal_notes": true, "conversation_notes": true}
+var noteKinds = map[string]bool{"agent_notes": true, "agent_project_notes": true, "notes": true, "project_notes": true, "ancestor_notes": true, "personal_notes": true, "conversation_notes": true}
 
 // The headings a person's own layers open with. They are how a turn's stored
 // text is known to carry them (carriesPersonal).
@@ -57,6 +57,9 @@ func (p *Platform) recordContextUse(tag event.Envelope, project string) {
 		return
 	}
 	owners := []string{tag.Agent}
+	if project != "" {
+		owners = append(owners, memory.AgentOwnerIn(project, tag.Agent))
+	}
 	for _, pr := range p.Projects.Tree(tag.Tenant).Chain(project) {
 		owners = append(owners, memory.ProjectOwner(pr.Name))
 	}
