@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.226.0 (2026-12-02)
+
+### Features
+
+- **examples**: a template distribution, built and started from its own module in CI (#636) ([638d9a3](https://github.com/urmzd/humagen/commit/638d9a3be956602d9ffaa12dc356b6b694a84c49))
+- **humagen**: every public option takes types another module can name (#635) ([0e7c012](https://github.com/urmzd/humagen/commit/0e7c0129084199b841523e865989410530688e9d))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.225.0...v0.226.0)
+
+
 ## 0.224.0 (2026-12-02)
 
 ### Features
