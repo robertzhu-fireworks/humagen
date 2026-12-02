@@ -2492,7 +2492,9 @@ control implies an authenticated browser connection.
   servers sections at `/customize/{section}`, with permission-filtered tabs.
 - Personal MCP clients run in the trusted worker using the existing credential
   resolver and person-scoped MCP session path. Agents need an explicit
-  `person_tools` registry grant. Workspace and project host ceilings still apply.
+  `person_tools` registry grant; the entry agent ships with it. A run another
+  agent called acts for nobody and gets none. Workspace and project host
+  ceilings still apply.
 - A person previews and approves the exact tool list. Schema, description,
   tool additions/removals or readOnlyHint changes stop the server's tools until
   approved again. Revocation also stops admitted runs. Only a readOnlyHint

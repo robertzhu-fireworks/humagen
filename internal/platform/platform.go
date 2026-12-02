@@ -346,6 +346,9 @@ type Platform struct {
 	// renamedProviders notes, once per workspace and name, a stored model
 	// provider name read as the name it was renamed to (readProvider).
 	renamedProviders sync.Map
+	// unknownTurns notes, once per conversation, that a turn before one
+	// could not be read (completionPersonData).
+	unknownTurns     sync.Map
 	surfaceRecords   *surfaceRecords
 	ConnectionAuth   *connectionauth.Manager
 	GitHubInstall    *githubinstall.Manager
@@ -1027,6 +1030,13 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	}
 	if err := p.Runs.Record(acc.RunID, tag, wire.RevOf(acc.Version)); err != nil {
 		return runs.Run{}, err
+	}
+	// A run a tree that read with a person's own account calls, and a later
+	// turn of a conversation that did, carries that mark (private_tree.go).
+	if p.admittedPrivate(tag, edge) {
+		if err := p.markPrivateLocked(tag.Tenant, acc.RunID); err != nil {
+			return runs.Run{}, err
+		}
 	}
 	p.recordContextUse(tag, project)
 	// Who asked, by every name they go by now: a mapping removed later does
