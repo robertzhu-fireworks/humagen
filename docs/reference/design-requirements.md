@@ -1516,8 +1516,8 @@ same activity again makes no sense.
 - A project picked from the plus menu shows inside the prompt bar, not under
   it, so the bar keeps its height. Nothing is below it. An agent
   picked there is a mention in the box (DES-041).
-- Starter suggestions are centered. When they overflow, they scroll sideways
-  with fades and chevrons at the ends.
+- Starter suggestions stack as plain, left-aligned buttons beneath the composer.
+  Each label can wrap. Selecting a starter appends its agent and text to the draft.
 - A new conversation's first message posts before anything queued behind it.
   If it fails, its words return to the composer and nothing queued is sent.
 - Binary image, PDF, Office, audio and video files travel as bounded uploads,
@@ -2718,6 +2718,11 @@ and split-pane visual acceptance, live provider behavior and measured browser
 request totals remain open.
 
 ### DES-075: A calm Home and states that say whose move it is
+
+New groups the greeting, composer and available starters on one flat surface.
+The first visit shows a vertical list when the workspace offers starters.
+The returning view keeps the prompt in the same place.
+[Light and dark phone and desktop captures](../assets/flat-landing/) cover the ready, loading, failed and empty agent states.
 
 Home is the greeting and the composer, with nothing listed under them (owner
 request, 2026-11-21: "no need to show projects or anything"). The Projects

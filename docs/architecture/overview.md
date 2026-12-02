@@ -584,6 +584,8 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
 
 ## Status
 
+The New page groups the prompt and optional starter rows on one surface. [Design evidence](../reference/design-requirements.md#des-075-a-calm-home-and-states-that-say-whose-move-it-is).
+
 `humagen import sessions` keeps in each session's document what its export
 holds: every turn's time and original id, tool calls linked to their results
 (ChatGPT's too), attachments by name, type and size, and each branch in a

@@ -35,13 +35,13 @@ export function workspaceScreens(call: Call): Screen[] {
           Math.abs(beforeTyping.height - afterTyping.height) < 1,
         "Typing a short draft does not move or collapse the starter suggestions",
       );
-      // Starters scroll sideways when they overflow; each fits once scrolled to.
+      // Every starter fits the column, including on a phone.
       for (const choice of await suggestions.getByRole("button").all()) {
         await choice.scrollIntoViewIfNeeded();
         const box = await choice.boundingBox();
         assert.ok(
           box && box.x >= 0 && box.x + box.width <= (page.viewportSize()?.width ?? 0),
-          "Every starter fits the viewport once scrolled to",
+          "Every starter fits the viewport",
         );
       }
     },

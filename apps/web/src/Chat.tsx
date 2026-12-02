@@ -34,7 +34,6 @@ import { LazyFrame } from "./lazy.tsx";
 import { PlusMenu, RunsConversation, ThreadRoom } from "./pages.ts";
 import { emptySelection, mentionPicks, type Selection } from "./plusSelection.ts";
 import { type ConversationPanel, type ConversationView, href } from "./route.ts";
-import { Scroller } from "./Scroller.tsx";
 import { SessionSettings } from "./SessionPickers.tsx";
 import { ComposerFooter } from "./SessionUsage.tsx";
 import { DEFAULT_SETUP, type SessionSetup, useSessionOptions } from "./sessionOptions.ts";
@@ -1037,24 +1036,23 @@ export function Chat({
           @mentioned at the start, the one way a message names who answers it.
         */}
         {canRun && starters.length > 0 && (
-          // Centered under the bar; past its width the row scrolls, with chevrons.
-          <Scroller
-            label={defaultCopy.chat.suggestions}
-            className="mx-auto w-full max-w-4xl px-4 sm:px-5"
+          <ul
+            aria-label={defaultCopy.chat.suggestions}
+            className="flex flex-col items-start gap-0.5 px-4"
           >
             {starters.map((st) => (
-              <li key={`${st.agent}:${st.label}`} className="shrink-0">
+              <li key={`${st.agent}:${st.label}`} className="max-w-full">
                 <button
                   type="button"
                   onClick={() => setSeed({ text: `@${st.agent} ${st.text}`, mode: "append" })}
-                  className="inline-flex min-h-10 pointer-coarse:min-h-11 max-w-[calc(100vw-2rem)] items-center gap-2 whitespace-nowrap rounded-aui border border-aui-border px-3 py-2 text-left text-aui-xs text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
+                  className="flex min-h-10 max-w-full items-center gap-3 rounded-aui px-3 py-2 text-left text-aui-sm text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent pointer-coarse:min-h-11"
                 >
-                  <AgentMark name={st.agent} size={14} />
-                  <span className="min-w-0 truncate">{st.label}</span>
+                  <AgentMark name={st.agent} size={16} />
+                  <span className="min-w-0 break-words">{st.label}</span>
                 </button>
               </li>
             ))}
-          </Scroller>
+          </ul>
         )}
       </HomePage>
     );

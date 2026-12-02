@@ -919,11 +919,11 @@ test("the settings control closes the menu it opened, and a press outside closes
   assert.equal(screen.queryByRole("dialog", { name: chat.setup.label }), null);
 });
 
-test("all starter suggestions stay in one centered row that scrolls past its width, hiding none", async () => {
+test("Home shows each available starter as a row in the labelled list", async () => {
   const builtin = [...agents, agent("humagen-analyst"), agent("humagen"), agent("humagen-writer")];
   openChat(workspace("lead"), { agents: builtin });
   const list = await screen.findByRole("list", { name: chat.suggestions });
-  assert.ok(list.className.split(/\s+/).includes("overflow-x-auto"));
+  assert.equal(within(list).getAllByRole("listitem").length, 2);
   assert.equal(within(list).getAllByRole("button").length, 2);
   assert.ok(
     [...list.querySelectorAll("li")].every((row) => !row.className.split(/\s+/).includes("hidden")),
