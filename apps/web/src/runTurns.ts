@@ -4,7 +4,6 @@ import type { Run } from "./adapter.ts";
 import { api } from "./api.ts";
 import { EARLY_JOURNALS } from "./early.ts";
 import { isEnded } from "./format.ts";
-import { readTrace } from "./responseSource.ts";
 import { hueOf } from "./ui.tsx";
 
 /**
@@ -64,9 +63,13 @@ export function rebuildLast(runs: readonly Run[], wait = JOURNAL_WAIT_MS): Promi
   if (!last.length) return Promise.resolve();
   let timer: ReturnType<typeof setTimeout> | undefined;
   return Promise.race([
-    Promise.allSettled([...last.map(rebuildTurn), ...last.map((run) => readTrace(run))]).then(
-      () => {},
-    ),
+    Promise.allSettled([
+      ...last.map(rebuildTurn),
+      // The traces are the conversation's own code's to read: Home does not load it.
+      import("./responseSource.ts").then(({ readTrace }) =>
+        Promise.allSettled(last.map((run) => readTrace(run))),
+      ),
+    ]).then(() => {}),
     new Promise<void>((done) => {
       timer = setTimeout(done, wait);
     }),

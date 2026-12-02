@@ -1037,6 +1037,11 @@ export const OPENING_REUSE_MS = 5000;
  */
 const reading = new Map<string, { read: Promise<unknown>; at?: number }>();
 
+/** Forgets every read kept for `opening`, as a new server (a test's) needs. */
+export function forgetReads(): void {
+  reading.clear();
+}
+
 /** The collection a path is in: `/api/agents/x/skills` is in `/api/agents`. */
 const collectionOf = (path: string) => path.split(/[/?]/, 3).join("/");
 
