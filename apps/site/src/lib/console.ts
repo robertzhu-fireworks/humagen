@@ -1,5 +1,5 @@
 // The console's own pieces, rendered to static markup at build time: its
-// icons (lucide geometry, 24px grid, 2px stroke), the Humagen mark, agent
+// icons (lucide geometry, 24px grid, 2px stroke), the Humagen mark and its arrival, agent
 // initials and button classes. Nothing here ships JavaScript to the page.
 import {
   BotIcon,
@@ -19,6 +19,7 @@ import { cn } from "@humagen/render-web/lib/utils";
 import { buttonVariants } from "@humagen/render-web/ui/button";
 import { agentInitials } from "@humagen/web/AgentOrb";
 import { HumagenMark } from "@humagen/web/HumagenMark";
+import { MarkIntro } from "@humagen/web/MarkIntro";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -45,6 +46,15 @@ export function icon(name: IconName, size = 16, className = ""): string {
 
 export function mark(size = 23): string {
   return renderToStaticMarkup(createElement(HumagenMark, { size }));
+}
+
+/**
+ * The mark, arriving: four cubes with eyes fly in, look at each other, go
+ * round and land as the mark, once. It is markup and a stylesheet, so it
+ * ships no JavaScript either. With less motion asked for it is the mark.
+ */
+export function markIntro(): string {
+  return renderToStaticMarkup(createElement(MarkIntro));
 }
 
 export { agentInitials };
