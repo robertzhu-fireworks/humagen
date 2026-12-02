@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.230.0 (2026-12-02)
+
+### Features
+
+- **skills**: suggest skills that fit a message that names none (#620) ([9c71f44](https://github.com/urmzd/humagen/commit/9c71f44735a1c135d5b1db3be84919920fbd0f72))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.229.0...v0.230.0)
+
+
 ## 0.224.0 (2026-12-02)
 
 ### Features
