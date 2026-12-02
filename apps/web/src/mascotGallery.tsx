@@ -1,4 +1,5 @@
 import { Mascot, type MascotPersona, mascotPersonas, type OrbState } from "@humagen/web";
+import { MarkAct, type MarkActName } from "@humagen/web/MarkAct";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@humagen/render-web/fonts.css";
@@ -9,6 +10,10 @@ import "./styles.css";
  * Open /mascot-gallery.html on the dev server; add `?theme=light` for the
  * light theme. It calls nothing on the platform and is not part of the built
  * console.
+ *
+ * Under them, Humagen's own mark as four boxes with eyes, in each of its acts
+ * (MarkAct). No page of the console shows an act yet: this is where they are
+ * seen.
  */
 const states: [OrbState, string][] = [
   ["idle", "Idle"],
@@ -28,8 +33,50 @@ const looks: Record<MascotPersona, [string, string]> = {
   spy: ["Humagen", "oklch(0.64 0.19 25)"],
   plain: ["Helper", "oklch(0.72 0.13 85)"],
 };
+/** Each act of the mark: its name, and what it shows for someone who cannot see it. */
+const acts: [MarkActName, string, string][] = [
+  ["blink", "Blink", "They stand still and blink."],
+  [
+    "chase",
+    "Chase",
+    "They run round a ring after each other, each one larger than the one in front.",
+  ],
+  ["leapfrog", "Leapfrog", "One goes round the ring, round the outside of each neighbour in turn."],
+  [
+    "line",
+    "Line and build",
+    "They form a line, a wave goes along it, and they build the mark again.",
+  ],
+  ["spread", "Spread", "They pull in tight, burst apart to four sizes, and come home."],
+  ["story", "The whole act", "They chase, form a line, build the mark, and spread."],
+];
 if (new URLSearchParams(location.search).get("theme") === "light")
   document.documentElement.dataset.theme = "light";
+
+/** The mark as boxes: one cell per act, in the page's own black or white. */
+function MarkActs() {
+  return (
+    <section data-testid="mark-acts">
+      <h2 className="mt-10 mb-4 text-aui-muted text-aui-sm">The mark as boxes</h2>
+      <div className="grid max-w-[60rem] grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4">
+        {acts.map(([act, name, shows]) => (
+          <figure
+            key={act}
+            data-act={act}
+            className="m-0 overflow-hidden rounded-aui-lg border border-[var(--humagen-rule)]"
+          >
+            <MarkAct
+              act={act}
+              label={`The Humagen mark as four boxes with eyes. ${shows}`}
+              style={{ width: "100%" }}
+            />
+            <figcaption className="px-3 pb-3 text-aui-sm">{name}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 function Gallery() {
   return (
@@ -74,6 +121,7 @@ function Gallery() {
           </span>
         ))}
       </div>
+      <MarkActs />
     </main>
   );
 }
