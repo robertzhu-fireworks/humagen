@@ -20533,6 +20533,7 @@ components:
       - run.child.parked.v1
       - run.completed.v1
       - run.context.compacted.v1
+      - run.context.loaded.v1
       - run.delta.citation.v1
       - run.delta.text.v1
       - run.delta.thinking.v1
@@ -21316,6 +21317,7 @@ components:
       - "$ref": "#/components/schemas/ChildParkedEvent"
       - "$ref": "#/components/schemas/RunCompletedEvent"
       - "$ref": "#/components/schemas/ContextCompactedEvent"
+      - "$ref": "#/components/schemas/ContextLoadedEvent"
       - "$ref": "#/components/schemas/CitationEvent"
       - "$ref": "#/components/schemas/TextDeltaEvent"
       - "$ref": "#/components/schemas/ThinkingDeltaEvent"
@@ -21357,6 +21359,7 @@ components:
           run.child.parked.v1: "#/components/schemas/ChildParkedEvent"
           run.completed.v1: "#/components/schemas/RunCompletedEvent"
           run.context.compacted.v1: "#/components/schemas/ContextCompactedEvent"
+          run.context.loaded.v1: "#/components/schemas/ContextLoadedEvent"
           run.delta.citation.v1: "#/components/schemas/CitationEvent"
           run.delta.text.v1: "#/components/schemas/TextDeltaEvent"
           run.delta.thinking.v1: "#/components/schemas/ThinkingDeltaEvent"
@@ -21571,6 +21574,43 @@ components:
           properties:
             type: {type: string, const: run.context.compacted.v1}
             data: {$ref: "#/components/schemas/CompactionPayload"}
+    ContextLoadedEvent:
+      description: Repository guidance provenance and processing status. Sent to readers that opt in to run.context.
+      allOf:
+        - $ref: "#/components/schemas/EventEnvelope"
+        - type: object
+          required: [type, data]
+          properties:
+            type: {type: string, const: run.context.loaded.v1}
+            data: {$ref: "#/components/schemas/ContextLoaded"}
+    ContextLoaded:
+      description: Metadata for the repository guidance a run read. Instruction text and skill contents are omitted.
+      type: object
+      additionalProperties: false
+      required: [repository, ref, digest, files]
+      properties:
+        repository: {type: string}
+        ref: {type: string}
+        digest: {type: string}
+        files:
+          type: array
+          items: {$ref: "#/components/schemas/ContextFile"}
+        offered_skills:
+          type: array
+          items: {type: string}
+    ContextFile:
+      type: object
+      additionalProperties: false
+      required: [path, format, hash, bytes, status]
+      properties:
+        path: {type: string}
+        format: {type: string}
+        hash: {type: string}
+        bytes: {type: integer, minimum: 0}
+        scope: {type: array, items: {type: string}}
+        status: {type: string}
+        reason: {type: string}
+        stripped: {type: integer, minimum: 0}
     CitationEvent:
       description: A passage the turn was grounded in.
       allOf:

@@ -873,7 +873,7 @@ func (p *Platform) executor(groups runtime.ToolGroupSource) (turn.Runtime, error
 	if p.cfg.Runtime != nil {
 		inner := sandbox.Sandboxed(p.cfg.Runtime, sandbox.Plane{Control: plane, Tools: tools},
 			sandbox.WithReplicas(p.slots()), sandbox.WithLogger(p.log))
-		return callExecutor{inner: inner, resolve: p.resolveRevision, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood}, nil
+		return callExecutor{inner: inner, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood}, nil
 	}
 	exec, err := runtime.NewSandbox(plane, tools, p.Agents.Resolver(),
 		runtime.WithCatalog(p.operationsCatalog(p.cfg.Ext.catalog(p.registryTools()), groups)),
@@ -899,7 +899,7 @@ func (p *Platform) executor(groups runtime.ToolGroupSource) (turn.Runtime, error
 	if err != nil {
 		return nil, fmt.Errorf("platform: sandbox: %w", err)
 	}
-	return callExecutor{inner: exec, resolve: p.resolveRevision, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood}, nil
+	return callExecutor{inner: exec, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood}, nil
 }
 
 // Invoke accepts an event for the one agent it names and starts its run. The
@@ -912,6 +912,7 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	wire.DeleteMeta(&tag, wire.MetaSession)
 	wire.DeleteMeta(&tag, wire.MetaSourceAlert)
 	wire.DeleteMeta(&tag, wire.MetaHandedOff)
+	wire.DeleteMeta(&tag, wire.MetaRepositoryGuidance)
 	if p.handedOffAt(ctx, tag) {
 		meta := wire.Meta(tag)
 		meta[wire.MetaHandedOff] = "true"
@@ -941,6 +942,13 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	// together. Two tenants offering the same tag id name two different runs,
 	// so a trigger's id, chosen outside, cannot join another tenant's run.
 	runID := runtime.RunID(tag.Tenant, tag.ID)
+	// Repository reads and blob writes have their own deadline. Keep them
+	// outside the admission lock so another run can start while they wait.
+	if _, err := p.Runs.Get(tag.Tenant, runID); err != nil {
+		if err := p.pinRepositoryGuidance(ctx, &tag, edge); err != nil {
+			return runs.Run{}, err
+		}
+	}
 
 	// Admission and acceptance are one step, so the count a policy is judged
 	// on always includes every run already let in.

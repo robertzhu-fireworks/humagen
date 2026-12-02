@@ -65,3 +65,31 @@ func (c *RepoContext) Validate() error {
 	}
 	return nil
 }
+
+// DiscoveryFormats applies the repository's format allowlist and the kinds
+// of guidance it enabled. A Cursor rule may be either kind.
+func (c RepoContext) DiscoveryFormats() []projectcontext.Format {
+	var out []projectcontext.Format
+	for _, f := range contextFormats {
+		if c.Formats != nil && !slices.Contains(c.Formats, f) {
+			continue
+		}
+		switch f {
+		case projectcontext.FormatAgentsSkill, projectcontext.FormatClaudeSkill,
+			projectcontext.FormatCopilotSkill, projectcontext.FormatGeminiSkill,
+			projectcontext.FormatCodexSkill, projectcontext.FormatClaudeCommand, projectcontext.FormatGeminiCommand:
+			if c.Skills == SkillsOffer {
+				out = append(out, f)
+			}
+		case projectcontext.FormatCursorRule:
+			if c.Enabled() {
+				out = append(out, f)
+			}
+		default:
+			if c.Instructions {
+				out = append(out, f)
+			}
+		}
+	}
+	return out
+}

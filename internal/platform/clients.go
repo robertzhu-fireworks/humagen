@@ -20,6 +20,7 @@ import (
 
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/internal/mcptools"
+	"github.com/urmzd/humagen/internal/repoguidance"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/integrations/github"
@@ -645,6 +646,7 @@ func (p *Platform) dial(c clients.Client, secrets resolved) (*seat, error) {
 		if r, ok := api.(repoReader); ok && (app || p.cfg.GitHubAPI != nil) {
 			st.repos = r
 		}
+		st.guidance, _ = api.(repoguidance.GitHubAPI)
 		if files, ok := api.(github.FileAPI); ok {
 			st.files = files
 		}
