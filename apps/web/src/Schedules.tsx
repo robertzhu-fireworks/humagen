@@ -1,5 +1,7 @@
 import { defaultCopy } from "@humagen/components";
 import { GitHubIcon, SlackIcon } from "@humagen/render-web";
+import { toast } from "@humagen/render-web/ui/sonner";
+import { Switch } from "@humagen/render-web/ui/switch";
 import { type FormEvent, useEffect, useState } from "react";
 import type { Run } from "./adapter.ts";
 import {
@@ -10,6 +12,7 @@ import {
   type Schedule,
   type ScheduleView,
 } from "./api.ts";
+import { Pill } from "./cards.tsx";
 import { inWords, presets } from "./cron.ts";
 import { type ProjectRef, projectOptions, titleIn } from "./projects.ts";
 import {
@@ -24,12 +27,13 @@ import {
   field,
   Label,
   Menu,
+  MoreMenu,
   Page,
-  PageActions,
   Problem,
   primary,
   rows,
   Section,
+  SkeletonRows,
   textLink,
 } from "./ui.tsx";
 
@@ -257,16 +261,21 @@ function saveSchedule(name: string, body: Schedule): Promise<unknown> {
  */
 export function Schedules({
   schedules,
+  loading = false,
+  readError = false,
   agents,
   projects = [],
   selected = null,
   onSelect,
   canWrite,
   onChanged,
+  onScheduleChanged,
   onOpenRun,
   onOpenAgent,
 }: {
   schedules: ScheduleView[];
+  loading?: boolean;
+  readError?: boolean;
   agents: Revision[];
   /** Projects a schedule can file its tasks in, each named by its title. */
   projects?: ProjectRef[];
@@ -275,10 +284,12 @@ export function Schedules({
   onSelect?: (name: string | null) => void;
   canWrite: boolean;
   onChanged: () => void;
+  onScheduleChanged?: (schedule: ScheduleView) => void;
   onOpenRun: (id: string) => void;
   onOpenAgent?: (name: string) => void;
 }) {
   const [adding, setAdding] = useState(false);
+  const [toggling, setToggling] = useState(false);
   const [editing, setEditing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [own, setOwn] = useState<string | null>(null);
@@ -313,55 +324,79 @@ export function Schedules({
   };
 
   if (open) {
+    const back = { label: "Automations", onClick: () => select(null) };
+    const title = <span className="whitespace-normal [overflow-wrap:anywhere]">{open}</span>;
     const s = schedules.find((x) => x.name === open);
+    if (!s && (loading || readError)) {
+      return (
+        <Page title={title} back={back}>
+          {readError ? (
+            <Problem
+              message="Could not load schedules."
+              action={
+                <button className={button} type="button" onClick={onChanged}>
+                  Retry
+                </button>
+              }
+            />
+          ) : (
+            <SkeletonRows count={4} />
+          )}
+        </Page>
+      );
+    }
     if (!s) {
       return (
-        <Page
-          title={`No schedule named ${open}`}
-          lede="It may have been deleted."
-          back={{ label: "All schedules", onClick: () => select(null) }}
-        >
+        <Page title={`No schedule named ${open}`} back={back}>
           {null}
         </Page>
       );
     }
-    const failed = s.recent.filter((r) => r.status === "failed").length;
+    const setEnabled = (enabled: boolean) => {
+      if (toggling) return;
+      setProblem(null);
+      setToggling(true);
+      api
+        .pauseSchedule(s.name, !enabled)
+        .then((next) => {
+          if (onScheduleChanged) onScheduleChanged(next);
+          else onChanged();
+        })
+        .catch((error: unknown) =>
+          toast.error(
+            error instanceof ApiError ? error.message : "The schedule could not be changed.",
+          ),
+        )
+        .finally(() => setToggling(false));
+    };
     return (
       <Page
-        back={{ label: "All schedules", onClick: () => select(null) }}
-        title={s.name}
+        back={back}
+        title={title}
         lede={s.description || undefined}
         meta={
           <>
-            <Chip>{s.paused ? "Paused" : "Active"}</Chip>
-            <span>{inWords(s.expression)}</span>
+            {!canWrite && (
+              <Pill tone={s.paused ? "neutral" : "ok"}>{s.paused ? "Paused" : "Active"}</Pill>
+            )}
             {s.created_by && <span>Made by {s.created_by_name || s.created_by}</span>}
           </>
         }
         actions={
           canWrite ? (
-            <PageActions
-              primary={{ label: "Run Now", onSelect: () => runNow(s) }}
-              actions={[
-                ...(!editing && !s.managed
-                  ? [{ label: "Edit", onSelect: () => setEditing(true) }]
-                  : []),
-                {
-                  label: s.paused ? "Resume" : "Pause",
-                  onSelect: () =>
-                    act(api.pauseSchedule(s.name, !s.paused), "The schedule could not be changed."),
-                },
-                ...(!s.managed
-                  ? [
-                      {
-                        label: "Delete",
-                        destructive: true,
-                        onSelect: () => setDeleting(s.name),
-                      },
-                    ]
-                  : []),
-              ]}
-            />
+            <>
+              <button className={primary} type="button" onClick={() => runNow(s)}>
+                Run Now
+              </button>
+              {!s.managed && (
+                <MoreMenu
+                  items={[
+                    ...(!editing ? [{ label: "Edit", onSelect: () => setEditing(true) }] : []),
+                    { label: "Delete", destructive: true, onSelect: () => setDeleting(s.name) },
+                  ]}
+                />
+              )}
+            </>
           ) : undefined
         }
       >
@@ -395,6 +430,23 @@ export function Schedules({
           <dl
             className={`${card} grid grid-cols-1 gap-x-8 gap-y-3 text-aui-sm sm:grid-cols-[8rem_1fr]`}
           >
+            {canWrite && (
+              <>
+                <dt className="self-center text-aui-xs text-aui-muted">
+                  <label htmlFor="schedule-enabled">Schedule enabled</label>
+                </dt>
+                <dd className="flex items-center">
+                  <Switch
+                    id="schedule-enabled"
+                    aria-disabled={toggling}
+                    aria-busy={toggling}
+                    className="relative before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2"
+                    checked={!s.paused}
+                    onCheckedChange={setEnabled}
+                  />
+                </dd>
+              </>
+            )}
             <dt className="text-aui-xs text-aui-muted">Agent</dt>
             <dd className="flex items-center gap-2 text-aui-fg">
               <AgentMark name={s.agent} size={14} />
@@ -406,47 +458,28 @@ export function Schedules({
                 s.agent
               )}
             </dd>
-            <dt className="text-aui-xs text-aui-muted">Project</dt>
-            <dd className="text-aui-fg">
-              {s.project ? (
-                titleIn(projects, s.project)
-              ) : (
-                <span className="text-aui-muted">None</span>
-              )}
-            </dd>
+            {s.project && (
+              <>
+                <dt className="text-aui-xs text-aui-muted">Project</dt>
+                <dd className="text-aui-fg">{titleIn(projects, s.project)}</dd>
+              </>
+            )}
             <dt className="text-aui-xs text-aui-muted">When</dt>
             <dd className="text-aui-fg">
               {inWords(s.expression)}{" "}
               <code className="font-aui-mono text-aui-xs text-aui-muted">{s.expression}</code>
+              {!s.paused && s.next.length === 0 && (
+                <span className="block text-aui-xs text-aui-muted">
+                  No upcoming runs for this expression.
+                </span>
+              )}
             </dd>
             <dt className="text-aui-xs text-aui-muted">Asks</dt>
             <dd className="whitespace-pre-wrap text-aui-fg">{s.text}</dd>
           </dl>
         )}
-        <Section title="Upcoming">
-          {s.paused ? (
-            <p className="text-aui-sm text-aui-muted">Paused. It will not fire until resumed.</p>
-          ) : s.next.length === 0 ? (
-            <p className="text-aui-sm text-aui-muted">Never, with this expression.</p>
-          ) : (
-            <ul className="flex flex-col gap-1 text-aui-sm text-aui-fg">
-              {s.next.map((n) => (
-                <li key={n}>{when(n)}</li>
-              ))}
-            </ul>
-          )}
-        </Section>
-        <Section
-          title="Recent runs"
-          hint={
-            s.recent.length > 0
-              ? `Last ${s.recent.length}: ${s.recent.length - failed} ok, ${failed} failed. Each opens the conversation it ran in.`
-              : undefined
-          }
-        >
-          {s.recent.length === 0 ? (
-            <p className="text-aui-sm text-aui-muted">Has not run yet.</p>
-          ) : (
+        {s.recent.length > 0 && (
+          <Section title="Recent runs">
             <ul className={rows}>
               {s.recent.map((r) => (
                 <li key={r.id}>
@@ -455,11 +488,21 @@ export function Schedules({
                     onClick={() => onOpenRun(r.id)}
                     className="flex w-full items-center gap-3 px-1 py-2 text-left text-aui-sm hover:bg-aui-hover focus-visible:outline-2 focus-visible:outline-aui-accent"
                   >
-                    <span
-                      aria-hidden
-                      className={`size-2 shrink-0 rounded-full ${outcome[r.status].fill}`}
-                    />
-                    <span className="w-20 shrink-0 text-aui-fg">{outcome[r.status].word}</span>
+                    <span className="w-20 shrink-0">
+                      <Pill
+                        tone={
+                          r.status === "completed"
+                            ? "ok"
+                            : r.status === "failed"
+                              ? "bad"
+                              : r.status === "parked"
+                                ? "warn"
+                                : "neutral"
+                        }
+                      >
+                        {outcome[r.status].word}
+                      </Pill>
+                    </span>
                     <span className="min-w-0 flex-1 truncate text-aui-muted">
                       {when(r.created_at)}
                     </span>
@@ -468,8 +511,17 @@ export function Schedules({
                 </li>
               ))}
             </ul>
-          )}
-        </Section>
+          </Section>
+        )}
+        {!s.paused && s.next.length > 0 && (
+          <Section title="Upcoming">
+            <ul className="flex flex-col gap-1 text-aui-sm text-aui-fg">
+              {s.next.map((n) => (
+                <li key={n}>{when(n)}</li>
+              ))}
+            </ul>
+          </Section>
+        )}
       </Page>
     );
   }

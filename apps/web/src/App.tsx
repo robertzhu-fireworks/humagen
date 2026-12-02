@@ -16,7 +16,6 @@ import {
   type ProjectView,
   type Revision,
   runStateTypes,
-  type ScheduleView,
   type Source,
   type SuiteView,
   type Summary,
@@ -69,7 +68,6 @@ import {
   preloadRoute,
   preloadWhenIdle,
   QuickSwitcher,
-  Schedules,
   Settings,
   SettingsFrame,
   SkillsLibrary,
@@ -387,7 +385,6 @@ function Console({
   const [enabledIn, setEnabledIn] = useState<Record<string, string[]>>({});
   // Who answers a message that tags no agent in the workspace itself: the Workspace Default.
   const [workspaceDefault, setWorkspaceDefault] = useState("");
-  const [schedules, setSchedules] = useState<ScheduleView[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [rules, setRules] = useState<AlertRule[]>([]);
   const [sources, setSources] = useState<Source[]>([]);
@@ -574,13 +571,6 @@ function Console({
         .then(setDay)
         .catch(() => {});
   }, [can]);
-  const loadSchedules = useCallback(() => {
-    if (can("schedules:read"))
-      api
-        .schedules()
-        .then(setSchedules)
-        .catch(() => {});
-  }, [can]);
   // The list of runs last read, how many reads are in flight, and the run
   // events that arrived during one. The stream replays the bus each time it
   // connects, and what the list already shows is not read again (runsRead.ts).
@@ -631,12 +621,11 @@ function Console({
           .alertRules()
           .then(setRules)
           .catch(() => {});
-      if (lists.current.has("schedules")) loadSchedules();
       if (lists.current.has("suites")) loadSuites();
       loadInbox();
     }
     read.arrived = true;
-  }, [can, loadAnalytics, loadSchedules, loadSuites, loadInbox, loadProjects]);
+  }, [can, loadAnalytics, loadSuites, loadInbox, loadProjects]);
 
   useEffect(() => {
     loadRuns();
@@ -649,7 +638,6 @@ function Console({
     const open = lists.current;
     if (open.has("analytics")) loadAnalytics();
     if (open.has("alerts")) loadAlerts();
-    if (open.has("schedules")) loadSchedules();
     if (open.has("suites")) loadSuites();
     if (open.has("sources")) loadSources();
   }, [listKey]);
@@ -1369,7 +1357,7 @@ function Console({
                         loadProjects();
                         loadInbox();
                       }}
-                      onSchedulesChanged={loadSchedules}
+                      onSchedulesChanged={loadProjects}
                       onDeleted={() => {
                         loadProjects();
                         go({ page: "projects" }, { replace: true });
@@ -1393,29 +1381,18 @@ function Console({
                       )}
                     </Presence>
                   )}
-                  {route.page === "automations" && (
+                  {(route.page === "automations" || route.page === "schedules") && (
                     <Automations
-                      schedules={schedules}
+                      selected={route.page === "schedules" ? route.name : undefined}
                       agents={agents}
                       projects={projects ?? []}
                       can={can}
-                      onChanged={loadSchedules}
-                      onSchedule={(name) => go({ page: "schedules", name })}
-                    />
-                  )}
-                  {route.page === "schedules" && (
-                    <Schedules
-                      schedules={schedules}
-                      agents={agents}
-                      projects={projects ?? []}
-                      selected={route.name ?? null}
-                      onSelect={(name) =>
+                      tick={tick}
+                      onSchedule={(name) =>
                         go(name ? { page: "schedules", name } : { page: "automations" })
                       }
-                      canWrite={can("schedules:write")}
-                      onChanged={loadSchedules}
                       onOpenRun={openRun}
-                      onOpenAgent={(name) => openAgent(name)}
+                      onOpenAgent={openAgent}
                     />
                   )}
                   {route.page === "monitor" && route.tab === "health" && (

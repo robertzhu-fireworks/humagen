@@ -6,7 +6,7 @@ import type { Route } from "./route.ts";
  * agents). A page that shows none of them, such as a session, reads none of
  * them: a slow link then carries only what is on screen.
  */
-export type ShellList = "analytics" | "alerts" | "schedules" | "suites" | "sources";
+export type ShellList = "analytics" | "alerts" | "suites" | "sources";
 
 /** The lists the page at `route` shows. */
 export function shellLists(route: Route): ReadonlySet<ShellList> {
@@ -19,9 +19,6 @@ export function shellLists(route: Route): ReadonlySet<ShellList> {
       return new Set(["analytics", "alerts", "suites", "sources"]);
     case "monitor":
       return new Set(route.tab === "health" ? [] : ["alerts"]);
-    case "automations":
-    case "schedules":
-      return new Set(["schedules"]);
     case "assignments":
     case "knowledge":
     case "corpus":

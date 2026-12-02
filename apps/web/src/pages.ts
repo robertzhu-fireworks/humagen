@@ -78,7 +78,7 @@ export const Audit = lazyPage(
 );
 export const Automations = lazyPage(
   () => import("./Automations.tsx"),
-  (m) => m.Automations,
+  (m) => m.AutomationPage,
   {
     title: () => defaultCopy.automations.title,
   },
@@ -199,10 +199,6 @@ export const SkillSuggestions = lazyPage(
   (m) => m.SkillSuggestions,
   { frame: "none" },
 );
-export const Schedules = lazyPage(
-  () => import("./Schedules.tsx"),
-  (m) => m.Schedules,
-);
 export const Settings = lazyPage(
   () => import("./Settings.tsx"),
   (m) => m.Settings,
@@ -290,9 +286,8 @@ function viewsOf(route: Route): Preloads {
     case "alerts":
       return [AlertsPage];
     case "automations":
-      return [Automations];
     case "schedules":
-      return [Schedules];
+      return [Automations];
     case "artifacts":
       return [Storage];
     case "settings":

@@ -1554,6 +1554,13 @@ in one global list beside the automations.
   schedules and no tablist; a session that asked for a watch lists it under
   Background in its Details with Stop, and another session does not.
 
+The Automations page shows a skeleton until schedules load. A schedule has one
+switch for its enabled state, with a status pill for readers. Run Now stays a
+separate action. Empty Upcoming and Recent runs sections stay hidden.
+`Automations.tsx` and `Schedules.tsx` implement these states. The UI pass
+captures the list, loading, empty, enabled, paused and failed updates at 1440
+and 390 in both themes.
+
 ### DES-087: A flat composer: one footer line, and waiting messages in the conversation
 
 Owner request, 2026-11-21: put "Humagen is AI" in the middle of the row with

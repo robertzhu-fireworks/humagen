@@ -450,14 +450,17 @@ a.site-link:hover {
  * A screen in the reader's theme. Shot.astro and the hero recording give a
  * light and a dark take; only the one matching the theme is shown.
  */
-.site-shot video {
+.site-demo {
+  aspect-ratio: 16 / 10;
+}
+
+.site-demo video {
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 10;
+  height: 100%;
   border: 1px solid var(--aui-border);
   border-radius: var(--radius-aui-lg);
-  background: var(--aui-bg);
+  background: var(--aui-bg) var(--demo-poster) center / contain no-repeat;
 }
 
 .site-shot .theme-dark {
