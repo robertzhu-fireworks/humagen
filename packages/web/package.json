@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./HumagenMark": "./src/HumagenMark.tsx",
     "./entryAgent": "./src/entryAgent.ts",
-    "./AgentOrb": "./src/AgentOrb.tsx"
+    "./AgentOrb": "./src/AgentOrb.tsx",
+    "./MarkIntro": "./src/MarkIntro.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

@@ -12,6 +12,9 @@ const nell = {
   first_admin: false,
 } as unknown as Me;
 const noop = () => {};
+/** Every stylesheet the page carries: the card's, then the mark's. */
+const styles = (html: string) =>
+  [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1] ?? "");
 /** What the page says: its markup without its stylesheets and tags, as a reader gets it. */
 const text = (s: string) =>
   s
@@ -50,9 +53,9 @@ test("Humagen's own mark arrives as four cubes with eyes, hidden from a screen r
   const html = renderToStaticMarkup(
     <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
   );
-  assert.equal((html.match(/class="splash-cube /g) ?? []).length, 4);
-  assert.match(html, /<div class="splash-solid [^"]*"[^>]* aria-hidden="true"/);
-  assert.equal((html.match(/class="splash-eyes /g) ?? []).length, 4, "each block has its eyes");
+  assert.equal((html.match(/class="mark-intro-cube /g) ?? []).length, 4);
+  assert.match(html, /<div class="mark-intro-solid" aria-hidden="true"/);
+  assert.equal((html.match(/class="mark-intro-eyes /g) ?? []).length, 4, "each block has its eyes");
 });
 
 test("the mark, the name and the line are one column, and the way out is apart from it", () => {
@@ -70,25 +73,25 @@ test("the cubes become the mark by landing on it, with no wipe and no light", ()
   const html = renderToStaticMarkup(
     <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
   );
-  const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
+  const css = styles(html).join("\n");
   assert.doesNotMatch(css, /clip-path/, "something wipes");
   assert.doesNotMatch(html, /<canvas|splash-flare|splash-line/);
   // The cubes go and the flat mark comes at one and the same moment.
-  const gone = css.match(/splash-gone 1ms linear (\d+)ms/)?.[1];
-  const there = css.match(/splash-there 1ms linear (\d+)ms/)?.[1];
+  const gone = css.match(/mark-intro-gone 1ms linear (\d+)ms/)?.[1];
+  const there = css.match(/mark-intro-there 1ms linear (\d+)ms/)?.[1];
   assert.ok(gone && gone === there, `the cubes go at ${gone} and the mark comes at ${there}`);
   // Each cube has turned right round by then, so its blank back is toward us.
-  assert.match(css, /@keyframes splash-turn-0\{[^\n]*rotateY\(180deg\) rotateZ\(0deg\)\}\}/);
-  assert.match(css, /@keyframes splash-turn-1\{[^\n]*rotateY\(-180deg\) rotateZ\(0deg\)\}\}/);
+  assert.match(css, /@keyframes mark-intro-turn-0\{[^\n]*rotateY\(180deg\) rotateZ\(0deg\)\}\}/);
+  assert.match(css, /@keyframes mark-intro-turn-1\{[^\n]*rotateY\(-180deg\) rotateZ\(0deg\)\}\}/);
   // A landed cube has no shadow left, since a square of the mark has none.
-  assert.match(css, /@keyframes splash-shadow-0\{[^\n]*opacity:0\}\}/);
+  assert.match(css, /@keyframes mark-intro-shadow-0\{[^\n]*opacity:0\}\}/);
 });
 
 test("the name is revealed by a line that is drawn and then turns over", () => {
   const html = renderToStaticMarkup(
     <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
   );
-  const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
+  const css = styles(html).join("\n");
   // The line is not read aloud, and is not on the page without the intro's motion.
   assert.match(html, /<span aria-hidden="true" class="splash-rule [^"]*\bopacity-0\b[^"]*"/);
   // It is drawn first, and the name turns up as it turns over: both at one moment.
@@ -103,27 +106,34 @@ test("nothing moves for someone who asked for less motion", () => {
   const html = renderToStaticMarkup(
     <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
   );
-  const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
-  assert.ok(css.length > 0, "the intro carries its own motion");
+  const css = styles(html).join("\n");
+  const blocks = styles(html);
+  assert.equal(blocks.length, 2, "the card and the mark each carry their own motion");
   const query = "@media (prefers-reduced-motion: no-preference) {";
-  const start = css.indexOf(query);
-  assert.ok(start >= 0);
-  // The query's block ends where the first @keyframes rule begins.
-  const end = css.indexOf("@keyframes");
-  const outside = css.slice(0, start) + css.slice(end);
-  assert.doesNotMatch(outside, /animation\s*:/, "an animation is set outside the query");
-  // Only keyframes stand outside the query, and a keyframe does nothing alone.
-  assert.equal(css.slice(0, start).trim(), "", "a rule is set outside the query");
+  for (const block of blocks) {
+    const start = block.indexOf(query);
+    assert.ok(start >= 0);
+    // The query's block ends where the first @keyframes rule begins.
+    const end = block.indexOf("@keyframes");
+    const outside = block.slice(0, start) + block.slice(end);
+    assert.doesNotMatch(outside, /animation\s*:/, "an animation is set outside the query");
+  }
+  // The card says nothing at all outside its query.
+  assert.equal((blocks[0] ?? "").slice(0, (blocks[0] ?? "").indexOf(query)).trim(), "");
   // A cube starts behind the viewer and needs no fade. A fade on it, or on
   // anything that holds it, would flatten it to a tile.
   for (const part of ["orbit", "arm-0", "upright-0", "turn-0"]) {
-    const rule = css.match(new RegExp(`@keyframes splash-${part}\\{.*`))?.[0] ?? "";
-    assert.ok(rule.length > 0, `splash-${part} has keyframes`);
-    assert.doesNotMatch(rule, /opacity/, `splash-${part} fades`);
+    const rule = css.match(new RegExp(`@keyframes mark-intro-${part}\\{.*`))?.[0] ?? "";
+    assert.ok(rule.length > 0, `mark-intro-${part} has keyframes`);
+    assert.doesNotMatch(rule, /opacity/, `mark-intro-${part} fades`);
   }
   // The cubes are not drawn at all without the query, and nothing hides the
   // flat mark: it is the page.
-  assert.match(html, /<div class="splash-solid [^"]*\bhidden\b[^"]*"/);
+  assert.match(css, /\.mark-intro-solid\{display:none;/);
+  assert.doesNotMatch(
+    css.slice(0, css.indexOf(query)),
+    /mark-intro-flat\{[^}]*(visibility|opacity)/,
+  );
   assert.doesNotMatch(css, /infinite/, "the intro plays once");
 });
 
