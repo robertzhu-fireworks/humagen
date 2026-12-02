@@ -530,6 +530,11 @@ func (l tagLookup) Slashes() bool { return l.console }
 // Skill reports whether a skill goes by name on the chain of the project
 // the message is posted in.
 func (l tagLookup) Skill(name string) bool {
+	// A repository command is resolved against the pinned manifest at
+	// admission, after this parser has routed the person's message.
+	if wire.ValidRepositorySkill(name) {
+		return true
+	}
 	if l.tree == nil {
 		return false
 	}

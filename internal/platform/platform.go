@@ -944,9 +944,16 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	runID := runtime.RunID(tag.Tenant, tag.ID)
 	// Repository reads and blob writes have their own deadline. Keep them
 	// outside the admission lock so another run can start while they wait.
+	var requestedCommands []pinnedSkill
 	if _, err := p.Runs.Get(tag.Tenant, runID); err != nil {
 		if err := p.pinRepositoryGuidance(ctx, &tag, edge); err != nil {
 			return runs.Run{}, err
+		}
+		if edge.IsRoot() {
+			requestedCommands, err = p.invokedRepositorySkills(ctx, tag)
+			if err != nil {
+				return runs.Run{}, err
+			}
 		}
 	}
 
@@ -974,6 +981,9 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	// The one other way a child is told a skill: the host's own use_skill
 	// call (use_skill.go).
 	if tag, err = p.pinLoadedSkill(ctx, tag, edge); err != nil {
+		return runs.Run{}, err
+	}
+	if err := pinInvokedRepositorySkills(&tag, requestedCommands); err != nil {
 		return runs.Run{}, err
 	}
 	if tag, err = p.pinRunContext(tag, edge, project, within); err != nil {

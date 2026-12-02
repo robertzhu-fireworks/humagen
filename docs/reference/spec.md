@@ -1168,7 +1168,10 @@ its pinned spec names it or `repo:*`, grants `use_skill`, and the repository
 settings offer skills. The agent can list repository selectors alongside
 library selectors. The run uses the skill from its pinned repository commit.
 The repository's `allowed-tools` can restrict the subagent within the caller's
-tools. Supporting files come from the same snapshot.
+tools. Supporting files come from the same snapshot. A person can invoke a
+person-only repository command with `$repo:<name>` when the repository offers
+skills. Humagen uses the pinned command's prompt as untrusted guidance. The
+command does not grant tools or execute files.
 
 The approval agent ships with a schema of `decision` (allow, ask or deny),
 `reason` and `references`. A workspace may give it its own, which must keep
