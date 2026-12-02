@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.225.0 (2026-12-02)
+
+### Features
+
+- **memory**: conversation memory, and larger notes with a bounded prompt (#615) ([02444a0](https://github.com/urmzd/humagen/commit/02444a0dd13e89aee7b3bcfcdc7cfb879b3d9a00))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.224.0...v0.225.0)
+
+
 ## 0.224.0 (2026-12-02)
 
 ### Features
