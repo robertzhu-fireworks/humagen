@@ -81,7 +81,7 @@ test("the canonical session suite keeps 40 unique states at all five widths", ()
   }
   assert.ok(!screens.some((screen) => screen.name === "library"));
   // A server without side threads captures the shared session alone.
-  assert.equal(sessionScreens({ ...ids, side: undefined }).length, 37);
+  assert.equal(sessionScreens({ ...ids, side: undefined }).length, 38);
   assert.equal(screens.find((screen) => screen.name === "side-thread")?.path, "/messages/s_side");
   assert.equal(
     screens.find((screen) => screen.name === "side-thread-sheet")?.path,
