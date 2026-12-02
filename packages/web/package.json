@@ -9,7 +9,8 @@
     "./HumagenMark": "./src/HumagenMark.tsx",
     "./entryAgent": "./src/entryAgent.ts",
     "./AgentOrb": "./src/AgentOrb.tsx",
-    "./MarkIntro": "./src/MarkIntro.tsx"
+    "./MarkIntro": "./src/MarkIntro.tsx",
+    "./MarkAct": "./src/MarkAct.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
