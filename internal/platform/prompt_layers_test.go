@@ -25,7 +25,7 @@ func TestRunUsesItsPinnedPromptAfterWorkspaceChanges(t *testing.T) {
 	if err := p.SetSettings(t.Context(), "acme", s); err != nil {
 		t.Fatal(err)
 	}
-	tag, err := p.pinPromptLayers(wire.NewEvent(wire.Raise{ID: "r", Tenant: "acme", Agent: "writer", Text: "Hello"}), "")
+	tag, err := p.pinPromptLayers(wire.NewEvent(wire.Raise{ID: "r", Tenant: "acme", Agent: "writer", Text: "Hello"}), "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestRunUsesItsPinnedPromptAfterWorkspaceChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(got.Definition.Spec.SystemPrompt, "old terminology") || strings.Contains(got.Definition.Spec.SystemPrompt, "new terminology") || !strings.HasSuffix(got.Definition.Spec.SystemPrompt, "Write clearly.") {
+	if !strings.Contains(got.Definition.Spec.SystemPrompt, "old terminology") || strings.Contains(got.Definition.Spec.SystemPrompt, "new terminology") || !strings.Contains(got.Definition.Spec.SystemPrompt, "Write clearly.\n\nThe current date is ") {
 		t.Fatalf("unpinned prompt: %s", got.Definition.Spec.SystemPrompt)
 	}
 	if got.Meta[prompts.MetaSnapshot] != "" || req.Meta[prompts.MetaSnapshot] == "" {
@@ -76,5 +76,35 @@ func TestBuilderRevisionGateChecksCandidateBeforePublishing(t *testing.T) {
 	_, _, err = p.saveAgent(t.Context(), "acme", map[string]any{"name": "writer", "description": "Writer", "system_prompt": "Always cite evidence."})
 	if err != nil {
 		t.Fatalf("passing revision refused: %v", err)
+	}
+}
+
+func TestARunIsToldTodaysDateInTheAskersZone(t *testing.T) {
+	p, err := New(Config{Workspace: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = p.Close() }()
+	pref, err := p.Prefs.Get("acme", "ada")
+	if err != nil {
+		t.Fatal(err)
+	}
+	personal := pref.Personal
+	personal.Timezone = "America/Chicago"
+	if _, err := p.Prefs.Set("acme", "ada", pref, personal); err != nil {
+		t.Fatal(err)
+	}
+	for person, zone := range map[string]string{"ada": "America/Chicago", "": "UTC"} {
+		tag, err := p.pinPromptLayers(wire.NewEvent(wire.Raise{ID: "r", Tenant: "acme", Agent: "writer", Text: "What day is it?"}), "", person)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := withPromptLayers(runtime.Request{Meta: wire.Meta(tag), Definition: turn.Pinned{Spec: turn.Spec{SystemPrompt: "Write clearly."}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(got.Definition.Spec.SystemPrompt, "Write clearly.\n\nThe current date is ") || !strings.Contains(got.Definition.Spec.SystemPrompt, "("+zone+", UTC") {
+			t.Fatalf("%q: %s", person, got.Definition.Spec.SystemPrompt[len(got.Definition.Spec.SystemPrompt)-120:])
+		}
 	}
 }

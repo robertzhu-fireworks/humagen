@@ -29,8 +29,12 @@ func (p *Platform) promptLayers(tenant, project string) (prompts.Snapshot, error
 }
 
 // pinPromptLayers replaces caller-supplied pins at the admission boundary.
-func (p *Platform) pinPromptLayers(tag event.Envelope, project string) (event.Envelope, error) {
+// It stamps the run with the time it was accepted, in the asking person's
+// time zone, so the model knows today's date. An eval's pinned prefix has no
+// time, which keeps its runs deterministic.
+func (p *Platform) pinPromptLayers(tag event.Envelope, project, person string) (event.Envelope, error) {
 	snapshot, err := p.promptLayers(tag.Tenant, project)
+	snapshot.Stamp(p.now(), p.personTimezone(tag.Tenant, person))
 	// A run its GitHub client raised on a repository is also given the
 	// repository's instructions, last, so they are the nearest to the work.
 	if l, ok := p.repositoryLayer(tag); ok && err == nil {
@@ -48,6 +52,18 @@ func (p *Platform) pinPromptLayers(tag event.Envelope, project string) (event.En
 	}
 	wire.EditMeta(&tag, func(meta map[string]string) { err = snapshot.Pin(meta); delete(meta, metaEvalPrefix) })
 	return tag, err
+}
+
+// personTimezone is the zone a person set in their preferences, or UTC.
+func (p *Platform) personTimezone(tenant, person string) string {
+	if person == "" || p.Prefs == nil {
+		return "UTC"
+	}
+	pref, err := p.Prefs.Get(tenant, person)
+	if err != nil {
+		return "UTC"
+	}
+	return pref.Personal.Timezone
 }
 
 func withPromptLayers(req runtime.Request) (runtime.Request, error) {

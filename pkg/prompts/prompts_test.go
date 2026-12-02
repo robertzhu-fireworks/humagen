@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSharedPrefixIsPinnedAndTamperingFailsClosed(t *testing.T) {
@@ -105,5 +106,36 @@ func TestPlatformTellsTheModelNotToGuess(t *testing.T) {
 		if !strings.Contains(Platform, want) {
 			t.Errorf("the platform layer does not say %q", want)
 		}
+	}
+}
+
+func TestTheRunsDateIsPinnedLastInTheAskersZone(t *testing.T) {
+	s, err := Compose(Config{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Stamp(time.Date(2026, 12, 2, 18, 2, 45, 0, time.UTC), "America/Chicago")
+	meta := map[string]string{}
+	if err := s.Pin(meta); err != nil {
+		t.Fatal(err)
+	}
+	stored, ok, err := Read(meta)
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	want := "Write docs.\n\nThe current date is Wednesday, 2 December 2026. The time is 12:02 (America/Chicago, UTC-06:00)."
+	if got := stored.System("Write docs."); !strings.HasPrefix(got, Platform) || !strings.HasSuffix(got, want) {
+		t.Fatalf("date not last: %q", got)
+	}
+	s.Stamp(time.Date(2026, 12, 2, 18, 2, 45, 0, time.UTC), "Not/AZone")
+	if s.Zone != "UTC" || !strings.Contains(s.Today(), "18:02 (UTC, UTC+00:00)") {
+		t.Fatalf("bad zone not UTC: %q", s.Today())
+	}
+	s.Now = "yesterday"
+	if err := s.Validate(); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("malformed time accepted: %v", err)
+	}
+	if got := (Snapshot{Layers: s.Layers, SlackWords: 1}).System("x"); strings.Contains(got, "current date") {
+		t.Fatal("a snapshot with no time invented one")
 	}
 }

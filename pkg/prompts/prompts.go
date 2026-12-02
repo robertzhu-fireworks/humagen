@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -71,9 +72,33 @@ func NewLayer(kind, from, text string) Layer {
 }
 
 // Snapshot is stored on the accepted run, never rebuilt on an attempt.
+// Now is when the run was accepted, in the asking person's time zone: a
+// model knows no date of its own, so every attempt is told the same one.
 type Snapshot struct {
 	Layers     []Layer `json:"layers"`
 	SlackWords int     `json:"slack_word_budget"`
+	Now        string  `json:"now,omitempty"`
+	Zone       string  `json:"zone,omitempty"`
+}
+
+// Stamp records at, in the named IANA zone, as the run's current time. An
+// unknown or empty zone is UTC.
+func (s *Snapshot) Stamp(at time.Time, zone string) {
+	location, err := time.LoadLocation(zone)
+	if zone == "" || err != nil || len(zone) > MaxLayerLabelChars {
+		location, zone = time.UTC, "UTC"
+	}
+	s.Now, s.Zone = at.In(location).Format(time.RFC3339), zone
+}
+
+// Today is the line that tells the model the run's date and time, or "" when
+// the snapshot carries none.
+func (s Snapshot) Today() string {
+	at, err := time.Parse(time.RFC3339, s.Now)
+	if s.Now == "" || err != nil {
+		return ""
+	}
+	return fmt.Sprintf("The current date is %s. The time is %s (%s, UTC%s).", at.Format("Monday, 2 January 2006"), at.Format("15:04"), s.Zone, at.Format("-07:00"))
 }
 
 func Compose(c Config, projects []Layer) (Snapshot, error) {
@@ -108,6 +133,11 @@ func (s Snapshot) Validate() error {
 			return fmt.Errorf("%w: instruction layer failed its version check", ErrInvalid)
 		}
 		total += n
+	}
+	if s.Now != "" {
+		if _, err := time.Parse(time.RFC3339, s.Now); err != nil || s.Zone == "" || !utf8.ValidString(s.Zone) || len(s.Zone) > MaxLayerLabelChars || strings.ContainsRune(s.Zone, 0) {
+			return fmt.Errorf("%w: malformed run time", ErrInvalid)
+		}
 	}
 	if total > MaxPrefixChars {
 		return fmt.Errorf("%w: instruction prefix exceeds %d characters", ErrInvalid, MaxPrefixChars)
@@ -150,13 +180,18 @@ func Read(meta map[string]string) (Snapshot, bool, error) {
 	return s, true, s.Validate()
 }
 
-// System puts the exact pinned agent prompt after the shared stable prefix.
+// System puts the exact pinned agent prompt after the shared stable prefix,
+// and the run's date last, so a new day changes no cached prefix.
 func (s Snapshot) System(agent string) string {
-	texts := make([]string, 0, len(s.Layers)+1)
+	texts := make([]string, 0, len(s.Layers)+2)
 	for _, l := range s.Layers {
 		if l.Text != "" {
 			texts = append(texts, l.Text)
 		}
 	}
-	return strings.Join(append(texts, strings.TrimSpace(agent)), "\n\n")
+	texts = append(texts, strings.TrimSpace(agent))
+	if today := s.Today(); today != "" {
+		texts = append(texts, today)
+	}
+	return strings.Join(texts, "\n\n")
 }
