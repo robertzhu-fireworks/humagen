@@ -1722,10 +1722,11 @@ func (p *Platform) answerDirect(ctx context.Context, tenant string, th threads.T
 			mt = maps.Clone(mt)
 			mt[runs.MetaClient] = via
 		}
+		text, personal := p.turnContext(tenant, th.Project, th.Channel, a.agent, actor.User, text, mt)
 		run, err := p.Invoke(invokeCtx, wire.NewEvent(wire.Raise{
 			ID: a.tag, Tenant: tenant, Agent: a.agent, Origin: runs.OriginAPI, Channel: surface.channel,
 			Attachments: m.Attachments, Actor: actor, Context: mt,
-			Text: p.turnContext(tenant, th.Project, th.Channel, a.agent, actor.User, text, mt),
+			Text: text, Ephemeral: personal,
 		}))
 		if err != nil {
 			firstErr = cmp.Or(firstErr, err)

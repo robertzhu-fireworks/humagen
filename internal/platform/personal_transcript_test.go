@@ -81,7 +81,7 @@ func TestAnotherPersonsTurnInASessionIsNotSentTheFirstPersonsBriefingOrNotes(t *
 	if len(asked.Runs) != 1 {
 		t.Fatalf("ben's message started %d runs", len(asked.Runs))
 	}
-	await(t, p, asked.Runs[0].ID, runs.Completed)
+	done := await(t, p, asked.Runs[0].ID, runs.Completed)
 	sent := c.requests("host")
 	last := sent[len(sent)-1]
 	for _, secret := range []string{secretBrief, secretNote} {
@@ -92,12 +92,18 @@ func TestAnotherPersonsTurnInASessionIsNotSentTheFirstPersonsBriefingOrNotes(t *
 	if !strings.Contains(last, "what next?") {
 		t.Fatalf("ben's turn was not sent his message:\n%s", last)
 	}
+	// Ana's layers were sent with her turn alone and never kept in the
+	// transcript, so ben's turn carries on in it, sent the conversation.
+	if meta := wire.Meta(done.Tag()); meta[wire.MetaSession] == "" || meta[wire.MetaHandedOff] == "true" {
+		t.Fatalf("ben's turn did not carry on in the session's transcript: %v", meta)
+	}
 }
 
 // A session one person reads alone sends their briefing with every turn,
-// and what each turn sends ahead of its request (the tools, the system
-// prompt and the history) is a prefix of what the next one sends, so a
-// prompt cache reads the conversation so far.
+// at the head of that turn's request and never in the history the next
+// turn replays, and what each turn sends ahead of its request (the tools,
+// the system prompt and the history) is a prefix of what the next one
+// sends, so a prompt cache reads the conversation so far.
 func TestAOnePersonSessionGetsTheBriefingEveryTurnOnAStablePrefix(t *testing.T) {
 	p, c := personalWorld(t, "One.", "Two.", "Three.")
 	v, err := p.StartSession(t.Context(), ana, platform.SessionInput{Project: "~", Agent: "host", Text: "first"})
@@ -121,6 +127,11 @@ func TestAOnePersonSessionGetsTheBriefingEveryTurnOnAStablePrefix(t *testing.T) 
 		msgs := req.Messages
 		if last := fmt.Sprintf("%+v", msgs[len(msgs)-1]); !strings.Contains(last, secretBrief) {
 			t.Fatalf("turn %d's request was not sent ana's briefing: %s", k+1, last)
+		}
+		for i, m := range msgs[:len(msgs)-1] {
+			if s := fmt.Sprintf("%+v", m); strings.Contains(s, secretBrief) || strings.Contains(s, secretNote) {
+				t.Fatalf("turn %d: message %d ahead of the request carries an earlier turn's personal layers: %s", k+1, i, s)
+			}
 		}
 		head := wireOf(t, req.Tools, msgs[:len(msgs)-1])
 		if prev != nil && !strings.HasPrefix(string(head), string(prev)) {
