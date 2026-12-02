@@ -103,6 +103,7 @@ import type {
   GitHubPull,
   GitHubRepositories,
   GitHubRepository,
+  GitHubRepositoryContextPreview,
   GitHubRepositoryInput,
   GraphNodeView,
   GraphView,
@@ -1610,6 +1611,27 @@ agent must be one the client may route to.
     const _qs = _q.toString();
     if (_qs) path += `?${_qs}`;
     return this.rawRequest<GitHubRepository>("DELETE", path, {
+      ...options,
+    });
+  }
+
+  /** Returns metadata only. An off policy returns no files. An uncovered or cross-surface restricted repository is not found. */
+  async getGitHubRepositoryContext(id: string, owner: string, repo: string, options?: RequestOptions): Promise<GitHubRepositoryContextPreview> {
+    let path = "/api/clients/{id}/repositories/{owner}/{repo}/context";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{owner}", encodeURIComponent(String(owner)));
+    path = path.replace("{repo}", encodeURIComponent(String(repo)));
+    return this.request<GitHubRepositoryContextPreview>("GET", path, {
+      ...options,
+    });
+  }
+
+  async getGitHubRepositoryContextRaw(id: string, owner: string, repo: string, options?: RequestOptions): Promise<ApiResponse<GitHubRepositoryContextPreview>> {
+    let path = "/api/clients/{id}/repositories/{owner}/{repo}/context";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{owner}", encodeURIComponent(String(owner)));
+    path = path.replace("{repo}", encodeURIComponent(String(repo)));
+    return this.rawRequest<GitHubRepositoryContextPreview>("GET", path, {
       ...options,
     });
   }

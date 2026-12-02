@@ -333,6 +333,7 @@ export function streamLink(
 ): Extract<StreamChunk, { type: "markdown_text" }> | null {
   if (!turn.sessionUrl || !budget.textLast) return null;
   if (turn.status !== "done" && turn.status !== "waiting") return null;
+  if (turn.status === "done" && turn.text.trim() && turn.repositoryGuidance) return null;
   if (!answerTakesLink(budget.text)) return null;
   const text = ` [${copy.conversationLink}](${turn.sessionUrl})`;
   // A full message would carry the arrow over to a new one, alone.

@@ -167,6 +167,28 @@ test("a mention becomes one run, streamed natively, with the session kept in ste
   collect("streamed answer", w.slack);
 });
 
+test("a completed answer links the recorded repository guidance and omits skipped files", async () => {
+  const w = mappedWorld({ publicUrl: "https://humagen.test" });
+  await deliver(w, mention("Show the change", TS));
+  await emit(w, "run.accepted.v1", { rev: 1 });
+  await emit(w, "run.context.loaded.v1", {
+    repository: "github.com/acme/web",
+    ref: "3f9c1ab" + "0".repeat(33),
+    files: [
+      { path: "AGENTS.md", status: "given" },
+      { path: "docs/CLAUDE.md", status: "cut" },
+      { path: "PRIVATE.md", status: "skipped" },
+    ],
+  });
+  await emit(w, "run.completed.v1", { text: "The check passed." });
+  await w.app.idle();
+  const final = textIn(blocksOf(w.slack.of("chat.stopStream")[0]));
+  assert.match(final, /Followed AGENTS\.md, CLAUDE\.md from acme\/web@3f9c1ab/);
+  assert.doesNotMatch(final, /PRIVATE\.md/);
+  assert.match(final, /https:\/\/humagen\.test\/conversations\/[^|]+\|Followed/);
+  collect("repository guidance", w.slack);
+});
+
 test("an answer forced at the agent's step limit ends with a notice that it may be incomplete", async () => {
   const w = mappedWorld();
   await deliver(w, mention("review every file in the change", TS));
