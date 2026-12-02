@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.232.0 (2026-12-02)
+
+### Features
+
+- **site**: the mark arrives above the landing page's headline (#643) ([0794afd](https://github.com/urmzd/humagen/commit/0794afdf68bb46d9efdc69cff93c70ccbc8ec4d9))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.231.0...v0.232.0)
+
+
 ## 0.224.0 (2026-12-02)
 
 ### Features

@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { HumagenMark } from "./HumagenMark.tsx";
+import { clamp, ease, mix, n, out, span, track } from "./motion.ts";
 
 /*
  * The Humagen mark, arriving. It is the mark as drawn, and before it the act
@@ -70,13 +71,6 @@ export const markIntroRest = REST;
 /** The same for the landing alone. */
 export const markIntroLandingRest = REST - LANDING;
 
-const clamp = (p: number) => (p < 0 ? 0 : p > 1 ? 1 : p);
-const span = (t: number, from: number, to: number) => clamp((t - from) / (to - from));
-const ease = (p: number) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2);
-const out = (p: number) => 1 - (1 - p) ** 3;
-const mix = (a: number, b: number, p: number) => a + (b - a) * p;
-const n = (v: number) => Number(v.toFixed(2));
-
 /** How far round the group has gone at a moment, in degrees. */
 const turned = (t: number) => 360 * ease(span(t, SPIN, SPIN + ROUND));
 
@@ -116,17 +110,6 @@ function pose(c: (typeof cubes)[number], i: number, t: number) {
     lift: clamp((height + bob) / HOVER) * arrive,
     seen: arrive,
   };
-}
-
-/** One @keyframes rule from samples, keeping only the two ends of each hold. */
-function track(name: string, frames: string[]) {
-  const last = frames.length - 1;
-  const body = frames
-    .map((f, k) => [n((100 * k) / last), f] as const)
-    .filter(([, f], k) => k === 0 || k === last || f !== frames[k - 1] || f !== frames[k + 1])
-    .map(([pc, f]) => `${pc}%{${f}}`)
-    .join("");
-  return `@keyframes ${name}{${body}}`;
 }
 
 /**
