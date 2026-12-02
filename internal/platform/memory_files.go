@@ -105,16 +105,25 @@ func (p *Platform) runActor(run runs.Run) drive.Actor {
 }
 
 // memoryConfined reports a run whose conversation others who decide shared
-// memory may not read: a side thread, its starter's alone, or a thread in a
-// restricted channel. Its agent's and project's memory are mounted read-only
-// and take no proposals from it.
+// memory may not read: a side thread, its starter's alone, any session under
+// one, or a thread in a restricted channel. Its agent's and project's memory
+// are mounted read-only and take no proposals from it. A session whose
+// ancestry cannot be read is confined (fail closed).
 func (p *Platform) memoryConfined(run runs.Run) bool {
-	at := placeOfRun(run)
-	if at.Thread == "" {
-		return false
+	id := placeOfRun(run).Thread
+	for depth := 0; id != "" && depth <= 64; depth++ {
+		th, err := p.Threads.Get(run.Tenant, id)
+		switch {
+		case err != nil:
+			return depth > 0
+		case threads.Side(th) || p.restrictedChannel(run.Tenant, th.Project, th.Channel):
+			return true
+		case th.Session == nil || !threads.SessionParent(th.Session.Parent):
+			return false
+		}
+		id = th.Session.Parent
 	}
-	th, err := p.Threads.Get(run.Tenant, at.Thread)
-	return err == nil && (threads.Side(th) || p.restrictedChannel(run.Tenant, th.Project, th.Channel))
+	return id != ""
 }
 
 // MemoryMounts are the memory trees a run's instance is given: its agent's
