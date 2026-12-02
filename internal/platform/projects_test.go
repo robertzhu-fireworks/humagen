@@ -662,7 +662,6 @@ func TestContextLayersInOrderAndWithinBudget(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("prompt snapshot: %v %v", ok, err)
 	}
-	pin.Now = "" // the clock's date, checked in pkg/prompts
 	text := pin.System("") + wire.TextOf(second.Tag())
 	order := []string{
 		"the workspace's first, then each project's down to this one",

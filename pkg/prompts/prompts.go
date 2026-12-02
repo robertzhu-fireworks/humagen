@@ -72,8 +72,9 @@ func NewLayer(kind, from, text string) Layer {
 }
 
 // Snapshot is stored on the accepted run, never rebuilt on an attempt.
-// Now is when the run was accepted, in the asking person's time zone: a
-// model knows no date of its own, so every attempt is told the same one.
+// Now is when the run was accepted, in the asking person's time zone where
+// only they read the answer and in UTC elsewhere: a model knows no date of
+// its own, so every attempt is told the same one.
 type Snapshot struct {
 	Layers     []Layer `json:"layers"`
 	SlackWords int     `json:"slack_word_budget"`
@@ -91,14 +92,15 @@ func (s *Snapshot) Stamp(at time.Time, zone string) {
 	s.Now, s.Zone = at.In(location).Format(time.RFC3339), zone
 }
 
-// Today is the line that tells the model the run's date and time, or "" when
-// the snapshot carries none.
+// Today is the line that tells the model when the run was asked, or "" when
+// the snapshot carries none. It says when the request was made, which stays
+// true while a run waits on a question or is retried after midnight.
 func (s Snapshot) Today() string {
 	at, err := time.Parse(time.RFC3339, s.Now)
 	if s.Now == "" || err != nil {
 		return ""
 	}
-	return fmt.Sprintf("The current date is %s. The time is %s (%s, UTC%s).", at.Format("Monday, 2 January 2006"), at.Format("15:04"), s.Zone, at.Format("-07:00"))
+	return fmt.Sprintf("This request was made on %s at %s (%s, UTC%s).", at.Format("Monday, 2 January 2006"), at.Format("15:04"), s.Zone, at.Format("-07:00"))
 }
 
 func Compose(c Config, projects []Layer) (Snapshot, error) {
@@ -180,18 +182,16 @@ func Read(meta map[string]string) (Snapshot, bool, error) {
 	return s, true, s.Validate()
 }
 
-// System puts the exact pinned agent prompt after the shared stable prefix,
-// and the run's date last, so a new day changes no cached prefix.
+// System puts the exact pinned agent prompt after the shared stable prefix.
+// The run's time is not in it: a prompt cache ends at the system prompt, and
+// a line that changes every minute there would miss it on every turn. Today
+// goes with the request instead.
 func (s Snapshot) System(agent string) string {
-	texts := make([]string, 0, len(s.Layers)+2)
+	texts := make([]string, 0, len(s.Layers)+1)
 	for _, l := range s.Layers {
 		if l.Text != "" {
 			texts = append(texts, l.Text)
 		}
 	}
-	texts = append(texts, strings.TrimSpace(agent))
-	if today := s.Today(); today != "" {
-		texts = append(texts, today)
-	}
-	return strings.Join(texts, "\n\n")
+	return strings.Join(append(texts, strings.TrimSpace(agent)), "\n\n")
 }

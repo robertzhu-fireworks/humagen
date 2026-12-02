@@ -7,6 +7,7 @@ import (
 
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/prompts"
+	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/runtime"
 )
@@ -29,12 +30,13 @@ func (p *Platform) promptLayers(tenant, project string) (prompts.Snapshot, error
 }
 
 // pinPromptLayers replaces caller-supplied pins at the admission boundary.
-// It stamps the run with the time it was accepted, in the asking person's
-// time zone, so the model knows today's date. An eval's pinned prefix has no
+// It stamps the run with the time it was accepted, so the model knows today's
+// date. The zone is the asking person's only where they alone read the answer
+// (personalReaches), as with their briefing; elsewhere it is UTC, so a shared
+// room is not told where one person lives. An eval's pinned prefix gets no
 // time, which keeps its runs deterministic.
 func (p *Platform) pinPromptLayers(tag event.Envelope, project, person string) (event.Envelope, error) {
 	snapshot, err := p.promptLayers(tag.Tenant, project)
-	snapshot.Stamp(p.now(), p.personTimezone(tag.Tenant, person))
 	// A run its GitHub client raised on a repository is also given the
 	// repository's instructions, last, so they are the nearest to the work.
 	if l, ok := p.repositoryLayer(tag); ok && err == nil {
@@ -42,10 +44,17 @@ func (p *Platform) pinPromptLayers(tag event.Envelope, project, person string) (
 		err = snapshot.Validate()
 	}
 	if wire.Origin(tag) == OriginEval && wire.Meta(tag)[metaEvalPrefix] != "" {
+		snapshot = prompts.Snapshot{}
 		err = json.Unmarshal([]byte(wire.Meta(tag)[metaEvalPrefix]), &snapshot)
 		if err == nil {
 			err = snapshot.Validate()
 		}
+	} else if err == nil {
+		zone := "UTC"
+		if p.personalReaches(tag.Tenant, project, wire.Meta(tag)[runs.MetaThread], person) {
+			zone = p.personTimezone(tag.Tenant, person)
+		}
+		snapshot.Stamp(p.now(), zone)
 	}
 	if err != nil {
 		return tag, err
@@ -72,6 +81,14 @@ func withPromptLayers(req runtime.Request) (runtime.Request, error) {
 		return req, err
 	}
 	req.Definition.Spec.SystemPrompt = snapshot.System(req.Definition.Spec.SystemPrompt)
+	// The run's time goes ahead of the request for this turn only: after
+	// every prompt cache breakpoint, and never into the transcript.
+	if today := snapshot.Today(); today != "" {
+		if req.Ephemeral != "" {
+			today += "\n\n" + req.Ephemeral
+		}
+		req.Ephemeral = today
+	}
 	// Private pins are provenance, not additional text for the model.
 	req.Meta = maps.Clone(req.Meta)
 	delete(req.Meta, prompts.MetaSnapshot)

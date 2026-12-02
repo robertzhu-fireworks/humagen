@@ -109,33 +109,39 @@ func TestPlatformTellsTheModelNotToGuess(t *testing.T) {
 	}
 }
 
-func TestTheRunsDateIsPinnedLastInTheAskersZone(t *testing.T) {
+func TestTheRunsDateIsPinnedButKeptOutOfTheSystemPrompt(t *testing.T) {
 	s, err := Compose(Config{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.Stamp(time.Date(2026, 12, 2, 18, 2, 45, 0, time.UTC), "America/Chicago")
+	a, b := s, s
+	a.Stamp(time.Date(2026, 12, 2, 18, 2, 45, 0, time.UTC), "America/Chicago")
+	b.Stamp(time.Date(2026, 12, 2, 18, 3, 45, 0, time.UTC), "America/Chicago")
+	// A prompt cache ends at the system prompt: two runs a minute apart must
+	// send the same one.
+	if a.System("Write docs.") != b.System("Write docs.") || strings.Contains(a.System("Write docs."), "2026") {
+		t.Fatalf("the time is in the system prompt: %q", a.System("Write docs."))
+	}
 	meta := map[string]string{}
-	if err := s.Pin(meta); err != nil {
+	if err := a.Pin(meta); err != nil {
 		t.Fatal(err)
 	}
 	stored, ok, err := Read(meta)
 	if err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	want := "Write docs.\n\nThe current date is Wednesday, 2 December 2026. The time is 12:02 (America/Chicago, UTC-06:00)."
-	if got := stored.System("Write docs."); !strings.HasPrefix(got, Platform) || !strings.HasSuffix(got, want) {
-		t.Fatalf("date not last: %q", got)
+	if want := "This request was made on Wednesday, 2 December 2026 at 12:02 (America/Chicago, UTC-06:00)."; stored.Today() != want {
+		t.Fatalf("got %q, want %q", stored.Today(), want)
 	}
-	s.Stamp(time.Date(2026, 12, 2, 18, 2, 45, 0, time.UTC), "Not/AZone")
-	if s.Zone != "UTC" || !strings.Contains(s.Today(), "18:02 (UTC, UTC+00:00)") {
-		t.Fatalf("bad zone not UTC: %q", s.Today())
+	a.Stamp(time.Date(2026, 12, 2, 18, 2, 45, 0, time.UTC), "Not/AZone")
+	if a.Zone != "UTC" || !strings.Contains(a.Today(), "18:02 (UTC, UTC+00:00)") {
+		t.Fatalf("bad zone not UTC: %q", a.Today())
 	}
-	s.Now = "yesterday"
-	if err := s.Validate(); !errors.Is(err, ErrInvalid) {
+	a.Now = "yesterday"
+	if err := a.Validate(); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("malformed time accepted: %v", err)
 	}
-	if got := (Snapshot{Layers: s.Layers, SlackWords: 1}).System("x"); strings.Contains(got, "current date") {
+	if (Snapshot{Layers: s.Layers, SlackWords: 1}).Today() != "" {
 		t.Fatal("a snapshot with no time invented one")
 	}
 }

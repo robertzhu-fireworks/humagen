@@ -2,7 +2,9 @@ package platform
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"github.com/urmzd/humagen/pkg/auth"
 	"strings"
 	"testing"
 
@@ -38,7 +40,7 @@ func TestRunUsesItsPinnedPromptAfterWorkspaceChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(got.Definition.Spec.SystemPrompt, "old terminology") || strings.Contains(got.Definition.Spec.SystemPrompt, "new terminology") || !strings.Contains(got.Definition.Spec.SystemPrompt, "Write clearly.\n\nThe current date is ") {
+	if !strings.Contains(got.Definition.Spec.SystemPrompt, "old terminology") || strings.Contains(got.Definition.Spec.SystemPrompt, "new terminology") || !strings.HasSuffix(got.Definition.Spec.SystemPrompt, "Write clearly.") || !strings.HasPrefix(got.Ephemeral, "This request was made on ") {
 		t.Fatalf("unpinned prompt: %s", got.Definition.Spec.SystemPrompt)
 	}
 	if got.Meta[prompts.MetaSnapshot] != "" || req.Meta[prompts.MetaSnapshot] == "" {
@@ -79,7 +81,7 @@ func TestBuilderRevisionGateChecksCandidateBeforePublishing(t *testing.T) {
 	}
 }
 
-func TestARunIsToldTodaysDateInTheAskersZone(t *testing.T) {
+func TestARunIsToldTodaysDateWithTheRequestAndTheZoneOnlyWhereThePersonAloneReads(t *testing.T) {
 	p, err := New(Config{Workspace: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
@@ -94,17 +96,52 @@ func TestARunIsToldTodaysDateInTheAskersZone(t *testing.T) {
 	if _, err := p.Prefs.Set("acme", "ada", pref, personal); err != nil {
 		t.Fatal(err)
 	}
-	for person, zone := range map[string]string{"ada": "America/Chicago", "": "UTC"} {
-		tag, err := p.pinPromptLayers(wire.NewEvent(wire.Raise{ID: "r", Tenant: "acme", Agent: "writer", Text: "What day is it?"}), "", person)
+	own, err := p.PersonalProject(auth.Principal{Kind: auth.User, Tenant: "acme", Subject: "ada"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ name, project, person, zone string }{
+		{"their own project", own.Name, "ada", "America/Chicago"},
+		{"a project others read", "", "ada", "UTC"},
+		{"nobody", own.Name, "", "UTC"},
+	} {
+		tag, err := p.pinPromptLayers(wire.NewEvent(wire.Raise{ID: "r", Tenant: "acme", Agent: "writer", Text: "What day is it?"}), c.project, c.person)
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := withPromptLayers(runtime.Request{Meta: wire.Meta(tag), Definition: turn.Pinned{Spec: turn.Spec{SystemPrompt: "Write clearly."}}})
+		got, err := withPromptLayers(runtime.Request{Meta: wire.Meta(tag), Ephemeral: "Ada's briefing.", Definition: turn.Pinned{Spec: turn.Spec{SystemPrompt: "Write clearly."}}})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(got.Definition.Spec.SystemPrompt, "Write clearly.\n\nThe current date is ") || !strings.Contains(got.Definition.Spec.SystemPrompt, "("+zone+", UTC") {
-			t.Fatalf("%q: %s", person, got.Definition.Spec.SystemPrompt[len(got.Definition.Spec.SystemPrompt)-120:])
+		if strings.Contains(got.Definition.Spec.SystemPrompt, "request was made") {
+			t.Fatalf("%s: the date is in the cached system prompt", c.name)
 		}
+		if !strings.HasPrefix(got.Ephemeral, "This request was made on ") || !strings.Contains(got.Ephemeral, "("+c.zone+", UTC") || !strings.HasSuffix(got.Ephemeral, "\n\nAda's briefing.") {
+			t.Fatalf("%s: %q", c.name, got.Ephemeral)
+		}
+	}
+}
+
+func TestAnEvalRunIsToldNoDate(t *testing.T) {
+	p, err := New(Config{Workspace: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = p.Close() }()
+	prefix, err := p.promptLayers("acme", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(prefix)
+	tag := wire.NewEvent(wire.Raise{ID: "e", Tenant: "acme", Agent: "writer", Origin: OriginEval, Context: map[string]string{metaEvalPrefix: string(raw)}, Text: "x"})
+	if tag, err = p.pinPromptLayers(tag, "", "ada"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := withPromptLayers(runtime.Request{Meta: wire.Meta(tag), Definition: turn.Pinned{Spec: turn.Spec{SystemPrompt: "Write clearly."}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Ephemeral != "" || strings.Contains(got.Definition.Spec.SystemPrompt, "request was made") {
+		t.Fatalf("an eval run was given a date: %q", got.Ephemeral)
 	}
 }
