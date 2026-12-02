@@ -99,7 +99,7 @@ func (p *Platform) ended(ctx context.Context, run runs.Run) {
 					return err
 				}
 			}
-			if run.Origin != runs.OriginSystem {
+			if countsUsage(run) {
 				_, _, err := p.Usage.Record(usage.Entry{Kind: usage.Ended, Tenant: run.Tenant, RunID: run.ID, At: run.UpdatedAt})
 				return err
 			}
@@ -192,9 +192,15 @@ func (p *Platform) over(change func() (runs.Run, bool)) (runs.Run, bool) {
 // free gives an ended run's place back. The caller holds p.admission.
 func (p *Platform) free(run runs.Run) {
 	p.releaseRoom(run)
-	if run.Origin != runs.OriginSystem {
+	if countsUsage(run) {
 		p.appendUsage(usage.Entry{Kind: usage.Ended, Tenant: run.Tenant, RunID: run.ID, At: p.now()})
 	}
+}
+
+// countsUsage reports whether admission counted a run, so its end is counted
+// too: every run but housekeeping, and a triage run among housekeeping.
+func countsUsage(run runs.Run) bool {
+	return run.Origin != runs.OriginSystem || wire.Meta(run.Tag())[metaHook] == hookTriage
 }
 
 // afterTurn starts the housekeeping a finished turn calls for.
@@ -335,13 +341,14 @@ func (p *Platform) conversationNotesMayLearn(ctx context.Context, run runs.Run) 
 
 // carriesPrivate reports whether a turn carried anything private: what
 // privateTree reads as a person's private context (its own reads with their
-// account, its conversation's mark), and the private marks a reviewed
-// summary is asked for (privateMarks).
+// account, its conversation's mark), what privateRun reads (a person's own
+// skill or notes pinned on it, a context flag, private context), and a
+// person's own sources, as a reviewed summary asks (runNeedsSummary).
 func (p *Platform) carriesPrivate(ctx context.Context, turn runs.Run) bool {
 	if _, private := p.privateTree(turn.Tenant, turn.ID); private {
 		return true
 	}
-	return p.privateMarks(ctx, turn)
+	return p.privateRun(turn) || p.RunUsesPersonalSources(ctx, turn)
 }
 
 // mayCarryPersonData reports whether a turn's answer may carry what a
@@ -426,9 +433,10 @@ func (p *Platform) completionPersonData(ctx context.Context, run runs.Run) (bool
 	checked := map[string]bool{}
 	for _, turn := range path {
 		// A turn that used a tool acting with a person's own account
-		// (a person's plugins, a source search) carries what it read,
-		// whatever its revision grants.
-		if turn.UsesPrivateContext() {
+		// (a person's plugins, a source search), or was told a person's
+		// own skill or memory (privateRun), carries what it read, whatever
+		// its revision grants.
+		if p.privateRun(turn) {
 			return true, nil
 		}
 		// As personCredential reads the actor: a bot or no person is nobody.
@@ -557,10 +565,14 @@ func hookMeta(hook, target string, extra ...map[string]string) map[string]string
 // can read and remove.
 func (p *Platform) fileHook(run runs.Run) error {
 	meta := wire.Meta(run.Tag())
-	if meta[metaHook] == hookApproval {
+	switch meta[metaHook] {
+	case hookApproval:
 		// An approval run that failed still says so: its question is left
 		// for a person, and the hand-off is audited.
 		return p.fileApproval(context.Background(), run)
+	case hookTriage:
+		// A triage run that failed leaves the rules' suggestion, with a note.
+		return p.fileTriage(run)
 	}
 	if run.Status != runs.Completed {
 		return nil

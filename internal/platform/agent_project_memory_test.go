@@ -166,3 +166,23 @@ func TestCreatingAProjectForgetsNotesLeftUnderItsName(t *testing.T) {
 		t.Fatalf("a new project inherits notes left under its name: %+v", got)
 	}
 }
+
+// Creating a project under a name that is taken is refused, and forgets
+// nothing of the project that holds the name: its agents' notes stay.
+func TestCreatingAnExistingNameKeepsItsAgentNotes(t *testing.T) {
+	p := start(t, call.Limits{})
+	ctx := t.Context()
+	if _, err := p.CreateProject(ctx, tenant, govern, platform.ProjectInput{Name: "Keep"}); err != nil {
+		t.Fatal(err)
+	}
+	owner := memory.AgentOwnerIn("Keep", "lead")
+	if _, err := p.Memory.Add(tenant, owner, "Keep's invoices are bills.", memory.Person, memory.Approved, "ada", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.CreateProject(ctx, tenant, govern, platform.ProjectInput{Name: "Keep"}); err == nil {
+		t.Fatal("a second project took the name")
+	}
+	if got := notesOf(t, p.Memory, tenant, owner); len(got) != 1 {
+		t.Fatalf("a refused create forgot the existing project's agent notes: %+v", got)
+	}
+}
