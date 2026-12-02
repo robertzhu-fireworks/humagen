@@ -145,8 +145,11 @@ type authConfig struct {
 	policy                      *auth.Policy
 	groupRoles                  map[string]auth.Role
 	mockAddr, mockPersonas      string
-	getenv                      func(string) string
-	log                         *slog.Logger
+	iapAudience, iapDomain      string
+	// iapKeysURL is where IAP's keys are read; empty is Google's. Tests set it.
+	iapKeysURL string
+	getenv     func(string) string
+	log        *slog.Logger
 }
 
 // claimed is the claim each caller's tenant is read from, or "" when every
@@ -183,6 +186,23 @@ func newAuthn(ctx context.Context, c authConfig) (authn *httpapi.Authn, stop fun
 		authn, err := httpapi.NewTailscaleAuthn(c.addr, c.publicURL, c.tenant, c.policy)
 		return authn, stop, err
 
+	case "iap":
+		if c.tenantClaim != "" {
+			return nil, stop, errors.New("-auth=iap uses -tenant, not -tenant-claim")
+		}
+		if err := checkIAPPolicy(c.policy, false); err != nil {
+			return nil, stop, err
+		}
+		audience := c.iapAudience
+		if audience == "" {
+			audience = c.getenv("HUMAGEN_IAP_AUDIENCE")
+		}
+		authn, err := httpapi.NewIAPAuthn(ctx, httpapi.IAPConfig{
+			Addr: c.addr, PublicURL: c.publicURL, Tenant: c.tenant, Policy: c.policy,
+			Audience: audience, Domain: c.iapDomain, KeysURL: c.iapKeysURL,
+		})
+		return authn, stop, err
+
 	case "oidc", "okta":
 		v, err := auth.NewVerifier(ctx, auth.OIDCConfig{
 			Issuer:      c.getenv("HUMAGEN_OIDC_ISSUER"),
@@ -204,7 +224,35 @@ func newAuthn(ctx context.Context, c authConfig) (authn *httpapi.Authn, stop fun
 	case "mock":
 		return mockAuthn(ctx, c)
 	}
-	return nil, stop, fmt.Errorf("-auth must be oidc, okta, tailscale, mock or dev, not %q", c.mode)
+	return nil, stop, fmt.Errorf("-auth must be oidc, okta, tailscale, iap, mock or dev, not %q", c.mode)
+}
+
+// checkIAPPolicy refuses, under -auth=iap, a policy grant to anything but a
+// subject (iap:<sub>) or anyone, and a group mapped to a role on purpose
+// (explicitGroups: a group flag given, or auth.groups.roles). A Slack click or
+// a background run acts for a person with no sign-in, so the server knows
+// only their subject there: a grant to an email domain, a group or a claim,
+// with an allow or a deny in its roles, would decide differently in the
+// console than in Slack. Who may sign in at all is IAP's (its IAM members)
+// and -iap-domain's to decide. The group flags' defaults are not applied
+// under iap, since IAP signs no groups; one given on purpose is refused, so a
+// move to IAP does not drop access someone meant to grant without a word.
+// Every process role checks it, a worker too: it decides with the policy.
+func checkIAPPolicy(pol *auth.Policy, explicitGroups bool) error {
+	if explicitGroups {
+		return errors.New(`-auth=iap: a group mapped to a role (a -*-group flag or auth.groups.roles) is refused: IAP signs no groups. Grant to subject "iap:<sub>" instead; find a person's subject at /api/me`)
+	}
+	if pol == nil {
+		return nil
+	}
+	for _, g := range pol.Compiled().Grants() {
+		switch g.Subject.Kind {
+		case authz.SubjectID, authz.SubjectAnyone:
+			continue
+		}
+		return fmt.Errorf("-auth=iap: %q is refused: under IAP a grant names only a subject, \"iap:<sub>\", or anyone, so a Slack click or a background run, which knows only the subject, is decided as the console is. Limit who signs in with IAP's members and -iap-domain; find a person's subject at /api/me", g.String())
+	}
+	return nil
 }
 
 // mockAuthn starts the development identity provider on loopback and signs in
