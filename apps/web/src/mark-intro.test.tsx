@@ -14,7 +14,10 @@ const ends = (css: string, name: string) => {
 test("the landing alone is the end of the whole act, and a little over a second long", () => {
   const whole = cssOf(renderToStaticMarkup(<MarkIntro />));
   const landing = cssOf(renderToStaticMarkup(<MarkIntro landing />));
-  assert.ok(markIntroLandingRest >= 1000 && markIntroLandingRest <= 1400, `${markIntroLandingRest}`);
+  assert.ok(
+    markIntroLandingRest >= 1000 && markIntroLandingRest <= 1400,
+    `${markIntroLandingRest}`,
+  );
   assert.ok(markIntroLandingRest < markIntroRest);
   for (const part of ["arm-0", "turn-0", "turn-1", "eyes-2", "shadow-3"]) {
     const a = ends(whole, `mark-intro-${part}`);
