@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.221.0 (2026-12-02)
+
+### Features
+
+- **platform**: the entry agent uses the person's plugins, and a called run never does (#616) ([5e6cbb8](https://github.com/urmzd/humagen/commit/5e6cbb8410e800f56b53fc76ac58872fbe132fc2))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.220.0...v0.221.0)
+
+
 ## 0.218.0 (2026-12-02)
 
 ### Features
