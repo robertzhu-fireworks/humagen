@@ -660,6 +660,85 @@ paths:
           $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/ServerError"
+  /api/sessions/{id}/memory:
+    get:
+      operationId: listSessionMemory
+      tags: [sessions]
+      summary: Read a session's own memory, approved and proposed
+      description: What every agent answering in the session is sent beside it. Readable by whoever reads the session.
+      x-permission: runs:read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The session's notes, and whether the caller may change them
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SessionNoteList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      operationId: addSessionMemory
+      tags: [sessions]
+      summary: Keep a note in a session's memory
+      description: A note a person writes is in use at once. Takes posting in the session.
+      x-permission: runs:write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoteInput'}
+      responses:
+        '201':
+          description: The kept note
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Note'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/sessions/{id}/memory/approve:
+    post:
+      operationId: approveSessionMemory
+      tags: [sessions]
+      summary: Approve proposed notes of a session's memory
+      x-permission: runs:write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoteSelection'}
+      responses:
+        '200':
+          description: Number of proposals approved
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Approved'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/sessions/{id}/memory/{note}:
+    delete:
+      operationId: forgetSessionMemory
+      tags: [sessions]
+      summary: Remove a note or a proposal from a session's memory
+      x-permission: runs:write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: note, in: path, required: true, schema: {type: string}}
+      responses:
+        '204':
+          description: Removed
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /api/sessions/{id}/people:
     post:
       operationId: "inviteSessionPerson"
@@ -3260,6 +3339,7 @@ paths:
       x-permission: agents:read
       parameters:
         - {$ref: "#/components/parameters/AgentName"}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
       responses:
         "200":
           description: The agent's notes, approved and pending.
@@ -3283,6 +3363,7 @@ paths:
       x-permission: agents:write
       parameters:
         - {$ref: "#/components/parameters/AgentName"}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
       requestBody:
         required: true
         content:
@@ -3309,6 +3390,7 @@ paths:
       x-permission: agents:write
       parameters:
         - {$ref: "#/components/parameters/AgentName"}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
       requestBody:
         required: true
         content:
@@ -3335,6 +3417,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
       requestBody:
         required: true
         content:
@@ -3358,6 +3441,7 @@ paths:
       x-permission: agents:write
       parameters:
         - {$ref: "#/components/parameters/AgentName"}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
         - {name: id, in: path, required: true, description: The note's id., schema: {type: string}}
       responses:
         "204":
@@ -4054,7 +4138,7 @@ paths:
                 snapshot: {type: string, maxLength: 256}
                 scope: {$ref: '#/components/schemas/LibraryScope'}
                 decision: {type: integer, minimum: 0, maximum: 19}
-                text: {type: string, minLength: 1, maxLength: 300}
+                text: {type: string, minLength: 1, maxLength: 1000}
       responses:
         '201':
           description: The durable human-reviewed learning record, with no external action or automatic skill activation.
@@ -14088,10 +14172,13 @@ components:
       type: object
       required: [kind]
       properties:
-        kind: {type: string, enum: [person, project, agent]}
+        kind: {type: string, enum: [person, project, agent, conversation]}
         person: {type: string}
         project: {type: string}
         agent: {type: string}
+        thread:
+          description: The conversation a conversation's tree belongs to.
+          type: string
     DriveEntry:
       type: object
       required: [path, hash, size]
@@ -14213,6 +14300,15 @@ components:
         notes:
           type: array
           items: {$ref: "#/components/schemas/Note"}
+    SessionNoteList:
+      description: A session's own notes, and whether the caller may add, approve and remove them.
+      type: object
+      required: [notes, can_write]
+      properties:
+        notes:
+          type: array
+          items: {$ref: "#/components/schemas/Note"}
+        can_write: {type: boolean}
     NoteInput:
       type: object
       required: [text]
@@ -14238,6 +14334,9 @@ components:
       required: [note]
       properties:
         agent: {type: string}
+        agent_project:
+          description: For an agent's note, the project it keeps the note in; absent for its workspace-wide notes.
+          type: string
         project:
           description: The project the note is for, `~` for the workspace's own.
           type: string

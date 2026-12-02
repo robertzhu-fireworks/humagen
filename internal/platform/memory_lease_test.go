@@ -89,7 +89,7 @@ func TestAnIsolatedRunsMemoryIsInstalledOnLeaseAndKeptOnRelease(t *testing.T) {
 
 	// Installed at the lease, nobody else's among it.
 	_, claim, shell := claimFor("lease-1")
-	out := shell("cat ../me/memory/" + memory.NotePath(mine.ID) + " ../project/memory/lead/" + memory.NotePath(agent.ID) + "; ls -R ../me ../project")
+	out := shell("cat ../me/memory/" + memory.NotePath(mine.ID) + " ../project/memory/@workspace-agent/lead/" + memory.NotePath(agent.ID) + "; ls -R ../me ../project")
 	if !strings.Contains(out, "Ada prefers tables.") || !strings.Contains(out, "Releases go out on Tuesdays.") {
 		t.Fatalf("the run's memory is not in its instance: %q", out)
 	}

@@ -379,6 +379,9 @@ func (p *Platform) copyProjectFork(ctx context.Context, who auth.Principal, reco
 		config.Experts = nil
 		config.Agents = projects.Agents{}
 		config.Fork = &projects.ForkOrigin{Operation: record.ID, Source: copy.Source, By: who.Subject, At: record.At}
+		if err := p.forgetAgentNotesIn(who.Tenant, config.Name); err != nil {
+			return err
+		}
 		if _, err := p.Projects.Create(who.Tenant, config, w, p.now()); err != nil {
 			return err
 		}
