@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.235.0 (2026-12-02)
+
+### Features
+
+- **repo**: pin default-branch guidance snapshots (#653) ([2744768](https://github.com/urmzd/humagen/commit/2744768e13f607f8766e43034a7fb59d6486daa0))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.234.0...v0.235.0)
+
+
 ## 0.234.0 (2026-12-02)
 
 ### Features
