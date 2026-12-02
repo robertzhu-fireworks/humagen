@@ -18,6 +18,7 @@ import (
 	"github.com/urmzd/humagen/pkg/operations"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
+	"github.com/urmzd/humagen/pkg/threads"
 )
 
 // skillFound is what skill-runner answers in these tests: one finding,
@@ -327,94 +328,101 @@ func TestTheCallersSpecApprovalsHoldItsLoadedSkill(t *testing.T) {
 	}
 }
 
-// A run a person asked for loads that person's own published skill when its
-// agent's loadable list allows it, and both the run and the skill's child
-// are marked private before the child starts. Another person's run, an
-// agent that lists other skills, and a run another agent called, which acts
-// for nobody, do not load it, and are not offered it.
-func TestAPersonsOwnSkillLoadsOnlyInARunThatActsForThem(t *testing.T) {
+// A person's own published skill loads only in a run that acts for them in
+// a conversation they alone read, under an agent whose loadable list is
+// "*": both the run and the skill's child are marked private before the
+// child starts. The same conversation once shared, an agent that lists
+// other skills, and a run another agent called, which acts for nobody, are
+// neither offered it nor load it.
+func TestAPersonsOwnSkillLoadsOnlyWhereTheyAloneRead(t *testing.T) {
 	c := &cast{says: map[string][][]saigetypes.Delta{
 		"mine": {
-			loadingSkill("mine-1", "bob-notes"), say("Done."),
-			loadingSkill("mine-2", "bob-notes"), say("Done."),
+			say("Hello."),
+			loadingSkill("mine-2", "ada-notes"), say("Done."),
+			loadingSkill("mine-1", "ada-notes"), say("Done."),
 		},
-		"listed": {loadingSkill("listed-1", "bob-notes"), say("Done.")},
+		"listed": {loadingSkill("listed-1", "ada-notes"), say("Done.")},
 		"boss":   {tagging("deep", "Review it."), say("Done.")},
-		"deep":   {loadingSkill("deep-1", "bob-notes"), say("Done.")},
-	}, spawn: map[string][]string{"boss": {"deep"}}}
+		"deep":   {loadingSkill("deep-1", "ada-notes"), say("Done.")},
+	}, spawn: map[string][]string{"boss": {"deep"}}, continues: true}
 	p := loading(t, c, map[string][]string{"mine": {wire.AnySkill}, "listed": {"go-style"}, "deep": {wire.AnySkill}}, platform.Config{Limits: call.Limits{MaxDepth: 2, MaxFanOut: 4}})
 	publishSkill(t, p, admin.Subject, library.Scope{Kind: "workspace"}, "go-style", "GO STYLE", nil)
-	publishSkill(t, p, "bob", library.Scope{Kind: "personal", Subject: "bob"}, "bob-notes", "BOB'S OWN NOTES", nil)
-	bob := event.Actor{ID: "bob", User: "bob", Display: "Bob"}
-	eve := event.Actor{ID: "eve", User: "eve", Display: "Eve"}
-
-	ask := func(id, agent string, actor event.Actor) runs.Run {
+	publishSkill(t, p, admin.Subject, library.Scope{Kind: "personal", Subject: admin.Subject}, "ada-notes", "ADA'S OWN NOTES", nil)
+	start := func(agent string) (platform.SessionView, runs.Run) {
 		t.Helper()
-		first, err := p.Converse(t.Context(), tenant, platform.Turn{ID: id, Agent: agent, Text: "Review it.", Actor: actor})
+		v, err := p.StartSession(t.Context(), admin, platform.SessionInput{Project: "~", Agent: agent, Text: "Review it."})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return await(t, p, first.ID, runs.Completed)
+		return v, await(t, p, sessionRun(t, v).ID, runs.Completed)
 	}
 	last := func(agent string) string {
 		sent := c.requests(agent)
 		return sent[len(sent)-1]
 	}
 
-	// Bob's own run loads Bob's skill, marked private on both runs.
-	run := ask("own-bob", "mine", bob)
-	if said := c.description("mine", platform.ToolUseSkill); !strings.Contains(said, "bob-notes: Checks bob-notes") {
-		t.Fatalf("Bob's run was not offered his own skill: %s", said)
+	// A conversation she shares: neither offered nor loaded. It is shared
+	// before any private context is in it, so the load is refused, not
+	// held for her approval.
+	v, _ := start("mine")
+	th, err := p.Threads.Get(tenant, v.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Threads.Update(tenant, th.ID, th.Version, time.Now(), func(th *threads.Thread) error { th.Visibility = threads.Shared; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.PostSession(t.Context(), admin, v.ID, platform.MessageInput{Text: "Review it."}); err != nil {
+		t.Fatal(err)
+	}
+	shared := answers(t, p, v.ID, 2)[1]
+	if got := len(skillRunners(t, p, shared.ID)); got != 0 || !strings.Contains(last("mine"), "is published where this run is") {
+		t.Fatalf("a shared conversation loaded her skill (%d runs): %s", got, last("mine"))
+	}
+	if said := c.description("mine", platform.ToolUseSkill); strings.Contains(said, "ada-notes") {
+		t.Fatalf("a shared conversation was offered her skill: %s", said)
+	}
+	if shared, _ = p.Runs.Get(tenant, shared.ID); shared.UsesPrivateContext() {
+		t.Fatal("a refused load marked the run private")
+	}
+
+	// Her own private conversation: offered, loaded, and marked private.
+	_, run := start("mine")
+	if said := c.description("mine", platform.ToolUseSkill); !strings.Contains(said, "ada-notes: Checks ada-notes") {
+		t.Fatalf("her own run was not offered her skill: %s", said)
 	}
 	children := skillRunners(t, p, run.ID)
-	if len(children) != 1 || !slices.Equal(pinnedNames(t, children[0]), []string{"bob-notes"}) {
-		t.Fatalf("Bob's run loaded %v", children)
+	if len(children) != 1 || !slices.Equal(pinnedNames(t, children[0]), []string{"ada-notes"}) || !strings.Contains(last("mine"), "skill-runner#ada-notes") {
+		t.Fatalf("her own run loaded %v: %s", children, last("mine"))
 	}
-	if !strings.Contains(last("mine"), "skill-runner#bob-notes") || !strings.Contains(strings.Join(c.requests(platform.BuiltinSkillRunner), "\n"), "BOB'S OWN NOTES") {
-		t.Fatalf("Bob's run answered %s", last("mine"))
-	}
-	child := children[0]
-	if wire.Meta(child.Tag())[platform.MetaPrivateLibraryContext] != "true" || !p.ContextFlags.Has(tenant, child.ID) {
+	if wire.Meta(children[0].Tag())[platform.MetaPrivateLibraryContext] != "true" || !p.ContextFlags.Has(tenant, children[0].ID) {
 		t.Fatal("the child that ran a personal skill is not marked private")
 	}
 	if run, _ = p.Runs.Get(tenant, run.ID); !run.UsesPrivateContext() || !p.RunRequiresReviewedSummary(t.Context(), run, projects.Root) {
 		t.Fatal("the run a personal skill answered is not marked private")
 	}
-
-	// Eve's run of the same agent neither sees nor loads it.
 	before := len(c.requests(platform.BuiltinSkillRunner))
-	run = ask("own-eve", "mine", eve)
-	if got := len(skillRunners(t, p, run.ID)); got != 0 || !strings.Contains(last("mine"), "is published where this run is") {
-		t.Fatalf("Eve's run loaded Bob's skill (%d runs): %s", got, last("mine"))
-	}
-	if said := c.description("mine", platform.ToolUseSkill); strings.Contains(said, "bob-notes") {
-		t.Fatalf("Eve's run was offered Bob's skill: %s", said)
-	}
-	if run.UsesPrivateContext() {
-		t.Fatal("a refused load marked the run private")
-	}
 
 	// An agent whose list names other skills does not load it.
-	run = ask("listed-bob", "listed", bob)
+	_, run = start("listed")
 	if got := len(skillRunners(t, p, run.ID)); got != 0 || !strings.Contains(last("listed"), "is not a skill listed may load") {
-		t.Fatalf("an agent that lists go-style loaded Bob's skill: %s", last("listed"))
+		t.Fatalf("an agent that lists go-style loaded her skill: %s", last("listed"))
 	}
 
-	// A run another agent called acts for nobody, even in Bob's tree.
-	run = ask("called-bob", "boss", bob)
+	// A run another agent called acts for nobody, even in her conversation.
+	_, run = start("boss")
 	deep := called(t, p, run.ID, "deep", runs.Completed)
 	if got := len(skillRunners(t, p, deep.ID)); got != 0 || !strings.Contains(last("deep"), "is published where this run is") {
-		t.Fatalf("a called run loaded Bob's skill: %s", last("deep"))
+		t.Fatalf("a called run loaded her skill: %s", last("deep"))
 	}
-	if said := c.description("deep", platform.ToolUseSkill); strings.Contains(said, "bob-notes") {
-		t.Fatalf("a called run was offered Bob's skill: %s", said)
+	if said := c.description("deep", platform.ToolUseSkill); strings.Contains(said, "ada-notes") {
+		t.Fatalf("a called run was offered her skill: %s", said)
 	}
 	if after := len(c.requests(platform.BuiltinSkillRunner)); after != before {
-		t.Fatalf("skill-runner ran %d more times after Bob's own run", after-before)
+		t.Fatalf("skill-runner ran %d more times after her own run", after-before)
 	}
 }
 
-// A person's own skill never stands in for a skill of the run's project
 // chain with the same name: a listed name, and "*", load the reviewed one.
 func TestAPersonsOwnSkillCannotShadowAWorkspaceSkill(t *testing.T) {
 	c := &cast{says: map[string][][]saigetypes.Delta{

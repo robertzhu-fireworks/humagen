@@ -334,9 +334,10 @@ func (p *Platform) completionPersonData(ctx context.Context, run runs.Run) (bool
 	checked := map[string]bool{}
 	for _, turn := range path {
 		// A turn that used a tool acting with a person's own account
-		// (a person's plugins, a source search) carries what it read,
-		// whatever its revision grants.
-		if turn.UsesPrivateContext() {
+		// (a person's plugins, a source search), or was told a person's
+		// own skill or memory (privateRun), carries what it read, whatever
+		// its revision grants.
+		if p.privateRun(turn) {
 			return true, nil
 		}
 		// As personCredential reads the actor: a bot or no person is nobody.
