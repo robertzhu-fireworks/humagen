@@ -413,3 +413,35 @@ func TestAPersonsOwnSkillLoadsOnlyInARunThatActsForThem(t *testing.T) {
 		t.Fatalf("skill-runner ran %d more times after Bob's own run", after-before)
 	}
 }
+
+// A person's own skill never stands in for a skill of the run's project
+// chain with the same name: a listed name, and "*", load the reviewed one.
+func TestAPersonsOwnSkillCannotShadowAWorkspaceSkill(t *testing.T) {
+	c := &cast{says: map[string][][]saigetypes.Delta{
+		"listed": {loadingSkill("listed-1", "go-style"), say("Done.")},
+		"any":    {loadingSkill("any-1", "go-style"), say("Done.")},
+	}}
+	p := loading(t, c, map[string][]string{"listed": {"go-style"}, "any": {wire.AnySkill}}, platform.Config{Limits: call.Limits{MaxDepth: 2, MaxFanOut: 4}})
+	publishSkill(t, p, admin.Subject, library.Scope{Kind: "workspace"}, "go-style", "THE REVIEWED GO STYLE", nil)
+	publishSkill(t, p, "bob", library.Scope{Kind: "personal", Subject: "bob"}, "go-style", "BOB'S SHADOW", nil)
+	bob := event.Actor{ID: "bob", User: "bob", Display: "Bob"}
+	for _, agent := range []string{"listed", "any"} {
+		before := len(c.requests(platform.BuiltinSkillRunner))
+		first, err := p.Converse(t.Context(), tenant, platform.Turn{ID: "shadow-" + agent, Agent: agent, Text: "Review it.", Actor: bob})
+		if err != nil {
+			t.Fatal(err)
+		}
+		run := await(t, p, first.ID, runs.Completed)
+		children := skillRunners(t, p, run.ID)
+		if len(children) != 1 {
+			t.Fatalf("%s loaded %d skills", agent, len(children))
+		}
+		told := strings.Join(c.requests(platform.BuiltinSkillRunner)[before:], "\n")
+		if !strings.Contains(told, "THE REVIEWED GO STYLE") || strings.Contains(told, "BOB'S SHADOW") {
+			t.Fatalf("%s loaded Bob's shadow of go-style: %s", agent, told)
+		}
+		if wire.Meta(children[0].Tag())[platform.MetaPrivateLibraryContext] == "true" {
+			t.Fatalf("%s's load of the workspace skill was marked private", agent)
+		}
+	}
+}
