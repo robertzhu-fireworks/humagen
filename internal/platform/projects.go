@@ -107,6 +107,10 @@ func (p *Platform) CreateProject(_ context.Context, tenant string, w projects.Wr
 		Kind: in.Kind, Parent: projects.NameOf(in.Parent), Account: in.Account, Instructions: in.Instructions,
 		Members: slices.Clone(in.Members),
 	}
+	// What agents kept under the name before is not the new project's.
+	if err := p.forgetAgentNotesIn(tenant, projects.NameOf(record.Name)); err != nil {
+		return projects.Project{}, fmt.Errorf("platform: the notes agents kept under %q before could not be forgotten: %w", record.Name, err)
+	}
 	if in.Template != "" {
 		for _, template := range p.cfg.ProjectTemplates {
 			if template.Name == in.Template {
@@ -161,16 +165,31 @@ func (p *Platform) DeleteProject(_ context.Context, tenant, name string, w proje
 		return fmt.Errorf("platform: %q was deleted, but its notes were not: %w", name, err)
 	}
 	p.syncMemory(tenant, owner)
-	// Every agent's notes in it go too, so a project made again under the
-	// name starts with none.
+	// Every agent's notes in it go too. When that fails here, the project
+	// is gone all the same: creating a project under the name forgets
+	// them first (forgetAgentNotesIn), so none come back.
+	if err := p.forgetAgentNotesIn(tenant, name); err != nil {
+		return fmt.Errorf("platform: %q was deleted, but its agents' notes were not; they are forgotten before the name is used again: %w", name, err)
+	}
+	return nil
+}
+
+// forgetAgentNotesIn forgets every agent's notes kept in a project. It is
+// called when the project is deleted and again before a project is created
+// under its name, so notes a failed deletion left behind never reach the new
+// project.
+func (p *Platform) forgetAgentNotesIn(tenant, name string) error {
+	if name == projects.Root {
+		return nil
+	}
 	for after := ""; ; {
 		owners, next, err := p.Memory.AgentOwnersIn(tenant, name, after)
 		if err != nil {
-			return fmt.Errorf("platform: %q was deleted, but its agents' notes were not: %w", name, err)
+			return err
 		}
 		for _, o := range owners {
 			if err := p.Memory.Forget(tenant, o); err != nil {
-				return fmt.Errorf("platform: %q was deleted, but its agents' notes were not: %w", name, err)
+				return err
 			}
 			p.syncMemory(tenant, o)
 		}

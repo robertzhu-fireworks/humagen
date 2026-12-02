@@ -149,3 +149,20 @@ func TestManyAgentTreesDoNotCrowdOutAProjectsSearch(t *testing.T) {
 		t.Fatalf("the project's note was crowded out of the search: %+v", hits)
 	}
 }
+
+// Notes agents kept under a project's name that a deletion did not forget
+// (it failed after the project was gone) are forgotten before a project is
+// created under the name, so none reach the new project.
+func TestCreatingAProjectForgetsNotesLeftUnderItsName(t *testing.T) {
+	p := start(t, call.Limits{})
+	owner := memory.AgentOwnerIn("Leftover", "lead")
+	if _, err := p.Memory.Add(tenant, owner, "Left behind by a failed deletion.", memory.Person, memory.Approved, "ada", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.CreateProject(t.Context(), tenant, govern, platform.ProjectInput{Name: "Leftover"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := notesOf(t, p.Memory, tenant, owner); len(got) != 0 {
+		t.Fatalf("a new project inherits notes left under its name: %+v", got)
+	}
+}
