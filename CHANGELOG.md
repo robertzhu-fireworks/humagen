@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.236.0 (2026-12-02)
+
+### Features
+
+- **console**: show repository guidance in session details (#656) ([5e4457b](https://github.com/urmzd/humagen/commit/5e4457b16469fb3034011464e4d52f1c42e73ab9))
+- **repo**: pin repository guidance on accepted runs (#655) ([5cf3e37](https://github.com/urmzd/humagen/commit/5cf3e37e1eb542b47c19625b25bb84bb5fa70c3f))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.235.0...v0.236.0)
+
+
 ## 0.234.0 (2026-12-02)
 
 ### Features
