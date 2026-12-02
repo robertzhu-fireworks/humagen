@@ -335,6 +335,7 @@ function referenceMark(
  */
 export function Reference({
   kind,
+  mark,
   provider,
   label,
   count,
@@ -343,6 +344,8 @@ export function Reference({
   title,
 }: {
   kind?: ReferenceKind;
+  /** A more specific mark for this reference when the kind has several formats. */
+  mark?: ReactNode;
   /** With `kind: "provider"`, the provider's id, such as `snowflake`, `bigquery`, `drive` or `s3`. */
   provider?: string;
   label: string;
@@ -354,7 +357,7 @@ export function Reference({
 }) {
   const body = (
     <>
-      {referenceMark(kind, label, provider)}
+      {mark ?? referenceMark(kind, label, provider)}
       <span className="min-w-0 truncate">{label}</span>
       {count !== undefined && <span className="shrink-0 tabular-nums">· {count}</span>}
     </>
