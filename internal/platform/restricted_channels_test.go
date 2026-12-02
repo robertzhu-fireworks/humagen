@@ -9,6 +9,7 @@ import (
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/call"
+	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/inbox"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
@@ -191,5 +192,17 @@ func TestADeletedProjectsRestrictedChannelStaysItsMembers(t *testing.T) {
 	}
 	if !p.PrivateThread(tenant, th.ID) {
 		t.Fatal("a deleted project's restricted channel reads as project-wide")
+	}
+}
+
+// What a restricted channel's agent writes to memory is not proposed where
+// the project's other readers decide memory.
+func TestARestrictedChannelsRunProposesNothingToSharedMemory(t *testing.T) {
+	p, posted := restricted(t)
+	run := settle(t, p, posted.Runs[0].ID)
+	for _, m := range p.MemoryMounts(run) {
+		if m.Tree.Kind != drive.PersonKind && !m.ReadOnly {
+			t.Fatalf("a restricted channel's run may change %+v", m)
+		}
 	}
 }
