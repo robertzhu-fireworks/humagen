@@ -104,7 +104,7 @@ test("a side thread says it is the reader's own and leads back, and posts back i
   assert.ok(screen.getByText(words.only));
   assert.ok(screen.getByText(words.seeded));
   cleanup();
-  render(<ForkContext thread={{ ...side, fork: { ...side.fork!, cut: 3 } as Thread["fork"] }} />);
+  render(<ForkContext thread={{ ...side, fork: { ...side.fork!, cut: 3 } }} />);
   assert.ok(screen.getByText(`${words.seeded} ${words.cut(3)}`));
   assert.equal(
     screen.getByRole("link", { name: words.from }).getAttribute("href"),
