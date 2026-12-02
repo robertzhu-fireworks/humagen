@@ -493,6 +493,16 @@ const precedence = "Instructions for working here follow: the workspace's first,
 // renderTurnLayers writes a turn's layers ahead of body: the layers that are
 // not notes first, then the notes, fenced off as remembered data.
 func renderTurnLayers(layers []ContextLayer, body string) string {
+	head := renderLayers(layers)
+	if head == "" {
+		return body
+	}
+	return head + "\n\n" + body
+}
+
+// renderLayers is layers as a turn is sent them: each that is not notes,
+// then the notes inside their fence.
+func renderLayers(layers []ContextLayer) string {
 	var parts, notes []string
 	for _, l := range layers {
 		if l.Text == "" {
@@ -509,10 +519,7 @@ func renderTurnLayers(layers []ContextLayer, body string) string {
 		parts = append(parts, notes...)
 		parts = append(parts, notesClose)
 	}
-	if len(parts) == 0 {
-		return body
-	}
-	return strings.Join(append(parts, body), "\n\n")
+	return strings.Join(parts, "\n\n")
 }
 
 // What a turn's notes are fenced with: they are what people and the memory

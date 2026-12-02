@@ -1053,7 +1053,12 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	if p.afterAccept != nil {
 		p.afterAccept(tag)
 	}
-	if err := p.Runs.Record(acc.RunID, tag, wire.RevOf(acc.Version)); err != nil {
+	// The run's record keeps what was asked, never the person's own layers
+	// sent with it for this turn only (turnContext): those stay in the
+	// ledger alone, which every attempt of the turn reads.
+	recorded := tag
+	wire.SetEphemeral(&recorded, "")
+	if err := p.Runs.Record(acc.RunID, recorded, wire.RevOf(acc.Version)); err != nil {
 		return runs.Run{}, err
 	}
 	// A run a tree that read with a person's own account calls, and a later
@@ -1133,7 +1138,9 @@ func (p *Platform) pin(tag event.Envelope, edge call.Edge, project string, withi
 	if scheduled {
 		// turnContext marks meta when it sends a person's own notes
 		// (MetaPersonalMemoryContext), so the mark is kept on the tag.
-		wire.SetText(&tag, p.turnContext(tag.Tenant, project, "", tag.Agent, personOf(wire.ActorOf(tag)), wire.TextOf(tag), meta))
+		text, personal := p.turnContext(tag.Tenant, project, "", tag.Agent, personOf(wire.ActorOf(tag)), wire.TextOf(tag), meta)
+		wire.SetText(&tag, text)
+		wire.SetEphemeral(&tag, personal)
 	}
 	wire.SetContext(&tag, meta)
 	return tag

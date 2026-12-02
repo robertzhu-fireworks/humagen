@@ -13,6 +13,8 @@ be run.
 - A shared conversation, a session someone else was brought into, a
   schedule's session and a run of a shared project (`POST /api/runs`
   without a conversation) no longer get them.
+- They are sent for that turn only, ahead of its request. A session's
+  transcript and a run's recorded text no longer keep them.
 - A session started before this release whose agent was sent someone's
   briefing or notes keeps them in its transcript. Once anyone else reads
   that session, every later turn in it, its starter's too, is answered as a

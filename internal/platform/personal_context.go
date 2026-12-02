@@ -66,8 +66,13 @@ func (p *Platform) recordContextUse(tag event.Envelope, project string) {
 	if subject := personOf(wire.ActorOf(tag)); subject != "" && wire.Meta(tag)["_humagen.context.personal_memory"] == "true" {
 		owners = append(owners, memory.PersonalOwner(subject))
 	}
+	// A person's own notes are sent apart from the text (turnContext).
+	sent := wire.TextOf(tag)
+	if personal := wire.EphemeralOf(tag); personal != "" {
+		sent = personal + "\n\n" + sent
+	}
 	for _, owner := range owners {
-		if err := p.Memory.UsedRendered(tag.Tenant, owner, wire.TextOf(tag), p.now()); err != nil {
+		if err := p.Memory.UsedRendered(tag.Tenant, owner, sent, p.now()); err != nil {
 			p.log.Warn("platform: memory use could not be recorded", "error", err)
 		}
 	}
@@ -103,7 +108,12 @@ func (p *Platform) personalReaches(tenant, project, thread, subject string) bool
 // memory.MaxTurnNotes (fitNotes) and fenced off as remembered data that
 // ranks below instructions; then body. A person's own layers go only where
 // they alone read the answer (personalReaches).
-func (p *Platform) turnContext(tenant, project, channel, agent, subject, body string, meta map[string]string) string {
+//
+// The person's own layers are returned apart, as ephemeral: they are sent
+// with this turn only (wire.Raise.Ephemeral), ahead of its text, and a
+// session's transcript never keeps them. Their notes share the turn's
+// budget with the rest and keep the same fence.
+func (p *Platform) turnContext(tenant, project, channel, agent, subject, body string, meta map[string]string) (text, ephemeral string) {
 	decision := p.ActionDecision(tenant, project, agent, subject, operations.ReadContext)
 	withheld := decision == operations.Ask || decision == operations.Never || meta[operations.MetaForceAsk] == "true"
 	thread := meta[runs.MetaThread]
@@ -121,13 +131,23 @@ func (p *Platform) turnContext(tenant, project, channel, agent, subject, body st
 		layers = slices.DeleteFunc(layers, func(l ContextLayer) bool { return noteKinds[l.Kind] })
 	}
 	p.fitNotes(layers)
+	var personal, shared []ContextLayer
 	for _, l := range layers {
 		if l.Kind == "personal_notes" && l.Sent {
 			meta["_humagen.context.personal_memory"] = "true"
 		}
+		if personalKinds[l.Kind] {
+			personal = append(personal, l)
+		} else {
+			shared = append(shared, l)
+		}
 	}
-	return renderTurnLayers(layers, body)
+	return renderTurnLayers(shared, body), renderLayers(personal)
 }
+
+// personalKinds are the layers that belong to the person asking
+// (personalLayers).
+var personalKinds = map[string]bool{"personal_briefing": true, "personal_notes": true}
 
 // carriesPersonal reports whether a turn's stored text holds a person's own
 // layers: a heading one opens with at the start of a line. A person who

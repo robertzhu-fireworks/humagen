@@ -584,9 +584,10 @@ func (p *Platform) Converse(ctx context.Context, tenant string, t Turn) (runs.Ru
 			if hints := p.entryHintsFor(ctx, tenant, th.Project, a.Agent, t.Text, routes); hints != "" {
 				text = hints + "\n\n" + body
 			}
+			text, personal := p.turnContext(tenant, th.Project, th.Channel, a.Agent, t.Actor.User, text, m)
 			run, err = p.Invoke(ctx, wire.NewEvent(wire.Raise{
 				ID: id, Tenant: tenant, Agent: a.Agent, Origin: runs.OriginAPI, Actor: t.Actor, Context: m,
-				Text: p.turnContext(tenant, th.Project, th.Channel, a.Agent, t.Actor.User, text, m),
+				Text: text, Ephemeral: personal,
 			}))
 		}
 		if err != nil {
