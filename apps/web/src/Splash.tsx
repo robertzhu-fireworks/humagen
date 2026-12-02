@@ -12,8 +12,9 @@ import { button } from "./ui.tsx";
  * line stand on the page's centre line, and the way out is at its foot.
  *
  * Humagen's own mark arrives first, once, as a film title does. Its four
- * squares are solid blocks that come from behind the viewer, turning, and
- * settle at the centre of the page as the picture comes into focus. A block
+ * squares are solid blocks with eyes that come from behind the viewer,
+ * turning, and settle at the centre of the page as the picture comes into
+ * focus. They blink, see the line coming, and watch it cross. A block
  * that has not left yet is behind the viewer, where nothing is drawn, so it
  * needs no fade: a fade would flatten it to a tile. A line of light then crosses them: behind it the blocks
  * are the flat mark. The name is drawn up under it, the card settles, and
@@ -41,8 +42,8 @@ const SHEETS = 12;
  * read only by someone who sees this page. Every rule is inside the
  * no-preference query: without it the page is its last frame.
  *
- * Times, in milliseconds: the blocks arrive from 0 to 1750, the line crosses
- * from 2150 to 3050, the name is drawn from 2800 and the card settles with
+ * Times, in milliseconds: the blocks arrive from 0 to 1950 and blink at 1800,
+ * the line crosses from 2150 to 3050 while they watch it, the name is drawn from 2800 and the card settles with
  * it, the line under the name comes at 3700, and the foot at 4200.
  */
 const motion = `
@@ -56,6 +57,11 @@ const motion = `
   }
   .splash-rig { animation: splash-drift 3050ms cubic-bezier(0.33, 1, 0.68, 1) both; }
   .splash-block { animation: splash-fly 1500ms cubic-bezier(0.25, 0.8, 0.25, 1) calc(var(--i) * 150ms) both; }
+  .splash-eyes {
+    animation:
+      splash-blink 240ms ease-in-out calc(var(--i) * 45ms + 1800ms),
+      splash-look 1150ms cubic-bezier(0.65, 0, 0.35, 1) 2000ms both;
+  }
   .splash-flat { clip-path: inset(-50% 100% -50% 0); animation: splash-arrive 900ms cubic-bezier(0.65, 0, 0.35, 1) 2150ms forwards; }
   .splash-line { animation: splash-cross 900ms cubic-bezier(0.65, 0, 0.35, 1) 2150ms both; }
   .splash-name { animation: splash-draw 1100ms cubic-bezier(0.22, 1, 0.36, 1) 2800ms both; }
@@ -69,6 +75,11 @@ const motion = `
       rotateX(calc(var(--rx) * 1deg)) rotateY(calc(var(--ry) * 1deg)) rotateZ(calc(var(--rz) * 1deg));
   }
   to { transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg); }
+}
+@keyframes splash-blink { 50% { scale: 1 0.1; } }
+@keyframes splash-look {
+  18% { translate: calc(var(--u) * -0.7) 0; }
+  100% { translate: calc(var(--u) * 0.8) 0; }
 }
 @keyframes splash-drift {
   from { transform: rotateX(38deg) rotateY(-58deg); }
@@ -136,6 +147,13 @@ function Blocks() {
                   style={sheet(k)}
                 />
               ))}
+              <span
+                className="splash-eyes absolute inset-0 origin-[50%_44%] [transform:translateZ(0.5px)]"
+                style={{ "--i": i } as CSSProperties}
+              >
+                <i className="absolute top-[33.3%] left-[26.1%] h-[22.2%] w-[14.4%] rounded-full bg-aui-bg" />
+                <i className="absolute top-[33.3%] left-[59.4%] h-[22.2%] w-[14.4%] rounded-full bg-aui-bg" />
+              </span>
             </div>
           ))}
         </div>

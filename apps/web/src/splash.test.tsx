@@ -25,13 +25,13 @@ test("the splash names the product, says its one line, and offers the way out", 
   assert.match(html, /<button[^>]*>Sign Out<\/button>/);
 });
 
-test("Humagen's own mark arrives as four solid blocks, hidden from a screen reader", () => {
+test("Humagen's own mark arrives as four solid blocks with eyes, hidden from a screen reader", () => {
   const html = renderToStaticMarkup(
     <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
   );
   assert.equal((html.match(/class="splash-block /g) ?? []).length, 4);
   assert.match(html, /<div class="splash-solid [^"]*" aria-hidden="true"/);
-  assert.doesNotMatch(html, /eyes/, "a block is a block: it has no face");
+  assert.equal((html.match(/class="splash-eyes /g) ?? []).length, 4, "each block has its eyes");
 });
 
 test("the mark, the name and the line are one column, and the way out is apart from it", () => {
