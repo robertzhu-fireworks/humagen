@@ -172,3 +172,23 @@ test("a menu or a list that opens over the page covers it by design, but its own
   };
   assert.deepEqual(checks(within), ["overlap"]);
 });
+
+test("the phone drawer button cannot cover a page control", () => {
+  const filter = {
+    label: "All",
+    box: box(20, 67, 44, 44),
+    size: { width: 44, height: 44 },
+    inline: false,
+    pageControl: true,
+  };
+  const drawerButton = box(16, 67, 44, 44);
+  assert.deepEqual(checks({ ...good, drawerButton, controls: [filter] }), ["overlap"]);
+  assert.deepEqual(
+    checks({
+      ...good,
+      drawerButton,
+      controls: [{ ...filter, box: box(60, 67, 44, 44) }],
+    }),
+    [],
+  );
+});

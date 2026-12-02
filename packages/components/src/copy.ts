@@ -4476,6 +4476,7 @@ export const defaultCopy = {
     /** Why a GitHub issue's or pull request's conversation can't change project. */
     projectFromGitHub: "A conversation started on GitHub stays in the project of its repository.",
     menu: "Add to this conversation",
+    closeContext: "Close",
     attach: "Attach Files",
     agents: "Agents",
     findAgent: "Find an agent",
