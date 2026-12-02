@@ -44,7 +44,7 @@ func suggestFor(t *testing.T, p *platform.Platform, subject string, on bool) {
 
 func suggested(t *testing.T, p *platform.Platform, who auth.Principal, text string) (bool, []string) {
 	t.Helper()
-	got, err := p.SuggestSkills(who, platform.SkillSuggestionsInput{Project: projects.Root, Text: text})
+	got, err := p.SuggestSkills(who, platform.SkillSuggestionsInput{Project: projects.Root, Visibility: "private", Text: text})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,13 +202,15 @@ func TestOwnSkillsAreSuggestedOnlyWhereSheAloneReads(t *testing.T) {
 	root, err := p.Threads.Create(tenant, threads.Thread{ID: "th-00000000005ac1a0", Channel: "general", Visibility: threads.Private, CreatedBy: admin.Subject,
 		Participants: []threads.Participant{{Kind: threads.Person, Name: admin.Subject, Owner: true}},
 		Surface:      &threads.Surface{Client: "slack", Channel: "C01SHARED", TS: "1700000000.000100"},
-		Session:      &threads.SessionIdentity{Agent: "mine", Parent: "slack://T0/C01SHARED/1700000000.000100"}}, time.Now())
+		Agents:       []string{"mine"}, Default: "mine",
+		Session: &threads.SessionIdentity{Agent: "mine", Parent: "slack://T0/C01SHARED/1700000000.000100"}}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	child, err := p.Threads.Create(tenant, threads.Thread{ID: "th-00000000005ac1a1", Channel: "general", Visibility: threads.Private, CreatedBy: admin.Subject,
 		Participants: []threads.Participant{{Kind: threads.Person, Name: admin.Subject, Owner: true}},
-		Session:      &threads.SessionIdentity{Agent: "mine", Parent: root.ID}}, time.Now())
+		Agents:       []string{"mine"}, Default: "mine",
+		Session: &threads.SessionIdentity{Agent: "mine", Parent: root.ID}}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
