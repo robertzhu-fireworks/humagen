@@ -1738,23 +1738,36 @@ taught to shared memory, and a write never goes to the approval agent in Auto:
 it waits for the person.
 
 A conversation that has read with a person's own account keeps it in. From
-the turn that read it, in that turn, every later turn of the conversation and
-every run it calls:
+the turn that read it, in that turn, every later turn of a conversation that
+person alone reads, and every run any of them calls:
 
 - a call to another agent, and every tool that sends what it is given out of
   the run (the web, messages, publishing, the shell, new background work or
-  schedules, changes to agents, and any tool of a tool provider), waits for
-  that person's approval, which shows the call's arguments: the agent called
-  and its brief, or the address fetched. Nobody else may approve it;
+  schedules, changes to agents, a query sent with the person's account such
+  as `catalog_query` or `source_search`, and every tool of a tool provider,
+  reads included), waits for that person's approval, which shows the call's
+  arguments: the agent called and its brief, or the address fetched. Nobody
+  else may approve it;
 - a call that also needs someone else's approval is refused, since asking
   them would show them what was read;
 - a run it calls carries the same mark, so its own outbound tools wait for
   the person too, and nothing it says is taught to shared memory;
 - Auto hands nothing in it to the approval agent.
 
-Reads and file writes inside the run, and the person's own plugins, do not
-wait. Plugins are not offered in a conversation that holds a message from
-anyone else, even after they were removed from it.
+Reads and file writes inside the run, and the person's own plugin tools their
+server marks read-only, do not wait; a plugin's other tools wait for the
+person, as they always do. Plugins are not offered in a conversation that
+holds a message from anyone else, even after they were removed from it.
+
+The mark is kept on the run, set when it first reads with a person's account
+or is admitted into such a tree, and on its conversation when that person
+alone reads it, so every later turn there is admitted marked. In a
+conversation others read, what a run found was answered to all of them and
+each later turn is its own poster's request, so only the run that read is
+marked. A call reads two small records to decide. A conversation whose plugins
+were used before this release is marked when they are next used. When a turn
+before one cannot be read, the conversation is kept out of shared memory for
+good, and the server logs it once (`a turn before this one cannot be read`).
 
 The entry agent (`humagen`, or `branding.entry_agent`) ships with
 `person_tools`, so a person reaches their plugins through it without a

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -397,8 +398,107 @@ func TestWhatLeavesAPrivateTreeIsKnown(t *testing.T) {
 			t.Errorf("%s leaves the run: %v, want %v", name, got, want)
 		}
 	}
-	plugin := p.operationTool(runtime.Request{}, &fixturePersonTool{}, SystemTool{Name: "person-notes__lookup", ActsForPerson: true}).(*operationTool)
-	if plugin.leavesTheRun() {
-		t.Error("the person's own plugin counts as leaving the run")
+	// A registry tool acting with the person's account sends its query to
+	// a provider, so it leaves the run too.
+	for _, name := range []string{ToolCatalogQuery, ToolSourceSearch, ToolCorpusQuery} {
+		if tool := p.operationTool(runtime.Request{}, &fixturePersonTool{}, p.toolDeclaration(name)).(*operationTool); !tool.leavesTheRun() {
+			t.Errorf("%s stays in the run", name)
+		}
+	}
+}
+
+// Every tool of a group a run is granted is judged through the group's
+// wrapper. A workspace tool provider's tool leaves the run whatever its
+// grant, since a read may send its query anywhere. The person's own plugin
+// stays only when its server marks the tool read-only.
+func TestAGroupsToolsLeaveTheRunUnlessThePersonsOwnRead(t *testing.T) {
+	p, err := New(Config{Workspace: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = p.Close() })
+	read := &fixturePersonTool{capability: saigetypes.ToolCapabilityRead}
+	write := &fixturePersonTool{capability: saigetypes.ToolCapabilityWrite}
+	for _, c := range []struct {
+		name  string
+		group string
+		tool  saigetypes.Tool
+		want  bool
+	}{
+		{"a provider's read", "mcp:search", read, true},
+		{"a provider's write", "mcp:search:write", write, true},
+		{"the person's own read", personToolsGrant, &personServerTool{Tool: read, person: "ana"}, false},
+		{"the person's own write", personToolsGrant, &personServerTool{Tool: write, person: "ana"}, true},
+	} {
+		group, err := p.wrapOperationGroup(runtime.Request{Tenant: "acme"}, c.group, []saigetypes.Tool{c.tool})
+		if err != nil || len(group.Tools) != 1 {
+			t.Fatalf("%s: %d tools, %v", c.name, len(group.Tools), err)
+		}
+		if got := group.Tools[0].(*operationTool).leavesTheRun(); got != c.want {
+			t.Errorf("%s leaves the run: %v, want %v", c.name, got, c.want)
+		}
+	}
+
+	// In a run that read with ana's account, a provider's read waits for
+	// her and is refused without her answer; her own plugin's write waits
+	// for her alone, as it always does.
+	id := ownPrivateRun(t, p, "acme", "ana")
+	if err := p.MarkPrivateContext("acme", id); err != nil {
+		t.Fatal(err)
+	}
+	req := runtime.Request{Tenant: "acme", RunID: id}
+	provider, err := p.wrapOperationGroup(req, "mcp:search", []saigetypes.Tool{read})
+	if err != nil {
+		t.Fatal(err)
+	}
+	q, needed := provider.Tools[0].(*operationTool).Approval(saigetypes.ToolCallPart{ID: "c1", Name: "lookup"})
+	if !needed || !slices.Equal(q.Approvers, []string{"ana"}) {
+		t.Fatalf("a provider's read in ana's private run asks %+v, %v; want ana", q, needed)
+	}
+	if _, err := provider.Tools[0].Execute(t.Context(), nil); err == nil {
+		t.Fatal("a provider's read in ana's private run ran without her approval")
+	}
+	own, err := p.wrapOperationGroup(req, personToolsGrant, []saigetypes.Tool{&personServerTool{Tool: write, person: "ana"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q, needed := own.Tools[0].(*operationTool).Approval(saigetypes.ToolCallPart{ID: "c2", Name: "lookup"}); !needed || !slices.Equal(q.Approvers, []string{"ana"}) {
+		t.Fatalf("her own plugin's write in her private run asks %+v, %v; want ana", q, needed)
+	}
+}
+
+// A run is private when it, or its conversation, has read with a person's
+// own account: the conversation keeps a mark, so a later turn is private
+// from its first step without reading every turn before it.
+func TestALaterTurnOfAConversationThatReadPrivateContextIsPrivate(t *testing.T) {
+	p, err := New(Config{Workspace: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = p.Close() })
+	first := ownPrivateRun(t, p, "acme", "ana")
+	run, err := p.Runs.Get("acme", first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := recordRunIn(t, p, "acme", "lead", "ana", threads.Thread{Visibility: threads.Private, Participants: participantsNamed("ana")})
+	if _, private := p.privateTree("acme", later); private {
+		t.Fatal("a run in another conversation is private before anything was read")
+	}
+	if err := p.MarkPrivateContext("acme", first); err != nil {
+		t.Fatal(err)
+	}
+	// A second run in the first run's conversation.
+	n := threadSeq.Add(1)
+	id := fmt.Sprintf("run-%d", n)
+	tag := wire.NewEvent(wire.Raise{ID: id, Origin: runs.OriginAPI, Tenant: "acme", Agent: "lead", Actor: PersonActor("ana"), At: p.now(), Context: map[string]string{runs.MetaThread: run.Thread}})
+	if err := p.Runs.Record(id, tag, 1); err != nil {
+		t.Fatal(err)
+	}
+	if person, private := p.privateTree("acme", id); !private || person != "ana" {
+		t.Fatalf("a later turn of a conversation that read ana's account: %q, %v", person, private)
+	}
+	if _, private := p.privateTree("acme", later); private {
+		t.Fatal("another conversation became private")
 	}
 }

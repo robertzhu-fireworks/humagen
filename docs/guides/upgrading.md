@@ -18,6 +18,8 @@ host is allowed, or for a person who connected nothing.
 - Once a conversation has used a plugin, a call to another agent, a web
   fetch or any other tool that sends data out waits for that person's
   approval. A call that also needs someone else's approval is refused there.
+  A conversation whose plugins were used before this release is held this way
+  from the next time they are used in it.
 - An agent you declared only to use plugins, such as a `plugins` agent, is no
   longer needed: the entry agent cannot call it with the person's tools, since
   a called agent acts for nobody. Remove it from the Platform document, then

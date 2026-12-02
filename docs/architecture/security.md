@@ -831,7 +831,8 @@ that kind.
 - What a run read with a person's own account does not leave on the model's
   say: once a conversation used it, a call to another agent and every
   outbound tool (web, messages, publishing, shell, new work, agent changes,
-  tool providers) in it, in its later turns and in every run it calls waits
+  queries sent with the person's account, every tool of a tool provider,
+  reads included) in it, in its later turns and in every run it calls waits
   for that person's approval, and a call that also needs someone else's is
   refused. A prompt injected through a plugin's result can still ask; it
   cannot send. A GitHub run acts for nobody
