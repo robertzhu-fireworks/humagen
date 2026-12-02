@@ -291,6 +291,7 @@ type pkg/reposettings.RepoContext struct
 	pkg/reposettings.RepoContext.Skills string
 	pkg/reposettings.RepoContext.Formats []github.com/urmzd/saige/agent/projectcontext.Format
 	pkg/reposettings.RepoContext.Clone() *pkg/reposettings.RepoContext
+	pkg/reposettings.RepoContext.DiscoveryFormats() []github.com/urmzd/saige/agent/projectcontext.Format
 	pkg/reposettings.RepoContext.Enabled() bool
 	pkg/reposettings.RepoContext.Validate() error
 

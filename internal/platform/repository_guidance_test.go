@@ -1,6 +1,7 @@
 package platform_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -27,6 +28,10 @@ func TestRepositoryGuidanceReviewPinsTheBaseDefaultBranch(t *testing.T) {
 	if err := fake.SeedTree(ref, head, github.FakeTree{Files: map[string]string{"AGENTS.md": "HEAD GUIDANCE"}}); err != nil {
 		t.Fatal(err)
 	}
+	path := "pkg/example/feature.go"
+	if err := fake.SeedContext(ref, github.Context{Files: []github.ContextFile{{Filename: path}}}); err != nil {
+		t.Fatal(err)
+	}
 	snapshot := reposettings.Settings{
 		AutoReview:  &reposettings.AutoReview{Opened: true},
 		RepoContext: &reposettings.RepoContext{Instructions: true},
@@ -44,6 +49,9 @@ func TestRepositoryGuidanceReviewPinsTheBaseDefaultBranch(t *testing.T) {
 	g, err := wire.DecodeRepositoryGuidance(raw)
 	if err != nil || g.Pin.Ref != base || g.Pin.Repository != "github.com/acme/site" || !g.Review || strings.Contains(raw, "BASE GUIDANCE") {
 		t.Fatalf("guidance pin = %+v, err = %v", g, err)
+	}
+	if !slices.Equal(g.Paths, []string{path}) {
+		t.Fatalf("pinned changed paths = %v, want %q", g.Paths, path)
 	}
 	if got := fake.TreeReads().Trees; got != 1 {
 		t.Fatalf("discovery read %d trees, want 1", got)
@@ -104,5 +112,114 @@ func TestRepositoryGuidanceChildReadsItsParentsPin(t *testing.T) {
 	req := strings.Join(c.requests("helper"), "\n")
 	if !strings.Contains(req, "PARENT GUIDANCE") || strings.Contains(req, "invalid ingress pin") {
 		t.Fatalf("child did not get the parent's repository guidance: %q", req)
+	}
+}
+
+func TestRepositoryGuidanceSessionRetainsItsFirstPin(t *testing.T) {
+	p, f, _ := repoStage(t)
+	settings, err := p.SetGitHubRepository(t.Context(), admin, "gh", "acme/site", reposettings.Settings{
+		RepoContext: &reposettings.RepoContext{Instructions: true},
+	}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := f.githubFor("token-gh")
+	ref := github.Ref{Owner: "acme", Repo: "site"}
+	first, second := strings.Repeat("e", 40), strings.Repeat("f", 40)
+	fake.SeedDefaultBranch(ref, github.RepositoryBase{Name: "main", SHA: first})
+	if err := fake.SeedTree(ref, first, github.FakeTree{Files: map[string]string{"AGENTS.md": "FIRST GUIDANCE"}}); err != nil {
+		t.Fatal(err)
+	}
+	session, err := p.StartSession(t.Context(), admin, platform.SessionInput{
+		Agent: "lead", Text: "Start this repository task.", Repos: []string{"acme/site"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := p.Runs.LatestConversationTurn(tenant, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	await(t, p, root.ID, runs.Completed)
+	firstPin := wire.Meta(root.Tag())[wire.MetaRepositoryGuidance]
+	g, err := wire.DecodeRepositoryGuidance(firstPin)
+	if err != nil || g.Pin.Ref != first {
+		t.Fatalf("first pin = %+v, err = %v", g, err)
+	}
+	fake.SeedDefaultBranch(ref, github.RepositoryBase{Name: "main", SHA: second})
+	if _, err := p.PostSession(t.Context(), admin, session.ID, platform.MessageInput{Text: "Continue on this task."}); err != nil {
+		t.Fatal(err)
+	}
+	next, err := p.Runs.LatestConversationTurn(tenant, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := wire.Meta(next.Tag())[wire.MetaRepositoryGuidance]; next.ID == root.ID || got != firstPin || fake.TreeReads().Trees != 1 {
+		t.Fatalf("follow-up pin = %s, want %s and no second tree read", got, firstPin)
+	}
+	await(t, p, next.ID, runs.Completed)
+
+	off := false
+	if _, err := p.SetGitHubRepository(t.Context(), admin, "gh", "acme/site", reposettings.Settings{CrossSurfaceReads: &off}, settings.Version); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.PostSession(t.Context(), admin, session.ID, platform.MessageInput{Text: "Continue after access changed."}); err != nil {
+		t.Fatal(err)
+	}
+	later, err := p.Runs.LatestConversationTurn(tenant, session.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := wire.Meta(later.Tag())[wire.MetaRepositoryGuidance]; later.ID == next.ID || got != "" || fake.TreeReads().Trees != 1 {
+		t.Fatalf("pin after GitHub-only policy = %q, want no pin and no extra reads", got)
+	}
+}
+
+func TestRepositoryGuidancePullRefreshesOnlyOnNewHead(t *testing.T) {
+	p, f, _ := repoStage(t)
+	if _, err := p.SetGitHubRepository(t.Context(), admin, "gh", "acme/site", reposettings.Settings{
+		RepoContext: &reposettings.RepoContext{Instructions: true},
+	}, 0); err != nil {
+		t.Fatal(err)
+	}
+	fake := f.githubFor("token-gh")
+	ref := github.Ref{Owner: "acme", Repo: "site"}
+	seed := func(sha, guidance string) {
+		t.Helper()
+		if err := fake.SeedTree(ref, sha, github.FakeTree{Files: map[string]string{"AGENTS.md": guidance}}); err != nil {
+			t.Fatal(err)
+		}
+		fake.SeedDefaultBranch(ref, github.RepositoryBase{Name: "main", SHA: sha})
+	}
+	ask := func(key, head string) wire.RepositoryGuidance {
+		t.Helper()
+		const origin = "github://acme/site/pull/7"
+		tag := wire.NewEvent(wire.Raise{
+			ID: key, Tenant: tenant, Agent: "lead", Origin: runs.OriginGitHub, Channel: origin, Text: "Review this pull request.",
+			Context: map[string]string{runs.MetaClient: "gh"},
+		})
+		tag.Source = origin
+		wire.SetGitHubHeadSHA(&tag, head)
+		run, err := p.Invoke(t.Context(), tag)
+		if err != nil {
+			t.Fatal(err)
+		}
+		await(t, p, run.ID, runs.Completed)
+		g, err := wire.DecodeRepositoryGuidance(wire.Meta(run.Tag())[wire.MetaRepositoryGuidance])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g
+	}
+
+	firstDefault, nextDefault := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	firstHead, nextHead := strings.Repeat("c", 40), strings.Repeat("d", 40)
+	seed(firstDefault, "First default.")
+	original := ask("first", firstHead)
+	seed(nextDefault, "Next default.")
+	followup := ask("same-head", firstHead)
+	refresh := ask("new-head", nextHead)
+	if original.Pin.Ref != firstDefault || followup.Pin != original.Pin || refresh.Pin.Ref != nextDefault || fake.TreeReads().Trees != 2 {
+		t.Fatalf("guidance refs = %s, %s, %s with %d tree reads", original.Pin.Ref, followup.Pin.Ref, refresh.Pin.Ref, fake.TreeReads().Trees)
 	}
 }

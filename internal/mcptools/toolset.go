@@ -133,6 +133,7 @@ func newCallable(s *Session, t toolprovider.Tool, grant toolprovider.Grant) (*ca
 	}
 	return &callable{session: s, tool: t, grant: grant, def: saigetypes.ToolDef{
 		Name:        toolprovider.QualifiedName(s.provider.Name, t.Name),
+		Volatile:    true,
 		Description: t.Description,
 		Parameters:  params,
 		Capability:  capability,

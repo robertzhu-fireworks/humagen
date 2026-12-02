@@ -178,7 +178,7 @@ func toolResults(msgs []saigetypes.Message) []string {
 		}
 		for _, p := range parts {
 			if r, ok := p.(saigetypes.ToolResultPart); ok {
-				out = append(out, fmt.Sprintf("%v", r.Parts))
+				out = append(out, r.Text())
 			}
 		}
 	}

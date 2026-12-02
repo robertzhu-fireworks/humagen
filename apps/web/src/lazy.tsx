@@ -12,7 +12,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { track } from "./transition.ts";
-import { HubTabLabel, Page, Problem, SkeletonRows } from "./ui.tsx";
+import { Page, PageChrome, Problem, SkeletonRows } from "./ui.tsx";
 
 /*
  * Pages and heavy views the first screen does not show are loaded when they
@@ -315,7 +315,7 @@ function LoadFailure({ onRetry, message }: { onRetry: () => void; message?: stri
  * only what to do.
  */
 function PageFailure({ onRetry }: { onRetry: () => void }) {
-  const hub = useContext(HubTabLabel);
+  const { hubLabel: hub } = useContext(PageChrome);
   const words = defaultCopy.pageLoad;
   return (
     <Page title={hub ?? words.title}>
@@ -330,7 +330,7 @@ function PageFailure({ onRetry }: { onRetry: () => void }) {
  * Under a hub's tabs the open tab names the page, as it does for the page.
  */
 export function PageLoading({ title }: { title?: string }) {
-  const hub = useContext(HubTabLabel);
+  const { hubLabel: hub } = useContext(PageChrome);
   return (
     <Page
       title={
