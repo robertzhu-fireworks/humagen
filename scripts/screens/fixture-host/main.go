@@ -12,6 +12,7 @@ import (
 	"github.com/urmzd/humagen/internal/app"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/integrations/github"
+	saigegithub "github.com/urmzd/saige/flow/connectors/github"
 )
 
 const (
@@ -50,6 +51,16 @@ func fixtureConfig(cfg *platform.Config) error {
 	api := github.NewFake()
 	if err := api.SeedContext(github.Ref{Owner: fixture.Owner, Repo: fixture.Repo, Number: fixture.Number}, fixture.Context); err != nil {
 		return fmt.Errorf("screen GitHub fixture: %w", err)
+	}
+	const guidanceSHA = "abcdef0123456789abcdef0123456789abcdef01"
+	ref := github.Ref{Owner: fixture.Owner, Repo: fixture.Repo}
+	api.SeedDefaultBranch(ref, saigegithub.RepositoryBase{Name: "trunk", SHA: guidanceSHA})
+	if err := api.SeedTree(ref, guidanceSHA, saigegithub.FakeTree{Files: map[string]string{
+		"AGENTS.md": "Check the launch owner before sharing a briefing.",
+		".agents/skills/launch-briefing/SKILL.md": "---\nname: launch-briefing\ndescription: Prepare a launch briefing.\n---\nCheck the launch plan and confirm its owner.\n",
+		".claude/settings.json":                   "{}",
+	}}); err != nil {
+		return fmt.Errorf("screen repository guidance fixture: %w", err)
 	}
 	// Every GitHub installation in this fixture process stays in memory, even
 	// when the shell happens to contain an unrelated production credential.

@@ -1439,6 +1439,14 @@ control per job.
   repository settings DOM test and [desktop](../assets/repo-guidance/after-light-1280x800.png)
   and [phone](../assets/repo-guidance/after-dark-390x844.png) captures using a
   local GitHub fixture. Both themes were checked at both sizes.
+- Preview Guidance opens the saved policy's default-branch commit and file
+  metadata. The preview is available to readers of repository settings.
+  The [desktop](../assets/repo-guidance-preview/open-light-1280x800.png) and
+  [phone](../assets/repo-guidance-preview/open-dark-390x844.png) captures use
+  a local GitHub fixture. Both themes and sizes were checked. The phone
+  captures also show [loading](../assets/repo-guidance-preview/loading-dark-390x844.png),
+  [empty](../assets/repo-guidance-preview/empty-dark-390x844.png), and
+  [failure](../assets/repo-guidance-preview/failure-dark-390x844.png).
 
 Completed Slack answers with recorded repository instructions link to the
 session from one context line. GitHub answers and review summaries carry a
