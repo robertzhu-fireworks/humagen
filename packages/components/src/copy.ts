@@ -3502,8 +3502,12 @@ export const defaultCopy = {
    * rule grants them a role: the product's name, one line, and the way out.
    */
   splash: {
-    /** The line under the name. A deployment says its own with branding.copy. */
-    soon: "To be announced soon.",
+    /**
+     * The line under the name, for a person who is here before they have a
+     * place: it says so, and says what is coming. A deployment says its own
+     * with branding.copy.
+     */
+    soon: "You are early. Your team's agents arrive here soon.",
     signedInAs: (name: string) => `Signed in as ${name}.`,
     signOut: "Sign Out",
   },
