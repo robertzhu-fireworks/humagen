@@ -944,7 +944,7 @@ models:
       workload_identity:
         source: gcp                           # the Google metadata server's ID token
         federation_rule: fdrl_YOUR_RULE
-        organization: YOUR_ORGANIZATION_UUID
+        organization: 00000000-0000-0000-0000-000000000000   # your organization's UUID
         service_account: svac_YOUR_ACCOUNT    # optional
         workspace: wrkspc_YOUR_WORKSPACE      # optional. Left out: the rule decides
   - name: gpt
@@ -959,10 +959,10 @@ models:
 | Field | Kinds | Required | Left out |
 |-------|-------|----------|----------|
 | `source` | both | yes: `gcp` or `file` | |
-| `audience` | both, `gcp` only | no | `https://api.anthropic.com` for anthropic, `https://api.openai.com/v1` for openai |
+| `audience` | both, `gcp` only | no, an https URL | `https://api.anthropic.com` for anthropic, `https://api.openai.com/v1` for openai |
 | `token_file` | both, `file` only | yes, an absolute path | |
 | `federation_rule` | anthropic | yes, `fdrl_...` | |
-| `organization` | anthropic | yes | |
+| `organization` | anthropic | yes, a UUID | |
 | `service_account` | anthropic: `svac_...`; openai | openai only | anthropic: the rule's target |
 | `workspace` | anthropic | no, `wrkspc_...` or `default` | the rule decides |
 | `identity_provider` | openai | yes | |
@@ -979,7 +979,7 @@ models:
 - A block with both `key` and `workload_identity` is refused, and so is a
   block with neither. A `base_url` beside `workload_identity` is refused: the
   token goes only to the provider's own address. Another provider's field is
-  refused.
+  refused, and so is `vertex`, which is for kind `google`.
 - Each declared model builds its identity once, so every turn shares one
   access token. Health has no check for such a model, as for Vertex.
 - Only a Platform document sets it. A provider a workspace's administrators

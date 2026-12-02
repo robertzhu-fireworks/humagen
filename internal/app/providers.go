@@ -38,13 +38,19 @@ import (
 // is built, which is every turn, and is held only by the adapter that turn
 // uses.
 func modelProvider(kind, name string, b spec.ModelBlock, keys credref.Resolver) native.ProviderFunc {
+	return (*modelWatch)(nil).modelProvider(kind, name, b, keys)
+}
+
+// modelProvider is the package's modelProvider with each failed call
+// reported by w.
+func (w *modelWatch) modelProvider(kind, name string, b spec.ModelBlock, keys credref.Resolver) native.ProviderFunc {
 	id, err := workloadIdentity(kind, b, "")
 	if err != nil {
 		return func(s native.Spec) (saigetypes.Provider, error) {
 			return nil, fmt.Errorf("%w: agent %q asks for the %s provider: %v", native.ErrInvalid, s.Name, name, err)
 		}
 	}
-	return modelProviderKey(kind, name, b, refKey(b, keys), id)
+	return modelProviderKey(kind, name, b, refKey(b, keys), id, w)
 }
 
 // workloadIdentity is the saige identity a model block's workload_identity
@@ -90,9 +96,10 @@ func refKey(b spec.ModelBlock, keys credref.Resolver) platform.KeyFunc {
 }
 
 // workspaceModel builds a provider a workspace's administrators set up
-// (platform.ModelKinds.Build), with its key read by the platform.
-func workspaceModel(kind, name string, b spec.ModelBlock, key platform.KeyFunc) native.ProviderFunc {
-	return modelProviderKey(kind, name, spec.ModelDefaults(kind, b), key, nil)
+// (platform.ModelKinds.Build), with its key read by the platform and each
+// failed call reported by w.
+func (w *modelWatch) workspaceModel(kind, name string, b spec.ModelBlock, key platform.KeyFunc) native.ProviderFunc {
+	return modelProviderKey(kind, name, spec.ModelDefaults(kind, b), key, nil, w)
 }
 
 // anthropicAdapter builds the adapter an Anthropic model block asks for.
@@ -190,8 +197,9 @@ func workspaceProbe(kind string, b spec.ModelBlock, key platform.KeyFunc) platfo
 
 // modelProviderKey is modelProvider with its key read by key, when a turn
 // builds the provider. id is the block's workload identity, nil for a key;
-// a block that has one has no key.
-func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFunc, id *workload.Identity) native.ProviderFunc {
+// a block that has one has no key. w reports each call that fails after its
+// retries; nil reports none.
+func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFunc, id *workload.Identity, w *modelWatch) native.ProviderFunc {
 	return func(s native.Spec) (saigetypes.Provider, error) {
 		if s.Model == "" {
 			return nil, fmt.Errorf("%w: agent %q asks for the %s provider with no model", native.ErrInvalid, s.Name, name)
@@ -240,7 +248,11 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFu
 		if err != nil {
 			return nil, fmt.Errorf("%w: agent %q: %v", native.ErrInvalid, s.Name, err)
 		}
-		return retry.New(p, retry.DefaultConfig())
+		r, err := retry.New(p, retry.DefaultConfig())
+		if err != nil {
+			return nil, err
+		}
+		return w.wrap(name, r), nil
 	}
 }
 

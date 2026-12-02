@@ -526,11 +526,21 @@ func (w WorkloadIdentity) AudienceFor(kind string) string {
 	if w.Audience != "" {
 		return w.Audience
 	}
+	return AudienceDefault(kind)
+}
+
+// AudienceDefault is the audience a gcp source asks for on behalf of kind
+// when the block names none.
+func AudienceDefault(kind string) string {
 	if kind == "openai" {
 		return OpenAIAudience
 	}
 	return AnthropicAudience
 }
+
+// uuidPattern is a UUID in its canonical form, as an Anthropic organization
+// ID is written.
+var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
 
 func (w WorkloadIdentity) check(kind string, b ModelBlock) error {
 	switch {
@@ -545,6 +555,11 @@ func (w WorkloadIdentity) check(kind string, b ModelBlock) error {
 	case WorkloadSourceGCP:
 		if w.TokenFile != "" {
 			return fmt.Errorf("workload_identity: token_file is for source file")
+		}
+		if w.Audience != "" {
+			if u, err := url.Parse(w.Audience); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+				return fmt.Errorf("workload_identity: audience is an https URL, such as %s", AudienceDefault(kind))
+			}
 		}
 	case WorkloadSourceFile:
 		if !filepath.IsAbs(w.TokenFile) {
@@ -562,8 +577,10 @@ func (w WorkloadIdentity) check(kind string, b ModelBlock) error {
 			return fmt.Errorf("workload_identity: identity_provider is for kind openai")
 		case !strings.HasPrefix(w.FederationRule, "fdrl_") || w.Organization == "":
 			return fmt.Errorf("workload_identity: anthropic needs federation_rule (fdrl_...) and organization")
+		case !uuidPattern.MatchString(w.Organization):
+			return fmt.Errorf("workload_identity: organization is the Anthropic organization's UUID")
 		case w.ServiceAccount != "" && !strings.HasPrefix(w.ServiceAccount, "svac_"):
-			return fmt.Errorf("workload_identity: an anthropic service_account is svac_...")
+			return fmt.Errorf("workload_identity: an anthropic service_account starts with svac_")
 		case w.Workspace != "" && w.Workspace != "default" && !strings.HasPrefix(w.Workspace, "wrkspc_"):
 			return fmt.Errorf("workload_identity: an anthropic workspace is wrkspc_... or default")
 		}
@@ -1228,9 +1245,8 @@ func checkModel(kind string, b ModelBlock) error {
 	if b.MaxOutputTokens != nil && *b.MaxOutputTokens < 1 {
 		return fmt.Errorf("max_output_tokens is at least 1; leave it out for the model's own limit")
 	}
-	if w := b.WorkloadIdentity; w != nil {
-		return w.check(kind, b)
-	}
+	// Every field is checked whatever else the block sets: a field this kind
+	// does not read is an error, never ignored.
 	b = ModelDefaults(kind, b)
 	if b.Vertex != nil {
 		switch {
@@ -1239,9 +1255,11 @@ func checkModel(kind string, b ModelBlock) error {
 		case b.Vertex.Project == "" || b.Vertex.Location == "":
 			return fmt.Errorf("vertex needs project and location")
 		}
-		return nil
 	}
-	if b.BaseURL == "" && !b.Key.Set() {
+	if w := b.WorkloadIdentity; w != nil {
+		return w.check(kind, b)
+	}
+	if b.Vertex == nil && b.BaseURL == "" && !b.Key.Set() {
 		return fmt.Errorf("a hosted API needs key, as {ref: env:NAME}, or for anthropic and openai workload_identity; a local server such as Ollama is kind openai with its base_url")
 	}
 	return nil

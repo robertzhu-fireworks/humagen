@@ -84,6 +84,30 @@ statement) takes at most 256 values. Later ones are counted under `other`.
 The process also reports the Go runtime (`go_*`) and itself (`process_*`):
 goroutines, heap, garbage collection pauses, CPU seconds and open files.
 
+## Model calls
+
+Each model the spec declares, or a workspace sets up, reports a call that
+failed after its retries. A turn with a fallback model then moves on to the
+next one, so this is where a broken credential shows: a model with a
+workload identity has no Health check.
+
+| Metric | Type | Labels | Meaning |
+|--------|------|--------|---------|
+| `humagen_model_call_failures_total` | counter | `provider`, `kind` | Model calls that failed after their retries |
+
+`provider` is the model's declared name, at most 256 values. `kind` is
+saige's error kind, such as `auth`, `rate_limit`, `unavailable` or
+`permanent`. A call the caller stopped is not counted.
+
+Each failure is also logged at Warn:
+
+```text
+level=WARN msg="model call failed; a turn with a fallback model moves on to it" provider=claude model=claude-sonnet-5-5 kind=permanent
+```
+
+The line names the provider, the model and the kind. It never carries the
+error's text, which can quote the provider's answer.
+
 ## The browser
 
 The console measures itself in each tab and tells the server

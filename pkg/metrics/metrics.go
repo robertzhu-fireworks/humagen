@@ -44,8 +44,11 @@ type Set struct {
 	stmts     *prometheus.CounterVec
 	stmtTime  *prometheus.HistogramVec
 	stmtFails *prometheus.CounterVec
+	modelFail *prometheus.CounterVec
 
 	namespaces bounded
+	providers  bounded
+	kinds      bounded
 	web        *web
 }
 
@@ -91,15 +94,33 @@ func New() *Set {
 			Name: "humagen_db_statement_errors_total",
 			Help: "SQL statements that ended in an error, by verb and table.",
 		}, []string{"op", "table"}),
+		modelFail: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "humagen_model_call_failures_total",
+			Help: "Model calls that failed after their retries, by the provider's declared name and saige's error kind. A turn with a fallback model moves on to it after each.",
+		}, []string{"provider", "kind"}),
 	}
 	s.reg.MustRegister(
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
 		s.requests, s.duration, s.sent, s.inFlight, s.streams, s.slow,
-		s.stmts, s.stmtTime, s.stmtFails,
+		s.stmts, s.stmtTime, s.stmtFails, s.modelFail,
 	)
 	s.web = newWeb(s.reg)
 	return s
+}
+
+// ModelFailure counts one failed model call of provider, the name a spec or
+// a workspace gave it, with kind, saige's error kind. Both are bounded: a
+// name past the bound is counted as "other", and an empty kind as
+// "unknown".
+func (s *Set) ModelFailure(provider, kind string) {
+	if s == nil {
+		return
+	}
+	if kind == "" {
+		kind = "unknown"
+	}
+	s.modelFail.WithLabelValues(s.providers.label(provider), s.kinds.label(kind)).Inc()
 }
 
 // Handler serves the Set in the Prometheus text format. It carries no
