@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.237.0 (2026-12-02)
+
+### Features
+
+- **github**: preview saved repository guidance (#657) ([bbb42dc](https://github.com/urmzd/humagen/commit/bbb42dcfdd05b2f55859161aa22f0fb3ecb687d2))
+- **integrations**: attribute repository guidance on replies (#661) ([8d8d1dc](https://github.com/urmzd/humagen/commit/8d8d1dc3fa6379d6a911642be98d55a1ff1da98b))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.236.0...v0.237.0)
+
+
 ## 0.234.0 (2026-12-02)
 
 ### Features
