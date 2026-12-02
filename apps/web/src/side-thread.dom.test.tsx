@@ -102,6 +102,10 @@ test("the sheet opens a side thread with the agent picked and the message writte
 test("a side thread says it is the reader's own and leads back, and posts back in its own words", async () => {
   render(<ForkContext thread={side} />);
   assert.ok(screen.getByText(words.only));
+  assert.ok(screen.getByText(words.seeded));
+  cleanup();
+  render(<ForkContext thread={{ ...side, fork: { ...side.fork!, cut: 3 } as Thread["fork"] }} />);
+  assert.ok(screen.getByText(`${words.seeded} ${words.cut(3)}`));
   assert.equal(
     screen.getByRole("link", { name: words.from }).getAttribute("href"),
     `/messages/${session.id}`,

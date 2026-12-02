@@ -268,34 +268,39 @@ func (p *Platform) forkSourceSelection(tenant, thread string) *[]string {
 // forkHistory is the passive snapshot used by interactive forks and read-only
 // project archives. The caller holds the source placement lock.
 func (p *Platform) forkHistory(ctx context.Context, who auth.Principal, source threads.Thread, through, destination string) ([]threads.ForkTurn, error) {
-	return p.forkHistoryOf(ctx, who, source, through, destination, false)
+	history, _, err := p.forkHistoryOf(ctx, who, source, through, destination, false)
+	return history, err
 }
 
-// forkHistoryOf is forkHistory; newest keeps the newest turns that fit the
-// bounds of a fork's history (threads.MaxForkTurns, threads.MaxForkBytes)
-// where forkHistory refuses a longer one.
-func (p *Platform) forkHistoryOf(ctx context.Context, who auth.Principal, source threads.Thread, through, destination string, newest bool) ([]threads.ForkTurn, error) {
+// forkHistoryOf is forkHistory. For a side thread (side), it keeps the
+// newest turns that fit a fork's bounds (threads.MaxForkTurns,
+// threads.MaxForkBytes) where forkHistory refuses a longer history, and
+// reports how many it left out; and a turn that used private context is
+// carried when it is the opener's own, since the side thread is theirs
+// alone. Every run is carried as the reader is shown it where the
+// conversation lives now (ShownRun).
+func (p *Platform) forkHistoryOf(ctx context.Context, who auth.Principal, source threads.Thread, through, destination string, side bool) ([]threads.ForkTurn, int, error) {
 	if err := p.checkForkDepth(who.Tenant, source); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	var turns []threads.Turn
 	if strings.HasPrefix(through, "m-") {
 		message, err := p.Threads.Message(who.Tenant, source.ID, through)
 		if err != nil {
-			return nil, threads.ErrNotFound
+			return nil, 0, threads.ErrNotFound
 		}
 		turns = append(p.roomBefore(who.Tenant, source, message), threads.MessageTurn(message))
 	} else {
 		run, err := p.Runs.Get(who.Tenant, through)
 		if err != nil || run.Thread != source.ID || !p.Seer(who).Run(run) {
-			return nil, threads.ErrNotFound
+			return nil, 0, threads.ErrNotFound
 		}
 		if !run.Status.Terminal() {
-			return nil, fmt.Errorf("%w: fork from a completed turn", threads.ErrInvalid)
+			return nil, 0, fmt.Errorf("%w: fork from a completed turn", threads.ErrInvalid)
 		}
 		path, err := p.Runs.Path(who.Tenant, run.ID)
 		if err != nil {
-			return nil, threads.ErrNotFound
+			return nil, 0, threads.ErrNotFound
 		}
 		turns = p.branchBefore(who.Tenant, source, path)
 	}
@@ -306,20 +311,26 @@ func (p *Platform) forkHistoryOf(ctx context.Context, who auth.Principal, source
 		case turn.Message != nil:
 			m := turn.Message
 			if m.Thread != source.ID {
-				return nil, threads.ErrNotFound
+				return nil, 0, threads.ErrNotFound
 			}
 			history = append(history, threads.ForkTurn{Kind: threads.Person, By: m.By, Name: m.Name, Text: m.Text, At: m.At})
 		case turn.Run != nil:
-			r := turn.Run
-			if r.Thread != source.ID {
-				return nil, threads.ErrNotFound
+			if turn.Run.Thread != source.ID {
+				return nil, 0, threads.ErrNotFound
 			}
-			if !seer.Run(*r) {
+			if !seer.Run(*turn.Run) {
 				continue
 			}
-			if p.RunRequiresReviewedSummary(ctx, *r, destination) {
-				return nil, fmt.Errorf("%w: private-context results require a reviewed summary", threads.ErrInvalid)
+			if p.RunRequiresReviewedSummary(ctx, *turn.Run, destination) {
+				switch {
+				case !side:
+					return nil, 0, fmt.Errorf("%w: private-context results require a reviewed summary", threads.ErrInvalid)
+				case runs.AskedBy(*turn.Run) != who.Subject:
+					return nil, 0, fmt.Errorf("%w: a turn here used another person's private context, which is theirs to share; it is not carried into your side thread", threads.ErrInvalid)
+				}
 			}
+			shown := p.ShownRun(who.Tenant, *turn.Run)
+			r := &shown
 			if !r.Status.Terminal() {
 				continue
 			}
@@ -335,14 +346,15 @@ func (p *Platform) forkHistoryOf(ctx context.Context, who auth.Principal, source
 			ann := turn.Announcement
 			history = append(history, threads.ForkTurn{Kind: ann.Kind, By: ann.By, Name: ann.Name, Text: ann.Text, At: ann.At})
 		}
-		if len(history) > threads.MaxForkTurns && !newest {
-			return nil, fmt.Errorf("%w: fork history exceeds %d turns", threads.ErrInvalid, threads.MaxForkTurns)
+		if len(history) > threads.MaxForkTurns && !side {
+			return nil, 0, fmt.Errorf("%w: fork history exceeds %d turns", threads.ErrInvalid, threads.MaxForkTurns)
 		}
 	}
-	if newest {
-		return newestFitting(history), nil
+	if side {
+		kept := newestFitting(history)
+		return kept, len(history) - len(kept), nil
 	}
-	return history, nil
+	return history, 0, nil
 }
 
 // newestFitting is the newest turns of a history that fit a fork's bounds.

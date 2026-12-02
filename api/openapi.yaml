@@ -15073,6 +15073,10 @@ components:
               name: {type: string}
               text: {type: string}
               at: {type: string, format: date-time}
+        cut:
+          type: integer
+          minimum: 0
+          description: How many of the source's oldest turns were left out so the rest fit 200 turns and 128 KiB, as a side thread opened from a long session is seeded. Absent when none were.
     ThreadForkSummary:
       description: One fork of a conversation at a glance, without its saved history.
       type: object

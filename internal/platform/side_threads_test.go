@@ -2,6 +2,7 @@ package platform_test
 
 import (
 	"errors"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -11,7 +12,9 @@ import (
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/call"
+	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/inbox"
+	"github.com/urmzd/humagen/pkg/memory"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
@@ -268,4 +271,66 @@ func kept2[T any](v T, err error) T {
 		panic(err)
 	}
 	return v
+}
+
+// What a side thread's agent writes to memory stays with its starter: the
+// agent's and the project's memory are read only there, so nothing said in
+// it is proposed where the session's other readers decide memory.
+func TestASideThreadProposesNothingToSharedMemory(t *testing.T) {
+	p := start(t, call.Limits{})
+	root := sharedSession(t, p)
+	side, err := p.OpenSideThread(t.Context(), admin, root.ID, platform.SideInput{Agent: "helper", Text: "Between us, the floor is 40"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := sessionAnswers(t, p, admin, side.ID)[0]
+	for _, m := range p.MemoryMounts(run) {
+		if m.Tree.Kind != drive.PersonKind && !m.ReadOnly {
+			t.Fatalf("a side thread's run may change %+v", m)
+		}
+	}
+	root2, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root2.Close() }()
+	target := drive.RootTarget(root2)
+	installed, err := p.InstallMemory(t.Context(), run, target, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = target.WriteFile("project/memory/helper/notes/floor.md", []byte("The floor is 40."))
+	_ = target.WriteFile("project/memory/@project/notes/floor.md", []byte("The floor is 40."))
+	if _, err := p.FinishMemory(t.Context(), run, installed, target); err != nil {
+		t.Fatal(err)
+	}
+	for _, owner := range []string{"helper", memory.ProjectOwner("Vault")} {
+		held, err := p.Memory.List(tenant, owner)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range held {
+			if n.By == run.ID {
+				t.Fatalf("the side thread proposed %q to %s", n.Text, owner)
+			}
+		}
+	}
+}
+
+// A turn that used its asker's private context goes into that person's own
+// side thread, which is theirs alone, and into nobody else's, who is told why.
+func TestASideThreadCarriesOnlyItsStartersOwnPrivateContext(t *testing.T) {
+	p := start(t, call.Limits{})
+	root := sharedSession(t, p)
+	for _, r := range sessionAnswers(t, p, admin, root.ID) {
+		if err := p.ContextFlags.Mark(tenant, r.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := p.OpenSideThread(t.Context(), admin, root.ID, platform.SideInput{Text: "mine"}); err != nil {
+		t.Fatalf("ada's side thread from her own private turn: %v", err)
+	}
+	if _, err := p.OpenSideThread(t.Context(), operator, root.ID, platform.SideInput{Text: "theirs"}); !errors.Is(err, threads.ErrInvalid) || !strings.Contains(err.Error(), "another person's private context") {
+		t.Fatalf("opal's side thread from ada's private turn = %v", err)
+	}
 }

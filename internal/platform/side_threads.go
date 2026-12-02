@@ -79,7 +79,7 @@ func (p *Platform) OpenSideThread(ctx context.Context, who auth.Principal, id st
 		return SessionView{}, fmt.Errorf("%w: the conversation holds nothing to start a side thread from yet", threads.ErrInvalid)
 	}
 	// A long session seeds its side thread with its newest turns that fit.
-	history, err := p.forkHistoryOf(ctx, who, parent, through, parent.Project, true)
+	history, cut, err := p.forkHistoryOf(ctx, who, parent, through, parent.Project, true)
 	if err != nil {
 		return SessionView{}, err
 	}
@@ -102,8 +102,9 @@ func (p *Platform) OpenSideThread(ctx context.Context, who auth.Principal, id st
 		Title: startTitle(SessionInput{Text: in.Text}), TitleSource: threads.TitlePlaceholder,
 		Visibility: threads.Private, Default: agent, Agents: []string{agent}, CreatedBy: who.Subject,
 		Session: &threads.SessionIdentity{Agent: agent, Parent: parent.ID, Side: true},
-		Fork:    &threads.Fork{SourceThread: parent.ID, Through: through, By: who.Subject, At: now, Context: history},
-		Import:  parent.Import,
+		// The seed already carries what the session continued from, so
+		// Import is not set again.
+		Fork: &threads.Fork{SourceThread: parent.ID, Through: through, By: who.Subject, At: now, Context: history, Cut: cut},
 	}
 	if _, err := p.Threads.Create(who.Tenant, th, now); err != nil {
 		return SessionView{}, err

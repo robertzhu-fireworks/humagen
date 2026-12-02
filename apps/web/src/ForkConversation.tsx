@@ -229,6 +229,8 @@ function ContextTurns({ turns }: { turns: ContextTurn[] }) {
 export function ForkContext({ thread }: { thread: Thread }) {
   if (!thread.fork) return null;
   const side = !!thread.session?.side;
+  // How many oldest turns a side thread's seed left out (ThreadFork.cut).
+  const cut = (thread.fork as { cut?: number }).cut ?? 0;
   return (
     <section className="flex min-w-0 flex-col gap-3">
       <h3 className="text-aui-sm font-medium">
@@ -241,7 +243,8 @@ export function ForkContext({ thread }: { thread: Thread }) {
         {side ? sided.from : words.parent}
       </a>
       <p className="text-aui-xs text-aui-muted">
-        Saved context through the selected message. Replies continue here.
+        {side ? sided.seeded : "Saved context through the selected message. Replies continue here."}
+        {side && cut > 0 && ` ${sided.cut(cut)}`}
       </p>
       <ContextTurns
         turns={thread.fork.context.map((turn, index) => ({

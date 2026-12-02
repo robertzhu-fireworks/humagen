@@ -1816,6 +1816,8 @@ export interface ThreadFork {
   by: string;
   at: string;
   context: ThreadForkContextItem[];
+  /** How many of the source's oldest turns were left out so the rest fit 200 turns and 128 KiB, as a side thread opened from a long session is seeded. Absent when none were. */
+  cut?: number;
 }
 
 /** One fork of a conversation at a glance, without its saved history. */

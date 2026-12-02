@@ -1819,10 +1819,13 @@ export const defaultCopy = {
     message: "Message",
     start: "Start Side Thread",
     failed: "The side thread could not be opened.",
-    loading: "Loading agents…",
     /** Heading a side thread: whose it is, and the way back to where it came from. */
     only: "Side thread, only you",
     from: "Open Conversation",
+    /** Under that heading: what the side thread started with. */
+    seeded: "The conversation as it stood when you opened this. Replies continue here.",
+    /** When the oldest turns of a long conversation did not fit. */
+    cut: (n: number) => `Its oldest ${n === 1 ? "turn was" : `${n} turns were`} left out to fit.`,
     postBack: "Post to Conversation",
     postHint:
       "Post this as your own message in the conversation the side thread came from. Nothing else of the side thread shows there.",
