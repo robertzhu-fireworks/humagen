@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.229.0 (2026-12-02)
+
+### Features
+
+- **channels**: restricted channels, read by their members alone (#626) ([6d5df43](https://github.com/urmzd/humagen/commit/6d5df43a86cb3299583ca282c3cc8a5e359fa12c))
+
+### Bug Fixes
+
+- **platform**: send a person's briefing and notes for their turn only, never into a transcript (#641) ([1740cff](https://github.com/urmzd/humagen/commit/1740cff896730a04853cc4c6a4986da38c031ae4))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.228.1...v0.229.0)
+
+
 ## 0.224.0 (2026-12-02)
 
 ### Features
