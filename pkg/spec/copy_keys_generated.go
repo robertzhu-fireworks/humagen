@@ -3438,6 +3438,7 @@ var copyKeyList = []string{
 	"threads.shareConflict",
 	"threads.shareFailed",
 	"threads.shareLede",
+	"threads.shareLedeMembers",
 	"threads.shareProject",
 	"threads.shareProjectFixed",
 	"threads.shareTitle",

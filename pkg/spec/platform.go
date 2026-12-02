@@ -312,6 +312,54 @@ type Channel struct {
 	// thread there is a shared thread here. The client is named by its id
 	// and need not exist yet; until it does the binding binds nothing.
 	Slack *ChannelSlack `json:"slack,omitempty"`
+	// Members restricts the channel to the project's readers it names, by
+	// subject or role:<name>. Left out, the channel inherits the project's
+	// audience; [] closes it to everyone but projects:govern. null is
+	// refused, so a list written wrong never opens a channel.
+	Members ChannelMembers `json:"members,omitzero"`
+}
+
+// ChannelMembers is a channel's members as the file declares them: Set
+// when the file writes the field at all.
+type ChannelMembers struct {
+	Set  bool
+	List []string
+}
+
+// UnmarshalJSON reads a list, and refuses null.
+func (m *ChannelMembers) UnmarshalJSON(raw []byte) error {
+	if string(raw) == "null" {
+		return fmt.Errorf("members: null is not a list: leave members out for the project's audience, or write [] to close the channel")
+	}
+	var list []string
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return fmt.Errorf("members: a list of subjects and role:<name> entries: %w", err)
+	}
+	if list == nil {
+		list = []string{}
+	}
+	m.Set, m.List = true, list
+	return nil
+}
+
+// MarshalJSON writes the list the file declared.
+func (m ChannelMembers) MarshalJSON() ([]byte, error) {
+	if !m.Set {
+		return []byte("null"), nil
+	}
+	return json.Marshal(m.List)
+}
+
+// IsZero reports a channel whose members the file leaves out.
+func (m ChannelMembers) IsZero() bool { return !m.Set }
+
+// Ptr is the members as a channel record keeps them: nil to inherit.
+func (m ChannelMembers) Ptr() *[]string {
+	if !m.Set {
+		return nil
+	}
+	list := append([]string{}, m.List...)
+	return &list
 }
 
 // ChannelSlack is the Slack channel a channel is bound to.

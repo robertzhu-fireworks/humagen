@@ -23,6 +23,33 @@ be run.
   sends a briefing in, so a session it answers after a new process read it
   is not found holding one.
 
+## Restricted channels and rolling back
+
+**Warning: once any channel is restricted, do not run a binary from before
+restricted channels against the same database.** A channel's `members` are
+kept in their own records (`cm:` keys in the `projects` namespace), apart
+from the channel's record, so no write of the channel drops them. A binary
+from before restricted channels does not know those records: it refuses to
+load a workspace that has one, and that workspace's projects stop answering
+until a newer binary runs. It never reads such a channel as open.
+
+- **Rolling deploy:** finish the rollout before anyone restricts a channel.
+  An older replica that is still running refuses the workspace from the
+  first restriction on.
+- **Rollback:** first remove every channel's `members`, with
+  `PUT /api/projects/{name}/channels/{channel}` and `"members": null`, or
+  by removing the field from the platform file, and check that no `cm:` or
+  `cx:` record is left. A `cx:` record stands for a deleted project whose
+  restricted channels its tombstone keeps; it goes only when that name is
+  taken again, so rolling back past one needs the snapshot. Otherwise,
+  restore a snapshot taken before the first restriction. Removing members
+  opens those channels to their projects' readers, so do it only when that
+  is acceptable.
+- **A reused name:** taking a deleted project's name again removes its `cx:`
+  record, so the check above passes, yet an older binary would read that
+  project's old restricted threads through the new project's roles. Once a
+  deleted project's name has been reused, do not roll back past this release.
+
 ## The entry agent uses each person's plugins
 
 From this release the entry agent (`humagen`, or `branding.entry_agent`)

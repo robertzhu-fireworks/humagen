@@ -2406,8 +2406,10 @@ export interface ThreadNotice {
 
 /** One place in a project where threads live. Its name is its identity
 in the project and never changes. A channel has its project's
-visibility. `general` is in every project and reads as version 0
-until it is first written.
+visibility unless `members` restricts it. `general` is in every
+project and reads as version 0 until it is first written. A
+restricted channel the caller is not in is never listed, and a
+request naming it answers as one naming a channel that is not there.
  */
 export interface Channel {
   /** The project it is in. Empty is the workspace itself. */
@@ -2425,6 +2427,9 @@ binding made before Humagen kept the time, which the client's
 bindings then read as bound at the channel's last change.
  */
   bound_at?: string;
+  members?: ChannelMembers;
+  /** The platform file declares `members`. A file that stops declaring them restores the project's audience. */
+  members_file?: boolean;
   /** It and its threads stay, and it takes no new threads. */
   archived?: boolean;
   /** `file` when the platform file declares the channel. */
@@ -2447,15 +2452,30 @@ export interface ChannelInput {
   purpose?: string;
   default?: string;
   slack?: SlackBinding;
+  members?: ChannelMembers;
 }
 
-/** A channel's title, purpose, default and Slack binding, as a whole. */
+/** Who reads a restricted channel, and every thread, run, file and
+notification in it: the project's readers who match an entry, a
+subject or `role:<name>` for its holders (a machine matches only its
+own subject). Absent or null inherits the project's audience; `[]`
+closes the channel to everyone but `projects:govern`. At most 100,
+none blank, `*` or twice. `general` always inherits, a restricted
+channel is bound to no Slack channel, and one that is a client's home
+or holds threads from Slack or GitHub is not restricted (409). Whoever
+writes a list matches it, unless they hold `projects:govern`.
+ */
+export type ChannelMembers = string[] | null;
+
+/** A channel's title, purpose, default and Slack binding, as a whole, and its members when the body names them. */
 export interface ChannelUpdate {
   version: number;
   title?: string;
   purpose?: string;
   default?: string;
   slack?: SlackBinding;
+  /** Left out keeps the channel's members; null restores the project's audience; `[]` closes it; a list restricts it (ChannelMembers). */
+  members?: ChannelMembers;
 }
 
 /** The Slack channel a channel is bound to: a Slack thread there is a

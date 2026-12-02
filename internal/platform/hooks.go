@@ -214,7 +214,7 @@ func (p *Platform) privateTurn(run runs.Run) (bool, error) {
 	if err != nil && !errors.Is(err, threads.ErrNotFound) {
 		return false, err
 	}
-	return err == nil && thread.Visibility == threads.Private && !p.onItsGitHubSession(run), nil
+	return err == nil && p.confined(run.Tenant, thread) && !p.onItsGitHubSession(run), nil
 }
 
 func (p *Platform) afterTurn(ctx context.Context, run runs.Run) error {

@@ -90,8 +90,8 @@ parent.
 - Every project, the root included, has channels, like Slack channels.
   `general` always exists and cannot be removed. A channel has an immutable
   slug, a title, a purpose and an optional default agent. A channel has the
-  project's visibility today. The [per-channel membership proposal](#per-channel-membership-proposed)
-  narrows it further and requires approval before implementation.
+  project's visibility unless its `members` restrict it to some of the
+  project's readers ([per-channel membership](#per-channel-membership)).
 - Every thread is in exactly one channel of one project. A thread is a Humagen
   conversation: turns, branches, any agent on any turn. It gains participants
   (people and agents), an optional default agent and a visibility:
@@ -151,11 +151,12 @@ parent.
   **agent's run** answering a message. A person posts only as themselves; no
   route lets anyone post as an agent, and agent turns exist only as runs.
 
-### Per-channel membership (proposed)
+### Per-channel membership
 
-**Design for review, not implemented.** Approval of this proposal is required
-before changing stores, API contracts, the Platform document or the console.
-The existing channel routes and records still inherit project visibility.
+**Implemented** as designed below, with the gaps named at the end of this
+section. A channel's `members` restrict it, and everything in it, to some of
+its project's readers; a channel without them inherits the project's
+audience, as every channel did before.
 
 #### Channel record and writes
 
@@ -334,6 +335,37 @@ replay and failed writes on memory and Postgres with no skips. Add console
 membership states to `scripts/screens` and run phone and desktop checks.
 Run every CI check listed in the task before opening that implementation PR.
 
+#### What is built, and what is not yet
+
+Built: the record, its writes and their checks (`pkg/projects`,
+`internal/platform/channels.go`); the read term in `Seer.placeDirect`
+(`channelAdmits`), so every read path that asks the seer (threads, runs and
+their events, files, alerts, the inbox and its counts, project counts,
+analytics and the event stream, which the confinement sweep checks route by route) leaves out a restricted channel's
+content for a reader not in it; hidden channels left out of channel lists and
+project history, and answered as missing on direct writes; starting, posting,
+Share, moves and invitations checked against the destination channel;
+mentions told only to the channel's members, and roles never; recaps, notes,
+titles and owners' questions not fed from a restricted channel
+(`privateThread`); Slack bindings, client homes and channels holding surface
+threads refused; and the Platform document's `members`, with `null` refused
+and `[]` kept on write. Tested in `pkg/projects/channel_members_test.go`,
+`internal/platform/restricted_channels_test.go`, the confinement sweep
+(`TestARestrictedChannelIsItsMembersAlone`: reads, writes and stream) and
+`pkg/spec/projects_test.go`.
+
+A deleted project's tombstone keeps each restricted channel's members
+(`Tombstone.Channels`), and one reader (`projects.Store.ChannelAudience`)
+answers for live and deleted channels alike, failing closed on a channel it
+cannot read. Members are kept under their own `cm:` records, so a write of a
+channel's record, by this binary or an older one, never drops them; an older
+binary refuses such a workspace rather than read it open
+([rolling back](../guides/upgrading.md#restricted-channels-and-rolling-back)).
+
+Not yet: project history is filtered after its page is cut, so a page can
+come back shorter than asked; and a turn queued before a member was removed
+is not rechecked before it runs.
+
 ### Tagging and defaults
 
 One grammar, parsed by the platform for every surface (`pkg/threads`):
@@ -413,8 +445,9 @@ What a message starts, first rule that applies:
    that joins. With none, no run.
 
 The default is the first set of: the thread's, the client's (for a thread a
-Slack or GitHub client files outside a bound channel), the channel's, the
-project's, each ancestor's nearest first, the root's. A default must be
+Slack or GitHub client files outside a bound channel), and the workspace's
+(`workspace.agents.default`). A channel's and a project's defaults are no
+longer read (`platform.DefaultAt`, `threads.Nearer`). A default must be
 available in the thread's project when it is written (400 otherwise). A
 default that has stopped being available is not skipped in favor of the next
 one: the message is kept as a human message and the answer says why (fail

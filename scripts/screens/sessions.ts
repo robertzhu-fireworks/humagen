@@ -161,6 +161,16 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       },
     },
     ...(ids.side ? sideThreadScreens(ids.shared.id, ids.side.id) : []),
+    // Share offers #pricing, restricted to its members; before restricted channels, open.
+    {
+      name: "share-restricted-channel",
+      path: `/messages/${ids.draft}?share=1`,
+      act: async (page) => {
+        const channel = page.locator('select:has(option[value="pricing"])');
+        await channel.waitFor();
+        await channel.selectOption("pricing");
+      },
+    },
     {
       name: "session-inline-code",
       path: `/messages/${ids.inlineCode.id}`,

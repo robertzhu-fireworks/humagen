@@ -461,8 +461,17 @@ func toNode(v any) (*yaml.Node, error) {
 	if err != nil {
 		return nil, err
 	}
-	return jsonToNode(json.NewDecoder(bytes.NewReader(b)))
+	n, err := jsonToNode(json.NewDecoder(bytes.NewReader(b)))
+	if n == emptySeq {
+		return nil, err
+	}
+	return n, err
 }
+
+// emptySeq is what jsonToNode answers for an empty array: left out, as every
+// empty value is, but for the one field it means something in (a channel's
+// members, where [] closes the channel and leaving it out inherits).
+var emptySeq = &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
 
 // jsonToNode reads one JSON value from dec as an ordered YAML node. Empty
 // objects, arrays, strings and nulls come back nil, so they are left out.
@@ -485,6 +494,14 @@ func jsonToNode(dec *json.Decoder) (*yaml.Node, error) {
 				if err != nil {
 					return nil, err
 				}
+				// A channel's members written as [] close it, where left out
+				// they inherit: the empty list is kept there alone.
+				switch {
+				case child == emptySeq && kt == "members":
+					child = &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
+				case child == emptySeq:
+					child = nil
+				}
 				if child != nil {
 					n.Content = append(n.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: kt.(string)}, child)
 				}
@@ -503,6 +520,9 @@ func jsonToNode(dec *json.Decoder) (*yaml.Node, error) {
 				if err != nil {
 					return nil, err
 				}
+				if child == emptySeq {
+					child = nil
+				}
 				if child == nil {
 					child = &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
 				}
@@ -512,7 +532,7 @@ func jsonToNode(dec *json.Decoder) (*yaml.Node, error) {
 				return nil, err
 			}
 			if len(n.Content) == 0 {
-				return nil, nil
+				return emptySeq, nil
 			}
 			return n, nil
 		}

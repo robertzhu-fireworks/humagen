@@ -372,6 +372,16 @@ func (p *Platform) mayPost(person auth.Principal, at Place, need projects.Role) 
 		return keeps, nil
 	}
 	th, err := p.Threads.Get(person.Tenant, at.Thread)
+	if err == nil {
+		// A restricted channel is posted in by its members alone, and
+		// what is said there is not kept as the project's notes.
+		if !p.Seer(person).Ordinary().channelAdmits(Place{Project: th.Project, Thread: th.ID}) {
+			return false, fmt.Errorf("%w: thread %q", threads.ErrNotFound, at.Thread)
+		}
+		if p.restrictedChannel(person.Tenant, th.Project, th.Channel) {
+			keeps = false
+		}
+	}
 	if err == nil && (th.Fork != nil || th.Import != nil || th.Session != nil) && !p.SeesThread(person, at.Thread) {
 		return false, threads.ErrNotFound
 	}
@@ -808,6 +818,11 @@ func (p *Platform) placeFor(person auth.Principal, project, channel string) (str
 	}
 	if ch.Archived {
 		return "", projects.Channel{}, fmt.Errorf("%w: #%s is archived, so it takes no new threads", projects.ErrInvalid, ch.Name)
+	}
+	// A restricted channel takes threads from its members alone; one its
+	// poster is not in answers as one that does not exist.
+	if !ch.Admits(ReaderOf(person)) {
+		return "", projects.Channel{}, projects.ChannelNotFound(project, ch.Name)
 	}
 	return project, ch, nil
 }
@@ -1880,6 +1895,10 @@ func (p *Platform) notifyTagged(tenant string, tree *projects.Tree, th threads.T
 				mn.Refused = "a role is not told in a private thread; tag its people, or share the thread"
 				continue
 			}
+			if p.restrictedChannel(tenant, th.Project, th.Channel) {
+				mn.Refused = "a role is not told in a restricted channel; tag its people"
+				continue
+			}
 			to = []string{projects.RolePrefix + mn.Name}
 		}
 		reached, cut, blocked, outside := false, false, false, false
@@ -1950,11 +1969,21 @@ func (p *Platform) mayBeTold(tenant string, tree *projects.Tree, th threads.Thre
 	if pr, ok := tree.Get(th.Project); ok && pr.PersonalOwner != "" {
 		return who == pr.PersonalOwner
 	}
+	restricted := p.restrictedChannel(tenant, th.Project, th.Channel)
 	if strings.HasPrefix(who, projects.RolePrefix) {
-		return th.Visibility != threads.Private
+		// A role's holders are not each checked, so a role is told only
+		// where everyone who reads the project reads the thread.
+		return th.Visibility != threads.Private && !restricted
 	}
 	person := p.invitationReader(tenant, who)
 	reader := ReaderOf(person)
+	if restricted {
+		// Only a member of a restricted channel is told of what is said
+		// there, projects:govern or not.
+		if members, ok := p.Projects.ChannelAudience(tenant, th.Project, th.Channel); !ok || !(projects.Channel{Members: members}).Admits(reader) {
+			return false
+		}
+	}
 	return reader.Govern || tree.Resolve(th.Project, reader).Role.AtLeast(projects.Viewer)
 }
 
@@ -2220,6 +2249,9 @@ func (p *Platform) SetParticipants(ctx context.Context, who auth.Principal, id s
 			if !p.sessionInviteeSeesAncestors(who.Tenant, th, subject) {
 				return threads.Thread{}, fmt.Errorf("%w: add this person to the parent session before inviting them here", threads.ErrInvalid)
 			}
+			if p.restrictedChannel(who.Tenant, th.Project, th.Channel) && !p.mayBeTold(who.Tenant, p.Projects.Tree(who.Tenant), th, subject) {
+				return threads.Thread{}, fmt.Errorf("%w: they are not a member of #%s, so they cannot read this conversation", threads.ErrInvalid, th.Channel)
+			}
 			if subject != who.Subject && !takesPart(th, subject) && th.Visibility == threads.Private && p.threadNeedsSummary(ctx, who.Tenant, th.ID, th.Project) {
 				return threads.Thread{}, fmt.Errorf("%w: private sources require a reviewed summary before adding people", threads.ErrInvalid)
 			}
@@ -2388,8 +2420,12 @@ func (p *Platform) share(ctx context.Context, who auth.Principal, id string, in 
 		if !found {
 			return Shared{}, fmt.Errorf("%w: no one in this workspace goes by @%s", threads.ErrInvalid, handle)
 		}
-		if !p.mayBeTold(who.Tenant, tree, threads.Thread{Project: project, Visibility: threads.Shared}, subject) {
-			notAdded = append(notAdded, NotAdded{Handle: handle, Reason: "they cannot read this project, so they were not added"})
+		if !p.mayBeTold(who.Tenant, tree, threads.Thread{Project: project, Channel: channel, Visibility: threads.Shared}, subject) {
+			reason := "they cannot read this project, so they were not added"
+			if p.mayBeTold(who.Tenant, tree, threads.Thread{Project: project, Visibility: threads.Shared}, subject) {
+				reason = "they are not a member of this channel, so they were not added"
+			}
+			notAdded = append(notAdded, NotAdded{Handle: handle, Reason: reason})
 			continue
 		}
 		add = append(add, threads.Participant{Kind: threads.Person, Name: subject})

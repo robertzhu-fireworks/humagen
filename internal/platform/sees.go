@@ -97,10 +97,28 @@ func conversationPlace(id, project string, first runs.Run) Place {
 	return Place{Project: project, Thread: id}
 }
 
-// privateThread reports a conversation only its participants read.
+// privateThread reports a conversation that not everyone who reads its
+// project reads: a private one, read by its participants alone, or one in a
+// restricted channel, read by its members alone. Nothing of it becomes
+// project-wide: recaps, notes, titles or owners' questions.
 func (p *Platform) privateThread(tenant, id string) bool {
 	th, err := p.Threads.Get(tenant, id)
-	return err == nil && th.Visibility == threads.Private
+	return err == nil && p.confined(tenant, th)
+}
+
+// confined is privateThread for a record already read.
+func (p *Platform) confined(tenant string, th threads.Thread) bool {
+	return th.Visibility == threads.Private || p.restrictedChannel(tenant, th.Project, th.Channel)
+}
+
+// restrictedChannel reports whether a channel narrows its project's
+// audience. One that cannot be read is taken as restricted (fail closed).
+func (p *Platform) restrictedChannel(tenant, project, name string) bool {
+	if name == "" || name == projects.General {
+		return false
+	}
+	members, ok := p.Projects.ChannelAudience(tenant, project, name)
+	return !ok || members != nil
 }
 
 // placeOfSource is where an inbox message's subject lives.
@@ -142,6 +160,15 @@ type Seer struct {
 	// held, when set, keeps back the records of reads made by exception
 	// until what they granted is disclosed (Holding).
 	held *heldReads
+	// chans holds each channel the seer has read, by project and name,
+	// found or not.
+	chans map[string]channelRead
+}
+
+// channelRead is one read of a channel's record.
+type channelRead struct {
+	c  projects.Channel
+	ok bool
 }
 
 // runPlace is one read of where a run lives.
@@ -546,6 +573,9 @@ func (s *Seer) placeDirect(at Place) bool {
 		}
 		return s.recordExceptional(at)
 	}
+	if !s.channelAdmits(at) {
+		return false
+	}
 	if th := s.thread(at.Thread); th != nil && th.Client != "" && s.hosting(th.Client) {
 		return true
 	}
@@ -554,6 +584,77 @@ func (s *Seer) placeDirect(at Place) bool {
 		a, ok = s.deleted(at.Project)
 	}
 	return ok && seesPlace(a.Role.AtLeast(projects.Viewer), false, s.thread(at.Thread), s.who.Subject)
+}
+
+// channelAdmits reports whether the reader, by their own roles, is in the
+// audience of the channel the place's conversation lives in now: everyone
+// who reads the project, for a channel that inherits, else those its
+// members name. A place in no conversation, or in one with no record, is
+// in general, which inherits. A thread whose channel cannot be read in a
+// project that exists is in none the reader is admitted to (fail closed).
+func (s *Seer) channelAdmits(at Place) bool {
+	if at.Thread == "" {
+		return true
+	}
+	th, err := s.record(at.Thread)
+	if err != nil || th.Channel == "" || th.Channel == projects.General {
+		return true
+	}
+	c, ok := s.channel(th.Project, th.Channel)
+	return ok && c.Admits(s.reader())
+}
+
+// channel is a channel's record: read once by a snapshot, as its thread
+// records are, and read each time by a seer kept longer, such as a
+// stream's, so a change to who a channel admits holds at once.
+func (s *Seer) channel(project, name string) (projects.Channel, bool) {
+	key := project + "/" + name
+	if r, read := s.chans[key]; read {
+		return r.c, r.ok
+	}
+	// Its audience, as a deleted project's tombstone keeps it too.
+	members, ok := s.p.Projects.ChannelAudience(s.who.Tenant, project, name)
+	c := projects.Channel{Project: project, Name: name, Members: members}
+	if s.records != nil {
+		if s.chans == nil {
+			s.chans = map[string]channelRead{}
+		}
+		s.chans[key] = channelRead{c: c, ok: ok}
+	}
+	return c, ok
+}
+
+// reader is who the seer reads for, by their own roles: what a channel's
+// members are matched against.
+func (s *Seer) reader() projects.Reader {
+	r := ReaderOf(s.who)
+	r.Govern = false
+	return r
+}
+
+// ChangeVisible reports whether the reader is shown a change to a project:
+// any change but one to a channel they are not in, as it was before the
+// change or as it is after it.
+func (s *Seer) ChangeVisible(c projects.Change) bool {
+	if c.Channel == nil {
+		return true
+	}
+	for _, ch := range []*projects.Channel{c.Channel.Before, c.Channel.After} {
+		if ch != nil && !s.govern && !ch.Admits(s.reader()) {
+			return false
+		}
+	}
+	return true
+}
+
+// ChannelVisible reports whether the reader sees a channel at all: its
+// project, and its audience, or projects:govern. A channel they may not see
+// answers as one that does not exist.
+func (s *Seer) ChannelVisible(c projects.Channel) bool {
+	if !s.Project(c.Project) {
+		return false
+	}
+	return s.govern || c.Admits(s.reader())
 }
 
 // deleted is the reader's role in a project the tree no longer holds, from

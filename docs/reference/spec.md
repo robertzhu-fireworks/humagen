@@ -767,6 +767,7 @@ spec:
         channels:
           - {name: renewals, purpose: Renewal work}
           - {name: general, slack: {client: slack-acme, channel: C0123GLOBEX}}  # a Slack thread there is a shared thread here
+          - {name: pricing, members: ["okta|00u1ana", "role:pricing"]}      # read by these alone; left out, the project's readers. [] closes it
         experts: [{who: "okta|00u1ana", topics: [billing, renewals]}]
         agents: {allow: [globex-helper, lead]}  # narrows: only these run here and below
         members: [{who: "okta|00u1ana", role: owner}]   # no "*": members only, read by its members alone
@@ -1457,6 +1458,7 @@ or declares `general` to set its purpose:
 | `purpose` | none | one line, at most 200 characters, sent to every agent answering in the channel |
 | `default` | none | no longer read: the workspace default answers a message that tags no agent. A file that sets it still starts, with a load note |
 | `slack` | unbound | `{client, channel}`: a Slack client's id and a Slack channel's (`C...` or `G...`, never a direct message) whose threads are shared threads here. One Slack channel is bound once in the file. The client need not exist yet: until it does the binding binds nothing. The app's bot must already be in the channel |
+| `members` | the project's readers | a list that restricts the channel, and every thread, run, file and notification in it, to the project's readers who match one entry: a subject, or `role:<name>` for its holders (a machine matches only its own subject). At most 100, none blank, `*` or twice. `[]` closes it to everyone but `projects:govern`; `null` is refused. Not on `general`, not with `slack`, and not on a channel that is a client's home or holds threads from Slack or GitHub. The file owns a list it declares; removing the field restores the project's audience, and a file that never declared it keeps what the console set |
 
 `experts` names who answers for some topics, here and below: at most 50, each
 `{who, topics}`, where `who` is a person's subject or `role:<name>` and
