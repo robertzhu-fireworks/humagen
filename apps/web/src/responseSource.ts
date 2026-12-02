@@ -231,22 +231,23 @@ export function traceSource(
 }
 
 // An ended run's trace does not change, so it is read once per page load.
-const read = new Map<string, Promise<ResponseEvent[]>>();
+const read = new Map<string, Promise<MessageTrace>>();
 
-export function eventsOfTrace(
-  run: Run,
-  loader: TraceLoader = traceLoader,
-): Promise<ResponseEvent[]> {
+export function readTrace(run: Run, loader: TraceLoader = traceLoader): Promise<MessageTrace> {
   const key = `${run.id}:${run.status}`;
   const cache = loader === traceLoader && ENDED.has(run.status);
   const cached = cache ? read.get(key) : undefined;
   if (cached) return cached;
-  const p = loader.trace(messageIdOf(run)).then(traceEvents);
+  const trace = loader.trace(messageIdOf(run));
   if (cache) {
-    read.set(key, p);
-    p.catch(() => read.delete(key));
+    read.set(key, trace);
+    trace.catch(() => read.delete(key));
   }
-  return p;
+  return trace;
+}
+
+export function eventsOfTrace(run: Run, loader?: TraceLoader): Promise<ResponseEvent[]> {
+  return readTrace(run, loader).then(traceEvents);
 }
 
 /**
