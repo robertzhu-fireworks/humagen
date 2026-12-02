@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.227.0 (2026-12-02)
+
+### Features
+
+- **threads**: summarize a long conversation's oldest turns for an agent joining it (#625) ([3845467](https://github.com/urmzd/humagen/commit/3845467163efe01c2d99b31687842de075ca5c8d))
+- **memory**: an agent's notes per project, read nearest first (#624) ([bba23ee](https://github.com/urmzd/humagen/commit/bba23eeb32081d9753442284c388ca24e487f4e1))
+
+### Performance
+
+- **console**: read a session once when it opens, not three to five times (#638) ([39d6f47](https://github.com/urmzd/humagen/commit/39d6f47c2187ba1b36a8d68cce606aa3070cf9f8))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.226.0...v0.227.0)
+
+
 ## 0.224.0 (2026-12-02)
 
 ### Features
