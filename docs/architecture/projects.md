@@ -1062,7 +1062,11 @@ the `agent` tool, each call a run nested under the call that made it, then
 answers once, naming who did what. No run picks who answers first, and an
 answer opens no child session. Routing has no page and no switch of its own:
 it is this agent, on its own model. The runtime's session tools are not
-offered to it.
+offered to it. It holds `person_tools`, the plugins the person it answers for
+connected and approved, each write waiting for that person. It uses them only
+where that person alone reads the conversation (their own private session,
+or a direct message), and an agent it calls acts for nobody and never has
+them ([spec](../reference/spec.md#personal-tool-server-grants)).
 
 - **A message gets one answer.** With no other agent mentioned, the session's
   agent answers. Exactly one other agent mentioned answers the message itself,
