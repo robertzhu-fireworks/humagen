@@ -973,7 +973,9 @@ models:
   impersonates. The token is kept until five minutes before it expires.
 - `file` reads a JWT from `token_file` at every exchange, such as a projected
   Kubernetes service account token. Its audience is the one the projected
-  volume asks for.
+  volume asks for. Anthropic accepts a token with a `jti` claim only once,
+  and a projected token has one: the file must hold a new token before each
+  refresh, or the exchange fails with `jti_reused`. Prefer `gcp` on GKE.
 - A block with both `key` and `workload_identity` is refused, and so is a
   block with neither. A `base_url` beside `workload_identity` is refused: the
   token goes only to the provider's own address. Another provider's field is
