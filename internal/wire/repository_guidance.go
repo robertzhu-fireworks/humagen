@@ -12,12 +12,14 @@ const MetaRepositoryGuidance = "_humagen.repository_guidance"
 // RepositoryGuidance is decided at admission. Only identity, the host's
 // selection, and a blob checksum go on the trigger.
 type RepositoryGuidance struct {
-	Pin          repoguidance.Pin `json:"pin"`
-	Instructions bool             `json:"instructions,omitempty"`
-	Skills       bool             `json:"skills,omitempty"`
-	Review       bool             `json:"review,omitempty"`
-	Paths        []string         `json:"paths,omitempty"`
-	Unavailable  bool             `json:"unavailable,omitempty"`
+	Pin           repoguidance.Pin `json:"pin"`
+	Instructions  bool             `json:"instructions,omitempty"`
+	Skills        bool             `json:"skills,omitempty"`
+	Review        bool             `json:"review,omitempty"`
+	Paths         []string         `json:"paths,omitempty"`
+	Policy        string           `json:"policy,omitempty"`
+	SubjectCommit string           `json:"subject_commit,omitempty"`
+	Unavailable   bool             `json:"unavailable,omitempty"`
 }
 
 func (g RepositoryGuidance) Encode() (string, error) {
