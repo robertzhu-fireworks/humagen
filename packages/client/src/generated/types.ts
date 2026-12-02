@@ -871,10 +871,10 @@ export interface AgentReview {
 person names. Left out, it loads none.
  */
 export interface AgentSkills {
-  /** The library skills the agent may load with `use_skill`, each run
-as a subagent of its own (`skill-runner`): skill names, or `*`
-alone for any published skill of the run's project chain. A
-personal skill never loads. Empty loads none.
+  /** The skills the agent may load with `use_skill` as a subagent.
+`*` opts into library skills. `repo:<name>` or `repo:*` opts
+into skills that the run's repository settings offer.
+Empty loads none.
  */
   loadable?: string[];
 }

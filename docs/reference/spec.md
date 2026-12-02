@@ -1163,6 +1163,13 @@ personal skill, and no run loads another person's. An
 `.agent.md` file sets the list in metadata, `humagen_skills_loadable`, as one
 comma-separated string.
 
+A repository skill has the name `repo:<name>`. An agent can load one when
+its pinned spec names it or `repo:*`, grants `use_skill`, and the repository
+settings offer skills. The agent can list repository selectors alongside
+library selectors. The run uses the skill from its pinned repository commit.
+The repository's `allowed-tools` can restrict the subagent within the caller's
+tools. Supporting files come from the same snapshot.
+
 The approval agent ships with a schema of `decision` (allow, ask or deny),
 `reason` and `references`. A workspace may give it its own, which must keep
 `decision`, a required string whose enum is drawn from allow, ask and deny, and

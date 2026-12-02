@@ -217,6 +217,9 @@ func guidanceForTurn(manifest projectcontext.Manifest, guidance wire.RepositoryG
 	for _, skip := range manifest.Skipped {
 		out.Skipped = append(out.Skipped, event.ContextFile{Path: skip.Path, Status: "skipped", Reason: string(skip.Reason)})
 	}
+	if guidance.Skills {
+		out.Skills = repositorySkillOffers(manifest)
+	}
 	if !guidance.Instructions {
 		return out
 	}

@@ -238,6 +238,7 @@ func (e callExecutor) Turn(ctx context.Context, def turn.Pinned, in turn.Input, 
 		}
 	}
 	resolved := req.Text
+	in.Repository = req.Repository
 	if e.bind != nil {
 		done := e.bind(ctx, req)
 		defer done()
