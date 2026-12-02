@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.219.0 (2026-12-02)
+
+### Features
+
+- **context**: get_context reads a console session's own recent turns (#619) ([4c47e17](https://github.com/urmzd/humagen/commit/4c47e176ef162c4ad5293c275af60603578dded9))
+- **console**: flatten the new conversation landing page (#629) ([bf32c4e](https://github.com/urmzd/humagen/commit/bf32c4ed8ddf41caea46267ef4a6445b4babd49b))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.218.0...v0.219.0)
+
+
 ## 0.218.0 (2026-12-02)
 
 ### Features
