@@ -43,6 +43,53 @@ func TestNothingSetIsHumagen(t *testing.T) {
 	}
 }
 
+func TestALogoOfItsOwnHidesHumagensMarkWhileTheConsoleLoads(t *testing.T) {
+	built := `<html><head><title>Humagen</title></head><body><div id="root"></div><div id="boot"></div></body></html>`
+	var cfg spec.Config
+	cfg.System.Spec.Branding.Logo = &spec.Logo{Path: write(t, filepath.Join(t.TempDir(), "logo.svg"), logo)}
+	s, err := Load(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(s.Page([]byte(built)))
+	if strings.Count(page, `<style id="humagen-boot-plain">`) != 1 {
+		t.Fatalf("a deployment's own logo still shows Humagen's mark while the console loads:\n%s", page)
+	}
+	// The console draws the logo on its title cards before anyone signs in,
+	// from the address that serves it to anyone.
+	for _, want := range []string{`<meta name="humagen-logo" content="/branding/logo" />`, `<meta name="humagen-logo-vector" content="true" />`, `<meta name="humagen-logo-alt" content="`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("page lacks %q:\n%s", want, page)
+		}
+	}
+	if strings.Contains(page, "humagen-logo-dark") {
+		t.Errorf("a logo with no dark variant names one:\n%s", page)
+	}
+
+	// Each logo says its own type: an SVG light logo with a PNG dark one.
+	dir := t.TempDir()
+	cfg.System.Spec.Branding.Logo = &spec.Logo{Path: write(t, filepath.Join(dir, "logo.svg"), logo), Dark: write(t, filepath.Join(dir, "dark.png"), "\x89PNG\r\n\x1a\n")}
+	mixed, err := Load(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page = string(mixed.Page([]byte(built)))
+	if !strings.Contains(page, `<meta name="humagen-logo-vector" content="true" />`) || !strings.Contains(page, `<meta name="humagen-logo-dark" content="/branding/logo/dark" />`) {
+		t.Errorf("the SVG light logo or the dark logo is not named:\n%s", page)
+	}
+	if strings.Contains(page, "humagen-logo-dark-vector") {
+		t.Errorf("a PNG dark logo is called a vector:\n%s", page)
+	}
+
+	plain, err := Load(spec.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page := string(plain.Page([]byte(built))); strings.Contains(page, "humagen-boot-plain") || strings.Contains(page, "humagen-logo") {
+		t.Fatalf("Humagen's own deployment hides its mark:\n%s", page)
+	}
+}
+
 func TestTheDisplayNameNamesTheProduct(t *testing.T) {
 	var cfg spec.Config
 	cfg.System.Metadata.DisplayName = "Acme"

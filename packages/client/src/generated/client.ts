@@ -2130,7 +2130,11 @@ alert to `/alerts?alert={id}`.
 
   /** Redirects to the identity provider (authorization code flow with
 PKCE) and sets a short-lived `humagen_login` cookie. Under
-development auth it redirects straight to `/`. A browser navigates
+development auth it redirects straight to `/`. Under Tailscale or
+IAP sign-in a caller the proxy did not vouch for is refused: a
+browser on a server that serves the console goes to `/?signin=tailnet`
+or `/?signin=iap`, never back to `return_to`, and the console says why,
+and anything else is answered 401 in plain text. A browser navigates
 here; a script has no use for it.
  */
   async startLogin(returnTo?: string, options?: RequestOptions): Promise<void> {
@@ -2158,7 +2162,11 @@ here; a script has no use for it.
   /** The identity provider redirects here. On success it sets the
 `humagen_session` cookie (`__Host-humagen_session` over https),
 HttpOnly, SameSite=Lax, valid for 8 hours, and redirects to the
-`return_to` path. Errors are plain text, not JSON.
+`return_to` path. When the sign-in does not finish, a browser
+(a GET that accepts text/html) on a server that serves the console
+goes to `/?signin=` and the reason: `elsewhere`,
+`expired`, `refused` or `unverified`, which the console shows on its
+sign-in card. Anything else gets the reason in plain text, not JSON.
  */
   async finishLogin(state?: string, code?: string, error?: string, options?: RequestOptions): Promise<void> {
     let path = "/auth/callback";

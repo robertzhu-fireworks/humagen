@@ -24,6 +24,7 @@ import {
   type ThreadSummary,
   type Settings as Workspace,
 } from "./api.ts";
+import { dismissBoot } from "./boot.ts";
 import { accentAttribute, agentShown, brandCopy, servedBranding } from "./branding.ts";
 import { Chat } from "./Chat.tsx";
 import { CONNECT_PERMISSION } from "./connections.ts";
@@ -95,6 +96,7 @@ import { DrawerButton, Sidebar, useEdgeSwipe } from "./Sidebar.tsx";
 import { type ShellList, shellLists } from "./shellLists.ts";
 import { DRAWER_BELOW, SIDEBAR_KEY, sidebarStartsOpen } from "./sidebarState.ts";
 import { syncThemeColor } from "./standalone.ts";
+import { SignedOut, TitleCard } from "./TitleCard.tsx";
 import { arrive, FIRST_HOLD_MS, settled } from "./transition.ts";
 import {
   type AgentProfile,
@@ -118,7 +120,9 @@ drawAgentLooks();
 
 type Session =
   | { state: "loading" }
-  | { state: "signed-out" }
+  // branding is the workspace's, when the person was signed in to one.
+  // markless: the workspace had a logo of its own that cannot be drawn signed out.
+  | { state: "signed-out"; problem?: string; markless?: boolean }
   | { state: "error"; message: string }
   | { state: "ready"; me: Me; branding: Branding };
 
@@ -127,7 +131,14 @@ function signInUrl(): string {
   return signInAddress(window.location);
 }
 
-export function App({ preloaded = null }: { preloaded?: Branding | null } = {}) {
+export function App({
+  preloaded = null,
+  problem,
+}: {
+  preloaded?: Branding | null;
+  /** Why the last sign-in did not finish (signInProblem.ts): shown on the sign-in card. */
+  problem?: string;
+} = {}) {
   const [session, setSession] = useState<Session>({ state: "loading" });
 
   useEffect(() => {
@@ -151,7 +162,11 @@ export function App({ preloaded = null }: { preloaded?: Branding | null } = {}) 
                 brandCopy(defaultCopy, branding);
                 return branding;
               });
-        return read.then((branding) => {
+        // A person with no role sees Splash, whose code is read first, so the
+        // first paint's mark hands over to it with nothing between. If it
+        // cannot be read, the page's own failure shows instead.
+        const card = noRole(me) ? Splash.preload().catch(() => {}) : Promise.resolve();
+        return Promise.all([read, card]).then(([branding]) => {
           setSession({
             state: "ready",
             me: { ...me, permissions: me.permissions ?? [] },
@@ -163,36 +178,59 @@ export function App({ preloaded = null }: { preloaded?: Branding | null } = {}) 
         if (e instanceof ApiError && e.status === 401) {
           // Arriving signed out goes straight to sign-in. Signing out, below,
           // does not, or a provider that remembers the person would sign them
-          // straight back in.
+          // straight back in. Nor does coming back from a sign-in that did
+          // not finish: another would end the same way, so the card says why.
+          if (problem) {
+            setSession({ state: "signed-out", problem });
+            return;
+          }
           window.location.assign(signInUrl());
           return;
         }
-        setSession({
-          state: "error",
-          message: "The platform is not reachable. Is the server running?",
-        });
+        setSession({ state: "error", message: defaultCopy.splash.unreachable });
       });
-  }, [preloaded]);
+  }, [preloaded, problem]);
+
+  // Humagen's mark from the first paint (boot.ts) stays until there is a
+  // screen to show, and goes on every one: the console, a title card, the
+  // platform not reachable, or a page whose code could not be read.
+  useEffect(() => {
+    if (session.state !== "loading") dismissBoot(document);
+  }, [session.state]);
 
   if (session.state === "loading") return <ShellLoading />;
-  if (session.state === "error") return <Centered>{session.message}</Centered>;
-  if (session.state === "signed-out") {
+  if (session.state === "error") {
+    // A logo the browser still holds is drawn; one that cannot be read from a
+    // platform that is not reachable leaves its place empty (BrandMark), and
+    // Humagen's mark is never drawn in its stead.
     return (
-      <Centered>
-        <h1 className="text-aui-lg font-medium text-aui-fg">{servedBranding().name}</h1>
-        <p className="text-aui-sm text-aui-muted">You are signed out.</p>
-        <a className={primary} href={signInUrl()}>
-          Sign In
-        </a>
-      </Centered>
+      <TitleCard branding={preloaded ?? servedBranding()} line={session.message}>
+        <button type="button" className={primary} onClick={() => window.location.reload()}>
+          {defaultCopy.splash.tryAgain}
+        </button>
+      </TitleCard>
     );
   }
+  if (session.state === "signed-out") {
+    return (
+      <SignedOut
+        branding={servedBranding()}
+        signIn={signInUrl()}
+        line={session.problem}
+        markless={session.markless}
+      />
+    );
+  }
+  const branding = session.branding;
   const signedOut = () => {
     configureAgentHues(undefined);
-    setSession({ state: "signed-out" });
+    // Signed out, the workspace's branding is behind sign-in, and the card
+    // shows the deployment's. A workspace logo that cannot be drawn there
+    // leaves its place empty rather than show Humagen's mark.
+    setSession({ state: "signed-out", markless: Boolean(branding.logo) && !servedBranding().logo });
   };
   // Signed in, and no rule grants a role: there is no console to show.
-  if (session.me.permissions.length === 0 && session.me.principal.kind === "user")
+  if (noRole(session.me))
     return (
       <Splash
         me={session.me}
@@ -213,6 +251,11 @@ export function App({ preloaded = null }: { preloaded?: Branding | null } = {}) 
  * page's, so the console draws into a frame already there rather than over a
  * blank page. It shows only after a beat, so a fast start never flashes it.
  */
+/** Signed in, and no rule grants a role: Splash, in place of the console. */
+function noRole(me: Pick<Me, "permissions" | "principal">): boolean {
+  return (me.permissions ?? []).length === 0 && me.principal.kind === "user";
+}
+
 function ShellLoading() {
   return (
     <div className="humagen-shell flex h-full min-h-0 overflow-hidden" role="status">
@@ -223,14 +266,6 @@ function ShellLoading() {
       />
       <main aria-hidden className="humagen-content flex min-h-0 min-w-0 flex-1 flex-col" />
     </div>
-  );
-}
-
-function Centered({ children }: { children: React.ReactNode }) {
-  return (
-    <main className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center text-aui-sm text-aui-muted">
-      {children}
-    </main>
   );
 }
 
