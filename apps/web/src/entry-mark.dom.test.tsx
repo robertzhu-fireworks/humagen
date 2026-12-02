@@ -6,6 +6,8 @@ import {
   AgentOrb,
   configureEntryAgent,
   entryAgent,
+  glanceOffset,
+  HUMAGEN_MARK_IDLE_MS,
   HumagenMark,
   markMotionOf,
   type OrbState,
@@ -35,9 +37,12 @@ const STATES: OrbState[] = [
 const markOf = (el: ParentNode) => el.querySelector("svg.hm-mark");
 const motionOf = (el: ParentNode) => markOf(el)?.getAttribute("data-motion") ?? null;
 
-test("each state has one motion: thinking grades, work hops, and the rest hold still", () => {
+const phaseOf = (el: ParentNode) =>
+  (markOf(el) as SVGElement | null)?.style.getPropertyValue("--hm-mark-phase") ?? "";
+
+test("each state has one motion: thinking grades, work hops, idle hops now and then, the rest hold still", () => {
   const want: Record<OrbState, string | undefined> = {
-    idle: undefined,
+    idle: "idle",
     thinking: "thinking",
     searching: "working",
     calling: "working",
@@ -82,6 +87,46 @@ test("the mark is the logo as drawn, and only a motion marks its squares to move
   const hop = render(<HumagenMark size={12} motion="working" />);
   assert.equal(motionOf(hop.container), "working");
   assert.equal(markOf(hop.container)?.hasAttribute("data-small"), false);
+});
+
+test("an idle mark hops now and then, each agent's at its own moment, and never while it waits or has ended", () => {
+  // The phase is the place in the loop the mark starts at, from the agent's name.
+  const idle = render(<HumagenMark size={28} motion="idle" phase={0.25} />);
+  assert.equal(motionOf(idle.container), "idle");
+  assert.equal(phaseOf(idle.container), "0.250");
+  idle.unmount();
+  // Only an idle mark carries one.
+  const busy = render(<HumagenMark size={28} motion="working" phase={0.25} />);
+  assert.equal(phaseOf(busy.container), "");
+  busy.unmount();
+
+  // The activity mark and the entry agent's face take it from the agent, as a mascot's glance does.
+  configureEntryAgent({ agent: "humagen", name: "Humagen" });
+  const want = (name: string) => glanceOffset(name).toFixed(3);
+  assert.notEqual(want("oncall"), want("billing"), "two agents do not hop in unison");
+  for (const name of ["oncall", "billing"]) {
+    const orb = render(<AgentOrb state="idle" size="xs" agent={name} />);
+    assert.equal(motionOf(orb.container), "idle", name);
+    assert.equal(phaseOf(orb.container), want(name), name);
+    orb.unmount();
+  }
+  const face = render(<AgentInitials name="Humagen" state="idle" size={28} />);
+  assert.equal(motionOf(face.container), "idle");
+  assert.equal(phaseOf(face.container), want("humagen"), "the handle's, under any shown name");
+  assert.ok(!face.container.querySelector("[data-live]"), "idle is not work");
+  face.unmount();
+
+  // Waiting on a person, and every outcome, has no motion at all, at any size.
+  for (const state of ["waiting", "done", "error", "stopped"] as const)
+    for (const size of [12, 28, 48]) {
+      const orb = render(<AgentOrb state={state} size={size} agent="oncall" />);
+      assert.equal(motionOf(orb.container), null, `${state} ${size}px`);
+      orb.unmount();
+      const still = render(<AgentInitials name="humagen" state={state} size={size} />);
+      assert.equal(motionOf(still.container), null, `${state} ${size}px`);
+      assert.equal(phaseOf(still.container), "", `${state} ${size}px`);
+      still.unmount();
+    }
 });
 
 test("where no mascot is drawn the activity mark is Humagen's, moving by state", () => {
@@ -235,7 +280,7 @@ test("the motion is written once, and reduced motion stops it in every state", (
     new URL("../../../packages/render-web/src/theme.css", import.meta.url),
     "utf8",
   );
-  for (const name of ["hm-mark-grade", "hm-mark-grade-small", "hm-mark-hop"])
+  for (const name of ["hm-mark-grade", "hm-mark-grade-small", "hm-mark-hop", "hm-mark-idle"])
     assert.equal(css.split(`@keyframes ${name} {`).length - 1, 1, name);
   assert.match(
     css,
@@ -244,8 +289,24 @@ test("the motion is written once, and reduced motion stops it in every state", (
   // Only a mark with a motion animates: a still mark matches no animation rule.
   for (const rule of css.match(/^\s*\.hm-mark[^{]*\{[^}]*animation(-name)?:[^}]*\}/gm) ?? []) {
     if (/animation: none/.test(rule)) continue;
-    assert.match(rule, /\.hm-mark\[data-motion="(thinking|working)"\]/, rule.trim());
+    assert.match(rule, /\.hm-mark\[data-motion="(thinking|working|idle)"\]/, rule.trim());
   }
+  // Idle is one loop: a hop in its first second, then rest, once in HUMAGEN_MARK_IDLE_MS.
+  assert.equal(HUMAGEN_MARK_IDLE_MS, 7_000);
+  assert.match(
+    css,
+    /\.hm-mark\[data-motion="idle"\] rect \{[^}]*animation: hm-mark-idle 7s linear infinite/,
+  );
+  assert.match(css, /--hm-mark-at: calc\(var\(--hm-mark-phase, 0\) \* -7s\)/);
+  const idle = css.slice(
+    css.indexOf("@keyframes hm-mark-idle {"),
+    css.indexOf("@media", css.indexOf("@keyframes hm-mark-idle {")),
+  );
+  // It lands by 10.3% of 7 s (0.72 s), and the last square starts 0.39 s after the first.
+  assert.match(idle, /10\.3%,\s*100% \{\s*transform: translateY\(0\) scale\(1, 1\);/);
+  // Half the working hop's height.
+  assert.match(idle, /translateY\(-1\.2px\)/);
+  assert.match(css, /@keyframes hm-mark-hop \{[\s\S]*?translateY\(-2\.4px\)/);
   assert.match(css, /\.hm-mark\[data-motion="thinking"\] rect \{\s*animation: hm-mark-grade 1\.6s/);
   assert.match(css, /\.hm-mark\[data-motion="working"\] rect \{[^}]*animation: hm-mark-hop 1\.5s/);
 });

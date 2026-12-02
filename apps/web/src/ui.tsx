@@ -833,7 +833,7 @@ export function AgentMark({
       {size >= 16 ? (
         <AgentInitials name={brandShown(name)} lookOf={name} state={state} size={size} />
       ) : (
-        <AgentOrb state={state} size={size} label="" />
+        <AgentOrb state={state} size={size} label="" agent={name} />
       )}
     </span>
   );

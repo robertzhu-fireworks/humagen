@@ -93,10 +93,12 @@ const MOTION: Partial<Record<OrbState, Motion>> = {
 /**
  * The motion Humagen's mark is drawn with for each state. Thinking grades
  * the squares round. Work with something in hand (searching, running a tool,
- * calling another agent, writing the answer) hops them in turn. A state that
- * is not here (idle, waiting on a person, the outcomes) is a still mark.
+ * calling another agent, writing the answer) hops them in turn. An idle mark
+ * rests and makes one small hop now and then. A state that is not here
+ * (waiting on a person, the outcomes) is a still mark.
  */
 const MARK_MOTION: Partial<Record<OrbState, HumagenMarkMotion>> = {
+  idle: "idle",
   thinking: "thinking",
   searching: "working",
   calling: "working",
@@ -171,9 +173,11 @@ const tone = (s: OrbState) => (s === "error" ? "bad" : s === "stopped" ? "muted"
 /**
  * The activity mark where no mascot is drawn: Humagen's own mark, in the
  * accent (follows --aui-accent). Its squares grade round while the agent
- * thinks and hop in turn while it works (`markMotionOf`); idle, waiting on a
- * person and every outcome hold still, a failure in the color of one and a
- * stop in the muted color. Reduced motion holds it still in every state.
+ * thinks and hop in turn while it works (`markMotionOf`). An idle mark rests
+ * and makes one small hop now and then, its first set by `agent`, as a
+ * mascot's idle glance is. Waiting on a person and every outcome hold still,
+ * a failure in the color of one and a stop in the muted color. Reduced
+ * motion holds it still in every state.
  *
  * A workspace with a logo of its own never shows Humagen's mark: there the
  * orb is drawn as before, each state with its own motion. The `ring`, `dots`
@@ -188,12 +192,15 @@ export function AgentOrb({
   size = "md",
   label,
   className,
+  agent,
 }: {
   state: OrbState;
   variant?: OrbVariant;
   size?: OrbSize;
   label?: string;
   className?: string;
+  /** The agent it stands for: sets when its idle hop falls, so a list does not hop in unison. */
+  agent?: string;
 }) {
   const name = label ?? orbLabel[state];
   const style = {
@@ -216,7 +223,11 @@ export function AgentOrb({
         style={{ "--orb-size": `${px}px` } as CSSProperties}
         {...(name ? { role: "img", "aria-label": name } : { "aria-hidden": true })}
       >
-        <HumagenMark size={px} motion={markMotionOf(state)} />
+        <HumagenMark
+          size={px}
+          motion={markMotionOf(state)}
+          phase={agent ? glanceOffset(agent) : undefined}
+        />
       </span>
     );
   if (motion && ink)
@@ -936,7 +947,15 @@ export function AgentInitials({
   const kept = useBotLook(handle);
   const look = given ?? kept;
   if (entry.agent && handle === entry.agent && !look?.character)
-    return <EntryMark state={state} size={size} className={className} logo={entry.logo} />;
+    return (
+      <EntryMark
+        state={state}
+        size={size}
+        className={className}
+        logo={entry.logo}
+        phase={glanceOffset(handle)}
+      />
+    );
   return (
     <BotMark
       name={name}
@@ -951,7 +970,8 @@ export function AgentInitials({
 
 /**
  * The entry agent's face: Humagen's mark in the agent's color, moving as the
- * activity mark does (`markMotionOf`) and still while it is idle, waits on a
+ * activity mark does (`markMotionOf`): at work it thinks or hops, idle it
+ * rests with one small hop now and then, and it is still while it waits on a
  * person or has ended. A workspace with a logo of its own shows that logo,
  * always still, and never Humagen's squares. It needs no canvas.
  */
@@ -960,11 +980,13 @@ function EntryMark({
   size,
   className,
   logo,
+  phase,
 }: {
   state: OrbState;
   size: number;
   className?: string;
   logo?: { src: string; dark?: string };
+  phase?: number;
 }) {
   const motion = logo ? undefined : markMotionOf(state);
   const img = "size-full object-contain";
@@ -973,12 +995,12 @@ function EntryMark({
       aria-hidden
       className={`aui-entry-mark ${className ?? ""}`}
       data-state={state}
-      data-live={motion ? true : undefined}
+      data-live={motion && motion !== "idle" ? true : undefined}
       data-brand={logo ? "own" : "humagen"}
       style={{ "--initials-size": `${size}px` } as CSSProperties}
     >
       {!logo ? (
-        <HumagenMark size={size} motion={motion} />
+        <HumagenMark size={size} motion={motion} phase={phase} />
       ) : !logo.dark ? (
         <img src={logo.src} alt="" className={img} />
       ) : (
