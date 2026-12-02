@@ -304,6 +304,9 @@ func (p *Platform) forkHistoryOf(ctx context.Context, who auth.Principal, source
 		}
 		turns = p.branchBefore(who.Tenant, source, path)
 	}
+	// A fork's history goes to runs the forker asks for: an answer that
+	// used someone else's own account is a note there (withheld).
+	turns = p.withheld(who.Tenant, turns, who.Subject)
 	history := []threads.ForkTurn{}
 	seer := p.Seer(who)
 	for _, turn := range turns {
