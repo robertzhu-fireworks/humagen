@@ -1141,8 +1141,9 @@ func (p *Platform) pin(tag event.Envelope, edge call.Edge, project string, withi
 	if scheduled {
 		// turnContext marks meta when it sends a person's own notes
 		// (MetaPersonalMemoryContext), so the mark is kept on the tag.
-		text, personal := p.turnContext(tag.Tenant, project, "", tag.Agent, personOf(wire.ActorOf(tag)), wire.TextOf(tag), meta)
+		text, shared, personal := p.turnContext(tag.Tenant, project, "", tag.Agent, personOf(wire.ActorOf(tag)), wire.TextOf(tag), meta)
 		wire.SetText(&tag, text)
+		wire.SetShared(&tag, shared)
 		wire.SetEphemeral(&tag, personal)
 	}
 	wire.SetContext(&tag, meta)
