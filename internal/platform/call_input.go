@@ -14,6 +14,7 @@ import (
 
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/call"
+	"github.com/urmzd/humagen/pkg/prompts"
 	"github.com/urmzd/humagen/pkg/runs"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/durable"
@@ -284,6 +285,12 @@ func (e callExecutor) Turn(ctx context.Context, def turn.Pinned, in turn.Input, 
 			// of any run's.
 			if _, pinned := wire.Meta(in.Trigger)[runs.MetaSkills]; pinned && resolved != asked && strings.HasSuffix(resolved, asked) {
 				req.Text = resolved[:len(resolved)-len(asked)] + req.Text
+			}
+			// A call is told when its tree was asked (prompts.MetaRequestedAt),
+			// the one trigger context it keeps: it is rendered into the text
+			// the journal records, so a replay sends the same bytes.
+			if at := wire.Meta(in.Trigger)[prompts.MetaRequestedAt]; at != "" {
+				req.Text = native.RequestText(req.Text, map[string]string{prompts.MetaRequestedAt: at})
 			}
 			// Provenance belongs in the journal, not in the model's prompt.
 			req.Meta = nil

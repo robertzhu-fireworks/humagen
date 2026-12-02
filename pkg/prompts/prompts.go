@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -159,4 +160,25 @@ func (s Snapshot) System(agent string) string {
 		}
 	}
 	return strings.Join(append(texts, strings.TrimSpace(agent)), "\n\n")
+}
+
+// MetaRequestedAt is the trigger meta key that tells a run when it was asked.
+// It is public, so the run's request renders it ("Context from the
+// trigger"), and that rendered request is what the transcript keeps: a later
+// turn replays the same bytes and the conversation's prompt cache holds. It
+// is never in the system prompt, whose cache a line that changes every
+// minute would break. A run another run calls copies its caller's value, so
+// one tree agrees on one time, and a run with none (an eval) gives none.
+const MetaRequestedAt = "requested_at"
+
+// RequestedAt renders at in the named IANA zone, or in UTC when the zone is
+// empty or unknown. It says when the request was made, which stays true while
+// a run waits on a question or is retried after midnight.
+func RequestedAt(at time.Time, zone string) string {
+	location, err := time.LoadLocation(zone)
+	if zone == "" || err != nil {
+		location, zone = time.UTC, "UTC"
+	}
+	at = at.In(location)
+	return fmt.Sprintf("%s at %s (%s, UTC%s)", at.Format("Monday, 2 January 2006"), at.Format("15:04"), zone, at.Format("-07:00"))
 }
