@@ -259,12 +259,12 @@ type NativeTools struct {
 // agent names in tenant's workspace. A provider the workspace has not got is
 // not found.
 func (p *Platform) ModelNativeTools(tenant, provider, model string) (NativeTools, error) {
+	if !p.hasProvider(tenant, provider) || provider == PolicyProvider {
+		return NativeTools{}, wire.ErrNotFound
+	}
 	model = strings.TrimSpace(model)
 	if model == "" || len(model) > 200 {
 		return NativeTools{}, fmt.Errorf("%w: a model is 1 to 200 characters", ErrModelProvider)
-	}
-	if !p.hasProvider(tenant, provider) || provider == PolicyProvider {
-		return NativeTools{}, wire.ErrNotFound
 	}
 	out := NativeTools{Provider: provider, Model: model, Kind: p.providerKind(tenant, provider), Allowed: []string{}, Runs: []string{}}
 	out.Available = availableNativeTools(out.Kind, model)

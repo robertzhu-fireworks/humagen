@@ -3163,6 +3163,8 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	// A workspace's own model provider: set up, checked, in use, paused and removed.
 	c.call(acme, "PUT", "/api/model-providers/{name}", "/api/model-providers/house", `{"kind":"openai","base_url":"http://127.0.0.1:9/v1"}`, http.StatusOK)
 	c.call(acme, "POST", "/api/model-providers/{name}/check", "/api/model-providers/house/check", "", http.StatusOK)
+	c.call(acme, "GET", "/api/model-providers/{name}/native-tools", "/api/model-providers/house/native-tools?model=gpt-5", "", http.StatusOK)
+	c.call(acme, "GET", "/api/model-providers/{name}/native-tools", "/api/model-providers/house/native-tools", "", http.StatusBadRequest)
 	c.call(acme, "POST", "/api/model-providers/{name}/check", "/api/model-providers/nowhere/check", "", http.StatusBadRequest)
 	c.call(acme, "POST", "/api/agents", "/api/agents", `{"name":"house-agent","provider":"house","model":"llama3.2","system_prompt":"Answer."}`, http.StatusCreated)
 	c.call(acme, "PATCH", "/api/model-providers/{name}", "/api/model-providers/house", `{"enabled":false}`, http.StatusConflict)
