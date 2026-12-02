@@ -387,3 +387,43 @@ func TestForgetTakesATreeOutOfTheListing(t *testing.T) {
 		}
 	}
 }
+
+// An agent's notes in a project are an owner of their own: the agent's own
+// name is still its workspace-wide notes, and the two never meet.
+func TestAnAgentsNotesInAProjectAreTheirOwn(t *testing.T) {
+	if got := AgentOwnerIn("", "lead"); got != "lead" {
+		t.Fatalf("the workspace-wide owner is %q", got)
+	}
+	owner := AgentOwnerIn("Field", "lead")
+	if err := wire.Addressable(owner); err == nil {
+		t.Fatalf("the owner %q is a name an agent can take", owner)
+	}
+	for in, want := range map[string][2]string{owner: {"Field", "lead"}, "lead": {"", "lead"}, AgentOwnerIn("Big Team", "a-b"): {"Big Team", "a-b"}} {
+		project, agent, ok := OwnerAgent(in)
+		if !ok || project != want[0] || agent != want[1] {
+			t.Errorf("OwnerAgent(%q) = %q, %q, %v", in, project, agent, ok)
+		}
+	}
+	for _, other := range []string{ProjectOwner("Field"), PersonalOwner("ada"), ConversationOwner("s_1"), "agent:Field", "agent:/lead", "agent:Field/"} {
+		if _, _, ok := OwnerAgent(other); ok {
+			t.Errorf("%q reads as an agent's", other)
+		}
+	}
+	tree, err := TreeOf(owner)
+	if err != nil || tree.Project != "Field" || tree.Agent != "lead" {
+		t.Fatalf("TreeOf = %+v, %v", tree, err)
+	}
+	if back, ok := OwnerOf(tree); !ok || back != owner {
+		t.Fatalf("OwnerOf = %q, %v", back, ok)
+	}
+	s := NewStore()
+	if _, err := s.Add("acme", owner, "Field calls invoices bills.", Person, Approved, "ada", now); err != nil {
+		t.Fatal(err)
+	}
+	if got := promptOf(t, s, "acme", "lead"); got != "" {
+		t.Fatalf("the workspace-wide notes hold the project's: %q", got)
+	}
+	if got := promptOf(t, s, "acme", owner); !strings.Contains(got, "bills") {
+		t.Fatalf("the project's notes: %q", got)
+	}
+}

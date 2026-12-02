@@ -532,7 +532,7 @@ An agent's turn is given, in this order:
 | 1 | Project instructions, root first, then each project down to the thread's, then the channel's purpose | `Project.Instructions`, `Channel.Purpose` | 4,000 characters per project, 8,000 in all; the farthest ancestors are dropped first, with "(instructions of Acme not sent)" |
 | 2 | Project memory, the thread's project first, then its ancestors | `pkg/memory` owners `project:<name>`, and `project:` for the root | own notes at most `memory.MaxPrompt` (16,000 characters), the newest that fit, with "(n more earlier notes not sent)"; ancestors share 6,000, nearest first, with "(n more notes from Field not sent)" |
 | 3 | The agent's instructions | the pinned revision's `AgentSpec.SystemPrompt`, which fiber sends as the system message | fiber's |
-| 4 | The agent's memory | `pkg/memory` owner `<agent>` | 16,000 characters, as layer 2's own |
+| 4 | The agent's memory, nearest first: its notes in the thread's project, then its workspace-wide notes | `pkg/memory` owners `agent:<project>/<agent>` and `<agent>` | 16,000 characters for the two together, the project's first |
 | 5 | The conversation's memory: what its people keep for every agent answering in it | `pkg/memory` owner `conversation:<thread>` | 16,000 characters, as layer 2's own |
 | 6 | The thread | the branch so far, one turn a line: human messages, and follow-ups through the API, by the name and handle of who wrote or asked them, agents' answers by agent name, then a line that ends it and names who posted the message | the workspace history limit, as today |
 | 7 | The message | as posted | 8,000 characters |
@@ -560,6 +560,29 @@ apart, by the history limit (12,000 characters unless the workspace changes
 it). The notes are sent after the instructions and the channel's purpose,
 between a line that says they are remembered data that rank below the agent's
 instructions and below what it is asked now, and a line that ends them.
+
+#### An agent's memory in a project
+
+An agent keeps notes in each project as well as across the workspace: the
+owner `agent:<project>/<agent>`, over the drive tree `agent/<project>/<agent>`,
+beside its workspace-wide `<agent>` (the root's tree, as before). A turn filed
+in a project is sent the agent's notes there first, under "What you remember
+from earlier conversations in <project>:", then its workspace-wide notes, the
+two within one 16,000 characters; a turn in another project is sent neither
+project's but the workspace-wide set. They are read where the agent and the
+project both are, and changed by whoever may change the agent's notes and that
+project's notes: `?project=<name>` on `GET`, `POST /api/agents/{name}/memory`,
+`POST .../approve`, `PUT` and `DELETE .../{id}` (none, or `~`, is the
+workspace-wide set). A run's files hold the agent's notes where the run is
+filed at `/project/memory/<agent>`, which it proposes to, and its
+workspace-wide notes read-only at `/project/memory/@workspace-agent/<agent>`.
+The memory agent still proposes what a turn in a project teaches to the
+project's own notes. Deleting a project forgets every agent's notes in it, and
+creating a project forgets any notes a failed deletion left under its name
+first, so a project made again under the name starts with none. Memory search and the
+workspace's proposals read projects' and people's trees ahead of agents', so
+the many trees agents keep in projects never push a project's out of a
+bounded read.
 
 #### A conversation's memory
 

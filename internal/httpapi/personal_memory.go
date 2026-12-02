@@ -103,17 +103,7 @@ func (s *Server) forgetOwnedMemory(w http.ResponseWriter, r *http.Request, who a
 		notFound(w)
 		return
 	}
-	change := audit.Change{Action: "memory.forget", Resource: "memory", ID: id, Route: route, Rule: rule}
-	if project, ok := memory.OwnerProject(owner); ok {
-		change.Scope = "project"
-		change.Project = project
-	} else if person, ok := memory.OwnerPerson(owner); ok {
-		change.Scope = "personal"
-		change.Subject = person
-	} else {
-		change.Scope = "agent"
-		change.Agent = owner
-	}
+	change := auditedOwner(audit.Change{Action: "memory.forget", Resource: "memory", ID: id, Route: route, Rule: rule}, owner)
 	attempt, err := s.P.BeginAudit(who, change)
 	if err != nil {
 		s.problem(w, err)
