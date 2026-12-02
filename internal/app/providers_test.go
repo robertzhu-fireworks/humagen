@@ -2,6 +2,7 @@ package app
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -9,9 +10,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/urmzd/saige/agent/provider/anthropic"
+	"github.com/urmzd/saige/agent/provider/workload/workloadtest"
 	saigetypes "github.com/urmzd/saige/agent/types"
 
 	"github.com/urmzd/saige/flow/turn/native"
@@ -327,5 +330,102 @@ func TestAModelBlocksOutputCapIsSentToEveryKind(t *testing.T) {
 				t.Fatalf("%s = %d, want %d (-1 is no cap sent)", strings.Join(c.field, "."), got, c.want)
 			}
 		})
+	}
+}
+
+// A model with a workload identity sends no key. Its turns share one access
+// token: the SDK exchanges the metadata server's ID token once, and every
+// turn's request carries the bearer token it got back.
+func TestAWorkloadIdentityModelSendsTheExchangedToken(t *testing.T) {
+	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-env-must-not-be-used")
+	md := workloadtest.NewMetadata(t)
+	var (
+		mu        sync.Mutex
+		exchanges []map[string]any
+		auth      []string
+		keys      []string
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.URL.Path == "/v1/oauth/token" {
+			var body map[string]any
+			raw, _ := io.ReadAll(r.Body)
+			_ = json.Unmarshal(raw, &body)
+			exchanges = append(exchanges, body)
+			_, _ = fmt.Fprintf(w, `{"access_token":"sk-ant-oat01-test-%d","token_type":"Bearer","expires_in":3600}`, len(exchanges))
+			return
+		}
+		auth = append(auth, r.Header.Get("Authorization"))
+		keys = append(keys, r.Header.Get("X-Api-Key"))
+		http.Error(w, `{"type":"error","error":{"type":"invalid_request_error","message":"stop"}}`, http.StatusBadRequest)
+	}))
+	defer srv.Close()
+
+	w := &spec.WorkloadIdentity{Source: spec.WorkloadSourceGCP, FederationRule: "fdrl_placeholder", Organization: "00000000-0000-0000-0000-000000000000", Workspace: "wrkspc_placeholder"}
+	id, err := workloadIdentity("anthropic", spec.ModelBlock{WorkloadIdentity: w}, md.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The spec refuses base_url beside workload_identity; the test's server
+	// stands in for Anthropic's own address.
+	b := spec.ModelBlock{BaseURL: srv.URL, WorkloadIdentity: w}
+	noKey := func(context.Context) (string, error) { return "", nil }
+	build := modelProviderKey("anthropic", "anthropic", b, noKey, id, nil)
+	for range 2 {
+		p, err := build(native.Spec{Name: "a", Model: "claude-sonnet-5-5"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := p.Stream(t.Context(), saigetypes.Request{Messages: []saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})}})
+		if err == nil {
+			for range out {
+			}
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(exchanges) != 1 || len(auth) == 0 {
+		t.Fatalf("exchanges = %d, requests = %d", len(exchanges), len(auth))
+	}
+	for i := range auth {
+		if auth[i] != "Bearer sk-ant-oat01-test-1" || keys[i] != "" {
+			t.Fatalf("request %d: authorization %q, key %q", i, auth[i], keys[i])
+		}
+	}
+	ex := exchanges[0]
+	if ex["assertion"] != md.Tokens()[0] || ex["federation_rule_id"] != "fdrl_placeholder" || ex["workspace_id"] != "wrkspc_placeholder" {
+		t.Fatalf("exchange = %v", ex)
+	}
+	if got := md.Audiences(); got[0] != spec.AnthropicAudience {
+		t.Fatalf("audience = %v, want Anthropic's own address by default", got)
+	}
+}
+
+// Both kinds build from a workload identity block with no key, from the
+// metadata server or a token file, and Health has no key to check.
+func TestEveryWorkloadIdentityKindBuilds(t *testing.T) {
+	none := credref.Resolver{LookupEnv: func(string) (string, bool) { return "", false }}
+	for name, c := range map[string]struct {
+		kind string
+		w    spec.WorkloadIdentity
+	}{
+		"anthropic on gcp":  {"anthropic", spec.WorkloadIdentity{Source: "gcp", FederationRule: "fdrl_x", Organization: "o"}},
+		"anthropic, a file": {"anthropic", spec.WorkloadIdentity{Source: "file", TokenFile: "/var/run/secrets/tokens/anthropic", FederationRule: "fdrl_x", Organization: "o"}},
+		"openai on gcp":     {"openai", spec.WorkloadIdentity{Source: "gcp", IdentityProvider: "idp_x", ServiceAccount: "sa_x"}},
+		"openai, a file":    {"openai", spec.WorkloadIdentity{Source: "file", TokenFile: "/var/run/secrets/tokens/openai", IdentityProvider: "idp_x", ServiceAccount: "sa_x"}},
+	} {
+		b := spec.ModelBlock{WorkloadIdentity: &c.w}
+		if p, err := modelProvider(c.kind, c.kind, b, none)(native.Spec{Name: "a", Model: "m"}); err != nil || p == nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		if modelProbe(c.kind, b, none) != nil {
+			t.Errorf("%s: a probe would check a key the model does not have", name)
+		}
+	}
+	// A block the spec would refuse fails when a turn asks for it.
+	bad := spec.ModelBlock{WorkloadIdentity: &spec.WorkloadIdentity{Source: "gcp", Organization: "o"}}
+	if _, err := modelProvider("anthropic", "a", bad, none)(native.Spec{Name: "a", Model: "m"}); err == nil {
+		t.Error("a workload identity with no federation rule built a provider")
 	}
 }

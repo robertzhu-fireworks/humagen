@@ -439,7 +439,10 @@ func serve(o Options, args []string, d serveDefaults) error {
 	}
 	// Model and tool providers: the spec's Platform documents for the common
 	// cases, options for the rest. Keys are references, read when used.
-	fromFile, err := fileExtensions(ctx, o, file.cfg, keys)
+	// Every failed model call is logged and counted, so a turn that falls
+	// back to its next model is seen (modelWatch).
+	watch := &modelWatch{log: log, metrics: counted}
+	fromFile, err := fileExtensions(ctx, o, file.cfg, keys, watch)
 	if err != nil {
 		return err
 	}
@@ -505,7 +508,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		// administrators add in the console.
 		ConfiguredModelsOnly: true,
 		ShipBuiltins:         true,
-		ModelKinds:           platform.ModelKinds{Build: workspaceModel, Probe: workspaceProbe},
+		ModelKinds:           platform.ModelKinds{Build: watch.workspaceModel, Probe: workspaceProbe},
 		DeclaredKinds:        declaredKinds(file.cfg),
 		Blobs:                blobs,
 		Embedder:             embedder,

@@ -167,7 +167,7 @@ func exampleChains(t *testing.T) map[string]saigetypes.Provider {
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
-		ext, err := fileExtensions(context.Background(), Options{}, cfg, credref.Default)
+		ext, err := fileExtensions(context.Background(), Options{}, cfg, credref.Default, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}

@@ -363,7 +363,7 @@ func checkReplicas(replicas int, broker bus.Bus) error {
 
 // fileExtensions are the Platform documents' models and tools, as the
 // platform takes them.
-func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credref.Resolver) (platform.Extensions, error) {
+func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credref.Resolver, watch *modelWatch) (platform.Extensions, error) {
 	ext := platform.Extensions{Providers: map[string]native.ProviderFunc{}, Probes: map[string]platform.Probe{}}
 	for _, p := range cfg.Platforms {
 		tenant := p.Metadata.Name
@@ -378,7 +378,7 @@ func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credre
 					return ext, err
 				}
 				b = spec.ModelDefaults(m.Kind, b)
-				ext.Providers[m.Name] = modelProvider(m.Kind, m.Name, b, keys)
+				ext.Providers[m.Name] = watch.modelProvider(m.Kind, m.Name, b, keys)
 				ext.Probes[m.Name] = modelProbe(m.Kind, b, keys)
 			default:
 				fn, err := build[native.ProviderFunc](ctx, o, spec.SlotModels, m.Slot)

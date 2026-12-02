@@ -236,3 +236,25 @@ func TestTheHandlerServesTheTextFormat(t *testing.T) {
 		}
 	}
 }
+
+// A failed model call is counted by provider and kind, both bounded, and a
+// nil Set counts nothing.
+func TestModelFailuresAreCountedAndBounded(t *testing.T) {
+	(*Set)(nil).ModelFailure("claude", "auth")
+	s := New()
+	s.ModelFailure("claude", "auth")
+	s.ModelFailure("claude", "auth")
+	s.ModelFailure("gpt", "")
+	if got := testutil.ToFloat64(s.modelFail.WithLabelValues("claude", "auth")); got != 2 {
+		t.Errorf("claude/auth = %v, want 2", got)
+	}
+	if got := testutil.ToFloat64(s.modelFail.WithLabelValues("gpt", "unknown")); got != 1 {
+		t.Errorf("gpt/unknown = %v, want 1", got)
+	}
+	for i := range maxLabelValues + 10 {
+		s.ModelFailure(fmt.Sprintf("p%d", i), "auth")
+	}
+	if got := testutil.ToFloat64(s.modelFail.WithLabelValues(other, "auth")); got != 12 {
+		t.Errorf("providers past the bound = %v, want 12", got)
+	}
+}
