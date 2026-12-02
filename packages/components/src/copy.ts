@@ -3504,10 +3504,10 @@ export const defaultCopy = {
   splash: {
     /**
      * The line under the name, for a person who is here before they have a
-     * place: it says so, and says what is coming. A deployment says its own
-     * with branding.copy.
+     * place: it says so, and says who gives them one. A deployment that has
+     * more to promise says its own, as "splash.soon" in branding.copy.
      */
-    soon: "You are early. Your team's agents arrive here soon.",
+    soon: "You do not have a role in this workspace yet. Ask an admin for one.",
     signedInAs: (name: string) => `Signed in as ${name}.`,
     signOut: "Sign Out",
   },
