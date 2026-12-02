@@ -3441,6 +3441,8 @@ export interface PersonalPreferences {
   timezone: string;
   remember: boolean;
   use_personal_memory_in_projects: boolean;
+  /** Offer published skills that match a message that names none, for the person to pick, and tell an agent that may load skills the same shortlist. Off by default. */
+  suggest_skills?: boolean;
 }
 
 /** How the console brands itself for the caller's workspace. */
@@ -5661,6 +5663,8 @@ export interface EventRequest {
   attachments?: Attachment[];
   /** Host context shown to the model next to the body's own fields. */
   context?: Record<string, string>;
+  /** What the model is sent ahead of this request for its turn only, such as the asking person's briefing and notes. A conversation's history never keeps it, so no later turn is sent it. */
+  ephemeral?: string;
 }
 
 /** One thing a request refers to, an agent or a person it names, a place it points at, or a link it carries. */
@@ -7600,6 +7604,18 @@ export interface GetProjectInboxResponse {
 
 export interface ListSkillsResponse {
   skills: ProjectSkillRef[];
+}
+
+export interface SuggestSkillsResponse {
+  enabled: boolean;
+  skills: ProjectSkillRef[];
+}
+
+export interface SuggestSkillsBody {
+  project?: string;
+  thread?: string;
+  visibility?: "private" | "shared";
+  text: string;
 }
 
 export interface ListMentionsResponse {

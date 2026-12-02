@@ -120,7 +120,7 @@ func (p *Platform) resolveRevision(req runtime.Request) (runtime.Request, error)
 	if err != nil {
 		return req, err
 	}
-	req, err = withSkills(req, p.hostSkillFiles)
+	req, err = withSkills(p.withSkillHints(req), p.hostSkillFiles)
 	return triageTools(req), err
 }
 

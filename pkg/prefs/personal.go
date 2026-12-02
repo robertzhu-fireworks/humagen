@@ -27,6 +27,10 @@ type Personal struct {
 	Timezone                    string              `json:"timezone"`
 	Remember                    bool                `json:"remember"`
 	UsePersonalMemoryInProjects bool                `json:"use_personal_memory_in_projects"`
+	// SuggestSkills offers published skills that match a message that
+	// names none, for the person to pick, and tells an agent that may load
+	// skills the same shortlist. Off by default.
+	SuggestSkills bool `json:"suggest_skills,omitempty"`
 }
 
 func DefaultPersonal() Personal {

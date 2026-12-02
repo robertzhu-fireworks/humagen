@@ -2,7 +2,9 @@ package platform_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -23,7 +25,8 @@ import (
 )
 
 func TestPersonalMemoryStaysWithOwnerAndNeedsSharedProjectOptIn(t *testing.T) {
-	p := start(t, call.Limits{})
+	model := &sentLog{}
+	p := startWith(t, platform.Config{Limits: call.Limits{}, AgentOptions: []native.Option{model.option()}})
 	who := auth.Principal{Kind: auth.User, Tenant: tenant, Subject: "ada", Roles: []auth.Role{auth.Admin}}
 	personal, err := p.PersonalProject(who)
 	if err != nil {
@@ -42,18 +45,25 @@ func TestPersonalMemoryStaysWithOwnerAndNeedsSharedProjectOptIn(t *testing.T) {
 			t.Fatal("governance or machine credential granted private memory")
 		}
 	}
-	run := func(id, project string) runs.Run {
+	// run is what the model was sent for one turn.
+	run := func(id, project string) string {
 		t.Helper()
 		got, err := p.Converse(t.Context(), tenant, platform.Turn{ID: id, Agent: "lead", Text: "Hello", Project: project, Actor: platform.ActorOf(who)})
 		if err != nil {
 			t.Fatal(err)
 		}
-		return await(t, p, got.ID, runs.Completed)
+		done := await(t, p, got.ID, runs.Completed)
+		// The run's record keeps the turn's text, never its person's own
+		// layers: they were sent with the turn alone.
+		if strings.Contains(wire.TextOf(done.Tag()), note.Text) || wire.EphemeralOf(done.Tag()) != "" {
+			t.Fatalf("%s: the run's record keeps the person's own context", id)
+		}
+		return model.last()
 	}
-	if got := run("personal-context", personal.Name); !strings.Contains(wire.TextOf(got.Tag()), note.Text) {
+	if !strings.Contains(run("personal-context", personal.Name), note.Text) {
 		t.Fatal("own personal context missing")
 	}
-	if got := run("shared-without-opt-in", "Shared"); strings.Contains(wire.TextOf(got.Tag()), note.Text) {
+	if sent := run("shared-without-opt-in", "Shared"); strings.Contains(sent, note.Text) {
 		t.Fatal("private memory sent to shared project by default")
 	}
 	next := prefs.DefaultPersonal()
@@ -65,10 +75,10 @@ func TestPersonalMemoryStaysWithOwnerAndNeedsSharedProjectOptIn(t *testing.T) {
 	// A run of a shared project with no conversation is read by the
 	// project's readers: the person's own layers stay out of it even with
 	// the opt-in (TestOptedInNotesReachOnlyWhereThePersonAloneReads).
-	if got := run("shared-with-opt-in", "Shared"); strings.Contains(wire.TextOf(got.Tag()), note.Text) || strings.Contains(wire.TextOf(got.Tag()), next.Briefing) {
+	if sent := run("shared-with-opt-in", "Shared"); strings.Contains(sent, note.Text) || strings.Contains(sent, next.Briefing) {
 		t.Fatal("personal context sent to a run other people read")
 	}
-	if got := run("own-with-briefing", personal.Name); !strings.Contains(wire.TextOf(got.Tag()), note.Text) || !strings.Contains(wire.TextOf(got.Tag()), next.Briefing) {
+	if sent := run("own-with-briefing", personal.Name); !strings.Contains(sent, note.Text) || !strings.Contains(sent, next.Briefing) {
 		t.Fatal("explicit personal context choices ignored")
 	}
 	before := notesOf(t, p.Memory, tenant, owner)[0].Uses
@@ -81,7 +91,7 @@ func TestPersonalMemoryStaysWithOwnerAndNeedsSharedProjectOptIn(t *testing.T) {
 	if err := p.RemoveMemory(tenant, owner, note.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got := run("after-personal-forget", personal.Name); strings.Contains(wire.TextOf(got.Tag()), note.Text) {
+	if sent := run("after-personal-forget", personal.Name); strings.Contains(sent, note.Text) {
 		t.Fatal("forgotten memory sent to later turn")
 	}
 }
@@ -146,6 +156,39 @@ func TestPersonalContextClassificationFailsClosedAndSurvivesJournalExpiry(t *tes
 			t.Fatal("journal expiry lost private classification")
 		}
 	})
+}
+
+// sentLog is a model that answers every turn and keeps what each was sent.
+type sentLog struct {
+	mu   sync.Mutex
+	sent []string
+}
+
+func (l *sentLog) option() native.Option {
+	return native.WithProvider(native.ProviderOffline, func(native.Spec) (saigetypes.Provider, error) {
+		return &sentTo{Provider: script(say("Done.")), log: l}, nil
+	})
+}
+
+func (l *sentLog) last() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.sent) == 0 {
+		return ""
+	}
+	return l.sent[len(l.sent)-1]
+}
+
+type sentTo struct {
+	saigetypes.Provider
+	log *sentLog
+}
+
+func (s *sentTo) Stream(ctx context.Context, req saigetypes.Request) (<-chan saigetypes.Delta, error) {
+	s.log.mu.Lock()
+	s.log.sent = append(s.log.sent, fmt.Sprintf("%+v", req.Messages))
+	s.log.mu.Unlock()
+	return s.Provider.Stream(ctx, req)
 }
 
 type privateContextWitness struct {

@@ -36,11 +36,12 @@ planned collections, browser, protocol and improvement work from this UI pass.
 | DES-079 | Run and Answer: in a session set to it, the approval agent also answers a question an agent asks a person when the session already settles it, as the person who chose it, and hands them the rest | Implemented: `threads.ApprovalDecide` (`pkg/threads/approval.go`), `internal/platform/approval_questions.go`, the `answer` field and `DescribeQuestion` in `pkg/approve`, `PUT /api/threads/{id}/approval` with `decide`, Answer Questions beside Run in `ApprovalToggle.tsx`, and the judgement on a question's card (`ClarificationCard`). Evidence: `TestRunAndAnswerAnswersAChoiceTheSessionSettles`, `TestRunAndAnswerAnswersAReply`, `TestWhatRunAndAnswerDoesNotSettleWaitsForAPerson`, `TestRunAndAnswerNeverAnswersForSomeoneElse`, `TestRunAndAnswerLeavesWhatSomeoneElseAskedFor`, `TestRunLeavesQuestionsForAPerson`, `TestRunAndAnswerIsAModeAPersonChooses`, `TestApprovalModeIsSetOnItsOwnAndKept`, `TestAQuestionsAnswerIsReadBesideTheDecision`; `approval-toggle.dom.test.tsx`, `ui.test.tsx`. Not run: `pnpm validate:slack` (needs the Slack bench) and a screen check in a running console. |
 | DES-081 | An agent is made goal first and is met on its home: a new agent starts from a searchable list of outcomes (Start from scratch first), is given a name, a shape and a color with its bot drawn as it will be, and opens on a home where it introduces itself, offers jobs to hand it and takes a message addressed to it; its settings are grouped as General, Access, Tools and Behavior, and General shows what it completed this week, how it answers in Slack, Pause and Retire | Implemented: see [DES-081](#des-081-goal-first-agents-a-home-and-grouped-settings). |
 | DES-084 | An agent's health says what is checked and what to do next: one row (status pill, recent pass rate, a How evaluation works icon with the docs, an icon Refresh health that spins while it reads and says when it last read), checks on recent runs beside each eval suite's last result, schedule and Run Now, runs flagged for review linking to the queue, a schedule editor with presets inside the one hour to thirty day bound that says who the schedule runs as, and figures that show a value or an explained dash | Implemented: `AgentHealth.tsx` (`AgentHealth`, `AgentStats`), `evalHealth.ts`, the schedule editor in `Evals.tsx`, `next_run_at` and `created_by_name` on `GET /api/evals` and `flagged` on agent health, words in `copy.agentHealth`, `copy.agentStats` and `copy.evalSchedule`. Composes with #480's health row: one header row with an actions slot, pills, no separators and no explanatory paragraph. Evidence: `TestNextRunCountsFromTheLatestStart`, `TestAgentHealthCountsTheRunsFlaggedForReview`, `TestASuiteListingSaysWhenItsScheduleNextRunsAndForWhom`, `agent-health.dom.test.tsx`, `evalHealth.test.tsx`; before and after captures at 1280 and 390, light and dark, in pull request 482. Pass-rate bars are neutral when a run reached its threshold, warn below it and bad only when it could not run, each labelled by how long ago it ran; the schedule presets wrap rather than scroll at phone width. The refresh glyph turning is the one spinner on the page; it is a control's own state, and the content it refreshes stays on view. |
-| DES-090 | An agent's mascot feels alive and says what it is doing without drawing the eye: a small idle mark makes a rare blink or glance, finishes its move on open eyes when the pointer leaves or its work stops, and from 24px holds a prop that names its activity; a mascot never carries the orb | Implemented: `useIdleGlance`, `useSettle`, `eyesOpen`, `AgentProp`, `agentPropOf` and `PropMark` in `packages/web/src/AgentOrb.tsx`, `.aui-prop` in `packages/render-web/src/theme.css`. Evidence: `agent-props.dom.test.tsx`; gallery and transcript captures at 2x, light and dark, before and after, in the pull request text; in Chrome, 30 seconds sampled showed glances of 1.2 to 2 seconds and none under reduced motion, and frames after the pointer left a mark showed it land its hop and hold still with open eyes. The orb stays only where no mascot is drawn: an `AgentMark` under 16px, a host's avatar picture and the status line. |
+| DES-090 | An agent's mascot feels alive and says what it is doing without drawing the eye: a small idle mark makes a rare blink or glance, finishes its move on open eyes when the pointer leaves or its work stops, and from 24px holds a prop that names its activity; a mascot never carries the orb | Implemented: `useIdleGlance`, `useSettle`, `eyesOpen`, `AgentProp`, `agentPropOf` and `PropMark` in `packages/web/src/AgentOrb.tsx`, `.aui-prop` in `packages/render-web/src/theme.css`. Evidence: `agent-props.dom.test.tsx`; gallery and transcript captures at 2x, light and dark, before and after, in the pull request text; in Chrome, 30 seconds sampled showed glances of 1.2 to 2 seconds and none under reduced motion, and frames after the pointer left a mark showed it land its hop and hold still with open eyes. The orb stays only where no mascot is drawn: an `AgentMark` under 16px, a host's avatar picture and the status line. Since DES-094 the status line and a host avatar's small mark are Humagen's own mark, and so is the entry agent's mark under 16px; every other agent's mark under 16px is still the orb. |
 | DES-091 | One component vocabulary (shadcn/ui) and one layout rule for every page: one row of tabs at most, an item's sections as a side list, the path on the title line, rows for things to compare and act on, cards only for things browsed by picture, one control per row (a split button for the rest), and drawers with one job | Implemented for the parts and the pages named in its section: `packages/render-web/src/ui/` (item, card, field, button-group, breadcrumb, table), `SplitButton.tsx`, `Page` `sections` and the breadcrumb title line in `ui.tsx`; Knowledge, a source, a skill, the Store, Connections, the People drawer and the session drawers follow it; web tests pass; checked in the browser at 1280 and 390, light and dark. The pages listed under "Not yet" in its section still use their own parts |
 | DES-093 | A session says under its composer who answers its untagged messages, in quiet text, and changes it: its agent, the agents decide, or only when named; a one-message Post Only; and a handoff to another agent from then on, recorded as one line in the transcript | Implemented: `apps/web/src/WhoAnswers.tsx` (in `Room.tsx`'s composer footer, after the approval mode), `pkg/threads/handoff.go`, `internal/platform/who_answers.go`, `PUT /api/threads/{id}/who-answers`, `POST /api/sessions/{id}/handoff`; `who-answers.dom.test.tsx` and the Go tests pass; screens `composer-who-answers`, `composer-who-answers-decide`, `composer-who-answers-named`, `composer-post-only` and `session-handoff`, light and dark, at 390 and 1280. Not in Slack: the setting is changed from the session in the console |
 | DES-092 | A GitHub app lists its repositories, and each repository has its own settings: automatic review and on which events, the agent that answers a mention naming none, instructions, reads made before a run, and whether runs elsewhere may read it; the app's settings are the defaults | Implemented: `apps/web/src/GitHubRepositories.tsx` (a `DataTable` at `/settings/apps/github/<client>/repositories`, one repository's form at `.../<owner>/<repo>`), linked from the app's sheet under Apps; `pkg/reposettings`, `internal/platform/github_repo_settings.go`, `internal/httpapi/github_repos.go`. Evidence: `github-repositories.dom.test.tsx`, `route.test.ts`, `pkg/reposettings` store tests, `TestARepositorysSettingsDecideItsAutomaticReview`, `TestAMentionFollowsTheRepositorysAgentInstructionsAndReads`, `TestARepositoryKeptToItsOwnRunsIsNotReadElsewhere`; browser captures at 1440x900 and 390x844, light and dark, list, form, empty and loading. Not seen: the list from a real App installation (a local token client has none, so the page shows its "not listed" line). |
 | DES-093 | A session's Details has a Memory section: the notes every agent answering in the session is sent, proposals marked and approved or discarded in place, a note added in one line, and for someone who may only read, the notes alone | Implemented: `MemorySection` in `apps/web/src/SessionSections.tsx`, `GET`, `POST /api/sessions/{id}/memory`, `POST .../approve`, `DELETE .../{note}`. Evidence: `session-memory.dom.test.tsx`, `TestASessionsMemoryIsItsReadersAlone`; captures of the section before and after at 1280 and 390, light and dark, in the pull request text. |
+| DES-094 | The product's mark is the mark of work under way: the entry agent, which answers when a person names no agent, is drawn as Humagen's mark, not a mascot, at every size, and the status line and a host avatar's small mark are that mark too; the mark is always the theme's own black or white, never an agent's color and never an outcome's; every other agent keeps its mascot, and under 16px its orb in its own color; its four squares grade round while the agent thinks and hop in turn while it works, and it is still at rest, while waiting on a person, when ended, and under reduced motion; a mark given no state does not move; the default agent's own mark at rest makes one small hop about every 7 seconds only where it is the subject, on Home and on its own pages, and Home's headline mark thinks from Send until the conversation opens; an agent with a character of its own keeps it, and a workspace with a logo of its own shows that logo, still, and never Humagen's squares | Implemented: `HumagenMark` with `motion` (`packages/web/src/HumagenMark.tsx`), `markMotionOf`, `AgentOrb` and `AgentInitials` (`packages/web/src/AgentOrb.tsx`), `configureEntryAgent` (`packages/web/src/entryAgent.ts`) told by `brandCopy` (`apps/web/src/branding.ts`), `.hm-mark` in `packages/render-web/src/theme.css`. `BrandMark` with `motion` and `HomePage`'s `sending` (`apps/web/src/BrandMark.tsx`, `HomePage.tsx`, `Chat.tsx`). Evidence: `entry-mark.dom.test.tsx` and the Home test in `chat.dom.test.tsx`; gallery and transcript captures, light and dark, at 1280 and 390 wide, before and after, with frames of thinking and working held at 0.5 s and of the idle hop held 0.3 s in, in the pull request text; in Chrome, the running animations counted per state, with and without reduced motion, and counted on Home, an agent list and a transcript; Home at rest and thinking after Send, light and dark, at 1280 and 390 wide. Not seen: a run of the entry agent thinking on a real model; the frames are driven from fixtures. |
 | DES-089 | A session has no Side Chat: a second line of questions is a new session that refers to this one | Implemented: `WorkbenchSidechat.tsx`, `sidechat.ts`, the `sidechat` tab id, its header view and its key are removed; `session-context-panel.dom.test.tsx` and `route.test.ts` pass; checked in the browser that More Views and the workbench strip no longer list it |
 | DES-088 | The destination for work an agent starts without being asked is Automations, with a lightning mark, and has no Background tab: a session's background work is a section of that session's Details | Implemented: `Automations.tsx`, the entry in `Sidebar.tsx`, `/automations` in `route.ts` (old `/scheduled` addresses open it), `SessionBackground` in `Background.tsx` shown by `SessionPanel.tsx`; `automations.dom.test.tsx`, `background.dom.test.tsx`, `route.test.ts` and the sidebar tests pass; the page and the sidebar checked in the browser, the Background section by DOM tests only |
 | DES-087 | The composer is flat: the AI notice is in the middle of the footer row, the sentence is the link to the terms, messages that wait show greyed at the end of the conversation with Send now, and the box keeps its placeholder while agents work | Implemented: `NoticeSlotContext` and `queuePlace` in `Composer.tsx`, `ComposerFooter` in `SessionUsage.tsx`, `QueuedMessages` in `packages/web`, `.humagen-composer-footer` in `styles.css`; `composer-notice.dom.test.tsx`, `queued-messages.dom.test.tsx` and `composer-overlay.dom.test.tsx` pass; checked in the browser in a session and on Home, light and dark, at 1280 and 390 wide, with a real run and two waiting messages |
@@ -1175,6 +1176,100 @@ any. This reverses the first point of DES-030.
   links to that address, and an address that is not `https` is refused by the
   spec and never drawn as a link.
 
+### DES-094: The product's mark is the mark of work under way
+
+Owner request, 2026-12-01: "make the humagen logo the orb for thinking, etc..
+wherever applicable (where no mascot is present or where the default
+exists)". An agent is one call a person makes. When a person names no agent,
+the entry agent answers, and that agent is the product itself.
+
+- The entry agent (`branding.entry_agent`, `humagen` unless the spec names
+  another) is drawn as Humagen's mark at every size, beside its answers and
+  in every list. It holds no prop and is no mascot. Drawn under the name
+  people see (the workspace's), it is the same agent.
+- Humagen's mark is always the system's own ink: the theme's foreground,
+  black on light and white on dark (owner request, 2026-12-01: "lets keep the
+  colours black/white (the native colours for our system like whats in the
+  humagen logo in motion document; with the different animations) - we should
+  have that in our code"). It is never drawn in an agent's color, at rest or
+  moving, and never in an outcome's color. A failed or stopped default agent
+  keeps a black or white, still mark: what says it failed is beside the mark,
+  the row's pill, dot or words. Under 16px no place in the console passes a
+  state, so a 12px mark never said it; the status line says it in words
+  ("Failed", "Stopped").
+- An entry agent whose look picks a character is drawn as that character, as
+  any agent is. Reset on its Look tab brings the mark back. Every other agent
+  is unchanged from 16px.
+- Where the product itself is meant and no mascot is drawn, Humagen's mark
+  replaces the orb: the status line and a host avatar's small mark, moving by
+  state.
+- Every other agent under 16px is the orb in its own color, as before. If
+  every agent wore black or white squares there, they would all look alike,
+  and all look like the default agent, so the squares belong to the default
+  agent alone. The owner has not yet confirmed this reading of the request;
+  the gallery's "Under 16px" list shows it. An entry agent that picked a
+  character is the orb there too.
+- The mark stays as drawn. Only its four squares move, each about its own
+  centre:
+
+  | State | Motion |
+  | --- | --- |
+  | thinking | each square is one degree larger than the one before it, and the largest place goes round clockwise, once in 1.6 s; at 24px and under the range is narrower, so the smallest square stays a square |
+  | searching, calling, delegating, composing | the squares hop in turn, with a squash before and after, once in 1.5 s |
+  | idle, waiting, done, error, stopped | none |
+  | idle, where the hop is asked for | the mark rests, and once in 7 s its squares make one small hop in the same order: half the working hop's height and a lighter squash, over in the first second |
+
+- A mark moves only by a state it is given. A mark given no state is still.
+  Only the answer's header, live voice, the status line and a host avatar's
+  small mark pass a state, so these are still: agent lists, cards and tables,
+  the quick switcher, the sidebar's agent filter, the composer's @ list and
+  Who answers menu, speaker and subagent lines, the turn rail, hand-off and
+  checkpoint lines, @ tags and references, the session header, Details and
+  Activity, the inbox, alerts and usage. A mark under 16px is still unless a
+  state is passed.
+- The idle hop (owner request, 2026-12-01: "idle should actually periodically
+  move, just like a little jump from all of them in order") is not a mark's
+  default. The place that draws the mark asks for it (`hop` on `AgentMark`,
+  `AgentInitials` and `AgentOrb`, `motion` on `BrandMark`), and only the
+  product's own mark takes it: a mascot and a workspace's logo do not.
+  It is allowed in exactly these places, where the default agent's mark is
+  the subject, and a test names them:
+  - Home's headline mark.
+  - The default agent's own pages: its home (`AgentHomeTab`), its settings
+    (`AgentSettings`) and its Look tab (`AgentLookEditor`).
+  - The gallery's Idle column (`/gallery.html`), so the state can be seen.
+
+  It is not allowed anywhere else: not in a list, a menu, a transcript, a
+  session's header or panels, the inbox, or any mark under 16px in the
+  console.
+- This is an exception to "Anything waiting on a person must not animate",
+  made by the owner. Home waits on a person, and its headline mark hops.
+  Nothing else that waits on a person moves. A mark in the `waiting` state,
+  or one that has ended, never hops, even where the hop is asked for. Reduced
+  motion stops the hop too.
+- Home's headline mark is the default agent at rest. It keeps the brand's own
+  ink (black or white, not an agent's color) and its 36px. At rest it hops.
+  From Send until the conversation opens it thinks, whichever agent the
+  person named, because work is then under way. If the send fails it goes
+  back to rest. Naming an agent in the composer does not change it. Opening
+  the conversation is never delayed to show it.
+- A mark that waits on a person has no animation. Under reduced motion the
+  mark is still in every state.
+- A workspace with a logo of its own (`branding.logo`) never shows Humagen's
+  squares. Its entry agent is drawn as that logo, always still, in the dark
+  theme's variant when it has one, and the orb is drawn as before where no
+  mascot is. Home's headline is that logo, with no hop and no thinking. A
+  slide or document preview's mark is drawn through `BrandMark` too.
+- One component owns the motion: `HumagenMark` takes a `motion`, and its
+  keyframes are written once, in `theme.css`.
+- Acceptance: `entry-mark.dom.test.tsx` passes; in the gallery
+  (`/gallery.html`, and `?brand=own` for a workspace with its own logo) and
+  the transcript gallery (`?scene=thinking`, `?scene=running`), light and
+  dark, at 1280 and 390 wide, the mark reads at 12px, is black on light and
+  white on dark in every state, and moves as the table says; a waiting or ended mark runs no animation, and no mark runs one under
+  reduced motion. An agent list and a transcript run no animation of
+  Humagen's mark at rest; Home runs four (its headline's squares).
+
 ### DES-090: A mark that feels alive and says what it is doing
 
 Owner request, 2026-11-21: make the agents' mascots feel alive, "not often so
@@ -1212,6 +1307,9 @@ complete the cycle".
   Under 24px a working mascot shows its work by its own hop alone. The orb
   stays where no mascot is drawn: an `AgentMark` under 16px, a host's avatar
   picture and the status line.
+  Since DES-094 the status line and a host avatar's small mark are Humagen's
+  own mark, and so is the entry agent's under 16px. Every other agent's mark
+  under 16px is still the orb.
 - A prop fades in and out in 150 ms, and its loop stops under reduced
   motion.
 - The bot's shape, color and look do not change: only its motion and the

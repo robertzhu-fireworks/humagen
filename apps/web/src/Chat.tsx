@@ -32,7 +32,7 @@ import { rememberDock, useDockArrival } from "./dockArrival.ts";
 import type { HelpSuggestion } from "./FindHelp.tsx";
 import { type HomeAnnouncement, HomePage } from "./HomePage.tsx";
 import { LazyFrame } from "./lazy.tsx";
-import { PlusMenu, RunsConversation, SettingsMenu, ThreadRoom } from "./pages.ts";
+import { PlusMenu, RunsConversation, SettingsMenu, SkillSuggestions, ThreadRoom } from "./pages.ts";
 import { emptySelection, mentionPicks, type Selection } from "./plusSelection.ts";
 import { type ConversationPanel, type ConversationView, href } from "./route.ts";
 import { ComposerFooter } from "./SessionUsage.tsx";
@@ -151,8 +151,17 @@ function ChatBar({
   plus,
   onAvailable,
   agentsRead,
+  suggestSkills,
+  thread,
+  visibility,
   ...rest
 }: Omit<Parameters<typeof Composer>[0], "tags" | "plus"> & {
+  /** The person turned skill suggestions on: skills that may fit the draft are offered. */
+  suggestSkills?: boolean;
+  /** The conversation the draft is posted in; left out for a new one. */
+  thread?: string;
+  /** How a new conversation starts. */
+  visibility?: "private" | "shared";
   /** Called with the agents that may answer in the project, once they are read. */
   onAvailable?: (available: { name: string }[]) => void;
   project: string;
@@ -182,7 +191,34 @@ function ChatBar({
     if (tags.agents) onAvailable?.(tags.agents);
   }, [tags.agents]);
   const voice = useVoiceNotes();
-  return <Composer {...rest} tags={tags} plus={plus?.(tags)} voice={voice} />;
+  // The skills that may fit the draft; one picked is written ahead of it.
+  const [draft, setDraft] = useState("");
+  const [picked, setPicked] = useState<[ComposerSeed, unknown]>();
+  return (
+    <Composer
+      {...rest}
+      seed={picked && picked[1] === rest.seed ? picked[0] : rest.seed}
+      onDraft={(text) => {
+        setDraft(text);
+        rest.onDraft?.(text);
+      }}
+      note={
+        rest.note ??
+        (suggestSkills && draft.trim().length > 11 && (
+          <SkillSuggestions
+            project={project}
+            thread={thread}
+            visibility={visibility}
+            draft={draft}
+            onPick={(name) => setPicked([{ text: `$${name} `, mode: "prepend" }, rest.seed])}
+          />
+        ))
+      }
+      tags={tags}
+      plus={plus?.(tags)}
+      voice={voice}
+    />
+  );
 }
 
 /**
@@ -234,8 +270,11 @@ export function Chat({
   findHelp,
   personalProject,
   starters: ownStarters,
+  suggestSkills = false,
   branding,
 }: {
+  /** The person turned skill suggestions on: the bar offers skills that may fit a draft. */
+  suggestSkills?: boolean;
   /** The workspace's suggestions on an empty conversation. Null or left out is the console's own. */
   starters?: Starter[] | null;
   branding?: Branding;
@@ -806,6 +845,9 @@ export function Chat({
       )}
       <ChatBar
         project={where}
+        suggestSkills={suggestSkills}
+        thread={threadId ?? undefined}
+        visibility={startChannel ? "shared" : "private"}
         agents={agents}
         agentsRead={agentsRead && !agentsFailed}
         homes={homes}
@@ -1023,6 +1065,7 @@ export function Chat({
         banner={banner}
         greeting={greeting}
         branding={branding}
+        sending={queue.running}
         canRun={canRun}
         hasAgents={!agentsRead || agentsFailed || agents.length > 0}
         below={home}
