@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.239.0 (2026-12-02)
+
+### Features
+
+- **skills**: let a person invoke a repository command (#659) ([6c2eb25](https://github.com/urmzd/humagen/commit/6c2eb25ad3bd5085850c2eff8686a84be97e67a5))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.238.0...v0.239.0)
+
+
 ## 0.238.0 (2026-12-02)
 
 ### Features
