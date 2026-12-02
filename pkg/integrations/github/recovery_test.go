@@ -33,8 +33,14 @@ func TestNativeReviewRecoveryKeepsTheReviewAndCurrentEvidenceChecks(t *testing.T
 	target := address.MustParse("github://acme/repo/pull/7").WithParam("head_sha", sha)
 	text := fmt.Sprintf(`{"format":"humagen.review.v2","title":"Review","verdict":"approve","scope":{"commit":%q},"summary":"Validated behavior.","findings":[{"id":"f1","severity":"info","title":"Preserve behavior","suggestion":"Keep this result","evidence":[{"observation":"Observed the result","source":"a.go:1","step":"test-1"}],"prompt":"Preserve this behavior","location":{"path":"a.go","line":1}}]}`, sha)
 	evidence := true
+	guidanceAvailable := true
 	findings := 0
-	cfg := github.Config{API: api, Tenant: "tenant", Login: "humagen[bot]", AppID: 9001, AppLogin: appBotLogin, ReviewText: func(v transport.View) (string, error) {
+	cfg := github.Config{API: api, Tenant: "tenant", Login: "humagen[bot]", AppID: 9001, AppLogin: appBotLogin, RepositoryGuidance: func(transport.View) *event.ContextLoaded {
+		if !guidanceAvailable {
+			return nil
+		}
+		return &event.ContextLoaded{Repository: "github.com/acme/repo", Ref: sha, Files: []event.ContextFile{{Path: "AGENTS.md", Status: "given"}}}
+	}, ReviewText: func(v transport.View) (string, error) {
 		if !evidence {
 			return "", errors.New("source evidence unavailable")
 		}
@@ -58,6 +64,7 @@ func TestNativeReviewRecoveryKeepsTheReviewAndCurrentEvidenceChecks(t *testing.T
 		if err := c.Deliver(t.Context(), target, env); err != nil {
 			t.Fatal(err)
 		}
+		guidanceAvailable = false
 		snapshot.Subject.Head.SHA = strings.Repeat("b", 40)
 		snapshot.Files = nil
 		if err := api.SeedContext(ref, snapshot); err != nil {
@@ -66,6 +73,9 @@ func TestNativeReviewRecoveryKeepsTheReviewAndCurrentEvidenceChecks(t *testing.T
 	}
 	if reviews := api.SubmittedReviews(); len(reviews) != 1 || reviews[0].Review.Event != "COMMENT" || findings != 2 {
 		t.Fatalf("recovery duplicated or changed review: %+v findings=%d", reviews, findings)
+	}
+	if body := api.SubmittedReviews()[0].Review.Body; !strings.Contains(body, "<sub>Followed AGENTS.md from acme/repo@aaaaaaa</sub>") {
+		t.Fatalf("missing guidance footnote: %s", body)
 	}
 	evidence = false
 	cfg.DeliveryScope = "lost-receipt-again"

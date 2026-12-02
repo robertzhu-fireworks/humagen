@@ -1440,6 +1440,15 @@ control per job.
   and [phone](../assets/repo-guidance/after-dark-390x844.png) captures using a
   local GitHub fixture. Both themes were checked at both sizes.
 
+Completed Slack answers with recorded repository instructions link to the
+session from one context line. GitHub answers and review summaries carry a
+footnote with the same names and pinned revision. GitHub limits the footnote
+to the destination repository. Outcome bridges omit the context line.
+The integration tests cover a streamed Slack answer and native GitHub
+review recovery. See the local [phone](../assets/repository-guidance-attribution/after-phone.png)
+and [desktop](../assets/repository-guidance-attribution/after-desktop.png)
+previews of the rendered output.
+
 ### DES-089: No Side Chat
 
 Owner request, 2026-11-21: "remove the side chat". A chat nested in the

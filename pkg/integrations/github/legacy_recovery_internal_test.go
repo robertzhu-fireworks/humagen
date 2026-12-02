@@ -48,7 +48,7 @@ func TestAReviewPostedInTheEarlierLayoutIsRecovered(t *testing.T) {
 	}
 	// Recorded as posted in the current layout, the same review no longer
 	// matches: the record, not a guess, picks the layout.
-	if err := newLayouts(Config{DeliveryState: store}).markArrow(transport.View{Tenant: "tenant", RunID: "run", Channel: target.String()}, ""); err != nil {
+	if _, _, err := newLayouts(Config{DeliveryState: store}).markArrow(transport.View{Tenant: "tenant", RunID: "run", Channel: target.String()}, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := deliver("after-deploy-again", false); err == nil {
@@ -90,7 +90,7 @@ func TestAReviewPostedBeforeTheAgentMarkIsRecovered(t *testing.T) {
 	if n := len(api.SubmittedReviews()); n != 1 {
 		t.Fatalf("recovery posted again: %d reviews", n)
 	}
-	if err := newLayouts(Config{DeliveryState: store}).markArrow(transport.View{Tenant: "tenant", RunID: "run", Channel: target.String()}, ""); err != nil {
+	if _, _, err := newLayouts(Config{DeliveryState: store}).markArrow(transport.View{Tenant: "tenant", RunID: "run", Channel: target.String()}, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := deliver("after-deploy-again", false); err == nil {

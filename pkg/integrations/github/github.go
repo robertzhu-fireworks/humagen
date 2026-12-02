@@ -31,6 +31,8 @@ type Config struct {
 	ObserveDelivery  connectors.DeliveryObserver
 	// ReviewText verifies host provenance before native and comment rendering.
 	ReviewText func(transport.View) (string, error)
+	// RepositoryGuidance supplies metadata this run may name on its own repository.
+	RepositoryGuidance func(transport.View) *event.ContextLoaded
 	// AsksReview reports whether the run v answers for was asked for a
 	// review: the shape the host saved on the run when it started, or a
 	// review its agent started (start_review). A run asked anything else
@@ -182,7 +184,8 @@ func New(cfg Config) (*Connector, error) {
 				v.Text = text
 			}
 		}
-		return presentation.RenderComment(v, sessionLink(cfg, v))
+		body := presentation.RenderComment(v, sessionLink(cfg, v))
+		return presentation.WithRepositoryGuidance(body, guidanceFootnote(cfg, v), presentation.MaxRenderedChars)
 	}
 	if _, ok := cfg.API.(transport.ReviewAPI); ok && cfg.Login != "" {
 		if _, ok := cfg.API.(transport.ReviewHistoryAPI); ok {
@@ -257,10 +260,11 @@ func New(cfg Config) (*Connector, error) {
 					// The link is recorded with the layout, so recovery
 					// reproduces the review whatever the link is by then.
 					link := sessionLink(cfg, v)
+					footnote := guidanceFootnote(cfg, v)
 					if cfg.footerPosts {
 						err = layouts.record(v, markedLayout)
 					} else {
-						err = layouts.markArrow(v, link)
+						link, footnote, err = layouts.markArrow(v, link, footnote)
 					}
 					if err != nil {
 						return transport.Review{}, true, err
@@ -276,7 +280,7 @@ func New(cfg Config) (*Connector, error) {
 					}
 					// The arrow ends the visible text, before the agent's mark
 					// the sink's markers follow (presentation.ReviewAgent).
-					review.Body = presentation.WithAgentMark(presentation.WithSessionLink(review.Body, link), v.Agent)
+					review.Body = markedReviewBody(review.Body, link, footnote, v.Agent)
 					return review, true, nil
 				}
 				// The transport calls this only after verifying an existing app-authored
@@ -289,7 +293,7 @@ func New(cfg Config) (*Connector, error) {
 					if !ok || err != nil {
 						return transport.Review{}, err != nil, err
 					}
-					layout, link, err := layouts.posted(v)
+					layout, link, footnote, err := layouts.posted(v)
 					if err != nil {
 						return transport.Review{}, true, err
 					}
@@ -300,7 +304,7 @@ func New(cfg Config) (*Connector, error) {
 					review, err := presentation.RecoveredReview(report, files, presentation.TargetOf(v.Channel), disposition)
 					switch layout {
 					case arrowLayout:
-						review.Body = presentation.WithAgentMark(presentation.WithSessionLink(review.Body, link), v.Agent)
+						review.Body = markedReviewBody(review.Body, link, footnote, v.Agent)
 					case markedLayout:
 						review.Body = presentation.WithAgentMark(review.Body, v.Agent) + presentation.LegacySessionFooter(postedSessionLink(cfg, v))
 					default:
@@ -490,4 +494,16 @@ func conclusion(v transport.View) string {
 		return "action_required"
 	}
 	return "neutral"
+}
+
+func guidanceFootnote(cfg Config, v transport.View) string {
+	if cfg.RepositoryGuidance == nil || v.Status != transport.StatusDone || strings.TrimSpace(v.Text) == "" {
+		return ""
+	}
+	return presentation.RepositoryGuidanceFootnote(cfg.RepositoryGuidance(v))
+}
+
+func markedReviewBody(body, link, footnote, agent string) string {
+	marked := presentation.WithAgentMark(presentation.WithSessionLink(body, link), agent)
+	return presentation.WithRepositoryGuidance(marked, footnote, presentation.MaxBodyChars)
 }
