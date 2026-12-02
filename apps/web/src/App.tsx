@@ -525,7 +525,9 @@ function Console({
     flying: number;
     waiting: RunEvent[];
     again: () => void;
-  }>({ held: null, flying: 0, waiting: [], again: () => {} });
+    /** The first read, made on arrival, has been made. */
+    arrived: boolean;
+  }>({ held: null, flying: 0, waiting: [], again: () => {}, arrived: false });
   // Everything a run starting or ending can change.
   const loadRuns = useCallback(() => {
     if (!can("runs:read")) return;
@@ -561,7 +563,10 @@ function Console({
     loadSuites();
     loadInbox();
     loadProjects();
-    setTick((t) => t + 1);
+    // The read made on arrival is no change: the page on view has just read
+    // what it shows, and a tick would have it read all of it a second time.
+    if (read.arrived) setTick((t) => t + 1);
+    read.arrived = true;
   }, [can, loadAlerts, loadSchedules, loadSuites, loadInbox, loadProjects]);
 
   useEffect(() => {
@@ -1124,6 +1129,8 @@ function Console({
                           ? {
                               point: route.fork,
                               bringBack: route.bringBack,
+                              side: route.side,
+                              onSide: () => go({ ...route, side: true }),
                               onFork: (point) =>
                                 go({ page: "conversation", id: route.id, fork: point }),
                               onBringBack: (run) =>

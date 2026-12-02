@@ -40,6 +40,7 @@ planned collections, browser, protocol and improvement work from this UI pass.
 | DES-091 | One component vocabulary (shadcn/ui) and one layout rule for every page: one row of tabs at most, an item's sections as a side list, the path on the title line, rows for things to compare and act on, cards only for things browsed by picture, one control per row (a split button for the rest), and drawers with one job | Implemented for the parts and the pages named in its section: `packages/render-web/src/ui/` (item, card, field, button-group, breadcrumb, table), `SplitButton.tsx`, `Page` `sections` and the breadcrumb title line in `ui.tsx`; Knowledge, a source, a skill, the Store, Connections, the People drawer and the session drawers follow it; web tests pass; checked in the browser at 1280 and 390, light and dark. The pages listed under "Not yet" in its section still use their own parts |
 | DES-093 | A session says under its composer who answers its untagged messages, in quiet text, and changes it: its agent, the agents decide, or only when named; a one-message Post Only; and a handoff to another agent from then on, recorded as one line in the transcript | Implemented: `apps/web/src/WhoAnswers.tsx` (in `Room.tsx`'s composer footer, after the approval mode), `pkg/threads/handoff.go`, `internal/platform/who_answers.go`, `PUT /api/threads/{id}/who-answers`, `POST /api/sessions/{id}/handoff`; `who-answers.dom.test.tsx` and the Go tests pass; screens `composer-who-answers`, `composer-who-answers-decide`, `composer-who-answers-named`, `composer-post-only` and `session-handoff`, light and dark, at 390 and 1280. Not in Slack: the setting is changed from the session in the console |
 | DES-092 | A GitHub app lists its repositories, and each repository has its own settings: automatic review and on which events, the agent that answers a mention naming none, instructions, reads made before a run, and whether runs elsewhere may read it; the app's settings are the defaults | Implemented: `apps/web/src/GitHubRepositories.tsx` (a `DataTable` at `/settings/apps/github/<client>/repositories`, one repository's form at `.../<owner>/<repo>`), linked from the app's sheet under Apps; `pkg/reposettings`, `internal/platform/github_repo_settings.go`, `internal/httpapi/github_repos.go`. Evidence: `github-repositories.dom.test.tsx`, `route.test.ts`, `pkg/reposettings` store tests, `TestARepositorysSettingsDecideItsAutomaticReview`, `TestAMentionFollowsTheRepositorysAgentInstructionsAndReads`, `TestARepositoryKeptToItsOwnRunsIsNotReadElsewhere`; browser captures at 1440x900 and 390x844, light and dark, list, form, empty and loading. Not seen: the list from a real App installation (a local token client has none, so the page shows its "not listed" line). |
+| DES-093 | A session's Details has a Memory section: the notes every agent answering in the session is sent, proposals marked and approved or discarded in place, a note added in one line, and for someone who may only read, the notes alone | Implemented: `MemorySection` in `apps/web/src/SessionSections.tsx`, `GET`, `POST /api/sessions/{id}/memory`, `POST .../approve`, `DELETE .../{note}`. Evidence: `session-memory.dom.test.tsx`, `TestASessionsMemoryIsItsReadersAlone`; captures of the section before and after at 1280 and 390, light and dark, in the pull request text. |
 | DES-089 | A session has no Side Chat: a second line of questions is a new session that refers to this one | Implemented: `WorkbenchSidechat.tsx`, `sidechat.ts`, the `sidechat` tab id, its header view and its key are removed; `session-context-panel.dom.test.tsx` and `route.test.ts` pass; checked in the browser that More Views and the workbench strip no longer list it |
 | DES-088 | The destination for work an agent starts without being asked is Automations, with a lightning mark, and has no Background tab: a session's background work is a section of that session's Details | Implemented: `Automations.tsx`, the entry in `Sidebar.tsx`, `/automations` in `route.ts` (old `/scheduled` addresses open it), `SessionBackground` in `Background.tsx` shown by `SessionPanel.tsx`; `automations.dom.test.tsx`, `background.dom.test.tsx`, `route.test.ts` and the sidebar tests pass; the page and the sidebar checked in the browser, the Background section by DOM tests only |
 | DES-087 | The composer is flat: the AI notice is in the middle of the footer row, the sentence is the link to the terms, messages that wait show greyed at the end of the conversation with Send now, and the box keeps its placeholder while agents work | Implemented: `NoticeSlotContext` and `queuePlace` in `Composer.tsx`, `ComposerFooter` in `SessionUsage.tsx`, `QueuedMessages` in `packages/web`, `.humagen-composer-footer` in `styles.css`; `composer-notice.dom.test.tsx`, `queued-messages.dom.test.tsx` and `composer-overlay.dom.test.tsx` pass; checked in the browser in a session and on Home, light and dark, at 1280 and 390 wide, with a real run and two waiting messages |
@@ -89,7 +90,7 @@ planned collections, browser, protocol and improvement work from this UI pass.
 | DES-036 | The composer holds what is picked, and the first message posts before anything else runs | Implemented in `Composer.tsx` and `Chat.tsx`; web tests and the `home` screens pass |
 | DES-037 | Health reports active model providers and dependencies. Workspace settings group configured and available providers, put Add in the header and offer a reversible switch for workspace-managed providers | Implemented: `GET /api/health`, `Health.tsx`, `ModelProviders.tsx`, `PATCH /api/model-providers/{name}`; platform, HTTP and web DOM coverage |
 | DES-038 | Screens open ready to read, filter once, and keep message actions quiet at rest | Implemented in #112; web, core and Slack tests pass; phone and desktop screens pass |
-| DES-039 | Changing screens never blanks or jumps; chrome is glass on one app frame | Implemented: `transition.ts`, delayed skeletons, frame and chrome glass; web tests and Console screens pass; navigation CLS measured 0 at no added latency |
+| DES-039 | Changing screens never blanks or jumps; chrome is glass on one app frame | Implemented: `transition.ts`, delayed skeletons, frame and chrome glass; web tests and Console screens pass; navigation CLS measured 0 at no added latency. Revised 2026-12-01: a change of screen waits on its own reads alone, drops the hold where reads are too slow for it to bridge, and pictures only the content area, so a press on the sidebar during the fade is taken; the hold measured about 95ms where it was about 350ms at 250ms a read |
 | DES-040 | The console works on a phone and installs as an app: touch targets, the keyboard, safe areas, a modal drawer, an Inspector sheet, an offline screen and a prompt for new versions | Implemented: `styles.css`, `viewport.ts`, `pwa.ts`, `sw.ts`; web and Go tests pass; Console screens pass at 320, 375, 390, 430 and 844x390 with 44px touch targets and 16px fields; iOS keyboard and install need a real device |
 | DES-041 | Agents a message goes to are its @mentions, never chips beside the project; a message has no cap on mentioned agents | Implemented: `mentionsIn`, `withMention`, `withoutMention` in `tags.ts`, `mentionPicks` in `Plus.tsx`; `pkg/threads.Decide` runs every tagged agent; web, tags and platform tests pass; `chat-mentions`, `channel-plus` and `workspace-find-help-selection` screens pass |
 | DES-042 | On a phone the console fills the installed app's screen, the drawer button floats instead of taking a row, and Home keeps the chat bar in reach of a thumb | Implemented: `viewport.ts`, `styles.css`, `HomePage.tsx`; web tests pass; Console screens pass at 320x568, 390x844 and 844x390; the iOS height needs a real device |
@@ -1645,11 +1646,24 @@ Rules:
   is about) runs through `swap` in `transition.ts`. The current screen stays
   on view while the next one's reads are in flight, up to `HOLD_MS` (320ms),
   then the content area cross-fades and rises into place with the View
-  Transitions API. The sidebar (`humagen-sidebar`) and the page's title
-  (`humagen-title`) are named, so only the content moves. A tab, a filter or
-  anything written with `replace` changes in place, and the address changes
-  in the same step as the screen. Without view transitions the swap is
-  instant.
+  Transitions API. Only the content area (`humagen-content`) and the page's
+  title (`humagen-title`) are pictured, so only the content moves. A tab, a
+  filter or anything written with `replace` changes in place, and the address
+  changes in the same step as the screen. Without view transitions the swap
+  is instant.
+- The hold is for the next screen's reads, and only where it can bridge them
+  (revised 2026-12-01). A read already in flight when the screen changes, a
+  poll or a list being reloaded, is another screen's and holds nothing: a
+  screen that starts no read shows after one quiet moment. Where a read takes
+  half the hold or more, as on a slow connection, a screen's reads outlast
+  the hold and it is only a delay, so the hold is dropped (`holdFor`): the
+  next screen shows after a moment with its skeleton, which still waits its
+  own `--aui-skeleton-delay`.
+- A press during the fade is taken (revised 2026-12-01). An element pictured
+  by a view transition takes no press until the transition ends, so the page
+  itself and the sidebar are not pictured (`:root` has no transition name):
+  they stay the live page under the pictures, which let a press through.
+  The sidebar shows its new selection at once in place of a cross-fade.
 - Reads are counted where they are made (`call` in `api.ts`, `mail.ts`,
   `storage.ts`). The first screen is drawn hidden until they land, up to
   `FIRST_HOLD_MS`, then fades in once; the session read draws the empty
@@ -1690,6 +1704,30 @@ Projects, recorded with Playwright, with layout shift summed from
 The remaining 0.006 at 300ms per read is the Agents roster's state chip,
 which arrives after two sequential reads, past the hold. `cd apps/web &&
 pnpm test` and `make screens` pass.
+
+Evidence for the 2026-12-01 revision: six changes of screen (Sessions, a
+conversation, Home, Agents, Projects) in Chrome at 1280px, on a workspace of
+360 sessions and 4,000 runs, timed from `startViewTransition` to its `ready`
+(the next screen's first frame) and to `finished`:
+
+| Case | Before | After |
+|------|--------|-------|
+| Held, 250ms added to each read | 337 to 371ms on all six | 57 to 110ms |
+| Fade finished, 250ms added to each read | 593 to 652ms | 315 to 406ms |
+| Held, no added latency, a screen with no read of its own (Home) | 87ms | 81ms |
+| Held, no added latency, a screen whose reads outlast the hold (Agents) | 356ms | 360ms |
+| Layout shift, no added latency | 0 on four, 0.023 on two | 0 on five, 0.023 on one |
+| A press on the sidebar 60ms into the fade | lost | taken |
+
+With no added latency the hold is as it was: fast reads keep it. The shift
+of 0.023 is opening a conversation, in both. A frame
+from the middle of the fade, slowed to four seconds, is the same in the
+content area before and after on a desktop and a phone, light and dark; the
+sidebar shows its new selection at once where it cross-faded.
+`apps/web/src/transition.test.ts` holds that a change of screen waits on the
+reads it starts and not on one already in flight, that a read its own read
+starts is waited for too, and that the hold is kept where reads are fast and
+dropped where they outlast it.
 
 
 ### DES-040: A phone, and an installed app

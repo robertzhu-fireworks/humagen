@@ -26,7 +26,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/urmzd/humagen/internal/toolprovider"
+	"github.com/urmzd/humagen/pkg/toolprovider"
 	"github.com/urmzd/saige/durable"
 	"github.com/urmzd/saige/durable/ledger"
 	dqueue "github.com/urmzd/saige/durable/queue"
@@ -367,6 +367,9 @@ type Platform struct {
 	// conversation (link_prompts.go), and notes counts the notes being
 	// posted on GitHub.
 	linkPrompts *state.Table[linkPrompt]
+	// histories keeps each conversation's summary of its oldest turns
+	// (history_summary.go).
+	histories   *state.Table[historyRecord]
 	promptSweep promptSweeper
 	notes       sync.WaitGroup
 	// pullReviews keeps automatic review's count and pause per pull request.
@@ -993,6 +996,13 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 			return runs.Run{}, err
 		}
 	}
+	// A turn sent a person's own layers in its text marks its conversation
+	// before it is accepted, so a session's transcript never holds them
+	// unmarked (personalTranscriptShared).
+	if err := p.markPersonalTranscript(tag.Tenant, wire.Meta(tag)[runs.MetaThread], wire.TextOf(tag)); err != nil {
+		p.appendUsage(usage.Entry{Kind: usage.Ended, Tenant: tag.Tenant, RunID: runID, At: p.now()})
+		return runs.Run{}, err
+	}
 	// Accepting publishes the run's first event before the run is recorded,
 	// and delivering that event needs to know which client raised it.
 	p.admitting.Store(runID, admitted{tenant: tag.Tenant, client: client, origin: wire.Origin(tag), actor: wire.ActorOf(tag), person: p.operationTagPerson(tag, edge), operationMeta: operationMetaOf(wire.Meta(tag)), place: p.placeAdmitted(tag, edge, runID, project)})
@@ -1004,6 +1014,9 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	// drains, so the caller can finish.
 	p.drain.called(edge.Parent, runID)
 	var acc runtime.Acceptance
+	// transcript is the session whose transcript the run answers from, if
+	// any (admitForeign).
+	var transcript string
 	if child, ok := ctx.Value(sessionCallKey{}).(admittedSessionCall); ok {
 		meta := wire.Meta(tag)
 		meta[wire.MetaSession] = child.call.Session.ID
@@ -1030,6 +1043,7 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 			meta[wire.MetaSession] = rec.ID
 			wire.SetContext(&tag, meta)
 			acc, err = p.rt.AcceptOwnSession(ctx, tag, agent, rec)
+			transcript = th.ID
 		}
 	} else {
 		acc, err = p.rt.AcceptOwn(ctx, tag, agent)
@@ -1042,13 +1056,23 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	if p.afterAccept != nil {
 		p.afterAccept(tag)
 	}
-	if err := p.Runs.Record(acc.RunID, tag, wire.RevOf(acc.Version)); err != nil {
+	// The run's record keeps what was asked, never the person's own layers
+	// sent with it for this turn only (turnContext): those stay in the
+	// ledger alone, which every attempt of the turn reads.
+	recorded := tag
+	wire.SetEphemeral(&recorded, "")
+	if err := p.Runs.Record(acc.RunID, recorded, wire.RevOf(acc.Version)); err != nil {
 		return runs.Run{}, err
 	}
 	// A run a tree that read with a person's own account calls, and a later
 	// turn of a conversation that did, carries that mark (private_tree.go).
 	if p.admittedPrivate(tag, edge) {
 		if err := p.markPrivateLocked(tag.Tenant, acc.RunID); err != nil {
+			return runs.Run{}, err
+		}
+	}
+	if transcript != "" {
+		if err := p.admitForeign(tag.Tenant, acc.RunID, transcript, personOf(wire.ActorOf(tag))); err != nil {
 			return runs.Run{}, err
 		}
 	}
@@ -1114,10 +1138,14 @@ func (p *Platform) pin(tag event.Envelope, edge call.Edge, project string, withi
 	if scheduled {
 		meta[runs.MetaAsk] = wire.TextOf(tag)
 	}
-	wire.SetContext(&tag, meta)
 	if scheduled {
-		wire.SetText(&tag, p.turnContext(tag.Tenant, project, "", tag.Agent, personOf(wire.ActorOf(tag)), wire.TextOf(tag), wire.Meta(tag)))
+		// turnContext marks meta when it sends a person's own notes
+		// (MetaPersonalMemoryContext), so the mark is kept on the tag.
+		text, personal := p.turnContext(tag.Tenant, project, "", tag.Agent, personOf(wire.ActorOf(tag)), wire.TextOf(tag), meta)
+		wire.SetText(&tag, text)
+		wire.SetEphemeral(&tag, personal)
 	}
+	wire.SetContext(&tag, meta)
 	return tag
 }
 

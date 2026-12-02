@@ -528,6 +528,9 @@ func (s *Server) projectHistory(w http.ResponseWriter, r *http.Request, who auth
 		return
 	}
 	seer := s.P.Seer(who)
+	// A change to a channel the reader is not in, before or after, is not
+	// theirs to read at all: not its old members, nor its new ones.
+	changes = slices.DeleteFunc(changes, func(c projects.HistoryEntry) bool { return !seer.ChangeVisible(c.Change) })
 	for i, c := range changes {
 		changes[i].Change = seer.Change(c.Change)
 	}

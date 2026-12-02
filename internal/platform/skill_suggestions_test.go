@@ -178,7 +178,7 @@ func TestAnAgentThatLoadsSkillsIsToldWhichMayFit(t *testing.T) {
 
 // A person's own skills are suggested for a new conversation only when it
 // starts private, and in an existing one only where she alone reads it as
-// her plugins and live sources require (ownThread): a session in a tree a
+// her plugins and live sources require (ownPrivateThread): a session in a tree a
 // Slack thread started is not hers alone, though no one else is in it.
 func TestOwnSkillsAreSuggestedOnlyWhereSheAloneReads(t *testing.T) {
 	p := suggesting(t, &cast{})

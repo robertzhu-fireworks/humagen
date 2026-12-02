@@ -14,6 +14,7 @@ import (
 	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/memory"
 	"github.com/urmzd/humagen/pkg/runs"
+	"github.com/urmzd/humagen/pkg/threads"
 )
 
 // ToolMemorySearch finds files in the memory a run may read. Queries go
@@ -26,8 +27,9 @@ const maxMemorySearchHits = 20
 // MemoryActor is what a person may do to memory trees, by the same rules as
 // their notes: a person's own tree is theirs alone, a project's is read
 // where they see the project, proposed to with projects:write and decided by
-// whoever may change its notes, and an agent's is read where they see the
-// agent and written with agents:write.
+// whoever may change its notes, an agent's is read where they see the
+// agent and written with agents:write, and a conversation's is read by
+// whoever reads the conversation and written by whoever may post in it.
 func (p *Platform) MemoryActor(who auth.Principal) drive.Actor {
 	subject := ""
 	if who.Kind == auth.User {
@@ -47,6 +49,12 @@ func (p *Platform) MemoryActor(who auth.Principal) drive.Actor {
 				return drive.Grant{}
 			}
 			change := who.Can(auth.AgentsWrite) && (t.Project == "" || p.MayChangeNotes(who, t.Project) == nil)
+			return drive.Grant{Read: true, Propose: who.Can(auth.RunsWrite), Write: change, Approve: change}
+		case drive.ConversationKind:
+			if !seer.MemoryOwner(memory.ConversationOwner(t.Thread)) {
+				return drive.Grant{}
+			}
+			change := p.mayChangeConversationNotes(who, t.Thread) == nil
 			return drive.Grant{Read: true, Propose: who.Can(auth.RunsWrite), Write: change, Approve: change}
 		}
 		return drive.Grant{}
@@ -87,28 +95,67 @@ func (p *Platform) runActor(run runs.Run) drive.Actor {
 	if person == "" {
 		who.Subject = ""
 	}
+	confined := p.memoryConfined(run)
 	grants := who.Grants
 	who.Grants = func(t drive.Tree) drive.Grant {
 		if person == "" || !grants(t).Read {
 			return drive.Grant{}
+		}
+		// What a confined conversation says is proposed to its requester's
+		// own memory alone, never where others decide memory.
+		if confined && (t.Kind != drive.PersonKind || t.Person != person) {
+			return drive.Grant{Read: true}
 		}
 		return drive.Grant{Read: true, Propose: true}
 	}
 	return who
 }
 
+// memoryConfined reports a run whose conversation others who decide shared
+// memory may not read: a side thread, its starter's alone, any session under
+// one, or a thread in a restricted channel. Its agent's and project's memory
+// are mounted read-only and take no proposals from it. A session whose
+// ancestry cannot be read is confined (fail closed).
+func (p *Platform) memoryConfined(run runs.Run) bool {
+	id := placeOfRun(run).Thread
+	for depth := 0; id != "" && depth <= 64; depth++ {
+		th, err := p.Threads.Get(run.Tenant, id)
+		switch {
+		case err != nil:
+			return depth > 0
+		case threads.Side(th) || p.restrictedChannel(run.Tenant, th.Project, th.Channel):
+			return true
+		case th.Session == nil || !threads.SessionParent(th.Session.Parent):
+			return false
+		}
+		id = th.Session.Parent
+	}
+	return id != ""
+}
+
 // MemoryMounts are the memory trees a run's instance is given: its agent's
-// memory and each project's on its chain, read-only above its own project,
+// memory where the run is filed, with its workspace-wide memory read-only
+// beside it, and each project's on its chain, read-only above its own project,
 // and its requester's own memory where their notes reach the run, by the rule
-// the turn's context follows.
+// the turn's context follows. A conversation's notes are not mounted: the
+// turn's text carries them.
 func (p *Platform) MemoryMounts(run runs.Run) []drive.Mount {
 	project := p.RunPlace(run.Tenant, run).Project
-	mounts := []drive.Mount{{Tree: drive.Agent("", run.Agent), Dir: drive.Agent("", run.Agent).Mount()}}
+	confined := p.memoryConfined(run)
+	// The agent's notes where the run is filed are its own to change (read
+	// only from a confined conversation); what it keeps across the workspace
+	// is read beside them.
+	own := drive.Agent(project, run.Agent)
+	mounts := []drive.Mount{{Tree: own, Dir: own.Mount(), ReadOnly: confined}}
+	if project != "" {
+		wide := drive.Agent("", run.Agent)
+		mounts = append(mounts, drive.Mount{Tree: wide, Dir: "project/memory/@workspace-agent/" + run.Agent, ReadOnly: true})
+	}
 	chain := p.Projects.Tree(run.Tenant).Chain(project)
 	for i, pr := range chain {
 		tree := drive.Project(pr.Name)
 		dir := tree.Mount()
-		readOnly := i != 0
+		readOnly := i != 0 || confined
 		if readOnly {
 			name := pr.Name
 			if name == "" {
@@ -254,23 +301,35 @@ func MemoryTree(who auth.Principal, scope, project, agent string) (drive.Tree, e
 }
 
 // SearchMemory finds files in every memory tree the caller may read: their
-// own first, then the rest by name, at most drive.MaxSearchTrees of them.
+// own first, then projects', then agents', at most drive.MaxSearchTrees of
+// them.
 func (p *Platform) SearchMemory(ctx context.Context, who auth.Principal, query string, limit int) ([]drive.Hit, error) {
 	actor := p.MemoryActor(who)
 	var trees []drive.Tree
 	if who.Kind == auth.User {
 		trees = append(trees, drive.Person(who.Subject))
 	}
-	all, _, err := p.Drive.Trees(ctx, who.Tenant, "", drive.MaxTrees)
-	if err != nil {
-		return nil, err
-	}
-	for _, t := range all {
-		if len(trees) == drive.MaxSearchTrees {
-			break
-		}
-		if t.Kind != drive.PersonKind && actor.Grants(t).Read {
-			trees = append(trees, t)
+	// Projects' trees first, then agents', each paged through within
+	// drive.MaxTrees reads, so the many trees agents keep in projects never
+	// push a project's out of the drive.MaxSearchTrees searched. A session's
+	// notes are read in its Details, not searched across the workspace.
+	for _, prefix := range []string{drive.ProjectTrees, drive.AgentTrees} {
+		read, after := 0, ""
+		for len(trees) < drive.MaxSearchTrees && read < drive.MaxTrees {
+			page, next, err := p.Drive.TreesOf(ctx, who.Tenant, prefix, after, drive.MaxTrees-read)
+			if err != nil {
+				return nil, err
+			}
+			read += len(page)
+			for _, t := range page {
+				if len(trees) < drive.MaxSearchTrees && actor.Grants(t).Read {
+					trees = append(trees, t)
+				}
+			}
+			if next == "" || len(page) == 0 {
+				break
+			}
+			after = next
 		}
 	}
 	return p.Drive.Search(ctx, who.Tenant, actor, trees, query, limit)

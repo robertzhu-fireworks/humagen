@@ -564,7 +564,7 @@ func (p *Platform) threadChanges(scope changesScope) []changeRow {
 			if t.UpdatedAt.Before(scope.since) {
 				return out
 			}
-			if t.ID == scope.thread || !t.CreatedAt.Before(scope.until) || t.Visibility == threads.Private {
+			if t.ID == scope.thread || !t.CreatedAt.Before(scope.until) || t.Visibility == threads.Private || p.restrictedChannel(scope.tenant, t.Project, t.Channel) {
 				continue
 			}
 			how := "carried on"

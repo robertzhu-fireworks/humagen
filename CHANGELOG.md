@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.224.0 (2026-12-02)
+
+### Features
+
+- **sessions**: private side threads with one agent inside a shared session (#617) ([53c9827](https://github.com/urmzd/humagen/commit/53c9827a715a86a6cccc0c71b32989813d71b94f))
+
+### Bug Fixes
+
+- **platform**: keep a person's private answer from other people's later turns in a shared conversation (#634) ([fead163](https://github.com/urmzd/humagen/commit/fead1631ff878e94c0dad29001399e50a2ef890f))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.223.0...v0.224.0)
+
+
+## 0.223.0 (2026-12-02)
+
+### Features
+
+- **skills**: load the requesting person's own skills mid-run (#613) ([a8fa4ee](https://github.com/urmzd/humagen/commit/a8fa4ee000822433e8c253e9003f3ce14ecd416d))
+
+### Bug Fixes
+
+- **context**: keep <, > and & as written in a console turn's JSON (#633) ([84e6a6f](https://github.com/urmzd/humagen/commit/84e6a6fa45853485593343c2a70c7d448f31de6c))
+
+### Performance
+
+- **console**: a change of screen waits on its own reads, and a press during the fade is taken (#631) ([02dab6a](https://github.com/urmzd/humagen/commit/02dab6aeea6f93e711f99935e41154ac7e0cf150))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.222.0...v0.223.0)
+
+
 ## 0.218.0 (2026-12-02)
 
 ### Features

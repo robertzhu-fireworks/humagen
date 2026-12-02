@@ -660,6 +660,85 @@ paths:
           $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/ServerError"
+  /api/sessions/{id}/memory:
+    get:
+      operationId: listSessionMemory
+      tags: [sessions]
+      summary: Read a session's own memory, approved and proposed
+      description: What every agent answering in the session is sent beside it. Readable by whoever reads the session.
+      x-permission: runs:read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The session's notes, and whether the caller may change them
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SessionNoteList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      operationId: addSessionMemory
+      tags: [sessions]
+      summary: Keep a note in a session's memory
+      description: A note a person writes is in use at once. Takes posting in the session.
+      x-permission: runs:write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoteInput'}
+      responses:
+        '201':
+          description: The kept note
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Note'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/sessions/{id}/memory/approve:
+    post:
+      operationId: approveSessionMemory
+      tags: [sessions]
+      summary: Approve proposed notes of a session's memory
+      x-permission: runs:write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoteSelection'}
+      responses:
+        '200':
+          description: Number of proposals approved
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Approved'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/sessions/{id}/memory/{note}:
+    delete:
+      operationId: forgetSessionMemory
+      tags: [sessions]
+      summary: Remove a note or a proposal from a session's memory
+      x-permission: runs:write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: note, in: path, required: true, schema: {type: string}}
+      responses:
+        '204':
+          description: Removed
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /api/sessions/{id}/people:
     post:
       operationId: "inviteSessionPerson"
@@ -1019,6 +1098,41 @@ paths:
           $ref: "#/components/responses/ServerError"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/sessions/{id}/side:
+    post:
+      operationId: "openSideThread"
+      tags:
+        - "sessions"
+      summary: "Open a private side thread"
+      description: "Opens a side thread from a session the caller reads and posts in: a private session of the caller's alone with one agent (`agent`, the session's own when it is empty), seeded with the session's history up to now as passive context (`thread.fork`), and posts `text` there as its first message. Only a person opens one. The session shows nothing of it: no message, child, link, usage or notification reaches its other readers, and the side thread answers them 404. It refuses tags of people, experts, roles and other agents, and refuses sharing, invitations and child sessions (400). Post an answer back to the session with POST /api/threads/{id}/bring-back on the side thread."
+      x-permission: "runs:write"
+      parameters:
+        - {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SideThreadInput"
+      responses:
+        "201":
+          description: "The side thread, with its first message"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "500":
+          $ref: "#/components/responses/ServerError"
   /api/sessions/{id}:
     get:
       operationId: "getSession"
@@ -3225,6 +3339,7 @@ paths:
       x-permission: agents:read
       parameters:
         - {$ref: "#/components/parameters/AgentName"}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
       responses:
         "200":
           description: The agent's notes, approved and pending.
@@ -3248,6 +3363,7 @@ paths:
       x-permission: agents:write
       parameters:
         - {$ref: "#/components/parameters/AgentName"}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
       requestBody:
         required: true
         content:
@@ -3274,6 +3390,7 @@ paths:
       x-permission: agents:write
       parameters:
         - {$ref: "#/components/parameters/AgentName"}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
       requestBody:
         required: true
         content:
@@ -3300,6 +3417,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
       requestBody:
         required: true
         content:
@@ -3323,6 +3441,7 @@ paths:
       x-permission: agents:write
       parameters:
         - {$ref: "#/components/parameters/AgentName"}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
         - {name: id, in: path, required: true, description: The note's id., schema: {type: string}}
       responses:
         "204":
@@ -4019,7 +4138,7 @@ paths:
                 snapshot: {type: string, maxLength: 256}
                 scope: {$ref: '#/components/schemas/LibraryScope'}
                 decision: {type: integer, minimum: 0, maximum: 19}
-                text: {type: string, minLength: 1, maxLength: 300}
+                text: {type: string, minLength: 1, maxLength: 1000}
       responses:
         '201':
           description: The durable human-reviewed learning record, with no external action or automatic skill activation.
@@ -5124,7 +5243,7 @@ paths:
       operationId: bringBackThreadResult
       tags: [threads]
       summary: Post a completed fork result to its parent without executing actions
-      description: The caller explicitly posts a completed result as their own passive message. Requires posting access to the parent and read access to both conversations. Tags are plain text, not routing or notification instructions.
+      description: "The caller explicitly posts a completed result as their own passive message. Requires posting access to the parent and read access to both conversations. Tags are plain text, not routing or notification instructions. From a side thread the message reads \"From a side thread with <agent>:\" and names neither the side thread nor its run."
       x-permission: runs:write
       parameters:
         - {$ref: "#/components/parameters/ThreadID"}
@@ -14107,10 +14226,13 @@ components:
       type: object
       required: [kind]
       properties:
-        kind: {type: string, enum: [person, project, agent]}
+        kind: {type: string, enum: [person, project, agent, conversation]}
         person: {type: string}
         project: {type: string}
         agent: {type: string}
+        thread:
+          description: The conversation a conversation's tree belongs to.
+          type: string
     DriveEntry:
       type: object
       required: [path, hash, size]
@@ -14232,6 +14354,15 @@ components:
         notes:
           type: array
           items: {$ref: "#/components/schemas/Note"}
+    SessionNoteList:
+      description: A session's own notes, and whether the caller may add, approve and remove them.
+      type: object
+      required: [notes, can_write]
+      properties:
+        notes:
+          type: array
+          items: {$ref: "#/components/schemas/Note"}
+        can_write: {type: boolean}
     NoteInput:
       type: object
       required: [text]
@@ -14257,6 +14388,9 @@ components:
       required: [note]
       properties:
         agent: {type: string}
+        agent_project:
+          description: For an agent's note, the project it keeps the note in; absent for its workspace-wide notes.
+          type: string
         project:
           description: The project the note is for, `~` for the workspace's own.
           type: string
@@ -15382,6 +15516,10 @@ components:
               name: {type: string}
               text: {type: string}
               at: {type: string, format: date-time}
+        cut:
+          type: integer
+          minimum: 0
+          description: How many of the source's oldest turns were left out so the rest fit 200 turns and 128 KiB, as a side thread opened from a long session is seeded. Absent when none were.
     ThreadForkSummary:
       description: One fork of a conversation at a glance, without its saved history.
       type: object
@@ -16108,8 +16246,10 @@ components:
       description: |
         One place in a project where threads live. Its name is its identity
         in the project and never changes. A channel has its project's
-        visibility. `general` is in every project and reads as version 0
-        until it is first written.
+        visibility unless `members` restricts it. `general` is in every
+        project and reads as version 0 until it is first written. A
+        restricted channel the caller is not in is never listed, and a
+        request naming it answers as one naming a channel that is not there.
       type: object
       required: [project, name, version, created_at, updated_at]
       properties:
@@ -16134,6 +16274,10 @@ components:
             bindings then read as bound at the channel's last change.
           type: string
           format: date-time
+        members: {$ref: "#/components/schemas/ChannelMembers"}
+        members_file:
+          description: The platform file declares `members`. A file that stops declaring them restores the project's audience.
+          type: boolean
         archived:
           description: It and its threads stay, and it takes no new threads.
           type: boolean
@@ -16167,8 +16311,23 @@ components:
         purpose: {type: string, maxLength: 200}
         default: {type: string}
         slack: {$ref: "#/components/schemas/SlackBinding"}
+        members: {$ref: "#/components/schemas/ChannelMembers"}
+    ChannelMembers:
+      description: |
+        Who reads a restricted channel, and every thread, run, file and
+        notification in it: the project's readers who match an entry, a
+        subject or `role:<name>` for its holders (a machine matches only its
+        own subject). Absent or null inherits the project's audience; `[]`
+        closes the channel to everyone but `projects:govern`. At most 100,
+        none blank, `*` or twice. `general` always inherits, a restricted
+        channel is bound to no Slack channel, and one that is a client's home
+        or holds threads from Slack or GitHub is not restricted (409). Whoever
+        writes a list matches it, unless they hold `projects:govern`.
+      type: [array, "null"]
+      maxItems: 100
+      items: {type: string, maxLength: 255}
     ChannelUpdate:
-      description: A channel's title, purpose, default and Slack binding, as a whole.
+      description: A channel's title, purpose, default and Slack binding, as a whole, and its members when the body names them.
       type: object
       additionalProperties: false
       required: [version]
@@ -16178,6 +16337,9 @@ components:
         purpose: {type: string, maxLength: 200}
         default: {type: string}
         slack: {$ref: "#/components/schemas/SlackBinding"}
+        members:
+          description: Left out keeps the channel's members; null restores the project's audience; `[]` closes it; a list restricts it (ChannelMembers).
+          allOf: [{$ref: "#/components/schemas/ChannelMembers"}]
     SlackBinding:
       description: |
         The Slack channel a channel is bound to: a Slack thread there is a
@@ -20852,6 +21014,9 @@ components:
           description: Host context shown to the model next to the body's own fields.
           type: object
           additionalProperties: {type: string}
+        ephemeral:
+          description: What the model is sent ahead of this request for its turn only, such as the asking person's briefing and notes. A conversation's history never keeps it, so no later turn is sent it.
+          type: string
     EventReference:
       description: One thing a request refers to, an agent or a person it names, a place it points at, or a link it carries.
       type: object
@@ -21587,6 +21752,9 @@ components:
           maxItems: 10
           items: {type: string, maxLength: 200}
           description: Repositories ("owner/name") the session works on.
+        side:
+          type: boolean
+          description: "A private side thread: its starter's conversation with one agent, opened from the session `parent` names with POST /api/sessions/{id}/side. It is always private, no other person ever takes part in it, and it is read only while its starter reads the session it came from."
     MessageFeedbackInput:
       type: object
       additionalProperties: false
@@ -22166,6 +22334,19 @@ components:
         more:
           description: How many elements were left out for being over the limit.
           type: integer
+    SideThreadInput:
+      description: A private side thread's agent and first message.
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        agent: {type: string, description: "The agent to talk to. Empty is the session's own."}
+        text: {type: string, maxLength: 8000}
+        uploads:
+          type: array
+          maxItems: 5
+          description: Inline uploaded files, at most 25 MiB decoded bytes in total.
+          items: {$ref: "#/components/schemas/Upload"}
     SessionPostInput:
       description: A session message with optional routing to a mentioned agent.
       type: object

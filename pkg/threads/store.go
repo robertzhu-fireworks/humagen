@@ -118,6 +118,20 @@ type head struct {
 	Posters     []string `json:"posters,omitempty"`
 	PostersMore bool     `json:"posters_more,omitempty"`
 	PostersKept bool     `json:"posters_kept,omitempty"`
+	// PrivateFor are the people one of whose turns here read with their own
+	// account, at most maxPosters, and PrivateForMore that more did.
+	PrivateFor     []string `json:"private_for,omitempty"`
+	PrivateForMore bool     `json:"private_for_more,omitempty"`
+	// TranscriptPrivateFor are those of them whose turn was the session
+	// agent's own, so its transcript holds what their account returned.
+	TranscriptPrivateFor     []string `json:"transcript_private_for,omitempty"`
+	TranscriptPrivateForMore bool     `json:"transcript_private_for_more,omitempty"`
+	// PersonalTranscript says a turn here was sent a person's own layers
+	// (their briefing or notes) in the text a session agent's transcript
+	// keeps. PersonalScanned says the thread's turns from before this was
+	// kept were read for one: a thread made since holds none.
+	PersonalTranscript bool `json:"personal_transcript,omitempty"`
+	PersonalScanned    bool `json:"personal_scanned,omitempty"`
 }
 
 // counts is how many threads a tenant holds records of, and each project,
@@ -470,7 +484,7 @@ func (s *Store) open(tenantName string, in Thread, m *Message, at time.Time) (Th
 				return err
 			}
 		}
-		h := head{Thread: t, Layout: layout, PostersKept: true}
+		h := head{Thread: t, Layout: layout, PostersKept: true, PersonalScanned: true}
 		if m != nil {
 			first = m.clone()
 			h = h.posted(first.By)
@@ -542,6 +556,11 @@ func (s *Store) edit(tenantName, id string, fn func(h *head, w *write) error) (h
 			out = cur
 			return nil
 		} else if err != nil {
+			return err
+		}
+		// Whatever a write changed, a side thread stays its starter's
+		// alone: this is the one check every write passes.
+		if err := next.sideHeld(); err != nil {
 			return err
 		}
 		next.movedBy = ""
@@ -1684,4 +1703,99 @@ func (h head) posted(by string) head {
 	}
 	h.Posters = append(slices.Clone(h.Posters), by)
 	return h
+}
+
+// MarkPrivateFor records that a turn in a thread read with person's own
+// account; transcript says the turn was the session agent's own, answered
+// from its transcript. Marking someone already marked writes nothing. The
+// thread's version is unchanged.
+func (s *Store) MarkPrivateFor(tenantName, id, person string, transcript bool) error {
+	if person == "" {
+		return fmt.Errorf("%w: a private turn names its person", ErrInvalid)
+	}
+	return state.Retry(func() error {
+		cur, v, err := s.writable(tenantName, id)
+		if err != nil {
+			return err
+		}
+		rec := cur
+		rec.Thread = cur.clone()
+		changed := false
+		rec.PrivateFor, rec.PrivateForMore, changed = addCapped(cur.PrivateFor, cur.PrivateForMore, person)
+		if transcript {
+			var more bool
+			rec.TranscriptPrivateFor, rec.TranscriptPrivateForMore, more = addCapped(cur.TranscriptPrivateFor, cur.TranscriptPrivateForMore, person)
+			changed = changed || more
+		}
+		if !changed {
+			return nil
+		}
+		w := s.write()
+		w.at(tenantName, threadKey(id), rec, v)
+		return w.commit(s)
+	})
+}
+
+// MarkPersonalTranscript records that a turn in a thread was sent a person's
+// own layers in the text a session agent's transcript keeps; scanned also
+// records that the thread's older turns were read for one. Marking what is
+// already marked writes nothing. The thread's version is unchanged.
+func (s *Store) MarkPersonalTranscript(tenantName, id string, held, scanned bool) error {
+	return state.Retry(func() error {
+		cur, v, err := s.writable(tenantName, id)
+		if err != nil {
+			return err
+		}
+		if (!held || cur.PersonalTranscript) && (!scanned || cur.PersonalScanned) {
+			return nil
+		}
+		rec := cur
+		rec.Thread = cur.clone()
+		rec.PersonalTranscript = cur.PersonalTranscript || held
+		rec.PersonalScanned = cur.PersonalScanned || scanned
+		w := s.write()
+		w.at(tenantName, threadKey(id), rec, v)
+		return w.commit(s)
+	})
+}
+
+// PersonalTranscript reports whether a turn in a thread was sent a person's
+// own layers in the text a session agent's transcript keeps, and whether
+// the thread's older turns were read for one (MarkPersonalTranscript).
+func (s *Store) PersonalTranscript(tenantName, id string) (held, scanned bool, err error) {
+	h, _, err := s.lookup(tenantName, id)
+	if err != nil {
+		return false, false, err
+	}
+	return h.PersonalTranscript, h.PersonalScanned, nil
+}
+
+// addCapped is names with name added, at most maxPosters of them, and more
+// set past that; changed says whether anything was added.
+func addCapped(names []string, more bool, name string) ([]string, bool, bool) {
+	switch {
+	case slices.Contains(names, name), more && len(names) >= maxPosters:
+		return names, more, false
+	case len(names) >= maxPosters:
+		return names, true, true
+	}
+	return append(slices.Clone(names), name), more, true
+}
+
+// PrivateForOthers reports whether a turn in a thread read with the own
+// account of anyone but person: any turn, or with transcript only the
+// session agent's own.
+func (s *Store) PrivateForOthers(tenantName, id, person string, transcript bool) (bool, error) {
+	h, _, err := s.lookup(tenantName, id)
+	if err != nil {
+		return false, err
+	}
+	names, more := h.PrivateFor, h.PrivateForMore
+	if transcript {
+		names, more = h.TranscriptPrivateFor, h.TranscriptPrivateForMore
+	}
+	if more {
+		return true, nil
+	}
+	return slices.ContainsFunc(names, func(who string) bool { return who != person }), nil
 }

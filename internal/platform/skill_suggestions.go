@@ -68,13 +68,13 @@ func (p *Platform) SuggestSkills(who auth.Principal, in SkillSuggestionsInput) (
 	person := humanSubject(who)
 	// Her own skills only where she alone reads: a new conversation that
 	// starts private, or her own private one as her plugins and live
-	// sources require (ownThread).
+	// sources require (ownPrivateThread).
 	alone := in.Visibility == string(threads.Private)
 	if in.Thread != "" {
 		if !p.SeesThread(who, in.Thread) {
 			return out, threads.ErrNotFound
 		}
-		alone = person != "" && p.ownThread(who.Tenant, in.Thread, person) == nil
+		alone = person != "" && p.ownPrivateThread(who.Tenant, in.Thread, person) == nil
 	}
 	if person == "" || !p.suggestsSkills(who.Tenant, person) {
 		return out, nil
