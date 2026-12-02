@@ -1,5 +1,75 @@
 # Changelog
 
+## 0.224.0 (2026-12-02)
+
+### Features
+
+- **sessions**: private side threads with one agent inside a shared session (#617) ([53c9827](https://github.com/urmzd/humagen/commit/53c9827a715a86a6cccc0c71b32989813d71b94f))
+
+### Bug Fixes
+
+- **platform**: keep a person's private answer from other people's later turns in a shared conversation (#634) ([fead163](https://github.com/urmzd/humagen/commit/fead1631ff878e94c0dad29001399e50a2ef890f))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.223.0...v0.224.0)
+
+
+## 0.223.0 (2026-12-02)
+
+### Features
+
+- **skills**: load the requesting person's own skills mid-run (#613) ([a8fa4ee](https://github.com/urmzd/humagen/commit/a8fa4ee000822433e8c253e9003f3ce14ecd416d))
+
+### Bug Fixes
+
+- **context**: keep <, > and & as written in a console turn's JSON (#633) ([84e6a6f](https://github.com/urmzd/humagen/commit/84e6a6fa45853485593343c2a70c7d448f31de6c))
+
+### Performance
+
+- **console**: a change of screen waits on its own reads, and a press during the fade is taken (#631) ([02dab6a](https://github.com/urmzd/humagen/commit/02dab6aeea6f93e711f99935e41154ac7e0cf150))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.222.0...v0.223.0)
+
+
+## 0.218.0 (2026-12-02)
+
+### Features
+
+- **router**: a workspace router setting that asks agents whether to join (#614) ([e6fc748](https://github.com/urmzd/humagen/commit/e6fc748aae6903d9f6629776ff89c8481bd37f03))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.217.0...v0.218.0)
+
+
+## 0.217.0 (2026-12-01)
+
+### Features
+
+- **console**: report what the browser measures of each page to the server's metrics (#612) ([f142978](https://github.com/urmzd/humagen/commit/f14297824a66c79ddc7ce4d454f217ee78389b44))
+
+### Performance
+
+- **api**: read the inbox and the projects in tens of statements, not thousands (#627) ([42f210b](https://github.com/urmzd/humagen/commit/42f210b0a7dae8a893b5c4cf0fa054f0e898f384))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.216.0...v0.217.0)
+
+
+## 0.216.0 (2026-12-01)
+
+### Features
+
+- **metrics**: count requests by route and SQL statements by table, and say the server's time on every response (#611) ([da61271](https://github.com/urmzd/humagen/commit/da61271be83f822cc69bee1d52d51f552da2e84a))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.215.1...v0.216.0)
+
+
+## 0.215.1 (2026-12-01)
+
+### Bug Fixes
+
+- **console**: soft rounded app rows, and no focus ring left by a pointer's click (#610) ([90b70d4](https://github.com/urmzd/humagen/commit/90b70d47917b41dd6d330051f401beba36310391))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.215.0...v0.215.1)
+
+
 ## 0.215.0 (2026-12-01)
 
 ### Features

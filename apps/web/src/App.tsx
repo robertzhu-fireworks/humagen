@@ -40,6 +40,7 @@ import {
   AgentOperations,
   AgentStore,
   Agents,
+  AlertsPage,
   Assignments,
   Audit,
   Automations,
@@ -87,7 +88,7 @@ import {
   useRoute,
 } from "./route.ts";
 import { reflects } from "./runsRead.ts";
-import { AlertsPage, HomeStarted, SessionsPage, useSessionAttention } from "./SessionCenter.tsx";
+import { HomeStarted, SessionsPage, useSessionAttention } from "./SessionCenter.tsx";
 import { DrawerButton, Sidebar, useEdgeSwipe } from "./Sidebar.tsx";
 import { DRAWER_BELOW, SIDEBAR_KEY, sidebarStartsOpen } from "./sidebarState.ts";
 import { syncThemeColor } from "./standalone.ts";
@@ -228,12 +229,6 @@ function Centered({ children }: { children: React.ReactNode }) {
 export const BUILTIN_ANALYST = "humagen-analyst";
 /** The helper that builds agents with you: the entry agent, which took over from the builder. */
 export const BUILTIN_BUILDER = "humagen";
-
-function greeting(name: string): string {
-  const h = new Date().getHours();
-  const part = h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
-  return name ? `${part}, ${name.split(" ")[0]}` : part;
-}
 
 /** Whether the window is narrow enough that the sidebar is a drawer. */
 function useNarrow(): boolean {
@@ -530,7 +525,9 @@ function Console({
     flying: number;
     waiting: RunEvent[];
     again: () => void;
-  }>({ held: null, flying: 0, waiting: [], again: () => {} });
+    /** The first read, made on arrival, has been made. */
+    arrived: boolean;
+  }>({ held: null, flying: 0, waiting: [], again: () => {}, arrived: false });
   // Everything a run starting or ending can change.
   const loadRuns = useCallback(() => {
     if (!can("runs:read")) return;
@@ -566,7 +563,10 @@ function Console({
     loadSuites();
     loadInbox();
     loadProjects();
-    setTick((t) => t + 1);
+    // The read made on arrival is no change: the page on view has just read
+    // what it shows, and a tick would have it read all of it a second time.
+    if (read.arrived) setTick((t) => t + 1);
+    read.arrived = true;
   }, [can, loadAlerts, loadSchedules, loadSuites, loadInbox, loadProjects]);
 
   useEffect(() => {
@@ -1114,6 +1114,7 @@ function Console({
                         `new:${route.page === "new" ? JSON.stringify([route.project, route.channel, route.agent, route.ask]) : ""}`
                       }
                       threadId={thread}
+                      branding={branding}
                       starters={hasSessions === false ? branding.starters : []}
                       me={me.principal.subject}
                       handle={me.handle ?? ""}
@@ -1128,6 +1129,8 @@ function Console({
                           ? {
                               point: route.fork,
                               bringBack: route.bringBack,
+                              side: route.side,
+                              onSide: () => go({ ...route, side: true }),
                               onFork: (point) =>
                                 go({ page: "conversation", id: route.id, fork: point }),
                               onBringBack: (run) =>
@@ -1185,8 +1188,9 @@ function Console({
                         memory: can("artifacts:read") && can("runs:write"),
                       }}
                       canCreateProject={can("projects:write")}
-                      greeting={greeting(shownName)}
+                      greeting={defaultCopy.home.askLabel}
                       personalProject={me.personal_project}
+                      suggestSkills={prefs.personal?.suggest_skills === true}
                       findHelp={can("projects:read") ? api.findHelp : undefined}
                       // Home is the greeting and the chat bar: nothing is listed under it.
                       home={<HomeStarted onHasSessions={setHasSessions} tick={tick} />}
@@ -1255,6 +1259,7 @@ function Console({
                           canRun={can("runs:write")}
                           canCreateProject={can("projects:write")}
                           personalProject={me.personal_project}
+                          suggestSkills={prefs.personal?.suggest_skills === true}
                           findHelp={can("projects:read") ? api.findHelp : undefined}
                           greeting=""
                           onProjectCreated={() => loadProjects()}

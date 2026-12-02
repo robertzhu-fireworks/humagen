@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/urmzd/humagen/internal/toolprovider"
+	"github.com/urmzd/humagen/pkg/toolprovider"
 	"github.com/urmzd/saige/flow/bus"
 	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/runtime"
@@ -162,6 +162,7 @@ func loadFiles(ctx context.Context, o Options, paths []string, keys credref.Reso
 	set("addr", sp.Server.Addr)
 	set("public-url", declaredPublicURL)
 	set("webhook-addr", sp.Server.WebhookAddr)
+	set("metrics-addr", sp.Server.MetricsAddr)
 	set("drain-grace", sp.Server.DrainGrace)
 	set("shutdown-timeout", sp.Server.ShutdownTimeout)
 	set("role", sp.Server.Role)
@@ -568,6 +569,12 @@ func applyWorkspace(ctx context.Context, p *platform.Platform, doc spec.Platform
 	}
 	if w.MemoryAgent != nil {
 		s.MemoryAgent = *w.MemoryAgent
+	}
+	if w.TriageAgent != nil {
+		s.TriageAgent = *w.TriageAgent
+	}
+	if r := w.Router; r != nil {
+		s.Router = platform.Router{Enabled: r.Enabled, Provider: r.Provider, Model: r.Model}
 	}
 	if h := w.History; h != nil {
 		if h.Mode != "" {

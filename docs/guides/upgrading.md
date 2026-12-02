@@ -2,6 +2,95 @@
 
 Steps an operator runs once, after a release that needs them.
 
+## A person's briefing and notes stay with that person
+
+From this release a person's briefing, and the personal notes they let into
+a project, go with a turn only where that person alone reads the answer:
+their own private console conversation, a direct message with the Slack
+app, or a run in their own project with no conversation. Nothing needs to
+be run.
+
+- A shared conversation, a session someone else was brought into, a
+  schedule's session and a run of a shared project (`POST /api/runs`
+  without a conversation) no longer get them.
+- They are sent for that turn only, ahead of its request. A session's
+  transcript and a run's recorded text no longer keep them.
+- A session started before this release whose agent was sent someone's
+  briefing or notes keeps them in its transcript. Once anyone else reads
+  that session, every later turn in it, its starter's too, is answered as a
+  handed-off session is: on its own, sent the conversation, and never that
+  transcript. The session is read once for this, on its next message.
+- Replace every process at once, or stop the old ones before the new ones
+  answer. A process still on an earlier release does not mark a session it
+  sends a briefing in, so a session it answers after a new process read it
+  is not found holding one.
+
+## Restricted channels and rolling back
+
+**Warning: once any channel is restricted, do not run a binary from before
+restricted channels against the same database.** A channel's `members` are
+kept in their own records (`cm:` keys in the `projects` namespace), apart
+from the channel's record, so no write of the channel drops them. A binary
+from before restricted channels does not know those records: it refuses to
+load a workspace that has one, and that workspace's projects stop answering
+until a newer binary runs. It never reads such a channel as open.
+
+- **Rolling deploy:** finish the rollout before anyone restricts a channel.
+  An older replica that is still running refuses the workspace from the
+  first restriction on.
+- **Rollback:** first remove every channel's `members`, with
+  `PUT /api/projects/{name}/channels/{channel}` and `"members": null`, or
+  by removing the field from the platform file, and check that no `cm:` or
+  `cx:` record is left. A `cx:` record stands for a deleted project whose
+  restricted channels its tombstone keeps; it goes only when that name is
+  taken again, so rolling back past one needs the snapshot. Otherwise,
+  restore a snapshot taken before the first restriction. Removing members
+  opens those channels to their projects' readers, so do it only when that
+  is acceptable.
+- **A reused name:** taking a deleted project's name again removes its `cx:`
+  record, so the check above passes, yet an older binary would read that
+  project's old restricted threads through the new project's roles. Once a
+  deleted project's name has been reused, do not roll back past this release.
+
+## The entry agent uses each person's plugins
+
+From this release the entry agent (`humagen`, or `branding.entry_agent`)
+holds `person_tools`. In a workspace whose `run.ceilings.tool_servers` allows
+a host, a person who connected a plugin there and approved its tools can ask
+the entry agent to use it, with no separate agent. Nothing changes where no
+host is allowed, or for a person who connected nothing.
+
+- Plugins work only where the person alone reads the conversation: their own
+  private conversation in the console, or a direct message with the Slack
+  app. Elsewhere the entry agent says to ask in a direct message.
+- Every write waits for that person's approval. The approval agent never
+  approves it in Auto.
+- Once a conversation has used a plugin, a call to another agent, a web
+  fetch or any other tool that sends data out waits for that person's
+  approval. A call that also needs someone else's approval is refused there.
+  A conversation whose plugins were used before this release is held this way
+  from the next time they are used in it.
+- An agent you declared only to use plugins, such as a `plugins` agent, is no
+  longer needed: the entry agent cannot call it with the person's tools, since
+  a called agent acts for nobody. Remove it from the Platform document, then
+  retire it in the console.
+
+To keep the entry agent from using plugins, list the tools runs may keep in
+`run.ceilings.tools` ([run settings](../reference/spec.md#run-settings)) and
+leave `person_tools` out. The list takes away every tool it does not name,
+background tools included, so name each tool your agents use. To turn plugins
+off for every agent, remove the hosts from `run.ceilings.tool_servers`.
+
+## An agent that loads any skill also loads a person's own
+
+From this release an agent whose `skills.loadable` is `[*]` may also load the
+published personal skills of the person it works for, in that person's own
+private conversation in the console or a direct message with the app, never
+where others read. A workspace or project skill of the same name always
+wins, and an agent that lists skills by name loads only those from the
+project chain, as before. To keep an agent to the project chain, list its
+skills by name instead of `[*]`.
+
 ## Reading linked accounts
 
 From this release a GitHub or Slack user acts for the person who linked

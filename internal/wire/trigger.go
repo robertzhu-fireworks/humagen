@@ -32,8 +32,12 @@ type Raise struct {
 	// Agent is the one agent it is for.
 	Agent string
 	// Channel is where the run answers. Empty is Channel(Tenant).
-	Channel     string
-	Text        string
+	Channel string
+	Text    string
+	// Ephemeral is sent to the model ahead of Text for this turn only, and
+	// never kept in a session's transcript (event.Request.Ephemeral): what
+	// belongs to the person asking, such as their briefing and notes.
+	Ephemeral   string
 	Actor       event.Actor
 	Context     map[string]string
 	Attachments []attachment.Attachment
@@ -44,7 +48,7 @@ type Raise struct {
 // NewEvent is the message.posted.v1 event r describes. Every run Humagen
 // raises itself, a call's child among them, is built here.
 func NewEvent(r Raise) event.Envelope {
-	req := event.Request{Text: r.Text, Actor: r.Actor, Attachments: r.Attachments}
+	req := event.Request{Text: r.Text, Ephemeral: r.Ephemeral, Actor: r.Actor, Attachments: r.Attachments}
 	if r.Agent != "" {
 		req.Mentions = []string{r.Agent}
 	}
@@ -143,6 +147,10 @@ func RequestOf(e event.Envelope) event.Request {
 // TextOf is the text a run was raised with.
 func TextOf(e event.Envelope) string { return RequestOf(e).Text }
 
+// EphemeralOf is what a run was sent ahead of its text for its turn only
+// (Raise.Ephemeral).
+func EphemeralOf(e event.Envelope) string { return RequestOf(e).Ephemeral }
+
 // ActorOf is who raised an event.
 func ActorOf(e event.Envelope) event.Actor { return RequestOf(e).Actor }
 
@@ -187,6 +195,12 @@ func update(e *event.Envelope, fn func(*event.Request)) {
 
 // SetText replaces the text a run is raised with.
 func SetText(e *event.Envelope, text string) { update(e, func(r *event.Request) { r.Text = text }) }
+
+// SetEphemeral replaces what a run is sent ahead of its text for its turn
+// only.
+func SetEphemeral(e *event.Envelope, text string) {
+	update(e, func(r *event.Request) { r.Ephemeral = text })
+}
 
 // SetActor replaces who an event is from.
 func SetActor(e *event.Envelope, a event.Actor) { update(e, func(r *event.Request) { r.Actor = a }) }
@@ -396,6 +410,11 @@ const MetaSlackSenderTeam = "_humagen.slack_sender_team"
 
 // MetaSession is pinned by platform admission, never accepted from ingress.
 const MetaSession = "_humagen.session"
+
+// MetaHandedOff marks a run answering in a session that was handed off: it
+// was sent the room, so admission keeps it out of the first agent's
+// transcript. Pinned by platform admission, never accepted from ingress.
+const MetaHandedOff = "_humagen.handed_off"
 
 // MetaSourceAlert links a run to the authorized alert that initiated its session.
 // Ingress copies are stripped; only immutable session identity may pin it.

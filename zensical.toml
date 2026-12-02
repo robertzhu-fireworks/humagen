@@ -20,6 +20,7 @@ nav = [
   { "Run Humagen" = [
     { "Local development" = "guides/develop.md" },
     { "Deployment" = "guides/deploy.md" },
+    { "Build a distribution" = "guides/distribution.md" },
     { "Architecture" = "architecture/overview.md" },
   ] },
   { "Reference" = [
@@ -27,6 +28,8 @@ nav = [
     { "Commands" = "reference/cli.md" },
     { "HTTP API" = "reference/api.md" },
     { "Permissions" = "reference/authorization.md" },
+    { "The public face" = "reference/extending.md" },
+    { "Metrics" = "reference/metrics.md" },
     { "Documentation index" = "catalog.md" },
   ] },
 ]

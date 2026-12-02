@@ -7,6 +7,7 @@ import {
   FINDING_TITLE,
   REVIEW_TITLE,
   type SessionFixtures,
+  SIDE_ASK,
   STEP_LIMIT_ANSWER,
 } from "./session-fixtures.ts";
 import {
@@ -27,6 +28,10 @@ export interface SessionScreen {
 }
 
 const composer = (page: Page) => page.locator('form[aria-label="Message"] textarea');
+
+/** The session's who-answers control under the composer, by what it says. */
+const whoAnswers = (page: Page, says: string) =>
+  page.getByRole("button", { name: `${defaultCopy.whoAnswers.label}: ${says}`, exact: true });
 
 async function readySession(page: Page): Promise<void> {
   await composer(page).waitFor();
@@ -84,9 +89,88 @@ async function filesReady(page: Page): Promise<void> {
 }
 
 /** A bounded acceptance set. Every state is captured at each configured width and theme. */
+/**
+ * A session's Details with its Memory section in view. Two notes are kept
+ * through the session's real memory route; a proposal, which only the memory
+ * agent makes, is added in the browser. A console from before the section
+ * shows Details as it was, so the same state captures both.
+ */
+async function memoryReady(page: Page, session: string): Promise<void> {
+  await readySession(page);
+  const section = page.locator('[data-section="memory"]');
+  const details = page.getByTestId("session-panel").first();
+  await details.waitFor();
+  await page.locator('[data-section="environment"]').first().waitFor();
+  if ((await section.count()) === 0) {
+    await page.waitForTimeout(500);
+    if ((await section.count()) === 0) return;
+  }
+  const id = session.split("/").pop() ?? "";
+  const origin = new URL(page.url()).origin;
+  const path = `/api/sessions/${id}/memory`;
+  const held = await page.request.get(`${origin}${path}`);
+  const notes = ((await held.json()) as { notes: { text: string }[] }).notes;
+  for (const text of [
+    "We keep the launch on November 12; marketing has booked the press slot.",
+    "The developer owns the briefing; review the draft with Lena on Monday.",
+  ])
+    if (!notes.some((n) => n.text === text)) {
+      const r = await page.request.post(`${origin}${path}`, {
+        data: { text },
+        headers: { origin },
+      });
+      assert.equal(r.status(), 201, await r.text());
+    }
+  await page.route(new RegExp(`${path}$`), async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    body.notes.push({
+      id: "m_screens_proposal",
+      text: "Open question: does the press kit need the pricing page?",
+      source: "consolidated",
+      status: "pending",
+      at: new Date().toISOString(),
+    });
+    await route.fulfill({ response, json: body });
+  });
+  // Beside the sidebar and the docked Details at 1024, the session's header
+  // has no room left for its title (a fault of the header, not of Memory):
+  // the sidebar is folded there, as a person reading Details would.
+  const width = page.viewportSize()?.width ?? 0;
+  if (width >= 1024 && width < 1280)
+    await page.evaluate(() => localStorage.setItem("humagen.sidebar", "0"));
+  await page.reload();
+  await readySession(page);
+  await page.evaluate(() => localStorage.removeItem("humagen.sidebar"));
+  await section.getByText(defaultCopy.sessionPanel.memoryProposed, { exact: true }).waitFor();
+  await section.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+}
+
 export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
   const session = `/messages/${ids.work.id}`;
   return [
+    // A shared session's menu, which offers Side Thread; before side threads, without it.
+    {
+      name: "session-shared",
+      path: `/messages/${ids.shared.id}`,
+      act: async (page) => {
+        await readySession(page);
+        await page.locator('h1 button[aria-haspopup="menu"]').click();
+        await page.getByRole("menu", { name: "Session actions" }).waitFor();
+      },
+    },
+    ...(ids.side ? sideThreadScreens(ids.shared.id, ids.side.id) : []),
+    // Share offers #pricing, restricted to its members; before restricted channels, open.
+    {
+      name: "share-restricted-channel",
+      path: `/messages/${ids.draft}?share=1`,
+      act: async (page) => {
+        const channel = page.locator('select:has(option[value="pricing"])');
+        await channel.waitFor();
+        await channel.selectOption("pricing");
+      },
+    },
     {
       name: "session-inline-code",
       path: `/messages/${ids.inlineCode.id}`,
@@ -208,9 +292,9 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       path: "/",
       act: async (page) => {
         await composer(page).fill("Keep this unsent draft while choosing context.");
-        // The session's settings beside +: the menu opens with its rows, and the draft stays.
-        await page.getByRole("button", { name: defaultCopy.chat.setup.label, exact: true }).click();
-        const menu = page.getByRole("dialog", { name: defaultCopy.chat.setup.label, exact: true });
+        // The session's settings under +: the menu opens with its rows, and the draft stays.
+        await page.getByRole("button", { name: defaultCopy.chat.plus, exact: true }).click();
+        const menu = page.getByRole("dialog", { name: defaultCopy.chat.menu, exact: true });
         for (const id of ["project", "agents", "repos", "image"])
           await menu.locator(`[data-pane-row="${id}"]`).waitFor();
         assert.equal(
@@ -244,9 +328,10 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
           rows.evaluateAll((items) =>
             items.map((item) => {
               const { top, height: rowHeight, right } = item.getBoundingClientRect();
-              const boxes = [...item.querySelectorAll("button")].map((button) =>
-                button.getBoundingClientRect(),
-              );
+              // The row's actions; the triage line under the title opens a panel, not an action.
+              const boxes = [
+                ...item.querySelectorAll("button:not([aria-controls^='triage-'])"),
+              ].map((button) => button.getBoundingClientRect());
               const lead = boxes[0]?.y ?? top;
               const title = item.querySelector("a > span");
               return {
@@ -296,7 +381,7 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         const secondRow = rows.nth(1);
         await secondRow.evaluate((row) => {
           const title = row.querySelector("a > span");
-          const action = row.querySelector("button > span");
+          const action = row.querySelector("button:not([aria-controls^='triage-']) > span");
           if (title)
             title.textContent = "A title for an alert with unusually long details ".repeat(5);
           if (action)
@@ -318,6 +403,25 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         }
         await page.reload();
         await alerts.getByRole("button", { name: "Review Approval", exact: true }).waitFor();
+      },
+    },
+    {
+      // Every alert is labelled as it opens: here by the rules, since the
+      // fixture's workspace chose no triage agent. Its line opens the panel.
+      name: "alerts-triage",
+      path: "/alerts",
+      act: async (page) => {
+        await page.getByText(ALERT_TITLE, { exact: true }).waitFor();
+        const toggle = page.getByRole("button", {
+          name: `Show suggested triage for ${ALERT_TITLE}`,
+          exact: true,
+        });
+        await toggle.click();
+        const panel = page.getByRole("region", { name: "Suggested triage", exact: true });
+        await panel.waitFor();
+        await panel.getByText("Probable cause", { exact: true }).waitFor();
+        assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+        assert.match(page.url(), /[?&]alert=al-/, "the open triage has an address");
       },
     },
     {
@@ -380,6 +484,10 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         const action = await manage.boundingBox();
         const menu = await more.boundingBox();
         const row = await github.boundingBox();
+        // A soft rounded row keeps its controls inside its padding.
+        const inset = await github.evaluate((li) =>
+          Number.parseFloat(getComputedStyle(li).paddingRight),
+        );
         assert.ok(action && menu && row);
         assert.ok(
           Math.abs(menu.y + menu.height / 2 - (action.y + action.height / 2)) <= 1,
@@ -387,7 +495,7 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         );
         assert.ok(menu.x >= action.x + action.width, "the menu follows the status button");
         assert.ok(
-          Math.abs(menu.x + menu.width - (row.x + row.width)) <= 1,
+          Math.abs(menu.x + menu.width - (row.x + row.width - inset)) <= 1,
           "the menu ends the row",
         );
       },
@@ -631,27 +739,72 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
           if (icon)
             assert.deepEqual(icon, { width: 18, height: 18 }, "Composer icons share a size");
         }
-        // The approval mode is a pill with its icon and word: as tall as the
-        // controls beside it, at least as wide, with a smaller icon.
-        const pill = await page
-          .getByRole("button", { name: /^Approval mode: / })
-          .evaluateAll(measure);
-        assert.equal(pill.buttons.length, 1, "the approval mode is one control");
-        for (const { width, height, icon } of pill.buttons) {
-          assert.equal(
-            height,
-            pill.target,
-            "the approval pill is as tall as the composer's controls",
-          );
-          assert.ok(width >= pill.target, "the approval pill is at least a target wide");
-          assert.deepEqual(icon, { width: 14, height: 14 }, "the approval pill's icon is 14px");
-        }
+        const mode = page.getByRole("button", { name: /^Approval mode: / });
+        assert.equal(await mode.count(), 1, "the composer has one approval mode button");
+        assert.match((await mode.innerText()).trim(), /^(Manual|Auto)$/);
+        const { target, buttons } = await mode.evaluateAll(measure);
+        const [button] = buttons;
+        assert.ok(button);
+        assert.equal(button.height, target, "the mode matches the other controls' height");
+        assert.ok(button.width >= target, "the mode has a full hit target");
+        assert.equal(button.icon, undefined, "the mode button shows only its name");
         // An answer shows its steps and called agents in itself: nothing under it opens them again.
         assert.equal(
           await page.getByTestId("worked").count(),
           0,
           "no activity control under an answer",
         );
+      },
+    },
+    // DES-093: who answers a session's untagged messages, as quiet text under the composer.
+    {
+      name: "composer-who-answers",
+      path: `/messages/${ids.whoAgent.id}`,
+      act: async (page) => {
+        await readySession(page);
+        await whoAnswers(page, "@screens-writer answers").click();
+        const menu = page.getByRole("menu", { name: defaultCopy.whoAnswers.label, exact: true });
+        await menu.getByRole("menuitemradio", { name: /Agents decide/ }).waitFor();
+        await menu.locator("[data-hand-to]").first().waitFor();
+      },
+    },
+    {
+      name: "composer-who-answers-decide",
+      path: `/messages/${ids.whoDecide.id}`,
+      act: async (page) => {
+        await readySession(page);
+        await whoAnswers(page, defaultCopy.whoAnswers.decide).waitFor();
+      },
+    },
+    {
+      name: "composer-who-answers-named",
+      path: `/messages/${ids.whoNamed.id}`,
+      act: async (page) => {
+        await readySession(page);
+        await whoAnswers(page, defaultCopy.whoAnswers.named).waitFor();
+        await page.locator("[data-unanswered]").first().waitFor();
+        await page.locator('[data-who-answers-change="named"]').waitFor();
+      },
+    },
+    {
+      name: "composer-post-only",
+      path: `/messages/${ids.whoAgent.id}`,
+      act: async (page) => {
+        await readySession(page);
+        await whoAnswers(page, "@screens-writer answers").click();
+        await page
+          .getByRole("menuitemcheckbox", { name: new RegExp(defaultCopy.whoAnswers.postOnly) })
+          .click();
+        await whoAnswers(page, defaultCopy.whoAnswers.postOnlyOn).waitFor();
+      },
+    },
+    {
+      name: "session-handoff",
+      path: `/messages/${ids.handedOff.id}`,
+      act: async (page) => {
+        await readySession(page);
+        await page.locator('[data-handoff="screens-reader"]').waitFor();
+        await whoAnswers(page, "@screens-reader answers").waitFor();
       },
     },
     {
@@ -733,6 +886,12 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       act: filesReady,
     },
     {
+      // DES-093: a session's own memory, in its Details.
+      name: "session-details-memory",
+      path: `${session}?panel=details`,
+      act: (page) => memoryReady(page, session),
+    },
+    {
       name: "session-approval",
       path: `/messages/${ids.approval.id}`,
       act: async (page) => {
@@ -752,6 +911,32 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         await page.getByText(REVIEW_TITLE, { exact: true }).waitFor();
         await page.getByText(FINDING_TITLE, { exact: true }).waitFor();
         assert.equal(await page.getByText('"format"', { exact: true }).count(), 0);
+      },
+    },
+  ];
+}
+
+/** The Side Thread sheet over a shared session, and a side thread opened from it. */
+function sideThreadScreens(shared: string, side: string): SessionScreen[] {
+  const words = defaultCopy.sideThread;
+  return [
+    {
+      name: "side-thread-sheet",
+      path: `/messages/${shared}?side=1`,
+      act: async (page) => {
+        await readySession(page);
+        const sheet = page.getByRole("dialog", { name: words.title, exact: true });
+        await sheet.getByRole("option", { name: "screens-writer" }).waitFor({ state: "attached" });
+        await sheet.getByLabel(words.message).fill(SIDE_ASK);
+      },
+    },
+    {
+      name: "side-thread",
+      path: `/messages/${side}`,
+      act: async (page) => {
+        await readySession(page);
+        await page.getByText(words.only, { exact: true }).waitFor();
+        await page.getByRole("link", { name: words.from, exact: true }).waitFor();
       },
     },
   ];

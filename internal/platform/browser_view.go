@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/urmzd/humagen/internal/toolprovider"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/audit"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/operations"
+	"github.com/urmzd/humagen/pkg/toolprovider"
 	saigetypes "github.com/urmzd/saige/agent/types"
 )
 
@@ -215,7 +215,7 @@ func (p *Platform) SessionBrowser(ctx context.Context, who auth.Principal, id st
 	if err != nil {
 		return BrowserView{}, err
 	}
-	if th.Session == nil || th.Session.Agent == "" {
+	if th.Session == nil || th.Answering() == "" {
 		return BrowserView{}, ErrNoBrowser
 	}
 	if who.Kind != auth.User {
@@ -228,7 +228,7 @@ func (p *Platform) SessionBrowser(ctx context.Context, who auth.Principal, id st
 	if in, err = in.checked(); err != nil {
 		return BrowserView{}, err
 	}
-	agent := th.Session.Agent
+	agent := th.Answering()
 	rev, err := p.Catalog().Get(ctx, who.Tenant, agent, 0)
 	if err != nil {
 		return BrowserView{}, ErrNoBrowser

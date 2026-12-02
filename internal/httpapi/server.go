@@ -48,6 +48,7 @@ import (
 	"github.com/urmzd/humagen/pkg/library"
 	"github.com/urmzd/humagen/pkg/marks"
 	"github.com/urmzd/humagen/pkg/memory"
+	"github.com/urmzd/humagen/pkg/metrics"
 	"github.com/urmzd/humagen/pkg/notifications"
 	"github.com/urmzd/humagen/pkg/operations"
 	"github.com/urmzd/humagen/pkg/people"
@@ -84,6 +85,9 @@ type Server struct {
 	Branding *branding.Set
 	// Ready answers /readyz. Nil is ready whenever the server answers.
 	Ready *ready.Gate
+	// Metrics counts and times every request by its route, and tells each
+	// caller how long the server took (Server-Timing). Nil counts nothing.
+	Metrics *metrics.Set
 }
 
 // Handler returns the server's routes.
@@ -254,6 +258,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/read-audit", s.authed(auth.ProjectsGovern, s.listReadAudit))
 	mux.HandleFunc("GET /api/settings", s.authed(auth.AgentsRead, s.getSettings))
 	mux.HandleFunc("PUT /api/settings", s.authed(auth.AgentsWrite, s.putSettings))
+	mux.HandleFunc("PUT /api/settings/router", s.authed(auth.ClientsWrite, s.putRouter))
 	mux.HandleFunc("GET /api/runs/{id}", s.authed(auth.RunsRead, s.seenRun(s.getRun)))
 	mux.HandleFunc("GET /api/github/source", s.authed(auth.RunsRead, s.getGitHubSource))
 	mux.HandleFunc("GET /api/github/pull", s.authed(auth.RunsRead, s.getGitHubPull))
@@ -282,6 +287,7 @@ func (s *Server) Handler() http.Handler {
 	s.corpusRoutes(mux)
 	s.preferenceRoutes(mux)
 	s.markRoutes(mux)
+	s.vitalRoutes(mux)
 	s.projectRoutes(mux)
 	s.peopleRoutes(mux)
 	s.voiceRoutes(mux)
@@ -299,7 +305,7 @@ func (s *Server) Handler() http.Handler {
 	// A cookie authenticates a browser without the page's consent, so a
 	// state-changing request from another origin is refused before it reaches
 	// a handler. Bearer callers are not browsers and are unaffected.
-	return headers(http.NewCrossOriginProtection().Handler(mux))
+	return s.Metrics.HTTP(s.Log, headers(http.NewCrossOriginProtection().Handler(mux)))
 }
 
 // headers sets the response headers every route should carry.
@@ -359,7 +365,7 @@ func (s *Server) authed(perm auth.Permission, h handler) http.HandlerFunc {
 		}
 		bodyLimit := int64(maxBody)
 		switch r.Pattern {
-		case "POST /api/messages", "POST /api/messages/{id}", "POST /api/sessions", "POST /api/sessions/{id}/messages", "POST /api/threads", "POST /api/threads/{id}/messages":
+		case "POST /api/messages", "POST /api/messages/{id}", "POST /api/sessions", "POST /api/sessions/{id}/messages", "POST /api/sessions/{id}/side", "POST /api/threads", "POST /api/threads/{id}/messages":
 			bodyLimit = 4*(platform.MaxUploadBytes/3+1) + maxBody
 		case "POST /api/library/skills":
 			// A package's files travel as base64, beside its other fields.
@@ -377,7 +383,9 @@ func (s *Server) authed(perm auth.Permission, h handler) http.HandlerFunc {
 		r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
 		// A route registered for GET also answers HEAD, and both are reads.
 		read := strings.HasPrefix(r.Pattern, http.MethodGet+" ")
-		if !read {
+		// A browser's report of itself changes nothing a person keeps, and
+		// one comes with every screen: it is counted, not logged.
+		if !read && r.Pattern != vitalsPattern {
 			s.Log.Info("httpapi: change", "subject", who.Subject, "kind", who.Kind, "tenant", who.Tenant,
 				"method", r.Method, "path", r.URL.Path)
 		}
@@ -651,10 +659,12 @@ func (s *Server) agentHistory(w http.ResponseWriter, r *http.Request, who auth.P
 // agentOwner resolves the agent in the path to its memory owner, or answers
 // 404. A name that is a project's owner is no agent's, whatever the agents
 // are called, so a project's notes are reached only through the project's
-// routes, where projects:govern is asked for the wide ones.
+// routes, where projects:govern is asked for the wide ones. With ?project=
+// it is the agent's notes in that project, which the caller must see; with
+// none, or the workspace's, its workspace-wide notes.
 func (s *Server) agentOwner(w http.ResponseWriter, r *http.Request, who auth.Principal) (string, bool) {
 	name := r.PathValue("name")
-	if _, isProject := memory.OwnerProject(name); isProject {
+	if _, isProject := memory.OwnerProject(name); isProject || strings.ContainsAny(name, ":/") {
 		s.problem(w, fmt.Errorf("%w: no agent called %q", wire.ErrNotFound, name))
 		return "", false
 	}
@@ -662,19 +672,33 @@ func (s *Server) agentOwner(w http.ResponseWriter, r *http.Request, who auth.Pri
 		s.problem(w, err)
 		return "", false
 	}
-	return name, true
+	project := projects.NameOf(r.URL.Query().Get("project"))
+	if project != projects.Root && (!s.P.HasProject(who.Tenant, project) || !s.P.Seer(who).Project(project)) {
+		s.problem(w, fmt.Errorf("%w: %q", projects.ErrNotFound, project))
+		return "", false
+	}
+	return memory.AgentOwnerIn(project, name), true
 }
 
 // agentToChange is agentOwner for a change to what the agent remembers. An
-// agent that lives in a project is that project's to change, as its spec is.
+// agent that lives in a project is that project's to change, as its spec is,
+// and its notes in a project take, too, the right to change that project's
+// notes.
 func (s *Server) agentToChange(w http.ResponseWriter, r *http.Request, who auth.Principal) (string, bool) {
 	owner, found := s.agentOwner(w, r, who)
 	if !found {
 		return "", false
 	}
-	if err := s.P.OwnsHome(who, owner); err != nil {
+	project, agent, _ := memory.OwnerAgent(owner)
+	if err := s.P.OwnsHome(who, agent); err != nil {
 		s.problem(w, err)
 		return "", false
+	}
+	if project != projects.Root {
+		if err := s.P.MayChangeNotes(who, project); err != nil {
+			s.problem(w, err)
+			return "", false
+		}
 	}
 	return owner, true
 }
@@ -718,7 +742,7 @@ func (s *Server) addMemory(w http.ResponseWriter, r *http.Request, who auth.Prin
 		return
 	}
 	// A person writing a note is the approval.
-	attempt, err := s.P.BeginAudit(who, audit.Change{Action: "memory.remember", Resource: "memory", ID: owner, Scope: "agent", Agent: owner, Route: "POST /api/agents/{name}/memory", Rule: string(auth.AgentsWrite)})
+	attempt, err := s.P.BeginAudit(who, auditedOwner(audit.Change{Action: "memory.remember", Resource: "memory", ID: owner, Route: "POST /api/agents/{name}/memory", Rule: string(auth.AgentsWrite)}, owner))
 	if err != nil {
 		s.problem(w, err)
 		return
@@ -759,9 +783,12 @@ func (s *Server) approveMemory(w http.ResponseWriter, r *http.Request, who auth.
 // an agent or for a project, and says which.
 func (s *Server) pendingMemory(w http.ResponseWriter, _ *http.Request, who auth.Principal) {
 	type proposal struct {
-		Agent   string   `json:"agent,omitempty"`
-		Project string   `json:"project,omitempty"`
-		Note    noteView `json:"note"`
+		Agent string `json:"agent,omitempty"`
+		// AgentProject is the project an agent keeps the note in, for its
+		// notes there.
+		AgentProject string   `json:"agent_project,omitempty"`
+		Project      string   `json:"project,omitempty"`
+		Note         noteView `json:"note"`
 	}
 	out := []proposal{}
 	seer := s.P.Seer(who)
@@ -781,6 +808,8 @@ func (s *Server) pendingMemory(w http.ResponseWriter, _ *http.Request, who auth.
 				project = projects.RootAddress
 			}
 			out = append(out, proposal{Project: project, Note: s.viewNoteAs(who, p.Note)})
+		} else if project, agent, ok := memory.OwnerAgent(p.Agent); ok && project != projects.Root {
+			out = append(out, proposal{Agent: agent, AgentProject: project, Note: s.viewNoteAs(who, p.Note)})
 		} else {
 			out = append(out, proposal{Agent: p.Agent, Note: s.viewNoteAs(who, p.Note)})
 		}
@@ -996,7 +1025,13 @@ func (s *Server) previewJoin(w http.ResponseWriter, r *http.Request, who auth.Pr
 		notFound(w)
 		return
 	}
-	ds, err := s.P.Route(r.Context(), who.Tenant, q.Get("project"), q.Get("q"))
+	// Asking the router spends; a caller who may not start runs is told
+	// what search found, and nothing is asked.
+	route := s.P.SearchRoute
+	if who.Can(auth.RunsWrite) {
+		route = s.P.Route
+	}
+	ds, err := route(r.Context(), who.Tenant, q.Get("project"), q.Get("q"))
 	if err != nil {
 		s.problem(w, err)
 		return
@@ -1028,6 +1063,8 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request, who auth.Pr
 		fail(w, http.StatusBadRequest, "baseline is now the workspace default: set it with PUT /api/projects/~/agents")
 		return
 	}
+	// The router in a settings write is ignored: it changes through
+	// PUT /api/settings/router, which takes clients:write.
 	next := body.Settings
 	before := s.P.Settings(who.Tenant)
 	if err := s.P.SetSettingsBy(r.Context(), who, next); err != nil {
@@ -1044,6 +1081,22 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request, who auth.Pr
 	s.Log.Info("httpapi: settings changed", "subject", who.Subject, "tenant", who.Tenant,
 		"workspace_before", before.WorkspaceName, "workspace_after", saved.WorkspaceName, "first_setup", before.SetupAt.IsZero())
 	ok(w, http.StatusOK, s.P.Seer(who).Settings(saved))
+}
+
+// putRouter replaces the workspace's router setting. It takes clients:write,
+// as managing model providers does: the router spends on their keys.
+func (s *Server) putRouter(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	var body platform.Router
+	if !decode(w, r, &body) {
+		return
+	}
+	saved, err := s.P.SetRouter(who.Tenant, body)
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	s.Log.Info("httpapi: router changed", "subject", who.Subject, "tenant", who.Tenant, "enabled", saved.Enabled, "provider", saved.Provider, "model", saved.Model)
+	ok(w, http.StatusOK, saved)
 }
 
 func (s *Server) getRun(w http.ResponseWriter, r *http.Request, who auth.Principal) {

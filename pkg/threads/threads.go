@@ -220,6 +220,32 @@ type SessionIdentity struct {
 	// deployment's own) and the repositories it works on.
 	Image string   `json:"image,omitempty"`
 	Repos []string `json:"repos,omitempty"`
+	// Side marks a private side thread: one person's conversation with one
+	// agent, opened from a session they read (Parent) and seeded with what
+	// it held then. It is its starter's alone for as long as it exists: it
+	// is never shared and no other person takes part in it (sideHeld).
+	Side bool `json:"side,omitempty"`
+}
+
+// Side reports whether a conversation is a private side thread.
+func Side(t Thread) bool { return t.Session != nil && t.Session.Side }
+
+// sideHeld refuses a side thread that is no longer its starter's alone: one
+// that is shared, has no starter, sits under no session, or has another
+// person taking part.
+func (t Thread) sideHeld() error {
+	if !Side(t) {
+		return nil
+	}
+	if t.Visibility != Private || strings.TrimSpace(t.CreatedBy) == "" || !SessionParent(t.Session.Parent) {
+		return fmt.Errorf("%w: a side thread is its starter's alone, under the session it was opened from", ErrInvalid)
+	}
+	for _, p := range t.Participants {
+		if p.Kind == Person && p.Name != t.CreatedBy {
+			return fmt.Errorf("%w: a side thread is its starter's alone; no one else takes part in it", ErrInvalid)
+		}
+	}
+	return nil
 }
 
 // Bounds on a session's chosen image and repositories.
@@ -261,7 +287,53 @@ func (s SessionIdentity) Check() error {
 	return nil
 }
 
-// Thread retains storage compatibility while sessions have one immutable agent.
+// Who answers a conversation's messages that tag no agent (Thread.WhoAnswers).
+const (
+	// AnswersAgent: the conversation's own agent answers each of them: a
+	// session's agent, or a thread's selected agents and default.
+	AnswersAgent = "agent"
+	// AnswersDecide: the agents decide. Each agent asked whether it takes the
+	// message (pkg/join) answers it; where no router asks them, search picks
+	// the best match, and with no match the conversation's agent answers.
+	AnswersDecide = "decide"
+	// AnswersNamed: no agent answers until a message names one with @, so
+	// people talk freely.
+	AnswersNamed = "named"
+)
+
+// WhoAnswersModes are the modes a person may choose.
+var WhoAnswersModes = []string{AnswersAgent, AnswersDecide, AnswersNamed}
+
+// ConsolePlace starts the parent of a session the console started: a root a
+// person opened there.
+const ConsolePlace = "console://"
+
+// WhoAnswersOf is who answers t's untagged messages, and whether a person
+// chose it. Unchosen it is AnswersAgent: a session's agent answers, and a
+// thread that is no session answers as its own rules say (its selected
+// agents, then its default). Nothing but a person choosing changes it, so a
+// second person joining or a share never turns an agent off.
+func WhoAnswersOf(t Thread) (mode string, chosen bool) {
+	if t.WhoAnswers != "" {
+		return t.WhoAnswers, true
+	}
+	return AnswersAgent, false
+}
+
+// Answering is the agent that answers a session now: the one it was handed
+// to last (HandOff), else the one it was started for. For a thread that is no
+// session it is the thread's default.
+func (t Thread) Answering() string {
+	if t.Session == nil || t.Default != "" {
+		return t.Default
+	}
+	return t.Session.Agent
+}
+
+// Thread retains storage compatibility for sessions. A session's identity,
+// Session.Agent among it, never changes: its agent's transcript is kept under
+// it. Who answers the session changes by handing it off (Store.HandOff):
+// Default and Agents then name the agent it was handed to.
 type Thread struct {
 	Session *SessionIdentity `json:"session,omitempty"`
 	// ID is the conversation's id: its first run's, for a conversation from
@@ -289,6 +361,15 @@ type Thread struct {
 	// message's tags win over them. Mode is "" with fewer than two.
 	Agents []string `json:"agents,omitempty"`
 	Mode   string   `json:"mode,omitempty"`
+	// WhoAnswers is who answers its messages that tag no agent, as a person
+	// chose it: AnswersAgent, AnswersDecide or AnswersNamed. "" is the
+	// default WhoAnswersOf derives. It is changed on its own
+	// (Store.SetWhoAnswers).
+	WhoAnswers string `json:"who_answers,omitempty"`
+	// Handoffs counts how often a session was handed to another agent
+	// (Store.HandOff). Once it was, every agent answering it is sent the
+	// conversation, as an agent joining it is.
+	Handoffs int `json:"handoffs,omitempty"`
 	// Surface is the one thread elsewhere this thread is, such as a Slack
 	// thread: a client, its channel there and the thread's own id. It is
 	// fixed when the thread is started, and one surface is one thread.
@@ -481,8 +562,51 @@ type Message struct {
 	// Command is set on a message that records a command its writer ran in
 	// the session's sandbox, typed as "!" and the command. It starts no run:
 	// the agent reads it with the next message posted after it (Commands).
-	Command *Command  `json:"command,omitempty"`
-	At      time.Time `json:"at"`
+	Command *Command `json:"command,omitempty"`
+	// Handoff is set on the message that records a session handed to
+	// another agent (Store.HandOff). It starts no run.
+	Handoff *Handoff `json:"handoff,omitempty"`
+	// WhoAnswers is set on the message that records a change of who answers
+	// the conversation's untagged messages (Store.SetWhoAnswers). It starts
+	// no run.
+	WhoAnswers *WhoAnswersChange `json:"who_answers,omitempty"`
+	// Unanswered is RuleNamed on a message that tagged no agent where only a
+	// named agent answers, so nothing answered it.
+	Unanswered Rule      `json:"unanswered,omitempty"`
+	At         time.Time `json:"at"`
+}
+
+// WhoAnswersChange is who answered a conversation's untagged messages before
+// a person changed it, and after.
+type WhoAnswersChange struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// whoAnswersWords says a mode in a line of the transcript.
+var whoAnswersWords = map[string]string{
+	AnswersAgent:  "the session's agent",
+	AnswersDecide: "the agents decide",
+	AnswersNamed:  "only an agent named with @",
+}
+
+// WhoAnswersText is what the message recording a change of who answers
+// says, as the room's transcript reads it.
+func WhoAnswersText(from, to string) string {
+	return "Changed who answers untagged messages from " + whoAnswersWords[from] + " to " + whoAnswersWords[to] + "."
+}
+
+// Handoff is a session handed from one agent to another: the agent that
+// answered it and the agent that answers it from then on.
+type Handoff struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
+// HandoffText is what the message recording a handoff says, as the room's
+// transcript reads it.
+func HandoffText(from, to string) string {
+	return "Handed this conversation from @" + from + " to @" + to + "."
 }
 
 // Command is a command a person ran in a session's sandbox, and how it came
@@ -522,6 +646,14 @@ func (m Message) clone() Message {
 	if m.Command != nil {
 		c := *m.Command
 		m.Command = &c
+	}
+	if m.Handoff != nil {
+		h := *m.Handoff
+		m.Handoff = &h
+	}
+	if m.WhoAnswers != nil {
+		w := *m.WhoAnswers
+		m.WhoAnswers = &w
 	}
 	return m
 }
@@ -596,6 +728,11 @@ func validRouting(agents []string, mode string) bool {
 
 func validDefault(agent string) bool { return agent == "" || projects.ValidDefault(agent) }
 
+// validAgentName is a name an agent can have: no default's "auto" or "*".
+func validAgentName(agent string) bool {
+	return agent != "" && agent != OpenName && agent != AutoName && projects.ValidDefault(agent)
+}
+
 func (p Participant) validate() error {
 	switch {
 	case p.Kind != Person && p.Kind != Agent:
@@ -617,8 +754,14 @@ func (t Thread) validate() error {
 		return fmt.Errorf("%w: an archive holds passive fork context only", ErrInvalid)
 	}
 	switch {
-	case t.Session != nil && (t.Session.Agent == "" || t.Session.Parent == "" || len(t.Session.Label) > 128 || t.Default != t.Session.Agent || len(t.Agents) != 1 || t.Agents[0] != t.Session.Agent):
-		return fmt.Errorf("%w: a session belongs to one immutable agent", ErrInvalid)
+	case t.Session != nil && (t.Session.Agent == "" || t.Session.Parent == "" || len(t.Session.Label) > 128 || t.Default == "" || t.Default == OpenName || len(t.Agents) != 1 || t.Agents[0] != t.Default):
+		return fmt.Errorf("%w: a session is answered by one agent", ErrInvalid)
+	case t.Session != nil && t.Handoffs == 0 && t.Default != t.Session.Agent:
+		return fmt.Errorf("%w: a session is answered by its own agent until it is handed off", ErrInvalid)
+	case t.Handoffs < 0 || t.Handoffs > 0 && t.Session == nil:
+		return fmt.Errorf("%w: only a session is handed off", ErrInvalid)
+	case t.WhoAnswers != "" && !slices.Contains(WhoAnswersModes, t.WhoAnswers):
+		return fmt.Errorf("%w: who answers is %s", ErrInvalid, strings.Join(WhoAnswersModes, ", "))
 	case !ValidID(t.ID):
 		return fmt.Errorf("%w: a thread's id is th- and 16 hex digits, or a run's id", ErrInvalid)
 	case t.Project != projects.Root && !projects.ValidName(t.Project):
@@ -639,6 +782,9 @@ func (t Thread) validate() error {
 		return fmt.Errorf("%w: a thread holds at most %d participants", ErrInvalid, MaxHeld)
 	case t.CreatedBy != "" && strings.TrimSpace(t.CreatedBy) == "":
 		return fmt.Errorf("%w: a thread is started by someone", ErrInvalid)
+	}
+	if err := t.sideHeld(); err != nil {
+		return err
 	}
 	if err := t.Fork.validate(t.ID); err != nil {
 		return err
@@ -724,6 +870,16 @@ func (m Message) validate() error {
 		return fmt.Errorf("%w: a command's message is \"!\" and the command, and nothing else", ErrInvalid)
 	case m.Command != nil && (len(m.Command.Output) > MaxCommandOutput || !plain(m.Command.Output) || m.Command.DurationMS < 0):
 		return fmt.Errorf("%w: a command's output is plain text of at most %d bytes", ErrInvalid, MaxCommandOutput)
+	case m.Handoff != nil && (m.Followup != nil || m.Answers != nil || m.Command != nil || len(m.Mentions) > 0 || m.SurfaceID != ""):
+		return fmt.Errorf("%w: a handoff's message records the handoff and nothing else", ErrInvalid)
+	case m.WhoAnswers != nil && (m.Handoff != nil || m.Followup != nil || m.Answers != nil || m.Command != nil || len(m.Mentions) > 0 || m.SurfaceID != ""):
+		return fmt.Errorf("%w: a change of who answers is recorded on its own", ErrInvalid)
+	case m.WhoAnswers != nil && (whoAnswersWords[m.WhoAnswers.From] == "" || whoAnswersWords[m.WhoAnswers.To] == "" || m.WhoAnswers.From == m.WhoAnswers.To || m.Text != WhoAnswersText(m.WhoAnswers.From, m.WhoAnswers.To)):
+		return fmt.Errorf("%w: who answers changes from one mode to another", ErrInvalid)
+	case m.Unanswered != "" && m.Unanswered != RuleNamed:
+		return fmt.Errorf("%w: a message goes unanswered only where an agent must be named", ErrInvalid)
+	case m.Handoff != nil && (!validAgentName(m.Handoff.From) || !validAgentName(m.Handoff.To) || m.Handoff.From == m.Handoff.To || m.Text != HandoffText(m.Handoff.From, m.Handoff.To)):
+		return fmt.Errorf("%w: a session is handed from one agent to another", ErrInvalid)
 	}
 	if m.Followup != nil {
 		if err := m.Followup.validate(); err != nil {
@@ -741,7 +897,7 @@ func (m Message) validate() error {
 // same reports whether two identities are equal.
 func (s *SessionIdentity) same(o SessionIdentity) bool {
 	return s.Agent == o.Agent && s.Parent == o.Parent && s.Label == o.Label && s.SourceAlert == o.SourceAlert &&
-		s.Image == o.Image && slices.Equal(s.Repos, o.Repos)
+		s.Image == o.Image && slices.Equal(s.Repos, o.Repos) && s.Side == o.Side
 }
 
 // Listener is the person an addressed thread listens to, and their mention

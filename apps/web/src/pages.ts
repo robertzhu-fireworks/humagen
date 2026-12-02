@@ -35,6 +35,11 @@ export const AgentDetail = lazyPage(
   () => import("./AgentDetail.tsx"),
   (m) => m.AgentDetail,
 );
+export const AlertsPage = lazyPage(
+  () => import("./AlertsPage.tsx"),
+  (m) => m.AlertsPage,
+  { title: () => defaultCopy.attention.table.label },
+);
 export const AgentNetwork = lazyPage(
   () => import("./AgentNetwork.tsx"),
   (m) => m.AgentNetwork,
@@ -188,6 +193,12 @@ export const QuickSwitcher = lazyPage(
   (m) => m.QuickSwitcher,
   { frame: "none" },
 );
+/** The skills that may fit a draft, over the chat bar (SkillSuggestions.tsx). */
+export const SkillSuggestions = lazyPage(
+  () => import("./SkillSuggestions.tsx"),
+  (m) => m.SkillSuggestions,
+  { frame: "none" },
+);
 export const Schedules = lazyPage(
   () => import("./Schedules.tsx"),
   (m) => m.Schedules,
@@ -229,6 +240,11 @@ export const VoiceLevel = lazyView(
   () => import("./ComposerLight.tsx"),
   (m) => m.VoiceLevel,
 );
+// Live voice over a session.
+export const LiveVoiceView = lazyView(
+  () => import("./LiveVoice.tsx"),
+  (m) => m.LiveVoice,
+);
 export const SendRing = lazyView(
   () => import("./ComposerLight.tsx"),
   (m) => m.SendRing,
@@ -265,6 +281,8 @@ function viewsOf(route: Route): Preloads {
       return [AgentBuilderStart];
     case "agent-create":
       return [AgentCreate];
+    case "alerts":
+      return [AlertsPage];
     case "automations":
       return [Automations];
     case "schedules":
@@ -366,7 +384,7 @@ export const PlusMenu = lazyPage(
 );
 
 /**
- * The menu of a new session's settings, beside + on Home (SettingsMenu.tsx):
+ * The menu of a new session's settings, under + on Home (SettingsMenu.tsx):
  * read as soon as its control is drawn, so the first press waits on nothing.
  */
 export const SettingsMenu = lazyPage(

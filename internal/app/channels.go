@@ -82,8 +82,15 @@ func applyChannels(p *platform.Platform, tenant string, w spec.Workspace) error 
 			if c.Slack != nil {
 				bound = &projects.SlackBinding{Client: c.Slack.Client, Channel: c.Slack.Channel}
 			}
+			if c.Members.Set {
+				// A channel Slack's own members read is not restricted:
+				// one that is a client's home or holds a surface's threads.
+				if err := p.MayRestrict(tenant, project, c.Name); err != nil {
+					return fmt.Errorf("platform %q: %s.channels[%d].members: %w", tenant, at, i, err)
+				}
+			}
 			if _, err := p.Projects.UpsertChannel(tenant, projects.Channel{
-				Project: project, Name: c.Name, Title: c.Title, Purpose: c.Purpose, Default: c.Default, Slack: bound,
+				Project: project, Name: c.Name, Title: c.Title, Purpose: c.Purpose, Default: c.Default, Slack: bound, Members: c.Members.Ptr(),
 			}, fileWriter, now); err != nil {
 				return fmt.Errorf("platform %q: %s.channels[%d]: %w", tenant, at, i, err)
 			}

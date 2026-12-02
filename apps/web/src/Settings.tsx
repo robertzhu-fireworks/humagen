@@ -37,6 +37,7 @@ import { ImageSettings } from "./ImageSettings.tsx";
 import { ModelProviderSettings } from "./ModelProviders.tsx";
 import { PersonalPreferences } from "./PersonalPreferences.tsx";
 import type { PrefsRead } from "./preferences.ts";
+import { RouterSettings } from "./RouterSettings.tsx";
 import { href, type Route, type SettingsSection } from "./route.ts";
 import { SettingsFormRow } from "./SettingsFormRow.tsx";
 import { Avatar, linked, workspaceSettingsRoute } from "./settingsLinks.tsx";
@@ -44,6 +45,7 @@ import {
   agentOptions,
   button,
   card,
+  dropPointerFocus,
   field,
   Label,
   Problem,
@@ -62,9 +64,12 @@ export type Section = SettingsSection;
 export { Avatar, workspaceSettingsRoute };
 
 /** A plain link's click: in place on a plain click, left to the browser on a modified one. */
+const triageWords = defaultCopy.attention.triage;
+
 const follow = (go: () => void) => (e: MouseEvent<HTMLAnchorElement>) => {
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
+  dropPointerFocus(e);
   go();
 };
 
@@ -117,7 +122,9 @@ export function Settings({
   const fail = (fallback: string) => (e: unknown) =>
     setProblem(e instanceof ApiError ? e.message : fallback);
   // A save sends every field, so none is sent before the saved ones are read.
-  const savePrefs = (patch: Partial<Pick<Preferences, "display_name" | "theme" | "accent">>) => {
+  const savePrefs = (
+    patch: Partial<Pick<Preferences, "display_name" | "theme" | "accent" | "personal">>,
+  ) => {
     if (!read) return;
     setProblem(null);
     api
@@ -143,8 +150,10 @@ export function Settings({
   const saveWorkspace = (patch: Partial<Workspace>) => {
     if (!workspace) return;
     setProblem(null);
+    // The router is saved on its own route; a settings write leaves it be.
+    const { router: _, ...next } = { ...workspace, ...patch };
     api
-      .saveSettings({ ...workspace, ...patch })
+      .saveSettings(next)
       .then(onWorkspace)
       .catch(fail("The workspace settings could not be saved."));
   };
@@ -275,6 +284,26 @@ export function Settings({
                   {notRead}
                 </section>
               )}
+              {read && prefs.personal && (
+                <section className={card}>
+                  <SettingsFormRow
+                    id="suggest-skills"
+                    label={defaultCopy.personalPreferences.suggestSkills}
+                    description={defaultCopy.personalPreferences.suggestSkillsHint}
+                    compact
+                  >
+                    <SettingSwitch
+                      id="suggest-skills"
+                      aria-describedby="suggest-skills-hint"
+                      checked={prefs.personal.suggest_skills ?? false}
+                      onCheckedChange={(on) =>
+                        prefs.personal &&
+                        savePrefs({ personal: { ...prefs.personal, suggest_skills: on } })
+                      }
+                    />
+                  </SettingsFormRow>
+                </section>
+              )}
             </>
           )}
 
@@ -384,6 +413,29 @@ export function Settings({
                         onCheckedChange={(on) => saveWorkspace({ memory_auto_approve: on })}
                       />
                     </SettingsFormRow>
+                    <SettingsFormRow
+                      id="workspace-triage-agent"
+                      label={triageWords.setting}
+                      icon={<BellIcon size={18} />}
+                      description={triageWords.settingDescription}
+                    >
+                      <NativeSelect
+                        id="workspace-triage-agent"
+                        aria-describedby="workspace-triage-agent-hint"
+                        value={workspace.triage_agent}
+                        disabled={!canAdmin}
+                        onChange={(event) => saveWorkspace({ triage_agent: event.target.value })}
+                      >
+                        {agentOptions(
+                          agents.map((a) => a.spec.name),
+                          triageWords.none,
+                        ).map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </SettingsFormRow>
                   </section>
 
                   <section>
@@ -423,6 +475,13 @@ export function Settings({
                       />
                     </SettingsFormRow>
                   </section>
+
+                  <RouterSettings
+                    router={workspace.router}
+                    canEdit={canAdmin && me.permissions.includes("clients:write")}
+                    onSaved={(router) => onWorkspace({ ...workspace, router })}
+                    onProblem={setProblem}
+                  />
 
                   {/* Projects have their own page. The workspace is the top of their tree. */}
                   <section className={`${card} flex flex-col gap-3`} aria-label="Projects">
@@ -614,7 +673,10 @@ export function SettingsNav({
                   key={s.id}
                   type="button"
                   aria-current={!active && section === s.id ? "page" : undefined}
-                  onClick={() => onSection(s.id)}
+                  onClick={(e) => {
+                    dropPointerFocus(e);
+                    onSection(s.id);
+                  }}
                   className={sectionLink}
                 >
                   {s.icon}

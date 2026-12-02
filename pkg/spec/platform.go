@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/urmzd/humagen/internal/toolprovider"
+	"github.com/urmzd/humagen/pkg/toolprovider"
 
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/internal/wire"
@@ -55,6 +55,14 @@ type Workspace struct {
 	History     *History `json:"history,omitempty"`
 	TitleAgent  *string  `json:"title_agent,omitempty"`
 	MemoryAgent *string  `json:"memory_agent,omitempty"`
+	// TriageAgent labels each alert as it opens, as a suggestion only. Left
+	// out, the console decides; empty, the rules label alerts alone.
+	TriageAgent *string `json:"triage_agent,omitempty"`
+	// Router is the model that asks the workspace's agents whether to take
+	// a message that names none, and reads follow-ups. Set here, it is
+	// applied at every start, as title_agent is. Left out, it is the
+	// console's, which starts off.
+	Router *Router `json:"router,omitempty"`
 	// Instructions are the workspace's own, the root project's: sent first
 	// to every agent answering anywhere in it. Set here, the console cannot
 	// change them.
@@ -199,6 +207,15 @@ type Agents struct {
 	Default string `json:"default,omitempty"`
 }
 
+// Router is the workspace's router: off, or on a provider the deployment
+// declares or the workspace set up, and one of its models. Its key is the
+// provider's, never set here.
+type Router struct {
+	Enabled  bool   `json:"enabled,omitempty"`
+	Provider string `json:"provider,omitempty"`
+	Model    string `json:"model,omitempty"`
+}
+
 // History is how much of a conversation the next turn sees.
 type History struct {
 	Mode  string `json:"mode,omitempty"`
@@ -295,6 +312,54 @@ type Channel struct {
 	// thread there is a shared thread here. The client is named by its id
 	// and need not exist yet; until it does the binding binds nothing.
 	Slack *ChannelSlack `json:"slack,omitempty"`
+	// Members restricts the channel to the project's readers it names, by
+	// subject or role:<name>. Left out, the channel inherits the project's
+	// audience; [] closes it to everyone but projects:govern. null is
+	// refused, so a list written wrong never opens a channel.
+	Members ChannelMembers `json:"members,omitzero"`
+}
+
+// ChannelMembers is a channel's members as the file declares them: Set
+// when the file writes the field at all.
+type ChannelMembers struct {
+	Set  bool
+	List []string
+}
+
+// UnmarshalJSON reads a list, and refuses null.
+func (m *ChannelMembers) UnmarshalJSON(raw []byte) error {
+	if string(raw) == "null" {
+		return fmt.Errorf("members: null is not a list: leave members out for the project's audience, or write [] to close the channel")
+	}
+	var list []string
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return fmt.Errorf("members: a list of subjects and role:<name> entries: %w", err)
+	}
+	if list == nil {
+		list = []string{}
+	}
+	m.Set, m.List = true, list
+	return nil
+}
+
+// MarshalJSON writes the list the file declared.
+func (m ChannelMembers) MarshalJSON() ([]byte, error) {
+	if !m.Set {
+		return []byte("null"), nil
+	}
+	return json.Marshal(m.List)
+}
+
+// IsZero reports a channel whose members the file leaves out.
+func (m ChannelMembers) IsZero() bool { return !m.Set }
+
+// Ptr is the members as a channel record keeps them: nil to inherit.
+func (m ChannelMembers) Ptr() *[]string {
+	if !m.Set {
+		return nil
+	}
+	list := append([]string{}, m.List...)
+	return &list
 }
 
 // ChannelSlack is the Slack channel a channel is bound to.
@@ -833,6 +898,14 @@ func (p Platform) check(kinds Kinds) error {
 	sp := p.Spec
 	if h := sp.Workspace.History; h != nil && h.Mode != "" && h.Mode != "recent" && h.Mode != "none" {
 		return fmt.Errorf("%s: workspace.history.mode is recent or none", where)
+	}
+	if r := sp.Workspace.Router; r != nil && r.Enabled {
+		switch {
+		case strings.TrimSpace(r.Provider) == "" || strings.TrimSpace(r.Model) == "":
+			return fmt.Errorf("%s: workspace.router needs a provider and a model when it is enabled", where)
+		case r.Provider == "policy":
+			return fmt.Errorf("%s: workspace.router runs on one model, not a model policy", where)
+		}
 	}
 	if _, err := ParseRetention(sp.Workspace.InboxRetention); err != nil {
 		return fmt.Errorf("%s: workspace.inbox_retention: %w", where, err)

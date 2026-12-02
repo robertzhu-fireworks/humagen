@@ -10,6 +10,7 @@ import {
 import {
   ActionsExtraContext,
   BellIcon,
+  BringBackIcon,
   ForkIcon,
   GitHubRefKindsContext,
   githubRefKinds,
@@ -82,11 +83,12 @@ import { MessageTime } from "./MessageTime.tsx";
 import { OutcomeActions } from "./OutcomeActions.tsx";
 import { PersonMark } from "./PersonMark.tsx";
 import { mentionPicks, PlusMenu } from "./Plus.tsx";
+import { LiveVoiceView } from "./pages.ts";
 import { openPane } from "./pane.ts";
 import { ConversationActivity, ResponseActivityPanel } from "./ResponseActivity.tsx";
 import { RunFeedbackHost } from "./RunFeedback.tsx";
 import { useRunStop } from "./RunStop.tsx";
-import { useRunTurn } from "./Runs.tsx";
+import { useOnView, useRunTurn } from "./Runs.tsx";
 import { traceSource } from "./responseSource.ts";
 import { followRoom } from "./roomFollow.ts";
 import {
@@ -111,6 +113,8 @@ import { OriginButton, referenceOfPlace, SessionPlace, usePlace } from "./Sessio
 import { ComposerFooter, UsageRing } from "./SessionUsage.tsx";
 import { type SessionView, SessionViews, useUnavailableViews } from "./SessionViews.tsx";
 import { ShareDialog } from "./Share.tsx";
+import { offersSideThread } from "./SideThread.tsx";
+import { sessionPage } from "./sessionAdapter.ts";
 import { type Alert, openAlert } from "./sessionCenter.ts";
 import { useSessionOptions } from "./sessionOptions.ts";
 import { useItemStops, useSessionBackground, useSessionStop } from "./stops.tsx";
@@ -131,7 +135,15 @@ import {
   Problem,
   primary,
 } from "./ui.tsx";
+import { useLiveVoice } from "./useLiveVoice.ts";
 import { useVoiceNotes } from "./useVoiceNotes.ts";
+import {
+  HandoffEvent,
+  postOnlyPick,
+  unansweredLine,
+  WhoAnswersControl,
+  WhoAnswersEvent,
+} from "./WhoAnswers.tsx";
 import { SessionWorkbench } from "./Workbench.tsx";
 import { BrowserCard } from "./WorkbenchBrowserCard.tsx";
 import { Workspace } from "./Workspace.tsx";
@@ -244,6 +256,7 @@ export function postedLine(p: ThreadPosted): string {
  */
 function RoomComposer({
   thread,
+  hasMessages = false,
   queuePlace,
   placeholder,
   tags,
@@ -260,7 +273,12 @@ function RoomComposer({
   footer,
   sessionAgents,
   commands,
+  postOnly,
+  onPostOnlySent,
 }: {
+  /** The next message is posted only (Composer's postOnly). */
+  postOnly?: boolean;
+  onPostOnlySent?: () => void;
   /**
    * Whether a "!" message may run its command here: null when it may, else
    * why not. Left out, "!" is plain text.
@@ -279,6 +297,7 @@ function RoomComposer({
   trailing?: ReactNode;
   /** The conversation it posts in, whose first message, posted where it started, may have said something. */
   thread?: string;
+  hasMessages?: boolean;
   placeholder: string;
   tags: Completion;
   autoFocus?: boolean;
@@ -302,6 +321,10 @@ function RoomComposer({
   const [draft, setDraft] = useState("");
   // People's messages never wait for an agent: each is posted as it is sent.
   const voice = useVoiceNotes();
+  // Live voice, in a session, for someone who may use voice: with no realtime
+  // provider its view says so and offers the voice note.
+  const live = useLiveVoice();
+  const [talking, setTalking] = useState<{ fallback?: () => void }>();
   const session = useSessionStop({
     session: thread,
     runs: sessionRuns,
@@ -374,13 +397,28 @@ function RoomComposer({
       }
     }
   }, [runs, waiting, queue.running, queue.adopt, queue.turnEnded]);
+  // A message sent while Post Only is on is posted only, as it is sent, and
+  // turns it off: the choice is the message's, whenever it goes.
+  const only = (pick?: QueuedMessage["pick"]): QueuedMessage["pick"] => {
+    const out = postOnlyPick(!!postOnly, pick);
+    if (out.used) onPostOnlySent?.();
+    return out.pick;
+  };
+  const sent = {
+    ...queue,
+    send: (...[text, pick, uploads]: Parameters<typeof queue.send>) =>
+      queue.send(text, only(pick), uploads),
+    sendNow: (...[text, pick, uploads]: Parameters<typeof queue.sendNow>) =>
+      queue.sendNow(text, only(pick), uploads),
+  };
   return (
     <div className="flex flex-col gap-2">
       <Problem message={problem ?? session.problem} />
       {thread && <HumanActivityList conversation={thread} draft={draft} />}
       <Composer
+        hasMessages={hasMessages}
         placeholder={placeholder}
-        queue={queue}
+        queue={sent}
         queuePlace={queuePlace}
         autoFocus={autoFocus}
         seed={seed}
@@ -392,6 +430,9 @@ function RoomComposer({
         sessionAgents={sessionAgents}
         plus={plus}
         voice={voice}
+        onLiveVoice={
+          thread && live !== undefined ? (fallback) => setTalking({ fallback }) : undefined
+        }
         trailing={trailing}
         footer={footer}
         note={commands !== undefined && commandHint(draft, commands)}
@@ -402,6 +443,15 @@ function RoomComposer({
             : undefined
         }
       />
+      {talking && thread && (
+        <LiveVoiceView
+          session={thread}
+          agent={sessionRuns.at(-1)?.agent ?? tags.defaultAgent}
+          live={live === true}
+          onFallback={talking.fallback}
+          onEnd={() => setTalking(undefined)}
+        />
+      )}
     </div>
   );
 }
@@ -449,6 +499,18 @@ function MessageView({
 }) {
   const command = m.command;
   if (command) return <CommandMessage m={{ ...m, command }} mine={mine} focused={focused} />;
+  if (m.handoff)
+    return <HandoffEvent id={m.id} who={m.name || m.by} from={m.handoff.from} to={m.handoff.to} />;
+  if (m.who_answers)
+    return (
+      <WhoAnswersEvent
+        id={m.id}
+        who={m.name || m.by}
+        from={m.who_answers.from}
+        to={m.who_answers.to}
+      />
+    );
+  const unanswered = unansweredLine(m);
   const who = m.name || m.by;
   const followup = followupNote(m);
   // What the person did by hand before sending is drawn closed, apart from their words.
@@ -482,6 +544,7 @@ function MessageView({
       {fromWeb && <span>{defaultCopy.trace.postedFromWeb}</span>}
       {m.answers && <span>{words.answered}</span>}
       {followup && <span data-followup={m.followup?.outcome}>{followup}</span>}
+      {unanswered && <span data-unanswered="">{unanswered}</span>}
     </>
   );
   const row = (
@@ -538,7 +601,7 @@ function MessageView({
             {notes}
           </p>
         ) : (
-          followup && (
+          (followup || unanswered) && (
             <p className="flex flex-wrap items-baseline gap-x-2 text-aui-xs text-aui-muted">
               {notes}
             </p>
@@ -668,7 +731,9 @@ function AnswerView({
     onBackgroundChanged,
     agentStop: stop ? { onStop: stop.onStop, pending: !!stop.pending } : undefined,
   });
-  const turn = useRunTurn(run);
+  // An answer's journal is read when the answer comes on view.
+  const { at, seen } = useOnView<HTMLElement>();
+  const turn = useRunTurn(run, seen);
   const answered = useAnswered(run.id);
   // The entry agent answers under the workspace's name; its mark is drawn from that name.
   const name = brandShown(run.agent);
@@ -687,6 +752,7 @@ function AnswerView({
   }, [drawn, run, me, ask]);
   return (
     <article
+      ref={at}
       id={`turn-${run.id}`}
       data-turn-id={run.id}
       className={`flex flex-col gap-2 ${focused ? "rounded-aui outline-2 outline-offset-4 outline-aui-accent" : ""}`}
@@ -959,10 +1025,32 @@ export function ThreadRoom({
   // What the conversation's own stream heard (roomFollow.ts): in a large
   // room, a page every few seconds rather than each message.
   const [heard, setHeard] = useState(0);
-  useEffect(() => followRoom(id, () => setHeard((n) => n + 1)), [id]);
+  // A session's stream brings the session itself when it opens and each time
+  // it changes, so that is shown as it comes, and nothing is read again.
+  useEffect(
+    () =>
+      followRoom(
+        id,
+        () => setHeard((n) => n + 1),
+        undefined,
+        (session) => {
+          const p = sessionPage(session);
+          setPage(p);
+          setTurns((t) => mergeTurns(t, p.turns));
+        },
+      ),
+    [id],
+  );
 
+  // The page opened this room with the session it had just read, and the
+  // stream brings it up to date, so a session is not read again on arrival.
+  const arrived = useRef(id.startsWith("s_"));
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick and heard are the refresh signals
   useEffect(() => {
+    if (arrived.current) {
+      arrived.current = false;
+      return;
+    }
     let live = true;
     coworking
       .thread(id)
@@ -1018,6 +1106,8 @@ export function ThreadRoom({
 
   const th = page.thread;
   const place = usePlace(th);
+  // The next message is posted only: chosen under the composer, cleared once sent.
+  const [postOnly, setPostOnly] = useState(false);
   // The root message: the first a person posted. Its sender and origin head the session.
   const rootMessage = turns.find((t) => t.message)?.message;
   const tags = useCompletion(
@@ -1203,6 +1293,11 @@ export function ThreadRoom({
                   onChanged={onChanged}
                   onUpdated={(next) => setPage((p) => ({ ...p, thread: next }))}
                   onShare={shareable ? () => onSharing?.(!sharing) : undefined}
+                  onSide={
+                    posts && forkActions?.onSide && offersSideThread(th, me)
+                      ? forkActions.onSide
+                      : undefined
+                  }
                   projects={projects}
                   personalProject={personalProject}
                 />
@@ -1391,6 +1486,9 @@ export function ThreadRoom({
                         )}
                         {posts && (
                           <RoomComposer
+                            hasMessages={turns.some(
+                              (turn) => turn.kind === "message" || turn.kind === "run",
+                            )}
                             queuePlace={queuePlace}
                             sessionAgents={page.sessionAgents}
                             sessionRuns={turns.flatMap((turn) => (turn.run ? [turn.run] : []))}
@@ -1400,6 +1498,8 @@ export function ThreadRoom({
                               turn.run && actedFor(turn.run) === me ? [turn.run] : [],
                             )}
                             thread={id}
+                            postOnly={postOnly}
+                            onPostOnlySent={() => setPostOnly(false)}
                             footer={(() => {
                               // The ring reads again as runs end.
                               const runs = turns.flatMap((turn) => (turn.run ? [turn.run] : []));
@@ -1410,6 +1510,22 @@ export function ThreadRoom({
                                     <>
                                       {footerStart}
                                       <ApprovalToggle thread={th} me={handle || me} />
+                                      {page.whoAnswers && id.startsWith("s_") && (
+                                        <WhoAnswersControl
+                                          thread={th}
+                                          agent={page.answers.agent}
+                                          who={page.whoAnswers}
+                                          agents={tags.agents}
+                                          postOnly={postOnly}
+                                          onPostOnly={setPostOnly}
+                                          canHandOff={started || owner}
+                                          canDecide={started || owner}
+                                          onHandedOff={(next) => {
+                                            setPage(next);
+                                            setTurns((t) => mergeTurns(t, next.turns));
+                                          }}
+                                        />
+                                      )}
                                     </>
                                   }
                                   usage={
@@ -1509,20 +1625,16 @@ export function ThreadRoom({
                             focused={focus === t.message.id}
                             fromWeb={place?.kind !== "console" && t.message.via === "console"}
                             actions={
-                              posts ? (
-                                <>
-                                  {forkActions?.onFork && (
-                                    <button
-                                      type="button"
-                                      className={messageActionButton}
-                                      aria-label={defaultCopy.forking.fromHere}
-                                      title={defaultCopy.forking.fromHere}
-                                      onClick={() => forkActions.onFork?.(t.message!.id)}
-                                    >
-                                      <ForkIcon size={16} />
-                                    </button>
-                                  )}
-                                </>
+                              posts && forkActions?.onFork && !th.session?.side ? (
+                                <button
+                                  type="button"
+                                  className={messageActionButton}
+                                  aria-label={defaultCopy.forking.fromHere}
+                                  title={defaultCopy.forking.fromHere}
+                                  onClick={() => forkActions.onFork?.(t.message!.id)}
+                                >
+                                  <ForkIcon size={16} />
+                                </button>
                               ) : undefined
                             }
                           />
@@ -1550,7 +1662,18 @@ export function ThreadRoom({
                               !th.read_only && t.run.status === "completed" ? (
                                 <>
                                   <OutcomeActions run={t.run} canWrite={canLearn} />
-                                  {posts && forkActions?.onFork && (
+                                  {posts && th.session?.side && forkActions?.onBringBack && (
+                                    <button
+                                      type="button"
+                                      className={messageActionButton}
+                                      aria-label={defaultCopy.sideThread.postBack}
+                                      title={defaultCopy.sideThread.postBack}
+                                      onClick={() => forkActions.onBringBack?.(t.run!.id)}
+                                    >
+                                      <BringBackIcon size={16} />
+                                    </button>
+                                  )}
+                                  {posts && !th.session?.side && forkActions?.onFork && (
                                     <button
                                       type="button"
                                       className={messageActionButton}

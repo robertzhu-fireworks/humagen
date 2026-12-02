@@ -24,7 +24,7 @@ func TestSavedProfileNamesNewMessagesAndBriefsRealTurnsWithoutChangingIdentity(t
 	if principal["subject"] != "profile-person" || principal["name"] != "Identity Provider Name" {
 		t.Fatalf("profile rewrote authoritative identity: %+v", principal)
 	}
-	response, posted := f.do(t, nil, "POST", "/api/threads", person, `{"project":"`+project+`","agents":["helper"],"text":"Hello"}`)
+	response, posted := f.do(t, nil, "POST", "/api/threads", person, `{"project":"`+project+`","visibility":"private","agents":["helper"],"text":"Hello"}`)
 	if response.StatusCode != 201 {
 		t.Fatalf("thread: %d %+v", response.StatusCode, posted)
 	}
@@ -37,8 +37,13 @@ func TestSavedProfileNamesNewMessagesAndBriefsRealTurnsWithoutChangingIdentity(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Actor.Display != "Nadia" || !strings.Contains(wire.TextOf(run.Tag()), "Start with the conclusion") {
+	if run.Actor.Display != "Nadia" {
 		t.Fatalf("real turn ignored saved profile: %+v", run.Actor)
+	}
+	// The briefing is sent with the turn alone, never kept on its record
+	// (internal/platform: TestAOnePersonSessionGetsTheBriefingEveryTurnOnAStablePrefix).
+	if strings.Contains(wire.TextOf(run.Tag()), "Start with the conclusion") || wire.EphemeralOf(run.Tag()) != "" {
+		t.Fatalf("the run's record keeps the briefing: %q", wire.TextOf(run.Tag()))
 	}
 	if wire.Meta(run.Tag())["_humagen.context.personal_memory"] != "" {
 		t.Fatal("basic profile formatting classified as private memory")
