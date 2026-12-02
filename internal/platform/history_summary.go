@@ -76,15 +76,22 @@ func (r historyRecord) bestFor(before []threads.Turn) threads.HistorySummary {
 }
 
 // askSummarized is threads.AskSummarized with the summary its branch has,
-// made first when its turns no longer fit beside it. Two answers that fold
-// the same turns at once make the same summary; the first kept is used by
-// both, and a summary a model has written is never replaced by an extract.
-// Without a conversation, or a place to keep summaries, it is threads.Ask.
-func (p *Platform) askSummarized(tenant string, th threads.Thread, before []threads.Turn, limit int, by threads.Asker, text string) string {
+// made first when its turns no longer fit beside it. The turns sent word for
+// word are the room as person's request is sent it (withheld); a summary is
+// shared by everyone who asks in the conversation, so it is made from the
+// room as nobody's request is sent it, every answer that used someone's own
+// account replaced by a note. The two hold the same turns, so the summary
+// stands for the same ones in each. Two answers that fold the same turns at
+// once make the same summary; the first kept is used by both, and a summary
+// a model has written is never replaced by an extract. Without a
+// conversation, or a place to keep summaries, it is threads.Ask.
+func (p *Platform) askSummarized(tenant string, th threads.Thread, room []threads.Turn, person string, limit int, by threads.Asker, text string) string {
 	names := p.shower(tenant)
+	before := p.withheld(tenant, room, person)
 	if th.ID == "" || p.histories == nil {
 		return threads.Ask(before, limit, names, by, text)
 	}
+	shared := p.withheld(tenant, room, "")
 	var cur threads.HistorySummary
 	if rec, err := p.histories.Lookup(tenant, th.ID); err == nil {
 		cur = rec.Value.bestFor(before)
@@ -92,9 +99,9 @@ func (p *Platform) askSummarized(tenant string, th threads.Thread, before []thre
 		p.log.Warn("platform: a conversation's summary could not be read", "thread", th.ID, "error", err)
 	}
 	if n := threads.Fold(before, limit, names, cur); n > 0 {
-		next := threads.Extract(cur, before, n, names)
+		next := threads.Extract(cur, shared, n, names)
 		next.At = p.now()
-		entry := branchSummary{HistorySummary: next, Source: summarySource(cur, before, n, names)}
+		entry := branchSummary{HistorySummary: next, Source: summarySource(cur, shared, n, names)}
 		kept, err := p.histories.Update(tenant, th.ID, func(rec historyRecord, _ bool) (historyRecord, error) {
 			for _, b := range rec.Branches {
 				if b.Through == next.Through {

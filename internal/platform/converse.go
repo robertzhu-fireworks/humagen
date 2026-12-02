@@ -495,7 +495,7 @@ func (p *Platform) Converse(ctx context.Context, tenant string, t Turn) (runs.Ru
 			meta[runs.MetaChannel] = th.Channel
 		}
 		if cfg.History == HistoryRecent {
-			body = p.askSummarized(tenant, th, p.branchBefore(tenant, th, path), cfg.HistoryLimit, threads.AskerOf(t.Actor), t.Text)
+			body = p.askSummarized(tenant, th, p.branchBefore(tenant, th, path), personOf(t.Actor), cfg.HistoryLimit, threads.AskerOf(t.Actor), t.Text)
 		}
 	} else if project := projects.NameOf(t.Project); project != "" {
 		if !p.HasProject(tenant, project) {

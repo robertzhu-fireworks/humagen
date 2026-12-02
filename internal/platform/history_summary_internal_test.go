@@ -2,9 +2,14 @@ package platform
 
 import (
 	"fmt"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/urmzd/humagen/internal/wire"
+	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
+	"github.com/urmzd/saige/flow/event"
 )
 
 // Each branch of a conversation is answered with its own summary: one kept
@@ -31,5 +36,55 @@ func TestEachBranchKeepsItsOwnSummary(t *testing.T) {
 	}
 	if got := rec.bestFor(trunk); got.Text != "the trunk" {
 		t.Fatalf("the trunk is answered with %q", got.Text)
+	}
+}
+
+// A summary is shared by everyone who asks in the conversation, so it never
+// holds an answer that used one person's own account, even when that person
+// is the one whose request makes it.
+func TestASummaryHoldsNoAnswerThatUsedAPersonsOwnAccount(t *testing.T) {
+	const tn = "acme"
+	p, err := New(Config{Workspace: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = p.Close() }()
+	if _, err := p.Agents.Create(t.Context(), tn, wire.AgentSpec{Name: "lead", Model: "offline", Provider: "offline", SystemPrompt: "x"}, "test"); err != nil {
+		t.Fatal(err)
+	}
+	tag := wire.NewEvent(wire.Raise{ID: "private-1", Origin: runs.OriginAPI, Tenant: tn, Agent: "lead", Actor: event.Actor{ID: "ana", User: "ana"}, At: time.Now(), Context: map[string]string{runs.MetaThread: "th-sum"}})
+	if err := p.Runs.Record("private-1", tag, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Runs.MarkPrivateContext(tn, "private-1"); err != nil {
+		t.Fatal(err)
+	}
+	private, err := p.Runs.Get(tn, "private-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	private.Message, private.Status, private.Answer = "m-1", runs.Completed, "SECRET-INBOX-LINE"
+	room := []threads.Turn{threads.MessageTurn(threads.Message{ID: "m-1", By: "ana", Text: "What is in my inbox?"}), threads.RunTurn(private)}
+	for i := 2; i <= 30; i++ {
+		room = append(room, threads.MessageTurn(threads.Message{ID: fmt.Sprintf("m-%d", i), By: "ana", Text: fmt.Sprintf("Turn %d %s", i, strings.Repeat("words ", 20))}))
+	}
+	th := threads.Thread{ID: "th-sum"}
+	for _, person := range []string{"ana", "bob"} {
+		got := p.askSummarized(tn, th, room, person, 1000, threads.Asker{Person: person}, "go on")
+		if !strings.Contains(got, "earlier turns") {
+			t.Fatalf("the room was not summarized:\n%s", got)
+		}
+		if strings.Contains(got, "SECRET-INBOX-LINE") {
+			t.Fatalf("%s's request was sent the private answer in the summary:\n%s", person, got)
+		}
+	}
+	rec, err := p.histories.Lookup(tn, "th-sum")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range rec.Value.Branches {
+		if strings.Contains(b.Text, "SECRET-INBOX-LINE") || strings.Contains(b.Source, "SECRET-INBOX-LINE") {
+			t.Fatalf("a kept summary holds the private answer: %+v", b)
+		}
 	}
 }

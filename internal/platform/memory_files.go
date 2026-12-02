@@ -14,6 +14,7 @@ import (
 	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/memory"
 	"github.com/urmzd/humagen/pkg/runs"
+	"github.com/urmzd/humagen/pkg/threads"
 )
 
 // ToolMemorySearch finds files in the memory a run may read. Queries go
@@ -94,14 +95,42 @@ func (p *Platform) runActor(run runs.Run) drive.Actor {
 	if person == "" {
 		who.Subject = ""
 	}
+	confined := p.memoryConfined(run)
 	grants := who.Grants
 	who.Grants = func(t drive.Tree) drive.Grant {
 		if person == "" || !grants(t).Read {
 			return drive.Grant{}
 		}
+		// What a confined conversation says is proposed to its requester's
+		// own memory alone, never where others decide memory.
+		if confined && (t.Kind != drive.PersonKind || t.Person != person) {
+			return drive.Grant{Read: true}
+		}
 		return drive.Grant{Read: true, Propose: true}
 	}
 	return who
+}
+
+// memoryConfined reports a run whose conversation others who decide shared
+// memory may not read: a side thread, its starter's alone, or any session
+// under one. Its agent's and project's memory are mounted read-only and take
+// no proposals from it. A session whose ancestry cannot be read is confined
+// (fail closed).
+func (p *Platform) memoryConfined(run runs.Run) bool {
+	id := placeOfRun(run).Thread
+	for depth := 0; id != "" && depth <= 64; depth++ {
+		th, err := p.Threads.Get(run.Tenant, id)
+		switch {
+		case err != nil:
+			return depth > 0
+		case threads.Side(th):
+			return true
+		case th.Session == nil || !threads.SessionParent(th.Session.Parent):
+			return false
+		}
+		id = th.Session.Parent
+	}
+	return id != ""
 }
 
 // MemoryMounts are the memory trees a run's instance is given: its agent's
@@ -112,10 +141,12 @@ func (p *Platform) runActor(run runs.Run) drive.Actor {
 // turn's text carries them.
 func (p *Platform) MemoryMounts(run runs.Run) []drive.Mount {
 	project := p.RunPlace(run.Tenant, run).Project
-	// The agent's notes where the run is filed are its own to change; what
-	// it keeps across the workspace is read beside them.
+	confined := p.memoryConfined(run)
+	// The agent's notes where the run is filed are its own to change (read
+	// only from a confined conversation); what it keeps across the workspace
+	// is read beside them.
 	own := drive.Agent(project, run.Agent)
-	mounts := []drive.Mount{{Tree: own, Dir: own.Mount()}}
+	mounts := []drive.Mount{{Tree: own, Dir: own.Mount(), ReadOnly: confined}}
 	if project != "" {
 		wide := drive.Agent("", run.Agent)
 		mounts = append(mounts, drive.Mount{Tree: wide, Dir: "project/memory/@workspace-agent/" + run.Agent, ReadOnly: true})
@@ -124,7 +155,7 @@ func (p *Platform) MemoryMounts(run runs.Run) []drive.Mount {
 	for i, pr := range chain {
 		tree := drive.Project(pr.Name)
 		dir := tree.Mount()
-		readOnly := i != 0
+		readOnly := i != 0 || confined
 		if readOnly {
 			name := pr.Name
 			if name == "" {
