@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -466,6 +467,115 @@ type ModelBlock struct {
 	// own limit, since it takes a cap on every request, and the other kinds
 	// are sent none.
 	MaxOutputTokens *int `json:"max_output_tokens,omitempty"`
+	// WorkloadIdentity authenticates kind anthropic or openai with workload
+	// identity federation in place of a key: the process proves who it is
+	// with an identity token, and the provider's SDK exchanges it for a
+	// short-lived access token. Left out, the block needs a key.
+	WorkloadIdentity *WorkloadIdentity `json:"workload_identity,omitempty"`
+}
+
+// The identity token sources a workload_identity block names.
+const (
+	// WorkloadSourceGCP is the Google metadata server's ID token for the
+	// process's service account, such as a GKE pod's with Workload
+	// Identity.
+	WorkloadSourceGCP = "gcp"
+	// WorkloadSourceFile is a JWT read from a file on every exchange, such
+	// as a projected Kubernetes service account token.
+	WorkloadSourceFile = "file"
+)
+
+// The audience a gcp source asks for when the block names none: the
+// provider's own API address, as its workload identity guide registers it.
+const (
+	AnthropicAudience = "https://api.anthropic.com"
+	OpenAIAudience    = "https://api.openai.com/v1"
+)
+
+// WorkloadIdentity is where a model's identity token comes from and who the
+// provider maps it to. The IDs are the ones the provider's console shows:
+// Anthropic's federation rule, organization, service account and workspace,
+// or OpenAI's identity provider and service account.
+type WorkloadIdentity struct {
+	// Source is gcp or file. Required.
+	Source string `json:"source"`
+	// Audience is the aud a gcp source asks the metadata server for. Left
+	// out: AnthropicAudience or OpenAIAudience. A file's token carries its
+	// own.
+	Audience string `json:"audience,omitempty"`
+	// TokenFile is the absolute path a file source reads. Required for
+	// file.
+	TokenFile string `json:"token_file,omitempty"`
+	// FederationRule ("fdrl_...") and Organization (a UUID) are required
+	// for anthropic.
+	FederationRule string `json:"federation_rule,omitempty"`
+	Organization   string `json:"organization,omitempty"`
+	// ServiceAccount is the provider's service account: optional for
+	// anthropic ("svac_..."), required for openai.
+	ServiceAccount string `json:"service_account,omitempty"`
+	// Workspace is an Anthropic workspace ("wrkspc_..." or "default").
+	// Left out, the federation rule decides.
+	Workspace string `json:"workspace,omitempty"`
+	// IdentityProvider is OpenAI's workload identity provider. Required for
+	// openai.
+	IdentityProvider string `json:"identity_provider,omitempty"`
+}
+
+// AudienceFor is the audience a gcp source asks for on behalf of kind.
+func (w WorkloadIdentity) AudienceFor(kind string) string {
+	if w.Audience != "" {
+		return w.Audience
+	}
+	if kind == "openai" {
+		return OpenAIAudience
+	}
+	return AnthropicAudience
+}
+
+func (w WorkloadIdentity) check(kind string, b ModelBlock) error {
+	switch {
+	case kind != "anthropic" && kind != "openai":
+		return fmt.Errorf("workload_identity is for kind anthropic or openai")
+	case b.Key.Set():
+		return fmt.Errorf("set key or workload_identity, not both")
+	case b.BaseURL != "":
+		return fmt.Errorf("workload_identity sends its token only to the provider's own address; leave base_url out")
+	}
+	switch w.Source {
+	case WorkloadSourceGCP:
+		if w.TokenFile != "" {
+			return fmt.Errorf("workload_identity: token_file is for source file")
+		}
+	case WorkloadSourceFile:
+		if !filepath.IsAbs(w.TokenFile) {
+			return fmt.Errorf("workload_identity: source file needs token_file, an absolute path")
+		}
+		if w.Audience != "" {
+			return fmt.Errorf("workload_identity: audience is for source gcp; a file's token carries its own")
+		}
+	default:
+		return fmt.Errorf("workload_identity: source is gcp or file")
+	}
+	if kind == "anthropic" {
+		switch {
+		case w.IdentityProvider != "":
+			return fmt.Errorf("workload_identity: identity_provider is for kind openai")
+		case !strings.HasPrefix(w.FederationRule, "fdrl_") || w.Organization == "":
+			return fmt.Errorf("workload_identity: anthropic needs federation_rule (fdrl_...) and organization")
+		case w.ServiceAccount != "" && !strings.HasPrefix(w.ServiceAccount, "svac_"):
+			return fmt.Errorf("workload_identity: an anthropic service_account is svac_...")
+		case w.Workspace != "" && w.Workspace != "default" && !strings.HasPrefix(w.Workspace, "wrkspc_"):
+			return fmt.Errorf("workload_identity: an anthropic workspace is wrkspc_... or default")
+		}
+		return nil
+	}
+	switch {
+	case w.FederationRule != "" || w.Organization != "" || w.Workspace != "":
+		return fmt.Errorf("workload_identity: federation_rule, organization and workspace are for kind anthropic")
+	case w.IdentityProvider == "" || w.ServiceAccount == "":
+		return fmt.Errorf("workload_identity: openai needs identity_provider and service_account")
+	}
+	return nil
 }
 
 // Vertex is where google's calls go on Vertex AI.
@@ -1118,6 +1228,9 @@ func checkModel(kind string, b ModelBlock) error {
 	if b.MaxOutputTokens != nil && *b.MaxOutputTokens < 1 {
 		return fmt.Errorf("max_output_tokens is at least 1; leave it out for the model's own limit")
 	}
+	if w := b.WorkloadIdentity; w != nil {
+		return w.check(kind, b)
+	}
 	b = ModelDefaults(kind, b)
 	if b.Vertex != nil {
 		switch {
@@ -1129,7 +1242,7 @@ func checkModel(kind string, b ModelBlock) error {
 		return nil
 	}
 	if b.BaseURL == "" && !b.Key.Set() {
-		return fmt.Errorf("a hosted API needs key, as {ref: env:NAME}; a local server such as Ollama is kind openai with its base_url")
+		return fmt.Errorf("a hosted API needs key, as {ref: env:NAME}, or for anthropic and openai workload_identity; a local server such as Ollama is kind openai with its base_url")
 	}
 	return nil
 }

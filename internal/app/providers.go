@@ -15,6 +15,7 @@ import (
 	"github.com/urmzd/saige/agent/provider/google"
 	"github.com/urmzd/saige/agent/provider/openai"
 	"github.com/urmzd/saige/agent/provider/retry"
+	"github.com/urmzd/saige/agent/provider/workload"
 	saigetypes "github.com/urmzd/saige/agent/types"
 
 	"github.com/urmzd/saige/flow/turn/native"
@@ -37,7 +38,44 @@ import (
 // is built, which is every turn, and is held only by the adapter that turn
 // uses.
 func modelProvider(kind, name string, b spec.ModelBlock, keys credref.Resolver) native.ProviderFunc {
-	return modelProviderKey(kind, name, b, refKey(b, keys))
+	id, err := workloadIdentity(kind, b, "")
+	if err != nil {
+		return func(s native.Spec) (saigetypes.Provider, error) {
+			return nil, fmt.Errorf("%w: agent %q asks for the %s provider: %v", native.ErrInvalid, s.Name, name, err)
+		}
+	}
+	return modelProviderKey(kind, name, b, refKey(b, keys), id)
+}
+
+// workloadIdentity is the saige identity a model block's workload_identity
+// asks for, or nil for a block that has none. It is built once per declared
+// model, so every turn's adapter shares one access token. metadataURL is the
+// Google metadata server, empty for its own address; a test passes a fake.
+func workloadIdentity(kind string, b spec.ModelBlock, metadataURL string) (*workload.Identity, error) {
+	w := b.WorkloadIdentity
+	if w == nil {
+		return nil, nil
+	}
+	id := &workload.Identity{
+		FederationRule:   w.FederationRule,
+		Organization:     w.Organization,
+		ServiceAccount:   w.ServiceAccount,
+		Workspace:        w.Workspace,
+		IdentityProvider: w.IdentityProvider,
+	}
+	switch w.Source {
+	case spec.WorkloadSourceGCP:
+		src, err := workload.NewGCP(workload.GCPConfig{Audience: w.AudienceFor(kind), MetadataURL: metadataURL})
+		if err != nil {
+			return nil, err
+		}
+		id.Source = src
+	case spec.WorkloadSourceFile:
+		id.Source = workload.File(w.TokenFile)
+	default:
+		return nil, fmt.Errorf("workload_identity: source is gcp or file")
+	}
+	return id, nil
 }
 
 // refKey reads a declared model's key reference with keys; a model with no
@@ -54,7 +92,7 @@ func refKey(b spec.ModelBlock, keys credref.Resolver) platform.KeyFunc {
 // workspaceModel builds a provider a workspace's administrators set up
 // (platform.ModelKinds.Build), with its key read by the platform.
 func workspaceModel(kind, name string, b spec.ModelBlock, key platform.KeyFunc) native.ProviderFunc {
-	return modelProviderKey(kind, name, spec.ModelDefaults(kind, b), key)
+	return modelProviderKey(kind, name, spec.ModelDefaults(kind, b), key, nil)
 }
 
 // anthropicAdapter builds the adapter an Anthropic model block asks for.
@@ -151,8 +189,9 @@ func workspaceProbe(kind string, b spec.ModelBlock, key platform.KeyFunc) platfo
 }
 
 // modelProviderKey is modelProvider with its key read by key, when a turn
-// builds the provider.
-func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFunc) native.ProviderFunc {
+// builds the provider. id is the block's workload identity, nil for a key;
+// a block that has one has no key.
+func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFunc, id *workload.Identity) native.ProviderFunc {
 	return func(s native.Spec) (saigetypes.Provider, error) {
 		if s.Model == "" {
 			return nil, fmt.Errorf("%w: agent %q asks for the %s provider with no model", native.ErrInvalid, s.Name, name)
@@ -164,8 +203,14 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFu
 		var p saigetypes.Provider
 		switch kind {
 		case "anthropic":
+			// With a workload identity the SDK reads no address from the
+			// environment, so ANTHROPIC_BASE_URL is not a gateway here.
+			env := os.Getenv("ANTHROPIC_BASE_URL")
+			if id != nil {
+				env = ""
+			}
 			var a *anthropic.Adapter
-			a, err = anthropicAdapter(anthropic.Config{APIKey: key, Model: saigetypes.ModelID(s.Model)}, b, s.Effort, os.Getenv("ANTHROPIC_BASE_URL"))
+			a, err = anthropicAdapter(anthropic.Config{APIKey: key, Identity: id, Model: saigetypes.ModelID(s.Model)}, b, s.Effort, env)
 			p = a
 		case "google":
 			var opts []google.Option
@@ -190,7 +235,7 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFu
 			if n, set := outputCap(b, outputLimit("openai", s.Model)); set {
 				opts = append(opts, openai.WithMaxTokens(int64(n)))
 			}
-			p, err = openai.New(openai.Config{APIKey: key, Model: saigetypes.ModelID(s.Model)}, opts...)
+			p, err = openai.New(openai.Config{APIKey: key, Identity: id, Model: saigetypes.ModelID(s.Model)}, opts...)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("%w: agent %q: %v", native.ErrInvalid, s.Name, err)
@@ -201,9 +246,12 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFu
 
 // modelProbe checks a declared model for Health by listing the provider's
 // models with its key: it proves the address answers and the key is
-// accepted, and spends no tokens. Vertex has no check, since its
-// credentials are the environment's, not a key.
+// accepted, and spends no tokens. Vertex and workload identity have no
+// check, since their credentials are the environment's, not a key.
 func modelProbe(kind string, b spec.ModelBlock, keys credref.Resolver) platform.Probe {
+	if b.WorkloadIdentity != nil {
+		return nil
+	}
 	return modelProbeKey(kind, b, func(ctx context.Context) (string, error) {
 		if !b.Key.Set() {
 			return "", nil
