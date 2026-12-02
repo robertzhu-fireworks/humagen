@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.233.0 (2026-12-02)
+
+### Features
+
+- **web**: the mark's six acts as boxes with eyes, in the theme's black or white (#646) ([b6a97e7](https://github.com/urmzd/humagen/commit/b6a97e708c7726a73bdb5847ef27c9d716a1f3d3))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.232.0...v0.233.0)
+
+
 ## 0.232.0 (2026-12-02)
 
 ### Features
