@@ -3351,6 +3351,8 @@ var copyKeyList = []string{
 	"sourceOperations.workspace",
 	"sourceOperations.workspaceEvents",
 	"sources",
+	"splash.signOut",
+	"splash.soon",
 	"startFresh",
 	"status.done",
 	"status.failed",

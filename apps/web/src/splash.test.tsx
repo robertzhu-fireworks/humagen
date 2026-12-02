@@ -1,0 +1,154 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { defaultCopy } from "@humagen/components";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { Me } from "./api.ts";
+import { brandCopy, servedBranding } from "./branding.ts";
+import { Splash } from "./Splash.tsx";
+
+const nell = {
+  principal: { subject: "mock-nobody", tenant: "default", kind: "user", name: "Nell Nobody" },
+  permissions: [],
+  first_admin: false,
+} as unknown as Me;
+const noop = () => {};
+/** What the page says: its markup without its stylesheets and tags, as a reader gets it. */
+const text = (s: string) =>
+  s
+    .replace(/<style>[\s\S]*?<\/style>/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replaceAll("&#x27;", "'");
+
+test("the splash names the product, says its one line, and offers the way out", () => {
+  const html = renderToStaticMarkup(
+    <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
+  );
+  assert.match(html, /<h1[^>]*>Humagen<\/h1>/);
+  assert.equal((html.match(/<h1/g) ?? []).length, 1, "the name is one heading, not two");
+  assert.ok(text(html).includes(defaultCopy.splash.soon), "the line is not on the page");
+  assert.match(text(html), /Signed in as Nell Nobody\./);
+  assert.match(html, /<button[^>]*>Sign Out<\/button>/);
+});
+
+test("a workspace says its own line in place of the console's", () => {
+  const own = defaultCopy.splash.soon;
+  const line = "You are early. Your team's agents arrive here soon.";
+  try {
+    brandCopy(defaultCopy, { ...servedBranding("Humagen"), copy: { "splash.soon": line } });
+    const html = renderToStaticMarkup(
+      <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
+    );
+    assert.ok(text(html).includes(line), "the workspace's line is not on the page");
+    assert.ok(!text(html).includes(own), "the console's own line is still on the page");
+  } finally {
+    brandCopy(defaultCopy, { ...servedBranding("Humagen"), copy: { "splash.soon": own } });
+  }
+  assert.equal(defaultCopy.splash.soon, own);
+});
+
+test("Humagen's own mark arrives as four cubes with eyes, hidden from a screen reader", () => {
+  const html = renderToStaticMarkup(
+    <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
+  );
+  assert.equal((html.match(/class="splash-cube /g) ?? []).length, 4);
+  assert.match(html, /<div class="splash-solid [^"]*"[^>]* aria-hidden="true"/);
+  assert.equal((html.match(/class="splash-eyes /g) ?? []).length, 4, "each block has its eyes");
+});
+
+test("the mark, the name and the line are one column, and the way out is apart from it", () => {
+  const html = renderToStaticMarkup(
+    <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
+  );
+  const card = html.slice(html.indexOf('class="splash-card'), html.indexOf('class="splash-foot'));
+  assert.match(card, /flex-col items-center/);
+  assert.match(card, /<h1/);
+  assert.ok(text(card).includes(defaultCopy.splash.soon), "the line is not in the card");
+  assert.doesNotMatch(card, /<button/, "the card holds no control");
+});
+
+test("the cubes become the mark by landing on it, with no wipe and no light", () => {
+  const html = renderToStaticMarkup(
+    <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
+  );
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
+  assert.doesNotMatch(css, /clip-path/, "something wipes");
+  assert.doesNotMatch(html, /<canvas|splash-flare|splash-line/);
+  // The cubes go and the flat mark comes at one and the same moment.
+  const gone = css.match(/splash-gone 1ms linear (\d+)ms/)?.[1];
+  const there = css.match(/splash-there 1ms linear (\d+)ms/)?.[1];
+  assert.ok(gone && gone === there, `the cubes go at ${gone} and the mark comes at ${there}`);
+  // Each cube has turned right round by then, so its blank back is toward us.
+  assert.match(css, /@keyframes splash-turn-0\{[^\n]*rotateY\(180deg\) rotateZ\(0deg\)\}\}/);
+  assert.match(css, /@keyframes splash-turn-1\{[^\n]*rotateY\(-180deg\) rotateZ\(0deg\)\}\}/);
+  // A landed cube has no shadow left, since a square of the mark has none.
+  assert.match(css, /@keyframes splash-shadow-0\{[^\n]*opacity:0\}\}/);
+});
+
+test("the name is revealed by a line that is drawn and then turns over", () => {
+  const html = renderToStaticMarkup(
+    <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
+  );
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
+  // The line is not read aloud, and is not on the page without the intro's motion.
+  assert.match(html, /<span aria-hidden="true" class="splash-rule [^"]*\bopacity-0\b[^"]*"/);
+  // It is drawn first, and the name turns up as it turns over: both at one moment.
+  const drawn = Number(css.match(/splash-rule 520ms [^)]*\) (\d+)ms/)?.[1]);
+  const edge = Number(css.match(/splash-edge 620ms [^)]*\) (\d+)ms/)?.[1]);
+  const flip = Number(css.match(/splash-flip 620ms [^)]*\) (\d+)ms/)?.[1]);
+  assert.ok(drawn + 520 <= edge, `the line turns at ${edge}, before it is drawn at ${drawn + 520}`);
+  assert.equal(edge, flip, "the line and the name turn at different moments");
+});
+
+test("nothing moves for someone who asked for less motion", () => {
+  const html = renderToStaticMarkup(
+    <Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />,
+  );
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
+  assert.ok(css.length > 0, "the intro carries its own motion");
+  const query = "@media (prefers-reduced-motion: no-preference) {";
+  const start = css.indexOf(query);
+  assert.ok(start >= 0);
+  // The query's block ends where the first @keyframes rule begins.
+  const end = css.indexOf("@keyframes");
+  const outside = css.slice(0, start) + css.slice(end);
+  assert.doesNotMatch(outside, /animation\s*:/, "an animation is set outside the query");
+  // Only keyframes stand outside the query, and a keyframe does nothing alone.
+  assert.equal(css.slice(0, start).trim(), "", "a rule is set outside the query");
+  // A cube starts behind the viewer and needs no fade. A fade on it, or on
+  // anything that holds it, would flatten it to a tile.
+  for (const part of ["orbit", "arm-0", "upright-0", "turn-0"]) {
+    const rule = css.match(new RegExp(`@keyframes splash-${part}\\{.*`))?.[0] ?? "";
+    assert.ok(rule.length > 0, `splash-${part} has keyframes`);
+    assert.doesNotMatch(rule, /opacity/, `splash-${part} fades`);
+  }
+  // The cubes are not drawn at all without the query, and nothing hides the
+  // flat mark: it is the page.
+  assert.match(html, /<div class="splash-solid [^"]*\bhidden\b[^"]*"/);
+  assert.doesNotMatch(css, /infinite/, "the intro plays once");
+});
+
+test("a workspace with its own logo shows that logo, and no intro", () => {
+  const acme = { ...servedBranding("Acme"), logo: "/branding/logo.svg", logo_alt: "Acme" };
+  const html = renderToStaticMarkup(<Splash me={nell} branding={acme} onSignOut={noop} />);
+  assert.match(html, /<img[^>]*src="\/branding\/logo\.svg"/);
+  assert.doesNotMatch(
+    html,
+    /splash-cube|<style>|splash-stage|splash-light|<canvas|splash-card|splash-foot/,
+  );
+  assert.match(html, /<h1[^>]*>Acme<\/h1>/);
+});
+
+test("a person with no name is named by their address, then by their subject", () => {
+  const by = (principal: object) =>
+    text(
+      renderToStaticMarkup(
+        <Splash
+          me={{ ...nell, principal: { ...nell.principal, name: undefined, ...principal } } as Me}
+          branding={servedBranding("Humagen")}
+          onSignOut={noop}
+        />,
+      ),
+    );
+  assert.match(by({ email: "nell@example.test" }), /Signed in as nell@example\.test\./);
+  assert.match(by({}), /Signed in as mock-nobody\./);
+});
