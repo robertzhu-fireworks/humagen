@@ -22052,6 +22052,9 @@ components:
           type: array
           maxItems: 200
           items: {$ref: "#/components/schemas/TraceContext"}
+        repository_context:
+          description: The repository guidance recorded for the run. Contains provenance and status without file text.
+          $ref: "#/components/schemas/ContextLoaded"
         sources:
           type: array
           maxItems: 200

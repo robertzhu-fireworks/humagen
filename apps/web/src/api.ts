@@ -13,6 +13,7 @@ import type {
   AnalyticsGroup,
   AuditRecord,
   Branding,
+  ContextLoaded,
   ContinueImportedDocumentBody,
   DriveVersion,
   EvalCandidate,
@@ -2383,6 +2384,7 @@ export interface TraceNode {
   error?: string;
   tools: TraceTool[];
   context: TraceContext[];
+  repository_context?: ContextLoaded;
   sources: TraceSource[];
   approvals: TraceApproval[];
   /** Absent from a server older than questions in traces. */

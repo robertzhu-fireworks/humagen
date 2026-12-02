@@ -6200,6 +6200,7 @@ export interface TraceNode {
   error?: string;
   tools: TraceTool[];
   context: TraceContext[];
+  repository_context?: ContextLoaded;
   /** The run's citations as the caller is shown them. */
   sources: TraceSource[];
   approvals: TraceApproval[];

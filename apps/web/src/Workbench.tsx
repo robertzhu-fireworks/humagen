@@ -80,10 +80,16 @@ export function SessionWorkbench({
   /** The registry, for a test to stand in for. */
   tabs?: readonly WorkbenchTab[];
 }) {
-  const { responses, summary } = useSessionSummary({ runs, thread, uploads, loader, files });
+  const { responses, guidance, summary } = useSessionSummary({
+    runs,
+    thread,
+    uploads,
+    loader,
+    files,
+  });
   const { record } = useHumanActivity(thread);
   const panel = useId();
-  const session: WorkbenchSession = { thread, runs, responses, summary, canPost };
+  const session: WorkbenchSession = { thread, runs, responses, guidance, summary, canPost };
   const shown = workbenchTabs(session, view.bench, tabs);
   const active = activeBench(view, shown);
   if (!active) return null;
