@@ -12,7 +12,7 @@
 
 /* As apps/web/src/styles.css sets them. */
 @theme inline {
-  --font-humagen-display: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-humagen-display: var(--foundation-font-sans);
 }
 
 body {
@@ -28,7 +28,7 @@ body {
   font-variation-settings: normal;
   font-optical-sizing: auto;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.012em;
+  letter-spacing: var(--foundation-heading-tracking);
 }
 
 html {

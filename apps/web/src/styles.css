@@ -69,7 +69,7 @@ body {
  * glass for its chrome and panels, and the run tape.
  */
 @theme inline {
-  --font-humagen-display: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-humagen-display: var(--foundation-font-sans);
 }
 
 :root {
@@ -135,7 +135,7 @@ body {
   font-variation-settings: normal;
   font-optical-sizing: auto;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.012em;
+  letter-spacing: var(--foundation-heading-tracking);
 }
 
 /* Content panels stay opaque and readable; the bevel gives their glass edge. */

@@ -932,6 +932,11 @@ approval, disabled early approval, restoration, refusal and the combined menu.
   `TestTheProductsOwnSenderIsShownByItsBrandedName`, `TestFontFilesAreServedAndNamedInTheStylesheet`
   (`internal/platform`) and `apps/web/src/branding.test.ts`.
 
+The site and console use IBM Plex and the interface values in
+`packages/render-web/src/foundation.css`. The stylesheet defines type, spacing,
+border width and control sizes for the Humagen and O4VE public interfaces.
+O4VE keeps a checked-in copy for its static build.
+
 ### DES-024: Agent calls read as messages
 
 - A call from one agent to another (subagent, handoff or delegation, all
