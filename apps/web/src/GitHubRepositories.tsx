@@ -4,6 +4,7 @@ import { toast } from "@humagen/render-web/ui/sonner";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import type {
   GitHubRepoAutoReview,
+  GitHubRepoContext,
   GitHubRepository,
   GitHubRepositoryInput,
   GitHubRepositories as Repositories,
@@ -235,6 +236,7 @@ function RepositorySettings({
   const [agent, setAgent] = useState("");
   const [instructions, setInstructions] = useState("");
   const [reads, setReads] = useState<string[]>([]);
+  const [guidance, setGuidance] = useState<GitHubRepoContext | null>();
   const [crossSurface, setCrossSurface] = useState(true);
   const fill = (v: GitHubRepository) => {
     const s = v.settings;
@@ -243,6 +245,7 @@ function RepositorySettings({
     setAgent(s?.agent ?? "");
     setInstructions(s?.instructions ?? "");
     setReads(s?.reads ?? []);
+    setGuidance(undefined);
     // This app's own setting; whether the workspace keeps it is kept_by.
     setCrossSurface(s?.cross_surface_reads !== false);
   };
@@ -303,6 +306,7 @@ function RepositorySettings({
           agent,
           instructions,
           reads: reads as ("pull_diff" | "linked_issues")[],
+          repo_context: guidance,
           cross_surface_reads: crossSurface,
           // Not shown here, so saved as it was read.
           approve: view.settings?.approve === "never" ? "never" : undefined,
@@ -320,6 +324,9 @@ function RepositorySettings({
   const others = (view?.kept_by ?? []).filter((name) => name !== app?.name);
   const appReview = defaults ? words.review[reviewOf(defaults.auto_review)] : "…";
   const appAgent = defaults ? agentWords(defaults.agent) : "…";
+  const effectiveGuidance =
+    (guidance === undefined ? view?.repo_context : (guidance ?? defaults?.repo_context)) ?? {};
+  const customGuidance = guidance === undefined ? view?.settings?.repo_context : guidance;
   const toggleRead = (read: string, on: boolean) =>
     setReads((prev) => (on ? [...new Set([...prev, read])] : prev.filter((r) => r !== read)));
   return (
@@ -391,6 +398,34 @@ function RepositorySettings({
                 onChange={(e) => setInstructions(e.target.value)}
               />
             </Label>
+            <div
+              role="group"
+              aria-labelledby="repo-guidance"
+              className={`${card} flex min-w-0 flex-col gap-3 [&>label]:items-center pointer-coarse:gap-1 pointer-coarse:pb-2`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span id="repo-guidance" className="text-aui-xs font-medium text-aui-muted">
+                  {words.form.guidance}
+                </span>
+                {canWrite && customGuidance && defaults && (
+                  <button type="button" className={button} onClick={() => setGuidance(null)}>
+                    {words.form.guidanceDefault}
+                  </button>
+                )}
+              </div>
+              <Switch
+                label={words.form.guidanceInstructions}
+                checked={effectiveGuidance.instructions === true}
+                onChange={(instructions) => setGuidance({ ...effectiveGuidance, instructions })}
+              />
+              <Switch
+                label={words.form.guidanceSkills}
+                checked={effectiveGuidance.skills === "offer"}
+                onChange={(on) =>
+                  setGuidance({ ...effectiveGuidance, skills: on ? "offer" : "off" })
+                }
+              />
+            </div>
             <div
               role="group"
               aria-labelledby="repo-reads"

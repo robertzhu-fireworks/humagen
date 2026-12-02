@@ -9,9 +9,32 @@ import (
 
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/state/statetest"
+	"github.com/urmzd/saige/agent/projectcontext"
 )
 
 var now = time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC)
+
+func TestRepoContextOverrideSurvivesAnOlderClientWrite(t *testing.T) {
+	statetest.Each(t, func(t *testing.T, open func(*testing.T) state.Store) {
+		st := open(t)
+		s := Open(st)
+		kept, err := s.Put("acme", "gh", Settings{
+			Repository:  "acme/site",
+			RepoContext: &RepoContext{Skills: SkillsOff, Formats: []projectcontext.Format{}},
+		}, 0, "ada", now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		updated, err := Open(st).Put("acme", "gh", Settings{Repository: "acme/site", Instructions: "Run tests."}, kept.Version, "ada", now)
+		if err != nil || updated.RepoContext == nil || updated.RepoContext.Enabled() || updated.RepoContext.Formats == nil {
+			t.Fatalf("older write kept %+v, %v", updated, err)
+		}
+		cleared, err := s.Put("acme", "gh", Settings{Repository: "acme/site", Instructions: updated.Instructions, ClearRepoContext: true}, updated.Version, "ada", now)
+		if err != nil || cleared.RepoContext != nil || cleared.Instructions != updated.Instructions {
+			t.Fatalf("cleared %+v, %v", cleared, err)
+		}
+	})
+}
 
 // Settings are kept per client and repository, read back across a reopen,
 // and never seen by another workspace or another client.

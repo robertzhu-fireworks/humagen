@@ -94,6 +94,11 @@ type Settings struct {
 	// Reads are what the platform reads before a run here starts, from
 	// Reads.
 	Reads []string `json:"reads,omitempty"`
+	// RepoContext replaces the client's repository guidance policy when set.
+	RepoContext *RepoContext `json:"repo_context,omitempty"`
+	// ClearRepoContext removes the override on a write. A write that leaves
+	// RepoContext out keeps the existing override for older callers.
+	ClearRepoContext bool `json:"-"`
 	// CrossSurfaceReads, when false, keeps the repository to its own runs:
 	// a run raised on another surface (Slack, the console) or on another
 	// repository may not read it, and the console does not show its source.
@@ -113,7 +118,7 @@ type Settings struct {
 
 // IsZero reports whether the settings change nothing.
 func (s Settings) IsZero() bool {
-	return s.AutoReview == nil && s.Agent == "" && s.Instructions == "" && len(s.Reads) == 0 && s.CrossSurfaceReads == nil && s.Approve == ""
+	return s.AutoReview == nil && s.Agent == "" && s.Instructions == "" && len(s.Reads) == 0 && s.RepoContext == nil && s.CrossSurfaceReads == nil && s.Approve == ""
 }
 
 // NeverApproves reports whether the settings keep reviews here from
@@ -134,6 +139,7 @@ func (s Settings) Normalize() Settings {
 	s.Agent = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(s.Agent), "@"))
 	s.Instructions = strings.TrimSpace(s.Instructions)
 	s.Approve = strings.ToLower(strings.TrimSpace(s.Approve))
+	s.RepoContext = s.RepoContext.Clone()
 	if s.AutoReview != nil {
 		a := *s.AutoReview
 		s.AutoReview = &a
@@ -181,6 +187,9 @@ func (s Settings) Validate() error {
 	}
 	if s.Approve != "" && s.Approve != ApproveNever {
 		problems = append(problems, fmt.Sprintf("approve is %q or left out; a repository can only keep reviews from approving", ApproveNever))
+	}
+	if err := s.RepoContext.Validate(); err != nil {
+		problems = append(problems, err.Error())
 	}
 	if len(problems) > 0 {
 		return fmt.Errorf("%w: %s", ErrInvalid, strings.Join(problems, "; "))
@@ -274,8 +283,8 @@ func (s *Store) List(tenant, client string) ([]Item, error) {
 // Put keeps a repository's settings and returns them as kept. version is
 // the version the caller read: 0 for a repository that follows its client,
 // so a write never replaces one the caller has not seen (ErrVersion). Zero
-// settings remove the record, as Delete does. Approve left empty keeps the
-// kept value unless ClearApprove says to remove it.
+// settings remove the record, as Delete does. Approve and RepoContext keep
+// their stored values when a write omits them without their clear flags.
 func (s *Store) Put(tenant, client string, v Settings, version int64, by string, now time.Time) (Item, error) {
 	v = v.Normalize()
 	if err := v.Validate(); err != nil {
@@ -288,16 +297,23 @@ func (s *Store) Put(tenant, client string, v Settings, version int64, by string,
 	if version < 0 {
 		return Item{}, fmt.Errorf("%w: a version is 0 or more", ErrInvalid)
 	}
-	// A write that does not name approve keeps it; the version the write
-	// is made at holds it to what was read.
-	if v.Approve == "" && !v.ClearApprove && version > 0 {
+	// The version holds retained settings to the record the caller read.
+	keepApprove := v.Approve == "" && !v.ClearApprove
+	keepRepoContext := v.RepoContext == nil && !v.ClearRepoContext
+	if version > 0 && (keepApprove || keepRepoContext) {
 		if cur, err := s.t.Lookup(tenant, k); err == nil {
-			v.Approve = cur.Value.Approve
+			if keepApprove {
+				v.Approve = cur.Value.Approve
+			}
+			if keepRepoContext {
+				v.RepoContext = cur.Value.RepoContext
+			}
 		} else if !errors.Is(err, state.ErrNotFound) {
 			return Item{}, err
 		}
 	}
 	v.ClearApprove = false
+	v.ClearRepoContext = false
 	if v.IsZero() {
 		if version == 0 {
 			// Nothing to keep, but only if nothing is kept: settings the

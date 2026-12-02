@@ -5119,6 +5119,16 @@ export interface GitHubRepoAutoReview {
   pushes: boolean;
 }
 
+/** Repository guidance policy. Instructions and skill offers are off unless enabled. */
+export interface GitHubRepoContext {
+  /** Read instructions from the repository. */
+  instructions?: boolean;
+  /** Offer repository skills when the agent can load them. */
+  skills?: "off" | "offer";
+  /** Allowed formats. Omit to allow every supported format, or use an empty list to allow none. */
+  formats?: ("agents-md" | "agents-override-md" | "claude-md" | "claude-rule" | "gemini-md" | "copilot" | "copilot-path" | "cursor-rule" | "cursorrules" | "agents-skill" | "claude-skill" | "copilot-skill" | "gemini-skill" | "codex-skill" | "claude-command" | "gemini-command")[];
+}
+
 /** What the workspace set for one repository. A field left out follows the client. */
 export interface GitHubRepoSettings {
   /** "owner/name". */
@@ -5128,6 +5138,7 @@ export interface GitHubRepoSettings {
   agent?: string;
   /** Given to every run on the repository, after the workspace's and the project's instructions. */
   instructions?: string;
+  repo_context?: GitHubRepoContext;
   /** What the platform reads before a run here starts. */
   reads?: ("pull_diff" | "linked_issues")[];
   /** False keeps the repository to its own runs: a run raised on another surface or another repository may not read it, and the console does not show its source. Left out, it is readable. */
@@ -5146,6 +5157,7 @@ export interface GitHubRepository {
   /** The client's GitHub App installation covers it. */
   installed: boolean;
   auto_review: GitHubRepoAutoReview;
+  repo_context: GitHubRepoContext;
   /** The agent that answers here, the repository's or the client's default. */
   agent?: string;
   /** Runs other than the repository's own, and the console, may read it, in the whole workspace: false when any GitHub client keeps it to its own runs. */
@@ -5157,6 +5169,7 @@ export interface GitHubRepository {
 /** What a repository with no settings follows, from the client (and so from the environment for a client the environment configures). */
 export interface GitHubRepositoryDefaults {
   auto_review: GitHubRepoAutoReview;
+  repo_context: GitHubRepoContext;
   agent?: string;
 }
 
@@ -5173,6 +5186,8 @@ export interface GitHubRepositoryInput {
   auto_review?: GitHubRepoAutoReview | null;
   agent?: string;
   instructions?: string;
+  /** An object replaces the policy, null follows the app, and omission preserves the existing override. */
+  repo_context?: GitHubRepoContext | null;
   reads?: ("pull_diff" | "linked_issues")[];
   /** False keeps the repository to its own runs. Absent or true leaves it readable. */
   cross_surface_reads?: boolean;
@@ -5192,6 +5207,7 @@ Left out, it is off. Labels start nothing. A repository's
 settings (`/api/clients/{id}/repositories`) override it there.
  */
   auto_review?: GitHubOptionsAutoReview;
+  repo_context?: GitHubRepoContext;
   /** When set, the only GitHub logins whose mentions, reviews and pull requests the client acts on, among people with write access to the repository (owner, member or collaborator) and people it maps. */
   askers?: string[];
   checks?: boolean;

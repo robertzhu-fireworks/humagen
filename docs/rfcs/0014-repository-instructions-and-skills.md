@@ -1,7 +1,8 @@
 # Repository instructions and skills
 
-Status: decided, not built. The defaults below were accepted on 2026-12-01;
-nothing is implemented yet. The reader and the runtime contract are saige's,
+Status: decided. The defaults below were accepted on 2026-12-01. The
+repository reader and the Humagen settings are implemented. The runtime
+integration is tracked below. The reader and the runtime contract are saige's,
 in saige ADR 0049 ([urmzd/saige#202](https://github.com/urmzd/saige/pull/202)).
 
 ## Goal
