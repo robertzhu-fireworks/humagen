@@ -72,35 +72,9 @@ func NewLayer(kind, from, text string) Layer {
 }
 
 // Snapshot is stored on the accepted run, never rebuilt on an attempt.
-// Now is when the run was accepted, in the asking person's time zone where
-// only they read the answer and in UTC elsewhere: a model knows no date of
-// its own, so every attempt is told the same one.
 type Snapshot struct {
 	Layers     []Layer `json:"layers"`
 	SlackWords int     `json:"slack_word_budget"`
-	Now        string  `json:"now,omitempty"`
-	Zone       string  `json:"zone,omitempty"`
-}
-
-// Stamp records at, in the named IANA zone, as the run's current time. An
-// unknown or empty zone is UTC.
-func (s *Snapshot) Stamp(at time.Time, zone string) {
-	location, err := time.LoadLocation(zone)
-	if zone == "" || err != nil || len(zone) > MaxLayerLabelChars {
-		location, zone = time.UTC, "UTC"
-	}
-	s.Now, s.Zone = at.In(location).Format(time.RFC3339), zone
-}
-
-// Today is the line that tells the model when the run was asked, or "" when
-// the snapshot carries none. It says when the request was made, which stays
-// true while a run waits on a question or is retried after midnight.
-func (s Snapshot) Today() string {
-	at, err := time.Parse(time.RFC3339, s.Now)
-	if s.Now == "" || err != nil {
-		return ""
-	}
-	return fmt.Sprintf("This request was made on %s at %s (%s, UTC%s).", at.Format("Monday, 2 January 2006"), at.Format("15:04"), s.Zone, at.Format("-07:00"))
 }
 
 func Compose(c Config, projects []Layer) (Snapshot, error) {
@@ -135,11 +109,6 @@ func (s Snapshot) Validate() error {
 			return fmt.Errorf("%w: instruction layer failed its version check", ErrInvalid)
 		}
 		total += n
-	}
-	if s.Now != "" {
-		if _, err := time.Parse(time.RFC3339, s.Now); err != nil || s.Zone == "" || !utf8.ValidString(s.Zone) || len(s.Zone) > MaxLayerLabelChars || strings.ContainsRune(s.Zone, 0) {
-			return fmt.Errorf("%w: malformed run time", ErrInvalid)
-		}
 	}
 	if total > MaxPrefixChars {
 		return fmt.Errorf("%w: instruction prefix exceeds %d characters", ErrInvalid, MaxPrefixChars)
@@ -183,9 +152,6 @@ func Read(meta map[string]string) (Snapshot, bool, error) {
 }
 
 // System puts the exact pinned agent prompt after the shared stable prefix.
-// The run's time is not in it: a prompt cache ends at the system prompt, and
-// a line that changes every minute there would miss it on every turn. Today
-// goes with the request instead.
 func (s Snapshot) System(agent string) string {
 	texts := make([]string, 0, len(s.Layers)+1)
 	for _, l := range s.Layers {
@@ -194,4 +160,25 @@ func (s Snapshot) System(agent string) string {
 		}
 	}
 	return strings.Join(append(texts, strings.TrimSpace(agent)), "\n\n")
+}
+
+// MetaRequestedAt is the trigger meta key that tells a run when it was asked.
+// It is public, so the run's request renders it ("Context from the
+// trigger"), and that rendered request is what the transcript keeps: a later
+// turn replays the same bytes and the conversation's prompt cache holds. It
+// is never in the system prompt, whose cache a line that changes every
+// minute would break. A run another run calls copies its caller's value, so
+// one tree agrees on one time, and a run with none (an eval) gives none.
+const MetaRequestedAt = "requested_at"
+
+// RequestedAt renders at in the named IANA zone, or in UTC when the zone is
+// empty or unknown. It says when the request was made, which stays true while
+// a run waits on a question or is retried after midnight.
+func RequestedAt(at time.Time, zone string) string {
+	location, err := time.LoadLocation(zone)
+	if zone == "" || err != nil {
+		location, zone = time.UTC, "UTC"
+	}
+	at = at.In(location)
+	return fmt.Sprintf("%s at %s (%s, UTC%s)", at.Format("Monday, 2 January 2006"), at.Format("15:04"), zone, at.Format("-07:00"))
 }

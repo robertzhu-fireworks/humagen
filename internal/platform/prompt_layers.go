@@ -30,12 +30,14 @@ func (p *Platform) promptLayers(tenant, project string) (prompts.Snapshot, error
 }
 
 // pinPromptLayers replaces caller-supplied pins at the admission boundary.
-// It stamps the run with the time it was accepted, so the model knows today's
-// date. The zone is the asking person's only where they alone read the answer
-// (personalReaches), as with their briefing; elsewhere it is UTC, so a shared
-// room is not told where one person lives. An eval's pinned prefix gets no
-// time, which keeps its runs deterministic.
-func (p *Platform) pinPromptLayers(tag event.Envelope, project, person string) (event.Envelope, error) {
+// It also pins when the run was asked (prompts.MetaRequestedAt), replacing
+// whatever the caller said. A run another run calls (caller is that run's
+// tag) copies the caller's value, so one tree agrees on one time and an eval
+// tree, whose root has none, gives none. Otherwise the time is now, in the
+// asking person's zone only where they alone read the answer
+// (personalReaches, the briefing's gate), and in UTC elsewhere, so a shared
+// room is not told where one person lives.
+func (p *Platform) pinPromptLayers(tag event.Envelope, project, person, caller string) (event.Envelope, error) {
 	snapshot, err := p.promptLayers(tag.Tenant, project)
 	// A run its GitHub client raised on a repository is also given the
 	// repository's instructions, last, so they are the nearest to the work.
@@ -43,23 +45,38 @@ func (p *Platform) pinPromptLayers(tag event.Envelope, project, person string) (
 		snapshot.Layers = append(snapshot.Layers, l)
 		err = snapshot.Validate()
 	}
-	if wire.Origin(tag) == OriginEval && wire.Meta(tag)[metaEvalPrefix] != "" {
-		snapshot = prompts.Snapshot{}
+	eval := wire.Origin(tag) == OriginEval && wire.Meta(tag)[metaEvalPrefix] != ""
+	if eval {
 		err = json.Unmarshal([]byte(wire.Meta(tag)[metaEvalPrefix]), &snapshot)
 		if err == nil {
 			err = snapshot.Validate()
 		}
-	} else if err == nil {
-		zone := "UTC"
-		if p.personalReaches(tag.Tenant, project, wire.Meta(tag)[runs.MetaThread], person) {
-			zone = p.personTimezone(tag.Tenant, person)
-		}
-		snapshot.Stamp(p.now(), zone)
 	}
 	if err != nil {
 		return tag, err
 	}
-	wire.EditMeta(&tag, func(meta map[string]string) { err = snapshot.Pin(meta); delete(meta, metaEvalPrefix) })
+	asked := ""
+	switch {
+	case eval:
+	case caller != "":
+		if parent, err := p.runOfTag(tag.Tenant, caller); err == nil {
+			asked = wire.Meta(parent.Tag())[prompts.MetaRequestedAt]
+		}
+	default:
+		zone := "UTC"
+		if p.personalReaches(tag.Tenant, project, wire.Meta(tag)[runs.MetaThread], person) {
+			zone = p.personTimezone(tag.Tenant, person)
+		}
+		asked = prompts.RequestedAt(p.now(), zone)
+	}
+	wire.EditMeta(&tag, func(meta map[string]string) {
+		err = snapshot.Pin(meta)
+		delete(meta, metaEvalPrefix)
+		delete(meta, prompts.MetaRequestedAt)
+		if asked != "" {
+			meta[prompts.MetaRequestedAt] = asked
+		}
+	})
 	return tag, err
 }
 
@@ -81,14 +98,6 @@ func withPromptLayers(req runtime.Request) (runtime.Request, error) {
 		return req, err
 	}
 	req.Definition.Spec.SystemPrompt = snapshot.System(req.Definition.Spec.SystemPrompt)
-	// The run's time goes ahead of the request for this turn only: after
-	// every prompt cache breakpoint, and never into the transcript.
-	if today := snapshot.Today(); today != "" {
-		if req.Ephemeral != "" {
-			today += "\n\n" + req.Ephemeral
-		}
-		req.Ephemeral = today
-	}
 	// Private pins are provenance, not additional text for the model.
 	req.Meta = maps.Clone(req.Meta)
 	delete(req.Meta, prompts.MetaSnapshot)

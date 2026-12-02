@@ -72,9 +72,6 @@ func TestTheComposedTurnMatchesItsGolden(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("prompt snapshot: %v %v", ok, err)
 	}
-	if pin.Now == "" {
-		t.Fatal("the run was not given its date")
-	}
 	tag := completed.Tag()
 	if wire.SharedOf(tag) != "" {
 		t.Fatal("the run index did not project the accepted shared block into its text")
