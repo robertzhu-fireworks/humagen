@@ -1608,7 +1608,10 @@ func (p *Platform) answerDirect(ctx context.Context, tenant string, th threads.T
 	// Whether the session was handed off is read here once: the body below
 	// and admission (Invoke) both follow it, so a run sent its words alone
 	// always carries its agent's transcript.
-	handedOff := th.Session != nil && th.Handoffs > 0
+	// A session whose agent's transcript holds a person's own layers, read
+	// now by more than that person, is answered as one handed off is, so
+	// no one is sent that transcript (personalTranscriptShared).
+	handedOff := th.Session != nil && (th.Handoffs > 0 || p.personalTranscriptShared(tenant, th, actor.User))
 	invokeCtx := ctx
 	if th.Session != nil {
 		invokeCtx = withHandedOff(ctx, handedOff)

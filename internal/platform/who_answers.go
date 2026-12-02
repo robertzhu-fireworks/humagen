@@ -212,7 +212,7 @@ func (p *Platform) handedOffAt(ctx context.Context, tag event.Envelope) bool {
 		return on
 	}
 	th, err := p.Threads.Get(tag.Tenant, wire.Meta(tag)[runs.MetaThread])
-	return err == nil && th.Session != nil && th.Handoffs > 0
+	return err == nil && th.Session != nil && (th.Handoffs > 0 || p.personalTranscriptShared(tag.Tenant, th, personOf(wire.ActorOf(tag))))
 }
 
 type decidingKey struct{}

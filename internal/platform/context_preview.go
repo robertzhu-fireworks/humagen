@@ -173,7 +173,18 @@ func (p *Platform) ProjectContextAs(ctx context.Context, who auth.Principal, pro
 		}
 		out.Layers = append(out.Layers, l)
 	}
-	out.Layers = append(out.Layers, p.personalLayers(who.Tenant, project, who.Subject)...)
+	// A person's own layers are shown as a turn of the project with no
+	// conversation is sent them: only in their own project (personalReaches).
+	reaches := p.personalReaches(who.Tenant, project, "", who.Subject)
+	for _, l := range p.personalLayers(who.Tenant, project, who.Subject) {
+		if !reaches {
+			l.Sent = false
+			l.Omitted += l.Used
+			l.Used = 0
+			l.Text = ""
+		}
+		out.Layers = append(out.Layers, l)
+	}
 	// The preview shows the notes as a turn is sent them: within the turn's
 	// budget.
 	p.fitNotes(out.Layers)

@@ -319,6 +319,16 @@ no permission, grants nothing.
 - **Memory refuses personal data.** Every note, from a person or an agent,
   passes saige's memory policy, which rejects text its detector finds personal
   data in.
+- **A person's briefing and notes go only where they alone read.** A
+  person's briefing, and the personal notes they let into a project, go with
+  a turn only where that person alone reads the answer: their own private
+  console conversation, a direct message with the app, or a run in their own
+  project with no conversation. A shared conversation, a session someone
+  else was brought into, a schedule's session and a run of a shared project
+  get none of them. A session whose agent's transcript holds them, from a
+  turn sent them while its person was alone, is answered from the room once
+  anyone else reads it: each later turn, theirs included, runs on its own
+  and is sent the conversation, never that transcript.
 - **Memory is never drawn from a person's own credential.** The memory agent
   is not asked about a turn whose conversation acted for a person with a
   person-scoped tool ([Tool credentials](#tool-credentials)).
