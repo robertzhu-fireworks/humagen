@@ -12,7 +12,12 @@ const nell = {
   first_admin: false,
 } as unknown as Me;
 const noop = () => {};
-const text = (s: string) => s.replace(/<style>[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ");
+/** What the page says: its markup without its stylesheets and tags, as a reader gets it. */
+const text = (s: string) =>
+  s
+    .replace(/<style>[\s\S]*?<\/style>/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replaceAll("&#x27;", "'");
 
 test("the splash names the product, says its one line, and offers the way out", () => {
   const html = renderToStaticMarkup(
@@ -20,7 +25,7 @@ test("the splash names the product, says its one line, and offers the way out", 
   );
   assert.match(html, /<h1[^>]*>Humagen<\/h1>/);
   assert.equal((html.match(/<h1/g) ?? []).length, 1, "the name is one heading, not two");
-  assert.match(text(html), new RegExp(defaultCopy.splash.soon.replace(".", "\\.")));
+  assert.ok(text(html).includes(defaultCopy.splash.soon), "the line is not on the page");
   assert.match(text(html), /Signed in as Nell Nobody\./);
   assert.match(html, /<button[^>]*>Sign Out<\/button>/);
 });
@@ -41,7 +46,7 @@ test("the mark, the name and the line are one column, and the way out is apart f
   const card = html.slice(html.indexOf('class="splash-card'), html.indexOf('class="splash-foot'));
   assert.match(card, /flex-col items-center/);
   assert.match(card, /<h1/);
-  assert.match(card, new RegExp(defaultCopy.splash.soon.replace(".", "\\.")));
+  assert.ok(text(card).includes(defaultCopy.splash.soon), "the line is not in the card");
   assert.doesNotMatch(card, /<button/, "the card holds no control");
 });
 
