@@ -208,9 +208,9 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       path: "/",
       act: async (page) => {
         await composer(page).fill("Keep this unsent draft while choosing context.");
-        // The session's settings beside +: the menu opens with its rows, and the draft stays.
-        await page.getByRole("button", { name: defaultCopy.chat.setup.label, exact: true }).click();
-        const menu = page.getByRole("dialog", { name: defaultCopy.chat.setup.label, exact: true });
+        // The session's settings under +: the menu opens with its rows, and the draft stays.
+        await page.getByRole("button", { name: defaultCopy.chat.plus, exact: true }).click();
+        const menu = page.getByRole("dialog", { name: defaultCopy.chat.menu, exact: true });
         for (const id of ["project", "agents", "repos", "image"])
           await menu.locator(`[data-pane-row="${id}"]`).waitFor();
         assert.equal(

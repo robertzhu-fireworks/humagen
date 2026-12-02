@@ -244,6 +244,7 @@ export function postedLine(p: ThreadPosted): string {
  */
 function RoomComposer({
   thread,
+  hasMessages = false,
   queuePlace,
   placeholder,
   tags,
@@ -279,6 +280,7 @@ function RoomComposer({
   trailing?: ReactNode;
   /** The conversation it posts in, whose first message, posted where it started, may have said something. */
   thread?: string;
+  hasMessages?: boolean;
   placeholder: string;
   tags: Completion;
   autoFocus?: boolean;
@@ -379,6 +381,7 @@ function RoomComposer({
       <Problem message={problem ?? session.problem} />
       {thread && <HumanActivityList conversation={thread} draft={draft} />}
       <Composer
+        hasMessages={hasMessages}
         placeholder={placeholder}
         queue={queue}
         queuePlace={queuePlace}
@@ -1391,6 +1394,9 @@ export function ThreadRoom({
                         )}
                         {posts && (
                           <RoomComposer
+                            hasMessages={turns.some(
+                              (turn) => turn.kind === "message" || turn.kind === "run",
+                            )}
                             queuePlace={queuePlace}
                             sessionAgents={page.sessionAgents}
                             sessionRuns={turns.flatMap((turn) => (turn.run ? [turn.run] : []))}

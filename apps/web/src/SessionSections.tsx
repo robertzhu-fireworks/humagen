@@ -177,7 +177,7 @@ export function chosenImage(
   };
 }
 
-/** What a session was set up with before its first message (SessionPickers.tsx). */
+/** What a session was set up with before its first message (SettingsMenu.tsx). */
 export interface SessionChoice {
   /** The image's id; "default" or none is the deployment's own. */
   image?: string;

@@ -9,6 +9,8 @@ import {
 } from "@humagen/core";
 import { XIcon } from "@humagen/render-web";
 import type { ReactNode } from "react";
+import { BrandMark } from "./BrandMark.tsx";
+import type { Branding } from "./branding.ts";
 import { ago, RowButton, Section, textAction } from "./ui.tsx";
 
 /** The urgency word's tint, the same tones the Notifications list uses. */
@@ -20,6 +22,7 @@ const URGENCY_TINT: Partial<Record<string, string>> = {
 /** Before the first message, the prompt is the page. Chat owns its controls and submission. */
 export function HomePage({
   greeting,
+  branding,
   canRun,
   hasAgents,
   banner,
@@ -28,6 +31,7 @@ export function HomePage({
 }: {
   banner?: HomeAnnouncement;
   greeting: string;
+  branding?: Branding;
   canRun: boolean;
   hasAgents: boolean;
   /** Optional project and artifact shortcuts under the prompt. */
@@ -39,11 +43,18 @@ export function HomePage({
       aria-label="New session"
       className="humagen-home aui-scroll humagen-fade relative min-h-0 flex-1 overflow-y-auto pb-8"
     >
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="mx-auto w-full max-w-2xl">
         {banner && <AnnouncementBanner announcement={banner} />}
-        <h1 className="humagen-display px-4 pb-5 text-center text-[clamp(1.5rem,3vw,2rem)] font-medium leading-tight text-aui-fg">
-          {greeting}
-        </h1>
+        <div className="flex items-center justify-center gap-2 px-4 pb-6">
+          {branding && (
+            <span aria-hidden className="flex shrink-0 text-aui-fg">
+              <BrandMark branding={branding} prominent />
+            </span>
+          )}
+          <h1 className="humagen-display text-balance text-center text-[clamp(1.5rem,3vw,2rem)] font-medium leading-tight text-aui-fg">
+            {greeting}
+          </h1>
+        </div>
         {!canRun ? (
           <p className="px-6 text-center text-aui-sm text-aui-muted">
             You do not have permission to start conversations in this workspace.

@@ -55,8 +55,6 @@ body {
  * column with room for two fields side by side. Anywhere else they fold behind one control.
  * One variant says both halves, so what folds and what takes its place cannot disagree.
  */
-@custom-variant short (@media (height <= 600px));
-
 @custom-variant filter-row {
   @media (width >= 48rem) {
     @container (width >= 26rem) {
@@ -200,6 +198,12 @@ body {
 .humagen-home .humagen-composer {
   border-radius: 1.75rem;
   background-color: var(--aui-hover);
+}
+.humagen-home .humagen-composer [data-approval-mode] button[aria-haspopup] {
+  background: transparent;
+}
+.humagen-home .humagen-composer [data-approval-mode] button[aria-haspopup]:hover {
+  background: var(--aui-surface);
 }
 @media (min-width: 48rem) {
   .humagen-content:has(> .humagen-home) {
