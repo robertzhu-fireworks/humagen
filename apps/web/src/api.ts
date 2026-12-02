@@ -2202,6 +2202,7 @@ export interface Thread {
     by: string;
     at: string;
     sources?: string[];
+    cut?: number;
     context: {
       kind: "person" | "agent" | "system";
       by: string;

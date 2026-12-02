@@ -229,8 +229,7 @@ function ContextTurns({ turns }: { turns: ContextTurn[] }) {
 export function ForkContext({ thread }: { thread: Thread }) {
   if (!thread.fork) return null;
   const side = !!thread.session?.side;
-  // How many oldest turns a side thread's seed left out (ThreadFork.cut).
-  const cut = (thread.fork as { cut?: number }).cut ?? 0;
+  const cut = thread.fork.cut ?? 0;
   return (
     <section className="flex min-w-0 flex-col gap-3">
       <h3 className="text-aui-sm font-medium">
