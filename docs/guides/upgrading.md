@@ -2,6 +2,26 @@
 
 Steps an operator runs once, after a release that needs them.
 
+## Restricted channels and rolling back
+
+**Warning: once any channel is restricted, do not run a binary from before
+restricted channels against the same database.** A channel's `members` are
+kept in their own records (`cm:` keys in the `projects` namespace), apart
+from the channel's record, so no write of the channel drops them. A binary
+from before restricted channels does not know those records: it refuses to
+load a workspace that has one, and that workspace's projects stop answering
+until a newer binary runs. It never reads such a channel as open.
+
+- **Rolling deploy:** finish the rollout before anyone restricts a channel.
+  An older replica that is still running refuses the workspace from the
+  first restriction on.
+- **Rollback:** first remove every channel's `members`, with
+  `PUT /api/projects/{name}/channels/{channel}` and `"members": null`, or
+  by removing the field from the platform file, and check that no `cm:`
+  record is left. Otherwise, restore a snapshot taken before the first
+  restriction. Removing members opens those channels to their projects'
+  readers, so do it only when that is acceptable.
+
 ## Reading linked accounts
 
 From this release a GitHub or Slack user acts for the person who linked

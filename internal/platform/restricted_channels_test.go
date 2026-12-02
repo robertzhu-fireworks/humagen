@@ -173,3 +173,23 @@ func TestARestrictedChannelsThreadIsNotProjectWide(t *testing.T) {
 		t.Fatal("a shared thread in general reads as confined")
 	}
 }
+
+// Deleting a project does not open its restricted channels: what such a
+// channel held is read by its members as the tombstone keeps them, not by
+// everyone who read the project.
+func TestADeletedProjectsRestrictedChannelStaysItsMembers(t *testing.T) {
+	p, posted := restricted(t)
+	th := posted.Thread
+	if err := p.DeleteProject(t.Context(), tenant, "Vault", projects.Writer{By: "ada", Govern: true}); err != nil {
+		t.Fatal(err)
+	}
+	if p.SeesThread(otto, th.ID) {
+		t.Fatal("otto reads #pricing once Vault is deleted")
+	}
+	if !p.SeesThread(operator, th.ID) {
+		t.Fatal("opal, a member of #pricing, lost what it held when Vault was deleted")
+	}
+	if !p.PrivateThread(tenant, th.ID) {
+		t.Fatal("a deleted project's restricted channel reads as project-wide")
+	}
+}

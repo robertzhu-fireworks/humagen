@@ -3955,8 +3955,9 @@ test("Share marks a channel restricted to its members, and says who reads it onc
     name: words.membersOnly(words.channel("pricing")),
   });
   assert.ok(within(dialog).getByRole("option", { name: words.channel("renewals") }));
-  assert.equal(within(dialog).queryByText(words.membersOnlyHint), null);
+  assert.equal(within(dialog).queryByText(words.shareLedeMembers), null);
   const select = option.closest("select") as HTMLSelectElement;
   fireEvent.change(select, { target: { value: "pricing" } });
-  assert.ok(await within(dialog).findByText(words.membersOnlyHint));
+  assert.ok(await within(dialog).findByText(words.shareLedeMembers));
+  assert.equal(within(dialog).queryByText(words.shareLede), null);
 });

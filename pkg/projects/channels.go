@@ -344,6 +344,30 @@ func cloneChannel(c Channel) Channel {
 }
 func chanPtr(c Channel) *Channel { c = cloneChannel(c); return &c }
 
+// channelMembers is what keyChannelMembers keeps: a restricted channel's
+// members, and whether the platform file declared them.
+type channelMembers struct {
+	Members []string `json:"members"`
+	File    bool     `json:"file,omitempty"`
+}
+
+// loadChannelMembers reads a restricted channel's members, for
+// checkChannels to put on the channel.
+func (t *tenant) loadChannelMembers(key string, raw json.RawMessage) error {
+	var m channelMembers
+	if err := json.Unmarshal(raw, &m); err != nil {
+		return fmt.Errorf("channel members %q: %w", key, err)
+	}
+	if m.Members == nil {
+		m.Members = []string{}
+	}
+	if t.loadedMembers == nil {
+		t.loadedMembers = map[string]channelMembers{}
+	}
+	t.loadedMembers[strings.TrimPrefix(key, keyChannelMembers)] = m
+	return nil
+}
+
 // loadChannel reads a channel's record.
 func (t *tenant) loadChannel(key string, raw json.RawMessage) error {
 	var c Channel
@@ -361,6 +385,16 @@ func (t *tenant) loadChannel(key string, raw json.RawMessage) error {
 // checkChannels holds loaded channels to their records and their projects:
 // a channel of a project that is not there is refused.
 func (t *tenant) checkChannels() error {
+	// Members kept apart are the channel's, whatever its record says; ones
+	// whose channel is gone restrict nothing.
+	for key, m := range t.loadedMembers {
+		if c, ok := t.channels[key]; ok {
+			ms := slices.Clone(m.Members)
+			c.Members, c.MembersFile = &ms, m.File
+			t.channels[key] = c
+		}
+	}
+	t.loadedMembers = nil
 	for key, c := range t.channels {
 		c.Default = legacy.Default(c.Default)
 		if err := c.validate(); err != nil {
@@ -409,8 +443,16 @@ func (t *tenant) channel(project, name string) (Channel, bool) {
 // putChannel writes a channel's record.
 func (w *write) putChannel(c Channel) {
 	c = cloneChannel(c)
-	w.t.channels[channelKey(c.Project, c.Name)] = c
-	w.put(keyChannel+channelKey(c.Project, c.Name), c)
+	key := channelKey(c.Project, c.Name)
+	w.t.channels[key] = c
+	record := cloneChannel(c)
+	record.Members, record.MembersFile = nil, false
+	w.put(keyChannel+key, record)
+	if c.Members != nil {
+		w.put(keyChannelMembers+key, channelMembers{Members: *c.Members, File: c.MembersFile})
+	} else {
+		w.delete(keyChannelMembers + key)
+	}
 }
 
 // dropChannels removes every channel of a project, as deleting it does.
@@ -419,6 +461,7 @@ func (w *write) dropChannels(project string) {
 		if c.Project == project {
 			delete(w.t.channels, key)
 			w.delete(keyChannel + key)
+			w.delete(keyChannelMembers + key)
 		}
 	}
 }
@@ -714,4 +757,37 @@ func (s *Store) replaceChannel(tx *write, cur, next Channel, by string, at time.
 // same.
 func ChannelNotFound(project, name string) error {
 	return fmt.Errorf("%w: #%s in %s", ErrNotFound, name, display(project))
+}
+
+// ChannelAudience is who reads a channel: its members when it is restricted,
+// nil when it inherits its project's audience. A channel of a deleted
+// project is read as its tombstone kept it. ok is false for a channel that
+// cannot be read, which callers treat as restricted to no one (fail closed).
+func (s *Store) ChannelAudience(tenantName, project, name string) (members *[]string, ok bool) {
+	if name == "" || name == General {
+		return nil, true
+	}
+	snap, err := s.read(tenantName)
+	if err != nil {
+		return nil, false
+	}
+	if snap.tree.Has(project) {
+		c, found := snap.t.channel(project, name)
+		if !found {
+			return nil, false
+		}
+		return cloneChannel(c).Members, true
+	}
+	x, buried := snap.t.tombs[strings.ToLower(project)]
+	if !buried {
+		return nil, false
+	}
+	if ms, restricted := x.Channels[name]; restricted {
+		list := slices.Clone(ms)
+		if list == nil {
+			list = []string{}
+		}
+		return &list, true
+	}
+	return nil, true
 }

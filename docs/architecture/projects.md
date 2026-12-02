@@ -354,13 +354,17 @@ and `[]` kept on write. Tested in `pkg/projects/channel_members_test.go`,
 (`TestARestrictedChannelIsItsMembersAlone`: reads, writes and stream) and
 `pkg/spec/projects_test.go`.
 
-Not yet: a deleted project's channels are dropped with it, so what a deleted
-project's restricted channel held is read by whoever read the project when it
-was deleted (no channel audience beside the tombstone); project history is
-filtered after its page is cut, so a page can come back shorter than asked;
-a turn queued before a member was removed is not rechecked before it runs;
-and a binary from before this change ignores `members`, so downgrading after
-a channel is restricted needs a snapshot from before the restriction.
+A deleted project's tombstone keeps each restricted channel's members
+(`Tombstone.Channels`), and one reader (`projects.Store.ChannelAudience`)
+answers for live and deleted channels alike, failing closed on a channel it
+cannot read. Members are kept under their own `cm:` records, so a write of a
+channel's record, by this binary or an older one, never drops them; an older
+binary refuses such a workspace rather than read it open
+([rolling back](../guides/upgrading.md#restricted-channels-and-rolling-back)).
+
+Not yet: project history is filtered after its page is cut, so a page can
+come back shorter than asked; and a turn queued before a member was removed
+is not rechecked before it runs.
 
 ### Tagging and defaults
 

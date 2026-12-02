@@ -367,7 +367,9 @@ export function ShareDialog({
       <p className="text-aui-xs text-aui-muted">
         {session
           ? "Share this session with the project's members. Review the audience and included context before sharing."
-          : words.shareLede}
+          : restricted(channel)
+            ? words.shareLedeMembers
+            : words.shareLede}
       </p>
       <form
         ref={form}
@@ -396,10 +398,7 @@ export function ShareDialog({
             </select>
           </Label>
           {!session && (
-            <Label
-              text={words.shareChannel}
-              hint={restricted(channel) ? words.membersOnlyHint : undefined}
-            >
+            <Label text={words.shareChannel}>
               <select
                 className={field}
                 value={channel}

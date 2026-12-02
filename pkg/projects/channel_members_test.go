@@ -131,3 +131,45 @@ func TestTheFileOwnsTheMembersItDeclares(t *testing.T) {
 		t.Fatalf("the API changed a managed channel's members: %v", err)
 	}
 }
+
+// A restricted channel's members are kept apart from its record, so a write
+// of the record that knows nothing of them (an older binary's) keeps them.
+func TestAChannelsMembersOutliveAWriteThatDoesNotKnowThem(t *testing.T) {
+	db := state.NewMemory()
+	s, err := projects.Open(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustCreate(t, s, "acme", team("Field", ""), ada)
+	c := channel("Field", "deals")
+	c.Members = chMembers("ana")
+	if _, err := s.CreateChannel("acme", c, ada, t0); err != nil {
+		t.Fatal(err)
+	}
+	// What an older binary writes: the channel's record, rewritten whole,
+	// with no members in it.
+	raw, err := db.Get(t.Context(), "projects", "acme", "c:Field/deals")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var old map[string]any
+	if err := json.Unmarshal(raw, &old); err != nil {
+		t.Fatal(err)
+	}
+	if _, kept := old["members"]; kept {
+		t.Fatalf("the channel's record carries its members: %s", raw)
+	}
+	old["purpose"] = "rewritten"
+	rewritten, _ := json.Marshal(old)
+	if err := db.Write(t.Context(), "projects", state.Put("acme", "c:Field/deals", rewritten)); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := projects.Open(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := reopened.Channel("acme", "Field", "deals")
+	if err != nil || got.Purpose != "rewritten" || got.Members == nil || len(*got.Members) != 1 {
+		t.Fatalf("after a write that knows nothing of members: %+v, %v", got, err)
+	}
+}

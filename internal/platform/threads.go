@@ -1938,7 +1938,7 @@ func (p *Platform) mayBeTold(tenant string, tree *projects.Tree, th threads.Thre
 	if restricted {
 		// Only a member of a restricted channel is told of what is said
 		// there, projects:govern or not.
-		if c, err := p.Projects.Channel(tenant, th.Project, th.Channel); err != nil || !c.Admits(reader) {
+		if members, ok := p.Projects.ChannelAudience(tenant, th.Project, th.Channel); !ok || !(projects.Channel{Members: members}).Admits(reader) {
 			return false
 		}
 	}
@@ -2379,7 +2379,11 @@ func (p *Platform) share(ctx context.Context, who auth.Principal, id string, in 
 			return Shared{}, fmt.Errorf("%w: no one in this workspace goes by @%s", threads.ErrInvalid, handle)
 		}
 		if !p.mayBeTold(who.Tenant, tree, threads.Thread{Project: project, Channel: channel, Visibility: threads.Shared}, subject) {
-			notAdded = append(notAdded, NotAdded{Handle: handle, Reason: "they cannot read this project, so they were not added"})
+			reason := "they cannot read this project, so they were not added"
+			if p.mayBeTold(who.Tenant, tree, threads.Thread{Project: project, Visibility: threads.Shared}, subject) {
+				reason = "they are not a member of this channel, so they were not added"
+			}
+			notAdded = append(notAdded, NotAdded{Handle: handle, Reason: reason})
 			continue
 		}
 		add = append(add, threads.Participant{Kind: threads.Person, Name: subject})

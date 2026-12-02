@@ -117,8 +117,8 @@ func (p *Platform) restrictedChannel(tenant, project, name string) bool {
 	if name == "" || name == projects.General {
 		return false
 	}
-	c, err := p.Projects.Channel(tenant, project, name)
-	return err != nil || c.Restricted()
+	members, ok := p.Projects.ChannelAudience(tenant, project, name)
+	return !ok || members != nil
 }
 
 // placeOfSource is where an inbox message's subject lives.
@@ -546,11 +546,7 @@ func (s *Seer) channelAdmits(at Place) bool {
 		return true
 	}
 	c, ok := s.channel(th.Project, th.Channel)
-	if !ok {
-		// What a deleted project held is read as its tombstone says.
-		return !s.tree.Has(th.Project)
-	}
-	return c.Admits(s.reader())
+	return ok && c.Admits(s.reader())
 }
 
 // channel is a channel's record: read once by a snapshot, as its thread
@@ -561,14 +557,16 @@ func (s *Seer) channel(project, name string) (projects.Channel, bool) {
 	if r, read := s.chans[key]; read {
 		return r.c, r.ok
 	}
-	c, err := s.p.Projects.Channel(s.who.Tenant, project, name)
+	// Its audience, as a deleted project's tombstone keeps it too.
+	members, ok := s.p.Projects.ChannelAudience(s.who.Tenant, project, name)
+	c := projects.Channel{Project: project, Name: name, Members: members}
 	if s.records != nil {
 		if s.chans == nil {
 			s.chans = map[string]channelRead{}
 		}
-		s.chans[key] = channelRead{c: c, ok: err == nil}
+		s.chans[key] = channelRead{c: c, ok: ok}
 	}
-	return c, err == nil
+	return c, ok
 }
 
 // reader is who the seer reads for, by their own roles: what a channel's

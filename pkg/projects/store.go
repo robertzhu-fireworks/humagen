@@ -29,6 +29,12 @@ const (
 	keyHistory   = "h:"
 	keyTombstone = "x:"
 	keyChannel   = "c:"
+	// keyChannelMembers keeps a restricted channel's members apart from its
+	// record ("cm:" and the channel's key), so no write that rewrites the
+	// record, from this binary or an older one, drops them. A binary from
+	// before restricted channels refuses a workspace holding one of these
+	// keys rather than read it open (docs/guides/upgrading.md).
+	keyChannelMembers = "cm:"
 )
 
 // stored is a project as it is written: the record, and the fields the file
@@ -68,6 +74,9 @@ type tenant struct {
 	homes map[string]home
 	// channels is every project's written channels, by project and name.
 	channels map[string]Channel
+	// loadedMembers holds the members read from keyChannelMembers while a
+	// tenant loads, until checkChannels puts them on their channels.
+	loadedMembers map[string]channelMembers
 }
 
 func newTenant() *tenant {
@@ -371,6 +380,8 @@ func (t *tenant) load(key string, raw json.RawMessage) error {
 			return fmt.Errorf("%w: the tombstone of %q is kept under %q", ErrInvalid, x.Name, key)
 		}
 		t.tombs[strings.ToLower(x.Name)] = x
+	case strings.HasPrefix(key, keyChannelMembers):
+		return t.loadChannelMembers(key, raw)
 	case strings.HasPrefix(key, keyChannel):
 		return t.loadChannel(key, raw)
 	case strings.HasPrefix(key, keyHome):
@@ -1075,10 +1086,21 @@ func (s *Store) deleteOnce(tenantName, name string, w Writer, at time.Time, inUs
 	if len(users) > 0 {
 		return fmt.Errorf("%w: %q is still used by %s", ErrInUse, name, strings.Join(users, ", "))
 	}
+	// A restricted channel's audience outlives its project, beside the
+	// tombstone, so what it held is never read by the project's audience.
+	restricted := map[string][]string{}
+	for _, c := range tx.t.channelsOf(name) {
+		if c.Members != nil {
+			restricted[c.Name] = slices.Clone(*c.Members)
+		}
+	}
+	if len(restricted) == 0 {
+		restricted = nil
+	}
 	delete(tx.t.projects, name)
 	tx.delete(keyProject + name)
 	tx.dropChannels(name)
-	if err := tx.bury(Tombstone{Name: name, By: w.By, At: at, Parent: cur.Parent, Members: slices.Clone(cur.Members), PersonalOwner: cur.PersonalOwner, Kept: true}); err != nil {
+	if err := tx.bury(Tombstone{Name: name, By: w.By, At: at, Parent: cur.Parent, Members: slices.Clone(cur.Members), PersonalOwner: cur.PersonalOwner, Kept: true, Channels: restricted}); err != nil {
 		return err
 	}
 	tx.record(Change{At: at, By: w.By, Project: name, What: Deleted, Before: ptr(cur)})
