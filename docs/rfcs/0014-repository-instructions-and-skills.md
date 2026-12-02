@@ -34,6 +34,10 @@ untrusted text.
   model whose program reads files itself.
 - **GitHub reads**: `github_read_context` and `github_read_file` read at an
   immutable commit and mark what they return as untrusted.
+- **Checkouts** (`pkg/checkouts`, `internal/platform/repo_checkout.go`): a
+  session's repositories are checked out once per (tenant, repository,
+  commit) on the server's disk, read through `os.Root`, and copied into each
+  run's instance.
 - Nothing reads a repository's `AGENTS.md`, `CLAUDE.md` or skill folders.
 
 ## Decisions
@@ -217,7 +221,7 @@ shown in the preview and never run.
 |---|---|---|
 | On a GitHub issue or pull request | `github.TreeFS` at the default branch head | At accept, inside the webhook budget: at most 2 seconds, after the pre-run reads. A read that does not finish is named in the layer, and the run starts without it. |
 | From Slack or the console, on a session attached to a repository | Same | At accept |
-| A sandbox that later checks out a repository | The snapshot the host placed, through `workspace.FS` | When placed. Never the run's working directory. |
+| A session with checked-out repositories | The `pkg/checkouts` entry for the default branch commit, through its `os.Root` | When the entry is filled, once per commit. Never the run's instance, which the agent can change, and never an entry for a pull request's head. |
 | A model whose program reads files itself | The manifest's projection, placed by `pkg/skillfiles` | Per turn, removed at its end. The program starts with project settings off, and the projection never holds `.claude/settings.json`, `.mcp.json`, `.codex/config.toml`, `.gemini/settings.json` or hooks. |
 
 The manifest is stored once per (repository, SHA, formats) in `pkg/blob`, so
