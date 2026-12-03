@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.245.0 (2026-12-03)
+
+### Features
+
+- **review**: submit reviews with a submit_review tool call, not an answer format (#676) ([4b4f551](https://github.com/urmzd/humagen/commit/4b4f551e093b586423c4232364b602141505d057))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.244.0...v0.245.0)
+
+
 ## 0.244.0 (2026-12-03)
 
 ### Features
