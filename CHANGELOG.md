@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.249.0 (2026-12-03)
+
+### Features
+
+- **files**: reconnect isolated turns to durable working files (#694) ([26a4238](https://github.com/urmzd/humagen/commit/26a423836df276e790905e7cc23421facff0028e))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.248.0...v0.249.0)
+
+
 ## 0.246.0 (2026-12-03)
 
 ### Features

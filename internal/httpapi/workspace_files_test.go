@@ -2,10 +2,17 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
+
+	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/pkg/state"
+	"github.com/urmzd/humagen/pkg/threads"
 )
 
 // exerciseWorkspaceFileContract verifies successful changes against the public
@@ -103,4 +110,94 @@ func TestWorkspaceFileRoutesSavePublishAndConfine(t *testing.T) {
 	if res, out := f.do(t, nil, "PUT", "/api/threads/"+id+"/files/content", actor, string(body)); res.StatusCode != http.StatusOK {
 		t.Fatalf("escaped file: %d %v", res.StatusCode, out)
 	}
+}
+
+func exerciseWorkspaceFileHistory(t *testing.T, spec *apiSpec, seen map[string]bool, update bool) {
+	t.Helper()
+	shared := state.NewMemory()
+	var offset atomic.Int64
+	now := func() time.Time { return time.Now().Add(time.Duration(offset.Load())) }
+	f := newFixtureWith(t, platform.Config{Now: now, Backends: platform.Backends{State: shared, Shared: shared}})
+	c := &contract{t: t, f: f, spec: spec, seen: seen}
+	actor := f.person(t, "acme", "history-author", "File author", "humagen-admins")
+	other := f.person(t, "other", "outsider", "Outsider", "humagen-admins")
+	thread := c.call(actor, "POST", "/api/threads", "/api/threads", `{"text":"Versioned files","visibility":"private","post_only":true}`, http.StatusCreated)
+	id := obj(thread.field("thread"))["id"].(string)
+	base := "/api/threads/" + id + "/files"
+	const content = "/api/threads/{id}/files/content"
+	const history = "/api/threads/{id}/files/history"
+	const restore = "/api/threads/{id}/files/restore"
+	first := c.call(actor, "PUT", content, base+"/content", `{"path":"note.md","content":"first","revision":""}`, http.StatusOK)
+	second := c.call(actor, "PUT", content, base+"/content", fmt.Sprintf(`{"path":"note.md","content":"second","revision":%q}`, first.str("revision")), http.StatusOK)
+	c.call(actor, "DELETE", content, base+"/content?path=note.md&revision="+second.str("revision"), "", http.StatusNoContent)
+	held := c.call(actor, "GET", history, base+"/history?path=note.md", "", http.StatusOK)
+	if versions := sliceOf(held.field("versions")); len(versions) != 3 || obj(versions[0])["revision"] != nil {
+		t.Fatalf("history of a deleted file = %s", held.raw)
+	}
+	page := c.call(actor, "GET", history, base+"/history?path=note.md&before=3&limit=1", "", http.StatusOK)
+	if versions := sliceOf(page.field("versions")); len(versions) != 1 {
+		t.Fatalf("history pagination = %s", page.raw)
+	}
+	c.call(actor, "GET", history, base+"/history?path=../note.md", "", http.StatusBadRequest)
+	c.call(other, "GET", history, base+"/history?path=note.md", "", http.StatusNotFound)
+	input := fmt.Sprintf(`{"path":"note.md","version":1,"source":{"hash":%q,"executable":false},"current":{"hash":"","executable":false}}`, first.str("revision"))
+	c.call(other, "POST", restore, base+"/restore", input, http.StatusNotFound)
+	c.call(actor, "POST", restore, base+"/restore", strings.Replace(input, `"version":1`, `"version":0`, 1), http.StatusBadRequest)
+	th, err := f.p.Threads.Get("acme", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finish, err := f.p.Drive.BeginWorkingPublication("acme", id, th.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.call(actor, "POST", restore, base+"/restore", input, http.StatusConflict)
+	// Simulate a lost publisher. Recovery first makes its stale thread
+	// write impossible, then clears its file-restore fence.
+	offset.Add(int64(6 * time.Minute))
+	c.call(actor, "POST", restore, base+"/restore", input, http.StatusNoContent)
+	_, err = f.p.Threads.Share("acme", id, th.Version, th.Project, th.Channel, th.Default, th.Agents, th.Mode, nil, nil, th.CreatedBy, now())
+	if !errors.Is(err, threads.ErrVersion) {
+		t.Fatalf("interrupted publisher can still change the audience: %v", err)
+	}
+	if err := finish(); err != nil {
+		t.Fatal(err)
+	}
+	c.call(actor, "POST", restore, base+"/restore", input, http.StatusConflict)
+	got := c.call(actor, "GET", content, base+"/content?path=note.md", "", http.StatusOK)
+	if got.str("content") != "first" {
+		t.Fatalf("restored file = %s", got.raw)
+	}
+	after := c.call(actor, "GET", history, base+"/history?path=note.md", "", http.StatusOK)
+	if versions := sliceOf(after.field("versions")); len(versions) != 4 {
+		t.Fatalf("restore must create a new version: %s", after.raw)
+	}
+	// A publication with empty current files does not publish any of the
+	// retired versions to people who gained access to the conversation.
+	c.call(actor, "DELETE", content, base+"/content?path=note.md&revision="+first.str("revision"), "", http.StatusNoContent)
+	if update {
+		current, err := f.p.Threads.Get("acme", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := fmt.Sprintf(`{"title":%q,"version":%d,"visibility":"shared"}`, current.Title, current.Version)
+		c.call(actor, "PUT", "/api/threads/{id}", "/api/threads/"+id, body, http.StatusOK)
+	} else {
+		c.call(actor, "POST", "/api/threads/{id}/share", "/api/threads/"+id+"/share", `{}`, http.StatusOK)
+	}
+	reader := f.person(t, "acme", "history-reader", "Reader", "humagen-admins")
+	list := c.call(reader, "GET", "/api/threads/{id}/files", base, "", http.StatusOK)
+	if list.field("file_history") != nil {
+		t.Fatalf("shared conversation advertises its private file history: %s", list.raw)
+	}
+	for _, who := range []string{reader, actor} {
+		c.call(who, "GET", history, base+"/history?path=note.md", "", http.StatusNotFound)
+		c.call(who, "POST", restore, base+"/restore", input, http.StatusNotFound)
+	}
+}
+
+func TestWorkspaceHistoryRestoresDeletedVersionsAndConfinesReaders(t *testing.T) {
+	spec := loadSpec(t)
+	t.Run("share", func(t *testing.T) { exerciseWorkspaceFileHistory(t, spec, map[string]bool{}, false) })
+	t.Run("update", func(t *testing.T) { exerciseWorkspaceFileHistory(t, spec, map[string]bool{}, true) })
 }
