@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -27,11 +28,14 @@ type Target interface {
 	Walk(dir string, fn func(name string, size int64) error) error
 }
 
-// executableTarget is the mode support required by a working-files mount.
-// Memory targets keep the original Target contract.
-type executableTarget interface {
-	Executable(name string) (bool, error)
-	WriteExecutable(name string, data []byte, executable bool) error
+type workingFileReader interface {
+	// ReadWorkingFile reads at most limit + 1 bytes and finds the mode from
+	// the same file. It must reject any file larger than limit.
+	ReadWorkingFile(name string, limit int64) (data []byte, executable bool, err error)
+}
+
+type workingFileWriter interface {
+	WriteWorkingFile(name string, data []byte, executable bool) error
 }
 
 // RootTarget is a directory on the host, opened as an os.Root so no name
@@ -51,18 +55,41 @@ func (t rootTarget) WriteFile(name string, data []byte) error {
 	return t.r.WriteFile(filepath.FromSlash(name), data, 0o600)
 }
 
-func (t rootTarget) Executable(name string) (bool, error) {
-	info, err := t.r.Lstat(filepath.FromSlash(name))
+func (t rootTarget) ReadWorkingFile(name string, limit int64) ([]byte, bool, error) {
+	local := filepath.FromSlash(name)
+	info, err := t.r.Lstat(local)
 	if err != nil {
-		return false, err
+		return nil, false, err
 	}
 	if !info.Mode().IsRegular() {
-		return false, fmt.Errorf("%w: %s is not a regular file", ErrInvalid, name)
+		return nil, false, fmt.Errorf("%w: %s is not a regular file", ErrInvalid, name)
 	}
-	return info.Mode()&0o111 != 0, nil
+	f, err := t.r.Open(local)
+	if err != nil {
+		return nil, false, err
+	}
+	defer f.Close()
+	opened, err := f.Stat()
+	if err != nil {
+		return nil, false, err
+	}
+	if !os.SameFile(info, opened) || !opened.Mode().IsRegular() {
+		return nil, false, fmt.Errorf("%w: %s changed while opening", ErrConflict, name)
+	}
+	if opened.Size() > limit {
+		return nil, false, fmt.Errorf("%w: %s exceeds %d bytes", ErrTooLarge, name, limit)
+	}
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, false, err
+	}
+	if int64(len(data)) > limit {
+		return nil, false, fmt.Errorf("%w: %s exceeds %d bytes", ErrTooLarge, name, limit)
+	}
+	return data, opened.Mode()&0o111 != 0, nil
 }
 
-func (t rootTarget) WriteExecutable(name string, data []byte, executable bool) error {
+func (t rootTarget) WriteWorkingFile(name string, data []byte, executable bool) error {
 	parts := strings.Split(name, "/")
 	for i := range parts {
 		prefix := filepath.FromSlash(strings.Join(parts[:i+1], "/"))
@@ -75,6 +102,13 @@ func (t rootTarget) WriteExecutable(name string, data []byte, executable bool) e
 		}
 		if info.Mode()&fs.ModeSymlink != 0 {
 			return fmt.Errorf("%w: refusing to write through the link %s", ErrInvalid, prefix)
+		}
+		if i == len(parts)-1 && info.IsDir() {
+			// Install has removed stale regular files. The incoming file
+			// replaces the obsolete directory and any empty directories in it.
+			if err := t.r.RemoveAll(prefix); err != nil {
+				return err
+			}
 		}
 	}
 	if err := t.WriteFile(name, data); err != nil {
@@ -193,10 +227,10 @@ func (s *Store) Install(ctx context.Context, tenant string, who Actor, m Mount, 
 		return Installed{}, err
 	}
 	m.Dir = dir
-	var modes executableTarget
+	var working workingFileWriter
 	if m.Tree.Kind == FilesKind {
 		var ok bool
-		modes, ok = t.(executableTarget)
+		working, ok = t.(workingFileWriter)
 		if !ok {
 			return Installed{}, fmt.Errorf("%w: working files need a target with executable modes", ErrInvalid)
 		}
@@ -237,8 +271,8 @@ func (s *Store) Install(ctx context.Context, tenant string, who Actor, m Mount, 
 			}
 		}
 		name := path.Join(dir, e.Path)
-		if modes != nil {
-			err = modes.WriteExecutable(name, b, e.Executable)
+		if working != nil {
+			err = working.WriteWorkingFile(name, b, e.Executable)
 		} else {
 			err = t.WriteFile(name, b)
 		}
@@ -254,10 +288,10 @@ func (s *Store) Install(ctx context.Context, tenant string, who Actor, m Mount, 
 func Diff(in Installed, t Target) ([]Change, error) {
 	tree := in.Mount.Tree
 	count, fileBytes := tree.fileBounds()
-	var modes executableTarget
+	var working workingFileReader
 	if tree.Kind == FilesKind {
 		var ok bool
-		modes, ok = t.(executableTarget)
+		working, ok = t.(workingFileReader)
 		if !ok {
 			return nil, fmt.Errorf("%w: working files need a target with executable modes", ErrInvalid)
 		}
@@ -284,28 +318,25 @@ func Diff(in Installed, t Target) ([]Change, error) {
 			return fmt.Errorf("%w: %s is over %d bytes", ErrTooLarge, p, fileBytes)
 		}
 		seen[p] = true
-		b, err := t.ReadFile(name)
+		var data []byte
+		var executable bool
+		if working != nil {
+			limit := min(fileBytes, MaxWorkingBytes-total)
+			data, executable, err = working.ReadWorkingFile(name, int64(limit))
+			if len(data) > limit {
+				return fmt.Errorf("%w: %s exceeds %d bytes", ErrTooLarge, p, limit)
+			}
+			total += len(data)
+		} else {
+			data, err = t.ReadFile(name)
+		}
 		if err != nil {
 			return err
 		}
-		var executable bool
-		if modes != nil {
-			if len(b) > fileBytes {
-				return fmt.Errorf("%w: %s is over %d bytes", ErrTooLarge, p, fileBytes)
-			}
-			total += len(b)
-			if total > MaxWorkingBytes {
-				return fmt.Errorf("%w: working files exceed %d bytes", ErrTooLarge, MaxWorkingBytes)
-			}
-			executable, err = modes.Executable(name)
-			if err != nil {
-				return err
-			}
-		}
-		if e, ok := base[p]; ok && e.Hash == hashOf(b) && e.Executable == executable {
+		if e, ok := base[p]; ok && e.Hash == hashOf(data) && e.Executable == executable {
 			return nil
 		}
-		changes = append(changes, Change{Path: p, Data: bytes.Clone(b), Executable: executable})
+		changes = append(changes, Change{Path: p, Data: bytes.Clone(data), Executable: executable})
 		return nil
 	})
 	if err != nil {

@@ -170,3 +170,69 @@ func TestWorkingFilesRoundTripExecutableChanges(t *testing.T) {
 		t.Fatalf("restored script = %v, %v", info, err)
 	}
 }
+
+func TestWorkingFileReplacesAnInstalledDirectory(t *testing.T) {
+	ctx := context.Background()
+	d := openOn(t, state.NewMemory())
+	tree := drive.Files("room")
+	first, err := d.Commit(ctx, "acme", drive.System, tree, drive.CommitInput{
+		Base: 0, Changes: []drive.Change{put("docs/index", "nested file")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	target := drive.RootTarget(root)
+	mount := drive.Mount{Tree: tree, Dir: tree.Mount()}
+	if _, err := d.Install(ctx, "acme", drive.System, mount, target, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := root.MkdirAll("work/docs/leftover/empty", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Commit(ctx, "acme", drive.System, tree, drive.CommitInput{
+		Base: first.N, Changes: []drive.Change{{Path: "docs/index", Delete: true}, put("docs", "new file")},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Install(ctx, "acme", drive.System, mount, target, nil); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := root.ReadFile("work/docs"); err != nil || string(data) != "new file" {
+		t.Fatalf("installed file = %q, %v", data, err)
+	}
+}
+
+type staleWorkingFileSize struct {
+	drive.Target
+}
+
+func (t staleWorkingFileSize) Walk(dir string, fn func(string, int64) error) error {
+	return t.Target.Walk(dir, func(name string, _ int64) error { return fn(name, 1) })
+}
+
+func (t staleWorkingFileSize) ReadWorkingFile(name string, limit int64) ([]byte, bool, error) {
+	return t.Target.(interface {
+		ReadWorkingFile(string, int64) ([]byte, bool, error)
+	}).ReadWorkingFile(name, limit)
+}
+
+func TestWorkingDiffBoundsTheOpenedFileDespiteStaleListing(t *testing.T) {
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	target := drive.RootTarget(root)
+	if err := target.WriteFile("work/oversized", make([]byte, drive.MaxWorkingFileBytes+1)); err != nil {
+		t.Fatal(err)
+	}
+	in := drive.Installed{Mount: drive.Mount{Tree: drive.Files("room"), Dir: "work"}}
+	if _, err := drive.Diff(in, staleWorkingFileSize{Target: target}); !errors.Is(err, drive.ErrTooLarge) {
+		t.Fatalf("oversized file after stale listing = %v", err)
+	}
+}
