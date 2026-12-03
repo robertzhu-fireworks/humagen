@@ -80,10 +80,11 @@ export function ApprovalToggle({
 }) {
   const words = defaultCopy.approvals;
   const ready = useApproverReady();
-  const [approval, setApproval] = useState(thread?.approval);
+  const [localApproval, setApproval] = useState(thread?.approval);
   const [problem, setProblem] = useState("");
   useEffect(() => setApproval(thread?.approval), [thread?.approval]);
 
+  const approval = onApprovalSaved ? thread?.approval : localApproval;
   const mode = savingMode ?? (thread ? (approval ? "auto" : "ask") : pending);
   const someoneElse = approval && thread && approval.by !== me ? nameOf(approval.by) : "";
   const label = mode === "ask" ? words.ask : someoneElse ? words.autoFor(someoneElse) : words.auto;

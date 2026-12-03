@@ -82,8 +82,9 @@ export function WhoAnswersControl({
 }) {
   const words = defaultCopy.whoAnswers;
   const [localMode, setMode] = useState<WhoAnswersMode>(who.mode);
-  const mode = savingMode ?? localMode;
-  const [chosen, setChosen] = useState(who.chosen);
+  const mode = savingMode ?? (onModeSaved ? who.mode : localMode);
+  const [localChosen, setChosen] = useState(who.chosen);
+  const chosen = onModeSaved ? who.chosen : localChosen;
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
