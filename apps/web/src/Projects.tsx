@@ -50,6 +50,7 @@ import {
 import { FilterSelect, itemGrid, Tag } from "./cards.tsx";
 import { inWords, presets } from "./cron.ts";
 import { DataTable } from "./DataTable.tsx";
+import { age } from "./format.ts";
 import { ProjectPeople } from "./ProjectTabs.tsx";
 import {
   cardsOf,
@@ -268,7 +269,13 @@ export function ProjectsPage({
             },
             {
               name: "Updated",
-              cell: (p) => <time dateTime={lastActive(p)}>{ago(lastActive(p))}</time>,
+              // A phone says it in the fewest characters, so the name keeps its width.
+              cell: (p) => (
+                <time dateTime={lastActive(p)} title={ago(lastActive(p))}>
+                  <span className="sm:hidden">{age(lastActive(p))}</span>
+                  <span className="max-sm:hidden">{ago(lastActive(p))}</span>
+                </time>
+              ),
             },
           ]}
           link={(p) => ({ href: projectHref(p.name), onOpen: () => onOpen(p.name) })}

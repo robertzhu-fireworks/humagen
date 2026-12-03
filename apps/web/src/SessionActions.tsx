@@ -1,5 +1,5 @@
 import { defaultCopy } from "@humagen/components";
-import { ChevronDownIcon, EllipsisIcon } from "@humagen/render-web";
+import { EllipsisIcon } from "@humagen/render-web";
 import { Modal } from "@humagen/web";
 import { useRef, useState } from "react";
 import { coworking, type ProjectView, type Thread } from "./api.ts";
@@ -114,12 +114,11 @@ export function SessionActions({
         }
         button={
           inTitle ? (
-            <>
-              <span className="min-w-0 truncate" title={shownTitle}>
-                {shownTitle}
-              </span>
-              <ChevronDownIcon size={16} aria-hidden className="shrink-0 text-aui-muted" />
-            </>
+            // The title is the menu's button, with no arrow beside it, as the
+            // approval mode's name is (the owner's call on 2026-12-02).
+            <span className="min-w-0 truncate" title={shownTitle}>
+              {shownTitle}
+            </span>
           ) : (
             <EllipsisIcon size={18} />
           )
