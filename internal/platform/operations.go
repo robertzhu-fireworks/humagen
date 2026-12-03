@@ -246,7 +246,9 @@ func (c *operationsCatalog) ToolGroup(name string) (native.ToolGroup, error) {
 		if !exists {
 			return native.ToolGroup{}, operations.ErrDenied
 		}
-		ctx := event.WithActor(execution.(context.Context), actor)
+		// The turn's claim on its instance, so a stdio server the group
+		// starts runs in the run's instance, under the run's egress.
+		ctx := c.p.claimOf(event.WithActor(execution.(context.Context), actor), c.req)
 		if name == personToolsGrant {
 			group, err := c.p.personalToolGroup(ctx, c.req, actor, called)
 			if err != nil {
