@@ -1,0 +1,172 @@
+package drive_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/urmzd/humagen/pkg/blob"
+	"github.com/urmzd/humagen/pkg/drive"
+	"github.com/urmzd/humagen/pkg/state"
+	"github.com/urmzd/humagen/pkg/state/statetest"
+)
+
+func TestWorkingFilesPersistAndRebaseAcrossStores(t *testing.T) {
+	statetest.Processes(t, func(t *testing.T, a, b state.Store) {
+		ctx := context.Background()
+		one, two := openOn(t, a), openOn(t, b)
+		tree := drive.Files("shared-room")
+		base, err := one.Commit(ctx, "acme", drive.System, tree, drive.CommitInput{
+			Base: 0, Changes: []drive.Change{put("same.txt", "original")},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := two.Commit(ctx, "acme", drive.System, tree, drive.CommitInput{
+			Base: base.N, Changes: []drive.Change{put("other.txt", "second process")},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := one.Commit(ctx, "acme", drive.System, tree, drive.CommitInput{
+			Base: base.N, Changes: []drive.Change{put("same.txt", "first process")},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := two.Commit(ctx, "acme", drive.System, tree, drive.CommitInput{
+			Base: base.N, Changes: []drive.Change{put("same.txt", "stale write")},
+		}); !errors.Is(err, drive.ErrConflict) {
+			t.Fatalf("stale write = %v", err)
+		}
+		fresh := openOn(t, b)
+		if got := read(t, fresh, "acme", drive.System, tree, 0, "same.txt"); got != "first process" {
+			t.Fatalf("same.txt = %q", got)
+		}
+		if got := read(t, fresh, "acme", drive.System, tree, 0, "other.txt"); got != "second process" {
+			t.Fatalf("other.txt = %q", got)
+		}
+		if _, _, err := fresh.ReadFile(ctx, "acme", drive.System, drive.Conversation("shared-room"), 0, "same.txt"); !errors.Is(err, drive.ErrNotFound) {
+			t.Fatalf("room memory exposes working files: %v", err)
+		}
+		if _, _, err := fresh.ReadFile(ctx, "another", drive.System, tree, 0, "same.txt"); !errors.Is(err, drive.ErrNotFound) {
+			t.Fatalf("another tenant exposes working files: %v", err)
+		}
+	})
+}
+
+func TestWorkingFilesHaveTheirOwnBounds(t *testing.T) {
+	ctx := context.Background()
+	d, err := drive.Open(state.NewMemory(), blob.NewMemory(), drive.WithScreen(func(drive.Tree, string, []byte) error {
+		return errors.New("refuse in memory")
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := drive.Files("room")
+	commit := func(changes ...drive.Change) error {
+		_, err := d.Commit(ctx, "acme", drive.System, tree, drive.CommitInput{Base: drive.Head, Changes: changes})
+		return err
+	}
+	full := make([]byte, drive.MaxWorkingFileBytes)
+	for i := range drive.MaxWorkingBytes / drive.MaxWorkingFileBytes {
+		if err := commit(drive.Change{Path: fmt.Sprintf("chunk-%d", i), Data: full}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	data, _, err := d.ReadFile(ctx, "acme", drive.System, tree, 0, "chunk-0")
+	if err != nil || !bytes.Equal(data, full) {
+		t.Fatalf("read at file limit = %d bytes, %v", len(data), err)
+	}
+	if err := commit(put("overflow", "x")); !errors.Is(err, drive.ErrTooLarge) {
+		t.Fatalf("total byte limit = %v", err)
+	}
+	if err := commit(drive.Change{Path: "chunk-0", Data: make([]byte, len(full)+1)}); !errors.Is(err, drive.ErrTooLarge) {
+		t.Fatalf("per-file limit = %v", err)
+	}
+	if err := commit(put(strings.Repeat("a", drive.MaxWorkingPathBytes+1), "")); !errors.Is(err, drive.ErrInvalid) {
+		t.Fatalf("path limit = %v", err)
+	}
+	if _, err := d.Commit(ctx, "acme", drive.System, drive.Project(""), drive.CommitInput{
+		Base: drive.Head, Changes: []drive.Change{put("note", "text")},
+	}); !errors.Is(err, drive.ErrRefused) {
+		t.Fatalf("shared memory screen = %v", err)
+	}
+	if _, err := d.Propose(ctx, "acme", drive.System, tree, drive.ProposeInput{
+		Base: drive.Head, Changes: []drive.Change{put("note", "text")},
+	}); !errors.Is(err, drive.ErrForbidden) {
+		t.Fatalf("working files proposal = %v", err)
+	}
+
+	tree = drive.Files("many-files")
+	changes := make([]drive.Change, 0, drive.MaxWorkingFiles*2)
+	for i := range drive.MaxWorkingFiles {
+		changes = append(changes, put(fmt.Sprintf("file-%d", i), "content"))
+	}
+	if err := commit(changes...); err != nil {
+		t.Fatal(err)
+	}
+	if err := commit(put("one-too-many", "")); !errors.Is(err, drive.ErrTooLarge) {
+		t.Fatalf("file count limit = %v", err)
+	}
+	changes = changes[:0]
+	for i := range drive.MaxWorkingFiles {
+		changes = append(changes, drive.Change{Path: fmt.Sprintf("file-%d", i), Delete: true})
+		changes = append(changes, put(fmt.Sprintf("new-%d", i), "content"))
+	}
+	if err := commit(changes...); err != nil {
+		t.Fatalf("replace entire manifest: %v", err)
+	}
+	if err := commit(drive.Change{Path: "new-0", Delete: true}, put("new-1/child", "x")); !errors.Is(err, drive.ErrConflict) {
+		t.Fatalf("file and directory at one path = %v", err)
+	}
+}
+
+func TestWorkingFilesRoundTripExecutableChanges(t *testing.T) {
+	ctx := context.Background()
+	d := openOn(t, state.NewMemory())
+	tree := drive.Files("room")
+	v, err := d.Commit(ctx, "acme", drive.System, tree, drive.CommitInput{
+		Base: 0, Changes: []drive.Change{{Path: "run.sh", Data: []byte("#!/bin/sh\n"), Executable: true}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	target := drive.RootTarget(root)
+	installed, err := d.Install(ctx, "acme", drive.System, drive.Mount{Tree: tree, Dir: tree.Mount()}, target, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const script = "work/run.sh"
+	info, err := root.Stat(script)
+	if err != nil || info.Mode().Perm() != 0o700 {
+		t.Fatalf("installed script = %v, %v", info, err)
+	}
+	if err := root.Chmod(script, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Finish(ctx, drive.System, installed, target, "ada", "run", at); err != nil {
+		t.Fatal(err)
+	}
+	latest, err := d.Head(ctx, "acme", drive.System, tree)
+	if err != nil || latest.N != v.N+1 || latest.Entries[0].Executable || latest.Entries[0].Hash != v.Entries[0].Hash {
+		t.Fatalf("mode-only change = %+v, %v", latest, err)
+	}
+	if _, err := d.Restore(ctx, "acme", drive.System, tree, v.N, "ada", at); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Install(ctx, "acme", drive.System, installed.Mount, target, nil); err != nil {
+		t.Fatal(err)
+	}
+	info, err = root.Stat(script)
+	if err != nil || info.Mode().Perm() != 0o700 {
+		t.Fatalf("restored script = %v, %v", info, err)
+	}
+}

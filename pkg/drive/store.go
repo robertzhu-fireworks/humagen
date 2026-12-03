@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"path"
 	"slices"
 	"strings"
 	"sync"
@@ -51,8 +52,8 @@ const Head int64 = -1
 // MaxTrees is the most trees one page of a tenant's trees holds.
 const MaxTrees = state.MaxList
 
-// Screen decides whether content may be kept in a tree that is not a
-// person's own. A non-nil error refuses it.
+// Screen decides whether content may be kept in shared memory. A non-nil
+// error refuses it.
 type Screen func(tree Tree, path string, data []byte) error
 
 // Event reports a change to a tree, after it is written.
@@ -453,7 +454,7 @@ func (s *Store) FileHistory(ctx context.Context, tenant string, who Actor, tree 
 
 // ReadFile returns a file's content at a version, 0 for the head.
 func (s *Store) ReadFile(ctx context.Context, tenant string, who Actor, tree Tree, version int64, p string) ([]byte, Entry, error) {
-	p, err := CleanPath(p)
+	p, err := tree.cleanFilePath(p)
 	if err != nil {
 		return nil, Entry{}, err
 	}
@@ -492,9 +493,12 @@ func (s *Store) Content(ctx context.Context, tenant, hash string) ([]byte, error
 		return nil, fmt.Errorf("drive: read content: %w", err)
 	}
 	defer rc.Close()
-	b, err := io.ReadAll(io.LimitReader(rc, MaxFileBytes+1))
+	b, err := io.ReadAll(io.LimitReader(rc, MaxWorkingFileBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("drive: read content: %w", err)
+	}
+	if len(b) > MaxWorkingFileBytes {
+		return nil, fmt.Errorf("%w: content %s exceeds the file size limit", ErrTooLarge, hash)
 	}
 	if hashOf(b) != hash {
 		return nil, fmt.Errorf("drive: content %s does not match its hash", hash)
@@ -506,13 +510,19 @@ func (s *Store) Content(ctx context.Context, tenant, hash string) ([]byte, error
 // upload stores what changes write, once per hash, and fills in each
 // change's hash and size.
 func (s *Store) upload(ctx context.Context, tenant string, tree Tree, changes []Change) ([]Change, error) {
-	if len(changes) == 0 || len(changes) > MaxEntries {
-		return nil, fmt.Errorf("%w: a change writes 1 to %d files", ErrInvalid, MaxEntries)
+	count, fileBytes := tree.fileBounds()
+	if tree.Kind == FilesKind {
+		// A working tree can replace every file with a new path in one commit.
+		count *= 2
+	}
+	if len(changes) == 0 || len(changes) > count {
+		return nil, fmt.Errorf("%w: a change writes 1 to %d files", ErrInvalid, count)
 	}
 	out := make([]Change, 0, len(changes))
 	seen := map[string]bool{}
+	total := 0
 	for _, c := range changes {
-		p, err := CleanPath(c.Path)
+		p, err := tree.cleanFilePath(c.Path)
 		if err != nil {
 			return nil, err
 		}
@@ -524,10 +534,14 @@ func (s *Store) upload(ctx context.Context, tenant string, tree Tree, changes []
 			out = append(out, Change{Path: p, Delete: true})
 			continue
 		}
-		if len(c.Data) > MaxFileBytes {
-			return nil, fmt.Errorf("%w: %s is over %d bytes", ErrTooLarge, p, MaxFileBytes)
+		if len(c.Data) > fileBytes {
+			return nil, fmt.Errorf("%w: %s is over %d bytes", ErrTooLarge, p, fileBytes)
 		}
-		if tree.Kind != PersonKind && s.screen != nil {
+		total += len(c.Data)
+		if tree.Kind == FilesKind && total > MaxWorkingBytes {
+			return nil, fmt.Errorf("%w: working files exceed %d bytes", ErrTooLarge, MaxWorkingBytes)
+		}
+		if tree.Kind != PersonKind && tree.Kind != FilesKind && s.screen != nil {
 			if err := s.screen(tree, p, c.Data); err != nil {
 				return nil, fmt.Errorf("%w: %s: %v", ErrRefused, p, err)
 			}
@@ -536,7 +550,7 @@ func (s *Store) upload(ctx context.Context, tenant string, tree Tree, changes []
 		if err := s.putContent(ctx, tenant, h, c.Data); err != nil {
 			return nil, err
 		}
-		out = append(out, Change{Path: p, Hash: h, Size: int64(len(c.Data))})
+		out = append(out, Change{Path: p, Hash: h, Size: int64(len(c.Data)), Executable: tree.Kind == FilesKind && c.Executable})
 	}
 	return out, nil
 }
@@ -550,7 +564,7 @@ func (s *Store) putContent(ctx context.Context, tenant, h string, data []byte) e
 		s.cache.put(ck, bytes.Clone(data), int64(len(data)+64))
 		return nil
 	}
-	info, err := s.blobs.Put(ctx, blobTenant(tenant), blobKey(h), bytes.NewReader(data), MaxFileBytes)
+	info, err := s.blobs.Put(ctx, blobTenant(tenant), blobKey(h), bytes.NewReader(data), MaxWorkingFileBytes)
 	if err != nil {
 		return fmt.Errorf("drive: write content: %w", err)
 	}
@@ -622,8 +636,8 @@ func (s *Store) mutate(ctx context.Context, tenant string, tree Tree, fn func(t 
 		var ops, pruned []state.Op
 		v := cur
 		if c.entries != nil && !slices.Equal(c.entries, cur.Entries) {
-			if len(c.entries) > MaxEntries {
-				return fmt.Errorf("%w: a tree holds at most %d files", ErrTooLarge, MaxEntries)
+			if err := validateManifest(tree, c.entries); err != nil {
+				return err
 			}
 			m := c.meta
 			if m.At.IsZero() {
@@ -830,7 +844,7 @@ func applyChanges(entries []Entry, changes []Change) []Entry {
 			delete(byPath, c.Path)
 			continue
 		}
-		byPath[c.Path] = Entry{Path: c.Path, Hash: c.Hash, Size: c.Size}
+		byPath[c.Path] = Entry{Path: c.Path, Hash: c.Hash, Size: c.Size, Executable: c.Executable}
 	}
 	out := make([]Entry, 0, len(byPath))
 	for _, e := range byPath {
@@ -838,6 +852,33 @@ func applyChanges(entries []Entry, changes []Change) []Entry {
 	}
 	slices.SortFunc(out, func(a, b Entry) int { return strings.Compare(a.Path, b.Path) })
 	return out
+}
+
+func validateManifest(tree Tree, entries []Entry) error {
+	count, _ := tree.fileBounds()
+	if len(entries) > count {
+		return fmt.Errorf("%w: a tree holds at most %d files", ErrTooLarge, count)
+	}
+	if tree.Kind != FilesKind {
+		return nil
+	}
+	var bytes int64
+	files := make(map[string]bool, len(entries))
+	for _, e := range entries {
+		bytes += e.Size
+		files[e.Path] = true
+	}
+	if bytes > MaxWorkingBytes {
+		return fmt.Errorf("%w: working files exceed %d bytes", ErrTooLarge, MaxWorkingBytes)
+	}
+	for _, e := range entries {
+		for dir := path.Dir(e.Path); dir != "."; dir = path.Dir(dir) {
+			if files[dir] {
+				return fmt.Errorf("%w: %s is a file and a parent directory", ErrConflict, dir)
+			}
+		}
+	}
+	return nil
 }
 
 // ProposeInput is a change that waits for approval.
@@ -857,6 +898,9 @@ type ProposeInput struct {
 func (s *Store) Propose(ctx context.Context, tenant string, who Actor, tree Tree, in ProposeInput) (Proposal, error) {
 	if err := s.check(who, tree, func(g Grant) bool { return g.Propose }); err != nil {
 		return Proposal{}, err
+	}
+	if tree.Kind == FilesKind {
+		return Proposal{}, fmt.Errorf("%w: working files do not accept proposals", ErrForbidden)
 	}
 	p, err := s.proposal(ctx, tenant, tree, in)
 	if err != nil {
