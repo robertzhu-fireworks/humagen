@@ -960,12 +960,26 @@ func (x *Index) End(tenant, runID string, status Status, answer, failure string,
 // run ended therefore sees what it used, never what had been tallied from
 // the events folded so far.
 func (x *Index) EndRecorded(tenant, runID string, status Status, answer, failure string, usage *event.RunUsage, at time.Time) (Run, bool) {
+	return x.endRecorded(tenant, runID, status, answer, failure, false, usage, at)
+}
+
+// EndRecordedOutput applies a successful durable result, including a
+// requested stop or a forced answer, through the index's atomic end paths.
+func (x *Index) EndRecordedOutput(tenant, runID string, out runtime.Output, at time.Time) (Run, bool) {
+	if out.Stopped != nil {
+		return x.StopRecorded(tenant, runID, out.Text, causeOf(out.Stopped.Reason, out.Stopped.By), out.Usage, at)
+	}
+	return x.endRecorded(tenant, runID, Completed, out.Text, "", out.Forced, out.Usage, at)
+}
+
+func (x *Index) endRecorded(tenant, runID string, status Status, answer, failure string, forced bool, usage *event.RunUsage, at time.Time) (Run, bool) {
 	return x.update("end", tenant, runID, func(t *txn, r *Run) (Run, bool) {
 		if r.Status.Terminal() || !status.Terminal() {
 			return Run{}, false
 		}
 		t.touch(r)
 		recordUsage(r, usage)
+		r.Forced = r.Forced || forced
 		if answer != "" {
 			r.Answer = answer
 		}

@@ -11,6 +11,7 @@ package platform
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -1441,24 +1442,22 @@ func (p *Platform) settleFromLedger(ctx context.Context, tenant, id string) bool
 	if ok {
 		used = &u
 	}
-	answer := ""
 	if status == runs.Completed {
-		if out, err := p.rt.Result(ctx, id); err == nil {
-			answer = out.Text
-			// A stopped run succeeds in the ledger: it ended and did not
-			// fail. Its output says it was stopped, and what it had said.
-			if out.Stopped != nil {
-				if run, ended := p.over(func() (runs.Run, bool) {
-					return p.Runs.StopRecorded(tenant, id, out.Text, out.Stopped.Reason, used, at)
-				}); ended {
-					p.log.Info("platform: run ended stopped in the ledger before its final event was seen", "run", id)
-					p.ended(ctx, run)
-				}
-				return true
-			}
+		var out *runtime.Output
+		if err := json.Unmarshal(rec.Output, &out); err != nil || out == nil {
+			p.log.Warn("platform: a finished run has no readable result yet", "run", id, "error", err)
+			return true
 		}
+		out.Usage = used
+		if run, ended := p.over(func() (runs.Run, bool) {
+			return p.Runs.EndRecordedOutput(tenant, id, *out, at)
+		}); ended {
+			p.log.Info("platform: run ended in the ledger before its final event was seen", "run", id, "status", run.Status)
+			p.ended(ctx, run)
+		}
+		return true
 	}
-	if run, ended := p.over(func() (runs.Run, bool) { return p.Runs.EndRecorded(tenant, id, status, answer, rec.Error, used, at) }); ended {
+	if run, ended := p.over(func() (runs.Run, bool) { return p.Runs.EndRecorded(tenant, id, status, "", rec.Error, used, at) }); ended {
 		p.log.Info("platform: run ended in the ledger before its final event was seen", "run", id, "status", status)
 		p.ended(ctx, run)
 	}
@@ -1477,13 +1476,18 @@ func (p *Platform) observe(ctx context.Context, e event.Envelope) {
 	}
 	p.appendRunJournal(e)
 	if wire.IsJournalMessage(e.Type) {
-		p.observeJournalUsage(ctx, e)
+		p.observeJournalRecord(ctx, e)
 		return
 	}
 	if event.HasPrefix(e.Type, "run.usage") {
 		p.observeUsage(ctx, e)
 		return
 	}
+	p.foldRunEvent(ctx, e)
+}
+
+// foldRunEvent applies one canonical lifecycle record or side effect.
+func (p *Platform) foldRunEvent(ctx context.Context, e event.Envelope) {
 	p.admission.Lock()
 	if e.Type == event.TypeCitation {
 		metadata, _, _ := p.trustedCitation(e)
