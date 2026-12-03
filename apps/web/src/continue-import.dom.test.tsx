@@ -222,12 +222,12 @@ test("a source attached to two projects offers one row for each", async () => {
     "POST /api/knowledge/sessions-chatgpt-2026-11/documents/d-1/continue": () => thread(),
   });
   fireEvent.click(await screen.findByRole("button", { name: words.menu("Generated plan") }));
-  const rows = await screen.findAllByRole("menuitem");
+  const field = await screen.findByRole("menuitem", { name: words.actionIn("field") });
   assert.deepEqual(
-    rows.map((r) => r.textContent),
+    screen.getAllByRole("menuitem").map((r) => r.textContent),
     [words.actionIn("research"), words.actionIn("field")],
   );
-  fireEvent.click(rows[1] as HTMLElement);
+  fireEvent.click(field);
   await waitFor(() =>
     assert.equal(
       (net?.seen.find((r) => r.method === "POST")?.body as { project: string }).project,
