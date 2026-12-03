@@ -193,11 +193,12 @@ make dev
 make web
 ```
 
-To keep conversations across restarts, run Postgres from the Compose file and point the backend at it:
+To keep conversations across restarts, run Postgres in a container and point the backend at it:
 
 ```sh
-docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.dev.yaml up -d postgres
-HUMAGEN_POSTGRES_URL='postgres://warp:warp@127.0.0.1:5432/warp?sslmode=disable' make dev
+docker run -d --name humagen-postgres -p 127.0.0.1:5432:5432 \
+  -e POSTGRES_USER=humagen -e POSTGRES_PASSWORD=humagen -e POSTGRES_DB=humagen postgres:17-alpine
+HUMAGEN_POSTGRES_URL='postgres://humagen:humagen@127.0.0.1:5432/humagen?sslmode=disable' make dev
 ```
 
 If you use [Tilt](https://docs.tilt.dev/), `make tilt` starts all three and restarts each as you edit. It's optional. See [docs/guides/develop.md](docs/guides/develop.md).

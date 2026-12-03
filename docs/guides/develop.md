@@ -10,11 +10,12 @@ make web        # the console on http://127.0.0.1:5173, proxying /api and /auth 
 `make dev-live` uses real models (Anthropic, OpenAI, then Gemini, from the
 keys in your shell) and `make dev-signin` signs in as a persona from a
 development identity provider. State is in memory. To keep conversations
-across restarts, run Postgres from the Compose file and point the API at it:
+across restarts, run Postgres in a container and point the API at it:
 
 ```sh
-docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.dev.yaml up -d postgres
-HUMAGEN_POSTGRES_URL='postgres://warp:warp@127.0.0.1:5432/warp?sslmode=disable' make dev
+docker run -d --name humagen-postgres -p 127.0.0.1:5432:5432 \
+  -e POSTGRES_USER=humagen -e POSTGRES_PASSWORD=humagen -e POSTGRES_DB=humagen postgres:17-alpine
+HUMAGEN_POSTGRES_URL='postgres://humagen:humagen@127.0.0.1:5432/humagen?sslmode=disable' make dev
 ```
 
 Restart `make dev` after a Go change; Vite reloads the console by itself.
