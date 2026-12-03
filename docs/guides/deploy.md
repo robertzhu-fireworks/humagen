@@ -9,6 +9,9 @@ For agent-assisted setup or upgrades, use the
 [`humagen-deploy` skill](https://github.com/urmzd/humagen/tree/main/.agents/skills/humagen-deploy)
 with the files for your release.
 
+To install a release without a checkout (the binary, the published image or
+the chart from `oci://ghcr.io/urmzd/charts`), start with [Install](install.md).
+
 | Where | What | Files |
 |-------|------|-------|
 | Your machine, no containers | `humagen start`, or `make dev` and `make web` | [README](https://github.com/urmzd/humagen/blob/main/README.md#quick-start) |
@@ -224,9 +227,10 @@ make image                      # docker build -t humagen:local .
 docker build --build-arg VERSION=0.9.0 --build-arg COMMIT=$(git rev-parse --short HEAD) -t humagen .
 ```
 
-Releases push the image only to the project's own private registry (see
-[CI and release](ci-and-release.md)): build it and push it to your registry.
-The image carries only `humagen`. An MCP server run over stdio needs its own
+Every release publishes the image at `ghcr.io/urmzd/humagen`, tagged
+`X.Y.Z`, `vX.Y.Z` and `latest` (see [CI and release](ci-and-release.md)).
+Build your own from the Dockerfile to change it. The image carries only
+`humagen`. An MCP server run over stdio needs its own
 runtime (node, python), so build an image on top of this one for it, or run
 the server over HTTP.
 
@@ -313,14 +317,17 @@ kubectl -n humagen create secret generic humagen-env \
   --from-literal=HUMAGEN_OIDC_CLIENT_SECRET=... \
   --from-literal=HUMAGEN_POSTGRES_URL='postgres://humagen:...@db:5432/humagen'
 
-helm install humagen deploy/helm/humagen -n humagen \
-  --set image.repository=registry.example.com/humagen --set image.tag=0.9.0 \
+helm install humagen oci://ghcr.io/urmzd/charts/humagen --version X.Y.Z -n humagen \
   --set system.spec.server.public_url=https://humagen.example.com \
   --set system.spec.auth.oidc.issuer=https://login.example.com \
   --set system.spec.auth.oidc.client_id=humagen \
   --set system.spec.auth.oidc.audience=humagen \
   --set existingSecret=humagen-env
 ```
+
+The published chart pulls `ghcr.io/urmzd/humagen` at its own version. From a
+checkout, `helm install humagen deploy/helm/humagen` works the same and takes
+`--set image.repository=... --set image.tag=...` for an image you built.
 
 Models, tools and agents go in a values file under `platforms`, as in the
 [Flux example](https://github.com/urmzd/humagen/blob/main/deploy/flux/app/values.yaml). Helm merges maps key by key and

@@ -1,0 +1,79 @@
+#!/bin/sh
+# Install Humagen: one binary that carries the API, the agents and the web
+# console.
+#
+#   curl -fsSL https://raw.githubusercontent.com/urmzd/humagen/main/install.sh | sh
+#
+# Then `humagen start` and open http://127.0.0.1:8080.
+#
+# HUMAGEN_VERSION   a release tag such as v0.250.0 (default: the latest)
+# HUMAGEN_INSTALL   the directory for the binary (default: ~/.local/bin)
+# HUMAGEN_DOWNLOAD  a mirror holding the release's files (default: GitHub)
+#
+# Linux and macOS, amd64 and arm64. The download is checked against the
+# release's SHA256SUMS.
+set -eu
+
+repo=urmzd/humagen
+version=${HUMAGEN_VERSION:-latest}
+bindir=${HUMAGEN_INSTALL:-$HOME/.local/bin}
+
+say() { printf 'humagen-install: %s\n' "$*" >&2; }
+fail() { say "$*"; exit 1; }
+
+case $(uname -s) in
+	Linux) os=linux ;;
+	Darwin) os=darwin ;;
+	*) fail "unsupported system $(uname -s): build from source (https://github.com/$repo#installation)" ;;
+esac
+case $(uname -m) in
+	x86_64 | amd64) arch=amd64 ;;
+	aarch64 | arm64) arch=arm64 ;;
+	*) fail "unsupported architecture $(uname -m)" ;;
+esac
+
+if [ "$version" = latest ]; then
+	base="https://github.com/$repo/releases/latest/download"
+else
+	base="https://github.com/$repo/releases/download/$version"
+fi
+base=${HUMAGEN_DOWNLOAD:-$base}
+asset="humagen_${os}_${arch}.tar.gz"
+
+if command -v curl >/dev/null 2>&1; then
+	fetch() { curl -fsSL "$1" -o "$2"; }
+elif command -v wget >/dev/null 2>&1; then
+	fetch() { wget -q "$1" -O "$2"; }
+else
+	fail "needs curl or wget"
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT INT TERM
+
+say "downloading $asset ($version)"
+fetch "$base/$asset" "$tmp/$asset" || fail "cannot download $base/$asset"
+fetch "$base/SHA256SUMS" "$tmp/SHA256SUMS" || fail "cannot download $base/SHA256SUMS"
+
+want=$(awk -v f="$asset" '$2 == f || $2 == "*" f { print $1 }' "$tmp/SHA256SUMS")
+[ -n "$want" ] || fail "$asset is not in SHA256SUMS"
+if command -v sha256sum >/dev/null 2>&1; then
+	got=$(sha256sum "$tmp/$asset" | awk '{print $1}')
+else
+	got=$(shasum -a 256 "$tmp/$asset" | awk '{print $1}')
+fi
+[ "$got" = "$want" ] || fail "checksum mismatch for $asset"
+
+tar -xzf "$tmp/$asset" -C "$tmp"
+mkdir -p "$bindir"
+install -m 0755 "$tmp/humagen" "$bindir/humagen" 2>/dev/null || {
+	cp "$tmp/humagen" "$bindir/humagen"
+	chmod 0755 "$bindir/humagen"
+}
+say "installed $("$bindir/humagen" version 2>/dev/null || echo humagen) to $bindir/humagen"
+
+case ":$PATH:" in
+	*":$bindir:"*) ;;
+	*) say "add $bindir to your PATH, for example: export PATH=\"$bindir:\$PATH\"" ;;
+esac
+say "next: humagen start, then open http://127.0.0.1:8080"

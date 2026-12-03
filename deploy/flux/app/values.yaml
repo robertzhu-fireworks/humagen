@@ -8,9 +8,10 @@
 nameOverride: warp
 
 image:
-  # An image you built from the Dockerfile and pushed, from the same commit
-  # as the chart: the chart writes a spec only images from that commit on read.
-  repository: ghcr.io/your-org/humagen
+  # The release image from the same commit as the chart: the chart writes a
+  # spec only images from that commit on read. Releases publish it at
+  # ghcr.io/urmzd/humagen:X.Y.Z; an image you built and pushed works too.
+  repository: ghcr.io/urmzd/humagen
   tag: "YOUR_TAG"
 
 # The System document (docs/reference/spec.md#system).

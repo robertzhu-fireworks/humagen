@@ -39,7 +39,16 @@ What is built, and its current limits, is in the [status table](docs/architectur
 
 ## Installation
 
-### Prerequisites
+```sh
+curl -fsSL https://raw.githubusercontent.com/urmzd/humagen/main/install.sh | sh
+humagen start
+```
+
+One binary for Linux or macOS with the web console inside; open <http://127.0.0.1:8080>. For a server, the image is `ghcr.io/urmzd/humagen` and the Helm chart is `oci://ghcr.io/urmzd/charts/humagen`. See [Install](docs/guides/install.md) for local, Docker Compose, Kubernetes and Google Cloud, and for the agent skills (`npx skills add urmzd/humagen`).
+
+### From source
+
+#### Prerequisites
 
 | Requirement | Version |
 |-------------|---------|
@@ -57,6 +66,8 @@ pnpm install
 Humagen was called warp. Old settings, config files and specs still work, with a note at start. See [docs/guides/upgrading-from-warp.md](docs/guides/upgrading-from-warp.md).
 
 ## Quick Start
+
+From a checkout (with the binary from `install.sh`, `humagen start` is all of it):
 
 ```sh
 pnpm --filter @humagen/console build

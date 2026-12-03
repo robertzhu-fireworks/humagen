@@ -18,6 +18,7 @@ nav = [
     { "GitHub and Slack" = "guides/integrations.md" },
   ] },
   { "Run Humagen" = [
+    { "Install" = "guides/install.md" },
     { "Local development" = "guides/develop.md" },
     { "Deployment" = "guides/deploy.md" },
     { "Build a distribution" = "guides/distribution.md" },

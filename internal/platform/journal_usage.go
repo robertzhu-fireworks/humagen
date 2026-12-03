@@ -10,6 +10,10 @@ import (
 
 // observeJournalRecord folds internal records on the primary run stream.
 func (p *Platform) observeJournalRecord(ctx context.Context, e event.Envelope) {
+	if delta, ok := e.Data.(event.MessageDelta); ok {
+		p.recordTypedRetrievalCitation(e, delta)
+		return
+	}
 	body, ok := e.Data.(event.Message)
 	if !ok || len(body.Parent) != 0 || body.Role != string(saigetypes.RoleSystem) || body.Visibility != string(saigetypes.VisibilityInternal) {
 		return
