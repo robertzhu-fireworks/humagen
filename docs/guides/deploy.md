@@ -518,6 +518,33 @@ Your own overrides go in `deploy/tilt/values.local.yaml`, which git ignores
 and the Tiltfile applies last: a `system.spec.branding` block to try a brand,
 a model provider with an `existingSecret`, more `platforms`.
 
+## Reclaim unreferenced working-file blobs
+
+The working-file retention job removes expired manifests. To reclaim old
+content that no Drive record refers to, use the same `HUMAGEN_POSTGRES_URL`
+and blob settings as the deployment. The command requires an existing Drive
+database. For example, a GCS deployment can
+preview one batch with:
+
+```sh
+humagen migrate working-blobs -tenant default -storage gcs \
+  -gcs-bucket YOUR_BUCKET -gcs-prefix YOUR_PREFIX
+```
+
+The preview prints object and byte counts. It walks one tenant's old Drive
+objects and reads the tenant's retained versions, proposals, pinned bases,
+checkpoints, stages and refused copies before considering any deletion.
+Use the printed `-after` cursor for the next batch. Disk deployments must pass
+the server's actual `-storage-dir`. S3 deployments use the server's
+`-s3-*` flags and credentials.
+
+To remove the listed candidates, stop and drain every process that shares
+the database and blob store, including older replicas and workers. Rerun the
+command with `-apply`, which reads the references again. Keep those processes
+stopped until all deletion requests finish. If a remote delete fails with an
+unknown outcome, resolve it before restarting the writers. Objects younger
+than 24 hours are kept.
+
 ## What has been checked
 
 The compose files pass `docker compose config`, and both compose specs pass

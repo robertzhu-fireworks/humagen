@@ -74,6 +74,15 @@ func OpenPostgres(ctx context.Context, pool *pgxpool.Pool) (*Postgres, error) {
 	return &Postgres{pool: pool}, nil
 }
 
+// OpenExistingPostgres opens a store on an already migrated database. It
+// makes no schema changes. A missing table fails the first read.
+func OpenExistingPostgres(pool *pgxpool.Pool) (*Postgres, error) {
+	if pool == nil {
+		return nil, fmt.Errorf("%w: no pool", ErrInvalid)
+	}
+	return &Postgres{pool: pool}, nil
+}
+
 // OpenPostgresShared is OpenPostgres. It was the open that took no lock while
 // OpenPostgres took one.
 func OpenPostgresShared(ctx context.Context, pool *pgxpool.Pool) (*Postgres, error) {
