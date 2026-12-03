@@ -1757,6 +1757,7 @@ func (p *Platform) Run(ctx context.Context) error {
 		"source refresh":      p.refreshSources,
 		"catalog crawl":       p.crawlCatalog,
 		"knowledge graph":     p.refreshGraphs,
+		"working files":       p.retainWorkingFiles,
 		"inbox retention": func(ctx context.Context) error {
 			tick := time.NewTicker(retainEvery)
 			defer tick.Stop()
