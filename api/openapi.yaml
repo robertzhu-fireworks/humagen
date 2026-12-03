@@ -14363,16 +14363,16 @@ components:
           type: string
         at: {type: string, format: date-time}
     DriveTree:
-      description: A memory tree. Project "" is the workspace.
+      description: A versioned memory or working-files tree. Project "" is the workspace.
       type: object
       required: [kind]
       properties:
-        kind: {type: string, enum: [person, project, agent, conversation]}
+        kind: {type: string, enum: [person, project, agent, conversation, files]}
         person: {type: string}
         project: {type: string}
         agent: {type: string}
         thread:
-          description: The conversation a conversation's tree belongs to.
+          description: The conversation a memory or working-files tree belongs to.
           type: string
     DriveEntry:
       type: object
@@ -14381,6 +14381,7 @@ components:
         path: {type: string}
         hash: {description: "The SHA-256 of the content, in hex.", type: string}
         size: {type: integer, minimum: 0}
+        executable: {type: boolean, description: Whether a working file can be executed.}
     DriveChange:
       type: object
       required: [path]
@@ -14388,6 +14389,7 @@ components:
         path: {type: string}
         hash: {type: string}
         size: {type: integer, minimum: 0}
+        executable: {type: boolean, description: Whether a working file can be executed.}
         delete: {type: boolean}
     DriveProposal:
       description: A change to a tree that waits for someone who may decide it.
