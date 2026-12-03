@@ -117,3 +117,33 @@ func TestReviewedPullCIUsesLatestAttemptAtHead(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// A review a run submitted lists from the run index, with the pull request
+// and the counts it holds, beside a stored answer in the old format.
+func TestReviewedPullsReadSubmittedReviews(t *testing.T) {
+	f := newFixture(t)
+	at := time.Now()
+	for _, id := range []string{"submitted", "stored"} {
+		if err := f.p.Runs.Record(id, wire.NewEvent(wire.Raise{ID: id, Tenant: "acme", Agent: "writer", Origin: runs.OriginAPI, At: at}), 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.p.Runs.End("acme", "submitted", runs.Completed, "Asked for one change.", "", at)
+	f.p.Runs.End("acme", "stored", runs.Completed, `{"format":"humagen.github.review.v1","summary":"https://github.com/acme/web/pull/9","findings":[]}`, "", at)
+	r := runs.Review{Repo: "acme/api", Number: 7, Head: strings.Repeat("a", 40), Verdict: "request_changes", Summary: "One change.", Findings: []runs.ReviewFinding{{ID: "f1", Severity: "error", Title: "Bug", Body: "It breaks."}}, Digest: "d"}
+	if _, _, err := f.p.Runs.ClaimReview("acme", "submitted", "call", at, r); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.p.Runs.RecordReview("acme", "submitted", "call", "REQUEST_CHANGES", 11, "https://github.com/acme/api/pull/7#pullrequestreview-11"); err != nil {
+		t.Fatal(err)
+	}
+	_, out := f.do(t, nil, "GET", "/api/pull-requests", f.machine(t, "acme", "humagen:runs:read"), "")
+	got := map[string]map[string]any{}
+	for _, item := range out["pulls"].([]any) {
+		row := item.(map[string]any)
+		got[fmt.Sprint(row["repo"], "#", row["number"])] = row
+	}
+	if len(got) != 2 || got["acme/api#7"]["errors"] != float64(1) || got["acme/web#9"] == nil {
+		t.Fatalf("pulls = %v, want the submitted review and the stored one", out)
+	}
+}
