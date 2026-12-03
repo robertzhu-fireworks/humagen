@@ -48,6 +48,7 @@ const [still] = films;
       if (sessionStorage.getItem("humagen:intro")) document.documentElement.classList.add("intro-seen");
       else sessionStorage.setItem("humagen:intro", "1");
     } catch {}
+    addEventListener("pagehide", () => document.documentElement.classList.add("intro-seen"));
   </script>
   <div class="landing" style={`--rest: ${markIntroRest}ms`}>
     <section class="landing-intro" aria-labelledby="hero-title">
@@ -183,12 +184,20 @@ const [still] = films;
       body.style.setProperty("--landing-head", String(head));
       body.toggleAttribute("data-head", head > 0);
       if (!moving) {
+        stage.inert = false;
         for (const step of steps) {
           step.removeAttribute("data-current");
           step.inert = false;
         }
         stage.style.opacity = "";
-        for (const v of videos) v.style.transform = "";
+        for (const v of videos) {
+          v.style.transform = "";
+          if (v.hasAttribute("src")) {
+            v.removeAttribute("src");
+            v.preload = "none";
+            v.load();
+          }
+        }
         return;
       }
       const fr = flow.getBoundingClientRect();

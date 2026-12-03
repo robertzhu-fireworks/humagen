@@ -547,6 +547,7 @@ body:has(.landing) footer .site-frame {
   --landing-card: calc(var(--landing-mark) * 1.9 + 19.25rem);
   --landing-shift: calc((var(--landing-card) - var(--landing-mark)) / 2);
   display: flex;
+  width: 100%;
   height: var(--landing-card);
   flex-direction: column;
   align-items: center;
@@ -559,11 +560,12 @@ body:has(.landing) footer .site-frame {
 
 .landing-name {
   position: relative;
+  width: 4.4em;
   margin-top: calc(var(--landing-mark) * 0.36);
+  font-size: calc(var(--landing-mark) * 0.54);
 }
 
 .landing-name p {
-  font-size: calc(var(--landing-mark) * 0.54);
   font-weight: 600;
   line-height: 1;
 }
@@ -790,7 +792,7 @@ body:has(.landing) footer .site-frame {
 }
 
 /* The film in the reader's theme and at the reader's width. */
-.landing-screen .theme-light.film-phone {
+.js .landing-screen .theme-light.film-phone {
   display: block;
 }
 
@@ -811,49 +813,49 @@ body:has(.landing) footer .site-frame {
     width: min(100%, calc((100svh - 3.5rem - 5.5rem) * 1.6));
   }
 
-  .landing-screen .theme-light.film-phone {
+  .js .landing-screen .theme-light.film-phone {
     display: none;
   }
 
-  .landing-screen .theme-light.film-wide {
+  .js .landing-screen .theme-light.film-wide {
     display: block;
   }
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .landing-screen .theme-light {
+  :root.js:not([data-theme="light"]) .landing-screen .theme-light {
     display: none;
   }
 
-  :root:not([data-theme="light"]) .landing-screen .theme-dark.film-phone {
+  :root.js:not([data-theme="light"]) .landing-screen .theme-dark.film-phone {
     display: block;
   }
 }
 
 @media (prefers-color-scheme: dark) and (min-width: 48rem) {
-  :root:not([data-theme="light"]) .landing-screen .theme-dark.film-phone {
+  :root.js:not([data-theme="light"]) .landing-screen .theme-dark.film-phone {
     display: none;
   }
 
-  :root:not([data-theme="light"]) .landing-screen .theme-dark.film-wide {
+  :root.js:not([data-theme="light"]) .landing-screen .theme-dark.film-wide {
     display: block;
   }
 }
 
-[data-theme="dark"] .landing-screen .theme-light {
+.js[data-theme="dark"] .landing-screen .theme-light {
   display: none;
 }
 
-[data-theme="dark"] .landing-screen .theme-dark.film-phone {
+.js[data-theme="dark"] .landing-screen .theme-dark.film-phone {
   display: block;
 }
 
 @media (min-width: 48rem) {
-  [data-theme="dark"] .landing-screen .theme-dark.film-phone {
+  .js[data-theme="dark"] .landing-screen .theme-dark.film-phone {
     display: none;
   }
 
-  [data-theme="dark"] .landing-screen .theme-dark.film-wide {
+  .js[data-theme="dark"] .landing-screen .theme-dark.film-wide {
     display: block;
   }
 }
@@ -893,8 +895,29 @@ body:has(.landing) footer .site-frame {
 
 /* On a phone the film leads, and one chapter stands under it at a time, in one place. */
 @media (prefers-reduced-motion: no-preference) and (max-width: 47.99rem) {
+  .js .landing-stage {
+    grid-template-rows: minmax(0, max-content) auto;
+  }
+
   .js .landing-film {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
     order: -1;
+  }
+
+  /* Give the first row its full-width aspect ratio when there is room.
+   * The stage can shrink that row before any chapter link leaves the screen. */
+  .js .landing-film::before {
+    grid-area: 1 / 1;
+    aspect-ratio: 3 / 4;
+    content: "";
+  }
+
+  .js .landing-screen {
+    grid-area: 1 / 1;
+    max-width: 100%;
+    height: 100%;
+    justify-self: center;
   }
 
   .js .landing-steps {
