@@ -49,7 +49,8 @@ func TestABundledSlackAppRunsWithNodeAlone(t *testing.T) {
 	defer func() {
 		cancel()
 		select {
-		case <-done:
+		case err := <-done:
+			t.Logf("run returned: %v", err)
 		case <-time.After(10 * time.Second):
 			t.Error("run did not return once cancelled")
 		}
