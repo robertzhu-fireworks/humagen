@@ -1,8 +1,31 @@
-# Develop with Tilt
+# Develop
 
-One command starts humagen's API, the console with hot reload and a database
-that keeps conversations across restarts, and restarts only what a change
-needs. It is a [Tilt](https://docs.tilt.dev/) extension,
+Two terminals are enough: the API and the console with hot reload.
+
+```sh
+make dev        # humagen serve on 127.0.0.1:8080: dev sign-in, an example project
+make web        # the console on http://127.0.0.1:5173, proxying /api and /auth to :8080
+```
+
+`make dev-live` uses real models (Anthropic, OpenAI, then Gemini, from the
+keys in your shell) and `make dev-signin` signs in as a persona from a
+development identity provider. State is in memory. To keep conversations
+across restarts, run Postgres from the Compose file and point the API at it:
+
+```sh
+docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.dev.yaml up -d postgres
+HUMAGEN_POSTGRES_URL='postgres://warp:warp@127.0.0.1:5432/warp?sslmode=disable' make dev
+```
+
+Restart `make dev` after a Go change; Vite reloads the console by itself.
+
+How the pieces fit together, and which run as separate processes, is in
+[How it fits together](how-it-works.md).
+
+## With Tilt (optional)
+
+[Tilt](https://docs.tilt.dev/) runs the same three for you and restarts each
+only when its own sources change. It is a Tilt extension,
 [`deploy/tilt/dev/Tiltfile`](https://github.com/urmzd/humagen/blob/main/deploy/tilt/dev/Tiltfile), so a project
 built on humagen uses the same workflow with its own command and spec, rather
 than keeping a launcher of its own.
@@ -16,11 +39,10 @@ tilt down -f dev.Tiltfile                   # stop everything; the database is k
 ```
 
 It needs Tilt, Go, Node.js and pnpm, and Docker for the database (not with
-`--memory`). The root [`Tiltfile`](https://github.com/urmzd/humagen/blob/main/Tiltfile) is a different setup: humagen
-on a local Kubernetes cluster through its Helm chart
-([deploy](deploy.md#local-kubernetes-with-tilt)).
+`--memory`). To run humagen on a local Kubernetes cluster through its Helm
+chart instead, see [`make kind`](deploy.md#local-kubernetes-with-kind).
 
-## What runs
+### What runs
 
 | Resource | What it is | Runs again when |
 |----------|------------|-----------------|
@@ -43,7 +65,7 @@ not check fails both, with the same error, and the API starts again once the
 file is fixed. Branding is read at start, so a branding change shows after the
 restart and a reload of the page.
 
-## In a project built on humagen
+### In a project built on humagen
 
 A project that calls `humagen.Main` with its own options, and has its own spec,
 loads the extension pinned to the release its `go.mod` requires.
@@ -70,7 +92,7 @@ project, load from a local checkout instead and the console follows it:
 `load('../humagen/deploy/tilt/dev/Tiltfile', 'humagen_dev')`. Add
 `.humagen-dev/` and the env file to the project's `.gitignore`.
 
-## Options
+### Options
 
 Relative paths are from the Tiltfile that calls `humagen_dev`.
 
@@ -96,7 +118,7 @@ Relative paths are from the Tiltfile that calls `humagen_dev`.
 | `strict_credentials` | `False` | `True` holds the API back while one is missing |
 | `extra_args` | none | More `humagen serve` flags; they win over the spec |
 
-## What has been checked
+### What has been checked
 
 The Tiltfiles were run with Tilt's functions stubbed out, to check the commands
 and dependencies they produce for the default, `--memory --mock` and

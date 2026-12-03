@@ -25,7 +25,7 @@ fi
 
 "$helm" lint --strict "$chart" -f "$chart/ci/default-values.yaml"
 
-for values in "$chart"/ci/*.yaml "$root/deploy/flux/app/values.yaml" "$root/deploy/tilt/values.yaml"; do
+for values in "$chart"/ci/*.yaml "$root/deploy/flux/app/values.yaml" "$root/deploy/kind/values.yaml"; do
 	name=$(basename "$(dirname "$values")")-$(basename "$values" .yaml)
 	out="$work/$name.yaml"
 	"$helm" lint --strict "$chart" -f "$values" >/dev/null
@@ -67,8 +67,8 @@ refuse -f "$chart/ci/tailscale-values.yaml" --set development.loopback=true
 refuse --set tailscale.proxy.enabled=true --set tailscale.proxy.image.repository=x --set tailscale.proxy.image.tag=1
 # development.loopback lets dev sign-in through only on the pod's loopback,
 # never tailscale (no proxy in development), and never behind an Ingress.
-refuse -f "$root/deploy/tilt/values.yaml" --set system.spec.auth.kind=tailscale
-refuse -f "$root/deploy/tilt/values.yaml" --set ingress.enabled=true
+refuse -f "$root/deploy/kind/values.yaml" --set system.spec.auth.kind=tailscale
+refuse -f "$root/deploy/kind/values.yaml" --set ingress.enabled=true
 # The grace period must cover the preStop sleep, the drain and the HTTP
 # shutdown, and the durations must parse.
 refuse --set terminationGracePeriodSeconds=40

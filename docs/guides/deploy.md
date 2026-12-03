@@ -15,7 +15,8 @@ the chart from `oci://ghcr.io/urmzd/charts`), start with [Install](install.md).
 | Where | What | Files |
 |-------|------|-------|
 | Your machine, no containers | `humagen start`, or `make dev` and `make web` | [README](https://github.com/urmzd/humagen/blob/main/README.md#quick-start) |
-| Your machine, while developing | `make tilt`: API, console with hot reload, Postgres, restarted as you edit | [develop](develop.md) |
+| Your machine, while developing | `make dev` and `make web`: the API and the console with hot reload; `make tilt` runs both and Postgres under Tilt | [develop](develop.md) |
+| A local Kubernetes cluster | `make kind`: this checkout's image on kind through the chart | [below](#local-kubernetes-with-kind) |
 | Your machine or one host | Docker Compose: Humagen, Postgres, optional MinIO | [`deploy/compose`](https://github.com/urmzd/humagen/tree/main/deploy/compose) |
 | Kubernetes | A Helm chart | [`deploy/helm/humagen`](https://github.com/urmzd/humagen/tree/main/deploy/helm/humagen) |
 | Kubernetes, from Git | Flux deploying that chart | [`deploy/flux`](https://github.com/urmzd/humagen/tree/main/deploy/flux) |
@@ -303,7 +304,7 @@ Everything else in the values is the chart's own: image, volume, Service,
 Ingress, probes, resources. The defaults are OIDC (`issuer`, `client_id` and
 `audience` are required) and Postgres, both reading their credentials through
 references. When OIDC is selected, rendering requires its issuer, client ID
-and audience. For the other sign-in modes, see [Local Kubernetes with Tilt](#local-kubernetes-with-tilt)
+and audience. For the other sign-in modes, see [Local Kubernetes with kind](#local-kubernetes-with-kind)
 and [Tailscale sign-in](#tailscale-sign-in). More than one server replica
 requires Postgres stores, a shared event bus, and S3 or GCS blobs.
 
@@ -494,32 +495,34 @@ beside `values.yaml` and turn on the `decryption` block shown in the file. Once
 an image and chart are published to a registry, an `OCIRepository` can replace
 the `GitRepository`; nothing is published yet.
 
-## Local Kubernetes with Tilt
+## Local Kubernetes with kind
 
-The [`Tiltfile`](https://github.com/urmzd/humagen/blob/main/Tiltfile) at the root runs humagen on a local cluster
-through this chart, rebuilding as you edit:
+`make kind` runs humagen from this checkout on a local [kind](https://kind.sigs.k8s.io/)
+cluster through this chart:
 
 ```sh
-kind create cluster      # or k3d, minikube, Docker Desktop, Rancher Desktop, OrbStack
-tilt up                  # then open http://127.0.0.1:8080
+make kind                # then open http://127.0.0.1:8080; Ctrl-C stops the forward
+kind delete cluster --name humagen
 ```
 
-It needs Docker, helm, Go and pnpm beside Tilt. The binary and the console
-are built on the host, where Go's and pnpm's caches keep a change to seconds,
-then copied into a small image ([`deploy/tilt/Dockerfile`](https://github.com/urmzd/humagen/blob/main/deploy/tilt/Dockerfile))
-that the chart runs with [`deploy/tilt/values.yaml`](https://github.com/urmzd/humagen/blob/main/deploy/tilt/values.yaml):
-development sign-in, memory stores, example agents and the offline model, so
-nothing needs a key, a database or an identity provider.
+It needs Docker, kind, helm and kubectl. It builds the image (`make image`),
+creates the cluster when it is missing, loads the image into it, installs the
+chart with [`deploy/kind/values.yaml`](https://github.com/urmzd/humagen/blob/main/deploy/kind/values.yaml) and forwards port 8080:
+development sign-in, memory stores and an example project, so nothing needs a
+key, a database or an identity provider. Run it again after a change. For
+another local cluster (k3d, minikube, Docker Desktop), install the chart with
+the same values and an image that cluster can pull, such as the release image
+the chart names by default.
 
 Development sign-in signs every request in as an admin, which the chart
 otherwise refuses in a pod. `development.loopback: true` is what lets it
 through: humagen listens on the pod's own loopback, which `kubectl
-port-forward` (Tilt's forward of port 8080) reaches and nothing else does,
-and the probes run `wget` inside the pod. The chart refuses it with an
-Ingress. Never set it on a cluster other people use.
+port-forward` reaches and nothing else does, and the probes run `wget` inside
+the pod. The chart refuses it with an Ingress. Never set it on a cluster other
+people use.
 
-Your own overrides go in `deploy/tilt/values.local.yaml`, which git ignores
-and the Tiltfile applies last: a `system.spec.branding` block to try a brand,
+Your own overrides go in `deploy/kind/values.local.yaml`, which git ignores
+and `make kind` applies last: a `system.spec.branding` block to try a brand,
 a model provider with an `existingSecret`, more `platforms`.
 
 ## Reclaim unreferenced working-file blobs
@@ -561,7 +564,7 @@ values, every option on in
 autoscaler, disruption budgets and `gcs` blobs in
 [`ci/scale-values.yaml`](https://github.com/urmzd/humagen/blob/main/deploy/helm/humagen/ci/scale-values.yaml), tailscale behind
 its proxy in [`ci/tailscale-values.yaml`](https://github.com/urmzd/humagen/blob/main/deploy/helm/humagen/ci/tailscale-values.yaml),
-and the Flux and Tilt overrides; KEDA's ScaledObject and TriggerAuthentication
+and the Flux and kind overrides; KEDA's ScaledObject and TriggerAuthentication
 are skipped, having no schema), `humagen config check` on each rendered
 `humagen.yaml`, the refusals (grace period too short, unparsable durations,
 server autoscaling above one replica, a worker without Postgres or a bucket,
@@ -572,6 +575,6 @@ been run in a cluster. The Flux
 manifests pass `kubeconform` after `kustomize build`. `config check` does not
 resolve references or read the files a spec names, so an unset variable or a
 missing file shows only at start. The image has not been built and run here (no
-Docker daemon), and nothing has been deployed to a cluster. The Tilt setup's values render
-through `make chart-check`; `tilt up` itself has not been run here. See the
+Docker daemon), and nothing has been deployed to a cluster. The kind values render
+through `make chart-check`; `make kind` itself has not been run here. See the
 [status table](../architecture/overview.md#status).

@@ -19,7 +19,8 @@ nav = [
   ] },
   { "Run Humagen" = [
     { "Install" = "guides/install.md" },
-    { "Local development" = "guides/develop.md" },
+    { "How it fits together" = "guides/how-it-works.md" },
+    { "Develop" = "guides/develop.md" },
     { "Deployment" = "guides/deploy.md" },
     { "Build a distribution" = "guides/distribution.md" },
     { "Architecture" = "architecture/overview.md" },

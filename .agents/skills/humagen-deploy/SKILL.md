@@ -22,7 +22,7 @@ CLI and templates and report the mismatch.
 | Target | Starting point |
 | --- | --- |
 | Local trial | [Install](https://docs.withhumagen.com/guides/install/): `install.sh`, then `humagen start` |
-| Development with hot reload | [Develop with Tilt](https://docs.withhumagen.com/guides/develop/) |
+| Development with hot reload | [Develop](https://docs.withhumagen.com/guides/develop/): `make dev` and `make web` |
 | One host | [Docker Compose](https://docs.withhumagen.com/guides/deploy/#docker-compose) |
 | Kubernetes | The chart at `oci://ghcr.io/urmzd/charts/humagen` ([Install](https://docs.withhumagen.com/guides/install/#kubernetes), [Helm](https://docs.withhumagen.com/guides/deploy/#kubernetes-with-helm)) |
 | Google Cloud | [Install: Google Cloud](https://docs.withhumagen.com/guides/install/#google-cloud) |

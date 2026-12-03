@@ -19,7 +19,7 @@
 | [Usage and Activity](architecture/usage-and-activity.md) | Architecture | How Usage intervals and Activity classifications are computed |
 | [Egress guard](architecture/egress.md) | Architecture | How a refused write to Slack or GitHub is stopped, paused or backed off instead of repeated |
 | [Typed learning dependencies](architecture/learning-dependencies.md) | Architecture | How skills and reviewed memory link back to the runs that produced them |
-| [Develop with Tilt](guides/develop.md) | Guide | One `tilt up` for the API, the console with hot reload and Postgres, reusable by projects built on Humagen |
+| [Develop](guides/develop.md) | Guide | The API and the console with hot reload from `make dev` and `make web`; optionally all of it under Tilt, reusable by projects built on Humagen |
 | [Deploy](guides/deploy.md) | Guide | Run Humagen locally, with Compose, Helm, Flux or `humagen deploy` |
 | [Build a distribution](guides/distribution.md) | Guide | A program of your own that runs Humagen with parts you add, started from `examples/distribution` |
 | [CI and release](guides/ci-and-release.md) | Guide | The sharded Go tests, when Release skips a second CI run, and the image each release pushes |

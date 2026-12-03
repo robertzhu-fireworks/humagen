@@ -1,4 +1,4 @@
-.PHONY: all init build release-build test integration lint fmt check start dev dev-live dev-signin web tilt screens showcase showcase-frames up down chart-check image client client-check spec-lint oag-install slack-manifest slack-diff slack-push distribution
+.PHONY: all init build release-build kind test integration lint fmt check start dev dev-live dev-signin web tilt screens showcase showcase-frames up down chart-check image client client-check spec-lint oag-install slack-manifest slack-diff slack-push distribution
 
 BIN := humagen
 
@@ -114,6 +114,22 @@ showcase-frames:
 IMAGE ?= humagen:local
 image:
 	docker build -t $(IMAGE) .
+
+# humagen on a local Kubernetes cluster through its Helm chart, from this
+# checkout: builds the image, loads it into a kind cluster (created when
+# missing), installs the chart with deploy/kind/values.yaml (development
+# sign-in on the pod's loopback, memory stores) and forwards
+# http://127.0.0.1:8080. Needs Docker, kind, helm and kubectl. Your own
+# overrides go in deploy/kind/values.local.yaml, which git ignores.
+KIND_CLUSTER ?= humagen
+kind: image
+	kind get clusters | grep -qx '$(KIND_CLUSTER)' || kind create cluster --name '$(KIND_CLUSTER)'
+	kind load docker-image '$(IMAGE)' --name '$(KIND_CLUSTER)'
+	helm upgrade --install humagen deploy/helm/humagen --kube-context 'kind-$(KIND_CLUSTER)' \
+	  -f deploy/kind/values.yaml $(if $(wildcard deploy/kind/values.local.yaml),-f deploy/kind/values.local.yaml) \
+	  --set image.repository='$(firstword $(subst :, ,$(IMAGE)))' --set image.tag='$(lastword $(subst :, ,$(IMAGE)))' \
+	  --wait --timeout 5m
+	kubectl --context 'kind-$(KIND_CLUSTER)' port-forward deploy/humagen 8080:8080
 
 # humagen, Postgres and the profiles in deploy/compose/.env (COMPOSE_PROFILES), built
 # from this checkout. Copy deploy/compose/.env.example to .env first.

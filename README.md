@@ -193,11 +193,14 @@ make dev
 make web
 ```
 
-Or start everything with one command under [Tilt](https://docs.tilt.dev/): the API, the console with hot reload and Postgres, so conversations survive a restart, each restarted only when its own sources or the spec change. Projects built on Humagen load the same workflow as a Tilt extension. See [docs/guides/develop.md](docs/guides/develop.md).
+To keep conversations across restarts, run Postgres from the Compose file and point the backend at it:
 
 ```sh
-make tilt
+docker compose -f deploy/compose/compose.yaml -f deploy/compose/compose.dev.yaml up -d postgres
+HUMAGEN_POSTGRES_URL='postgres://warp:warp@127.0.0.1:5432/warp?sslmode=disable' make dev
 ```
+
+If you use [Tilt](https://docs.tilt.dev/), `make tilt` starts all three and restarts each as you edit. It's optional. See [docs/guides/develop.md](docs/guides/develop.md).
 
 | Task | Command |
 |------|---------|

@@ -1,16 +1,16 @@
-# Values for `tilt up` (the Tiltfile at the repository root): humagen on a
-# local cluster with development sign-in, memory stores, example agents and
-# the offline model, so it needs no identity provider, database or key.
+# Values for `make kind`: humagen on a local cluster (kind, k3d, minikube,
+# Docker Desktop) with development sign-in, memory stores and an example
+# project, so it needs no identity provider, database or key.
 #
 # development.loopback puts the listener on the pod's own loopback, which
-# only `kubectl port-forward` reaches: Tilt forwards http://127.0.0.1:8080.
-# Never use these values on a cluster other people use.
+# only `kubectl port-forward` reaches: `make kind` forwards
+# http://127.0.0.1:8080. Never use these values on a cluster other people use.
 development:
   loopback: true
 
 image:
-  # The Tiltfile builds this image and puts its own tag in.
-  repository: humagen-dev
+  # `make kind` loads the image it built from this checkout and sets
+  # repository and tag. Left as they are, the chart's release image is pulled.
   pullPolicy: IfNotPresent
 
 system:

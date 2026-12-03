@@ -89,8 +89,8 @@ and evidence when implementing a requirement.
 | Test | `make test` |
 | Preview | `make dev`, then `make web` |
 | Preview with sign-in | `make dev-signin`, then `make web` |
-| Develop with API, hot-reloading console and Postgres | `make tilt` (docs/guides/develop.md) |
-| Preview on a local Kubernetes cluster | `tilt up` (docs/guides/deploy.md#local-kubernetes-with-tilt) |
+| Develop with API, hot-reloading console and Postgres, under Tilt (optional) | `make tilt` (docs/guides/develop.md) |
+| Preview on a local Kubernetes cluster | `make kind` (docs/guides/deploy.md#local-kubernetes-with-kind) |
 | Web checks | `cd apps/console && pnpm typecheck && pnpm test` |
 | One web test file | `cd apps/console && node scripts/test-guard.mjs node --import ./src/test-assert.ts --test --experimental-strip-types src/<file>.test.ts`: the guard caps memory and time and lets two runs go at once on a machine. Never run a bare `node --test`: one failing assert on a DOM node without the guard grew past 70 GB and stopped the machine |
 | Adapter checks | `cd packages/adapter && pnpm typecheck && pnpm test` |
