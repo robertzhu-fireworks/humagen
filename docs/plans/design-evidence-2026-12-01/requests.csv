@@ -1,0 +1,44 @@
+Request,Earliest source date,Primary theme,Request in plain language,Session records
+1,2026-12-01,Feedback speed,Measure a slow interface end to end,1
+2,2026-11-26,Delivery,Show progress while creating a readable file,2
+3,2026-11-26,Visual structure,Use meaningful colour and consistent rendering,1
+4,2026-11-21,Attention,Find missing alerts and make their origin clear,2
+5,2026-11-22,Visual structure,Finish mascot motion and simplify object navigation,2
+6,2026-11-22,Delivery,Show how an agent produces a deliverable,2
+7,2026-11-22,Delivery,Read and revise generated artifacts,2
+8,2026-11-21,Visual structure,Keep documentation typography consistent,2
+9,2026-11-21,Visual structure,Check hierarchy and identity across the running console,1
+10,2026-11-21,Visual structure,Compare actual controls and mockups side by side,1
+11,2026-11-20,Attention,Move waiting items to the place for decisions,2
+12,2026-11-20,Visual structure,Add selection and remove unexplained labels,2
+13,2026-11-20,Visual structure,Show the current product on its public site,2
+14,2026-11-20,Surface continuity,Make installation and starting from a Slack thread straightforward,2
+15,2026-11-20,Feedback speed,Draw the composer before loading agents,2
+16,2026-11-19,Feedback speed,Locate lag while using the console,2
+17,2026-11-19,Feedback speed,Show activity before the answer arrives,2
+18,2026-11-20,Visual structure,Evaluate console polish on real controls,2
+19,2026-11-20,Visual structure,Evaluate the public website separately,2
+20,2026-11-20,Visual structure,Study interaction precedents and product branding,2
+21,2026-11-19,Surface continuity,Inspect Slack setup and delivery,2
+22,2026-11-16,Attention,Use meaningful notification states,3
+23,2026-11-20,Visual structure,Compare the same design treatment across interfaces,2
+24,2026-11-19,Surface continuity,Report background work in the originating Slack thread,2
+25,2026-11-11,Attention,Nest delegated work under the prompt that owns it,2
+26,2026-11-08,Attention,Show the trace behind each answer,2
+27,2026-11-07,Surface continuity,Make model selection and connection ownership explicit,2
+28,2026-11-06,Surface continuity,Start work from GitHub or Slack and reach the same result,2
+29,2026-11-05,Visual structure,Remove duplicate identity icons,2
+30,2026-10-26,Visual structure,Keep the account recognizable in a collapsed sidebar,2
+31,2026-10-25,Visual structure,Repair the product mark and page identity,2
+32,2026-10-27,Surface continuity,Find a source in Drive while working in Slack,2
+33,2026-10-28,Visual structure,Expose the fork control on hover or focus,2
+34,2026-10-29,Visual structure,Keep the mark legible in both themes,2
+35,2026-10-29,Visual structure,Remove the clipped glow from agent marks,2
+36,2026-10-29,Attention,Scope queued messages and Stop to the right message,2
+37,2026-10-26,Visual structure,Distinguish participants and pin conversations,1
+38,2026-10-26,Visual structure,Use drawers and align project controls,1
+39,2026-10-26,Visual structure,Apply reference research to an inspectable prototype,1
+40,2026-11-07,Surface continuity,Give projects a stable place in the workspace,2
+41,2026-11-07,Surface continuity,Use voice to direct work,2
+42,2026-11-07,Attention,Make the agent that answers predictable,2
+43,2026-11-19,Visual structure,Research AI interfaces separately from programming tools,1
