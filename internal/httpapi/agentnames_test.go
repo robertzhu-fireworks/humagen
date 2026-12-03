@@ -353,6 +353,11 @@ func housekeepingServesOnlyItsTurns(t *testing.T, spelled string) {
 
 	outside := want(t, f, reader, "POST", "/api/runs", `{"agent":"helper","text":"hello there"}`, http.StatusAccepted)["id"].(string)
 	ended(t, f, reader, outside)
+	_, outsideRun := read(t, f, reader, "/api/runs/"+outside)
+	outsideTag, ok := outsideRun["tag_id"].(string)
+	if !ok || !strings.HasPrefix(outsideTag, "api-r-") {
+		t.Fatalf("the reader's run has no API tag: %v", outsideRun["tag_id"])
+	}
 	counted := func() map[string]any {
 		t.Helper()
 		_, d := read(t, f, reader, "/api/projects/~")
@@ -391,7 +396,11 @@ func housekeepingServesOnlyItsTurns(t *testing.T, spelled string) {
 		t.Errorf("spy was asked about a turn outside Secret: %s", raw)
 	}
 	for _, path := range []string{"/api/runs?limit=200", "/api/runs/" + outside, "/api/threads", "/api/analytics"} {
-		if code, raw := get(t, f, reader, path); code != http.StatusOK || strings.Contains(strings.ToLower(raw), "spy") {
+		code, raw := get(t, f, reader, path)
+		// The reader's own opaque tag can contain the letters "spy".
+		// Exclude only that known tag field from the raw leak check.
+		shown := strings.ReplaceAll(raw, `"tag_id":`+mustJSON(t, outsideTag), "")
+		if code != http.StatusOK || strings.Contains(strings.ToLower(shown), "spy") {
 			t.Errorf("%s shows the reader spy: %d %s", path, code, raw)
 		}
 	}
