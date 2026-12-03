@@ -70,7 +70,7 @@ Edit the page's `card` in `src/content/site.ts`. `src/lib/og.ts` draws the card 
 
 ### Refresh the console screens
 
-Run `make showcase` from the repository root. It records real console screens and the hero video, light and dark, from a live preview on real models (`scripts/screens/showcase-live.ts`). Astro converts the screens to WebP at build time.
+Start a fresh `make dev-live`, then run `SHOWCASE_PARTS=films make showcase` from the repository root. It records one live session on real models in light and dark at once, so both films and their posters show the same run (`scripts/screens/showcase-live.ts`). `SHOWCASE_PARTS=stills` records the console stills. When the run changes, quote its request and Lead's answer in `src/content/site.ts`.
 
 ### Follow the design
 
@@ -79,6 +79,9 @@ Run `make showcase` from the repository root. It records real console screens an
 - **Icons, the mark, agent initials and buttons** render to static markup at build time through `src/lib/console.ts`. React runs only during the build.
 - **Favicons** in `public/` are copies of `apps/web/public`. A test fails if they drift.
 - **Landing page.** Keep the mark, headline and recording on one surface. Use the same alignment for each chapter and link model, skill and tool names to their documentation.
+- **No band behind a section.** No glow, gradient or second background behind the opening or any chapter. The glow behind the opening ended in a visible seam, and the owner called that split not clean (2026-12-03).
+- **One column edge.** The header, every section and the footer start on the same line: 1.25rem from the edge on a phone, 2.5rem from tablet width, 63rem wide at most.
+- **One name per destination.** A text link is sentence case and has no icon. The deploy guide is "Deploy guide" in the header, on the product page and in the footer.
 - **One filled primary button per page.** Use the console’s neutral primary colors. Use outline buttons or text links for secondary actions.
 - **Copy** follows `packages/components/src/copy.ts`: Title Case buttons, sentence case elsewhere.
 

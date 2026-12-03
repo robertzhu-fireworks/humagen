@@ -494,32 +494,26 @@ body:has(.landing) .site-header {
   border-bottom-color: transparent;
 }
 
-body:has(.landing) .site-header .site-frame {
+body:has(.landing) .site-header .site-frame,
+body:has(.landing) footer .site-frame {
   border-inline: 0;
 }
 
+/* The same edge as the header and footer: 1.25rem on a phone, 2.5rem from tablet. */
 .landing-frame {
   width: min(100% - 2.5rem, 63rem);
   margin-inline: auto;
 }
 
-.landing-intro {
-  position: relative;
-  isolation: isolate;
-  padding-top: clamp(2.25rem, 5vw, 4.5rem);
+@media (min-width: 48rem) {
+  .landing-frame {
+    width: min(100% - 5rem, 63rem);
+  }
 }
 
-.landing-intro::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: radial-gradient(
-    ellipse at 50% 72%,
-    color-mix(in oklab, var(--aui-fg) 10%, var(--aui-bg)),
-    transparent 68%
-  );
-  pointer-events: none;
-  content: "";
+/* No glow or band behind the opening: it ended in a visible seam (2026-12-03). */
+.landing-intro {
+  padding-top: clamp(2.25rem, 5vw, 4.5rem);
 }
 
 .landing-lead {
@@ -631,7 +625,7 @@ body:has(.landing) .site-header .site-frame {
 }
 
 .landing-journey {
-  padding-block: clamp(3rem, 7vw, 6rem);
+  padding-top: clamp(3rem, 7vw, 6rem);
 }
 
 .landing-journey h2,
@@ -707,28 +701,20 @@ body:has(.landing) .site-header .site-frame {
 
 .landing-parts dd {
   color: var(--aui-muted);
-  font-size: .9375rem;
 }
 
 .landing-result .landing-parts > div {
   padding-block: .75rem;
 }
 
+/* The last section: one column, on the same rhythm as the steps above it. */
 .landing-deploy {
-  display: grid;
-  align-items: start;
-  gap: 1rem 3rem;
-  padding-block: clamp(2rem, 6vw, 4.5rem);
+  padding-block: clamp(1.75rem, 4vw, 3.25rem) clamp(3rem, 7vw, 6rem);
   border-top: 1px solid var(--aui-border);
 }
 
-.landing-deploy-links p {
-  font-size: .875rem;
-}
-
 @media (min-width: 50rem) {
-  .landing-step,
-  .landing-deploy {
+  .landing-step {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 3rem;
   }

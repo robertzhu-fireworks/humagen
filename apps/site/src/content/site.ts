@@ -61,25 +61,23 @@ export const pages = {
 export const docs = { label: "Docs", href: "https://docs.withhumagen.com/" };
 export const help = { label: "Ask on GitHub", href: `${site.repo}/issues` };
 
-/** Button labels are Title Case, as in the console. */
+/** Button labels are Title Case, as in the console; a text link is sentence case. */
 export const actions = {
-  deploy: "Deploy Your Own",
   github: "View on GitHub",
-  guide: "Read the Deploy Guide",
+  guide: "Deploy guide",
 };
 
 export const hero = {
   title: "One workspace for your team’s agents",
   lede: "For teams that run agents across models. Set what each agent can use and inspect every run.",
   status: "Open source under Apache 2.0.",
-  releases: "Releases on Nov 30, Dec 1 and Dec 2, 2026",
 };
 
 export const screens = {
   demo: {
     label:
       "A recording of a sample release handoff. Lead asks Researcher to find the blocker and Writer to draft the handoff, then combines their replies.",
-    caption: "A release handoff in Humagen, recorded with a local model.",
+    caption: "A release handoff in Humagen, recorded live on Claude.",
     play: "Watch the handoff",
     waiting: "Loading recording",
     failed: "The recording could not load. Try again.",
@@ -90,8 +88,9 @@ export const journey = {
   heading: "From a request to a handoff",
   session: {
     title: "Start a session",
-    body: "A session keeps the request and the agents’ replies together. In this run, a person asks Lead to prepare a release handoff.",
-    request: "Draft a release handoff from two notes.",
+    body: "A session keeps the request and the agents’ replies together.",
+    request:
+      "Draft a release handoff from two notes: staging passed; maintainer approval is pending.",
     proof: "Request in this session",
     guide: { label: "Projects and sessions", href: `${docs.href}architecture/projects/` },
   },
@@ -122,7 +121,7 @@ export const journey = {
     proof: "Lead’s handoff",
     items: [
       { label: "Blocker", body: "Maintainer approval is pending." },
-      { label: "Next step", body: "After approval, merge to main and trigger deployment." },
+      { label: "Next step", body: "Get the maintainer to approve, then promote the release." },
     ],
     guide: {
       label: "Action policies",

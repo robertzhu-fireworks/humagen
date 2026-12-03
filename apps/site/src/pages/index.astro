@@ -129,17 +129,9 @@ const { session, agents, review, deploy } = journey;
     </section>
 
     <section class="landing-frame landing-deploy" id="self-host" aria-labelledby="deploy-title">
-      <div>
-        <h2 id="deploy-title" class="humagen-display">{deploy.title}</h2>
-        <p>{deploy.body}</p>
-      </div>
-      <div class="landing-deploy-links">
-        <a class="site-link inline-flex min-h-11 items-center gap-2" href={pages.deploy.path}>
-          {actions.deploy}
-          <Icon name="chevron" />
-        </a>
-        <p>{hero.status} <a class="site-link" href={site.releases}>{hero.releases}</a></p>
-      </div>
+      <h2 id="deploy-title" class="humagen-display">{deploy.title}</h2>
+      <p>{deploy.body}</p>
+      <a class="site-link" href={pages.deploy.path}>{actions.guide}</a>
     </section>
   </div>
   <script>
