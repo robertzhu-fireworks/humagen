@@ -1,18 +1,25 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/nativefiles"
 	"github.com/urmzd/humagen/pkg/policy"
+	"github.com/urmzd/humagen/pkg/runs"
+	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/event"
+	saigejournal "github.com/urmzd/saige/flow/journal"
+	"github.com/urmzd/saige/flow/runtime"
 )
 
 func (f *fixture) raw(t *testing.T, path, bearer string) (*http.Response, string) {
@@ -347,6 +354,89 @@ func TestRunManifest(t *testing.T) {
 	for _, path := range []string{"/events", "/manifest"} {
 		if res, _ := f.do(t, nil, "GET", "/api/runs/"+id+path, globex, ""); res.StatusCode != http.StatusNotFound {
 			t.Errorf("another tenant reading %s = %d", path, res.StatusCode)
+		}
+	}
+}
+
+func TestRunHistoryProjectsOnlySaigeAssistantText(t *testing.T) {
+	f := newFixture(t)
+	acme, globex := f.machine(t, "acme", everything...), f.machine(t, "globex", everything...)
+	at := time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
+	tag := wire.NewEvent(wire.Raise{ID: "typed-history", Tenant: "acme", Agent: "helper", Origin: runs.OriginAPI, At: at})
+	id := runtime.RunID(tag.Tenant, tag.ID)
+	if err := f.p.Runs.Record(id, tag, 1); err != nil {
+		t.Fatal(err)
+	}
+	delta := func(d saigetypes.Delta) event.MessageDelta {
+		t.Helper()
+		body, err := saigejournal.EncodeDelta(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+	long := strings.Repeat("x", event.MaxToolOutput+1)
+	full, err := saigejournal.EncodeMessage(saigetypes.AssistantMsg(saigetypes.Text("assembled text")), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unknown := delta(saigetypes.PartDelta{Index: 0, Text: "unknown wire version"})
+	unknown.V = saigetypes.WireVersion + 1
+	bodies := []event.Body{
+		event.Accepted{},
+		event.Text{Text: "old text"},
+		event.Text{Text: long},
+		delta(saigetypes.PartDelta{Index: 0, Text: saigejournal.Clip(long)}),
+		delta(saigetypes.PartDelta{Index: 0, Text: "typed text"}),
+		delta(saigetypes.PartDelta{Index: 0, Text: "typed text"}),
+		delta(saigetypes.ToolExecDelta{ToolCallID: "child", Inner: saigetypes.PartDelta{Index: 0, Text: "nested output"}}),
+		delta(saigetypes.PartDelta{Index: 0, Thinking: "reasoning"}),
+		delta(saigetypes.PartDelta{Index: 0, Args: `{"private":"args"}`}),
+		event.MessageDelta{V: saigetypes.WireVersion, Kind: saigetypes.WirePartDelta, Data: json.RawMessage(`{"index":0,"text":"invalid","args":"unredacted"}`)},
+		unknown,
+		full,
+	}
+	for i, body := range bodies {
+		seq := i + 1
+		e := event.Envelope{ID: fmt.Sprintf("%s:%d", id, seq), Source: "fiber://run/" + id, Type: body.Type(), Channel: tag.Channel,
+			Tenant: tag.Tenant, Agent: "helper", Run: id, Seq: uint64(seq), Time: at.Add(time.Duration(seq) * time.Second), Data: body}
+		if err := f.p.Journal.Append(e, runs.OriginAPI); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := "/api/runs/" + id
+	res, replay := f.do(t, nil, "GET", path+"/events", acme, "")
+	if res.StatusCode != http.StatusOK || replay["complete"] != true {
+		t.Fatalf("replay = %d, complete = %v", res.StatusCode, replay["complete"])
+	}
+	events := replay["events"].([]any)
+	wantSeqs := []int{1, 2, 3, 5, 6}
+	wantText := []string{"", "old text", long, "typed text", "typed text"}
+	if len(events) != len(wantSeqs) {
+		t.Fatalf("event count = %d, want %d", len(events), len(wantSeqs))
+	}
+	for i, value := range events {
+		e := value.(map[string]any)
+		seq := wantSeqs[i]
+		if e["run"] != id || e["id"] != fmt.Sprintf("%s:%d", id, seq) || e["seq"] != float64(seq) || e["time"] != at.Add(time.Duration(seq)*time.Second).Format(time.RFC3339) {
+			t.Errorf("event %d lost its envelope identity", i)
+		}
+		data := e["data"].(map[string]any)
+		if i == 0 && (e["type"] != event.TypeAccepted || len(data) != 0) || i > 0 && (e["type"] != event.TypeText || len(data) != 1 || data["text"] != wantText[i]) {
+			t.Errorf("event %d has type %v and unexpected data", i, e["type"])
+		}
+	}
+	res, manifest := f.do(t, nil, "GET", path+"/manifest", acme, "")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("manifest = %d", res.StatusCode)
+	}
+	entry := manifest["runs"].([]any)[0].(map[string]any)
+	if !reflect.DeepEqual(entry["events"], events) || entry["complete"] != true {
+		t.Fatal("manifest event projection differs from run history")
+	}
+	for _, route := range []string{path + "/events", path + "/manifest"} {
+		if res, _ := f.do(t, nil, "GET", route, globex, ""); res.StatusCode != http.StatusNotFound {
+			t.Errorf("other tenant reading %s = %d", route, res.StatusCode)
 		}
 	}
 }

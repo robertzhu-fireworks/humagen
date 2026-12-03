@@ -14,7 +14,9 @@ import (
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/state/statetest"
 	"github.com/urmzd/humagen/pkg/threads"
+	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/event"
+	saigejournal "github.com/urmzd/saige/flow/journal"
 	"github.com/urmzd/saige/flow/runtime"
 )
 
@@ -74,6 +76,14 @@ func TestMovedHistoryDoesNotRevealPrivatePlacementMetadata(t *testing.T) {
 		shownJSON := wire.JSONOf(p.ShownEvent(who, event.Envelope{Tenant: tenant, Run: id, Type: event.TypeCompleted, Data: wire.BodyOf(event.TypeCompleted, payload)}))
 		if !json.Valid([]byte(shownJSON)) || strings.Contains(shownJSON, personal.Name) || strings.Contains(shownJSON, "private-source") {
 			t.Fatalf("private provenance in decoded event: %s", shownJSON)
+		}
+		delta, err := saigejournal.EncodeDelta(saigetypes.PartDelta{Text: "reply from private-source in " + personal.Name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		history := p.ShownAPIHistory(reader, []event.Envelope{{Tenant: tenant, Run: id, Type: delta.Type(), Data: delta}})
+		if len(history) != 1 || history[0].Type != event.TypeText || string(history[0].Data) != `{"text":"reply from [Private context] in [Private context]"}` {
+			t.Fatalf("typed text projected from the moved conversation = %+v", history)
 		}
 		after, _ := p.Runs.Get(tenant, id)
 		if after.Project != personal.Name || wire.Meta(after.Tag())[runs.MetaSources] != "private-source" {

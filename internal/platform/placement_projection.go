@@ -10,7 +10,9 @@ import (
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/journal"
 	"github.com/urmzd/humagen/pkg/runs"
+	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/event"
+	saigejournal "github.com/urmzd/saige/flow/journal"
 )
 
 // ShownEvent removes historical private placement and input provenance from a
@@ -90,6 +92,49 @@ func (p *Platform) ShownAPI(who auth.Principal, e event.Envelope) (APIEvent, boo
 		Session: e.Session, ID: e.ID, Source: e.Source, Type: e.Type, Subject: e.Subject, Channel: e.Channel, Time: e.Time, Hops: e.Hops,
 		Tenant: e.Tenant, Run: e.Run, Seq: e.Seq, Agent: e.Agent, Version: e.Version, Digest: e.Digest, Data: raw,
 	}, true
+}
+
+// ShownAPIHistory projects one run's retained events in journal order. A
+// top-level assistant text delta can use the existing public text event
+// shape. In dual histories Saige emits the legacy text one sequence before
+// its typed twin, so keep that original public event and its cursor.
+func (p *Platform) ShownAPIHistory(who auth.Principal, events []event.Envelope) []APIEvent {
+	out := make([]APIEvent, 0, len(events))
+	for i, e := range events {
+		if e.Type == event.TypeMessageDelta {
+			text := assistantTextDelta(e)
+			if text == "" || i > 0 && legacyTextTwin(events[i-1], e, text) {
+				continue
+			}
+			e.Type, e.Data = event.TypeText, event.Text{Text: text}
+		}
+		if !p.CitationEventVisible(who, e) {
+			continue
+		}
+		if shown, ok := p.ShownAPI(who, e); ok {
+			out = append(out, shown)
+		}
+	}
+	return out
+}
+
+func assistantTextDelta(e event.Envelope) string {
+	b, ok := e.Data.(event.MessageDelta)
+	if !ok || len(b.Parent) != 0 || b.Kind != saigetypes.WirePartDelta || b.V < 1 || b.V > saigetypes.WireVersion {
+		return ""
+	}
+	d, _, err := saigejournal.DecodeDelta(b)
+	if part, ok := d.(saigetypes.PartDelta); err == nil && ok && part.Validate() == nil {
+		return part.Text
+	}
+	return ""
+}
+
+func legacyTextTwin(prior, current event.Envelope, text string) bool {
+	b, ok := prior.Data.(event.Text)
+	return ok && prior.Type == event.TypeText && len(b.Parent) == 0 &&
+		prior.Tenant == current.Tenant && prior.Run == current.Run &&
+		current.Seq > 1 && prior.Seq == current.Seq-1 && saigejournal.Clip(b.Text) == text
 }
 
 // movedContext is what a moved conversation's run hides: its old project,
