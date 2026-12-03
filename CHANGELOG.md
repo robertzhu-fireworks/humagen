@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.246.0 (2026-12-03)
+
+### Features
+
+- **models**: run web_search natively on providers that allow it (#663) ([f620ab4](https://github.com/urmzd/humagen/commit/f620ab4fed21e94510c12e16cecac7d70baf50f3))
+- **console**: the friendly intro on the title cards, one place for Manual / Auto, and a cleaner landing and settings (#679) ([b44dd52](https://github.com/urmzd/humagen/commit/b44dd528290316f9caa0aa068e90af08e9df07e9))
+- **site**: friendly intro, pinned console film, one column edge (#678) ([5fa2e4c](https://github.com/urmzd/humagen/commit/5fa2e4c94814b33ab632ab798f55adb2333ad808))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.245.0...v0.246.0)
+
+
 ## 0.245.0 (2026-12-03)
 
 ### Features
