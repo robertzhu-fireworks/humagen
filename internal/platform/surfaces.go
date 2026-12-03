@@ -86,6 +86,11 @@ func (p *Platform) checkHome(tenant string, c clients.Client) error {
 	if ch.Archived {
 		return fmt.Errorf("%w: the home channel #%s is archived", clients.ErrInvalid, h.Channel)
 	}
+	// Slack's own members read what a client files in its home, so a
+	// restricted channel is no client's home.
+	if ch.Restricted() {
+		return fmt.Errorf("%w: the home channel #%s is restricted to its members; choose one the whole project reads", clients.ErrInvalid, h.Channel)
+	}
 	return nil
 }
 

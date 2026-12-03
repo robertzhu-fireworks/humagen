@@ -3,7 +3,13 @@
  */
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { REVIEW_ANSWER, REVIEW_ASK } from "./review.ts";
+import {
+  LEGACY_REVIEW_ANSWER,
+  LEGACY_REVIEW_ASK,
+  REVIEW_ANSWER,
+  REVIEW_ARGS,
+  REVIEW_ASK,
+} from "./review.ts";
 import {
   INLINE_CODE_ANSWER,
   INLINE_CODE_ASK,
@@ -11,6 +17,10 @@ import {
   REVIEW_STEP,
   REVIEW_ANSWER as SESSION_REVIEW_ANSWER,
   REVIEW_ASK as SESSION_REVIEW_ASK,
+  SHARED_ANSWER,
+  SHARED_ASK,
+  SIDE_ANSWER,
+  SIDE_ASK,
   STEP_LIMIT_ANSWER,
   STEP_LIMIT_ASK,
   STEP_LIMIT_FAIL_ASK,
@@ -108,6 +118,11 @@ export function fixtureResponse(request: ModelRequest) {
   const lastUser = request.messages.findLastIndex((message) => message.role === "user");
   if (plain(request.messages[lastUser]?.content).includes(INLINE_CODE_ASK))
     return { delta: { role: "assistant", content: INLINE_CODE_ANSWER }, finish: "stop" };
+  // A side thread's first message carries the session it came from ahead of it.
+  if (plain(request.messages[lastUser]?.content).includes(SIDE_ASK))
+    return { delta: { role: "assistant", content: SIDE_ANSWER }, finish: "stop" };
+  if (plain(request.messages[lastUser]?.content).includes(SHARED_ASK))
+    return { delta: { role: "assistant", content: SHARED_ANSWER }, finish: "stop" };
   // The reader lists the folder on every step it may call a tool. At its
   // limit the runtime asks once more, as a last message of its own, with
   // tools withheld, and it answers.
@@ -198,8 +213,30 @@ export function fixtureResponse(request: ModelRequest) {
     assert.ok(recorded.files?.some((file: { filename?: string }) => file.filename === "plan.md"));
     return { delta: { role: "assistant", content: SESSION_REVIEW_ANSWER }, finish: "stop" };
   }
-  if (asks.includes(REVIEW_ASK))
+  // The review card's agent submits its review with submit_review, then
+  // answers in prose once the host has accepted it (review.ts).
+  if (asks.includes(REVIEW_ASK)) {
+    const result = current.findLast((message) => message.role === "tool");
+    if (!result)
+      return {
+        delta: {
+          role: "assistant",
+          tool_calls: [
+            {
+              index: 0,
+              id: "review-submit",
+              type: "function",
+              function: { name: "submit_review", arguments: JSON.stringify(REVIEW_ARGS) },
+            },
+          ],
+        },
+        finish: "tool_calls",
+      };
     return { delta: { role: "assistant", content: REVIEW_ANSWER }, finish: "stop" };
+  }
+  // Legacy: a run answering with its review as JSON, as stored runs did before the tool.
+  if (asks.includes(LEGACY_REVIEW_ASK))
+    return { delta: { role: "assistant", content: LEGACY_REVIEW_ANSWER }, finish: "stop" };
   const revising = /Requested changes:|please revise/i.test(asks);
   const results = current.filter((message) => message.role === "tool");
   const step = results.length;

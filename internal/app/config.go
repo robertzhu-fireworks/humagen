@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/urmzd/humagen/internal/toolprovider"
+	"github.com/urmzd/humagen/pkg/toolprovider"
 	"github.com/urmzd/saige/flow/bus"
 	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/runtime"
@@ -187,6 +187,10 @@ func loadFiles(ctx context.Context, o Options, paths []string, keys credref.Reso
 		if err := secret("HUMAGEN_OIDC_CLIENT_SECRET", b.ClientSecret); err != nil {
 			return l, err
 		}
+	case "iap":
+		b, _ := spec.Block[spec.IAP](sp.Auth.Slot)
+		set("iap-audience", b.Audience)
+		set("iap-domain", b.Domain)
 	case "mock":
 		b, _ := spec.Block[spec.Mock](sp.Auth.Slot)
 		set("mock-idp-addr", b.Addr)
@@ -363,7 +367,7 @@ func checkReplicas(replicas int, broker bus.Bus) error {
 
 // fileExtensions are the Platform documents' models and tools, as the
 // platform takes them.
-func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credref.Resolver) (platform.Extensions, error) {
+func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credref.Resolver, watch *modelWatch) (platform.Extensions, error) {
 	ext := platform.Extensions{Providers: map[string]native.ProviderFunc{}, Probes: map[string]platform.Probe{}}
 	for _, p := range cfg.Platforms {
 		tenant := p.Metadata.Name
@@ -378,7 +382,7 @@ func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credre
 					return ext, err
 				}
 				b = spec.ModelDefaults(m.Kind, b)
-				ext.Providers[m.Name] = modelProvider(m.Kind, m.Name, b, keys)
+				ext.Providers[m.Name] = watch.modelProvider(m.Kind, m.Name, b, keys)
 				ext.Probes[m.Name] = modelProbe(m.Kind, b, keys)
 			default:
 				fn, err := build[native.ProviderFunc](ctx, o, spec.SlotModels, m.Slot)
@@ -818,7 +822,7 @@ func applyGitHub(ctx context.Context, p *platform.Platform, tenant string, g spe
 			ID: "file-github", Name: "GitHub", Surface: clients.GitHub, Enabled: true, Managed: clients.ManagedFile,
 			Agents:   []string{clients.AnyAgent},
 			Identity: clients.Identity{Owners: g.Owners, AppID: g.App, Installation: g.Installation},
-			GitHub:   &clients.GitHubOptions{ReadRepositories: g.ReadRepos, Checks: g.Checks, Guides: g.Guides, Mutations: g.Mutations, Login: g.Login},
+			GitHub:   &clients.GitHubOptions{ReadRepositories: g.ReadRepos, Checks: g.Checks, Guides: g.Guides, Mutations: g.Mutations, Login: g.Login, RepoContext: g.RepoContext},
 		},
 		Token:         clients.SecretInput{Ref: g.Token.Ref},
 		SigningSecret: clients.SecretInput{Ref: g.WebhookSecret.Ref},

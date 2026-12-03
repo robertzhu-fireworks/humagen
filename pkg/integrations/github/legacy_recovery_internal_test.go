@@ -27,7 +27,7 @@ func TestAReviewPostedInTheEarlierLayoutIsRecovered(t *testing.T) {
 	env := event.Envelope{Tenant: "tenant", Run: "run", Seq: 1, Channel: target.String(), Type: event.TypeCompleted, Data: event.Completed{Text: text}}
 	store := deliverystate.NewMemory()
 	deliver := func(scope string, legacy bool) error {
-		c, err := New(Config{API: api, Tenant: "tenant", Login: "humagen[bot]", AppID: 9001, DeliveryState: store, DeliveryScope: scope, legacyPosts: legacy})
+		c, err := New(Config{DeliveredReview: answerReviewIn, API: api, Tenant: "tenant", Login: "humagen[bot]", AppID: 9001, DeliveryState: store, DeliveryScope: scope, legacyPosts: legacy})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -48,7 +48,7 @@ func TestAReviewPostedInTheEarlierLayoutIsRecovered(t *testing.T) {
 	}
 	// Recorded as posted in the current layout, the same review no longer
 	// matches: the record, not a guess, picks the layout.
-	if err := newLayouts(Config{DeliveryState: store}).markArrow(transport.View{Tenant: "tenant", RunID: "run", Channel: target.String()}, ""); err != nil {
+	if _, _, err := newLayouts(Config{DeliveryState: store}).markArrow(transport.View{Tenant: "tenant", RunID: "run", Channel: target.String()}, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := deliver("after-deploy-again", false); err == nil {
@@ -72,7 +72,7 @@ func TestAReviewPostedBeforeTheAgentMarkIsRecovered(t *testing.T) {
 	env := event.Envelope{Tenant: "tenant", Agent: "gatekeeper", Run: "run", Seq: 1, Channel: target.String(), Type: event.TypeCompleted, Data: event.Completed{Text: text}}
 	store := deliverystate.NewMemory()
 	deliver := func(scope string, unmarked bool) error {
-		c, err := New(Config{API: api, Tenant: "tenant", Login: "humagen[bot]", AppID: 9001, DeliveryState: store, DeliveryScope: scope, unmarkedPosts: unmarked})
+		c, err := New(Config{DeliveredReview: answerReviewIn, API: api, Tenant: "tenant", Login: "humagen[bot]", AppID: 9001, DeliveryState: store, DeliveryScope: scope, unmarkedPosts: unmarked})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -90,7 +90,7 @@ func TestAReviewPostedBeforeTheAgentMarkIsRecovered(t *testing.T) {
 	if n := len(api.SubmittedReviews()); n != 1 {
 		t.Fatalf("recovery posted again: %d reviews", n)
 	}
-	if err := newLayouts(Config{DeliveryState: store}).markArrow(transport.View{Tenant: "tenant", RunID: "run", Channel: target.String()}, ""); err != nil {
+	if _, _, err := newLayouts(Config{DeliveryState: store}).markArrow(transport.View{Tenant: "tenant", RunID: "run", Channel: target.String()}, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := deliver("after-deploy-again", false); err == nil {
@@ -129,7 +129,7 @@ func TestAReviewPostedWithTheFooterIsRecovered(t *testing.T) {
 			}
 			store := deliverystate.NewMemory()
 			deliver := func(scope string, cfg Config, footer bool) error {
-				cfg.API, cfg.Tenant, cfg.Login, cfg.AppID, cfg.DeliveryState, cfg.DeliveryScope, cfg.footerPosts = api, "tenant", "humagen[bot]", 9001, store, scope, footer
+				cfg.API, cfg.Tenant, cfg.Login, cfg.AppID, cfg.DeliveryState, cfg.DeliveryScope, cfg.footerPosts, cfg.DeliveredReview = api, "tenant", "humagen[bot]", 9001, store, scope, footer, answerReviewIn
 				conn, err := New(cfg)
 				if err != nil {
 					t.Fatal(err)

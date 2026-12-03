@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/urmzd/humagen/internal/toolprovider"
 	"github.com/urmzd/humagen/internal/wire"
+	"github.com/urmzd/humagen/pkg/toolprovider"
 	"github.com/urmzd/saige/agent/agenttest"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/turn/native"
@@ -279,7 +279,7 @@ func TestACalledRunIsAnsweredByThePersonWhoseCredentialsItsCallerUses(t *testing
 		t.Fatalf("ana answering what her run's helper asks: %v", err)
 	}
 	await(t, p, first.ID, runs.Completed)
-	if q, got := model.searched(), server.Calls(); !slices.Equal(q, []string{"[{[{flaky tests}]}]"}) || !slices.Equal(got, []string{"Bearer " + environment["HUMAGEN_PERSON_ANA_ISSUES"]}) {
+	if q, got := model.searched(), server.Calls(); !slices.Equal(q, []string{"flaky tests"}) || !slices.Equal(got, []string{"Bearer " + environment["HUMAGEN_PERSON_ANA_ISSUES"]}) {
 		t.Fatalf("searched %q and reached the server with %q, want her words alone with her token", q, got)
 	}
 

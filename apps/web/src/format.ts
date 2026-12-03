@@ -28,6 +28,15 @@ export function isEnded(run: Pick<Run, "status">): boolean {
   return run.status === "completed" || run.status === "failed" || run.status === "stopped";
 }
 
+/**
+ * When an answer was given: when its run ended. One still working shows when
+ * it started. A run's record stops changing when it ends, so its last change
+ * is its answer's own time, never the time of the message it answers.
+ */
+export function answeredAt(run: Pick<Run, "status" | "created_at" | "updated_at">): string {
+  return isEnded(run) ? run.updated_at : run.created_at;
+}
+
 /** How long a run took, or has taken so far. */
 export function elapsed(run: Run): number {
   return Math.max(

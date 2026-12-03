@@ -17,6 +17,7 @@ import (
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/knowledge"
 	"github.com/urmzd/humagen/pkg/projects"
+	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
 )
 
@@ -729,7 +730,14 @@ func (s *Seer) Turns(th threads.Thread, turns []ThreadTurn) []ThreadTurn {
 	out := make([]ThreadTurn, len(turns))
 	for i, t := range turns {
 		if t.Run != nil {
-			run := s.p.ShownRunAs(s.who, *t.Run)
+			// A snapshot answers from what it has read; one that holds its
+			// reads back asks afresh, as each run is shown on its own.
+			var run runs.Run
+			if s.records != nil && s.held == nil {
+				run = s.shownRun(*t.Run)
+			} else {
+				run = s.p.ShownRunAs(s.who, *t.Run)
+			}
 			t.Run = &run
 		}
 		if t.Message != nil {

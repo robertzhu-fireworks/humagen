@@ -871,10 +871,10 @@ export interface AgentReview {
 person names. Left out, it loads none.
  */
 export interface AgentSkills {
-  /** The library skills the agent may load with `use_skill`, each run
-as a subagent of its own (`skill-runner`): skill names, or `*`
-alone for any published skill of the run's project chain. A
-personal skill never loads. Empty loads none.
+  /** The skills the agent may load with `use_skill` as a subagent.
+`*` opts into library skills. `repo:<name>` or `repo:*` opts
+into skills that the run's repository settings offer.
+Empty loads none.
  */
   loadable?: string[];
 }
@@ -999,6 +999,15 @@ export interface MemoryFolder {
   chat_agent?: string;
 }
 
+export interface RepositorySkillImport {
+  /** The destination project. Use ~ for workspace scope. */
+  project: string;
+  /** The default-branch commit from the preview. */
+  sha: string;
+  /** The package hash from the preview. */
+  hash: string;
+}
+
 export interface LibrarySkillDefinition {
   name: string;
   description: string;
@@ -1024,7 +1033,7 @@ export interface LibraryProvenance {
   version: number;
 }
 
-export type LibrarySkill = LibrarySkillDefinition & { id: string; scope: LibraryScope; version: number; by: string; at: string; published_at?: string; published_by?: string; tests: string[]; test_results?: { run: string; verdict: "passed" | "failed" | "unknown"; reason?: string; warnings?: string[] }[]; from?: LibraryProvenance; via?: "import"; package_hash?: string; origin_run?: string };
+export type LibrarySkill = LibrarySkillDefinition & { id: string; scope: LibraryScope; version: number; by: string; at: string; published_at?: string; published_by?: string; tests: string[]; test_results?: { run: string; verdict: "passed" | "failed" | "unknown"; reason?: string; warnings?: string[] }[]; from?: LibraryProvenance; repository_source?: string; via?: "import"; package_hash?: string; origin_run?: string };
 
 export interface AuditRecord {
   id: string;
@@ -1072,10 +1081,12 @@ export interface Note {
 
 /** A memory tree. Project "" is the workspace. */
 export interface DriveTree {
-  kind: "person" | "project" | "agent";
+  kind: "person" | "project" | "agent" | "conversation";
   person?: string;
   project?: string;
   agent?: string;
+  /** The conversation a conversation's tree belongs to. */
+  thread?: string;
 }
 
 export interface DriveEntry {
@@ -1184,6 +1195,12 @@ export interface NoteList {
   notes: Note[];
 }
 
+/** A session's own notes, and whether the caller may add, approve and remove them. */
+export interface SessionNoteList {
+  notes: Note[];
+  can_write: boolean;
+}
+
 export interface NoteInput {
   text: string;
   kind?: "fact" | "decision" | "preference" | "person" | "risk";
@@ -1201,6 +1218,8 @@ export interface Approved {
 /** A proposed note, for an agent or for a project. */
 export interface MemoryProposal {
   agent?: string;
+  /** For an agent's note, the project it keeps the note in; absent for its workspace-wide notes. */
+  agent_project?: string;
   /** The project the note is for, `~` for the workspace's own. */
   project?: string;
   note: Note;
@@ -1420,6 +1439,46 @@ export interface SourceDependencies {
   unsupported: ("skills" | "memory")[];
 }
 
+/** A review a run submitted with the `submit_review` tool: the model's
+verdict, summary and findings, the commit the host pinned, and once
+GitHub accepted it, the event it posted with and its id and address.
+ */
+export interface RunReview {
+  /** The reviewed commit the host pinned. */
+  head: string;
+  /** The pull request's repository, `owner/name`. Absent outside GitHub. */
+  repo?: string;
+  /** The pull request's number. Absent outside GitHub. */
+  number?: number;
+  verdict: "approve" | "comment" | "request_changes";
+  /** The GitHub event the host posted the review with. Absent until it posted. */
+  event?: string;
+  summary: string;
+  findings: RunReviewFinding[];
+  /** GitHub's id of the posted review. */
+  id?: number;
+  /** GitHub's address of the posted review. */
+  url?: string;
+  /** Names the call's arguments, so a replay is told from a second call. */
+  digest: string;
+  at: string;
+  /** The call that claimed the right to post the review. */
+  claim?: string;
+  claimed_at?: string;
+}
+
+/** One finding of a submitted review. `id` is the host's, `f1` and on. */
+export interface RunReviewFinding {
+  id: string;
+  severity: "error" | "warning" | "info";
+  title: string;
+  path?: string;
+  line?: number;
+  side?: "LEFT" | "RIGHT";
+  body: string;
+  suggestion?: string;
+}
+
 /** One run and its place in the call tree and in its conversation. */
 export interface Run {
   /** The run's id, `r` and 32 hex digits, derived from the workspace and the trigger's id. */
@@ -1487,6 +1546,7 @@ for a run that acts for nobody (`asked_by`). The run uses nobody's
 credentials; this only records who asked.
  */
   requested_by?: string;
+  review?: RunReview;
   /** The run's budget in micro-USD. Zero means unmetered. */
   lease: number;
   /** The budget the run has leased to calls that have not ended, in
@@ -1869,6 +1929,8 @@ export interface ThreadFork {
   by: string;
   at: string;
   context: ThreadForkContextItem[];
+  /** How many of the source's oldest turns were left out so the rest fit 200 turns and 128 KiB, as a side thread opened from a long session is seeded. Absent when none were. */
+  cut?: number;
 }
 
 /** One fork of a conversation at a glance, without its saved history. */
@@ -2394,8 +2456,10 @@ export interface ThreadNotice {
 
 /** One place in a project where threads live. Its name is its identity
 in the project and never changes. A channel has its project's
-visibility. `general` is in every project and reads as version 0
-until it is first written.
+visibility unless `members` restricts it. `general` is in every
+project and reads as version 0 until it is first written. A
+restricted channel the caller is not in is never listed, and a
+request naming it answers as one naming a channel that is not there.
  */
 export interface Channel {
   /** The project it is in. Empty is the workspace itself. */
@@ -2413,6 +2477,9 @@ binding made before Humagen kept the time, which the client's
 bindings then read as bound at the channel's last change.
  */
   bound_at?: string;
+  members?: ChannelMembers;
+  /** The platform file declares `members`. A file that stops declaring them restores the project's audience. */
+  members_file?: boolean;
   /** It and its threads stay, and it takes no new threads. */
   archived?: boolean;
   /** `file` when the platform file declares the channel. */
@@ -2435,15 +2502,30 @@ export interface ChannelInput {
   purpose?: string;
   default?: string;
   slack?: SlackBinding;
+  members?: ChannelMembers;
 }
 
-/** A channel's title, purpose, default and Slack binding, as a whole. */
+/** Who reads a restricted channel, and every thread, run, file and
+notification in it: the project's readers who match an entry, a
+subject or `role:<name>` for its holders (a machine matches only its
+own subject). Absent or null inherits the project's audience; `[]`
+closes the channel to everyone but `projects:govern`. At most 100,
+none blank, `*` or twice. `general` always inherits, a restricted
+channel is bound to no Slack channel, and one that is a client's home
+or holds threads from Slack or GitHub is not restricted (409). Whoever
+writes a list matches it, unless they hold `projects:govern`.
+ */
+export type ChannelMembers = string[] | null;
+
+/** A channel's title, purpose, default and Slack binding, as a whole, and its members when the body names them. */
 export interface ChannelUpdate {
   version: number;
   title?: string;
   purpose?: string;
   default?: string;
   slack?: SlackBinding;
+  /** Left out keeps the channel's members; null restores the project's audience; `[]` closes it; a list restricts it (ChannelMembers). */
+  members?: ChannelMembers;
 }
 
 /** The Slack channel a channel is bound to: a Slack thread there is a
@@ -3409,6 +3491,8 @@ export interface PersonalPreferences {
   timezone: string;
   remember: boolean;
   use_personal_memory_in_projects: boolean;
+  /** Offer published skills that match a message that names none, for the person to pick, and tell an agent that may load skills the same shortlist. Off by default. */
+  suggest_skills?: boolean;
 }
 
 /** How the console brands itself for the caller's workspace. */
@@ -3429,6 +3513,10 @@ export interface Branding {
   logo_dark: string | null;
   /** The logo's text for a screen reader. */
   logo_alt: string;
+  /** Whether logo is an SVG, drawn at any size. A raster logo is never drawn larger than its pixels. */
+  logo_vector?: boolean;
+  /** Whether logo_dark is an SVG, the same way. False without logo_dark. */
+  logo_dark_vector?: boolean;
   /** Where the stylesheet of the palette and typefaces is served. Null when the branding sets neither. */
   style: string | null;
   /** The suggestions on an empty conversation, each shown only where its agent can answer. Null is the console's own; empty shows none. */
@@ -5085,6 +5173,37 @@ export interface GitHubRepoAutoReview {
   pushes: boolean;
 }
 
+export interface GitHubRepositoryContextPreview {
+  /** "owner/name". */
+  repository: string;
+  enabled: boolean;
+  /** The full commit SHA of the default branch. */
+  sha?: string;
+  files: GitHubRepositoryContextPreviewFile[];
+  truncated?: boolean;
+}
+
+export interface GitHubRepositoryContextPreviewFile {
+  path: string;
+  kind: "instruction" | "import" | "skill" | "command" | "agent" | "skipped";
+  /** The name of an importable skill. */
+  name?: string;
+  format?: string;
+  hash?: string;
+  /** Code for why the file was skipped. */
+  reason?: string;
+}
+
+/** Repository guidance policy. Instructions and skill offers are off unless enabled. */
+export interface GitHubRepoContext {
+  /** Read instructions from the repository. */
+  instructions?: boolean;
+  /** Offer repository skills when the agent can load them. */
+  skills?: "off" | "offer";
+  /** Allowed formats. Omit to allow every supported format, or use an empty list to allow none. */
+  formats?: ("agents-md" | "agents-override-md" | "claude-md" | "claude-rule" | "gemini-md" | "copilot" | "copilot-path" | "cursor-rule" | "cursorrules" | "agents-skill" | "claude-skill" | "copilot-skill" | "gemini-skill" | "codex-skill" | "claude-command" | "gemini-command")[];
+}
+
 /** What the workspace set for one repository. A field left out follows the client. */
 export interface GitHubRepoSettings {
   /** "owner/name". */
@@ -5094,6 +5213,7 @@ export interface GitHubRepoSettings {
   agent?: string;
   /** Given to every run on the repository, after the workspace's and the project's instructions. */
   instructions?: string;
+  repo_context?: GitHubRepoContext;
   /** What the platform reads before a run here starts. */
   reads?: ("pull_diff" | "linked_issues")[];
   /** False keeps the repository to its own runs: a run raised on another surface or another repository may not read it, and the console does not show its source. Left out, it is readable. */
@@ -5112,6 +5232,7 @@ export interface GitHubRepository {
   /** The client's GitHub App installation covers it. */
   installed: boolean;
   auto_review: GitHubRepoAutoReview;
+  repo_context: GitHubRepoContext;
   /** The agent that answers here, the repository's or the client's default. */
   agent?: string;
   /** Runs other than the repository's own, and the console, may read it, in the whole workspace: false when any GitHub client keeps it to its own runs. */
@@ -5123,6 +5244,7 @@ export interface GitHubRepository {
 /** What a repository with no settings follows, from the client (and so from the environment for a client the environment configures). */
 export interface GitHubRepositoryDefaults {
   auto_review: GitHubRepoAutoReview;
+  repo_context: GitHubRepoContext;
   agent?: string;
 }
 
@@ -5139,6 +5261,8 @@ export interface GitHubRepositoryInput {
   auto_review?: GitHubRepoAutoReview | null;
   agent?: string;
   instructions?: string;
+  /** An object replaces the policy, null follows the app, and omission preserves the existing override. */
+  repo_context?: GitHubRepoContext | null;
   reads?: ("pull_diff" | "linked_issues")[];
   /** False keeps the repository to its own runs. Absent or true leaves it readable. */
   cross_surface_reads?: boolean;
@@ -5158,6 +5282,7 @@ Left out, it is off. Labels start nothing. A repository's
 settings (`/api/clients/{id}/repositories`) override it there.
  */
   auto_review?: GitHubOptionsAutoReview;
+  repo_context?: GitHubRepoContext;
   /** When set, the only GitHub logins whose mentions, reviews and pull requests the client acts on, among people with write access to the repository (owner, member or collaborator) and people it maps. */
   askers?: string[];
   checks?: boolean;
@@ -5249,7 +5374,7 @@ discriminator: dotted segments and a version, such as
 or one type. The set is open: a reader passes over a type it does not
 know (`UnknownEvent`). This list is the catalog this build registers.
  */
-export type EventType = "control.compact.v1" | "control.stop.v1" | "cron.tick.v1" | "github.issue_comment.created.v1" | "github.issues.labeled.v1" | "github.issues.opened.v1" | "github.pull_request.labeled.v1" | "github.pull_request.opened.v1" | "github.pull_request.ready_for_review.v1" | "github.pull_request.review_requested.v1" | "github.pull_request.synchronize.v1" | "github.pull_request_review.submitted.v1" | "github.pull_request_review_comment.created.v1" | "jira.comment.created.v1" | "jira.issue.assigned.v1" | "jira.issue.created.v1" | "message.posted.v1" | "run.accepted.v1" | "run.action.taken.v1" | "run.child.parked.v1" | "run.completed.v1" | "run.context.compacted.v1" | "run.delta.citation.v1" | "run.delta.text.v1" | "run.delta.thinking.v1" | "run.delta.tool.call.v1" | "run.delta.tool.done.v1" | "run.delta.tool.marker.v1" | "run.failed.v1" | "run.feedback.v1" | "run.parked.v1" | "run.resumed.v1" | "run.started.v1" | "run.stopped.v1" | "run.usage.child.v1" | "run.usage.v1" | "slack.command.invoked.v1" | "slack.session.stopped.v1";
+export type EventType = "control.compact.v1" | "control.stop.v1" | "cron.tick.v1" | "github.issue_comment.created.v1" | "github.issues.labeled.v1" | "github.issues.opened.v1" | "github.pull_request.labeled.v1" | "github.pull_request.opened.v1" | "github.pull_request.ready_for_review.v1" | "github.pull_request.review_requested.v1" | "github.pull_request.synchronize.v1" | "github.pull_request_review.submitted.v1" | "github.pull_request_review_comment.created.v1" | "jira.comment.created.v1" | "jira.issue.assigned.v1" | "jira.issue.created.v1" | "message.posted.v1" | "run.accepted.v1" | "run.action.taken.v1" | "run.child.parked.v1" | "run.completed.v1" | "run.context.compacted.v1" | "run.context.loaded.v1" | "run.delta.citation.v1" | "run.delta.text.v1" | "run.delta.thinking.v1" | "run.delta.tool.call.v1" | "run.delta.tool.done.v1" | "run.delta.tool.marker.v1" | "run.failed.v1" | "run.feedback.v1" | "run.parked.v1" | "run.resumed.v1" | "run.started.v1" | "run.stopped.v1" | "run.usage.child.v1" | "run.usage.v1" | "slack.command.invoked.v1" | "slack.session.stopped.v1";
 
 /** One fragment of the agent's answer, in order. Concatenate fragments. */
 export interface TextPayload {
@@ -5629,6 +5754,10 @@ export interface EventRequest {
   attachments?: Attachment[];
   /** Host context shown to the model next to the body's own fields. */
   context?: Record<string, string>;
+  /** What the model is sent ahead of this request for its turn only, such as the asking person's briefing and notes. A conversation's history never keeps it, so no later turn is sent it. */
+  ephemeral?: string;
+  /** Authorized host context placed before the turn's personal context and request text. It has a separate prompt cache boundary, and the conversation history leaves it out. */
+  shared?: string;
 }
 
 /** One thing a request refers to, an agent or a person it names, a place it points at, or a link it carries. */
@@ -5785,7 +5914,7 @@ which variant it is. A type not in the mapping is an `UnknownEvent`.
 The API sends run events only (`run.*`); the other types are listed
 so the union is the whole catalog.
  */
-export type RunEvent = CompactRequestedEvent | StopRequestedEvent | CronTickEvent | GitHubIssueCommentCreatedEvent | GitHubIssueLabeledEvent | GitHubIssueOpenedEvent | GitHubPullLabeledEvent | GitHubPullOpenedEvent | GitHubPullReadyForReviewEvent | GitHubReviewRequestedEvent | GitHubPullSynchronizeEvent | GitHubReviewSubmittedEvent | GitHubReviewCommentCreatedEvent | JiraCommentCreatedEvent | JiraIssueAssignedEvent | JiraIssueCreatedEvent | MessagePostedEvent | RunAcceptedEvent | ActionTakenEvent | ChildParkedEvent | RunCompletedEvent | ContextCompactedEvent | CitationEvent | TextDeltaEvent | ThinkingDeltaEvent | ToolCallEvent | ToolDoneEvent | ToolMarkerEvent | RunFailedEvent | RunFeedbackEvent | RunParkedEvent | RunResumedEvent | RunStartedEvent | RunStoppedEvent | UsageChildEvent | UsageCallEvent | SlackCommandInvokedEvent | SlackSessionStoppedEvent;
+export type RunEvent = CompactRequestedEvent | StopRequestedEvent | CronTickEvent | GitHubIssueCommentCreatedEvent | GitHubIssueLabeledEvent | GitHubIssueOpenedEvent | GitHubPullLabeledEvent | GitHubPullOpenedEvent | GitHubPullReadyForReviewEvent | GitHubReviewRequestedEvent | GitHubPullSynchronizeEvent | GitHubReviewSubmittedEvent | GitHubReviewCommentCreatedEvent | JiraCommentCreatedEvent | JiraIssueAssignedEvent | JiraIssueCreatedEvent | MessagePostedEvent | RunAcceptedEvent | ActionTakenEvent | ChildParkedEvent | RunCompletedEvent | ContextCompactedEvent | ContextLoadedEvent | CitationEvent | TextDeltaEvent | ThinkingDeltaEvent | ToolCallEvent | ToolDoneEvent | ToolMarkerEvent | RunFailedEvent | RunFeedbackEvent | RunParkedEvent | RunResumedEvent | RunStartedEvent | RunStoppedEvent | UsageChildEvent | UsageCallEvent | SlackCommandInvokedEvent | SlackSessionStoppedEvent;
 
 /** A request that a run compact its context. The runtime's traffic, never sent on this API. */
 export type CompactRequestedEvent = EventEnvelope & { type: "control.compact.v1"; data: CompactRequestPayload };
@@ -5852,6 +5981,29 @@ export type RunCompletedEvent = EventEnvelope & { type: "run.completed.v1"; data
 
 /** The run's context was compacted. Opt in: sent only to a reader that names `run.context`. */
 export type ContextCompactedEvent = EventEnvelope & { type: "run.context.compacted.v1"; data: CompactionPayload };
+
+/** Repository guidance provenance and processing status. Sent to readers that opt in to run.context. */
+export type ContextLoadedEvent = EventEnvelope & { type: "run.context.loaded.v1"; data: ContextLoaded };
+
+/** Metadata for the repository guidance a run read. Instruction text and skill contents are omitted. */
+export interface ContextLoaded {
+  repository: string;
+  ref: string;
+  digest: string;
+  files: ContextFile[];
+  offered_skills?: string[];
+}
+
+export interface ContextFile {
+  path: string;
+  format: string;
+  hash: string;
+  bytes: number;
+  scope?: string[];
+  status: string;
+  reason?: string;
+  stripped?: number;
+}
 
 /** A passage the turn was grounded in. */
 export type CitationEvent = EventEnvelope & { type: "run.delta.citation.v1"; data: CitationPayload };
@@ -5932,6 +6084,8 @@ export interface SessionIdentity {
   image?: string;
   /** Repositories ("owner/name") the session works on. */
   repos?: string[];
+  /** A private side thread: its starter's conversation with one agent, opened from the session `parent` names with POST /api/sessions/{id}/side. It is always private, no other person ever takes part in it, and it is read only while its starter reads the session it came from. */
+  side?: boolean;
 }
 
 export interface MessageFeedbackInput {
@@ -6123,6 +6277,7 @@ export interface TraceNode {
   error?: string;
   tools: TraceTool[];
   context: TraceContext[];
+  repository_context?: ContextLoaded;
   /** The run's citations as the caller is shown them. */
   sources: TraceSource[];
   approvals: TraceApproval[];
@@ -6406,6 +6561,15 @@ export interface BrowserView {
   elements: BrowserElement[];
   /** How many elements were left out for being over the limit. */
   more?: number;
+}
+
+/** A private side thread's agent and first message. */
+export interface SideThreadInput {
+  /** The agent to talk to. Empty is the session's own. */
+  agent?: string;
+  text: string;
+  /** Inline uploaded files, at most 25 MiB decoded bytes in total. */
+  uploads?: Upload[];
 }
 
 /** A session message with optional routing to a mentioned agent. */
@@ -7557,6 +7721,18 @@ export interface GetProjectInboxResponse {
 
 export interface ListSkillsResponse {
   skills: ProjectSkillRef[];
+}
+
+export interface SuggestSkillsResponse {
+  enabled: boolean;
+  skills: ProjectSkillRef[];
+}
+
+export interface SuggestSkillsBody {
+  project?: string;
+  thread?: string;
+  visibility?: "private" | "shared";
+  text: string;
 }
 
 export interface ListMentionsResponse {

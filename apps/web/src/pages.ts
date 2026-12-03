@@ -78,7 +78,7 @@ export const Audit = lazyPage(
 );
 export const Automations = lazyPage(
   () => import("./Automations.tsx"),
-  (m) => m.Automations,
+  (m) => m.AutomationPage,
   {
     title: () => defaultCopy.automations.title,
   },
@@ -193,9 +193,11 @@ export const QuickSwitcher = lazyPage(
   (m) => m.QuickSwitcher,
   { frame: "none" },
 );
-export const Schedules = lazyPage(
-  () => import("./Schedules.tsx"),
-  (m) => m.Schedules,
+/** The skills that may fit a draft, over the chat bar (SkillSuggestions.tsx). */
+export const SkillSuggestions = lazyPage(
+  () => import("./SkillSuggestions.tsx"),
+  (m) => m.SkillSuggestions,
+  { frame: "none" },
 );
 export const Settings = lazyPage(
   () => import("./Settings.tsx"),
@@ -209,6 +211,12 @@ export const SkillsLibrary = lazyPage(
   () => import("./SkillsLibrary.tsx"),
   (m) => m.SkillsLibrary as ComponentType<NonNullable<Parameters<typeof m.SkillsLibrary>[0]>>,
   { title: () => nav.skills },
+);
+/** In place of the console, for a person who is signed in and holds no role. */
+export const Splash = lazyPage(
+  () => import("./Splash.tsx"),
+  (m) => m.Splash,
+  { frame: "rows" },
 );
 export const Storage = lazyPage(
   () => import("./Storage.tsx"),
@@ -278,9 +286,8 @@ function viewsOf(route: Route): Preloads {
     case "alerts":
       return [AlertsPage];
     case "automations":
-      return [Automations];
     case "schedules":
-      return [Schedules];
+      return [Automations];
     case "artifacts":
       return [Storage];
     case "settings":
@@ -343,6 +350,11 @@ export function preloadRoute(route: Route): void {
  */
 export function preloadLink(route: Route): void {
   if (!sparing()) preloadRoute(route);
+}
+
+/** The conversation Home's Send opens; read even when `sparing()`, as Send needs it. */
+export function preloadConversation(): void {
+  void ThreadRoom.preload();
 }
 
 /**

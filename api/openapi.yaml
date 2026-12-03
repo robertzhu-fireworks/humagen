@@ -660,6 +660,85 @@ paths:
           $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/ServerError"
+  /api/sessions/{id}/memory:
+    get:
+      operationId: listSessionMemory
+      tags: [sessions]
+      summary: Read a session's own memory, approved and proposed
+      description: What every agent answering in the session is sent beside it. Readable by whoever reads the session.
+      x-permission: runs:read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The session's notes, and whether the caller may change them
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SessionNoteList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      operationId: addSessionMemory
+      tags: [sessions]
+      summary: Keep a note in a session's memory
+      description: A note a person writes is in use at once. Takes posting in the session.
+      x-permission: runs:write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoteInput'}
+      responses:
+        '201':
+          description: The kept note
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Note'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/sessions/{id}/memory/approve:
+    post:
+      operationId: approveSessionMemory
+      tags: [sessions]
+      summary: Approve proposed notes of a session's memory
+      x-permission: runs:write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NoteSelection'}
+      responses:
+        '200':
+          description: Number of proposals approved
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Approved'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /api/sessions/{id}/memory/{note}:
+    delete:
+      operationId: forgetSessionMemory
+      tags: [sessions]
+      summary: Remove a note or a proposal from a session's memory
+      x-permission: runs:write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: note, in: path, required: true, schema: {type: string}}
+      responses:
+        '204':
+          description: Removed
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /api/sessions/{id}/people:
     post:
       operationId: "inviteSessionPerson"
@@ -1019,6 +1098,41 @@ paths:
           $ref: "#/components/responses/ServerError"
         "503":
           $ref: "#/components/responses/Unavailable"
+  /api/sessions/{id}/side:
+    post:
+      operationId: "openSideThread"
+      tags:
+        - "sessions"
+      summary: "Open a private side thread"
+      description: "Opens a side thread from a session the caller reads and posts in: a private session of the caller's alone with one agent (`agent`, the session's own when it is empty), seeded with the session's history up to now as passive context (`thread.fork`), and posts `text` there as its first message. Only a person opens one. The session shows nothing of it: no message, child, link, usage or notification reaches its other readers, and the side thread answers them 404. It refuses tags of people, experts, roles and other agents, and refuses sharing, invitations and child sessions (400). Post an answer back to the session with POST /api/threads/{id}/bring-back on the side thread."
+      x-permission: "runs:write"
+      parameters:
+        - {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SideThreadInput"
+      responses:
+        "201":
+          description: "The side thread, with its first message"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentSession"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "500":
+          $ref: "#/components/responses/ServerError"
   /api/sessions/{id}:
     get:
       operationId: "getSession"
@@ -1305,6 +1419,55 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+  /api/clients/{id}/repositories/{owner}/{repo}/context:
+    get:
+      operationId: getGitHubRepositoryContext
+      parameters:
+        - {$ref: '#/components/parameters/ClientID'}
+        - {name: owner, in: path, required: true, schema: {type: string, maxLength: 39}}
+        - {name: repo, in: path, required: true, schema: {type: string, maxLength: 100}}
+      tags: [clients]
+      summary: Preview saved repository guidance at the default branch head
+      description: Returns metadata only. An off policy returns no files. An uncovered or cross-surface restricted repository is not found.
+      x-permission: clients:read
+      responses:
+        '200':
+          description: Repository guidance preview
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GitHubRepositoryContextPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/clients/{id}/repositories/{owner}/{repo}/context/skills/{name}/import:
+    post:
+      operationId: importGitHubRepositorySkill
+      parameters:
+        - {$ref: '#/components/parameters/ClientID'}
+        - {name: owner, in: path, required: true, schema: {type: string, maxLength: 39}}
+        - {name: repo, in: path, required: true, schema: {type: string, maxLength: 100}}
+        - {name: name, in: path, required: true, schema: {type: string, maxLength: 64}}
+      tags: [clients]
+      summary: Copy a previewed repository skill into the library as a new draft
+      x-permission: projects:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RepositorySkillImport'}
+      responses:
+        '201':
+          description: The new unpublished skill draft
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LibrarySkill'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/clients/{id}/delivery:
     get:
       operationId: clientBridgeDelivery
@@ -1836,18 +1999,29 @@ paths:
       description: |
         Redirects to the identity provider (authorization code flow with
         PKCE) and sets a short-lived `humagen_login` cookie. Under
-        development auth it redirects straight to `/`. A browser navigates
+        development auth it redirects straight to `/`. Under Tailscale or
+        IAP sign-in a caller the proxy did not vouch for is refused: a
+        browser on a server that serves the console goes to `/?signin=tailnet`
+        or `/?signin=iap`, never back to `return_to`, and the console says why,
+        and anything else is answered 401 in plain text. A browser navigates
         here; a script has no use for it.
       x-permission: public
       security: []
       parameters:
         - name: return_to
           in: query
-          description: A local path to land on after sign-in. Anything else becomes `/`.
+          description: A local path to land on after sign-in. Anything else becomes `/`, as does a path with a control character, a backslash, or an encoded slash or backslash that would start it with two.
           schema: {type: string}
       responses:
         "302":
           description: Redirect to the identity provider.
+        "303":
+          description: Under Tailscale or IAP sign-in, a browser the proxy did not vouch for, to `/?signin=tailnet` or `/?signin=iap`.
+        "401":
+          description: Under Tailscale or IAP sign-in, a caller the proxy did not vouch for.
+          content:
+            text/plain:
+              schema: {type: string}
   /auth/callback:
     get:
       operationId: finishLogin
@@ -1857,7 +2031,11 @@ paths:
         The identity provider redirects here. On success it sets the
         `humagen_session` cookie (`__Host-humagen_session` over https),
         HttpOnly, SameSite=Lax, valid for 8 hours, and redirects to the
-        `return_to` path. Errors are plain text, not JSON.
+        `return_to` path. When the sign-in does not finish, a browser
+        (a GET that accepts text/html) on a server that serves the console
+        goes to `/?signin=` and the reason: `elsewhere`,
+        `expired`, `refused` or `unverified`, which the console shows on its
+        sign-in card. Anything else gets the reason in plain text, not JSON.
       x-permission: public
       security: []
       parameters:
@@ -1867,6 +2045,8 @@ paths:
       responses:
         "302":
           description: Signed in. Redirect to where sign-in started.
+        "303":
+          description: The sign-in did not finish. A browser goes to `/?signin=` and the reason.
         "400":
           description: The sign-in was not started from this browser, or expired.
           content:
@@ -3225,6 +3405,7 @@ paths:
       x-permission: agents:read
       parameters:
         - {$ref: "#/components/parameters/AgentName"}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
       responses:
         "200":
           description: The agent's notes, approved and pending.
@@ -3248,6 +3429,7 @@ paths:
       x-permission: agents:write
       parameters:
         - {$ref: "#/components/parameters/AgentName"}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
       requestBody:
         required: true
         content:
@@ -3274,6 +3456,7 @@ paths:
       x-permission: agents:write
       parameters:
         - {$ref: "#/components/parameters/AgentName"}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
       requestBody:
         required: true
         content:
@@ -3300,6 +3483,7 @@ paths:
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
       requestBody:
         required: true
         content:
@@ -3323,6 +3507,7 @@ paths:
       x-permission: agents:write
       parameters:
         - {$ref: "#/components/parameters/AgentName"}
+        - {name: project, in: query, description: "The project whose notes of the agent these are; none, or `~`, for its workspace-wide notes.", schema: {type: string, maxLength: 63}}
         - {name: id, in: path, required: true, description: The note's id., schema: {type: string}}
       responses:
         "204":
@@ -4019,7 +4204,7 @@ paths:
                 snapshot: {type: string, maxLength: 256}
                 scope: {$ref: '#/components/schemas/LibraryScope'}
                 decision: {type: integer, minimum: 0, maximum: 19}
-                text: {type: string, minLength: 1, maxLength: 300}
+                text: {type: string, minLength: 1, maxLength: 1000}
       responses:
         '201':
           description: The durable human-reviewed learning record, with no external action or automatic skill activation.
@@ -5124,7 +5309,7 @@ paths:
       operationId: bringBackThreadResult
       tags: [threads]
       summary: Post a completed fork result to its parent without executing actions
-      description: The caller explicitly posts a completed result as their own passive message. Requires posting access to the parent and read access to both conversations. Tags are plain text, not routing or notification instructions.
+      description: "The caller explicitly posts a completed result as their own passive message. Requires posting access to the parent and read access to both conversations. Tags are plain text, not routing or notification instructions. From a side thread the message reads \"From a side thread with <agent>:\" and names neither the side thread nor its run."
       x-permission: runs:write
       parameters:
         - {$ref: "#/components/parameters/ThreadID"}
@@ -6464,7 +6649,7 @@ paths:
       operationId: saveArtifact
       tags: [threads]
       summary: Save a message or a scratchpad of the conversation as a versioned artifact
-      description: An agent's answer (source run), a person's message (source message) or a scratchpad. A structured review (humagen.github.review.v1) is kept as its JSON. Saving the same title again makes a new version.
+      description: An agent's answer (source run), a person's message (source message) or a scratchpad. A review a run submitted (`submit_review`) is kept as its JSON. Saving the same title again makes a new version.
       x-permission: artifacts:write
       parameters:
         - {$ref: "#/components/parameters/ThreadID"}
@@ -10112,6 +10297,60 @@ paths:
                     type: array
                     maxItems: 128
                     items: {$ref: "#/components/schemas/ProjectSkillRef"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /api/skills/suggestions:
+    post:
+      operationId: suggestSkills
+      tags: [projects]
+      summary: Suggest skills that may fit a draft
+      description: |
+        For a person who turned on `suggest_skills`, at most three published
+        skills a message posted in the project could name that match the
+        draft, best first, found by BM25 over each skill's name, description
+        and instructions; only strong matches are offered. The project
+        chain's skills come first; the person's own are offered only for a
+        new conversation that starts `private`, or one they alone read (a
+        private console conversation in no tree a surface started), and
+        never in place of a chain skill of the same name. A draft that names a skill already
+        gets none. `enabled` is false, with no skills, for anyone who has not
+        turned suggestions on. A suggestion is only offered: nothing is
+        applied until the person names the skill. The draft is in the body,
+        never the address. A project or conversation the caller cannot see
+        answers 404, as one that does not exist.
+      x-permission: projects:read
+      x-readonly: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text]
+              properties:
+                project: {type: string, maxLength: 63, description: "The project a message is posted in; `~`, or left out, for the workspace."}
+                thread: {type: string, maxLength: 200, description: The conversation the draft is posted in; left out for a new one.}
+                visibility: {type: string, enum: [private, shared], description: "For a new conversation, how it starts. The person's own skills are offered only for `private`."}
+                text: {type: string, maxLength: 4000, description: The draft.}
+      responses:
+        "200":
+          description: The skills that may fit the draft.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [enabled, skills]
+                properties:
+                  enabled: {type: boolean, description: Whether the caller turned skill suggestions on.}
+                  skills:
+                    type: array
+                    maxItems: 3
+                    items: {$ref: "#/components/schemas/ProjectSkillRef"}
+        "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -13764,10 +14003,10 @@ components:
       properties:
         loadable:
           description: |
-            The library skills the agent may load with `use_skill`, each run
-            as a subagent of its own (`skill-runner`): skill names, or `*`
-            alone for any published skill of the run's project chain. A
-            personal skill never loads. Empty loads none.
+            The skills the agent may load with `use_skill` as a subagent.
+            `*` opts into library skills. `repo:<name>` or `repo:*` opts
+            into skills that the run's repository settings offer.
+            Empty loads none.
           type: array
           maxItems: 32
           items: {type: string}
@@ -13918,6 +14157,14 @@ components:
         can_chat: {type: boolean}
         chat_project: {type: string}
         chat_agent: {type: string}
+    RepositorySkillImport:
+      type: object
+      required: [project, sha, hash]
+      additionalProperties: false
+      properties:
+        project: {type: string, minLength: 1, maxLength: 512, description: The destination project. Use ~ for workspace scope.}
+        sha: {type: string, pattern: '^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})$', description: The default-branch commit from the preview.}
+        hash: {type: string, pattern: '^sha256:[a-fA-F0-9]{64}$', description: The package hash from the preview.}
     LibrarySkillDefinition:
       type: object
       required: [name, description]
@@ -13988,8 +14235,9 @@ components:
                     maxItems: 5
                     items: {type: string, maxLength: 300}
             from: {$ref: '#/components/schemas/LibraryProvenance'}
+            repository_source: {type: string, maxLength: 2048, description: Source path and immutable commit for a draft imported from a repository.}
             via:
-              description: "`import` when the revision was drafted from a skill folder by `humagen import skills`. Absent for one saved in the editor, promoted, or imported by an earlier release. An import follows only a newest revision it wrote: any other is reported as a conflict, not written over."
+              description: "`import` for a draft from a local or repository skill folder. A repository import can only create a new draft. An existing name in the destination is a conflict."
               type: string
               enum: [import]
             package_hash:
@@ -14053,10 +14301,13 @@ components:
       type: object
       required: [kind]
       properties:
-        kind: {type: string, enum: [person, project, agent]}
+        kind: {type: string, enum: [person, project, agent, conversation]}
         person: {type: string}
         project: {type: string}
         agent: {type: string}
+        thread:
+          description: The conversation a conversation's tree belongs to.
+          type: string
     DriveEntry:
       type: object
       required: [path, hash, size]
@@ -14178,6 +14429,15 @@ components:
         notes:
           type: array
           items: {$ref: "#/components/schemas/Note"}
+    SessionNoteList:
+      description: A session's own notes, and whether the caller may add, approve and remove them.
+      type: object
+      required: [notes, can_write]
+      properties:
+        notes:
+          type: array
+          items: {$ref: "#/components/schemas/Note"}
+        can_write: {type: boolean}
     NoteInput:
       type: object
       required: [text]
@@ -14203,6 +14463,9 @@ components:
       required: [note]
       properties:
         agent: {type: string}
+        agent_project:
+          description: For an agent's note, the project it keeps the note in; absent for its workspace-wide notes.
+          type: string
         project:
           description: The project the note is for, `~` for the workspace's own.
           type: string
@@ -14549,6 +14812,44 @@ components:
           type: array
           maxItems: 2
           items: {type: string, enum: [skills, memory]}
+    RunReview:
+      description: |
+        A review a run submitted with the `submit_review` tool: the model's
+        verdict, summary and findings, the commit the host pinned, and once
+        GitHub accepted it, the event it posted with and its id and address.
+      type: object
+      required: [head, verdict, summary, findings, digest, at]
+      properties:
+        head: {description: The reviewed commit the host pinned., type: string}
+        repo: {description: "The pull request's repository, `owner/name`. Absent outside GitHub.", type: string}
+        number: {description: The pull request's number. Absent outside GitHub., type: integer}
+        verdict: {type: string, enum: [approve, comment, request_changes]}
+        event:
+          description: The GitHub event the host posted the review with. Absent until it posted.
+          type: string
+        summary: {type: string}
+        findings:
+          type: array
+          items: {$ref: "#/components/schemas/RunReviewFinding"}
+        id: {description: "GitHub's id of the posted review.", type: integer, format: int64}
+        url: {description: "GitHub's address of the posted review.", type: string}
+        digest: {description: "Names the call's arguments, so a replay is told from a second call.", type: string}
+        at: {type: string, format: date-time}
+        claim: {description: The call that claimed the right to post the review., type: string}
+        claimed_at: {type: string, format: date-time}
+    RunReviewFinding:
+      description: One finding of a submitted review. `id` is the host's, `f1` and on.
+      type: object
+      required: [id, severity, title, body]
+      properties:
+        id: {type: string}
+        severity: {type: string, enum: [error, warning, info]}
+        title: {type: string}
+        path: {type: string}
+        line: {type: integer}
+        side: {type: string, enum: [LEFT, RIGHT]}
+        body: {type: string}
+        suggestion: {type: string}
     Run:
       description: One run and its place in the call tree and in its conversation.
       type: object
@@ -14641,6 +14942,12 @@ components:
             for a run that acts for nobody (`asked_by`). The run uses nobody's
             credentials; this only records who asked.
           type: string
+        review:
+          description: |
+            The review the run submitted with the `submit_review` tool, as the
+            run index keeps it. Absent for a run that submitted none, and for a
+            run that answered with a review in its text before the tool.
+          $ref: "#/components/schemas/RunReview"
         lease:
           description: The run's budget in micro-USD. Zero means unmetered.
           type: integer
@@ -15328,6 +15635,10 @@ components:
               name: {type: string}
               text: {type: string}
               at: {type: string, format: date-time}
+        cut:
+          type: integer
+          minimum: 0
+          description: How many of the source's oldest turns were left out so the rest fit 200 turns and 128 KiB, as a side thread opened from a long session is seeded. Absent when none were.
     ThreadForkSummary:
       description: One fork of a conversation at a glance, without its saved history.
       type: object
@@ -16054,8 +16365,10 @@ components:
       description: |
         One place in a project where threads live. Its name is its identity
         in the project and never changes. A channel has its project's
-        visibility. `general` is in every project and reads as version 0
-        until it is first written.
+        visibility unless `members` restricts it. `general` is in every
+        project and reads as version 0 until it is first written. A
+        restricted channel the caller is not in is never listed, and a
+        request naming it answers as one naming a channel that is not there.
       type: object
       required: [project, name, version, created_at, updated_at]
       properties:
@@ -16080,6 +16393,10 @@ components:
             bindings then read as bound at the channel's last change.
           type: string
           format: date-time
+        members: {$ref: "#/components/schemas/ChannelMembers"}
+        members_file:
+          description: The platform file declares `members`. A file that stops declaring them restores the project's audience.
+          type: boolean
         archived:
           description: It and its threads stay, and it takes no new threads.
           type: boolean
@@ -16113,8 +16430,23 @@ components:
         purpose: {type: string, maxLength: 200}
         default: {type: string}
         slack: {$ref: "#/components/schemas/SlackBinding"}
+        members: {$ref: "#/components/schemas/ChannelMembers"}
+    ChannelMembers:
+      description: |
+        Who reads a restricted channel, and every thread, run, file and
+        notification in it: the project's readers who match an entry, a
+        subject or `role:<name>` for its holders (a machine matches only its
+        own subject). Absent or null inherits the project's audience; `[]`
+        closes the channel to everyone but `projects:govern`. At most 100,
+        none blank, `*` or twice. `general` always inherits, a restricted
+        channel is bound to no Slack channel, and one that is a client's home
+        or holds threads from Slack or GitHub is not restricted (409). Whoever
+        writes a list matches it, unless they hold `projects:govern`.
+      type: [array, "null"]
+      maxItems: 100
+      items: {type: string, maxLength: 255}
     ChannelUpdate:
-      description: A channel's title, purpose, default and Slack binding, as a whole.
+      description: A channel's title, purpose, default and Slack binding, as a whole, and its members when the body names them.
       type: object
       additionalProperties: false
       required: [version]
@@ -16124,6 +16456,9 @@ components:
         purpose: {type: string, maxLength: 200}
         default: {type: string}
         slack: {$ref: "#/components/schemas/SlackBinding"}
+        members:
+          description: Left out keeps the channel's members; null restores the project's audience; `[]` closes it; a list restricts it (ChannelMembers).
+          allOf: [{$ref: "#/components/schemas/ChannelMembers"}]
     SlackBinding:
       description: |
         The Slack channel a channel is bound to: a Slack thread there is a
@@ -17730,6 +18065,7 @@ components:
         timezone: {type: string}
         remember: {type: boolean}
         use_personal_memory_in_projects: {type: boolean}
+        suggest_skills: {type: boolean, default: false, description: "Offer published skills that match a message that names none, for the person to pick, and tell an agent that may load skills the same shortlist. Off by default."}
     Branding:
       description: How the console brands itself for the caller's workspace.
       type: object
@@ -17749,6 +18085,8 @@ components:
           type: [string, "null"]
           description: Where the logo for the dark theme is served. Null draws logo in both themes.
         logo_alt: {type: string, description: The logo's text for a screen reader.}
+        logo_vector: {type: boolean, description: "Whether logo is an SVG, drawn at any size. A raster logo is never drawn larger than its pixels."}
+        logo_dark_vector: {type: boolean, description: "Whether logo_dark is an SVG, the same way. False without logo_dark."}
         style:
           type: [string, "null"]
           description: Where the stylesheet of the palette and typefaces is served. Null when the branding sets neither.
@@ -20012,6 +20350,45 @@ components:
       properties:
         opened: {type: boolean, description: "Review a pull request when it opens or reopens ready for review, or leaves draft."}
         pushes: {type: boolean, description: Review the commits each push adds.}
+    GitHubRepositoryContextPreview:
+      type: object
+      required: [repository, enabled, files]
+      additionalProperties: false
+      properties:
+        repository: {type: string, description: '"owner/name".'}
+        enabled: {type: boolean}
+        sha: {type: string, description: The full commit SHA of the default branch.}
+        files:
+          type: array
+          maxItems: 128
+          items: {$ref: '#/components/schemas/GitHubRepositoryContextPreviewFile'}
+        truncated: {type: boolean}
+    GitHubRepositoryContextPreviewFile:
+      type: object
+      required: [path, kind]
+      additionalProperties: false
+      properties:
+        path: {type: string}
+        kind: {type: string, enum: [instruction, import, skill, command, agent, skipped]}
+        name: {type: string, maxLength: 64, description: The name of an importable skill.}
+        format: {type: string}
+        hash: {type: string}
+        reason: {type: string, description: Code for why the file was skipped.}
+    GitHubRepoContext:
+      type: object
+      description: Repository guidance policy. Instructions and skill offers are off unless enabled.
+      additionalProperties: false
+      properties:
+        instructions: {type: boolean, description: Read instructions from the repository.}
+        skills: {type: string, enum: [off, offer], description: Offer repository skills when the agent can load them.}
+        formats:
+          type: array
+          description: Allowed formats. Omit to allow every supported format, or use an empty list to allow none.
+          maxItems: 16
+          uniqueItems: true
+          items:
+            type: string
+            enum: [agents-md, agents-override-md, claude-md, claude-rule, gemini-md, copilot, copilot-path, cursor-rule, cursorrules, agents-skill, claude-skill, copilot-skill, gemini-skill, codex-skill, claude-command, gemini-command]
     GitHubRepoSettings:
       type: object
       description: What the workspace set for one repository. A field left out follows the client.
@@ -20021,6 +20398,7 @@ components:
         auto_review: {$ref: '#/components/schemas/GitHubRepoAutoReview'}
         agent: {type: string, maxLength: 63, description: "Answers a mention that names no agent, and reviews pull requests, in place of the client's default agent."}
         instructions: {type: string, maxLength: 4000, description: "Given to every run on the repository, after the workspace's and the project's instructions."}
+        repo_context: {$ref: '#/components/schemas/GitHubRepoContext'}
         reads:
           type: array
           description: What the platform reads before a run here starts.
@@ -20031,13 +20409,14 @@ components:
         updated_by: {type: string}
     GitHubRepository:
       type: object
-      required: [repository, version, installed, auto_review, cross_surface_reads]
+      required: [repository, version, installed, auto_review, cross_surface_reads, repo_context]
       properties:
         repository: {type: string}
         settings: {$ref: '#/components/schemas/GitHubRepoSettings'}
         version: {type: integer, minimum: 0, description: The settings' version; 0 while the repository follows its client.}
         installed: {type: boolean, description: The client's GitHub App installation covers it.}
         auto_review: {$ref: '#/components/schemas/GitHubRepoAutoReview'}
+        repo_context: {$ref: '#/components/schemas/GitHubRepoContext'}
         agent: {type: string, description: "The agent that answers here, the repository's or the client's default."}
         cross_surface_reads: {type: boolean, description: "Runs other than the repository's own, and the console, may read it, in the whole workspace: false when any GitHub client keeps it to its own runs."}
         kept_by:
@@ -20047,9 +20426,10 @@ components:
     GitHubRepositoryDefaults:
       type: object
       description: What a repository with no settings follows, from the client (and so from the environment for a client the environment configures).
-      required: [auto_review]
+      required: [auto_review, repo_context]
       properties:
         auto_review: {$ref: '#/components/schemas/GitHubRepoAutoReview'}
+        repo_context: {$ref: '#/components/schemas/GitHubRepoContext'}
         agent: {type: string}
     GitHubRepositories:
       type: object
@@ -20074,6 +20454,11 @@ components:
             - {type: 'null'}
         agent: {type: string, maxLength: 63}
         instructions: {type: string, maxLength: 4000}
+        repo_context:
+          description: An object replaces the policy, null follows the app, and omission preserves the existing override.
+          oneOf:
+            - {$ref: '#/components/schemas/GitHubRepoContext'}
+            - {type: 'null'}
         reads:
           type: array
           maxItems: 2
@@ -20116,6 +20501,9 @@ components:
               type: object
               maxProperties: 64
               additionalProperties: {type: boolean}
+        repo_context:
+          description: Default guidance policy for repositories this client covers.
+          $ref: '#/components/schemas/GitHubRepoContext'
         askers:
           description: When set, the only GitHub logins whose mentions, reviews and pull requests the client acts on, among people with write access to the repository (owner, member or collaborator) and people it maps.
           type: array
@@ -20290,6 +20678,7 @@ components:
       - run.child.parked.v1
       - run.completed.v1
       - run.context.compacted.v1
+      - run.context.loaded.v1
       - run.delta.citation.v1
       - run.delta.text.v1
       - run.delta.thinking.v1
@@ -20797,6 +21186,12 @@ components:
           description: Host context shown to the model next to the body's own fields.
           type: object
           additionalProperties: {type: string}
+        ephemeral:
+          description: What the model is sent ahead of this request for its turn only, such as the asking person's briefing and notes. A conversation's history never keeps it, so no later turn is sent it.
+          type: string
+        shared:
+          description: Authorized host context placed before the turn's personal context and request text. It has a separate prompt cache boundary, and the conversation history leaves it out.
+          type: string
     EventReference:
       description: One thing a request refers to, an agent or a person it names, a place it points at, or a link it carries.
       type: object
@@ -21070,6 +21465,7 @@ components:
       - "$ref": "#/components/schemas/ChildParkedEvent"
       - "$ref": "#/components/schemas/RunCompletedEvent"
       - "$ref": "#/components/schemas/ContextCompactedEvent"
+      - "$ref": "#/components/schemas/ContextLoadedEvent"
       - "$ref": "#/components/schemas/CitationEvent"
       - "$ref": "#/components/schemas/TextDeltaEvent"
       - "$ref": "#/components/schemas/ThinkingDeltaEvent"
@@ -21111,6 +21507,7 @@ components:
           run.child.parked.v1: "#/components/schemas/ChildParkedEvent"
           run.completed.v1: "#/components/schemas/RunCompletedEvent"
           run.context.compacted.v1: "#/components/schemas/ContextCompactedEvent"
+          run.context.loaded.v1: "#/components/schemas/ContextLoadedEvent"
           run.delta.citation.v1: "#/components/schemas/CitationEvent"
           run.delta.text.v1: "#/components/schemas/TextDeltaEvent"
           run.delta.thinking.v1: "#/components/schemas/ThinkingDeltaEvent"
@@ -21325,6 +21722,43 @@ components:
           properties:
             type: {type: string, const: run.context.compacted.v1}
             data: {$ref: "#/components/schemas/CompactionPayload"}
+    ContextLoadedEvent:
+      description: Repository guidance provenance and processing status. Sent to readers that opt in to run.context.
+      allOf:
+        - $ref: "#/components/schemas/EventEnvelope"
+        - type: object
+          required: [type, data]
+          properties:
+            type: {type: string, const: run.context.loaded.v1}
+            data: {$ref: "#/components/schemas/ContextLoaded"}
+    ContextLoaded:
+      description: Metadata for the repository guidance a run read. Instruction text and skill contents are omitted.
+      type: object
+      additionalProperties: false
+      required: [repository, ref, digest, files]
+      properties:
+        repository: {type: string}
+        ref: {type: string}
+        digest: {type: string}
+        files:
+          type: array
+          items: {$ref: "#/components/schemas/ContextFile"}
+        offered_skills:
+          type: array
+          items: {type: string}
+    ContextFile:
+      type: object
+      additionalProperties: false
+      required: [path, format, hash, bytes, status]
+      properties:
+        path: {type: string}
+        format: {type: string}
+        hash: {type: string}
+        bytes: {type: integer, minimum: 0}
+        scope: {type: array, items: {type: string}}
+        status: {type: string}
+        reason: {type: string}
+        stripped: {type: integer, minimum: 0}
     CitationEvent:
       description: A passage the turn was grounded in.
       allOf:
@@ -21532,6 +21966,9 @@ components:
           maxItems: 10
           items: {type: string, maxLength: 200}
           description: Repositories ("owner/name") the session works on.
+        side:
+          type: boolean
+          description: "A private side thread: its starter's conversation with one agent, opened from the session `parent` names with POST /api/sessions/{id}/side. It is always private, no other person ever takes part in it, and it is read only while its starter reads the session it came from."
     MessageFeedbackInput:
       type: object
       additionalProperties: false
@@ -21763,6 +22200,9 @@ components:
           type: array
           maxItems: 200
           items: {$ref: "#/components/schemas/TraceContext"}
+        repository_context:
+          description: The repository guidance recorded for the run. Contains provenance and status without file text.
+          $ref: "#/components/schemas/ContextLoaded"
         sources:
           type: array
           maxItems: 200
@@ -22111,6 +22551,19 @@ components:
         more:
           description: How many elements were left out for being over the limit.
           type: integer
+    SideThreadInput:
+      description: A private side thread's agent and first message.
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        agent: {type: string, description: "The agent to talk to. Empty is the session's own."}
+        text: {type: string, maxLength: 8000}
+        uploads:
+          type: array
+          maxItems: 5
+          description: Inline uploaded files, at most 25 MiB decoded bytes in total.
+          items: {$ref: "#/components/schemas/Upload"}
     SessionPostInput:
       description: A session message with optional routing to a mentioned agent.
       type: object

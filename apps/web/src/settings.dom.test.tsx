@@ -441,3 +441,29 @@ test("connection input patterns compile using browser Unicode sets and reject ma
   assert.ok(agentPattern.test("review-agent_1"));
   assert.ok(!agentPattern.test("*"));
 });
+
+test("the profile turns skill suggestions on, saving the rest of the person's settings as they were", async () => {
+  let sent: Preferences | undefined;
+  net = stubFetch({
+    "PUT /api/preferences": (body) => {
+      sent = body as Preferences;
+      return body;
+    },
+  });
+  const personal = {
+    briefing: "Lead with the answer",
+    notifications: {},
+    quiet_start: "",
+    quiet_end: "",
+    timezone: "UTC",
+    remember: true,
+    use_personal_memory_in_projects: false,
+  };
+  render(page({ ...saved, personal }, "read"));
+  const toggle = screen.getByRole("switch", { name: "Suggest Skills as I Type" });
+  assert.equal(toggle.getAttribute("aria-checked"), "false");
+  fireEvent.click(toggle);
+  await waitFor(() => assert.ok(sent));
+  assert.deepEqual(sent?.personal, { ...personal, suggest_skills: true });
+  assert.equal(sent?.display_name, "Ada");
+});

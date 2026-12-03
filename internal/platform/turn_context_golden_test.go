@@ -20,9 +20,11 @@ import (
 var update = flag.Bool("update", false, "rewrite the golden files")
 
 // The text a turn is raised with is composed from the project chain's
-// instructions, its notes, the agent's notes and the person's own context,
-// then the message. It is pinned byte for byte: a change to how a turn is
-// composed shows here as a diff to review.
+// instructions, its notes and the agent's notes, then the message. It is
+// pinned byte for byte: a change to how a turn is composed shows here as a
+// diff to review. The person's own briefing and notes are set, and left
+// out: a run of a shared project with no conversation is read by the
+// project's readers (personalReaches).
 func TestTheComposedTurnMatchesItsGolden(t *testing.T) {
 	p := start(t, call.Limits{})
 	ctx := t.Context()
@@ -70,7 +72,11 @@ func TestTheComposedTurnMatchesItsGolden(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("prompt snapshot: %v %v", ok, err)
 	}
-	got := "[SYSTEM]\n" + pin.System("") + "[USER]\n" + wire.TextOf(completed.Tag())
+	tag := completed.Tag()
+	if wire.SharedOf(tag) != "" {
+		t.Fatal("the run index did not project the accepted shared block into its text")
+	}
+	got := "[SYSTEM]\n" + pin.System("") + "[USER]\n" + wire.TextOf(tag)
 	golden := filepath.Join("testdata", "turn_context.golden")
 	if *update {
 		if err := os.WriteFile(golden, []byte(got), 0o644); err != nil {

@@ -7,6 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/projects"
 )
 
@@ -523,6 +524,10 @@ func readToken(s string) string {
 // when the whole run is a skill's name: "" otherwise, so $5, $PATH and $a_b
 // are text.
 func readSkill(s string) (string, int) {
+	slug, repository := strings.CutPrefix(s, wire.RepositorySkillPrefix)
+	if repository {
+		s = slug
+	}
 	n := 0
 	for n < len(s) && n < maxToken {
 		c := s[n]
@@ -532,6 +537,13 @@ func readSkill(s string) (string, int) {
 		n++
 	}
 	name := strings.TrimRight(s[:n], "-")
+	if repository {
+		name = wire.RepositorySkillPrefix + name
+		if !wire.ValidRepositorySkill(name) {
+			return "", n + len(wire.RepositorySkillPrefix)
+		}
+		return name, len(name)
+	}
 	if !projects.ValidSkill(name) {
 		return "", n
 	}
@@ -575,7 +587,7 @@ func roleTag(role string) Mention {
 }
 
 func skillTag(name string, r Resolver) Mention {
-	if l, ok := r.(Lookups); ok && r != nil && projects.ValidSkill(name) && l.Skill(name) {
+	if l, ok := r.(Lookups); ok && r != nil && (projects.ValidSkill(name) || wire.ValidRepositorySkill(name)) && l.Skill(name) {
 		return Mention{Kind: Skill, Name: name}
 	}
 	return Mention{Kind: Skill, Name: name, Refused: "there is no skill called " + name}

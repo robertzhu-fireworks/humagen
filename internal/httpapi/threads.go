@@ -73,9 +73,13 @@ func (s *Server) listChannels(w http.ResponseWriter, r *http.Request, who auth.P
 		s.problem(w, err)
 		return
 	}
+	seer := s.P.Seer(who)
 	out := make([]channelView, 0, len(list))
 	for _, c := range list {
-		out = append(out, s.channelView(who, c))
+		// A restricted channel the caller is not in is not listed at all.
+		if seer.ChannelVisible(c) {
+			out = append(out, s.channelView(who, c))
+		}
 	}
 	ok(w, http.StatusOK, map[string]any{"channels": out})
 }
@@ -132,7 +136,7 @@ func (s *Server) archiveChannel(w http.ResponseWriter, r *http.Request, who auth
 		return
 	}
 	name := pr.Name
-	if _, err := s.P.ArchiveChannel(who.Tenant, name, r.PathValue("channel"), writer(who)); err != nil {
+	if _, err := s.P.ArchiveChannelAs(who, name, r.PathValue("channel"), writer(who)); err != nil {
 		s.problem(w, err)
 		return
 	}

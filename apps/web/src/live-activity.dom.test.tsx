@@ -206,3 +206,76 @@ test("Activity on a running answer shows new work as it is read, and says when a
     cleanup();
   }
 });
+
+test("an ended answer whose trace was read ahead is drawn in its first frame, and not read again", async () => {
+  const { cleanup, render } = await import("@testing-library/react");
+  const { useResponse } = await import("./ResponseActivity.tsx");
+  const { readTrace } = await import("./responseSource.ts");
+  const { stubFetch } = await import("./dom.ts");
+  const net = stubFetch({
+    "GET /api/messages/s_1%3Ar_ahead/trace": () => ({
+      ...trace(node("completed", [tool(1, 5), tool(2, 5)])),
+      message: "s_1:r_ahead",
+    }),
+  });
+  try {
+    const run = { id: "r_ahead", thread: "s_1", status: "completed" } as Run;
+    // Not read yet: the answer must open its source.
+    assert.equal(traceSource(run).now?.(), undefined);
+    await readTrace(run);
+    assert.ok(traceSource(run).now?.()?.length);
+    const frames: number[] = [];
+    function Probe() {
+      const { state, ended } = useResponse(traceSource(run));
+      frames.push(ended ? Object.keys(state.tools).length : -1);
+      return null;
+    }
+    render(<Probe />);
+    // The first frame already holds the response, whole and ended.
+    assert.ok((frames[0] ?? -1) > 0);
+    assert.equal(net.seen.filter((r) => r.path.endsWith("/trace")).length, 1);
+  } finally {
+    cleanup();
+    net.restore();
+  }
+});
+
+test("a response drawn at once does not stand for the next one: back on it, it is its own again", async () => {
+  const { cleanup, render, waitFor } = await import("@testing-library/react");
+  const { useResponse } = await import("./ResponseActivity.tsx");
+  const { readTrace } = await import("./responseSource.ts");
+  const { stubFetch } = await import("./dom.ts");
+  const net = stubFetch({
+    "GET /api/messages/s_1%3Ar_done/trace": () => ({
+      ...trace(node("completed", [tool(1, 5)])),
+      message: "s_1:r_done",
+    }),
+  });
+  try {
+    const done = { id: "r_done", thread: "s_1", status: "completed" } as Run;
+    await readTrace(done);
+    // A running answer whose trace is read through its own loader: nothing on hand.
+    const running = { id: "r_root", thread: "s_1", status: "running" } as Run;
+    const runningLoader: TraceLoader = {
+      trace: async () => trace(node("running", [tool(1, 5), tool(2, 5), tool(3)])),
+    };
+    let shown: string[] = [];
+    function Probe({ source }: { source: ReturnType<typeof traceSource> }) {
+      const { state } = useResponse(source);
+      shown = Object.keys(state.tools).sort();
+      return null;
+    }
+    const view = render(<Probe source={traceSource(done)} />);
+    const own = shown;
+    assert.ok(own.length > 0, "the read-ahead answer is drawn at once");
+    view.rerender(<Probe source={traceSource(running, runningLoader)} />);
+    await waitFor(() => assert.equal(shown.length, 3));
+    view.rerender(<Probe source={traceSource(done)} />);
+    await waitFor(() =>
+      assert.deepEqual(shown, own, "back on the first answer, its own steps show"),
+    );
+  } finally {
+    cleanup();
+    net.restore();
+  }
+});

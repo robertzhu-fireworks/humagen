@@ -458,7 +458,7 @@ func NoProjectCalled(name string) error {
 // message people posted, the room up to it, each turn with who asked or said
 // it, fenced off from the words it answers, which follow with who asks them
 // (threads.Ask); ahead of it is what the conversation's project chain, its
-// channel and the agent itself bring (see contextIn).
+// channel and the agent itself bring (see turnContext).
 func (p *Platform) Converse(ctx context.Context, tenant string, t Turn) (runs.Run, error) {
 	// Refused before anything is posted, so a refused turn leaves no
 	// message without a run behind it.
@@ -495,7 +495,7 @@ func (p *Platform) Converse(ctx context.Context, tenant string, t Turn) (runs.Ru
 			meta[runs.MetaChannel] = th.Channel
 		}
 		if cfg.History == HistoryRecent {
-			body = threads.Ask(p.branchBefore(tenant, th, path), cfg.HistoryLimit, p.shower(tenant), threads.AskerOf(t.Actor), t.Text)
+			body = p.askSummarized(tenant, th, p.branchBefore(tenant, th, path), personOf(t.Actor), cfg.HistoryLimit, threads.AskerOf(t.Actor), t.Text)
 		}
 	} else if project := projects.NameOf(t.Project); project != "" {
 		if !p.HasProject(tenant, project) {
@@ -584,9 +584,10 @@ func (p *Platform) Converse(ctx context.Context, tenant string, t Turn) (runs.Ru
 			if hints := p.entryHintsFor(ctx, tenant, th.Project, a.Agent, t.Text, routes); hints != "" {
 				text = hints + "\n\n" + body
 			}
+			text, shared, personal := p.turnContext(tenant, th.Project, th.Channel, a.Agent, t.Actor.User, text, m)
 			run, err = p.Invoke(ctx, wire.NewEvent(wire.Raise{
 				ID: id, Tenant: tenant, Agent: a.Agent, Origin: runs.OriginAPI, Actor: t.Actor, Context: m,
-				Text: p.turnContext(tenant, th.Project, th.Channel, a.Agent, t.Actor.User, text, m),
+				Text: text, Ephemeral: personal, Shared: shared,
 			}))
 		}
 		if err != nil {

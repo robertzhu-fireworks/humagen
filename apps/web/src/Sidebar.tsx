@@ -889,6 +889,7 @@ export function Sidebar({
   sessionMode = false,
   sessionAlerts = [],
   drawer = false,
+  changes,
 }: {
   open: boolean;
   /**
@@ -922,6 +923,12 @@ export function Sidebar({
   notificationCount?: number;
   sessionMode?: boolean;
   sessionAlerts?: Alert[];
+  /**
+   * Changes when a run starts or ends, which reads the first page of Recents
+   * again. Without it, a change of `threads` does; the first read of
+   * `threads` is not a change.
+   */
+  changes?: unknown;
 }) {
   const projectTitle = (project?: string) =>
     me.personal_project && project === me.personal_project
@@ -955,12 +962,13 @@ export function Sidebar({
     stalled,
     retry,
     more,
-  } = useRecents(agent, standing, threads, sessionMode);
+  } = useRecents(agent, standing, changes === undefined ? threads : changes, sessionMode);
   const filters = (agent ? 1 : 0) + (standing ? 1 : 0);
   // The row the open session is shown as: its own, or its root's when it is an agent's session under one.
   const openRow = useRecentsRow(
     route.page === "conversation" ? route.id : null,
     route.page === "conversation" && recents.some((t) => t.id === route.id),
+    loading === "first",
   );
   // A pin that did not take is said beside the conversation it was for, in whichever
   // list the conversation is in by then.
@@ -1234,8 +1242,26 @@ export function Sidebar({
   const recentRows = unpinned.filter((t) => !t.joined);
   // Opening a conversation reads it, and so does staying in it while it moves.
   const selectedUpdated = (selected ? known.get(selected) : undefined)?.updated_at;
+  // Its time first becoming known is not an update when it is no later than
+  // the moment it was opened, which read it. One later is an answer that came
+  // while it was open, as when an older session first enters the list.
+  const markedAt = useRef<{ id?: string; at?: string; opened: number }>({ opened: 0 });
   // biome-ignore lint/correctness/useExhaustiveDependencies: a newer update is the reason to mark it read again
   useEffect(() => {
+    const was = markedAt.current;
+    const same = was.id === (selected ?? undefined);
+    markedAt.current = {
+      id: selected ?? undefined,
+      at: selectedUpdated,
+      opened: same ? was.opened : Date.now(),
+    };
+    if (
+      same &&
+      was.at === undefined &&
+      selectedUpdated !== undefined &&
+      Date.parse(selectedUpdated) <= was.opened
+    )
+      return;
     if (selected && can("runs:read")) markRead(selected);
   }, [selected, selectedUpdated, markRead, can]);
   const noConversations = recents.length === 0 && unpinned.length === 0;
@@ -1843,9 +1869,7 @@ export function Sidebar({
 }
 
 /**
- * On a phone the sidebar is a drawer, opened from one small button in the
- * corner, as Claude's own app does it. Nothing else sits over the page. A dot
- * on it says something in the inbox is unread.
+ * On a phone the bar opens the navigation drawer. A dot marks unread inbox items.
  */
 export function DrawerButton({
   open,
@@ -1863,7 +1887,7 @@ export function DrawerButton({
       data-testid="drawer-button"
       onClick={onOpen}
       aria-label={inboxCount > 0 ? `Open sidebar, ${inboxCount} unread` : "Open sidebar"}
-      className="humagen-drawer-button fixed top-[calc(0.5rem+env(safe-area-inset-top))] left-[max(1rem,env(safe-area-inset-left))] z-30 inline-flex size-11 items-center justify-center rounded-full border border-aui-border text-aui-fg transition-colors hover:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg/50 md:hidden"
+      className="humagen-drawer-button relative inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-aui-border text-aui-fg transition-colors hover:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg/50 md:hidden"
     >
       <PanelLeftOpenIcon size={20} />
       {inboxCount > 0 && (

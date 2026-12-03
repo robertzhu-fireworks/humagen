@@ -128,7 +128,7 @@ func (p *Platform) pinRunContext(tag event.Envelope, edge call.Edge, project str
 	if err != nil {
 		return tag, err
 	}
-	return p.pinPromptLayers(tag, project)
+	return p.pinPromptLayers(tag, project, c.Person, edge.Parent)
 }
 
 func (p *Platform) personContext(tenant, person string) (personctx.Context, error) {
@@ -154,13 +154,22 @@ func (p *Platform) newRunContext(tenant, project string, within []string, person
 
 // callerContext is the context pinned to a calling run, named by its tag.
 func (p *Platform) callerContext(tenant, parentTag string) (runctx.Context, error) {
+	parent, err := p.runOfTag(tenant, parentTag)
+	if err != nil {
+		return runctx.Context{}, err
+	}
+	return p.contextOfRun(parent)
+}
+
+// runOfTag is the run a calling run's tag names.
+func (p *Platform) runOfTag(tenant, parentTag string) (runs.Run, error) {
 	parent, err := p.Runs.Get(tenant, runtime.RunID(tenant, parentTag))
 	if err != nil {
 		if parent, err = p.Runs.Get(tenant, parentTag); err != nil {
-			return runctx.Context{}, fmt.Errorf("%w: the calling run %q is not known", ErrRunContext, parentTag)
+			return runs.Run{}, fmt.Errorf("%w: the calling run %q is not known", ErrRunContext, parentTag)
 		}
 	}
-	return p.contextOfRun(parent)
+	return parent, nil
 }
 
 // contextOfRun is the context pinned to a run. A run admitted before

@@ -70,6 +70,29 @@ func (s *Server) listSkills(w http.ResponseWriter, r *http.Request, who auth.Pri
 	ok(w, http.StatusOK, map[string]any{"skills": s.P.AvailableSkills(who.Tenant, pr.Name, person)})
 }
 
+// suggestSkills is the skills that may fit a draft posted in a project, at
+// most three, for a person who turned skill suggestions on: none for a
+// draft that names a skill already. The draft is in the body, never the
+// address. project is "~", or left out, for the workspace; thread is the
+// conversation it is posted in, left out for a new one.
+func (s *Server) suggestSkills(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	var in platform.SkillSuggestionsInput
+	if !decode(w, r, &in) {
+		return
+	}
+	pr, _, found := s.visible(w, who, in.Project, projects.Viewer)
+	if !found {
+		return
+	}
+	in.Project = pr.Name
+	got, err := s.P.SuggestSkills(who, in)
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	ok(w, http.StatusOK, got)
+}
+
 // listMentions lists the mention kinds a message can use, or with kind,
 // completes that kind's items where a message is posted in project: the ones
 // whose name starts with q, at most 20. project is "~", or left out, for the

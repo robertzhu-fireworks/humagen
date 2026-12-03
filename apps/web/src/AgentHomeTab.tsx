@@ -139,7 +139,8 @@ export function AgentHomeTab({
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6" data-testid="agent-home">
       <div className="flex flex-col items-center gap-2 pt-2">
-        <AgentMark name={name} size={96} />
+        {/* The agent is this page's subject: the product's own mark hops at rest. */}
+        <AgentMark name={name} size={96} hop />
         {control?.paused && (
           <output className="text-center text-aui-sm text-aui-warn" data-testid="agent-home-paused">
             {words.paused(shown)}

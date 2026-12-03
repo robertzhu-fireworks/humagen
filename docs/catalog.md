@@ -21,6 +21,7 @@
 | [Typed learning dependencies](architecture/learning-dependencies.md) | Architecture | How skills and reviewed memory link back to the runs that produced them |
 | [Develop with Tilt](guides/develop.md) | Guide | One `tilt up` for the API, the console with hot reload and Postgres, reusable by projects built on Humagen |
 | [Deploy](guides/deploy.md) | Guide | Run Humagen locally, with Compose, Helm, Flux or `humagen deploy` |
+| [Build a distribution](guides/distribution.md) | Guide | A program of your own that runs Humagen with parts you add, started from `examples/distribution` |
 | [CI and release](guides/ci-and-release.md) | Guide | The sharded Go tests, when Release skips a second CI run, and the image each release pushes |
 | [GitHub and Slack trial](guides/integrations.md) | Guide | Set up a local trial with a GitHub installation and a Slack app |
 | [Work out a refund path](guides/travel-refund.md) | Guide | Two native agents on one conversation's booking records: one reads them and current policy pages and cannot write, one writes the approved request |
@@ -43,6 +44,7 @@
 | [The Humagen spec](reference/spec.md) | Reference | The System and Platform configuration documents |
 | [API contract](reference/api.md) | Reference | The OpenAPI contract, events, commands and the generated client |
 | [Authorization](reference/authorization.md) | Reference | The policy language: grammar, roles and grants |
+| [The public face](reference/extending.md) | Reference | What a program built on the `humagen` package can depend on, the record of it, and how a breaking change is caught |
 | [Metrics](reference/metrics.md) | Reference | Request, database and pool metrics, the Server-Timing header and the queries that find a slow read |
 | [Clients](reference/clients.md) | Reference | The client record for Slack apps and GitHub installations |
 | [Slack agent delivery](reference/slack.md) | Reference | The Slack webhook connector and Slack app: configuration and behavior |
@@ -59,11 +61,13 @@
 | [RFC 0004: Isolated runs and person context](rfcs/0004-isolated-runs-and-person-context.md) | RFC, Mostly built | One agent for many people in parallel: pinned person context, isolated sandboxes, and the path to a million people in one room |
 | [RFC 0005: Federated retrieval and the catalog](rfcs/0005-federated-retrieval-and-catalog.md) | RFC, Mostly built | Live search in external systems, a metadata catalog, and hybrid search for what Humagen owns |
 | [RFC 0006: Multiple replicas, fiber folded in, and a durable event bus](rfcs/0006-replicas-fiber-and-durable-bus.md) | RFC, Partly built | fiber's fold completed, the standalone repository deprecated, and the Postgres bus with an outbox and consumer groups for many replicas |
-| [RFC 0007: Agent marketplace and credits](rfcs/0007-agent-marketplace-and-credits.md) | RFC, Not planned | A hosted Humagen with credits and a paid agent marketplace, kept as a record |
+| [RFC 0007: Team packages and credits](rfcs/0007-team-packages-and-credits.md) | RFC, Proposed | Teams publish their own agents to the workspace agent store, with credits as team spend limits and a spend report per package |
 | [RFC 0008: Feedback, run signals and training export](rfcs/0008-feedback-run-signals-and-training-export.md) | RFC, Partly built | Asking for ratings at the right moment, per-run signals and reward analytics, and consented, redacted KTO and DPO export |
 | [RFC 0009: One entry point](rfcs/0009-one-entry-point.md) | RFC, Proposed | One agent, named for the platform, routes each ask to the specialists and answers once |
 | [RFC 0010: Corpora and the workspace graph](rfcs/0010-corpora.md) | RFC, Proposed | Managed knowledge, search, tools and ownership; supersedes the corpus model of RFC 0003 |
 | [RFC 0011: Handoffs and threads](rfcs/0011-handoffs-and-threads.md) | RFC, Proposed | Who answers, how agents reach each other by tool call, and where their work shows |
+| [RFC 0014: Repository instructions and skills](rfcs/0014-repository-instructions-and-skills.md) | RFC, Decided | A repository's AGENTS.md, CLAUDE.md, Copilot and Cursor rules and skills, read from the default branch as untrusted guidance, off unless an admin turns it on |
+| [RFC 0015: Distributions](rfcs/0015-distributions.md) | RFC, Partly built | Adapt Humagen from your own repository without a fork: public option types, a template, the console in each release, sign-in as a slot, extension routes |
 | [RFC 0016: Lanes in shared sessions, and prompt caching](rfcs/0016-lanes-and-prompt-caching.md) | RFC, Proposed | One private lane for each person in a shared session and one coordinator; prompt cache hit rate measured, and the layer order that keeps lanes affordable |
 | [Roadmap](plans/roadmap.md) | Plan | Product direction by area and the next delivery boundary |
 | [Task queue](plans/2026-10-ui-task-queue.md) | Plan | Current UI delivery and follow-on platform work, in order |

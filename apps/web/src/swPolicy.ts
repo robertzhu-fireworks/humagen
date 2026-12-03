@@ -126,6 +126,30 @@ export function shellFiles(scripts: readonly BuiltScript[], worker = "sw.js"): S
 }
 
 /**
+ * What the page asks the browser to fetch beside its entry: the shell's
+ * scripts and stylesheets past the entry's own. The entry reads the console
+ * only once the branding is in (main.tsx), and the console's code would then
+ * start downloading a round trip or more after the page; named here, it
+ * downloads at once, and runs when the entry asks for it.
+ */
+export function shellPreloads(
+  scripts: readonly BuiltScript[],
+  shell: ReadonlySet<string>,
+): { scripts: string[]; styles: string[] } {
+  const entry = new Set<string>();
+  for (const script of scripts)
+    if (script.isEntry) {
+      entry.add(script.fileName);
+      for (const css of script.css ?? []) entry.add(css);
+    }
+  const rest = [...shell].filter((f) => !entry.has(f)).sort();
+  return {
+    scripts: rest.filter((f) => f.endsWith(".js")).map((f) => `/${f}`),
+    styles: rest.filter((f) => f.endsWith(".css")).map((f) => `/${f}`),
+  };
+}
+
+/**
  * The files a build precaches, from every file it wrote: the shell's scripts
  * and stylesheets, and the offline screen. A page's own script, read when
  * the page is opened, is kept the first time it is asked for instead
@@ -141,6 +165,18 @@ export function precacheList(files: readonly string[], shell: ReadonlySet<string
     .filter((f) => (shell.has(f) && /\.(js|css)$/.test(f)) || `/${f}` === OFFLINE_PATH)
     .map((f) => `/${f}`)
     .sort();
+}
+
+/**
+ * How the worker's install reads a file it precaches. A built asset's name
+ * carries a hash of its content, so a copy in the browser's HTTP cache is
+ * that file: it is taken from there, and the page that just read it (or is
+ * reading it, as the first visit and the first load after a deploy do) does
+ * not share its link with a second download. Anything else, the offline
+ * screen, skips the HTTP cache so its copy is fresh.
+ */
+export function precacheMode(url: string): RequestCache {
+  return url.startsWith("/assets/") ? "default" : "reload";
 }
 
 /**

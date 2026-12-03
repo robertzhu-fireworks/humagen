@@ -244,7 +244,7 @@ func (c carried) environ() []string {
 // loopbackAuth reports whether the spec's sign-in only answers on loopback.
 func loopbackAuth(cfg spec.Config) bool {
 	switch cfg.System.Spec.Auth.Kind {
-	case "dev", "mock", "tailscale":
+	case "dev", "mock", "tailscale", "iap":
 		return true
 	}
 	return false
@@ -344,6 +344,15 @@ func deployCompose(ctx context.Context, cfg spec.Config, b spec.Compose, paths [
 			continue
 		}
 		env[v] = interpolate(v)
+	}
+	// IAP's audience is read from the server's environment when the spec
+	// leaves it out (its backend service id is known only once the load
+	// balancer exists), so the shell's is passed on.
+	if sp := c.cfg.System.Spec.Auth; sp.Kind == "iap" {
+		if b, _ := spec.Block[spec.IAP](sp.Slot); b.Audience == "" {
+			// A name new since the rename: there is no old one to fall back on.
+			env["HUMAGEN_IAP_AUDIENCE"] = "${HUMAGEN_IAP_AUDIENCE:-}"
+		}
 	}
 	services := map[string]any{legacy.DeployName: svc}
 	if hostNet {

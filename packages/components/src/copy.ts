@@ -142,10 +142,62 @@ export const defaultCopy = {
     noAgent: "No agent",
     readable: "Readable",
     ownRuns: "Own runs only",
+    preview: {
+      open: "Preview Guidance",
+      hide: "Hide Guidance Preview",
+      retry: "Retry",
+      failed: "Repository guidance could not be read.",
+      disabled: "Repository guidance is off.",
+      empty: "No guidance files match this policy.",
+      files: "Repository guidance files",
+      commit: (sha: string) => `Default branch · ${sha}`,
+      truncated: "Showing the first 128 files.",
+      importSkill: {
+        open: "Import into Library",
+        project: "Destination project",
+        choose: "Choose a project",
+        create: "Create Draft",
+        cancel: "Cancel",
+        saving: "Creating draft…",
+        view: "View Draft",
+        failed: "The skill draft could not be created.",
+      },
+      kinds: {
+        instruction: "Instructions",
+        import: "Imported text",
+        skill: "Skill",
+        command: "Command",
+        agent: "Listed only",
+        skipped: "Skipped",
+      },
+      reasons: {
+        refused: "Refused file",
+        personal: "Personal file",
+        "symbolic-link": "Symbolic link",
+        "too-large": "File too large",
+        binary: "Binary file",
+        malformed: "Malformed file",
+        unreadable: "File unreadable",
+        overridden: "Overridden",
+        "duplicate-name": "Duplicate name",
+        "depth-limit": "Directory depth limit",
+        "directory-limit": "Directory limit",
+        "count-limit": "File count limit",
+        "total-limit": "Total size limit",
+        "import-outside-root": "Import outside repository",
+        "import-depth-limit": "Import depth limit",
+        "import-cycle": "Import cycle",
+        "import-count-limit": "Import count limit",
+      },
+    },
     form: {
       review: "Automatic review",
       agent: "Answers a mention that names no agent",
       instructions: "Instructions for runs here",
+      guidance: "Repository guidance",
+      guidanceDefault: "Follow App Guidance",
+      guidanceInstructions: "Read instructions from the repository",
+      guidanceSkills: "Offer skills from the repository",
       reads: "Read before a run starts",
       readDiff: "The pull request's description and changed files",
       readIssues: "Issues it links in this repository",
@@ -1810,6 +1862,26 @@ export const defaultCopy = {
   },
   /** The product, as a sender: what every system message is shown from, whatever name its record keeps. */
   product: "Humagen",
+  /** A private side thread: one person's own conversation with one agent, opened from a shared one. */
+  sideThread: {
+    open: "Side Thread",
+    title: "Side Thread",
+    hint: "Only you and the agent read it. It starts with this conversation so far. Nothing of it shows here unless you post it back.",
+    agent: "Agent",
+    message: "Message",
+    start: "Start Side Thread",
+    failed: "The side thread could not be opened.",
+    /** Heading a side thread: whose it is, and the way back to where it came from. */
+    only: "Side thread, only you",
+    from: "Open Conversation",
+    /** Under that heading: what the side thread started with. */
+    seeded: "The conversation as it stood when you opened this. Replies continue here.",
+    /** When the oldest turns of a long conversation did not fit. */
+    cut: (n: number) => `Its oldest ${n === 1 ? "turn was" : `${n} turns were`} left out to fit.`,
+    postBack: "Post to Conversation",
+    postHint:
+      "Post this as your own message in the conversation the side thread came from. Nothing else of the side thread shows there.",
+  },
   forking: {
     fromHere: "Fork",
     /** Replay with another agent (DES-058): the same prompt, in a fork at that turn. */
@@ -2783,6 +2855,9 @@ export const defaultCopy = {
       "Let Humagen learn useful preferences from private conversations. Review or forget them in Memory.",
     personalMemory: "Allow My Personal Memory in Project Turns",
     personalMemoryHint: "Let agents use your personal memory when responding to you in a project.",
+    suggestSkills: "Suggest Skills as I Type",
+    suggestSkillsHint:
+      "Offer up to three skills that match what you write. Nothing is used until you pick one.",
     privateTitle: "Private by default",
     memorySettings: "Personal memory",
     descriptions: {
@@ -3081,9 +3156,15 @@ export const defaultCopy = {
     basedOn: (references: string[]) => `Based on: ${references.join("; ")}`,
   },
   /** A run the platform held at a limit, for a person to grant it more or stop it. */
-  /** A structured code review an agent returned (`humagen.github.review.v1`). */
+  /** A code review an agent submitted (`submit_review`), or answered with in a legacy format. */
   reviewReport: {
     title: "Review",
+    /** The verdict, as a status beside the title. */
+    verdict: {
+      approve: "Approved",
+      comment: "Commented",
+      request_changes: "Changes requested",
+    },
     unverified: "Unverified",
     openSession: "Open Session",
     openStep: "Open Step",
@@ -3432,6 +3513,8 @@ export const defaultCopy = {
    * up and right, held to text (U+FE0E) so it is not drawn as an emoji. Slack
    * gives a link no label of its own, so this is also what a screen reader says.
    */
+  repositoryGuidance: (files: string[], repository: string, ref: string) =>
+    `Followed ${files.join(", ")} from ${repository}@${ref}`,
   conversationLink: "↗︎",
   /** What a run used, shown on request to the one person who asked. */
   runDetails: {
@@ -3477,6 +3560,36 @@ export const defaultCopy = {
   budgetBody: (used: string, limit: string, period?: string, needs?: string) =>
     `${used} of ${limit} used${period ? ` this ${period}` : ""}.${needs ? ` This run needs ${needs} more.` : ""}`,
   noPermission: "You can read this, but you don't have permission to act on it.",
+  /**
+   * What a person sees in place of the console when they are signed in and no
+   * rule grants them a role: the product's name, one line, and the way out.
+   */
+  splash: {
+    /**
+     * The line under the name, for a person who is here before they have a
+     * place: it says so, and says who gives them one. A deployment that has
+     * more to promise says its own, as "splash.soon" in branding.copy.
+     */
+    soon: "You do not have a role in this workspace yet. Ask an admin for one.",
+    signedInAs: (name: string) => `Signed in as ${name}.`,
+    signOut: "Sign Out",
+    /** The line under the name once a person has signed out, with the way back in at the foot. */
+    signedOut: "You are signed out.",
+    signIn: "Sign In",
+    /** In place of the console when the server cannot be reached, with a way to try again. */
+    unreachable: "The platform is not reachable. Check your connection, then try again.",
+    tryAgain: "Try Again",
+    /** Why a sign-in did not finish, on the sign-in card, by the reason the server gives. */
+    problems: {
+      elsewhere: "This sign-in started in another browser or tab. Sign in again here.",
+      expired: "This sign-in took too long and expired. Sign in again.",
+      refused: "Your identity provider did not sign you in.",
+      unverified: "This sign-in could not be verified. Sign in again.",
+      tailnet: "Open this page from your own device on the tailnet.",
+      iap: "Open this page at its own address, where Google signs you in.",
+      unknown: "This sign-in did not finish. Sign in again.",
+    },
+  },
   /** A page of the console whose code could not be read, as after an update or without a network. */
   pageLoad: {
     title: "This page did not load",
@@ -3984,6 +4097,8 @@ export const defaultCopy = {
     offlineBody:
       "The console needs a connection to show your agents and conversations. Nothing is lost: your work is on the server.",
     offlineRetry: "Try Again",
+    /** What a screen reader hears while the console loads, before its script has run. */
+    loading: "Loading",
   },
   /** Who holds a role in a project, and what it lets them do. */
   roles: {
@@ -4433,6 +4548,7 @@ export const defaultCopy = {
     /** Why a GitHub issue's or pull request's conversation can't change project. */
     projectFromGitHub: "A conversation started on GitHub stays in the project of its repository.",
     menu: "Add to this conversation",
+    closeContext: "Close",
     attach: "Attach Files",
     agents: "Agents",
     findAgent: "Find an agent",
@@ -5337,6 +5453,14 @@ export const defaultCopy = {
     context: "Context",
     contextOf: (percent: number) => `${percent}%`,
     contextNone: "Not reported",
+    repositoryGuidance: {
+      title: "Repository guidance",
+      ref: (repository: string, ref: string) => `${repository} @ ${ref}`,
+      source: "Repository file",
+      cut: "Cut",
+      notSent: "Not sent",
+      offered: "Offered skills",
+    },
     contextRows: {
       window: "Window",
       model: "Model",
@@ -5347,6 +5471,18 @@ export const defaultCopy = {
       cost: "Cost",
     },
     contextUsed: (used: string, window: string) => `${used} of ${window} tokens`,
+    /** Memory: what this session keeps for every agent answering in it. */
+    memory: "Memory",
+    memoryEmpty: "Nothing kept yet",
+    memoryPlaceholder: "Add a note",
+    memoryAdd: "Keep",
+    memoryProposed: "Proposed",
+    memoryApprove: "Approve",
+    memoryRemove: "Remove",
+    memoryDiscard: "Discard",
+    memoryFailed: "Memory could not be read.",
+    memorySaveFailed: "That change was not kept. Try again.",
+    memoryCount: (n: number) => `${n} kept`,
     /** Connectors. */
     connectors: "Connectors",
     connected: (n: number) => `${n} connected`,
@@ -6003,6 +6139,10 @@ export const defaultCopy = {
     commandKind: "Skill",
     /** Why a skill the message already names is greyed in the `/` menu. */
     commandNamed: "Already in this message",
+    /** Ahead of the skills suggested for a draft that names none. */
+    skillsSuggested: "Skills that may fit:",
+    /** A suggested skill, as a screen reader names it: picking it writes it into the message. */
+    pickSkill: (name: string) => `Use $${name}`,
     /** Why every other skill is greyed once a message names as many as it may. */
     commandLimit: (max: number) => `A message names at most ${max} skills`,
     /** A mention kind, as completion offers `@kind:`: its title, or what it is. */
@@ -6030,6 +6170,10 @@ export const defaultCopy = {
     /** Under the project, once an agent has run in the conversation. */
     shareProjectFixed: "The project can't change once an agent has answered here.",
     shareChannel: "Channel",
+    /** A channel restricted to its members, as the Share dialog names it, and what sharing into one means in place of shareLede. */
+    membersOnly: (channel: string) => `${channel} (members only)`,
+    shareLedeMembers:
+      "Only the channel's members read it there. Each person you add is told in their inbox; someone who isn't a member of the channel isn't added. Selected agents that can't answer there are taken off.",
     shareAdd: "People to add",
     shareAddHint: "Type a name or a handle",
     /** Once shared: who was told, and who the share named but did not add, each with the platform's reason. */

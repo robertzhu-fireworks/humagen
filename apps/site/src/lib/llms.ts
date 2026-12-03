@@ -8,16 +8,14 @@ import {
   docs,
   help,
   hero,
+  journey,
   limits,
   pages,
-  points,
   policySnippet,
   prerequisites,
-  selfHost,
   site,
   sizing,
   steps,
-  why,
 } from "../content/site.ts";
 import { terms, termsDate } from "../content/terms.ts";
 
@@ -32,25 +30,29 @@ export function llmsTxt(): string {
   out.push(`- [${pages.home.title}](${url(pages.home.path)}): ${pages.home.description}`);
   out.push(`- [${pages.deploy.title}](${url(pages.deploy.path)}): ${pages.deploy.description}`);
   out.push(`- [${pages.terms.title}](${url(pages.terms.path)}): ${pages.terms.description}`);
+  out.push(`- [Releases](${site.releases}): dated release history`);
   out.push(`- [Source on GitHub](${site.repo}): code, docs and issues, ${site.license}`);
   out.push(`- [Spec reference](${doc("docs/reference/spec.md")}): every setting`);
   out.push(`- [Documentation](${docs.href}): guides, architecture and reference`);
   out.push(`- [${help.label}](${help.href}): questions and bug reports`, "");
 
-  out.push("## What it does", "");
-  for (const p of [points.together, points.operate, ...points.grid]) {
-    out.push(`- **${p.title}.** ${p.body}`);
+  out.push(`## ${journey.heading}`, "");
+  for (const chapter of [
+    journey.session,
+    journey.agents,
+    journey.review,
+    journey.deploy,
+  ] as const) {
+    out.push(`### ${chapter.title}`, chapter.body, "");
+    if ("guide" in chapter) out.push(`[${chapter.guide.label}](${chapter.guide.href})`, "");
+    if ("items" in chapter) {
+      for (const item of chapter.items) {
+        const term = "href" in item ? `[${item.label}](${item.href})` : `**${item.label}**`;
+        out.push(`- ${term}: ${item.body}`);
+      }
+      out.push("");
+    }
   }
-  out.push("");
-
-  out.push(`## ${why.heading}`, "", ...why.intro.flatMap((p) => [p, ""]));
-  out.push(`| ${why.columns.join(" | ")} |`, `|${why.columns.map(() => "---").join("|")}|`);
-  for (const r of why.rows) out.push(`| ${r.join(" | ")} |`);
-  out.push("");
-
-  out.push(`## ${selfHost.heading}`, "", selfHost.intro, "");
-  for (const p of selfHost.points) out.push(`- **${p.title}.** ${p.body}`);
-  out.push("");
 
   out.push("## Deploy guide", "", ...deployIntro.flatMap((p) => [p, ""]));
   out.push("### Prerequisites", "", ...prerequisites.map((p) => `- ${p}`), "", sizing, "");

@@ -137,6 +137,7 @@ export function Composer({
   emptyText,
   autoFocus,
   onDraft,
+  onEngage,
   leading,
   inputEnd,
   hasMessages = false,
@@ -196,6 +197,8 @@ export function Composer({
   autoFocus?: boolean;
   /** Called as the text changes, for anything that previews it. */
   onDraft?: (text: string) => void;
+  /** The person focuses, presses or writes (not autoFocus). */
+  onEngage?: () => void;
   /** Controls beside the plus, such as where the conversation is filed. */
   leading?: ReactNode;
   /** An action beside the input, before Send and voice. */
@@ -365,7 +368,9 @@ export function Composer({
   const change = (next: string) => {
     setValue(next);
     onDraft?.(next);
+    if (next) onEngage?.();
   };
+  const focusingFor = useRef(false);
 
   const caretAfter = useRef<number | null>(null);
   // A picked starter fills the box and puts the cursor at its end, ready to
@@ -460,7 +465,10 @@ export function Composer({
   }, [value, tokens.length > 0]);
 
   useEffect(() => {
-    if (autoFocus) input.current?.focus();
+    if (!autoFocus) return;
+    focusingFor.current = true;
+    input.current?.focus();
+    focusingFor.current = false;
   }, [autoFocus]);
 
   useEffect(
@@ -981,7 +989,7 @@ export function Composer({
           </p>
         )}
         {!notice && (kept || note) && (
-          <output data-layer="note" className={floatNote}>
+          <output data-layer="note" className={`${floatNote} empty:hidden`}>
             {kept || note}
           </output>
         )}
@@ -1056,6 +1064,10 @@ export function Composer({
                 follow(value);
             }}
             onClick={() => follow(value)}
+            onFocus={() => {
+              if (!focusingFor.current) onEngage?.();
+            }}
+            onPointerDown={() => onEngage?.()}
             onBlur={() => setTyping(null)}
             onScroll={(e) => {
               if (backdrop.current) backdrop.current.scrollTop = e.currentTarget.scrollTop;

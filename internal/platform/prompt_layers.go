@@ -7,6 +7,7 @@ import (
 
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/prompts"
+	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/runtime"
 )
@@ -29,7 +30,14 @@ func (p *Platform) promptLayers(tenant, project string) (prompts.Snapshot, error
 }
 
 // pinPromptLayers replaces caller-supplied pins at the admission boundary.
-func (p *Platform) pinPromptLayers(tag event.Envelope, project string) (event.Envelope, error) {
+// It also pins when the run was asked (prompts.MetaRequestedAt), replacing
+// whatever the caller said. A run another run calls (caller is that run's
+// tag) copies the caller's value, so one tree agrees on one time and an eval
+// tree, whose root has none, gives none. Otherwise the time is now, in the
+// asking person's zone only where they alone read the answer
+// (personalReaches, the briefing's gate), and in UTC elsewhere, so a shared
+// room is not told where one person lives.
+func (p *Platform) pinPromptLayers(tag event.Envelope, project, person, caller string) (event.Envelope, error) {
 	snapshot, err := p.promptLayers(tag.Tenant, project)
 	// A run its GitHub client raised on a repository is also given the
 	// repository's instructions, last, so they are the nearest to the work.
@@ -37,7 +45,8 @@ func (p *Platform) pinPromptLayers(tag event.Envelope, project string) (event.En
 		snapshot.Layers = append(snapshot.Layers, l)
 		err = snapshot.Validate()
 	}
-	if wire.Origin(tag) == OriginEval && wire.Meta(tag)[metaEvalPrefix] != "" {
+	eval := wire.Origin(tag) == OriginEval && wire.Meta(tag)[metaEvalPrefix] != ""
+	if eval {
 		err = json.Unmarshal([]byte(wire.Meta(tag)[metaEvalPrefix]), &snapshot)
 		if err == nil {
 			err = snapshot.Validate()
@@ -46,8 +55,41 @@ func (p *Platform) pinPromptLayers(tag event.Envelope, project string) (event.En
 	if err != nil {
 		return tag, err
 	}
-	wire.EditMeta(&tag, func(meta map[string]string) { err = snapshot.Pin(meta); delete(meta, metaEvalPrefix) })
+	asked := ""
+	switch {
+	case eval:
+	case caller != "":
+		if parent, err := p.runOfTag(tag.Tenant, caller); err == nil {
+			asked = wire.Meta(parent.Tag())[prompts.MetaRequestedAt]
+		}
+	default:
+		zone := "UTC"
+		if p.personalReaches(tag.Tenant, project, wire.Meta(tag)[runs.MetaThread], person) {
+			zone = p.personTimezone(tag.Tenant, person)
+		}
+		asked = prompts.RequestedAt(p.now(), zone)
+	}
+	wire.EditMeta(&tag, func(meta map[string]string) {
+		err = snapshot.Pin(meta)
+		delete(meta, metaEvalPrefix)
+		delete(meta, prompts.MetaRequestedAt)
+		if asked != "" {
+			meta[prompts.MetaRequestedAt] = asked
+		}
+	})
 	return tag, err
+}
+
+// personTimezone is the zone a person set in their preferences, or UTC.
+func (p *Platform) personTimezone(tenant, person string) string {
+	if person == "" || p.Prefs == nil {
+		return "UTC"
+	}
+	pref, err := p.Prefs.Get(tenant, person)
+	if err != nil {
+		return "UTC"
+	}
+	return pref.Personal.Timezone
 }
 
 func withPromptLayers(req runtime.Request) (runtime.Request, error) {

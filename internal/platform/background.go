@@ -146,6 +146,7 @@ func (p *Platform) notifyTool(req runtime.Request) saigetypes.Tool {
 	})
 	return &saigetypes.ToolFunc{Def: saigetypes.ToolDef{
 		Name:        ToolNotify,
+		Volatile:    true,
 		Description: "Notify the person you work for now: it lands in their inbox and reaches them wherever their notification settings say (console, email), and in Slack when they asked from there: keep subject to one line that reads well on its own. Use it when they asked to be told when something finishes or happens. Not for progress updates.",
 		Parameters:  params,
 	}, Fn: func(_ context.Context, args map[string]any) (string, error) {
@@ -280,6 +281,7 @@ func (p *Platform) watchStartTool(req runtime.Request) saigetypes.Tool {
 	})
 	return &saigetypes.ToolFunc{Def: saigetypes.ToolDef{
 		Name:        ToolWatchStart,
+		Volatile:    true,
 		Description: "Watch for something in the background and notify the person when it happens, when they ask \"tell me when ...\". You check it again every interval, in a session of its own, until it holds or the time runs out. Say in your answer what you are watching and for how long.",
 		Parameters:  params,
 	}, Fn: func(_ context.Context, args map[string]any) (string, error) {
@@ -305,7 +307,8 @@ func (p *Platform) goalStartTool(req runtime.Request) saigetypes.Tool {
 	})
 	params = integers(params, "turns")
 	return &saigetypes.ToolFunc{Def: saigetypes.ToolDef{
-		Name: ToolGoalStart,
+		Name:     ToolGoalStart,
+		Volatile: true,
 		Description: "Set a goal on this conversation and keep working toward it turn after turn, without the person asking again, when they want something finished rather than one step taken. " +
 			"This turn is the first. End every turn's answer, this one included, with a last line " + goalMet + " once the goal is fully achieved, or " + goalBlocked + ": and why when you cannot go on. The person is notified when it ends.",
 		Parameters: params,
@@ -331,6 +334,7 @@ func (p *Platform) taskStartTool(req runtime.Request) saigetypes.Tool {
 	})
 	return &saigetypes.ToolFunc{Def: saigetypes.ToolDef{
 		Name:        ToolTaskStart,
+		Volatile:    true,
 		Description: "Run work in the background, in a session of its own, so this conversation stays free: a long command, a wide search, a slow build. The person is notified with its answer when it finishes and can open its session at any time.",
 		Parameters:  params,
 	}, Fn: func(_ context.Context, args map[string]any) (string, error) {
@@ -342,6 +346,7 @@ func (p *Platform) taskStartTool(req runtime.Request) saigetypes.Tool {
 func (p *Platform) backgroundListTool(req runtime.Request) saigetypes.Tool {
 	return &saigetypes.ToolFunc{Def: saigetypes.ToolDef{
 		Name:        ToolBackgroundList,
+		Volatile:    true,
 		Description: "List the background work you keep for the person you work for: watches, goals and tasks, what each is for, whether it is working now, and how ones that ended came out.",
 		Parameters:  schema(nil, nil),
 	}, Fn: func(context.Context, map[string]any) (string, error) {
@@ -361,6 +366,7 @@ func (p *Platform) backgroundListTool(req runtime.Request) saigetypes.Tool {
 func (p *Platform) backgroundStopTool(req runtime.Request) saigetypes.Tool {
 	return &saigetypes.ToolFunc{Def: saigetypes.ToolDef{
 		Name:        ToolBackgroundStop,
+		Volatile:    true,
 		Description: "Stop one of the person's watches, goals or tasks, when they no longer want it.",
 		Parameters:  schema([]string{"id"}, map[string]string{"id": "Its id, from background_list"}),
 	}, Fn: func(_ context.Context, args map[string]any) (string, error) {
@@ -520,10 +526,11 @@ func (p *Platform) startBackgroundRun(ctx context.Context, tenant string, it bac
 	if it.Kind == background.Goal && it.Last != "" {
 		meta[runs.MetaPrev] = it.Last
 	}
+	text, shared, personal := p.turnContext(tenant, it.Project, "", it.Agent, it.Owner, ask, meta)
 	_, err = p.Invoke(ctx, wire.NewEvent(wire.Raise{
 		ID: backgroundTag(it.ID, n), Tenant: tenant, Agent: it.Agent, Origin: runs.OriginAPI,
 		Actor: p.namedActor(tenant, event.Actor{User: it.Owner}), Context: meta,
-		Text: p.turnContext(tenant, it.Project, "", it.Agent, it.Owner, ask, meta),
+		Text: text, Ephemeral: personal, Shared: shared,
 	}))
 	if err != nil {
 		fail("the run was refused", err)

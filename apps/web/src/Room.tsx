@@ -10,6 +10,7 @@ import {
 import {
   ActionsExtraContext,
   BellIcon,
+  BringBackIcon,
   ForkIcon,
   GitHubRefKindsContext,
   githubRefKinds,
@@ -73,7 +74,7 @@ import { deriveTitle } from "./conversationList.ts";
 import { Deliverables, revisionPrompt } from "./Deliverables.tsx";
 import { useDockArrival } from "./dockArrival.ts";
 import { ForkContext, ImportContext } from "./ForkConversation.tsx";
-import { GitHubTab, reviewText, reviewView } from "./GitHubTab.tsx";
+import { GitHubTab, reviewView } from "./GitHubTab.tsx";
 import { HumanActivityList, HumanActivityNote } from "./humanActivity.tsx";
 import { itemActions } from "./itemActions.tsx";
 import { OLD_SYSTEM_SENDER } from "./legacy.ts";
@@ -87,8 +88,9 @@ import { openPane } from "./pane.ts";
 import { ConversationActivity, ResponseActivityPanel } from "./ResponseActivity.tsx";
 import { RunFeedbackHost } from "./RunFeedback.tsx";
 import { useRunStop } from "./RunStop.tsx";
-import { useRunTurn } from "./Runs.tsx";
+import { useOnView, useRunTurn } from "./Runs.tsx";
 import { traceSource } from "./responseSource.ts";
+import { pullReview } from "./review-pins.ts";
 import { followRoom } from "./roomFollow.ts";
 import {
   type ConversationPanel,
@@ -112,6 +114,8 @@ import { OriginButton, referenceOfPlace, SessionPlace, usePlace } from "./Sessio
 import { ComposerFooter, UsageRing } from "./SessionUsage.tsx";
 import { type SessionView, SessionViews, useUnavailableViews } from "./SessionViews.tsx";
 import { ShareDialog } from "./Share.tsx";
+import { offersSideThread } from "./SideThread.tsx";
+import { sessionPage } from "./sessionAdapter.ts";
 import { type Alert, openAlert } from "./sessionCenter.ts";
 import { useSessionOptions } from "./sessionOptions.ts";
 import { useItemStops, useSessionBackground, useSessionStop } from "./stops.tsx";
@@ -121,6 +125,7 @@ import {
   AgentMark,
   AgentTint,
   ago,
+  answeredAt,
   button,
   Checkpoint,
   field,
@@ -728,7 +733,9 @@ function AnswerView({
     onBackgroundChanged,
     agentStop: stop ? { onStop: stop.onStop, pending: !!stop.pending } : undefined,
   });
-  const turn = useRunTurn(run);
+  // An answer's journal is read when the answer comes on view.
+  const { at, seen } = useOnView<HTMLElement>();
+  const turn = useRunTurn(run, seen);
   const answered = useAnswered(run.id);
   // The entry agent answers under the workspace's name; its mark is drawn from that name.
   const name = brandShown(run.agent);
@@ -747,6 +754,7 @@ function AnswerView({
   }, [drawn, run, me, ask]);
   return (
     <article
+      ref={at}
       id={`turn-${run.id}`}
       data-turn-id={run.id}
       className={`flex flex-col gap-2 ${focused ? "rounded-aui outline-2 outline-offset-4 outline-aui-accent" : ""}`}
@@ -778,7 +786,7 @@ function AnswerView({
                     itemStops={itemStops}
                     disclaimer={false}
                     activity={false}
-                    timestamp={<MessageTime at={run.created_at} />}
+                    timestamp={<MessageTime at={answeredAt(run)} />}
                     turn={ownsRun ? rated : { ...rated, needsConnection: undefined }}
                     copy={copyFor(ask)}
                     itemActions={itemActions(run)}
@@ -1019,10 +1027,32 @@ export function ThreadRoom({
   // What the conversation's own stream heard (roomFollow.ts): in a large
   // room, a page every few seconds rather than each message.
   const [heard, setHeard] = useState(0);
-  useEffect(() => followRoom(id, () => setHeard((n) => n + 1)), [id]);
+  // A session's stream brings the session itself when it opens and each time
+  // it changes, so that is shown as it comes, and nothing is read again.
+  useEffect(
+    () =>
+      followRoom(
+        id,
+        () => setHeard((n) => n + 1),
+        undefined,
+        (session) => {
+          const p = sessionPage(session);
+          setPage(p);
+          setTurns((t) => mergeTurns(t, p.turns));
+        },
+      ),
+    [id],
+  );
 
+  // The page opened this room with the session it had just read, and the
+  // stream brings it up to date, so a session is not read again on arrival.
+  const arrived = useRef(id.startsWith("s_"));
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick and heard are the refresh signals
   useEffect(() => {
+    if (arrived.current) {
+      arrived.current = false;
+      return;
+    }
     let live = true;
     coworking
       .thread(id)
@@ -1265,6 +1295,11 @@ export function ThreadRoom({
                   onChanged={onChanged}
                   onUpdated={(next) => setPage((p) => ({ ...p, thread: next }))}
                   onShare={shareable ? () => onSharing?.(!sharing) : undefined}
+                  onSide={
+                    posts && forkActions?.onSide && offersSideThread(th, me)
+                      ? forkActions.onSide
+                      : undefined
+                  }
                   projects={projects}
                   personalProject={personalProject}
                 />
@@ -1592,20 +1627,16 @@ export function ThreadRoom({
                             focused={focus === t.message.id}
                             fromWeb={place?.kind !== "console" && t.message.via === "console"}
                             actions={
-                              posts ? (
-                                <>
-                                  {forkActions?.onFork && (
-                                    <button
-                                      type="button"
-                                      className={messageActionButton}
-                                      aria-label={defaultCopy.forking.fromHere}
-                                      title={defaultCopy.forking.fromHere}
-                                      onClick={() => forkActions.onFork?.(t.message!.id)}
-                                    >
-                                      <ForkIcon size={16} />
-                                    </button>
-                                  )}
-                                </>
+                              posts && forkActions?.onFork && !th.session?.side ? (
+                                <button
+                                  type="button"
+                                  className={messageActionButton}
+                                  aria-label={defaultCopy.forking.fromHere}
+                                  title={defaultCopy.forking.fromHere}
+                                  onClick={() => forkActions.onFork?.(t.message!.id)}
+                                >
+                                  <ForkIcon size={16} />
+                                </button>
                               ) : undefined
                             }
                           />
@@ -1633,7 +1664,18 @@ export function ThreadRoom({
                               !th.read_only && t.run.status === "completed" ? (
                                 <>
                                   <OutcomeActions run={t.run} canWrite={canLearn} />
-                                  {posts && forkActions?.onFork && (
+                                  {posts && th.session?.side && forkActions?.onBringBack && (
+                                    <button
+                                      type="button"
+                                      className={messageActionButton}
+                                      aria-label={defaultCopy.sideThread.postBack}
+                                      title={defaultCopy.sideThread.postBack}
+                                      onClick={() => forkActions.onBringBack?.(t.run!.id)}
+                                    >
+                                      <BringBackIcon size={16} />
+                                    </button>
+                                  )}
+                                  {posts && !th.session?.side && forkActions?.onFork && (
                                     <button
                                       type="button"
                                       className={messageActionButton}
@@ -1712,7 +1754,7 @@ export function ThreadRoom({
                 ["review", "pull", "issue"].includes(tab.kind) ? (
                   <GitHubTab
                     tab={tab}
-                    review={reviewText(
+                    review={pullReview(
                       turns.flatMap((t) => (t.run ? [t.run] : [])),
                       tab.ref,
                     )}

@@ -67,6 +67,12 @@ export interface StartOptions {
   onShown?: (fn: () => void) => void;
   /** Gets the first version to take. Without it, every version shows the card. */
   onReady?: (moment: Moment) => void;
+  /**
+   * Registration waits for this: the first screen. A worker installing reads
+   * the shell, which would otherwise share a slow link with the first screen's
+   * own reads. Without it, the worker registers at once.
+   */
+  after?: Promise<unknown>;
 }
 
 /**
@@ -138,21 +144,24 @@ export function startWorker(opts: StartOptions): Updates {
     ready();
   });
 
-  opts.container
-    .register("/sw.js", { scope: "/", updateViaCache: "none" })
-    .then((reg) => {
-      if (reg.waiting) offer(reg.waiting);
-      watch(reg.installing);
-      reg.addEventListener("updatefound", () => watch(reg.installing));
-      const check = () => {
-        reg.update().catch(() => {});
-      };
-      opts.every?.(check, CHECK_EVERY_MS);
-      opts.onShown?.(check);
-    })
-    .catch(() => {
-      // No worker (a private window, an old browser): the console works without one.
-    });
+  const register = () =>
+    opts.container
+      .register("/sw.js", { scope: "/", updateViaCache: "none" })
+      .then((reg) => {
+        if (reg.waiting) offer(reg.waiting);
+        watch(reg.installing);
+        reg.addEventListener("updatefound", () => watch(reg.installing));
+        const check = () => {
+          reg.update().catch(() => {});
+        };
+        opts.every?.(check, CHECK_EVERY_MS);
+        opts.onShown?.(check);
+      })
+      .catch(() => {
+        // No worker (a private window, an old browser): the console works without one.
+      });
+  if (opts.after) void opts.after.then(register, register);
+  else void register();
 
   return {
     subscribe(fn) {
@@ -189,11 +198,15 @@ export const noUpdates: Updates = {
   dismiss() {},
 };
 
-/** Starts the worker in the browser, where there is one to start. */
-export function browserUpdates(): Updates {
+/**
+ * Starts the worker in the browser, where there is one to start, once
+ * `after` (the first screen) has settled.
+ */
+export function browserUpdates(after?: Promise<unknown>): Updates {
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return noUpdates;
   const writing = countWrites(window);
   return startWorker({
+    after,
     container: navigator.serviceWorker as unknown as ContainerLike,
     reload: () => window.location.reload(),
     every: (fn, ms) => {

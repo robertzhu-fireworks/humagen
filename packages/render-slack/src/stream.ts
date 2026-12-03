@@ -2,7 +2,7 @@ import { answerTakesLink, type Copy, defaultCopy } from "@humagen/components";
 import {
   type PromptConfig,
   paragraphsAtSteps,
-  readReview,
+  readLegacyReview,
   type Task,
   type Turn,
 } from "@humagen/core";
@@ -102,7 +102,7 @@ function streamText(text: string, citations: Turn["citations"]): string {
  */
 function streamable(text: string): string {
   if (opener(text)) return "";
-  return readReview(text, true).kind === "text" ? text : "";
+  return readLegacyReview(text, true).kind === "text" ? text : "";
 }
 
 /** The words so far are only an opening fence, held until what follows shows whether it is a review. */
@@ -333,6 +333,7 @@ export function streamLink(
 ): Extract<StreamChunk, { type: "markdown_text" }> | null {
   if (!turn.sessionUrl || !budget.textLast) return null;
   if (turn.status !== "done" && turn.status !== "waiting") return null;
+  if (turn.status === "done" && turn.text.trim() && turn.repositoryGuidance) return null;
   if (!answerTakesLink(budget.text)) return null;
   const text = ` [${copy.conversationLink}](${turn.sessionUrl})`;
   // A full message would carry the arrow over to a new one, alone.
