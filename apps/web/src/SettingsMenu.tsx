@@ -233,13 +233,10 @@ export function SettingsMenu({
   const repos = options?.repos ?? null;
   // A setting that cannot change keeps its row, which says why.
   const reposFixed = fixed ?? (options === null ? setup.unreadable : undefined);
-  const imageFixed =
-    fixed ??
-    (options === null
-      ? setup.unreadable
-      : options && !options.isolated
-        ? setup.notSandboxed
-        : undefined);
+  const imageFixed = fixed ?? (options === null ? setup.unreadable : undefined);
+  // An image is chosen only where runs are sandboxed: elsewhere, and while that
+  // is still being read, the row is left out rather than say there is none.
+  const noImages = !fixed && options !== null && !options?.isolated;
 
   const rows: PaneMenuRow[] = [
     attachmentRow(onAttach),
@@ -377,7 +374,9 @@ export function SettingsMenu({
             },
           }),
     },
-    {
+  ];
+  if (!noImages)
+    rows.push({
       id: "image",
       icon: <LayersIcon size={16} className="shrink-0 text-aui-muted" />,
       label: words.image,
@@ -427,8 +426,7 @@ export function SettingsMenu({
               ),
             },
           }),
-    },
-  ];
+    });
 
   if (prompts) {
     rows.push({

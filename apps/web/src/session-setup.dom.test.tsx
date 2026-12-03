@@ -156,15 +156,17 @@ test("the settings menu has a row for every setting, each with its value", async
   ]);
 });
 
-test("every row is there before the options are read, and a row that cannot change says why", async () => {
-  render(<Settings seen={[]} given={undefined} />);
+test("the image row is there only where runs are sandboxed, and a row that cannot change says why", async () => {
+  // Where runs are sandboxed, the image is chosen here.
+  render(<Settings seen={[]} />);
   let menu = await open();
-  assert.equal(menu.querySelectorAll("[data-pane-row]").length, 5, "nothing pops in later");
+  assert.equal(menu.querySelectorAll("[data-pane-row]").length, 5);
+  assert.ok(row(menu, "image"));
   cleanup();
   render(<Settings seen={[]} given={{ ...options, isolated: false }} />);
   menu = await open();
-  assert.match(menu.textContent ?? "", new RegExp(setup.notSandboxed));
-  assert.equal(row(menu, "image").getAttribute("aria-haspopup"), null);
+  assert.equal(row(menu, "image"), null, "an unsandboxed deployment offers no image row");
+  assert.doesNotMatch(menu.textContent ?? "", new RegExp(setup.notSandboxed));
   cleanup();
   render(<Settings seen={[]} given={null} />);
   menu = await open();

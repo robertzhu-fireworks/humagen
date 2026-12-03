@@ -56,10 +56,10 @@ export function HomePage({
     >
       <div className="humagen-home-layout mx-auto flex w-full max-w-2xl flex-col">
         {banner && <AnnouncementBanner announcement={banner} />}
-        <div className="humagen-home-greeting flex items-center justify-center gap-2 px-4 pb-6">
+        <div className="humagen-home-greeting flex flex-col items-center justify-center gap-4 px-4 pb-7">
           {branding && (
             <span aria-hidden className="flex shrink-0 text-aui-fg">
-              <BrandMark branding={branding} prominent motion={sending ? "thinking" : "idle"} />
+              <BrandMark branding={branding} size={44} motion={sending ? "thinking" : "idle"} />
             </span>
           )}
           <h1 className="humagen-display text-balance text-center text-[clamp(1.5rem,3vw,2rem)] font-medium leading-tight text-aui-fg">

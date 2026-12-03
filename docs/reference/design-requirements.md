@@ -26,7 +26,7 @@ planned collections, browser, protocol and improvement work from this UI pass.
 
 | ID | Requirement | Status |
 | --- | --- | --- |
-| DES-096 | Controls of one kind look one way on every screen of the console: a menu's button carries no arrow beside its words (the approval mode, a session's title), every setting is named in body text with its hint in secondary text, a session's header on a phone keeps its title and two controls with People & Access under ⋯, and a list on a phone says when in the fewest characters so the name keeps its width | Implemented: `SessionActions.tsx` (no arrow beside the title), `PhoneFolded` in `SessionViews.tsx` and `ConversationShell.tsx`, `settingName` and `settingHint` in `SettingsFormRow.tsx` (Profile, Notifications, Appearance and the workspace router rows), the Updated column in `Projects.tsx`. Evidence: `session-context-panel.dom.test.tsx` and `projects.test.tsx`; before and after captures at 1280, 390 and 320 wide, light and dark, described in the pull request. The owner's call on 2026-12-02: "I hate how the arrows look (drop down)". Not done: the Sessions list's Updated column (`SessionCenter.tsx`, in open PR #575). |
+| DES-096 | Controls of one kind look one way on every screen of the console: a menu's button carries no arrow beside its words (the approval mode, a session's title), the approval mode is a text button in the bar before Send wherever the composer is, the + menu leaves out the image row where runs are not sandboxed, every setting is named in body text with its hint in secondary text, a session's header on a phone keeps its title and two controls with People & Access under ⋯, a list on a phone says when in the fewest characters so the name keeps its width, and New's mark stands above its question on the composer's center line | Implemented: `SessionActions.tsx` (no arrow beside the title), `inputEnd` in `Chat.tsx` and `Room.tsx` (the approval mode), `noImages` in `SettingsMenu.tsx`, `HomePage.tsx` (the mark above the question), `PhoneFolded` in `SessionViews.tsx` and `ConversationShell.tsx`, `settingName` and `settingHint` in `SettingsFormRow.tsx` (Profile, Notifications, Appearance and the workspace router rows), the Updated column in `Projects.tsx`. Evidence: `session-context-panel.dom.test.tsx` and `projects.test.tsx`; before and after captures at 1280, 390 and 320 wide, light and dark, described in the pull request. The owner's call on 2026-12-02: "I hate how the arrows look (drop down)". Not done: the Sessions list's Updated column (`SessionCenter.tsx`, in open PR #575). |
 | DES-080 | A transcript says why work failed and what to do next: a failed step or delegated run shows its error's first line with Show Details, the failed count opens the steps at the failures, a failed call that a later call in the turn recovered (the same tool at the same target, or a repository read narrowed to one of its items; never a different write) is said quietly as retried rather than failed, a failed delegated run offers Retry, a connection the run needed is a card with Connect, GitHub pull requests, issues and commits in an answer are chips, and an open run of steps is a card with each call's input as a table, a command with Copy and a running step's live time | Implemented: `StepGroup`, `ToolRow`, `Elapsed` and `WorkingMark` in `packages/web/src/WorkSteps.tsx`; `AgentCall` and `ConnectCards` in `packages/web/src/AgentMessage.tsx`; `packages/render-web/src/github-refs.tsx`; `ActionId.retryCall`, handled in `Room.tsx`; `needs_connection` on a run (`pkg/runs/connections.go`, recorded by `noteConnectionNeed` in `internal/platform/connection_need.go` when a tool group needs the person's own credential); `Task.startedAt` from the adapter. `recoveredCalls` in `packages/core/src/command.ts`. Evidence: `transcript.dom.test.tsx`, `timeline.dom.test.tsx`, `workspace.dom.test.tsx`, core `command.test.ts`, components `timeline.test.ts` and `work.test.ts`, adapter `fold.test.ts` and `run.test.ts`, `TestARunRecordsEachConnectionItNeededOnceWithinBounds`, `TestAToolGroupWithoutThePersonsConnectionIsRecordedOnTheRunAndItsTurn`, `TestOtherExpansionFailuresNameNoConnection`; before and after captures of `transcript-gallery.html` at 1280x800 and 390x844, light and dark (`scripts/screens/transcript.ts`). Not built: Retry on a single tool call (no route runs one call again), a pull request's state and checks on its chip, and a connection named only in the agent's words. Not seen: a live run that records `needs_connection`, and `pnpm validate:slack`. |
 | DES-082 | A project's page is a chat landing page: one surface with a trail back to Projects and its menu at the top, its title and one-line description, and the conversation's floating composer pinned at the bottom. A project with no sessions leads with its setup as steps to get started, each done or not, with how many are done; once it has sessions it leads with Recents, and the setup is a summary beside them, folded above them on a phone. Setup and Recents are plain rows on hairlines, never boxed cards or "No ..." lines | Implemented: `ProjectPage`, `Setup`, `SetupRow`, `Recents` (`apps/web/src/Projects.tsx`), `ComposerDock` and `useComposerDock` shared with `Thread` (`packages/web/src/Thread.tsx`). Evidence: `projects.dom.test.tsx`; before and after captures at 1280x800 and 390x844, light and dark, on the pull request. |
 | DES-080 | A session has one panel, reached from its header, that shows where it runs, how full its context is, the connectors it may reach, what it made and what it changed, and each row opens the view it names; the header opens the workbench's views directly and the rest from More Views, and its title is the session's menu | Implemented: `SessionViews.tsx` (Details, Terminal, Changes, Browser and Files in the header; Artifacts, Side Chat ⌘;, Search ⌘⇧F, Background Tasks and Progress in More Views; on a phone all of them in More Views), `SessionSections.tsx` and `sessionContext.ts` (Environment, Context, Connectors, Changes), the title menu with Rename in place (`SessionActions.tsx`), the meta line said once (`SessionPlace.tsx`), and session titles without a leading mention, retitled after a greeting (`runs.SessionTitle`, `runs.Greeting`). No new route: the panel reads `GET /api/threads/{id}/sandboxes`, `GET /api/me/credentials`, `GET /api/github/pull` and each run's usage. Evidence: `session-context-panel.dom.test.tsx`, `TestSessionTitle*`, `TestGreeting`; before and after captures at 1280x800 and 390x844, light and dark, against a docker sandbox. |
@@ -1033,12 +1033,13 @@ project settings", with a clean outlook.
   A stopped item says Stopped in muted text, never Failed.
 - Under the box in a conversation, one quiet line, and under it the AI
   notice (DES-085). On the left, in order: the image and repositories
-  (`footerStart`, from the session panel), then the approval mode. On the
-  right: the agent that answered last and its model, and a usage ring. On a
-  phone the left items are icons only, their words hidden but still their
-  names. Home has no line under its box since the landing page was flattened
-  (#629): + holds the project, repositories and image, and the approval mode
-  is a text button in the bar beside the words.
+  (`footerStart`, from the session panel), then who answers (DES-093). On
+  the right: the agent that answered last and its model, and a usage ring.
+  On a phone the left items are icons only, their words hidden but still
+  their names. Home has no line under its box since the landing page was
+  flattened (#629): + holds the project, repositories and image. The
+  approval mode is a text button in the bar before Send, on Home and in a
+  conversation alike (DES-096).
 - Home's first message opens its conversation, and the bar and its footer
   move down into it as one piece while the conversation's skeletons show:
   Home remembers where they were and draws the same picture, inert, in the
@@ -1294,21 +1295,29 @@ surface look professional throughout, one family on one centre line.
   160 ms on every screen the console can end on: the console, a title card,
   the platform not reachable, or a page whose code could not be read. The
   console never waits for it.
-- This landing is the only time the mark moves on these pages. Every title
-  card continues from its last frame and never plays it again: the card's
-  mark is the still mark, in the same place.
+- Superseded in part on 2026-12-03 by the owner's call of 2026-12-02 (the
+  friendly intro, below): the unreachable card continues from the landing's
+  last frame with the still mark, in the same place. The no-role and
+  signed-out cards play the whole act once.
 - Every page in place of the console is one `TitleCard`: no role yet
   (Splash), signed out, a sign-in that did not finish, and the platform not
   reachable. The mark, the name and one line stand on the page's centre line
   at one size and spacing, the line keeps room for two lines so the mark
   never moves, and what to do is at its foot in one control style.
-- A card waits on a person, so it does not move ("Anything waiting on a
-  person must not animate"). The signed-out, sign-in and unreachable cards
-  are still, with Sign In or Try Again at the foot from the start. Splash,
-  which waits on an admin rather than on the person, keeps the one reveal of
-  its name that #642 gave it: a line drawn under the mark that turns over
-  into the name, then its line and foot rise, once; nothing under reduced
-  motion. Its stylesheet is in Splash's own code, not in the shell.
+- The friendly intro (owner, 2026-12-02, restoring #642): on the no-role
+  card (Splash) and the signed-out card, Humagen's mark arrives once with
+  `MarkIntro`'s whole act. The cubes keep their eyes, fly in, look at each
+  other and go round clockwise, turn so the blank face lands, and flatten
+  into the mark as the shadows fade. No optical flare; black and white. Then
+  a line is drawn under the mark, from its middle out, and turns over into
+  the name; the card settles and its line rises. Nothing moves after that,
+  and nothing at all under reduced motion: the mark stands still. The way
+  out or in (Sign Out, Sign In) is at the foot from the first frame, below
+  anywhere the cubes fly, so nobody waits for the act. The act and the
+  reveal are in `TitleIntro.tsx`, read on demand (`pages.ts`), so the shell
+  carries none of it; if it cannot be read, the signed-out card is the still
+  card. The unreachable card, a logo of the workspace's own and a mark that
+  cannot be drawn stay still.
 - A deployment with a logo of its own never shows Humagen's mark: the server
   hides the first paint's mark as it serves the page, and names the logo at
   the addresses that serve it to anyone (`/branding/logo`), so a card drawn

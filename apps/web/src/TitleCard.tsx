@@ -1,9 +1,10 @@
 import { defaultCopy } from "@humagen/components";
 import { HumagenMark } from "@humagen/web/HumagenMark";
-import { type CSSProperties, type ReactNode, useEffect } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import type { Branding } from "./api.ts";
 import { BrandMark } from "./BrandMark.tsx";
 import { CARD_LIFT, CARD_MARK } from "./boot.ts";
+import { TitleIntro } from "./pages.ts";
 import { syncThemeColor } from "./standalone.ts";
 import { primary } from "./ui.tsx";
 
@@ -14,10 +15,8 @@ import { primary } from "./ui.tsx";
  * them, so they read as one family: the mark, the name and one line stand
  * on the page's centre line, and what to do is at its foot.
  *
- * The mark stands still, where the first paint's mark landed (boot.ts): the
- * card continues from that frame and never plays it again. A card waits on
- * a person, so nothing on it moves; Splash alone reveals its name once
- * (`reveal`, in its own file, so the shell carries none of it).
+ * The mark stands still where the first paint's mark landed (boot.ts). The
+ * no-role and signed-out cards play the friendly intro once (TitleIntro.tsx).
  *
  * A workspace with a logo of its own shows that logo, still, and never
  * Humagen's mark. Where its logo cannot be drawn (`markless`: signed out of
@@ -28,13 +27,36 @@ export function TitleCard({
   branding,
   line,
   markless = false,
-  reveal,
   children,
 }: {
   branding: Branding;
   line: string;
   markless?: boolean;
-  /** Splash's one reveal of its name: its stylesheet, and the parts take its classes. */
+  children: ReactNode;
+}) {
+  const mark = markless ? null : branding.logo ? (
+    <BrandMark branding={branding} fill />
+  ) : (
+    <HumagenMark />
+  );
+  return (
+    <CardFrame branding={branding} line={line} mark={mark}>
+      {children}
+    </CardFrame>
+  );
+}
+
+/** The card's layout. With `reveal`, the intro's stylesheet, its parts move. */
+export function CardFrame({
+  branding,
+  line,
+  mark,
+  reveal,
+  children,
+}: {
+  branding: Branding;
+  line: string;
+  mark: ReactNode;
   reveal?: string;
   children: ReactNode;
 }) {
@@ -52,8 +74,7 @@ export function TitleCard({
     return () => media.removeEventListener("change", apply);
   }, []);
 
-  const own = Boolean(branding.logo);
-  const moving = reveal !== undefined && !own;
+  const moving = reveal !== undefined;
   return (
     <main
       className="relative flex h-full flex-col items-center justify-center overflow-clip px-6 text-center"
@@ -63,9 +84,9 @@ export function TitleCard({
       style={{ "--splash-mark": CARD_MARK, "--splash-lift": CARD_LIFT } as CSSProperties}
     >
       {moving && <style>{reveal}</style>}
-      <div className="flex flex-col items-center">
+      <div className={`${moving ? "splash-card" : ""} flex flex-col items-center`}>
         <span className="grid size-[var(--splash-mark)] place-items-center [&>svg]:size-full">
-          {markless ? null : own ? <BrandMark branding={branding} fill /> : <HumagenMark />}
+          {mark}
         </span>
         <div className="relative mt-[calc(var(--splash-mark)*0.36)]">
           <h1
@@ -86,9 +107,8 @@ export function TitleCard({
           {line}
         </p>
       </div>
-      <div
-        className={`${moving ? "splash-foot" : ""} absolute inset-x-6 bottom-8 flex flex-wrap items-center justify-center gap-3 text-aui-sm text-aui-muted`}
-      >
+      {/* What to do is there from the first frame, below anywhere the cubes fly. */}
+      <div className="absolute inset-x-6 bottom-8 flex flex-wrap items-center justify-center gap-3 text-aui-sm text-aui-muted">
         {children}
       </div>
     </main>
@@ -96,8 +116,8 @@ export function TitleCard({
 }
 
 /**
- * The card once a person has signed out, or when a sign-in did not finish:
- * the name, the line that says which, and the way back in, still.
+ * The card once a person has signed out, or a sign-in did not finish, with
+ * the way back in. Still for a logo, no mark, or intro code that cannot be read.
  */
 export function SignedOut({
   branding,
@@ -111,11 +131,22 @@ export function SignedOut({
   markless?: boolean;
 }) {
   const words = defaultCopy.splash;
+  const [still, setStill] = useState(false);
+  const said = line ?? words.signedOut;
+  const way = (
+    <a className={primary} href={signIn}>
+      {words.signIn}
+    </a>
+  );
+  if (still || markless || branding.logo)
+    return (
+      <TitleCard branding={branding} line={said} markless={markless}>
+        {way}
+      </TitleCard>
+    );
   return (
-    <TitleCard branding={branding} line={line ?? words.signedOut} markless={markless}>
-      <a className={primary} href={signIn}>
-        {words.signIn}
-      </a>
-    </TitleCard>
+    <TitleIntro branding={branding} line={said} onUnavailable={() => setStill(true)}>
+      {way}
+    </TitleIntro>
   );
 }

@@ -302,7 +302,7 @@ test("a shared thread shows people by name and agents by theirs and where it is 
   assert.deepEqual(opened, ["Globex/renewals"]);
 });
 
-test("a conversation's composer floats over it with its footer: the approval mode on the left, the usage ring on the right", async () => {
+test("a conversation's composer floats over it with its footer, the usage ring on the right; the approval mode is in the bar, as on Home", async () => {
   room({
     "GET /api/threads/th-0123456789abcdef/usage": () => ({
       runs: 0,
@@ -321,13 +321,12 @@ test("a conversation's composer floats over it with its footer: the approval mod
   );
   const left = footer.querySelector<HTMLElement>('[data-layer="composer-footer-start"]');
   assert.ok(left);
-  assert.ok(within(left).getByRole("button", { name: /^Approval mode/ }));
-  assert.equal(
-    within(screen.getByRole("form", { name: "Message" })).queryByRole("button", {
+  // One place for the approval mode on every screen (DES-096): before Send, in the bar.
+  assert.equal(within(footer).queryByRole("button", { name: /^Approval mode/ }), null);
+  assert.ok(
+    within(screen.getByRole("form", { name: "Message" })).getByRole("button", {
       name: /^Approval mode/,
     }),
-    null,
-    "the bar itself holds only +, the words, Send and the microphone",
   );
   const ring = within(footer).getByRole("button", { name: /Open usage$/ });
   assert.ok(!left.contains(ring), "the ring is on the right");

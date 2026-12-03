@@ -225,6 +225,12 @@ export const Storage = lazyPage(
     title: () => nav.artifacts,
   },
 );
+/** The friendly intro on the signed-out card: the act and the name, read when that card shows. */
+export const TitleIntro = lazyPage(
+  () => import("./TitleIntro.tsx"),
+  (m) => m.IntroCard,
+  { frame: "none" },
+);
 export const Usage = lazyPage(
   () => import("./Usage.tsx"),
   (m) => m.Usage,

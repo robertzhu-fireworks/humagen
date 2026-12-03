@@ -183,7 +183,8 @@ test("Home's headline mark hops at rest and thinks while a send is under way, in
   const rest = home(false);
   const mark = markOf(rest.container);
   assert.equal(mark?.getAttribute("data-motion"), "idle");
-  assert.equal(mark?.getAttribute("width"), "36", "its size is kept");
+  // Above the question, on the composer's center line (DES-096).
+  assert.equal(mark?.getAttribute("width"), "44", "its size is kept");
   // The brand's own black or white, never an agent's color.
   assert.match(mark?.parentElement?.className ?? "", /\btext-aui-fg\b/);
   assert.ok(!rest.container.querySelector("[data-accent], .aui-entry-mark, .aui-orb-mark"));
@@ -191,7 +192,7 @@ test("Home's headline mark hops at rest and thinks while a send is under way, in
 
   const sent = home(true);
   assert.equal(motionOf(sent.container), "thinking");
-  assert.equal(markOf(sent.container)?.hasAttribute("data-small"), false, "the full range at 36px");
+  assert.equal(markOf(sent.container)?.hasAttribute("data-small"), false, "the full range at 44px");
   sent.unmount();
 
   // A workspace with a logo of its own: its logo, still, at rest and while it sends.

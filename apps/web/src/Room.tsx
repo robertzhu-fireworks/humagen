@@ -434,7 +434,7 @@ function RoomComposer({
         onLiveVoice={
           thread && live !== undefined ? (fallback) => setTalking({ fallback }) : undefined
         }
-        trailing={trailing}
+        inputEnd={trailing}
         footer={footer}
         note={commands !== undefined && commandHint(draft, commands)}
         hold={(text, files) => commandHold(text, files, commands)}
@@ -1501,16 +1501,17 @@ export function ThreadRoom({
                             thread={id}
                             postOnly={postOnly}
                             onPostOnlySent={() => setPostOnly(false)}
+                            trailing={<ApprovalToggle thread={th} me={handle || me} />}
                             footer={(() => {
                               // The ring reads again as runs end.
                               const runs = turns.flatMap((turn) => (turn.run ? [turn.run] : []));
                               return (
                                 <ComposerFooter
-                                  // Left, in order: project, image (footerStart), then approval.
+                                  // Left, in order: image (footerStart), then who answers. The approval
+                                  // mode is in the bar, before Send, as on Home.
                                   start={
                                     <>
                                       {footerStart}
-                                      <ApprovalToggle thread={th} me={handle || me} />
                                       {page.whoAnswers && id.startsWith("s_") && (
                                         <WhoAnswersControl
                                           thread={th}
