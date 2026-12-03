@@ -264,7 +264,7 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFu
 			p, err = openaiAdapter(openai.Config{APIKey: key, Identity: id, Model: saigetypes.ModelID(s.Model)}, b)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("%w: agent %q: %v", native.ErrInvalid, s.Name, err)
+			return nil, fmt.Errorf("%w: agent %q: %w", native.ErrInvalid, s.Name, err)
 		}
 		r, err := retry.New(p, retry.DefaultConfig())
 		if err != nil {

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -38,6 +39,17 @@ func TestEveryModelKindBuildsWithItsKey(t *testing.T) {
 	}
 	if _, err := modelProvider("anthropic", "a", spec.ModelBlock{Key: &spec.Ref{Ref: "env:K"}}, credref.Resolver{LookupEnv: func(string) (string, bool) { return "", false }})(native.Spec{Name: "a", Model: "m"}); err == nil {
 		t.Error("an unset key built a provider")
+	}
+}
+
+func TestModelProviderPreservesConfigurationErrors(t *testing.T) {
+	keys := credref.Resolver{LookupEnv: func(string) (string, bool) { return "k", true }}
+	limit := 128
+	b := spec.ModelBlock{Key: &spec.Ref{Ref: "env:K"}, MaxOutputTokens: &limit}
+	build := modelProvider("google", "google", b, keys)
+	p, err := build(native.Spec{Name: "agent", Model: "gemini-embedding-001"})
+	if p != nil || !errors.Is(err, native.ErrInvalid) || !errors.Is(err, saigetypes.ErrInvalidModelConfig) {
+		t.Fatalf("provider = %v, error = %v, want a classified model configuration error", p, err)
 	}
 }
 
