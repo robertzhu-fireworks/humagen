@@ -121,7 +121,7 @@ func (s *Store) DiscardWorkingRun(ctx context.Context, tenant, thread, run strin
 		return err
 	}
 	id := hashOf([]byte(run)) + "/"
-	for _, prefix := range []string{workingPinPrefix(tree) + id, tree.Key() + "#stage/" + id} {
+	for _, prefix := range []string{workingPinPrefix(tree) + id, tree.Key() + "#stage/" + id, tree.Key() + "#checkpoint/" + id} {
 		for {
 			records, next, err := s.st.List(ctx, nsTrees, tenant, state.Query{Prefix: prefix, Limit: MaxPage})
 			if err != nil {
@@ -148,10 +148,15 @@ func (s *Store) DiscardWorkingRun(ctx context.Context, tenant, thread, run strin
 // working copy is still available. Stage errors must fail the model activity
 // before it records an outcome. An empty change set is still staged.
 func (s *Store) StageWorkingActivity(ctx context.Context, a WorkingActivity, target Target) error {
+	_, stage, _ := a.keys()
+	return s.saveWorkingSnapshot(ctx, a, stage, target)
+}
+
+func (s *Store) saveWorkingSnapshot(ctx context.Context, a WorkingActivity, key string, target Target) error {
 	if err := a.valid(); err != nil {
 		return err
 	}
-	pin, stage, _ := a.keys()
+	pin, _, _ := a.keys()
 	rec, err := s.st.Lookup(ctx, nsTrees, a.Tenant, pin)
 	if err != nil {
 		return err
@@ -176,7 +181,7 @@ func (s *Store) StageWorkingActivity(ctx context.Context, a WorkingActivity, tar
 		if err != nil {
 			return err
 		}
-		return s.st.Write(ctx, nsTrees, state.PutAt(a.Tenant, pin, latest.Value, latest.Version), state.Put(a.Tenant, stage, raw))
+		return s.st.Write(ctx, nsTrees, state.PutAt(a.Tenant, pin, latest.Value, latest.Version), state.Put(a.Tenant, key, raw))
 	})
 }
 
@@ -225,6 +230,7 @@ func (s *Store) PublishWorkingActivity(ctx context.Context, a WorkingActivity) (
 			return []state.Op{
 				state.Create(a.Tenant, closed, []byte("{}")), state.Delete(a.Tenant, closed),
 				state.Create(a.Tenant, published, raw), state.DeleteAt(a.Tenant, stage, staged.Version), state.DeleteAt(a.Tenant, pin, base.Version),
+				state.Delete(a.Tenant, a.checkpointKey()),
 			}
 		}}, nil
 	})
