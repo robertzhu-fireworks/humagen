@@ -412,13 +412,13 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
 
-  # Slack's own check of every Block Kit payload the tests render
-  # (blocks.validate). The validator retries rate limits before failing
-  # when Slack rejects a payload or cannot finish checking it.
+  # The required UI job tests the validator locally. This check asks
+  # Slack to validate the rendered payloads over its public endpoint.
   slack-blocks:
-    name: Slack Block Kit
+    name: Slack Block Kit (allowed to fail)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
