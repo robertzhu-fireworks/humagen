@@ -14,8 +14,8 @@ Every release publishes the same version to each place:
 
 | Artifact | Where |
 |----------|-------|
-| Binaries for Linux and macOS, amd64 and arm64, with the console inside | [GitHub releases](https://github.com/urmzd/humagen/releases), with `SHA256SUMS` |
-| Container image | `ghcr.io/urmzd/humagen:X.Y.Z` (also `vX.Y.Z` and `latest`) |
+| Binaries for Linux and macOS, amd64 and arm64, with the console and the Slack app inside | [GitHub releases](https://github.com/urmzd/humagen/releases), with `SHA256SUMS` |
+| Container image, linux/amd64 and linux/arm64 | `ghcr.io/urmzd/humagen:X.Y.Z` (also `vX.Y.Z` and `latest`) |
 | Helm chart | `oci://ghcr.io/urmzd/charts/humagen`, version `X.Y.Z` |
 | Agent skills | [`.agents/skills`](https://github.com/urmzd/humagen/tree/main/.agents/skills), see [Agent skills](#agent-skills) |
 

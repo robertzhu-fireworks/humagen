@@ -24,8 +24,14 @@
 ARG GO_VERSION=1.27.4
 ARG NODE_VERSION=24
 
-# 1. The web console: a Vite build inside the pnpm workspace.
-FROM node:${NODE_VERSION}-alpine AS web
+# The image is built for linux/amd64 and linux/arm64. The console, the Slack
+# bundle and the Go binary are built on the builder's own platform (they are
+# JavaScript, or cross-compiled); only the runtime stage and the Node it
+# copies are the target's.
+
+# 1. The web console (a Vite build) and the Slack app, bundled into one file
+#    that runs with Node alone.
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS web
 WORKDIR /src
 RUN corepack enable
 # Manifests first, so the dependency layer is reused until they change.
@@ -35,15 +41,14 @@ COPY packages ./packages
 COPY examples/ui ./examples/ui
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
-RUN pnpm exec turbo run build --filter=@humagen/console
-# The Slack app (surfaces.slack) runs from its sources under Node. This is
-# the app with its production dependencies and the workspace packages it
-# imports, in one directory with no links out of it.
-RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    pnpm --filter @humagen/slack deploy --prod --legacy /out/slack
+RUN pnpm exec turbo run build --filter=@humagen/console --filter=@humagen/slack
 
-# 2. The Go binary, static, the way `make build` builds it.
-FROM golang:${GO_VERSION}-alpine AS go
+# Node for the platform the image is for: the Slack app runs on it.
+FROM node:${NODE_VERSION}-alpine AS node
+
+# 2. The Go binary, static, the way `make build` builds it, cross-compiled for
+#    the target platform.
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS go
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
@@ -60,8 +65,10 @@ COPY deploy/helm/humagen ./deploy/helm/humagen
 ARG VERSION=dev
 ARG COMMIT=none
 ARG DATE=unknown
+ARG TARGETOS
+ARG TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath \
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
       -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.date=${DATE}" \
       -o /out/humagen ./cmd/humagen
 
@@ -82,12 +89,12 @@ COPY --from=go /out/humagen /usr/local/bin/humagen
 # and `docker exec ... warp` written before the rename.
 RUN ln -s humagen /usr/local/bin/warp
 COPY --from=web /src/apps/console/dist /usr/share/warp/web
-# Node as the build used it, with the C++ runtime it links, and the Slack
-# app where the server looks for it (HUMAGEN_SLACK_APP_DIR). The app starts
-# only when a spec turns surfaces.slack on.
+# Node, with the C++ runtime it links, and the Slack app bundle where the
+# server looks for it (HUMAGEN_SLACK_APP_DIR). The app starts only when a
+# spec turns surfaces.slack on.
 RUN apk add --no-cache libstdc++
-COPY --from=web /usr/local/bin/node /usr/local/bin/node
-COPY --from=web /out/slack /usr/share/warp/slack
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=web /src/apps/slack/dist/main.mjs /usr/share/warp/slack/main.mjs
 
 # The workspace (agents' files and, with -storage=disk, published files'
 # bytes) lives under the user cache directory, which is pointed into the

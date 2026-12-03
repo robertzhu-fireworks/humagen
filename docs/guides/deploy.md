@@ -205,12 +205,16 @@ deployment that has used that route has some to lose.
 
 ## The image
 
-The [`Dockerfile`](https://github.com/urmzd/humagen/blob/main/Dockerfile) at the root builds the console (`pnpm
-install`, then `turbo run build --filter=@humagen/console`) and a static `humagen`
-(`CGO_ENABLED=0`, as `make build`), and ships them on Alpine:
+The [`Dockerfile`](https://github.com/urmzd/humagen/blob/main/Dockerfile) at the root builds the console and the
+Slack app bundle (`pnpm install`, then `turbo run build --filter=@humagen/console
+--filter=@humagen/slack`) and a static `humagen` (`CGO_ENABLED=0`, as `make
+build`), and ships them on Alpine with Node.js for the Slack app. It builds for
+linux/amd64 and linux/arm64: the console, the bundle and the binary are built
+on the builder's platform and cross-compiled, so only the last stage runs
+under emulation (`docker buildx build --platform linux/arm64 .`).
 
 - `humagen` at `/usr/local/bin/humagen` is the entrypoint, the console is at
-  `/usr/share/warp/web`.
+  `/usr/share/warp/web` and the Slack app at `/usr/share/warp/slack/main.mjs`.
 - It runs as uid 10001, with `HOME` and `XDG_CACHE_HOME` under the
   `/var/lib/warp` volume, so the workspace (agents' files, and `blobs/` with
   disk storage) persists there.

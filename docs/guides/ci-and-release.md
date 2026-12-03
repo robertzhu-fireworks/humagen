@@ -94,7 +94,7 @@ pushed image. Any other ref is built from source there, as before.
 | Job | Publishes | Where |
 |-----|-----------|-------|
 | Release | Tag `vX.Y.Z`, floating `vX`, changelog, GitHub release | This repository |
-| Image | The image, built once | Artifact Registry (private, for the GKE deploy) |
+| Image | The image for linux/amd64 and linux/arm64, built once | Artifact Registry (private, for the GKE deploy) |
 | Image | The same digest, tagged `X.Y.Z`, `vX.Y.Z`, `latest` | `ghcr.io/urmzd/humagen` (public) |
 | Chart | The chart, `version` and `appVersion` both `X.Y.Z` | `oci://ghcr.io/urmzd/charts/humagen` |
 | Binaries | `humagen_{linux,darwin}_{amd64,arm64}.tar.gz`, `install.sh`, `SHA256SUMS` | The GitHub release |

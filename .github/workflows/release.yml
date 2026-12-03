@@ -153,6 +153,9 @@ jobs:
           username: oauth2accesstoken
           password: ${{ steps.auth.outputs.access_token }}
 
+      # linux/arm64 as well as linux/amd64. Only the runtime stage runs under
+      # emulation; the console, the Slack bundle and the binary are cross-built.
+      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
 
       # A tag is written once, so a running pod's tag keeps its digest. The
@@ -192,6 +195,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: |
             ${{ env.REGISTRY }}/humagen:${{ env.TAG }}
