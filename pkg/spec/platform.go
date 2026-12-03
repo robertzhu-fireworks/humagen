@@ -466,11 +466,39 @@ type ModelBlock struct {
 	// own limit, since it takes a cap on every request, and the other kinds
 	// are sent none.
 	MaxOutputTokens *int `json:"max_output_tokens,omitempty"`
+	// NativeTools are the tools the block's provider may run itself for
+	// an agent granted the tool of the same name, such as web_search
+	// (NativeToolNames). Each runs only on a model whose catalog entry
+	// lists it. Left out, none: every tool runs in Humagen.
+	NativeTools []string `json:"native_tools,omitempty"`
 	// WorkloadIdentity authenticates kind anthropic or openai with workload
 	// identity federation in place of a key: the process proves who it is
 	// with an identity token, and the provider's SDK exchanges it for a
 	// short-lived access token. Left out, the block needs a key.
 	WorkloadIdentity *WorkloadIdentity `json:"workload_identity,omitempty"`
+}
+
+// NativeWebSearch is the native tool that searches the web inside the
+// provider's own call, in place of Humagen's web_search tool.
+const NativeWebSearch = "web_search"
+
+// NativeToolNames lists the native tools a model block may allow.
+func NativeToolNames() []string { return []string{NativeWebSearch} }
+
+// CheckNativeTools refuses a list of native tools that names one Humagen
+// cannot run, or names one twice.
+func CheckNativeTools(list []string) error {
+	seen := map[string]bool{}
+	for _, name := range list {
+		switch {
+		case !slices.Contains(NativeToolNames(), name):
+			return fmt.Errorf("native_tools: %q is not one of %s", name, strings.Join(NativeToolNames(), ", "))
+		case seen[name]:
+			return fmt.Errorf("native_tools: %q is named twice", name)
+		}
+		seen[name] = true
+	}
+	return nil
 }
 
 // The identity token sources a workload_identity block names.
@@ -1243,6 +1271,9 @@ func checkModel(kind string, b ModelBlock) error {
 	}
 	if b.MaxOutputTokens != nil && *b.MaxOutputTokens < 1 {
 		return fmt.Errorf("max_output_tokens is at least 1; leave it out for the model's own limit")
+	}
+	if err := CheckNativeTools(b.NativeTools); err != nil {
+		return err
 	}
 	// Every field is checked whatever else the block sets: a field this kind
 	// does not read is an error, never ignored.

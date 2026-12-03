@@ -42,7 +42,7 @@ type sentModel struct {
 
 func (a *sentModel) Stream(ctx context.Context, req saigetypes.Request) (<-chan saigetypes.Delta, error) {
 	var parts []string
-	for _, m := range req.Messages {
+	for _, m := range req.Messages.All() {
 		if u, ok := m.(saigetypes.UserMessage); ok {
 			for _, part := range u.Parts {
 				if t, ok := part.(saigetypes.TextPart); ok {

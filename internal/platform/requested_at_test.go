@@ -47,7 +47,7 @@ func TestALaterTurnReadsTheSessionFromTheCacheAndIsToldWhenItWasAsked(t *testing
 	if len(sent) != 2 {
 		t.Fatalf("%d requests", len(sent))
 	}
-	a, b := requestedAtmsgs(t, sent[0].Messages), requestedAtmsgs(t, sent[1].Messages)
+	a, b := requestedAtmsgs(t, sent[0].Messages.All()), requestedAtmsgs(t, sent[1].Messages.All())
 	if !strings.Contains(strings.Join(a, "\n"), "requested_at: ") || strings.Contains(a[0], "requested_at") {
 		t.Fatalf("run 1 was not told when it was asked in its request, or was told in its system prompt:\n%s", strings.Join(a, "\n"))
 	}

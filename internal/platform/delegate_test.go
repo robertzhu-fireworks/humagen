@@ -160,7 +160,7 @@ type recorded struct {
 
 func (r *recorded) Stream(ctx context.Context, req saigetypes.Request) (<-chan saigetypes.Delta, error) {
 	r.c.mu.Lock()
-	r.c.sent[r.agent] = append(r.c.sent[r.agent], fmt.Sprintf("%+v", req.Messages))
+	r.c.sent[r.agent] = append(r.c.sent[r.agent], fmt.Sprintf("%+v", req.Messages.All()))
 	r.c.raw[r.agent] = append(r.c.raw[r.agent], req)
 	shown := modelTurn{}
 	for _, d := range req.Tools {
@@ -170,7 +170,7 @@ func (r *recorded) Stream(ctx context.Context, req saigetypes.Request) (<-chan s
 		}
 		r.c.described[r.agent][d.Name] = d.Description
 	}
-	for _, m := range req.Messages {
+	for _, m := range req.Messages.All() {
 		switch m := m.(type) {
 		case saigetypes.AssistantMessage:
 			for _, part := range m.Parts {
