@@ -243,7 +243,7 @@ func (f *runFiles) Save(ctx context.Context, inst isolation.Instance) error {
 				errs, refused = append(errs, err), append(refused, err.Error())
 				continue
 			}
-			if dst.remove(name) == nil {
+			if dst.remove(ctx, name) == nil {
 				wrote = append(wrote, runs.SandboxFile{Path: name, Removed: true})
 			}
 		}
