@@ -75,6 +75,7 @@ export function ApprovalToggle({
   nameOf = (s) => s,
   pending = "ask",
   onPending,
+  onApprovalSaved,
   disabled = false,
   inlineClose,
 }: {
@@ -90,6 +91,8 @@ export function ApprovalToggle({
   /** The mode held for a session not started yet. */
   pending?: ApprovalMode;
   onPending?: (mode: ApprovalMode) => void;
+  /** Share the saved mode with other controls for this session. */
+  onApprovalSaved?: (approval: Thread["approval"]) => void;
 }) {
   const words = defaultCopy.approvals;
   const ready = useApproverReady();
@@ -111,7 +114,10 @@ export function ApprovalToggle({
     const was = approval;
     setApproval(next === "ask" ? undefined : { mode: next, by: me, at: new Date().toISOString() });
     coworking.setApprovalMode(thread.id, next).then(
-      (t) => setApproval(t.approval),
+      (t) => {
+        setApproval(t.approval);
+        onApprovalSaved?.(t.approval);
+      },
       (e) => {
         setApproval(was);
         setProblem(e instanceof ApiError && e.status === 403 ? e.message : words.failed);

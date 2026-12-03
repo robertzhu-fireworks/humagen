@@ -332,6 +332,46 @@ test("a conversation's composer floats over it with its footer, the usage ring o
   assert.ok(!left.contains(ring), "the ring is on the right");
 });
 
+test("reopening mobile settings keeps the saved approval mode before an event arrives", async () => {
+  const requested: string[] = [];
+  room({
+    "PUT /api/threads/th-0123456789abcdef/approval": (body) => {
+      const mode = (body as { mode: string }).mode;
+      requested.push(mode);
+      return {
+        ...page.thread,
+        approval: mode === "auto" ? { mode: "auto", by: "ana", at } : undefined,
+      };
+    },
+  });
+  const gear = within(screen.getByRole("group", { name: defaultCopy.dock.footer })).getByRole(
+    "button",
+    { name: defaultCopy.dock.settings },
+  );
+  const openApproval = async () => {
+    fireEvent.click(gear);
+    fireEvent.click(await screen.findByRole("button", { name: defaultCopy.approvals.label }));
+    return screen.findByRole("menu", { name: defaultCopy.approvals.label });
+  };
+
+  let menu = await openApproval();
+  const auto = within(menu).getByRole("menuitemradio", { name: /^Auto/ });
+  fireEvent.click(auto);
+  await screen.findByRole("button", { name: "Approval mode: Auto" });
+  fireEvent.keyDown(auto, { key: "Escape" });
+  await waitFor(() =>
+    assert.equal(screen.queryByRole("dialog", { name: defaultCopy.dock.settings }), null),
+  );
+  menu = await openApproval();
+  assert.equal(
+    within(menu).getByRole("menuitemradio", { name: /^Auto/ }).getAttribute("aria-checked"),
+    "true",
+  );
+  fireEvent.click(within(menu).getByRole("menuitemradio", { name: /^Manual/ }));
+  await screen.findByRole("button", { name: "Approval mode: Manual" });
+  assert.deepEqual(requested, ["auto", "ask"]);
+});
+
 test("the reader's messages sit on the right, everyone else's on the left under one name per run", async () => {
   const message = (id: string, by: string, name: string, text: string): ThreadTurn => ({
     kind: "message",

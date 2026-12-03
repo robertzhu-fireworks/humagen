@@ -49,6 +49,7 @@ export function WhoAnswersControl({
   agents,
   postOnly,
   onPostOnly,
+  onModeSaved,
   onHandedOff,
   canHandOff,
   canDecide,
@@ -68,6 +69,8 @@ export function WhoAnswersControl({
   /** The next message is posted only. */
   postOnly: boolean;
   onPostOnly: (on: boolean) => void;
+  /** Share the saved mode with other controls for this session. */
+  onModeSaved?: (mode: WhoAnswersMode) => void;
   /** The session as it reads once handed off. */
   onHandedOff?: (page: ThreadPage) => void;
   /** The reader may hand the session off: whoever started it, or an owner of its project. */
@@ -94,7 +97,9 @@ export function WhoAnswersControl({
     setChosen(true);
     setWhoAnswers(thread.id, next).then(
       (t) => {
-        if (t.who_answers) setMode(t.who_answers);
+        const saved = t.who_answers ?? next;
+        setMode(saved);
+        onModeSaved?.(saved);
       },
       (e) => {
         setMode(was.mode);

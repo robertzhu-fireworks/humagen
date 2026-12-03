@@ -1151,6 +1151,8 @@ export function ThreadRoom({
   }, [id, focus]);
 
   const th = page.thread;
+  const approvalSaved = (approval: ThreadPage["thread"]["approval"]) =>
+    setPage((p) => (p.thread.id === th.id ? { ...p, thread: { ...p.thread, approval } } : p));
   const place = usePlace(th);
   // The next message is posted only: chosen under the composer, cleared once sent.
   const [postOnly, setPostOnly] = useState(false);
@@ -1548,7 +1550,11 @@ export function ThreadRoom({
                             onPostOnlySent={() => setPostOnly(false)}
                             trailing={
                               <span className="hidden min-[30rem]:contents">
-                                <ApprovalToggle thread={th} me={handle || me} />
+                                <ApprovalToggle
+                                  thread={th}
+                                  me={handle || me}
+                                  onApprovalSaved={approvalSaved}
+                                />
                               </span>
                             }
                             footer={(() => {
@@ -1564,6 +1570,16 @@ export function ThreadRoom({
                                     agents={tags.agents}
                                     postOnly={postOnly}
                                     onPostOnly={setPostOnly}
+                                    onModeSaved={(mode) =>
+                                      setPage((p) =>
+                                        p.thread.id === th.id && p.whoAnswers
+                                          ? {
+                                              ...p,
+                                              whoAnswers: { ...p.whoAnswers, mode, chosen: true },
+                                            }
+                                          : p,
+                                      )
+                                    }
                                     canHandOff={started || owner}
                                     canDecide={started || owner}
                                     inlineClose={inlineClose}
@@ -1594,6 +1610,7 @@ export function ThreadRoom({
                                                 <ApprovalToggle
                                                   thread={th}
                                                   me={handle || me}
+                                                  onApprovalSaved={approvalSaved}
                                                   inlineClose={close}
                                                 />
                                               }
