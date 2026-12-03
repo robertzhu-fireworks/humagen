@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.252.1 (2026-12-03)
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.252.0...v0.252.1)
+
+
 ## 0.252.0 (2026-12-03)
 
 ### Features
