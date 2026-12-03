@@ -941,7 +941,7 @@ A turn uses the native tool only when all of these hold:
 1. The agent is granted the tool (`tools: [web_search]`). An agent without the grant gets no search of either kind.
 2. Every model the turn may call, its own and each fallback, runs on a block that lists the tool.
 3. saige's model catalog says each of those models supports the tool, and the provider's adapter can send it.
-4. Nothing would hold a call for a person. A native search runs inside the model call, so it cannot wait. The turn keeps Humagen's tool when the agent asks approval for `web_search`, when the operations policy asks before reads or forbids them, and when the run carries, or could gain, a person's private context: grounding sources, a tool that reads with a person's account, a tool group, `use_skill` or a corpus tool.
+4. Nothing would hold a call for a person. A native search runs inside the model call, so it cannot wait. The turn keeps Humagen's tool when the agent asks approval for `web_search`, when the operations policy asks before reads or forbids them, and when the run carries, or could gain, a person's private context: grounding sources, a tool that reads with a person's account, a tool group, `use_skill`, a corpus tool, or calls to other agents, including those started by mentions.
 
 Otherwise the turn keeps Humagen's own `web_search`, which searches from
 the server. A native search leaves no tool call and no source in the
@@ -952,7 +952,7 @@ provider takes a cap.
 | Kind | Native `web_search` |
 |------|---------------------|
 | `anthropic` | Anthropic's web search tool |
-| `google` | Grounding with Google Search |
+| `google` | Humagen’s tool runs. The current adapter does not request native search invocations. |
 | `openai`, `groq` | none: the adapter cannot send it, so Humagen's tool runs |
 
 A provider a workspace's administrators set up takes the same list as

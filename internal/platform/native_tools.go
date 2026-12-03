@@ -16,8 +16,8 @@ import (
 )
 
 // Native tools are tools a model's provider runs itself, inside its own
-// model call: web search is Anthropic's web search tool or Gemini's
-// grounding with Google Search. Their names are saige's server tool kinds
+// model call. Native web search uses Anthropic's web search tool.
+// Their names are saige's server tool kinds
 // (saigetypes.ServerToolKind), the same for every provider, and a model has
 // one when saige's model catalog lists it for that model and the provider's
 // adapter can send it (availableNativeTools).
@@ -96,6 +96,10 @@ func availableNativeTools(kind, model string) []string {
 	}
 	caps := catalog.MustLookup(saigetypes.ProviderName(kind), model)
 	for _, k := range caps.ServerTools {
+		// The current Google adapter does not request server-side tool invocations.
+		if kind == KindGoogle && k == saigetypes.ServerToolWebSearch {
+			continue
+		}
 		if caps.Supports(saigetypes.ServerTool{Kind: k}.Capability()) {
 			out = append(out, string(k))
 		}
@@ -182,16 +186,22 @@ var privateReaders = []string{ToolUseSkill, ToolCorpusSearch, ToolCorpusQuery, T
 // operations policy and private context gate call by call, whenever that
 // gate could act. That is a turn whose run already carries a person's
 // private context, one that could gain it (a tool that reads with a
-// person's account, a tool group, grounding sources), one whose agent asks
-// approval for web_search, and one whose operations policy asks before a
-// read or forbids it.
+// person's account, a tool group, grounding sources or an agent call), one
+// whose agent asks approval for web_search, and one whose operations policy
+// asks before a read or forbids it.
 func (p *Platform) nativeSafe(req runtime.Request) bool {
 	s := req.Definition.Spec
 	if len(s.Sources) > 0 || slices.Contains(s.Approvals, ToolWebSearch) {
 		return false
 	}
+	if len(s.Access.Spawn) > 0 || len(mentionedIn(req.Meta)) > 0 {
+		return false
+	}
+	if req.Meta[MetaPrivateLibraryContext] == "true" || req.Meta[MetaPersonalMemoryContext] == "true" {
+		return false
+	}
 	for _, name := range s.Tools {
-		if native.IsToolGroup(name) || slices.Contains(privateReaders, name) {
+		if name == ToolAgent || native.IsToolGroup(name) || slices.Contains(privateReaders, name) {
 			return false
 		}
 		if def, ok := p.runTool(name); ok && def.ActsForPerson {
@@ -202,6 +212,9 @@ func (p *Platform) nativeSafe(req runtime.Request) bool {
 		return false
 	}
 	if req.RunID != "" {
+		if p.ContextFlags.Has(req.Tenant, req.RunID) {
+			return false
+		}
 		if _, private := p.privateTree(req.Tenant, req.RunID); private {
 			return false
 		}

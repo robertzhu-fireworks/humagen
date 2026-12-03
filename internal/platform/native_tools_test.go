@@ -67,13 +67,14 @@ func (b nativeBuild) offered1() []string {
 }
 
 // An agent granted web_search runs the provider's own search when its model
-// has one and its provider allows it: Anthropic and Gemini models are given
-// the server tool and not Humagen's web_search, and keep web_fetch. An
-// OpenAI model has no native search its adapter can send, a provider that
+// has one and its provider allows it: eligible Anthropic models are given
+// the server tool and keep web_fetch. Gemini and OpenAI models keep
+// Humagen's web_search with the current adapters. A provider that
 // allows none is the default, and a chain whose fallback cannot search
 // natively keeps Humagen's tool for every model: each keeps web_search. So
 // does a turn whose search a person must approve, or that could read with a
-// person's own account, since a native search cannot wait for anyone.
+// person's own account, load a skill, or call another agent, since a
+// native search cannot wait for anyone.
 // An agent not granted web_search gets neither (default deny).
 func TestNativeWebSearchReplacesTheWebSearchToolOnlyWhereAllowedAndSupported(t *testing.T) {
 	webSearch := []saigetypes.ServerTool{saigetypes.WebSearchTool(5)}
@@ -86,25 +87,29 @@ func TestNativeWebSearchReplacesTheWebSearchToolOnlyWhereAllowedAndSupported(t *
 		grant     []string
 		fallback  *wire.ModelRef
 		approvals []string
+		spawn     []string
 		native    []saigetypes.ServerTool
 		offered   []string
 		notOffers []string
 	}{
 		{name: "anthropic", kind: platform.KindAnthropic, model: "claude-sonnet-5-5", allow: []string{spec.NativeWebSearch}, grant: both,
 			native: webSearch, offered: []string{platform.ToolWebFetch}, notOffers: []string{platform.ToolWebSearch}},
-		{name: "google", kind: platform.KindGoogle, model: "gemini-3-flash-preview", allow: []string{spec.NativeWebSearch}, grant: both,
-			native: webSearch, offered: []string{platform.ToolWebFetch}, notOffers: []string{platform.ToolWebSearch}},
+		{name: "google keeps the function", kind: platform.KindGoogle, model: "gemini-3-flash-preview", allow: []string{spec.NativeWebSearch}, grant: both, offered: both},
 		{name: "openai keeps the function", kind: platform.KindOpenAI, model: "gpt-5", allow: []string{spec.NativeWebSearch}, grant: both,
 			offered: both},
-		{name: "not allowed keeps the function", kind: platform.KindGoogle, model: "gemini-3-flash-preview", grant: both,
+		{name: "not allowed keeps the function", kind: platform.KindAnthropic, model: "claude-sonnet-5-5", grant: both,
 			offered: both},
-		{name: "a fallback without it keeps the function", kind: platform.KindGoogle, model: "gemini-3-flash-preview", allow: []string{spec.NativeWebSearch}, grant: both,
+		{name: "a fallback without it keeps the function", kind: platform.KindAnthropic, model: "claude-sonnet-5-5", allow: []string{spec.NativeWebSearch}, grant: both,
 			fallback: &wire.ModelRef{Provider: "o", Model: "gpt-5"}, offered: both},
-		{name: "asking approval keeps the function", kind: platform.KindGoogle, model: "gemini-3-flash-preview", allow: []string{spec.NativeWebSearch}, grant: both,
+		{name: "asking approval keeps the function", kind: platform.KindAnthropic, model: "claude-sonnet-5-5", allow: []string{spec.NativeWebSearch}, grant: both,
 			approvals: []string{platform.ToolWebSearch}, offered: both},
-		{name: "a tool that reads as the person keeps the function", kind: platform.KindGoogle, model: "gemini-3-flash-preview", allow: []string{spec.NativeWebSearch},
+		{name: "a tool that reads as the person keeps the function", kind: platform.KindAnthropic, model: "claude-sonnet-5-5", allow: []string{spec.NativeWebSearch},
 			grant: append(slices.Clone(both), platform.ToolSourceSearch), offered: both},
-		{name: "not granted gets neither", kind: platform.KindGoogle, model: "gemini-3-flash-preview", allow: []string{spec.NativeWebSearch}, grant: []string{platform.ToolWebFetch},
+		{name: "skill loading keeps the function", kind: platform.KindAnthropic, model: "claude-sonnet-5-5", allow: []string{spec.NativeWebSearch},
+			grant: append(slices.Clone(both), platform.ToolUseSkill), offered: both},
+		{name: "agent calls keep the function", kind: platform.KindAnthropic, model: "claude-sonnet-5-5", allow: []string{spec.NativeWebSearch},
+			grant: both, spawn: []string{"helper"}, offered: both},
+		{name: "not granted gets neither", kind: platform.KindAnthropic, model: "claude-sonnet-5-5", allow: []string{spec.NativeWebSearch}, grant: []string{platform.ToolWebFetch},
 			offered: []string{platform.ToolWebFetch}, notOffers: []string{platform.ToolWebSearch}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -120,6 +125,12 @@ func TestNativeWebSearchReplacesTheWebSearchToolOnlyWhereAllowedAndSupported(t *
 				t.Fatal(err)
 			}
 			agent := wire.AgentSpec{Name: "researcher", Provider: "m", Model: c.model, SystemPrompt: "Research.", Tools: c.grant}
+			if len(c.spawn) > 0 {
+				if _, err := p.Agents.Create(ctx, tenant, wire.AgentSpec{Name: "helper", Provider: "m", Model: c.model, SystemPrompt: "Help."}, "ada"); err != nil {
+					t.Fatal(err)
+				}
+				agent.Access.Spawn = c.spawn
+			}
 			agent.Approvals = c.approvals
 			if c.fallback != nil {
 				agent.Fallbacks = []wire.ModelRef{*c.fallback}
@@ -167,27 +178,27 @@ func TestModelNativeToolsReportsAvailableAllowedAndRuns(t *testing.T) {
 	p := startWith(t, platform.Config{ConfiguredModelsOnly: true, ModelKinds: (&nativeRecorder{}).kinds()})
 	ctx := t.Context()
 	admin := auth.Principal{Tenant: tenant, Subject: "ada", Roles: []auth.Role{auth.Admin}}
-	if _, err := p.SetModelProvider(ctx, admin, "g", platform.ModelProviderInput{Kind: platform.KindGoogle, Key: "k"}); err != nil {
+	if _, err := p.SetModelProvider(ctx, admin, "a", platform.ModelProviderInput{Kind: platform.KindAnthropic, Key: "k"}); err != nil {
 		t.Fatal(err)
 	}
-	got, err := p.ModelNativeTools(tenant, "g", "gemini-3-flash-preview")
+	got, err := p.ModelNativeTools(tenant, "a", "claude-sonnet-5-5")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Contains(got.Available, spec.NativeWebSearch) || len(got.Allowed) != 0 || len(got.Runs) != 0 {
 		t.Fatalf("a provider that allows nothing: %+v", got)
 	}
-	if _, err := p.SetModelProvider(ctx, admin, "g", platform.ModelProviderInput{Kind: platform.KindGoogle, Key: "k", NativeTools: &[]string{"code_execution"}}); !errors.Is(err, platform.ErrModelProvider) {
+	if _, err := p.SetModelProvider(ctx, admin, "a", platform.ModelProviderInput{Kind: platform.KindAnthropic, Key: "k", NativeTools: &[]string{"code_execution"}}); !errors.Is(err, platform.ErrModelProvider) {
 		t.Fatalf("an unknown native tool: %v", err)
 	}
-	if _, err := p.SetModelProvider(ctx, admin, "g", platform.ModelProviderInput{Kind: platform.KindGoogle, Key: "k", NativeTools: &[]string{spec.NativeWebSearch}}); err != nil {
+	if _, err := p.SetModelProvider(ctx, admin, "a", platform.ModelProviderInput{Kind: platform.KindAnthropic, Key: "k", NativeTools: &[]string{spec.NativeWebSearch}}); err != nil {
 		t.Fatal(err)
 	}
-	m, err := p.SetModelProvider(ctx, admin, "g", platform.ModelProviderInput{Kind: platform.KindGoogle, Key: "k2"})
+	m, err := p.SetModelProvider(ctx, admin, "a", platform.ModelProviderInput{Kind: platform.KindAnthropic, Key: "k2"})
 	if err != nil || !slices.Equal(m.NativeTools, []string{spec.NativeWebSearch}) {
 		t.Fatalf("a replacement that names no list: %+v, %v", m, err)
 	}
-	if got, err = p.ModelNativeTools(tenant, "g", "gemini-3-flash-preview"); err != nil || !slices.Equal(got.Runs, []string{spec.NativeWebSearch}) || got.Kind != platform.KindGoogle {
+	if got, err = p.ModelNativeTools(tenant, "a", "claude-sonnet-5-5"); err != nil || !slices.Equal(got.Runs, []string{spec.NativeWebSearch}) || got.Kind != platform.KindAnthropic {
 		t.Fatalf("allowed: %+v, %v", got, err)
 	}
 	if _, err := p.SetModelProvider(ctx, admin, "o", platform.ModelProviderInput{Kind: platform.KindOpenAI, Key: "k", NativeTools: &[]string{spec.NativeWebSearch}}); err != nil {
@@ -196,36 +207,54 @@ func TestModelNativeToolsReportsAvailableAllowedAndRuns(t *testing.T) {
 	if got, err = p.ModelNativeTools(tenant, "o", "gpt-5"); err != nil || len(got.Available) != 0 || len(got.Runs) != 0 || !slices.Equal(got.Allowed, []string{spec.NativeWebSearch}) {
 		t.Fatalf("openai: %+v, %v", got, err)
 	}
-	if _, err := p.ModelNativeTools("globex", "g", "gemini-3-flash-preview"); !errors.Is(err, wire.ErrNotFound) {
+	if _, err := p.SetModelProvider(ctx, admin, "g", platform.ModelProviderInput{Kind: platform.KindGoogle, Key: "k", NativeTools: &[]string{spec.NativeWebSearch}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = p.ModelNativeTools(tenant, "g", "gemini-3-flash-preview"); err != nil || slices.Contains(got.Available, spec.NativeWebSearch) || len(got.Runs) != 0 {
+		t.Fatalf("google: %+v, %v", got, err)
+	}
+	if _, err := p.ModelNativeTools("globex", "a", "claude-sonnet-5-5"); !errors.Is(err, wire.ErrNotFound) {
 		t.Fatalf("another workspace's provider: %v", err)
 	}
 	choices := p.ModelProviderChoices(tenant)
-	if i := slices.IndexFunc(choices, func(c platform.ModelProviderChoice) bool { return c.Name == "g" }); i < 0 || !slices.Equal(choices[i].NativeTools, []string{spec.NativeWebSearch}) {
+	if i := slices.IndexFunc(choices, func(c platform.ModelProviderChoice) bool { return c.Name == "a" }); i < 0 || !slices.Equal(choices[i].NativeTools, []string{spec.NativeWebSearch}) {
 		t.Fatalf("choices = %+v", choices)
 	}
 }
 
-// A provider the deployment declares, as production's Gemini is, runs native
+// A provider the deployment declares runs native
 // web search when its block allows it: the turn builds it through its native
 // model, and the agent is not offered Humagen's web_search.
 func TestADeclaredProviderRunsNativeWebSearch(t *testing.T) {
 	rec := &nativeRecorder{}
 	kinds := rec.kinds()
-	p := startWith(t, platform.Config{
-		ConfiguredModelsOnly: true,
-		DeclaredKinds:        map[string]string{"gemini": platform.KindGoogle},
-		Ext: platform.Extensions{
-			Providers: map[string]native.ProviderFunc{"gemini": kinds.Build(platform.KindGoogle, "gemini", spec.ModelBlock{}, nil)},
-			Native: map[string]platform.NativeModel{"gemini": {Allowed: []string{spec.NativeWebSearch}, Build: func(tools []saigetypes.ServerTool) native.ProviderFunc {
-				return kinds.BuildNative(platform.KindGoogle, "gemini", spec.ModelBlock{}, nil, tools)
-			}}},
-		},
-	})
-	ctx := t.Context()
-	if _, err := p.Agents.Create(ctx, tenant, wire.AgentSpec{Name: "writer", Provider: "gemini", Model: "gemini-3-flash-preview", SystemPrompt: "Write.", Tools: []string{platform.ToolWebSearch, platform.ToolWebFetch}}, "ada"); err != nil {
+	fromFile := platform.Extensions{
+		Providers: map[string]native.ProviderFunc{"anthropic": kinds.Build(platform.KindAnthropic, "anthropic", spec.ModelBlock{}, nil)},
+		Native: map[string]platform.NativeModel{"anthropic": {
+			Allowed: []string{spec.NativeWebSearch},
+			Build: func(tools []saigetypes.ServerTool) native.ProviderFunc {
+				return kinds.BuildNative(platform.KindAnthropic, "anthropic", spec.ModelBlock{}, nil, tools)
+			},
+		}},
+	}
+	options := platform.Extensions{Native: map[string]platform.NativeModel{"option": fromFile.Native["anthropic"]}}
+	merged, err := fromFile.Merge(options)
+	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := p.Converse(ctx, tenant, platform.Turn{ID: "t-gemini", Agent: "writer", Text: "look it up"})
+	if _, ok := merged.Native["option"]; !ok || len(fromFile.Native) != 1 || len(options.Native) != 1 {
+		t.Fatalf("native extensions: merged %v, input sizes %d and %d", merged.Native, len(fromFile.Native), len(options.Native))
+	}
+	p := startWith(t, platform.Config{
+		ConfiguredModelsOnly: true,
+		DeclaredKinds:        map[string]string{"anthropic": platform.KindAnthropic},
+		Ext:                  merged,
+	})
+	ctx := t.Context()
+	if _, err := p.Agents.Create(ctx, tenant, wire.AgentSpec{Name: "writer", Provider: "anthropic", Model: "claude-sonnet-5-5", SystemPrompt: "Write.", Tools: []string{platform.ToolWebSearch, platform.ToolWebFetch}}, "ada"); err != nil {
+		t.Fatal(err)
+	}
+	r, err := p.Converse(ctx, tenant, platform.Turn{ID: "t-anthropic", Agent: "writer", Text: "look it up"})
 	if err != nil {
 		t.Fatal(err)
 	}

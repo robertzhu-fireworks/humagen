@@ -64,6 +64,7 @@ func (e Extensions) Merge(o Extensions) (Extensions, error) {
 	out := Extensions{
 		Providers:       maps.Clone(e.Providers),
 		Probes:          maps.Clone(e.Probes),
+		Native:          maps.Clone(e.Native),
 		SourceProviders: maps.Clone(e.SourceProviders),
 		Catalogs:        slices.Concat(e.Catalogs, o.Catalogs),
 		ToolStore:       e.ToolStore, Resolver: e.Resolver,
@@ -76,6 +77,15 @@ func (e Extensions) Merge(o Extensions) (Extensions, error) {
 			return Extensions{}, fmt.Errorf("platform: model provider %q is declared twice", name)
 		}
 		out.Providers[name] = fn
+	}
+	if len(o.Native) > 0 && out.Native == nil {
+		out.Native = make(map[string]NativeModel, len(o.Native))
+	}
+	for name, model := range o.Native {
+		if _, dup := out.Native[name]; dup {
+			return Extensions{}, fmt.Errorf("platform: native model provider %q is declared twice", name)
+		}
+		out.Native[name] = model
 	}
 	if out.Probes == nil {
 		out.Probes = map[string]Probe{}
