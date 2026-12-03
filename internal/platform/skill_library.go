@@ -11,7 +11,9 @@ import (
 	"sync"
 	"time"
 
+	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/event"
+	"github.com/urmzd/saige/flow/runtime"
 
 	"github.com/urmzd/humagen/internal/wire"
 
@@ -291,7 +293,10 @@ func judgeSkillTest(run runs.Run, events []event.Envelope) (result library.TestR
 		if e.Run != run.ID {
 			continue
 		}
-		seen[e.Seq>>20] = append(seen[e.Seq>>20], e.Seq&(1<<20-1))
+		if !skillTestDualClose(e) {
+			band := e.Seq / runtime.DefaultStride
+			seen[band] = append(seen[band], e.Seq%runtime.DefaultStride)
+		}
 		switch b := e.Data.(type) {
 		case event.Accepted:
 			accepted = true
@@ -339,6 +344,26 @@ func judgeSkillTest(run runs.Run, events []event.Envelope) (result library.TestR
 		}
 	}
 	return result, ""
+}
+
+// skillTestDualClose identifies a status twin in the reserved slot just
+// before the next attempt band. The gap between the last regular event and
+// this slot is put there by Saige, so the twin cannot mark a gap in delivery.
+func skillTestDualClose(e event.Envelope) bool {
+	if e.Seq%runtime.DefaultStride != runtime.DefaultStride-1 {
+		return false
+	}
+	m, ok := e.Data.(event.Message)
+	if !ok || len(m.Parent) > 0 || m.Role != string(saigetypes.RoleSystem) {
+		return false
+	}
+	phase, _ := m.Status()
+	switch saigetypes.RunPhase(phase) {
+	case saigetypes.RunParked, saigetypes.RunCompleted, saigetypes.RunFailed, saigetypes.RunStopped:
+		return true
+	default:
+		return false
+	}
 }
 
 // contiguous reports whether each attempt's event numbers run without a gap
