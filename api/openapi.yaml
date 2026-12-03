@@ -20952,6 +20952,15 @@ components:
         parent:
           type: array
           items: {type: string}
+        text_provenance:
+          description: Whether a certified assistant text fragment also has a legacy record in this run.
+          type: string
+          enum: [twin, sole]
+        legacy_text_seq:
+          description: The legacy text record's sequence when the publisher assigned it.
+          type: integer
+          format: int64
+          minimum: 1
     ParkedPayload:
       description: The body of `run.parked.v1`.
       type: object
