@@ -227,14 +227,6 @@ func (s *Store) Install(ctx context.Context, tenant string, who Actor, m Mount, 
 		return Installed{}, err
 	}
 	m.Dir = dir
-	var working workingFileWriter
-	if m.Tree.Kind == FilesKind {
-		var ok bool
-		working, ok = t.(workingFileWriter)
-		if !ok {
-			return Installed{}, fmt.Errorf("%w: working files need a target with executable modes", ErrInvalid)
-		}
-	}
 	v, err := s.Head(ctx, tenant, who, m.Tree)
 	if err != nil {
 		return Installed{}, err
