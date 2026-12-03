@@ -94,7 +94,7 @@ import { DrawerButton, Sidebar, useEdgeSwipe } from "./Sidebar.tsx";
 import { type ShellList, shellLists } from "./shellLists.ts";
 import { DRAWER_BELOW, SIDEBAR_KEY, sidebarStartsOpen } from "./sidebarState.ts";
 import { syncThemeColor } from "./standalone.ts";
-import { SignedOut, TitleCard } from "./TitleCard.tsx";
+import { readIntro, SignedOut, TitleCard } from "./TitleCard.tsx";
 import { arrive, FIRST_HOLD_MS, settled } from "./transition.ts";
 import {
   type AgentProfile,
@@ -225,7 +225,12 @@ export function App({
     // Signed out, the workspace's branding is behind sign-in, and the card
     // shows the deployment's. A workspace logo that cannot be drawn there
     // leaves its place empty rather than show Humagen's mark.
-    setSession({ state: "signed-out", markless: Boolean(branding.logo) && !servedBranding().logo });
+    void readIntro().then(() =>
+      setSession({
+        state: "signed-out",
+        markless: Boolean(branding.logo) && !servedBranding().logo,
+      }),
+    );
   };
   // Signed in, and no rule grants a role: there is no console to show.
   if (noRole(session.me))

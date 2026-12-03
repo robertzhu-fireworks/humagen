@@ -1105,6 +1105,7 @@ body {
   .humagen-composer-row { flex-wrap: wrap; }
   .humagen-composer-row > .humagen-composer-input { order: -1; flex-basis: 100%; }
   .humagen-composer-row > [data-approval-mode] { margin-inline-start: auto; }
+  .humagen-composer-row > .humagen-composer-send { margin-left: 0; }
 }
 @container composer (max-width: 36rem) {
   .humagen-composer { border-radius: 1rem; }

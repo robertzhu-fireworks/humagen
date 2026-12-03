@@ -136,8 +136,39 @@ test("someone else's choice is named, and a refusal puts the mode back", async (
   const menu = await screen.findByRole("menu");
   assert.ok(menu.textContent?.includes(words.chosenBy("Mira")));
   fireEvent.click(screen.getByRole("menuitemradio", { name: /^Manual/ }));
-  await screen.findByRole("alert");
+  const said = await screen.findByRole("alert");
+  // It floats as the bar's note, so the bar's words keep their width.
+  for (const cls of ["absolute", "bottom-full"])
+    assert.match(said.className, new RegExp(`\\b${cls}\\b`));
   assert.ok(screen.getByRole("button", { name: "Approval mode: Auto, chosen by Mira" }));
+});
+
+test("a refused change says why above the control, and the next change that works clears it", async () => {
+  let refuse = true;
+  net = stubFetch({
+    "GET /api/agents": () => approver("anthropic"),
+    "GET /api/model-providers": () => providers,
+    "PUT /api/threads/th-1/approval": (body) =>
+      refuse
+        ? new Response(JSON.stringify({ error: "Only the session's owner may change this." }), {
+            status: 403,
+          })
+        : {
+            id: "th-1",
+            approval:
+              (body as { mode: string }).mode === "auto"
+                ? { mode: "auto", by: "ada", at: "2026-11-03T00:00:00Z" }
+                : undefined,
+          },
+  });
+  render(<ApprovalToggle thread={{ id: "th-1" }} me="ada" />);
+  await pick("Approval mode: Manual", "auto");
+  const said = await screen.findByRole("alert");
+  assert.match(said.textContent ?? "", /owner/);
+  assert.match(said.className, /\babsolute\b/);
+  refuse = false;
+  await pick("Approval mode: Manual", "auto");
+  await waitFor(() => assert.equal(screen.queryByRole("alert"), null));
 });
 
 test("with no session yet the choice is held, and an approver with no model says every action waits", async () => {

@@ -236,7 +236,7 @@ export function SettingsMenu({
   const imageFixed = fixed ?? (options === null ? setup.unreadable : undefined);
   // An image is chosen only where runs are sandboxed: elsewhere, and while that
   // is still being read, the row is left out rather than say there is none.
-  const noImages = !fixed && options !== null && !options?.isolated;
+  const noImages = options !== null && !options?.isolated;
 
   const rows: PaneMenuRow[] = [
     attachmentRow(onAttach),

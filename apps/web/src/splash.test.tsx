@@ -7,14 +7,12 @@ import type { Me } from "./api.ts";
 import { CARD_LIFT, CARD_MARK } from "./boot.ts";
 import { bootMarkup } from "./bootPage.ts";
 import { brandCopy, servedBranding } from "./branding.ts";
-import { TitleIntro } from "./pages.ts";
 import { Splash } from "./Splash.tsx";
 import { signInProblemLine } from "./signInProblem.ts";
-import { SignedOut, TitleCard } from "./TitleCard.tsx";
-import { IntroCard } from "./TitleIntro.tsx";
+import { readIntro, SignedOut, TitleCard } from "./TitleCard.tsx";
 
-// The signed-out card reads its intro on demand; read it now, so it renders here as it does once read.
-await TitleIntro.preload();
+// The signed-out card plays its intro once the code is read, as the console reads it on Sign Out.
+await readIntro();
 
 const nell = {
   principal: { subject: "mock-nobody", tenant: "default", kind: "user", name: "Nell Nobody" },
@@ -41,13 +39,6 @@ const splash = () =>
 const signedOut = (props: Partial<Parameters<typeof SignedOut>[0]> = {}) =>
   renderToStaticMarkup(
     <SignedOut branding={servedBranding("Humagen")} signIn="/auth/login" {...props} />,
-  );
-/** The signed-out card's friendly intro, as SignedOut draws it once its code is read. */
-const signedOutIntro = () =>
-  renderToStaticMarkup(
-    <IntroCard branding={servedBranding("Humagen")} line={defaultCopy.splash.signedOut}>
-      <a href="/auth/login">{defaultCopy.splash.signIn}</a>
-    </IntroCard>,
   );
 const unreachable = (branding = servedBranding("Humagen"), markless = false) =>
   renderToStaticMarkup(
@@ -81,7 +72,7 @@ test("a workspace says its own line in place of the console's", () => {
 
 test("a person with no role or signed out meets the friendly intro; the unreachable card stays still", () => {
   // The owner's call on 2026-12-02: the cubes with eyes fly in, go round and land as the mark.
-  for (const [name, html] of Object.entries({ splash: splash(), signedOut: signedOutIntro() })) {
+  for (const [name, html] of Object.entries({ splash: splash(), signedOut: signedOut() })) {
     assert.match(html, /class="mark-intro /, `${name} has no act`);
     assert.match(html, /splash-card/, `${name} does not settle after the act`);
     assert.doesNotMatch(html, /mark-intro-landing/, `${name} plays the landing alone`);
@@ -100,11 +91,11 @@ test("a person with no role or signed out meets the friendly intro; the unreacha
 });
 
 test("the way out or in is at the foot from the first frame, not after the act", () => {
-  for (const html of [splash(), signedOutIntro()]) {
+  for (const html of [splash(), signedOut()]) {
     assert.doesNotMatch(styles(html).join("\n"), /splash-foot/);
     assert.doesNotMatch(classesOf(html, "bottom-8"), /splash-foot/);
   }
-  assert.match(text(signedOutIntro()), /Sign In/);
+  assert.match(text(signedOut()), /Sign In/);
 });
 
 test("the name is revealed by a line that is drawn and then turns over", () => {
@@ -121,7 +112,7 @@ test("the name is revealed by a line that is drawn and then turns over", () => {
 });
 
 test("nothing moves on the splash for someone who asked for less motion", () => {
-  for (const html of [splash(), signedOutIntro()]) {
+  for (const html of [splash(), signedOut()]) {
     // The reveal's own stylesheet; the act's is MarkIntro's, checked with it (mark-acts.test.ts).
     const block = styles(html).find((b) => b.includes("splash-rule")) ?? "";
     const query = "@media (prefers-reduced-motion: no-preference) {";
@@ -136,6 +127,8 @@ test("nothing moves on the splash for someone who asked for less motion", () => 
 
 test("a card that waits on a person after the intro moves nothing at all", () => {
   for (const [name, html] of Object.entries({
+    // A sign-in that did not finish says why at once, with no act before it.
+    problem: signedOut({ line: signInProblemLine("expired") }),
     unreachable: unreachable(),
     ownLogo: signedOut({ branding: acme }),
     markless: signedOut({ markless: true }),
