@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.254.0 (2026-12-03)
+
+### Features
+
+- **platform**: add governed agent protocols, workflows and tracing (#706) ([0ae7f95](https://github.com/urmzd/humagen/commit/0ae7f9542298d5eeb8ed4ea7c56b9c68de03249e))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.253.0...v0.254.0)
+
+
 ## 0.253.0 (2026-12-03)
 
 ### Features
