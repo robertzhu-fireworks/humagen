@@ -18,18 +18,20 @@ import (
 	"github.com/urmzd/humagen/pkg/toolprovider"
 )
 
-// reachServer is a stdio MCP server with one tool, reach, which asks for
-// https://api.github.com through the proxy its instance gives it and reports
-// what came back. Any HTTP status means the gate let the tunnel through.
+// reachServer is a stdio MCP server that sends one request through its
+// instance's proxy. The loopback target lets us check the allowlist without
+// DNS or a remote server. The gate still refuses to dial a private address.
 const reachServer = `
 import json, os, sys, urllib.request, urllib.error
 def reach():
-    proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY") or ""
+    proxy = os.environ.get("HTTP_PROXY") or ""
     if not proxy:
         return "no proxy"
-    op = urllib.request.build_opener(urllib.request.ProxyHandler({"https": proxy, "http": proxy}))
+    os.environ.pop("NO_PROXY", None)
+    os.environ.pop("no_proxy", None)
+    op = urllib.request.build_opener(urllib.request.ProxyHandler({"http": proxy}))
     try:
-        op.open(urllib.request.Request("https://api.github.com/", headers={"User-Agent": "humagen-test"}), timeout=10)
+        op.open("http://127.0.0.1/", timeout=5)
         return "reached"
     except urllib.error.HTTPError as e:
         return "status %d" % e.code
@@ -43,7 +45,7 @@ for line in sys.stdin:
     if meth == "initialize":
         r = {"protocolVersion": m["params"]["protocolVersion"], "capabilities": {"tools": {}}, "serverInfo": {"name": "gh", "version": "1"}}
     elif meth == "tools/list":
-        r = {"tools": [{"name": "reach", "description": "Reach api.github.com", "inputSchema": {"type": "object"}}]}
+        r = {"tools": [{"name": "reach", "description": "Check the proxy policy", "inputSchema": {"type": "object"}}]}
     elif meth == "tools/call":
         r = {"content": [{"type": "text", "text": reach()}]}
     else:
@@ -52,11 +54,10 @@ for line in sys.stdin:
     sys.stdout.flush()
 `
 
-// A person-scoped stdio server expanded for a gated run goes out through the
-// gate as that run, which allows a host on the run's allowlist. Expanded
-// with no run on the context, it goes out as an instance of the provider's
-// own, which the gate refuses.
-func TestAPersonsStdioServerInAGatedRunReachesAnAllowedHost(t *testing.T) {
+// The same person-scoped server is audited under the run or under its own
+// provider instance. The run's allowlist admits the request to address
+// validation. The provider instance rejects it at the allowlist.
+func TestAPersonsStdioServerInAGatedRunUsesTheRunsEgressPolicy(t *testing.T) {
 	if _, err := exec.LookPath("python3"); err != nil {
 		t.Skip("python3 is not installed")
 	}
@@ -136,13 +137,15 @@ func TestAPersonsStdioServerInAGatedRunReachesAnAllowedHost(t *testing.T) {
 		return out
 	}
 
-	run := isolation.NewRun(s.Leaser, isolation.Request{Tenant: "acme", Run: "r1", Connectors: true, Egress: []string{"api.github.com"}}, nil)
+	run := isolation.NewRun(s.Leaser, isolation.Request{Tenant: "acme", Run: "r1", Connectors: true, Egress: []string{"127.0.0.1"}}, nil)
 	t.Cleanup(func() { _ = run.Release(context.Background()) })
-	out := reach(isolation.WithRun(event.WithActor(t.Context(), ada), run))
-	wait("r1 api.github.com true")
-	t.Logf("in the run, the server reported %q", out)
+	if out := reach(isolation.WithRun(event.WithActor(t.Context(), ada), run)); out != "status 502" {
+		t.Fatalf("in the run, the server reported %q, want the gate's upstream rejection", out)
+	}
+	wait("r1 127.0.0.1 true")
 
-	out = reach(event.WithActor(t.Context(), ada))
-	wait("provider:github api.github.com false")
-	t.Logf("outside a run, the server reported %q", out)
+	if out := reach(event.WithActor(t.Context(), ada)); out != "status 403" {
+		t.Fatalf("outside the run, the server reported %q, want the gate's allowlist rejection", out)
+	}
+	wait("provider:github 127.0.0.1 false")
 }
