@@ -15,7 +15,7 @@ import {
 } from "@humagen/render-web/ui/select";
 import type { MouseEvent, ReactNode } from "react";
 import { ConnectionLogo } from "./ConnectionLogo.tsx";
-import { AgentMark, MoreMenu, type PageAction } from "./ui.tsx";
+import { AgentMark, filterHeight, MoreMenu, type PageAction } from "./ui.tsx";
 
 /**
  * How an item's facts are shown: a state is a filled pill, a place or owner is
@@ -421,7 +421,7 @@ export function FilterSelect<T extends string>({
       value={value === "" ? ALL : value}
       onValueChange={(v) => onChange(v === ALL ? "" : (v as T))}
     >
-      <SelectTrigger aria-label={label} className="h-9 min-w-32 border-aui-border">
+      <SelectTrigger aria-label={label} className={`${filterHeight} min-w-32`}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent align="end">

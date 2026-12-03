@@ -31,6 +31,7 @@ import (
 	"github.com/urmzd/humagen/pkg/alerts"
 	"github.com/urmzd/humagen/pkg/artifacts"
 	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/nativefiles"
 	"github.com/urmzd/humagen/pkg/policy"
 	"github.com/urmzd/humagen/pkg/projects"
@@ -69,11 +70,11 @@ func FileTools() []string {
 // Bounds on a conversation's scratch directory.
 const (
 	// MaxFileBytes is the largest file an agent may write or publish.
-	MaxFileBytes = 2 << 20
+	MaxFileBytes = drive.MaxWorkingFileBytes
 	// MaxSandboxFiles is how many files one conversation may hold.
-	MaxSandboxFiles = 200
+	MaxSandboxFiles = drive.MaxWorkingFiles
 	// MaxSandboxBytes is how much one conversation may hold in all.
-	MaxSandboxBytes = 20 << 20
+	MaxSandboxBytes = drive.MaxWorkingBytes
 	// SandboxRetention is how long an untouched scratch directory is kept.
 	SandboxRetention = 7 * 24 * time.Hour
 	// previewChars is how much of a text file is kept as its preview.
@@ -125,7 +126,7 @@ func cleanPath(raw string) (string, error) {
 	if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
 		return "", fmt.Errorf("%w: %q is outside your working directory", ErrSandbox, raw)
 	}
-	if len(clean) > 240 {
+	if len(clean) > drive.MaxWorkingPathBytes {
 		return "", fmt.Errorf("%w: that path is too long", ErrSandbox)
 	}
 	return clean, nil
