@@ -1,5 +1,5 @@
 ---
-import { pages } from "../content/site";
+import { docs, pages } from "../content/site";
 import Base from "../layouts/Base.astro";
 
 const page = {
@@ -15,7 +15,7 @@ const page = {
     </h1>
     <p class="text-aui-base text-aui-muted">The address may be mistyped, or the page moved.</p>
     <p class="text-aui-base text-aui-muted">
-      <a href={pages.home.path}>Go to the home page</a> or <a href={pages.deploy.path}>read the deploy guide</a>.
+      <a href={pages.home.path}>Go to the home page</a> or <a href={docs.href}>read the docs</a>.
     </p>
   </div>
 </Base>

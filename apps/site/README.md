@@ -1,13 +1,13 @@
 <p align="center">
   <h1 align="center">Humagen Site</h1>
   <p align="center">
-    The withhumagen.com website: the product page, the deploy guide and the terms. Astro, static HTML.
+    The withhumagen.com website: the product page and terms. Astro, static HTML.
     <br /><br />
     <a href="https://withhumagen.com">Visit Site</a>
     &middot;
     <a href="https://github.com/urmzd/humagen/issues">Report Bug</a>
     &middot;
-    <a href="https://withhumagen.com/deploy">Deploy Guide</a>
+    <a href="https://docs.withhumagen.com/">Docs</a>
   </p>
 </p>
 
@@ -27,7 +27,7 @@
 
 ## Features
 
-- **Three pages:** the product page (`/`), the deploy guide (`/deploy`) and the terms (`/terms`).
+- **Two pages:** the product page (`/`) and the terms (`/terms`). The legacy `/deploy` URL forwards to the guide in the docs.
 - **One content module.** Every fact and line of copy lives in `src/content/site.ts`. Pages, metadata and `/llms.txt` read it.
 - **Search ready.** Canonical URLs, Open Graph and Twitter tags, JSON-LD, `robots.txt` and `sitemap.xml`.
 - **Social previews drawn at build time.** Each page gets a 1200 × 630 card from its copy, the Humagen mark and the console's tokens.
@@ -82,7 +82,7 @@ Start a fresh `make dev-live`, then run `SHOWCASE_PARTS=films make showcase` fro
 - **The flow.** The recorded session is pinned under the bar as the subject of its screen, with the four chapters beside it (under it on a phone, one at a time). It moves to each chapter's moment with the scroll, and fades before it leaves its pin so it never passes under the bar. Link model, skill and tool names to their documentation.
 - **No band behind a section.** No glow, gradient or second background behind the opening or any chapter. The glow behind the opening ended in a visible seam, and the owner called that split not clean (2026-12-03).
 - **One column edge.** The header, every section and the footer start on the same line: 1.25rem from the edge on a phone, 2.5rem from tablet width. The product page's column is 90rem at most, so the session can fill its screen; a document page's is 63rem.
-- **One name per destination.** A text link is sentence case and has no icon. The deploy guide is "Deploy guide" in the header, on the product page and in the footer.
+- **Docs and GitHub in the masthead.** The opening leads with "Read the docs", followed by "See a run". The last chapter links to the deployment options in the docs.
 - **One filled primary button per page.** Use the console’s neutral primary colors. Use outline buttons or text links for secondary actions.
 - **Copy** follows `packages/components/src/copy.ts`: Title Case buttons, sentence case elsewhere.
 
@@ -109,7 +109,7 @@ Pages build to `dist/<page>/index.html`. CloudFront rewrites `/deploy` to `/depl
 
 ## Documentation
 
-- [Deploy guide](../../docs/guides/deploy.md): the source for `/deploy`
+- [Deployment guides](../../docs/guides/deploy.md)
 - [Architecture overview](../../docs/architecture/overview.md): the status table the site cites
 - [AGENTS.md](../../AGENTS.md): context and rules for AI coding agents
 

@@ -18,6 +18,7 @@ the chart from `oci://ghcr.io/urmzd/charts`), start with [Install](install.md).
 | Your machine, while developing | `make dev` and `make web`: the API and the console with hot reload; `make tilt` runs both and Postgres under Tilt | [develop](develop.md) |
 | A local Kubernetes cluster | `make kind`: this checkout's image on kind through the chart | [below](#local-kubernetes-with-kind) |
 | Your machine or one host | Docker Compose: Humagen, Postgres, optional MinIO | [`deploy/compose`](https://github.com/urmzd/humagen/tree/main/deploy/compose) |
+| Private VM on Google Cloud | Docker Compose behind Tailscale, with Vertex AI | [Private Google Cloud VM](deploy-gcp-vm.md) |
 | Kubernetes | A Helm chart | [`deploy/helm/humagen`](https://github.com/urmzd/humagen/tree/main/deploy/helm/humagen) |
 | Kubernetes, from Git | Flux deploying that chart | [`deploy/flux`](https://github.com/urmzd/humagen/tree/main/deploy/flux) |
 | Wherever the spec says | `humagen deploy`: the spec's `deploy` slot picks `local`, `compose` or `kubernetes`, and `-o DIR` writes what it would apply and stops | [the spec](../reference/spec.md#deploying-it) |

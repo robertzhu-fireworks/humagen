@@ -21,6 +21,7 @@
 | [Typed learning dependencies](architecture/learning-dependencies.md) | Architecture | How skills and reviewed memory link back to the runs that produced them |
 | [Develop](guides/develop.md) | Guide | The API and the console with hot reload from `make dev` and `make web`; optionally all of it under Tilt, reusable by projects built on Humagen |
 | [Deploy](guides/deploy.md) | Guide | Run Humagen locally, with Compose, Helm, Flux or `humagen deploy` |
+| [Private Google Cloud VM](guides/deploy-gcp-vm.md) | Guide | Run Humagen on one private VM with Tailscale and Vertex AI |
 | [Build a distribution](guides/distribution.md) | Guide | A program of your own that runs Humagen with parts you add, started from `examples/distribution` |
 | [CI and release](guides/ci-and-release.md) | Guide | The sharded Go tests, when Release skips a second CI run, and the image each release pushes |
 | [GitHub and Slack trial](guides/integrations.md) | Guide | Set up a local trial with a GitHub installation and a Slack app |

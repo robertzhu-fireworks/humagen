@@ -9,8 +9,3 @@ export function inline(text: string): string {
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
 }
-
-/** The same text with the markup removed, for meta tags and alt text. */
-export function plain(text: string): string {
-  return text.replace(/`([^`]+)`/g, "$1").replace(/\*\*([^*]+)\*\*/g, "$1");
-}
