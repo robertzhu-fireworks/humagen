@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.246.2 (2026-12-03)
+
+### Bug Fixes
+
+- **console**: align filters and put hub actions beside their tabs (#683) ([8baed7a](https://github.com/urmzd/humagen/commit/8baed7a0f6ad512fe844a7a6f8a4e69b92985f91))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.246.1...v0.246.2)
+
+
 ## 0.246.0 (2026-12-03)
 
 ### Features
