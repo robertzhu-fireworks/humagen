@@ -41,6 +41,7 @@ import { moreOf, nudgeInto, revealAt } from "./layout.ts";
 import { href } from "./route.ts";
 
 export const field = inputClass;
+export const filterHeight = "h-9";
 
 // A button's label stays on one line: the button is one line tall.
 export const button = buttonVariants({ variant: "outline" });
@@ -302,6 +303,7 @@ export const pageColumn = "mx-auto w-full max-w-[68rem] px-5 md:px-10";
 /** The open hub tab and the phone shell's host for page headers. */
 export const PageChrome = createContext<{
   hubLabel?: string;
+  hubActions?: HTMLElement | null;
   bar?: HTMLElement | null;
 }>({});
 
@@ -340,12 +342,9 @@ export function Page({
   back?: { label: string; onClick: () => void };
   /** The page's own actions. The primary one goes last. */
   actions?: ReactNode;
-  /** Tabs under the header, sticking to the top while the page scrolls. What the page shows under them is a column of its own. */
+  /** The page's own sticky tabs. */
   tabs?: ReactNode;
-  /**
-   * An item's sections, as a list beside its content (one menu on a phone).
-   * A page under a hub's tabs uses these, never a second row of tabs.
-   */
+  /** Item sections, shown beside the content or in a phone menu. */
   sections?: PageSections;
   /** Conversation controls share a row with its left-aligned title. */
   layout?: "conversation";
@@ -357,7 +356,7 @@ export function Page({
   wide?: boolean;
   children: ReactNode;
 }) {
-  const { hubLabel, bar } = useContext(PageChrome);
+  const { hubLabel, hubActions } = useContext(PageChrome);
   if (layout === "conversation") {
     const head = (
       <>
@@ -395,17 +394,17 @@ export function Page({
   const width = narrow ? "max-w-3xl" : wide ? "max-w-[82rem]" : "max-w-[68rem]";
   const underHub = title === hubLabel;
   const tabbed = !!tabs || (underHub && !back);
-  // A page headed by its tabs has nothing else in its header: the title is
-  // kept for assistive technology, and the actions join the tab row.
+  // Keep a heading for assistive technology when tabs supply the visible header.
   const bare = tabbed && !back && !icon && !meta && !crumbs;
+  const actionHost = underHub && !back && !tabs ? hubActions : null;
   return (
     <div className="humagen-page aui-scroll min-h-0 flex-1 overflow-y-auto">
-      {/* Every page is one centered column, so a wide window never strands the content against the sidebar. */}
       <div
         className={`humagen-page-column @container humagen-fade mx-auto flex w-full ${width} flex-col gap-6 px-5 ${underHub ? "pt-6" : "pt-8"} pb-12 md:px-10`}
       >
         {bare && <h1 className="sr-only">{title}</h1>}
-        {bare && !tabs && actions && (
+        {actions && actionHost && createPortal(actions, actionHost)}
+        {bare && !tabs && !actionHost && actions && (
           <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
             {actions}
           </div>
@@ -415,7 +414,6 @@ export function Page({
             <div className="flex min-w-0 items-center gap-3">
               {icon}
               <div className="min-w-0">
-                {/* Where the page sits, on the title's own line, as one path: the list it came from, then the page. */}
                 {back && !bare ? (
                   <div className="flex min-w-0 items-baseline gap-2">
                     <nav aria-label="Breadcrumb" className="shrink-0">
@@ -444,8 +442,7 @@ export function Page({
                 {lede && !tabbed && <p className={pageLede}>{lede}</p>}
               </div>
             </div>
-            {/* The actions may shrink to the column, so on a narrow screen they wrap onto more lines instead of running off it. */}
-            {actions && (
+            {actions && !actionHost && (
               <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>
             )}
           </div>
@@ -478,10 +475,7 @@ export function Page({
             </div>
           </InBar>
         )}
-        {/*
-          Under tabs, what a tab shows is one column of its own. The tab strip draws a rule,
-          so a section that opens the column, and draws its rule only after something, draws none.
-        */}
+        {/* The tab strip supplies the divider above its content. */}
         {sections ? (
           <SectionLayout sections={sections}>{children}</SectionLayout>
         ) : tabs ? (
@@ -1084,7 +1078,9 @@ export function Segmented<T extends string>({
   // A fieldset is as wide as its content unless told otherwise, so min-w-0 lets it
   // fit the column; its choices then scroll inside the box, each on one line.
   return (
-    <fieldset className="inline-flex min-w-0 max-w-full rounded-aui border border-aui-border p-0.5">
+    <fieldset
+      className={`inline-flex ${filterHeight} pointer-coarse:h-auto min-w-0 max-w-full rounded-aui border border-input p-0.5`}
+    >
       <legend className="sr-only">{label}</legend>
       <div
         ref={strip}
@@ -1096,7 +1092,7 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={value === o.id}
             onClick={() => onChange(o.id)}
-            className="inline-flex h-8 pointer-coarse:h-11 pointer-coarse:min-w-11 justify-center shrink-0 items-center gap-1.5 whitespace-nowrap rounded-aui-sm px-2.5 text-aui-xs text-aui-muted transition-colors hover:text-aui-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent aria-pressed:bg-aui-hover aria-pressed:text-aui-fg motion-reduce:transition-none"
+            className="inline-flex h-[30px] pointer-coarse:h-11 pointer-coarse:min-w-11 justify-center shrink-0 items-center gap-1.5 whitespace-nowrap rounded-aui-sm px-2.5 text-aui-xs text-aui-muted transition-colors hover:text-aui-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent aria-pressed:bg-aui-hover aria-pressed:text-aui-fg motion-reduce:transition-none"
           >
             {o.icon}
             {o.label}
@@ -1695,7 +1691,7 @@ export function SearchField({
 }) {
   return (
     <div
-      className={`flex h-8 items-center gap-2 rounded-aui border border-[var(--humagen-rule)] bg-aui-bg px-2.5 text-aui-muted transition-colors focus-within:border-aui-accent focus-within:text-aui-fg ${className}`}
+      className={`flex ${filterHeight} items-center gap-2 rounded-aui border border-input bg-aui-bg px-2.5 text-aui-muted transition-colors focus-within:border-aui-accent focus-within:text-aui-fg ${className}`}
     >
       <SearchIcon />
       <input
@@ -2016,7 +2012,7 @@ export function Menu<T extends string>({
         className={
           quiet
             ? "inline-flex h-7 max-w-60 items-center gap-1 rounded-aui px-1.5 text-aui-sm text-aui-muted transition-colors hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent disabled:cursor-not-allowed disabled:opacity-50 aria-expanded:bg-aui-hover aria-expanded:text-aui-fg"
-            : "flex h-8 pointer-coarse:h-11 w-full min-w-0 items-center gap-2 rounded-aui border border-aui-border bg-aui-bg px-2.5 text-left text-aui-sm text-aui-fg transition-colors hover:border-aui-ring focus-visible:border-aui-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aui-ring disabled:cursor-not-allowed disabled:opacity-50 aria-expanded:border-aui-accent"
+            : `flex ${filterHeight} pointer-coarse:h-11 w-full min-w-0 items-center gap-2 rounded-aui border border-input bg-aui-bg px-2.5 text-left text-aui-sm text-aui-fg transition-colors hover:border-aui-ring focus-visible:border-aui-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aui-ring disabled:cursor-not-allowed disabled:opacity-50 aria-expanded:border-aui-accent`
         }
       >
         {shows === undefined && chosen?.mark}
