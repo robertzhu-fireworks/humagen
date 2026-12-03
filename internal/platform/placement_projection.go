@@ -59,7 +59,9 @@ type APIEvent struct {
 // context is scrubbed from the data. ok is false for an event the API never
 // sends: one outside the run family, or one whose data cannot be shown.
 func (p *Platform) ShownAPI(who auth.Principal, e event.Envelope) (APIEvent, bool) {
-	if event.Family(e.Type) != "run" || e.Tenant != who.Tenant {
+	// Raw message records can carry tool and citation parts that require
+	// the reader-specific projections on the legacy stream.
+	if event.Family(e.Type) != "run" || e.Tenant != who.Tenant || wire.IsJournalMessage(e.Type) {
 		return APIEvent{}, false
 	}
 	e = p.reviewEvent(context.Background(), e, &who)
