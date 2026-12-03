@@ -5531,6 +5531,10 @@ export interface RunMessageDeltaPayload {
   kind: string;
   data?: unknown;
   parent?: string[];
+  /** Whether a certified assistant text fragment also has a legacy record in this run. */
+  text_provenance?: "twin" | "sole";
+  /** The legacy text record's sequence when the publisher assigned it. */
+  legacy_text_seq?: number;
 }
 
 /** The body of `run.parked.v1`. */
