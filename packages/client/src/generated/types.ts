@@ -1455,6 +1455,46 @@ export interface SourceDependencies {
   unsupported: ("skills" | "memory")[];
 }
 
+/** A review a run submitted with the `submit_review` tool: the model's
+verdict, summary and findings, the commit the host pinned, and once
+GitHub accepted it, the event it posted with and its id and address.
+ */
+export interface RunReview {
+  /** The reviewed commit the host pinned. */
+  head: string;
+  /** The pull request's repository, `owner/name`. Absent outside GitHub. */
+  repo?: string;
+  /** The pull request's number. Absent outside GitHub. */
+  number?: number;
+  verdict: "approve" | "comment" | "request_changes";
+  /** The GitHub event the host posted the review with. Absent until it posted. */
+  event?: string;
+  summary: string;
+  findings: RunReviewFinding[];
+  /** GitHub's id of the posted review. */
+  id?: number;
+  /** GitHub's address of the posted review. */
+  url?: string;
+  /** Names the call's arguments, so a replay is told from a second call. */
+  digest: string;
+  at: string;
+  /** The call that claimed the right to post the review. */
+  claim?: string;
+  claimed_at?: string;
+}
+
+/** One finding of a submitted review. `id` is the host's, `f1` and on. */
+export interface RunReviewFinding {
+  id: string;
+  severity: "error" | "warning" | "info";
+  title: string;
+  path?: string;
+  line?: number;
+  side?: "LEFT" | "RIGHT";
+  body: string;
+  suggestion?: string;
+}
+
 /** One run and its place in the call tree and in its conversation. */
 export interface Run {
   /** The run's id, `r` and 32 hex digits, derived from the workspace and the trigger's id. */
@@ -1522,6 +1562,7 @@ for a run that acts for nobody (`asked_by`). The run uses nobody's
 credentials; this only records who asked.
  */
   requested_by?: string;
+  review?: RunReview;
   /** The run's budget in micro-USD. Zero means unmetered. */
   lease: number;
   /** The budget the run has leased to calls that have not ended, in
@@ -3488,6 +3529,10 @@ export interface Branding {
   logo_dark: string | null;
   /** The logo's text for a screen reader. */
   logo_alt: string;
+  /** Whether logo is an SVG, drawn at any size. A raster logo is never drawn larger than its pixels. */
+  logo_vector?: boolean;
+  /** Whether logo_dark is an SVG, the same way. False without logo_dark. */
+  logo_dark_vector?: boolean;
   /** Where the stylesheet of the palette and typefaces is served. Null when the branding sets neither. */
   style: string | null;
   /** The suggestions on an empty conversation, each shown only where its agent can answer. Null is the console's own; empty shows none. */

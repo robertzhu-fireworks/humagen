@@ -3156,9 +3156,15 @@ export const defaultCopy = {
     basedOn: (references: string[]) => `Based on: ${references.join("; ")}`,
   },
   /** A run the platform held at a limit, for a person to grant it more or stop it. */
-  /** A structured code review an agent returned (`humagen.github.review.v1`). */
+  /** A code review an agent submitted (`submit_review`), or answered with in a legacy format. */
   reviewReport: {
     title: "Review",
+    /** The verdict, as a status beside the title. */
+    verdict: {
+      approve: "Approved",
+      comment: "Commented",
+      request_changes: "Changes requested",
+    },
     unverified: "Unverified",
     openSession: "Open Session",
     openStep: "Open Step",
@@ -3567,6 +3573,22 @@ export const defaultCopy = {
     soon: "You do not have a role in this workspace yet. Ask an admin for one.",
     signedInAs: (name: string) => `Signed in as ${name}.`,
     signOut: "Sign Out",
+    /** The line under the name once a person has signed out, with the way back in at the foot. */
+    signedOut: "You are signed out.",
+    signIn: "Sign In",
+    /** In place of the console when the server cannot be reached, with a way to try again. */
+    unreachable: "The platform is not reachable. Check your connection, then try again.",
+    tryAgain: "Try Again",
+    /** Why a sign-in did not finish, on the sign-in card, by the reason the server gives. */
+    problems: {
+      elsewhere: "This sign-in started in another browser or tab. Sign in again here.",
+      expired: "This sign-in took too long and expired. Sign in again.",
+      refused: "Your identity provider did not sign you in.",
+      unverified: "This sign-in could not be verified. Sign in again.",
+      tailnet: "Open this page from your own device on the tailnet.",
+      iap: "Open this page at its own address, where Google signs you in.",
+      unknown: "This sign-in did not finish. Sign in again.",
+    },
   },
   /** A page of the console whose code could not be read, as after an update or without a network. */
   pageLoad: {
@@ -4075,6 +4097,8 @@ export const defaultCopy = {
     offlineBody:
       "The console needs a connection to show your agents and conversations. Nothing is lost: your work is on the server.",
     offlineRetry: "Try Again",
+    /** What a screen reader hears while the console loads, before its script has run. */
+    loading: "Loading",
   },
   /** Who holds a role in a project, and what it lets them do. */
   roles: {

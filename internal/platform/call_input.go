@@ -14,6 +14,7 @@ import (
 
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/call"
+	"github.com/urmzd/humagen/pkg/prompts"
 	"github.com/urmzd/humagen/pkg/runs"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/durable"
@@ -151,6 +152,9 @@ type callExecutor struct {
 	// given, by the provider's call id, called an agent whose run failed
 	// and was not retried (calledFailedForGood). Nil reports none.
 	calledFailed func(context.Context, runtime.Request, []string) bool
+	// reviewed checks the end of a run asked for a review: it fails, and
+	// is not retried, when the run did not submit one (submit_review.go).
+	reviewed func(context.Context, runtime.Request, bool) error
 }
 
 // maxFailedCalls bounds the failed agent calls a turn keeps to ask about.
@@ -285,6 +289,12 @@ func (e callExecutor) Turn(ctx context.Context, def turn.Pinned, in turn.Input, 
 			if _, pinned := wire.Meta(in.Trigger)[runs.MetaSkills]; pinned && resolved != asked && strings.HasSuffix(resolved, asked) {
 				req.Text = resolved[:len(resolved)-len(asked)] + req.Text
 			}
+			// A call is told when its tree was asked (prompts.MetaRequestedAt),
+			// the one trigger context it keeps: it is rendered into the text
+			// the journal records, so a replay sends the same bytes.
+			if at := wire.Meta(in.Trigger)[prompts.MetaRequestedAt]; at != "" {
+				req.Text = native.RequestText(req.Text, map[string]string{prompts.MetaRequestedAt: at})
+			}
 			// Provenance belongs in the journal, not in the model's prompt.
 			req.Meta = nil
 			in.Trigger = wire.Clone(in.Trigger)
@@ -395,6 +405,11 @@ func (e callExecutor) Turn(ctx context.Context, def turn.Pinned, in turn.Input, 
 			}
 		}
 		return out, err
+	}
+	if e.reviewed != nil && out.Stopped == nil && out.Parked == nil {
+		if err := e.reviewed(ctx, req, out.Forced); err != nil {
+			return turn.Result{}, durable.NonRetryable(err)
+		}
 	}
 	if format != nil {
 		if utf8.RuneCountInString(out.Text) > call.MaxOutputChars {

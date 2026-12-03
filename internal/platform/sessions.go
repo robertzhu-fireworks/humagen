@@ -150,7 +150,9 @@ type SessionView struct {
 // SeesSession checks the session and every parent: sharing a child never leaks
 // context from a parent whose access has since been revoked.
 func (p *Platform) SeesSession(who auth.Principal, id string) bool {
-	return p.Seer(who).Session(id)
+	// One decision reads the session's record once: deciding asks about it
+	// several times (its place, its channel, its ancestors, its forks).
+	return p.Seer(who).Snapshot().Session(id)
 }
 func (p *Platform) SessionRecord(ctx context.Context, who auth.Principal, id string) (threads.Thread, error) {
 	if !p.SeesSession(who, id) {
@@ -1076,7 +1078,13 @@ func readSessionCursor(raw string) (sessionPosition, error) {
 	return pos, nil
 }
 func (p *Platform) ReadSession(ctx context.Context, who auth.Principal, id, since, before string, summary bool, around ...string) (SessionView, error) {
-	th, err := p.SessionRecord(ctx, who, id)
+	// One reading of the session, so its record is read once however many of
+	// its turns ask where they live: on a database each read is a round trip.
+	seer := p.Seer(who).Snapshot()
+	if !seer.Session(id) {
+		return SessionView{}, threads.ErrNotFound
+	}
+	th, err := seer.record(id)
 	if err != nil {
 		return SessionView{}, err
 	}
@@ -1092,7 +1100,6 @@ func (p *Platform) ReadSession(ctx context.Context, who auth.Principal, id, sinc
 	if err != nil {
 		return SessionView{}, err
 	}
-	seer := p.Seer(who)
 	turns = seer.Turns(th, turns)
 	_, turns = p.ShowTurns(who.Tenant, seer.Thread(th), turns)
 	turns = p.AsksIn(ctx, who, turns)

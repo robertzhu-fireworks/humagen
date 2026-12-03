@@ -92,6 +92,20 @@ type Server struct {
 
 // Handler returns the server's routes.
 func (s *Server) Handler() http.Handler {
+	public, _ := s.Handlers()
+	return public
+}
+
+// Handlers is the handler for the listener people reach, and the machine
+// listener's (Authn.machineServer) over the same routes, or nil when there is
+// no sign-in to check machines with. The machine listener serves a route only
+// when the pattern this mux picks for the request is one the Slack app calls.
+func (s *Server) Handlers() (public, machine http.Handler) {
+	// A browser's sign-in problem is shown on the console's own card when
+	// there is a console to show it.
+	if s.Authn != nil {
+		s.Authn.console = s.WebDir != ""
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	mux.HandleFunc("GET /readyz", s.readyz)
@@ -306,7 +320,11 @@ func (s *Server) Handler() http.Handler {
 	// A cookie authenticates a browser without the page's consent, so a
 	// state-changing request from another origin is refused before it reaches
 	// a handler. Bearer callers are not browsers and are unaffected.
-	return s.Metrics.HTTP(s.Log, headers(http.NewCrossOriginProtection().Handler(mux)))
+	public = s.Metrics.HTTP(s.Log, headers(http.NewCrossOriginProtection().Handler(mux)))
+	if s.Authn != nil {
+		machine = s.Authn.machineServer(mux, public)
+	}
+	return public, machine
 }
 
 // headers sets the response headers every route should carry.
@@ -516,7 +534,9 @@ func (s *Server) me(w http.ResponseWriter, _ *http.Request, who auth.Principal) 
 }
 
 func (s *Server) listAgents(w http.ResponseWriter, r *http.Request, who auth.Principal) {
-	if err := s.P.EnsureBuiltins(r.Context(), who.Tenant); err != nil {
+	// Every page reads this list as it opens: the built-ins are checked at
+	// most once a minute, and after any change to the agents.
+	if err := s.P.EnsureBuiltinsOnRead(r.Context(), who.Tenant); err != nil {
 		s.Log.Warn("httpapi: built-in agents", "error", err)
 	}
 	var all []wire.Revision

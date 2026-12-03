@@ -346,6 +346,9 @@ type Platform struct {
 	// fileAgents is the agents the platform file (or an -agent flag)
 	// declares in this process, by workspace and name (DeclareFileAgent).
 	fileAgents sync.Map
+	// builtinsRead is when a read of each workspace's agents last made sure
+	// of its built-in agents (EnsureBuiltinsOnRead).
+	builtinsRead builtinChecks
 	// systemTools is the registry's own tools and how its API operations
 	// reach the routes (systemtools.go).
 	systemTools systemRegistry
@@ -696,6 +699,10 @@ func New(cfg Config) (*Platform, error) {
 	if p.Agents == nil {
 		p.Agents = wire.NewMemoryAgentsAccepting(acceptProviderName, append(providers(), cfg.Ext.ProviderNames()...)...)
 	}
+	// A write to a workspace's agents has its next read check the built-ins again.
+	if a, ok := p.Agents.(*wire.Agents); ok {
+		a.OnWrite(p.builtinsRead.forget)
+	}
 	if p.ledger == nil {
 		p.ledger, p.queue = ledger.NewMemory(), dqueue.NewMemory()
 	}
@@ -873,7 +880,7 @@ func (p *Platform) executor(groups runtime.ToolGroupSource) (turn.Runtime, error
 	if p.cfg.Runtime != nil {
 		inner := sandbox.Sandboxed(p.cfg.Runtime, sandbox.Plane{Control: plane, Tools: tools},
 			sandbox.WithReplicas(p.slots()), sandbox.WithLogger(p.log))
-		return callExecutor{inner: inner, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood}, nil
+		return callExecutor{inner: inner, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood, reviewed: p.reviewedTurn}, nil
 	}
 	exec, err := runtime.NewSandbox(plane, tools, p.Agents.Resolver(),
 		runtime.WithCatalog(p.operationsCatalog(p.cfg.Ext.catalog(p.registryTools()), groups)),
@@ -899,7 +906,7 @@ func (p *Platform) executor(groups runtime.ToolGroupSource) (turn.Runtime, error
 	if err != nil {
 		return nil, fmt.Errorf("platform: sandbox: %w", err)
 	}
-	return callExecutor{inner: exec, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood}, nil
+	return callExecutor{inner: exec, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood, reviewed: p.reviewedTurn}, nil
 }
 
 // Invoke accepts an event for the one agent it names and starts its run. The

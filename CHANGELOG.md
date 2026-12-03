@@ -1,5 +1,68 @@
 # Changelog
 
+## 0.245.0 (2026-12-03)
+
+### Features
+
+- **review**: submit reviews with a submit_review tool call, not an answer format (#676) ([4b4f551](https://github.com/urmzd/humagen/commit/4b4f551e093b586423c4232364b602141505d057))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.244.0...v0.245.0)
+
+
+## 0.244.0 (2026-12-03)
+
+### Features
+
+- **platform**: move the built-in fallback chain to current models (#672) ([3fe722e](https://github.com/urmzd/humagen/commit/3fe722e85e09165cc3714e5dde50d97d75aa2e87))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.243.0...v0.244.0)
+
+
+## 0.242.1 (2026-12-03)
+
+### Bug Fixes
+
+- **web**: open the conversation Send starts on the session the post answered (#671) ([6a5221b](https://github.com/urmzd/humagen/commit/6a5221bec7a193c32c7eb8e7bf7de46f318d001c))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.242.0...v0.242.1)
+
+
+## 0.242.0 (2026-12-02)
+
+### Features
+
+- **console**: Humagen's mark while the console loads, and one title card for every sign-in page (#667) ([958664d](https://github.com/urmzd/humagen/commit/958664d814369968e23b0f83f16237b840234653))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.241.0...v0.242.0)
+
+
+## 0.241.0 (2026-12-02)
+
+### Features
+
+- **auth**: sign in behind Google Cloud Identity-Aware Proxy (-auth=iap) (#665) ([64933b7](https://github.com/urmzd/humagen/commit/64933b75ae685a9958a4c2fdc2248f8e2fa5dfa9))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.240.0...v0.241.0)
+
+
+## 0.240.0 (2026-12-02)
+
+### Features
+
+- **spec**: workload identity for anthropic and openai models (#666) ([30beff0](https://github.com/urmzd/humagen/commit/30beff0b68ffc4c940eb086789c55c2f282f13b8))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.239.2...v0.240.0)
+
+
+## 0.239.2 (2026-12-02)
+
+### Bug Fixes
+
+- **prompts**: tell every run today's date in the asker's time zone (#662) ([c48bf67](https://github.com/urmzd/humagen/commit/c48bf67f51984460b12bba262d9b523a0ecab2aa))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.239.1...v0.239.2)
+
+
 ## 0.239.0 (2026-12-02)
 
 ### Features

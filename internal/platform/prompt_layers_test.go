@@ -25,7 +25,7 @@ func TestRunUsesItsPinnedPromptAfterWorkspaceChanges(t *testing.T) {
 	if err := p.SetSettings(t.Context(), "acme", s); err != nil {
 		t.Fatal(err)
 	}
-	tag, err := p.pinPromptLayers(wire.NewEvent(wire.Raise{ID: "r", Tenant: "acme", Agent: "writer", Text: "Hello"}), "")
+	tag, err := p.pinPromptLayers(wire.NewEvent(wire.Raise{ID: "r", Tenant: "acme", Agent: "writer", Text: "Hello"}), "", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -70,7 +70,7 @@ spec:
     replicas: 1             # how many server processes the deployment runs; more than 1 is refused on the memory bus (Process roles)
     github_links: auto      # auto | always | never: whether GitHub posts link to the console (Links on GitHub)
 
-  auth:                     # slot: dev | tailscale | oidc | mock
+  auth:                     # slot: dev | tailscale | iap | oidc | mock
     kind: oidc
     oidc:
       issuer: https://login.example.com
@@ -697,7 +697,7 @@ session and alert.
 
 | Value | Links |
 |-------|-------|
-| `auto` (the default) | only when people sign in with `oidc` and `server.public_url` is a public address: not an IP address that is loopback, private, shared (100.64.0.0/10), link-local or unspecified, and not a name of one label or under `.ts.net`, `.local`, `.internal`, `.localhost`, `.home.arpa` or `.lan` |
+| `auto` (the default) | only when people sign in with `oidc` or `iap` and `server.public_url` is a public address: not an IP address that is loopback, private, shared (100.64.0.0/10), link-local or unspecified, and not a name of one label or under `.ts.net`, `.local`, `.internal`, `.localhost`, `.home.arpa` or `.lan` |
 | `always` | always, for example for a `tailscale` console that posts only in private repositories |
 | `never` | never |
 
@@ -779,7 +779,7 @@ spec:
   models:                   # each a slot: anthropic | openai | google | groq
     - name: anthropic       # what an agent names as its provider
       kind: anthropic
-      anthropic: {key: {ref: env:ANTHROPIC_API_KEY}, max_output_tokens: 32000, native_tools: [web_search]}   # at most this much output from one model call. Left out: the model's own limit. native_tools: what the provider may run itself. Left out: none
+      anthropic: {key: {ref: env:ANTHROPIC_API_KEY}, max_output_tokens: 32000, native_tools: [web_search]}   # at most this much output from one model call. Left out: the model's own limit. native_tools: what the provider may run itself. Left out: none. workload_identity in place of key: see Workload identity
     - name: gemini
       kind: google          # Gemini; vertex: {project: P, location: us-central1} for Vertex AI
       google: {key: {ref: env:GOOGLE_API_KEY}}
@@ -834,7 +834,7 @@ spec:
         name: lead
         provider: anthropic     # a model, never a nickname: the chain is the agent's own
         model: claude-sonnet-5-5
-        fallbacks: [{provider: openai, model: gpt-5.1}]
+        fallbacks: [{provider: openai, model: gpt-6.2-sol}]
         system_prompt: You coordinate work.
         access: {spawn: [helper]}
         tools: [use_skill]
@@ -959,6 +959,77 @@ A provider a workspace's administrators set up takes the same list as
 `native_tools` (`PUT /api/model-providers/{name}`).
 `GET /api/model-providers/{name}/native-tools?model=M` reports which native
 tools the model has, which the provider allows, and which a turn would use.
+
+### Workload identity
+
+A model of kind `anthropic` or `openai` can authenticate with workload
+identity federation in place of `key`. The process proves who it is with an
+identity token, and the provider's SDK exchanges that token for a short-lived
+access token and refreshes it. No API key is stored.
+
+```yaml title="Models with workload identity"
+models:
+  - name: claude
+    kind: anthropic
+    anthropic:
+      workload_identity:
+        source: gcp                           # the Google metadata server's ID token
+        federation_rule: fdrl_YOUR_RULE
+        organization: 00000000-0000-0000-0000-000000000000   # your organization's UUID
+        service_account: svac_YOUR_ACCOUNT    # optional
+        workspace: wrkspc_YOUR_WORKSPACE      # optional. Left out: the rule decides
+  - name: gpt
+    kind: openai
+    openai:
+      workload_identity:
+        source: gcp
+        identity_provider: YOUR_IDENTITY_PROVIDER
+        service_account: YOUR_SERVICE_ACCOUNT
+```
+
+| Field | Kinds | Required | Left out |
+|-------|-------|----------|----------|
+| `source` | both | yes: `gcp` or `file` | |
+| `audience` | both, `gcp` only | no, an https URL | `https://api.anthropic.com` for anthropic, `https://api.openai.com/v1` for openai |
+| `token_file` | both, `file` only | yes, an absolute path | |
+| `federation_rule` | anthropic | yes, `fdrl_...` | |
+| `organization` | anthropic | yes, a UUID | |
+| `service_account` | anthropic: `svac_...`; openai | openai only | anthropic: the rule's target |
+| `workspace` | anthropic | no, `wrkspc_...` or `default` | the rule decides |
+| `identity_provider` | openai | yes | |
+
+A refused exchange reports its cause to `fallback_on`: `auth` when the
+provider or the metadata server refuses the identity, `rate_limit` for a 429,
+and `unavailable` for a timeout, a 5xx or an unreachable metadata server. A
+policy with `fallback_on: [unavailable, rate_limit]` moves on to its next
+model for the last two, and stops on `auth`.
+
+- `gcp` asks the metadata server for an ID token with the `audience` and
+  `format=full`, so the token carries the service account's `email`. On GKE
+  this is the Google service account the pod's Kubernetes service account
+  impersonates. The token is kept until five minutes before it expires.
+- `file` reads a JWT from `token_file` at every exchange, such as a projected
+  Kubernetes service account token. Its audience is the one the projected
+  volume asks for. Anthropic accepts a token with a `jti` claim only once,
+  and a projected token has one: the file must hold a new token before each
+  refresh, or the exchange fails with `jti_reused`. Prefer `gcp` on GKE.
+- A block with both `key` and `workload_identity` is refused, and so is a
+  block with neither. A `base_url` beside `workload_identity` is refused: the
+  token goes only to the provider's own address. Another provider's field is
+  refused, and so is `vertex`, which is for kind `google`.
+- Each declared model builds its identity once, so every turn shares one
+  access token. Health has no check for such a model, as for Vertex.
+- Only a Platform document sets it. A provider a workspace's administrators
+  set up in the console has no such field.
+
+Register the issuer and a rule in each provider's console:
+
+| | Claude Console, Workload identity | OpenAI dashboard, Workload Identity Provider |
+|---|---|---|
+| Issuer | `https://accounts.google.com`, discovery | `https://accounts.google.com`, no uploaded JWKS |
+| Audience | `https://api.anthropic.com` | `https://api.openai.com/v1` |
+| Subject | rule claims `sub` (the Google service account's unique ID) and `email` | service account mapping `sub` = the unique ID |
+| Maps to | a service account (`svac_...`) in a workspace | an OpenAI project's service account |
 
 ### The router
 

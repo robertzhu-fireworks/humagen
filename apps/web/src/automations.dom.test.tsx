@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Automations } from "./Automations.tsx";
+import { AutomationPage, Automations } from "./Automations.tsx";
+import type { ScheduleView } from "./api.ts";
 import { stubFetch } from "./dom.ts";
 
 const can = () => true;
@@ -146,6 +147,53 @@ test("a schedule's card says where its answer goes", () => {
     assert.ok(screen.getByText("GitHub acme/app#12"));
     assert.ok(screen.getByText("Active"));
   } finally {
+    restore();
+  }
+});
+
+test("a pending pause refreshes Automations after the page remounts", async () => {
+  let schedule: ScheduleView = {
+    name: "nightly",
+    expression: "0 9 * * *",
+    agent: "lead",
+    text: "Report.",
+    paused: false,
+    next: [],
+    recent: [],
+  };
+  let finishWrite = () => {};
+  const write = new Promise<void>((resolve) => {
+    finishWrite = resolve;
+  });
+  const { restore, seen } = stubFetch({
+    "GET /api/schedules": () => ({ schedules: [schedule] }),
+    "POST /api/schedules/nightly/pause": async () => {
+      await write;
+      schedule = { ...schedule, paused: true };
+      return schedule;
+    },
+  });
+  const props = {
+    agents,
+    projects: [],
+    can,
+    tick: 0,
+    onSchedule: () => {},
+    onOpenRun: () => {},
+    onOpenAgent: () => {},
+  };
+  try {
+    const detail = render(<AutomationPage {...props} selected="nightly" />);
+    fireEvent.click(await screen.findByRole("switch", { name: "Schedule enabled" }));
+    await waitFor(() => assert.ok(seen.some(({ path }) => path.endsWith("/pause"))));
+    detail.unmount();
+
+    render(<AutomationPage {...props} />);
+    assert.ok(await screen.findByText("Active"));
+    finishWrite();
+    assert.ok(await screen.findByText("Paused"));
+  } finally {
+    finishWrite();
     restore();
   }
 });

@@ -55,12 +55,13 @@ func (r *nativeRecorder) kinds() platform.ModelKinds {
 
 // offered1 is the names of the tools the first build's model was offered.
 func (b nativeBuild) offered1() []string {
+	reqs := b.offered.Requests()
+	if len(reqs) == 0 {
+		return nil
+	}
 	var out []string
-	for _, c := range b.offered.Requests() {
-		for _, d := range c.Tools {
-			out = append(out, d.Name)
-		}
-		break
+	for _, d := range reqs[0].Tools {
+		out = append(out, d.Name)
 	}
 	return out
 }

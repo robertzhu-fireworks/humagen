@@ -15,6 +15,7 @@ import (
 	"github.com/urmzd/saige/agent/provider/google"
 	"github.com/urmzd/saige/agent/provider/openai"
 	"github.com/urmzd/saige/agent/provider/retry"
+	"github.com/urmzd/saige/agent/provider/workload"
 	saigetypes "github.com/urmzd/saige/agent/types"
 
 	"github.com/urmzd/saige/flow/turn/native"
@@ -37,15 +38,67 @@ import (
 // is built, which is every turn, and is held only by the adapter that turn
 // uses.
 func modelProvider(kind, name string, b spec.ModelBlock, keys credref.Resolver) native.ProviderFunc {
-	return modelProviderKey(kind, name, b, refKey(b, keys), nil)
+	return (*modelWatch)(nil).modelProvider(kind, name, b, keys)
+}
+
+// modelProvider is the package's modelProvider with each failed call
+// reported by w.
+func (w *modelWatch) modelProvider(kind, name string, b spec.ModelBlock, keys credref.Resolver) native.ProviderFunc {
+	return w.declaredModel(kind, name, b, keys)(nil)
+}
+
+// declaredModel builds a declared model block's provider for a turn that
+// sends tools as native tools, none for a nil list. The block's workload
+// identity is built once, so the provider with and without native tools
+// shares one access token. Each failed call is reported by w.
+func (w *modelWatch) declaredModel(kind, name string, b spec.ModelBlock, keys credref.Resolver) func(tools []saigetypes.ServerTool) native.ProviderFunc {
+	id, err := workloadIdentity(kind, b, "")
+	return func(tools []saigetypes.ServerTool) native.ProviderFunc {
+		if err != nil {
+			return func(s native.Spec) (saigetypes.Provider, error) {
+				return nil, fmt.Errorf("%w: agent %q asks for the %s provider: %v", native.ErrInvalid, s.Name, name, err)
+			}
+		}
+		return modelProviderKey(kind, name, b, refKey(b, keys), id, w, tools)
+	}
 }
 
 // nativeModel is a declared model block as its native tools need it: what
-// it allows, and the provider built with tools sent as native tools.
-func nativeModel(kind, name string, b spec.ModelBlock, keys credref.Resolver) platform.NativeModel {
-	return platform.NativeModel{Allowed: slices.Clone(b.NativeTools), Build: func(tools []saigetypes.ServerTool) native.ProviderFunc {
-		return modelProviderKey(kind, name, b, refKey(b, keys), tools)
-	}}
+// it allows, and build, which makes the provider with tools sent as native
+// tools.
+func nativeModel(b spec.ModelBlock, build func(tools []saigetypes.ServerTool) native.ProviderFunc) platform.NativeModel {
+	return platform.NativeModel{Allowed: slices.Clone(b.NativeTools), Build: build}
+}
+
+// workloadIdentity is the saige identity a model block's workload_identity
+// asks for, or nil for a block that has none. It is built once per declared
+// model, so every turn's adapter shares one access token. metadataURL is the
+// Google metadata server, empty for its own address; a test passes a fake.
+func workloadIdentity(kind string, b spec.ModelBlock, metadataURL string) (*workload.Identity, error) {
+	w := b.WorkloadIdentity
+	if w == nil {
+		return nil, nil
+	}
+	id := &workload.Identity{
+		FederationRule:   w.FederationRule,
+		Organization:     w.Organization,
+		ServiceAccount:   w.ServiceAccount,
+		Workspace:        w.Workspace,
+		IdentityProvider: w.IdentityProvider,
+	}
+	switch w.Source {
+	case spec.WorkloadSourceGCP:
+		src, err := workload.NewGCP(workload.GCPConfig{Audience: w.AudienceFor(kind), MetadataURL: metadataURL})
+		if err != nil {
+			return nil, err
+		}
+		id.Source = src
+	case spec.WorkloadSourceFile:
+		id.Source = workload.File(w.TokenFile)
+	default:
+		return nil, fmt.Errorf("workload_identity: source is gcp or file")
+	}
+	return id, nil
 }
 
 // refKey reads a declared model's key reference with keys; a model with no
@@ -60,15 +113,16 @@ func refKey(b spec.ModelBlock, keys credref.Resolver) platform.KeyFunc {
 }
 
 // workspaceModel builds a provider a workspace's administrators set up
-// (platform.ModelKinds.Build), with its key read by the platform.
-func workspaceModel(kind, name string, b spec.ModelBlock, key platform.KeyFunc) native.ProviderFunc {
-	return modelProviderKey(kind, name, spec.ModelDefaults(kind, b), key, nil)
+// (platform.ModelKinds.Build), with its key read by the platform and each
+// failed call reported by w.
+func (w *modelWatch) workspaceModel(kind, name string, b spec.ModelBlock, key platform.KeyFunc) native.ProviderFunc {
+	return modelProviderKey(kind, name, spec.ModelDefaults(kind, b), key, nil, w, nil)
 }
 
 // workspaceNativeModel is workspaceModel with tools sent as native tools
 // (platform.ModelKinds.BuildNative).
-func workspaceNativeModel(kind, name string, b spec.ModelBlock, key platform.KeyFunc, tools []saigetypes.ServerTool) native.ProviderFunc {
-	return modelProviderKey(kind, name, spec.ModelDefaults(kind, b), key, tools)
+func (w *modelWatch) workspaceNativeModel(kind, name string, b spec.ModelBlock, key platform.KeyFunc, tools []saigetypes.ServerTool) native.ProviderFunc {
+	return modelProviderKey(kind, name, spec.ModelDefaults(kind, b), key, nil, w, tools)
 }
 
 // anthropicAdapter builds the adapter an Anthropic model block asks for.
@@ -124,6 +178,34 @@ func anthropicAdapter(cfg anthropic.Config, b spec.ModelBlock, effort, envBaseUR
 	return a, nil
 }
 
+// openaiAdapter builds the adapter an OpenAI model block asks for. A server
+// that speaks the OpenAI API is read as openai, whichever vendor's models it
+// hosts. A model the catalog says calls tools only through the Responses API,
+// such as gpt-6.2-sol, is served there for every request: Chat Completions
+// refuses its tools before the request is sent, and every built-in agent has
+// tools. Any other model stays on Chat Completions. This is the choice saige's
+// provider.Build makes, which Humagen cannot call: it takes no workload
+// identity. Both adapters take the same Config and options, so the identity,
+// address, environment headers and output cap reach either. more is added
+// last, for a test that points the adapter at its own server.
+func openaiAdapter(cfg openai.Config, b spec.ModelBlock, more ...openai.Option) (saigetypes.Provider, error) {
+	opts := []openai.Option{openai.WithBaseURL(cmp.Or(b.BaseURL, native.DefaultOpenAIBaseURL))}
+	// Sent as max_completion_tokens, or max_output_tokens to the Responses
+	// API.
+	if n, set := outputCap(b, outputLimit("openai", string(cfg.Model))); set {
+		opts = append(opts, openai.WithMaxTokens(int64(n)))
+	}
+	opts = append(opts, more...)
+	a, err := openai.New(cfg, opts...)
+	if err != nil {
+		return nil, err
+	}
+	if a.Capabilities().ChatCompletionsTools == saigetypes.ChatToolsResponsesOnly {
+		return openai.NewResponses(cfg, opts...)
+	}
+	return a, nil
+}
+
 // outputCap is the output cap a model block sets (max_output_tokens) for a
 // model whose own limit is limit, which is zero for a model the catalog gives
 // none. A block serves many models, and an adapter refuses a cap past its
@@ -165,10 +247,12 @@ func workspaceProbe(kind string, b spec.ModelBlock, key platform.KeyFunc) platfo
 }
 
 // modelProviderKey is modelProvider with its key read by key, when a turn
-// builds the provider. tools are sent as the provider's own server tools:
-// Anthropic's and Google's adapters send them, and the OpenAI adapter
+// builds the provider. id is the block's workload identity, nil for a key;
+// a block that has one has no key. w reports each call that fails after its
+// retries; nil reports none. tools are sent as the provider's own server
+// tools: Anthropic's and Google's adapters send them, and the OpenAI adapter
 // refuses any, as the platform never asks it for one.
-func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFunc, tools []saigetypes.ServerTool) native.ProviderFunc {
+func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFunc, id *workload.Identity, w *modelWatch, tools []saigetypes.ServerTool) native.ProviderFunc {
 	return func(s native.Spec) (saigetypes.Provider, error) {
 		if s.Model == "" {
 			return nil, fmt.Errorf("%w: agent %q asks for the %s provider with no model", native.ErrInvalid, s.Name, name)
@@ -184,8 +268,14 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFu
 			if len(tools) > 0 {
 				more = append(more, anthropic.WithServerTools(tools...))
 			}
+			// With a workload identity the SDK reads no address from the
+			// environment, so ANTHROPIC_BASE_URL is not a gateway here.
+			env := os.Getenv("ANTHROPIC_BASE_URL")
+			if id != nil {
+				env = ""
+			}
 			var a *anthropic.Adapter
-			a, err = anthropicAdapter(anthropic.Config{APIKey: key, Model: saigetypes.ModelID(s.Model)}, b, s.Effort, os.Getenv("ANTHROPIC_BASE_URL"), more...)
+			a, err = anthropicAdapter(anthropic.Config{APIKey: key, Identity: id, Model: saigetypes.ModelID(s.Model)}, b, s.Effort, env, more...)
 			p = a
 		case "google":
 			var opts []google.Option
@@ -206,30 +296,27 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFu
 			if len(tools) > 0 {
 				return nil, fmt.Errorf("%w: agent %q: the %s provider cannot send native tools", native.ErrInvalid, s.Name, name)
 			}
-			base := b.BaseURL
-			if base == "" {
-				base = native.DefaultOpenAIBaseURL
-			}
-			opts := []openai.Option{openai.WithBaseURL(base)}
-			// Sent as max_completion_tokens. A server that speaks the OpenAI
-			// API is read as openai, whichever vendor's models it hosts.
-			if n, set := outputCap(b, outputLimit("openai", s.Model)); set {
-				opts = append(opts, openai.WithMaxTokens(int64(n)))
-			}
-			p, err = openai.New(openai.Config{APIKey: key, Model: saigetypes.ModelID(s.Model)}, opts...)
+			p, err = openaiAdapter(openai.Config{APIKey: key, Identity: id, Model: saigetypes.ModelID(s.Model)}, b)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("%w: agent %q: %v", native.ErrInvalid, s.Name, err)
 		}
-		return retry.New(p, retry.DefaultConfig())
+		r, err := retry.New(p, retry.DefaultConfig())
+		if err != nil {
+			return nil, err
+		}
+		return w.wrap(name, r), nil
 	}
 }
 
 // modelProbe checks a declared model for Health by listing the provider's
 // models with its key: it proves the address answers and the key is
-// accepted, and spends no tokens. Vertex has no check, since its
-// credentials are the environment's, not a key.
+// accepted, and spends no tokens. Vertex and workload identity have no
+// check, since their credentials are the environment's, not a key.
 func modelProbe(kind string, b spec.ModelBlock, keys credref.Resolver) platform.Probe {
+	if b.WorkloadIdentity != nil {
+		return nil
+	}
 	return modelProbeKey(kind, b, func(ctx context.Context) (string, error) {
 		if !b.Key.Set() {
 			return "", nil

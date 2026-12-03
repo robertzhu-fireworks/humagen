@@ -3,6 +3,7 @@
  * Nothing here is used by the app.
  */
 
+import { forgetReads } from "./api.ts";
 import { forgetCompletions } from "./completion.ts";
 
 /** A request a stubbed fetch saw. */
@@ -27,6 +28,7 @@ export function stubFetch(
   const seen: Seen[] = [];
   // A new server: nothing read from the last one stands for it.
   forgetCompletions();
+  forgetReads();
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(
       typeof input === "string" ? input : input instanceof URL ? input.href : input.url,

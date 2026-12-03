@@ -11,11 +11,15 @@ import { connectorOf, fileType, shortList, summarize } from "./sessionSummary.ts
 import { referenceOf } from "./trace.ts";
 import { hueOf, setAgentHues } from "./ui.tsx";
 
-// The server assigns each agent its color; here the test does.
-setAgentHues({
-  "security-reviewer": hueOf("security-reviewer"),
-  "perf-reviewer": hueOf("perf-reviewer"),
-});
+// The server assigns each agent its color; here the test does, as each
+// panel renders: another file's test may have reset the colors since this
+// one loaded.
+const colorAgents = () =>
+  setAgentHues({
+    "security-reviewer": hueOf("security-reviewer"),
+    "perf-reviewer": hueOf("perf-reviewer"),
+  });
+colorAgents();
 
 const words = defaultCopy.details;
 afterEach(() => cleanup());
@@ -87,6 +91,7 @@ test("a waiting session counts what is open", () => {
 });
 
 test("the panel shows only sections with something in them, and each row opens what it names", () => {
+  colorAgents();
   const responses = [foldAll(responseStreams.parallelAgents), foldAll(toolsResponse())];
   const summary = summarize(responses, { uploads: ["leases.pdf"] });
   const opened: string[] = [];

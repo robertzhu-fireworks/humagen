@@ -20,9 +20,11 @@ import {
   keeps,
   OFFLINE_PATH,
   precacheList,
+  precacheMode,
   rememberOpen,
   serverPath,
   shellFiles,
+  shellPreloads,
   staleCaches,
   strategyFor,
   tidy,
@@ -148,6 +150,20 @@ test("the shell is what the first screen loads: the entry, the console it reads,
     "assets/index-def.css",
     "assets/ui-ddd.js",
   ]);
+});
+
+test("the page names the shell's scripts past its entry, so they download beside it", () => {
+  assert.deepEqual(shellPreloads(built, shellFiles(built)), {
+    scripts: ["/assets/App-bbb.js", "/assets/UpdatePrompt-ccc.js", "/assets/ui-ddd.js"],
+    styles: ["/assets/App-abc.css"],
+  });
+});
+
+test("installing takes a built asset from the HTTP cache, and the offline screen fresh", () => {
+  // A hashed name is its content: the copy the page just read is that file.
+  assert.equal(precacheMode("/assets/ui-ddd.js"), "default");
+  assert.equal(precacheMode("/assets/index-def.css"), "default");
+  assert.equal(precacheMode(OFFLINE_PATH), "reload");
 });
 
 test("a build precaches its shell and offline screen, never a page read on demand, the page itself or what branding replaces", () => {
@@ -362,6 +378,20 @@ test("the console registers /sw.js for the whole app and bypasses the HTTP cache
   assert.deepEqual(b.registered, [
     { url: "/sw.js", options: { scope: "/", updateViaCache: "none" } },
   ]);
+});
+
+test("the worker registers only once the first screen has settled, so installing never shares its link", async () => {
+  const b = fakeBrowser({ controller: false });
+  let settle = () => {};
+  const firstScreen = new Promise<void>((done) => {
+    settle = done;
+  });
+  startWorker({ container: b.container, reload: () => {}, after: firstScreen });
+  await flush();
+  assert.deepEqual(b.registered, []);
+  settle();
+  await flush();
+  assert.equal(b.registered.length, 1);
 });
 
 test("a new version waits for the person: it is offered, and nothing reloads until they accept", async () => {

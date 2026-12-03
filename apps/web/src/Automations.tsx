@@ -1,13 +1,13 @@
 import { defaultCopy } from "@humagen/components";
 import { CalendarIcon, GitHubIcon, SlackIcon } from "@humagen/render-web";
-import { useState } from "react";
-import type { Revision, ScheduleView } from "./api.ts";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, type Revision, type ScheduleView } from "./api.ts";
 import { AgentTag, ItemCard, itemGrid, Pill, Tag } from "./cards.tsx";
 import { inWords } from "./cron.ts";
 import type { ProjectRef } from "./projects.ts";
 import { href } from "./route.ts";
-import { ScheduleForm } from "./Schedules.tsx";
-import { ago, Empty, Page, primary } from "./ui.tsx";
+import { ScheduleForm, Schedules } from "./Schedules.tsx";
+import { ago, button, Empty, Page, Problem, primary, SkeletonRows } from "./ui.tsx";
 
 const words = defaultCopy.automations;
 const sends = defaultCopy.schedules;
@@ -22,6 +22,8 @@ const sends = defaultCopy.schedules;
  */
 export function Automations({
   schedules,
+  loading = false,
+  readError = false,
   agents,
   projects,
   can,
@@ -29,6 +31,8 @@ export function Automations({
   onSchedule,
 }: {
   schedules: ScheduleView[];
+  loading?: boolean;
+  readError?: boolean;
   agents: Revision[];
   projects: ProjectRef[];
   can: (permission: string) => boolean;
@@ -60,8 +64,19 @@ export function Automations({
           }}
         />
       )}
-      {schedules.length === 0 && !making ? (
-        <Empty title={words.empty} />
+      {readError ? (
+        <Problem
+          message="Could not load schedules."
+          action={
+            <button className={button} type="button" onClick={onChanged}>
+              Retry
+            </button>
+          }
+        />
+      ) : loading ? (
+        <SkeletonRows count={3} />
+      ) : schedules.length === 0 ? (
+        !making && <Empty title={words.empty} />
       ) : (
         <ul className={itemGrid} aria-label={words.title}>
           {schedules.map((s) => (
@@ -72,11 +87,13 @@ export function Automations({
                 href={href({ page: "schedules", name: s.name })}
                 onOpen={() => onSchedule(s.name)}
                 time={s.recent[0] ? ago(s.recent[0].created_at) : undefined}
+                status={
+                  <Pill tone={s.paused ? "neutral" : "ok"}>
+                    {s.paused ? words.paused : words.active}
+                  </Pill>
+                }
                 facts={
                   <>
-                    <Pill tone={s.paused ? "neutral" : "ok"}>
-                      {s.paused ? words.paused : words.active}
-                    </Pill>
                     <Tag icon={<CalendarIcon size={12} />}>{inWords(s.expression)}</Tag>
                     <AgentTag name={s.agent} />
                     {s.deliver && (
@@ -100,5 +117,95 @@ export function Automations({
         </ul>
       )}
     </Page>
+  );
+}
+
+// A write can finish after the person leaves and reopens Automations.
+const scheduleReaders = new Set<() => void>();
+
+function schedulesChanged() {
+  for (const read of scheduleReaders) read();
+}
+
+/** The list and detail share current schedules while the user moves between them. */
+export function AutomationPage({
+  selected,
+  agents,
+  projects,
+  can,
+  tick,
+  onSchedule,
+  onOpenRun,
+  onOpenAgent,
+}: {
+  selected?: string;
+  agents: Revision[];
+  projects: ProjectRef[];
+  can: (permission: string) => boolean;
+  tick: number;
+  onSchedule: (name: string | null) => void;
+  onOpenRun: (id: string) => void;
+  onOpenAgent: (name: string) => void;
+}) {
+  const [schedules, setSchedules] = useState<ScheduleView[] | null>(null);
+  const [readError, setReadError] = useState(false);
+  const request = useRef(0);
+  const canRead = can("schedules:read");
+  const load = useCallback(() => {
+    if (!canRead) return;
+    const version = ++request.current;
+    setReadError(false);
+    api
+      .schedules()
+      .then((next) => {
+        if (version === request.current) setSchedules(next);
+      })
+      .catch(() => {
+        if (version === request.current) setReadError(true);
+      });
+  }, [canRead]);
+
+  useEffect(() => {
+    scheduleReaders.add(load);
+    return () => {
+      scheduleReaders.delete(load);
+      request.current += 1;
+    };
+  }, [load]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a run changes recent history, so reread on the shared tick
+  useEffect(load, [load, tick]);
+
+  const props = {
+    agents,
+    projects,
+    schedules: canRead ? (schedules ?? []) : [],
+    loading: canRead && schedules === null && !readError,
+    readError: canRead && schedules === null && readError,
+    onChanged: schedulesChanged,
+  };
+  return selected ? (
+    <Schedules
+      key={selected}
+      {...props}
+      selected={selected}
+      onSelect={onSchedule}
+      canWrite={can("schedules:write")}
+      onScheduleChanged={(changed) => {
+        if (scheduleReaders.has(load)) {
+          setSchedules(
+            (current) =>
+              current?.map((schedule) => (schedule.name === changed.name ? changed : schedule)) ??
+              null,
+          );
+        }
+        // A list read that started before the write can carry its old state.
+        schedulesChanged();
+      }}
+      onOpenRun={onOpenRun}
+      onOpenAgent={onOpenAgent}
+    />
+  ) : (
+    <Automations {...props} can={can} onSchedule={onSchedule} />
   );
 }

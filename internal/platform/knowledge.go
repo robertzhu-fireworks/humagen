@@ -99,6 +99,7 @@ func (p *Platform) resolveRevision(req runtime.Request) (runtime.Request, error)
 	}
 	req = p.withBackgroundTools(req)
 	req = p.withStartedReview(req)
+	req = p.withReviewTool(req)
 	if req, err = boundRunContext(req); err != nil {
 		return req, err
 	}

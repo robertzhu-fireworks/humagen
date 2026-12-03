@@ -187,6 +187,10 @@ func loadFiles(ctx context.Context, o Options, paths []string, keys credref.Reso
 		if err := secret("HUMAGEN_OIDC_CLIENT_SECRET", b.ClientSecret); err != nil {
 			return l, err
 		}
+	case "iap":
+		b, _ := spec.Block[spec.IAP](sp.Auth.Slot)
+		set("iap-audience", b.Audience)
+		set("iap-domain", b.Domain)
 	case "mock":
 		b, _ := spec.Block[spec.Mock](sp.Auth.Slot)
 		set("mock-idp-addr", b.Addr)
@@ -363,7 +367,7 @@ func checkReplicas(replicas int, broker bus.Bus) error {
 
 // fileExtensions are the Platform documents' models and tools, as the
 // platform takes them.
-func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credref.Resolver) (platform.Extensions, error) {
+func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credref.Resolver, watch *modelWatch) (platform.Extensions, error) {
 	ext := platform.Extensions{Providers: map[string]native.ProviderFunc{}, Probes: map[string]platform.Probe{}}
 	for _, p := range cfg.Platforms {
 		tenant := p.Metadata.Name
@@ -378,12 +382,13 @@ func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credre
 					return ext, err
 				}
 				b = spec.ModelDefaults(m.Kind, b)
-				ext.Providers[m.Name] = modelProvider(m.Kind, m.Name, b, keys)
+				build := watch.declaredModel(m.Kind, m.Name, b, keys)
+				ext.Providers[m.Name] = build(nil)
 				if len(b.NativeTools) > 0 {
 					if ext.Native == nil {
 						ext.Native = map[string]platform.NativeModel{}
 					}
-					ext.Native[m.Name] = nativeModel(m.Kind, m.Name, b, keys)
+					ext.Native[m.Name] = nativeModel(b, build)
 				}
 				ext.Probes[m.Name] = modelProbe(m.Kind, b, keys)
 			default:

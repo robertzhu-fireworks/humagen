@@ -71,7 +71,7 @@ func TestTheFilesPersonScopedToolsAndWhatPeopleMayGive(t *testing.T) {
 		t.Fatalf("person values = %v", values)
 	}
 
-	ext, err := fileExtensions(t.Context(), Options{}, l.cfg, credref.Resolver{})
+	ext, err := fileExtensions(t.Context(), Options{}, l.cfg, credref.Resolver{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
