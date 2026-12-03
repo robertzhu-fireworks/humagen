@@ -138,8 +138,10 @@ default. The release reads every file whatever the interval left out.
 
 The hashes in a listing come from inside the instance, so the platform uses
 them only to choose which files to read. It hashes every byte it uploads
-itself. A workload that lies makes its own checkpoint stale and nothing
-else. The commit at release never uses a listing.
+itself. Normal staging reads the files directly. If the instance is gone,
+staging uses the last checked checkpoint, which can be stale if the workload
+reported false hashes. The listing cannot point the checkpoint at content
+that the platform did not verify.
 
 What a checkpoint is for:
 
@@ -245,7 +247,7 @@ the run's changes, and is destroyed with the instance.
 | Step | What lands | Done when |
 |------|------------|-----------|
 | 1 | The `files` kind with its bounds and the executable bit; `runFiles` with the pinned base on every sandbox kind; a `flow/runtime` outcome that publishes staged changes; the Files panel on the tree; the move of a directory; retention by `Drop` | Two platforms on one database and one blob store: a file a run writes through one is read through the other, and after both restart. Two runs on two platforms that change different files both keep them; two that change one file leave a conflict whose refused content can still be read. A second attempt installs the version the first installed, though the head moved. Kill a worker before recording the outcome, after recording it and before publish, and after publish. Each completed activity publishes once, replay neither repeats the committed model work nor conflicts with its own writes, and a pending question appears after its files. A script written executable runs on the next turn |
-| 2 | Checkpoints after `file_write`, `shell` and a person's command; stage from a checkpoint when the instance is gone | An instance destroyed after a tool call: a completed or parked outcome publishes the files of that call, and the run's record says what was not kept. A listing with false hashes changes no other tree and no committed version |
+| 2 | Checkpoints after `file_write`, `shell` and a person's command; stage from a checkpoint when the instance is gone | An instance destroyed after a tool call: a completed or parked outcome publishes the checkpoint and the run's record says what was not kept. False listing hashes affect only the run's checkpoint freshness. Both normal staging and the fallback publish only content checked by the platform |
 | 3 | saige: a `Run` replaces an instance that died | An instance destroyed between two tool calls: the second call runs in a new instance and reads what the first wrote |
 | 4 | Collection of content nothing refers to | Content of an unpinned, pruned version is gone after the grace. An active retry can read its pinned base after 200 later versions and seven days. A retained run can still read its refused copy after the grace. Race a new reference to an old hash with a sweep and read the content after both finish. A checkpoint, another tree and a second tenant with the same bytes each keep their content |
 | 5 | History and restore in the API and the Files panel | A person puts a file back to an earlier version, and the change is a new version |
