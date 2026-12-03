@@ -180,6 +180,10 @@ func TestRepositoryGuidanceStaysWithItsGitHubRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	reviewAppend(t, p, root, 1, at.Add(time.Second), body)
+	reviewAppend(t, p, root, 2, at.Add(2*time.Second), event.Message{
+		Role: "system", Visibility: event.VisibilityInternal,
+		Parts: []json.RawMessage{json.RawMessage(`{"type":"future_part"}`)},
+	})
 	for _, run := range []runs.Run{child, reply} {
 		reviewAppend(t, p, run, 1, at.Add(time.Second), guidance)
 	}
@@ -212,7 +216,7 @@ func TestRepositoryGuidanceStaysWithItsGitHubRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	guidance.Repository = "github.com/acme/other"
-	reviewAppend(t, p, root, 2, at.Add(2*time.Second), guidance)
+	reviewAppend(t, p, root, 3, at.Add(3*time.Second), guidance)
 	if got := p.githubRepositoryGuidance(c, view); got != nil {
 		t.Fatalf("a run with mismatched guidance returned %+v", got)
 	}
