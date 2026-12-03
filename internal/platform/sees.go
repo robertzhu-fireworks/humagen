@@ -97,10 +97,28 @@ func conversationPlace(id, project string, first runs.Run) Place {
 	return Place{Project: project, Thread: id}
 }
 
-// privateThread reports a conversation only its participants read.
+// privateThread reports a conversation that not everyone who reads its
+// project reads: a private one, read by its participants alone, or one in a
+// restricted channel, read by its members alone. Nothing of it becomes
+// project-wide: recaps, notes, titles or owners' questions.
 func (p *Platform) privateThread(tenant, id string) bool {
 	th, err := p.Threads.Get(tenant, id)
-	return err == nil && th.Visibility == threads.Private
+	return err == nil && p.confined(tenant, th)
+}
+
+// confined is privateThread for a record already read.
+func (p *Platform) confined(tenant string, th threads.Thread) bool {
+	return th.Visibility == threads.Private || p.restrictedChannel(tenant, th.Project, th.Channel)
+}
+
+// restrictedChannel reports whether a channel narrows its project's
+// audience. One that cannot be read is taken as restricted (fail closed).
+func (p *Platform) restrictedChannel(tenant, project, name string) bool {
+	if name == "" || name == projects.General {
+		return false
+	}
+	members, ok := p.Projects.ChannelAudience(tenant, project, name)
+	return !ok || members != nil
 }
 
 // placeOfSource is where an inbox message's subject lives.
@@ -135,9 +153,22 @@ type Seer struct {
 	// runs holds where each run a snapshot has read lives, found or not
 	// (ReadRuns).
 	runs map[string]runPlace
+	// runRecords holds each run record a snapshot has read from the index
+	// (run). A run the index does not hold yet is not kept: it is asked of
+	// again, since one being admitted is indexed a moment later.
+	runRecords map[string]runs.Run
 	// held, when set, keeps back the records of reads made by exception
 	// until what they granted is disclosed (Holding).
 	held *heldReads
+	// chans holds each channel the seer has read, by project and name,
+	// found or not.
+	chans map[string]channelRead
+}
+
+// channelRead is one read of a channel's record.
+type channelRead struct {
+	c  projects.Channel
+	ok bool
 }
 
 // runPlace is one read of where a run lives.
@@ -174,6 +205,7 @@ type threadRead struct {
 func (s *Seer) Snapshot() *Seer {
 	if s.records == nil {
 		s.records = map[string]threadRead{}
+		s.runRecords = map[string]runs.Run{}
 	}
 	return s
 }
@@ -286,9 +318,13 @@ func (s *Seer) ReadRuns(ids ...string) {
 	if s.runs == nil {
 		s.runs = map[string]runPlace{}
 	}
+	// A count asks about every set of open messages at once, so the ids
+	// are told apart by a map, not by a search of those already wanted.
 	want := make([]string, 0, len(ids))
+	asked := make(map[string]bool, len(ids))
 	for _, id := range ids {
-		if _, held := s.runs[id]; !held && id != "" && !slices.Contains(want, id) {
+		if _, held := s.runs[id]; !held && id != "" && !asked[id] {
+			asked[id] = true
 			want = append(want, id)
 		}
 	}
@@ -303,9 +339,28 @@ func (s *Seer) ReadRuns(ids ...string) {
 	for id, r := range found {
 		at := placeOfRun(r)
 		s.runs[id] = runPlace{at: at, ok: true}
+		s.runRecords[id] = r
 		threads = append(threads, at.Thread)
 	}
 	s.Read(threads...)
+}
+
+// readSources gives a snapshot what a batch of inbox messages is about: the
+// runs they name, read together, and the threads those runs and the
+// messages themselves are in, read together (inbox.Query.About). It does
+// nothing on a seer that is not a snapshot.
+func (s *Seer) readSources(sources []inbox.Source) {
+	if s.records == nil {
+		return
+	}
+	runIDs := make([]string, 0, len(sources))
+	threadIDs := make([]string, 0, len(sources))
+	for _, source := range sources {
+		runIDs = append(runIDs, source.Run)
+		threadIDs = append(threadIDs, source.Thread)
+	}
+	s.ReadRuns(runIDs...)
+	s.Read(threadIDs...)
 }
 
 // placeOfRunID is Platform.placeOfRunID, from what a snapshot has read.
@@ -340,8 +395,10 @@ func (s *Seer) Read(ids ...string) {
 		return
 	}
 	want := make([]string, 0, len(ids))
+	asked := make(map[string]bool, len(ids))
 	for _, id := range ids {
-		if _, held := s.records[id]; !held && id != "" && !slices.Contains(want, id) {
+		if _, held := s.records[id]; !held && id != "" && !asked[id] {
+			asked[id] = true
 			want = append(want, id)
 		}
 	}
@@ -371,6 +428,31 @@ func (s *Seer) record(id string) (threads.Thread, error) {
 	th, err := s.p.Threads.Get(s.who.Tenant, id)
 	s.records[id] = threadRead{th: th, err: err}
 	return th, err
+}
+
+// run is a run's record from the index: read once by a snapshot, else read
+// now.
+func (s *Seer) run(id string) (runs.Run, error) {
+	if r, held := s.runRecords[id]; held {
+		return r, nil
+	}
+	r, err := s.p.Runs.Get(s.who.Tenant, id)
+	if err == nil && s.runRecords != nil {
+		s.runRecords[id] = r
+	}
+	return r, err
+}
+
+// inboxProject is Platform.inboxProject, from the seer's reads: the project
+// an inbox message's subject is in now.
+func (s *Seer) inboxProject(source inbox.Source) string {
+	at := Place{Project: source.Project, Thread: source.Thread}
+	if at.Thread == "" && source.Run != "" {
+		if run, err := s.run(source.Run); err == nil {
+			at = placeOfRun(run)
+		}
+	}
+	return s.current(at).Project
 }
 
 // threadGone reports whether a conversation was deleted: no one sees it, or
@@ -491,6 +573,9 @@ func (s *Seer) placeDirect(at Place) bool {
 		}
 		return s.recordExceptional(at)
 	}
+	if !s.channelAdmits(at) {
+		return false
+	}
 	if th := s.thread(at.Thread); th != nil && th.Client != "" && s.hosting(th.Client) {
 		return true
 	}
@@ -499,6 +584,77 @@ func (s *Seer) placeDirect(at Place) bool {
 		a, ok = s.deleted(at.Project)
 	}
 	return ok && seesPlace(a.Role.AtLeast(projects.Viewer), false, s.thread(at.Thread), s.who.Subject)
+}
+
+// channelAdmits reports whether the reader, by their own roles, is in the
+// audience of the channel the place's conversation lives in now: everyone
+// who reads the project, for a channel that inherits, else those its
+// members name. A place in no conversation, or in one with no record, is
+// in general, which inherits. A thread whose channel cannot be read in a
+// project that exists is in none the reader is admitted to (fail closed).
+func (s *Seer) channelAdmits(at Place) bool {
+	if at.Thread == "" {
+		return true
+	}
+	th, err := s.record(at.Thread)
+	if err != nil || th.Channel == "" || th.Channel == projects.General {
+		return true
+	}
+	c, ok := s.channel(th.Project, th.Channel)
+	return ok && c.Admits(s.reader())
+}
+
+// channel is a channel's record: read once by a snapshot, as its thread
+// records are, and read each time by a seer kept longer, such as a
+// stream's, so a change to who a channel admits holds at once.
+func (s *Seer) channel(project, name string) (projects.Channel, bool) {
+	key := project + "/" + name
+	if r, read := s.chans[key]; read {
+		return r.c, r.ok
+	}
+	// Its audience, as a deleted project's tombstone keeps it too.
+	members, ok := s.p.Projects.ChannelAudience(s.who.Tenant, project, name)
+	c := projects.Channel{Project: project, Name: name, Members: members}
+	if s.records != nil {
+		if s.chans == nil {
+			s.chans = map[string]channelRead{}
+		}
+		s.chans[key] = channelRead{c: c, ok: ok}
+	}
+	return c, ok
+}
+
+// reader is who the seer reads for, by their own roles: what a channel's
+// members are matched against.
+func (s *Seer) reader() projects.Reader {
+	r := ReaderOf(s.who)
+	r.Govern = false
+	return r
+}
+
+// ChangeVisible reports whether the reader is shown a change to a project:
+// any change but one to a channel they are not in, as it was before the
+// change or as it is after it.
+func (s *Seer) ChangeVisible(c projects.Change) bool {
+	if c.Channel == nil {
+		return true
+	}
+	for _, ch := range []*projects.Channel{c.Channel.Before, c.Channel.After} {
+		if ch != nil && !s.govern && !ch.Admits(s.reader()) {
+			return false
+		}
+	}
+	return true
+}
+
+// ChannelVisible reports whether the reader sees a channel at all: its
+// project, and its audience, or projects:govern. A channel they may not see
+// answers as one that does not exist.
+func (s *Seer) ChannelVisible(c projects.Channel) bool {
+	if !s.Project(c.Project) {
+		return false
+	}
+	return s.govern || c.Admits(s.reader())
 }
 
 // deleted is the reader's role in a project the tree no longer holds, from
@@ -642,23 +798,17 @@ func (s *Seer) Message(m inbox.Message) bool {
 			return false
 		}
 		if part.Question != nil && m.Source.Run != "" {
-			if run, err := s.p.Runs.Get(s.who.Tenant, m.Source.Run); err == nil && s.p.RunPlace(s.who.Tenant, run).Project != run.Project && !s.Project(run.Project) {
+			if run, err := s.run(m.Source.Run); err == nil && s.current(placeOfRun(run)).Project != run.Project && !s.Project(run.Project) {
 				return false
 			}
 		}
 	}
 	if m.Source.Run != "" {
-		if r, err := s.p.Runs.Get(s.who.Tenant, m.Source.Run); err == nil {
+		if r, err := s.run(m.Source.Run); err == nil {
 			return s.Run(r)
 		}
 	}
-	at := placeOfSource(m.Source)
-	if at.Thread != "" {
-		if th, err := s.p.Threads.Get(s.who.Tenant, at.Thread); err == nil {
-			at.Project = th.Project
-		}
-	}
-	return s.Place(at) && (m.Source.Agent == "" || s.Agent(m.Source.Agent))
+	return s.Place(s.current(placeOfSource(m.Source))) && (m.Source.Agent == "" || s.Agent(m.Source.Agent))
 }
 
 // Scope reports whether the reader sees what a limit is set on: an agent's
@@ -739,6 +889,17 @@ func (s *Seer) MemoryOwner(owner string) bool {
 	if project, ok := memory.OwnerProject(owner); ok {
 		return s.Project(project)
 	}
+	if project, agent, ok := memory.OwnerAgent(owner); ok && project != "" {
+		// An agent's notes in a project are read where both are, in a
+		// project the reader's workspace holds.
+		_, held := s.tree.Get(project)
+		return held && s.Agent(agent) && s.Project(project)
+	}
+	if thread, ok := memory.OwnerConversation(owner); ok {
+		// A conversation's notes are read by whoever reads the conversation.
+		th, err := s.record(thread)
+		return thread != "" && err == nil && s.Place(Place{Project: th.Project, Thread: thread})
+	}
 	return s.Agent(owner)
 }
 
@@ -784,8 +945,10 @@ func (p *Platform) ProjectCounts(who auth.Principal) map[string]runs.ProjectCoun
 	if len(hidden) > 0 {
 		keep = func(thread string) bool { return !hidden[thread] }
 	}
+	// Where each conversation is now comes from the records already held,
+	// not from a read a conversation.
 	return p.Runs.ProjectCountsPlaced(who.Tenant, mark, keep, func(thread, original string) string {
-		return p.CurrentPlace(who.Tenant, Place{Project: original, Thread: thread}).Project
+		return seer.current(Place{Project: original, Thread: thread}).Project
 	})
 }
 

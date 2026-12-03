@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -13,6 +12,7 @@ import (
 	presentation "github.com/urmzd/humagen/internal/presentation/github"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/integrations/github"
+	"github.com/urmzd/humagen/pkg/runs"
 )
 
 type reviewedPull struct {
@@ -66,29 +66,32 @@ func (s *Server) listReviewedPulls(w http.ResponseWriter, r *http.Request, who a
 			continue
 		}
 		run := s.P.ShownRunAs(who, raw)
-		var report presentation.ReviewReport
-		if json.Unmarshal([]byte(presentation.ReviewJSON(run.Answer)), &report) != nil {
-			continue
-		}
-		if _, err := presentation.FormatReview(report); err != nil {
-			continue
-		}
-		link := pullLink.FindStringSubmatch(report.Summary + " " + run.Text)
-		if link == nil {
-			for _, rel := range report.Related {
-				link = pullLink.FindStringSubmatch(rel.URL)
-				if link != nil {
-					break
-				}
+		// The review the run submitted, as the run index keeps it; a run
+		// stored before reviews were submitted, by the review its answer
+		// holds, read through the legacy path. Never the run's events.
+		review, related := run.Review, ""
+		if review == nil {
+			review, related = legacyReview(run.Answer)
+			if review == nil {
+				continue
 			}
 		}
-		if link == nil {
-			continue
+		repo, number := review.Repo, review.Number
+		if repo == "" {
+			// Reviewed in a conversation, of a pull request it names.
+			link := pullLink.FindStringSubmatch(review.Summary + " " + run.Text)
+			if link == nil {
+				link = pullLink.FindStringSubmatch(related)
+			}
+			if link == nil {
+				continue
+			}
+			repo = link[1]
+			if number, _ = strconv.Atoi(link[2]); number <= 0 {
+				continue
+			}
 		}
-		number, err := strconv.Atoi(link[2])
-		if err != nil {
-			continue
-		}
+		link := []string{"", repo, strconv.Itoa(number)}
 		state := "running"
 		switch latest[run.Thread] {
 		case "completed":
@@ -97,7 +100,7 @@ func (s *Server) listReviewedPulls(w http.ResponseWriter, r *http.Request, who a
 			state = "done"
 		}
 		item := reviewedPull{Run: run.ID, Thread: run.Thread, Repo: link[1], Number: number, Title: "Pull request #" + link[2], CI: "unknown", Agent: run.Agent, Status: state, CreatedAt: run.CreatedAt}
-		for _, f := range report.Findings {
+		for _, f := range review.Findings {
 			switch f.Severity {
 			case "error":
 				item.Errors++
@@ -135,7 +138,7 @@ func (s *Server) listReviewedPulls(w http.ResponseWriter, r *http.Request, who a
 		if status != "" && state != status || q.Get("repo") != "" && item.Repo != q.Get("repo") || q.Get("agent") != "" && item.Agent != q.Get("agent") {
 			continue
 		}
-		if !strings.Contains(strings.ToLower(item.Title+" "+report.Summary+" "+item.Repo+" #"+link[2]), strings.ToLower(q.Get("q"))) {
+		if !strings.Contains(strings.ToLower(item.Title+" "+review.Summary+" "+item.Repo+" #"+link[2]), strings.ToLower(q.Get("q"))) {
 			continue
 		}
 		out = append(out, item)
@@ -179,4 +182,26 @@ func reviewedPullCI(workflows []github.WorkflowRun, sha string) string {
 		}
 	}
 	return result
+}
+
+// legacyReview is a stored answer in the old review format as the run
+// index's review, and the addresses of its related links, or nil for an
+// answer that is not a valid one.
+func legacyReview(answer string) (*runs.Review, string) {
+	report, ok := presentation.ReadReview(answer)
+	if !ok {
+		return nil, ""
+	}
+	if _, err := presentation.FormatReview(report); err != nil {
+		return nil, ""
+	}
+	r := &runs.Review{Verdict: report.Verdict, Summary: report.Summary, Findings: []runs.ReviewFinding{}}
+	for _, f := range report.Findings {
+		r.Findings = append(r.Findings, runs.ReviewFinding{ID: f.ID, Severity: f.Severity, Title: f.Title})
+	}
+	var related []string
+	for _, link := range report.Related {
+		related = append(related, link.URL)
+	}
+	return r, strings.Join(related, " ")
 }

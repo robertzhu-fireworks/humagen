@@ -314,6 +314,9 @@ type Run struct {
 	// The run uses nobody's credentials; this only says who asked.
 	RequestedBy string `json:"requested_by,omitempty"`
 
+	// Review is the review the run submitted (submit_review), nil for none.
+	Review *Review `json:"review,omitempty"`
+
 	// Lease is the run's budget in micro-USD. Zero means unmetered.
 	Lease int64 `json:"lease"`
 	// Granted is the budget the run has handed to calls that have not
@@ -359,6 +362,9 @@ type Run struct {
 	// Memory is the memory trees the run's instance was given and what it
 	// wrote to them.
 	Memory []MemoryUse `json:"memory,omitempty"`
+	// Repos is what became of the repositories the run's session works on:
+	// each checked out into its instance at a commit, or why not.
+	Repos []RepoCheckout `json:"repos,omitempty"`
 	// NeedsConnection is the connections the run needed and the person it
 	// acts for had not made (RecordConnectionNeed). A run that called
 	// another agent carries what that agent's run needed as well, so the
@@ -1340,6 +1346,25 @@ func firstLine(text string) string {
 		return line
 	}
 	return ""
+}
+
+// LatestConversationTurn reads the most recently accepted turn of a thread.
+func (x *Index) LatestConversationTurn(tenant, thread string) (Run, error) {
+	keys, _, err := x.page(tenant, state.Query{Prefix: turnPrefix(thread), Limit: 1, Desc: true})
+	if err != nil {
+		return Run{}, err
+	}
+	if len(keys) == 0 {
+		return Run{}, ErrNotFound
+	}
+	run, _, err := x.at(tenant, seqOf(keys[0].Key))
+	if err != nil {
+		return Run{}, err
+	}
+	if run == nil {
+		return Run{}, ErrNotFound
+	}
+	return *run, nil
 }
 
 // Conversation returns the turns of a thread, oldest first. Runs an agent

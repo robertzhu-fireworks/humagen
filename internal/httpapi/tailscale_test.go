@@ -1,10 +1,13 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -110,7 +113,46 @@ func TestTailscaleRoutes(t *testing.T) {
 			if w.Code != tc.status || w.Header().Get("Location") != tc.location {
 				t.Fatalf("status %d location %q: %s", w.Code, w.Header().Get("Location"), w.Body.String())
 			}
+			if loc := w.Header().Get("Location"); loc != "" {
+				assertStaysOnTheConsole(t, tc.path, loc)
+			}
 		})
+	}
+}
+
+func TestARefusedSignInEndsOnTheCardInOneRedirect(t *testing.T) {
+	a, err := NewTailscaleAuthn("127.0.0.1:8080", serveOrigin, "acme", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	web := t.TempDir()
+	if err := os.WriteFile(filepath.Join(web, "index.html"), []byte("<!doctype html><div id=root></div>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := newFixture(t)
+	h := (&Server{P: f.p, Authn: a, Log: slog.New(slog.DiscardHandler), WebDir: web}).Handler()
+	get := func(path string) *httptest.ResponseRecorder {
+		r := tailnetRequest(path, "")
+		r.Header.Set("Accept", "text/html")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	// A protected link sends a person the tailnet does not name to sign-in.
+	w := get("/go/session/some-token")
+	login := w.Header().Get("Location")
+	if w.Code != http.StatusFound || !strings.HasPrefix(login, "/auth/login?return_to=") {
+		t.Fatalf("link = %d to %q", w.Code, login)
+	}
+	// Sign-in refuses them once, to the console's root, not back to the link.
+	w = get(login)
+	if w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/?signin=tailnet" {
+		t.Fatalf("sign-in = %d to %q", w.Code, w.Header().Get("Location"))
+	}
+	assertStaysOnTheConsole(t, "refused sign-in", w.Header().Get("Location"))
+	// And the root is the console, which shows the card: no redirect again.
+	if w = get("/?signin=tailnet"); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "id=root") {
+		t.Fatalf("root = %d %q to %q", w.Code, w.Body.String(), w.Header().Get("Location"))
 	}
 }
 
@@ -133,13 +175,27 @@ func TestTailscaleConfiguration(t *testing.T) {
 
 // The Slack app the server starts cannot come through Serve, so it presents
 // the token the server made for it, from loopback, at the loopback address.
+// childRequest is a call the server's own child makes on the machine
+// listener.
 func childRequest(path, token string) *http.Request {
 	r := httptest.NewRequest("GET", "http://127.0.0.1:8080"+path, nil)
 	r.RemoteAddr = "127.0.0.1:23456"
 	if token != "" {
 		r.Header.Set("Authorization", "Bearer "+token)
 	}
-	return r
+	return onMachines(r)
+}
+
+// onMachines is r as the machine listener (MachineListener) passes it on.
+func onMachines(r *http.Request) *http.Request {
+	var out *http.Request
+	MachineListener(http.HandlerFunc(func(_ http.ResponseWriter, in *http.Request) { out = in })).ServeHTTP(httptest.NewRecorder(), r)
+	return out
+}
+
+// offMachines is r as the listener the proxy forwards to passes it on.
+func offMachines(r *http.Request) *http.Request {
+	return r.WithContext(context.Background())
 }
 
 func TestTailscaleMintedMachine(t *testing.T) {
@@ -225,6 +281,11 @@ grant admin to anyone
 		})
 	}
 
+	// The token is refused on the listener the proxy forwards to, from the
+	// child's own loopback address too.
+	if who, err := a.Authenticate(offMachines(childRequest("/api/me", acme))); !errors.Is(err, auth.ErrUnauthenticated) {
+		t.Fatalf("a machine token off the machine listener: %+v, %v", who, err)
+	}
 	// A person through Serve is who they were, and a token does not help them.
 	alice, err := a.Authenticate(tailnetRequest("/api/me", "alice@example.com"))
 	if err != nil || alice.Kind != auth.User || alice.Subject != "tailscale:alice@example.com" {
@@ -246,7 +307,7 @@ grant admin to anyone
 	// Through the routes: the token is a 200 with the machine's permissions,
 	// a wrong one a 401, and a permission it lacks a 403.
 	f := newFixture(t)
-	h := (&Server{P: f.p, Authn: a, Log: slog.New(slog.DiscardHandler)}).Handler()
+	h := MachineListener((&Server{P: f.p, Authn: a, Log: slog.New(slog.DiscardHandler)}).Handler())
 	for _, tc := range []struct {
 		path, token string
 		status      int

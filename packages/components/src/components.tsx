@@ -21,12 +21,13 @@ import {
   type Notice,
   paragraphsAtSteps,
   readAgentChange,
-  readReview,
+  readLegacyReview,
   recoveredCalls,
   SERVICE_TONE,
   type Segment,
   type SessionState,
   type SystemAlert,
+  submittedReviews,
   type Task as TaskT,
   type Turn,
   timeline,
@@ -63,7 +64,7 @@ import {
 import type { ReactNode } from "react";
 import { AgentChangeCards } from "./agent-change";
 import { type Copy, defaultCopy } from "./copy";
-import { AnswerText, reviewCountLine } from "./review";
+import { AnswerText, reviewCountLine, SubmittedReviewCard, submittedPoint } from "./review";
 import { toolsLine } from "./timeline";
 import { ChangedFiles, turnSettled } from "./turn-changes";
 import { FailedCommands, workSummary } from "./work";
@@ -1136,7 +1137,9 @@ export function summarizeTurn(turn: Turn, copy: Copy = defaultCopy, agent?: stri
     return `${failureTitle(turn.failure, copy, agent?.trim() || turn.agent.name)}: ${failureMessage(turn.failure, copy)}`;
   }
   if (turn.status === "stopped") return copy.stopped;
-  const review = readReview(turn.text);
+  const submitted = submittedReviews(turn.tasks).at(-1);
+  if (submitted) return submittedPoint(submitted, copy);
+  const review = readLegacyReview(turn.text);
   if (review.kind === "review") {
     return copy.reviewReport.point(reviewCountLine(review.report, copy), review.report.summary);
   }
@@ -1193,20 +1196,26 @@ export function TurnView({
   // One link: the session, where a person goes to see the run. The source's own page
   // stands in only when there is no session.
   const runUrl = turn.sessionUrl ?? turn.source?.url;
+  const guidance = final && !!turn.text.trim() && turn.repositoryGuidance;
+  const context =
+    guidance && copy.repositoryGuidance(guidance.files, guidance.repository, guidance.ref);
   const disclaimer = turn.disclaimer ?? copy.disclaimer(turn.agent.name);
   const footer = disclaimer && turn.status !== "queued";
-  // On Slack the session is one small arrow, on no line of its own: at the end of
-  // a finished answer's last line, or else at the end of the disclaimer.
+  // A guidance line links to the session. Other Slack answers use the arrow.
   const slack = useSurface().surface === "slack";
+  const guidanceLink = slack && context && turn.sessionUrl;
   // Slack shows the answer as one text with its steps above it: words said
   // before a call and after it are kept apart as paragraphs, as a stream does.
   const words = slack ? paragraphsAtSteps(turn.text, turn.tasks) : turn.text;
-  const arrow = slack && turn.sessionUrl ? `[${copy.conversationLink}](${turn.sessionUrl})` : "";
+  const arrow =
+    slack && turn.sessionUrl && !guidanceLink
+      ? `[${copy.conversationLink}](${turn.sessionUrl})`
+      : "";
   const answerDrawn =
     !streamed &&
     !!turn.text.trim() &&
     turn.text.trim() !== turn.outcome?.summary.trim() &&
-    readReview(turn.text, turn.status === "working" && !turn.detached).kind === "text";
+    readLegacyReview(turn.text, turn.status === "working" && !turn.detached).kind === "text";
   const answer = linkCitations(words, turn.citations).trimEnd();
   // Markdown the message holds before the answer (the outcome), counted toward Slack's room.
   const before = turn.outcome
@@ -1224,7 +1233,7 @@ export function TurnView({
         // Where the arrow would push the answer into another message, the disclaimer has it.
         before + answer.length + arrow.length + 1 <= SLACK_MARKDOWN);
   const inFooter = !!arrow && !inAnswer && !!footer;
-  const session = arrow ? (
+  const session = guidanceLink ? null : arrow ? (
     !inAnswer && !inFooter ? (
       <Context items={[arrow]} />
     ) : null
@@ -1286,10 +1295,20 @@ export function TurnView({
         </>
       )}
       {/*
-        A review is never streamed as words (render-slack holds it back), so it is
-        drawn here: as a card, or as the text it was if it did not parse.
+        A review the agent submitted with submit_review, as its card. A host
+        that draws the tasks itself (hideTasks) draws the card with them.
       */}
-      {(!streamed || readReview(turn.text, true).kind !== "text") &&
+      {!hideTasks &&
+        submittedReviews(turn.tasks).map((review, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: a turn's accepted reviews keep their order
+          <SubmittedReviewCard key={i} turnId={turn.id} review={review} copy={copy} />
+        ))}
+      {/*
+        Legacy: an answer in an old review format is never streamed as words
+        (render-slack holds it back), so it is drawn here: as a card, or as the
+        text it was if it did not parse.
+      */}
+      {(!streamed || readLegacyReview(turn.text, true).kind !== "text") &&
         turn.text &&
         turn.text.trim() !== turn.outcome?.summary.trim() && (
           <AnswerText
@@ -1305,6 +1324,9 @@ export function TurnView({
             copy={copy}
           />
         )}
+      {slack && context && (
+        <Context items={[turn.sessionUrl ? `[${context}](${turn.sessionUrl})` : context]} />
+      )}
       {turn.attachments?.map((a) => (
         <AttachmentView key={a.id} attachment={a} />
       ))}

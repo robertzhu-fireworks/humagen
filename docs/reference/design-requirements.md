@@ -36,9 +36,13 @@ planned collections, browser, protocol and improvement work from this UI pass.
 | DES-079 | Run and Answer: in a session set to it, the approval agent also answers a question an agent asks a person when the session already settles it, as the person who chose it, and hands them the rest | Implemented: `threads.ApprovalDecide` (`pkg/threads/approval.go`), `internal/platform/approval_questions.go`, the `answer` field and `DescribeQuestion` in `pkg/approve`, `PUT /api/threads/{id}/approval` with `decide`, Answer Questions beside Run in `ApprovalToggle.tsx`, and the judgement on a question's card (`ClarificationCard`). Evidence: `TestRunAndAnswerAnswersAChoiceTheSessionSettles`, `TestRunAndAnswerAnswersAReply`, `TestWhatRunAndAnswerDoesNotSettleWaitsForAPerson`, `TestRunAndAnswerNeverAnswersForSomeoneElse`, `TestRunAndAnswerLeavesWhatSomeoneElseAskedFor`, `TestRunLeavesQuestionsForAPerson`, `TestRunAndAnswerIsAModeAPersonChooses`, `TestApprovalModeIsSetOnItsOwnAndKept`, `TestAQuestionsAnswerIsReadBesideTheDecision`; `approval-toggle.dom.test.tsx`, `ui.test.tsx`. Not run: `pnpm validate:slack` (needs the Slack bench) and a screen check in a running console. |
 | DES-081 | An agent is made goal first and is met on its home: a new agent starts from a searchable list of outcomes (Start from scratch first), is given a name, a shape and a color with its bot drawn as it will be, and opens on a home where it introduces itself, offers jobs to hand it and takes a message addressed to it; its settings are grouped as General, Access, Tools and Behavior, and General shows what it completed this week, how it answers in Slack, Pause and Retire | Implemented: see [DES-081](#des-081-goal-first-agents-a-home-and-grouped-settings). |
 | DES-084 | An agent's health says what is checked and what to do next: one row (status pill, recent pass rate, a How evaluation works icon with the docs, an icon Refresh health that spins while it reads and says when it last read), checks on recent runs beside each eval suite's last result, schedule and Run Now, runs flagged for review linking to the queue, a schedule editor with presets inside the one hour to thirty day bound that says who the schedule runs as, and figures that show a value or an explained dash | Implemented: `AgentHealth.tsx` (`AgentHealth`, `AgentStats`), `evalHealth.ts`, the schedule editor in `Evals.tsx`, `next_run_at` and `created_by_name` on `GET /api/evals` and `flagged` on agent health, words in `copy.agentHealth`, `copy.agentStats` and `copy.evalSchedule`. Composes with #480's health row: one header row with an actions slot, pills, no separators and no explanatory paragraph. Evidence: `TestNextRunCountsFromTheLatestStart`, `TestAgentHealthCountsTheRunsFlaggedForReview`, `TestASuiteListingSaysWhenItsScheduleNextRunsAndForWhom`, `agent-health.dom.test.tsx`, `evalHealth.test.tsx`; before and after captures at 1280 and 390, light and dark, in pull request 482. Pass-rate bars are neutral when a run reached its threshold, warn below it and bad only when it could not run, each labelled by how long ago it ran; the schedule presets wrap rather than scroll at phone width. The refresh glyph turning is the one spinner on the page; it is a control's own state, and the content it refreshes stays on view. |
-| DES-090 | An agent's mascot feels alive and says what it is doing without drawing the eye: a small idle mark makes a rare blink or glance, finishes its move on open eyes when the pointer leaves or its work stops, and from 24px holds a prop that names its activity; a mascot never carries the orb | Implemented: `useIdleGlance`, `useSettle`, `eyesOpen`, `AgentProp`, `agentPropOf` and `PropMark` in `packages/web/src/AgentOrb.tsx`, `.aui-prop` in `packages/render-web/src/theme.css`. Evidence: `agent-props.dom.test.tsx`; gallery and transcript captures at 2x, light and dark, before and after, in the pull request text; in Chrome, 30 seconds sampled showed glances of 1.2 to 2 seconds and none under reduced motion, and frames after the pointer left a mark showed it land its hop and hold still with open eyes. The orb stays only where no mascot is drawn: an `AgentMark` under 16px, a host's avatar picture and the status line. |
+| DES-090 | An agent's mascot feels alive and says what it is doing without drawing the eye: a small idle mark makes a rare blink or glance, finishes its move on open eyes when the pointer leaves or its work stops, and from 24px holds a prop that names its activity; a mascot never carries the orb | Implemented: `useIdleGlance`, `useSettle`, `eyesOpen`, `AgentProp`, `agentPropOf` and `PropMark` in `packages/web/src/AgentOrb.tsx`, `.aui-prop` in `packages/render-web/src/theme.css`. Evidence: `agent-props.dom.test.tsx`; gallery and transcript captures at 2x, light and dark, before and after, in the pull request text; in Chrome, 30 seconds sampled showed glances of 1.2 to 2 seconds and none under reduced motion, and frames after the pointer left a mark showed it land its hop and hold still with open eyes. The orb stays only where no mascot is drawn: an `AgentMark` under 16px, a host's avatar picture and the status line. Since DES-094 the status line and a host avatar's small mark are Humagen's own mark, and so is the entry agent's mark under 16px; every other agent's mark under 16px is still the orb. |
 | DES-091 | One component vocabulary (shadcn/ui) and one layout rule for every page: one row of tabs at most, an item's sections as a side list, the path on the title line, rows for things to compare and act on, cards only for things browsed by picture, one control per row (a split button for the rest), and drawers with one job | Implemented for the parts and the pages named in its section: `packages/render-web/src/ui/` (item, card, field, button-group, breadcrumb, table), `SplitButton.tsx`, `Page` `sections` and the breadcrumb title line in `ui.tsx`; Knowledge, a source, a skill, the Store, Connections, the People drawer and the session drawers follow it; web tests pass; checked in the browser at 1280 and 390, light and dark. The pages listed under "Not yet" in its section still use their own parts |
+| DES-093 | A session says under its composer who answers its untagged messages, in quiet text, and changes it: its agent, the agents decide, or only when named; a one-message Post Only; and a handoff to another agent from then on, recorded as one line in the transcript | Implemented: `apps/web/src/WhoAnswers.tsx` (in `Room.tsx`'s composer footer, after the approval mode), `pkg/threads/handoff.go`, `internal/platform/who_answers.go`, `PUT /api/threads/{id}/who-answers`, `POST /api/sessions/{id}/handoff`; `who-answers.dom.test.tsx` and the Go tests pass; screens `composer-who-answers`, `composer-who-answers-decide`, `composer-who-answers-named`, `composer-post-only` and `session-handoff`, light and dark, at 390 and 1280. Not in Slack: the setting is changed from the session in the console |
 | DES-092 | A GitHub app lists its repositories, and each repository has its own settings: automatic review and on which events, the agent that answers a mention naming none, instructions, reads made before a run, and whether runs elsewhere may read it; the app's settings are the defaults | Implemented: `apps/web/src/GitHubRepositories.tsx` (a `DataTable` at `/settings/apps/github/<client>/repositories`, one repository's form at `.../<owner>/<repo>`), linked from the app's sheet under Apps; `pkg/reposettings`, `internal/platform/github_repo_settings.go`, `internal/httpapi/github_repos.go`. Evidence: `github-repositories.dom.test.tsx`, `route.test.ts`, `pkg/reposettings` store tests, `TestARepositorysSettingsDecideItsAutomaticReview`, `TestAMentionFollowsTheRepositorysAgentInstructionsAndReads`, `TestARepositoryKeptToItsOwnRunsIsNotReadElsewhere`; browser captures at 1440x900 and 390x844, light and dark, list, form, empty and loading. Not seen: the list from a real App installation (a local token client has none, so the page shows its "not listed" line). |
+| DES-093 | A session's Details has a Memory section: the notes every agent answering in the session is sent, proposals marked and approved or discarded in place, a note added in one line, and for someone who may only read, the notes alone | Implemented: `MemorySection` in `apps/web/src/SessionSections.tsx`, `GET`, `POST /api/sessions/{id}/memory`, `POST .../approve`, `DELETE .../{note}`. Evidence: `session-memory.dom.test.tsx`, `TestASessionsMemoryIsItsReadersAlone`; captures of the section before and after at 1280 and 390, light and dark, in the pull request text. |
+| DES-094 | The product's mark is the mark of work under way: the entry agent, which answers when a person names no agent, is drawn as Humagen's mark, not a mascot, at every size, and the status line and a host avatar's small mark are that mark too; the mark is always the theme's own black or white, never an agent's color and never an outcome's; every other agent keeps its mascot, and under 16px its orb in its own color; its four squares grade round while the agent thinks and hop in turn while it works, and it is still at rest, while waiting on a person, when ended, and under reduced motion; a mark given no state does not move; the default agent's own mark at rest makes one small hop about every 7 seconds only where it is the subject, on Home and on its own pages, and Home's headline mark thinks from Send until the conversation opens; an agent with a character of its own keeps it, and a workspace with a logo of its own shows that logo, still, and never Humagen's squares | Implemented: `HumagenMark` with `motion` (`packages/web/src/HumagenMark.tsx`), `markMotionOf`, `AgentOrb` and `AgentInitials` (`packages/web/src/AgentOrb.tsx`), `configureEntryAgent` (`packages/web/src/entryAgent.ts`) told by `brandCopy` (`apps/web/src/branding.ts`), `.hm-mark` in `packages/render-web/src/theme.css`. `BrandMark` with `motion` and `HomePage`'s `sending` (`apps/web/src/BrandMark.tsx`, `HomePage.tsx`, `Chat.tsx`). Evidence: `entry-mark.dom.test.tsx` and the Home test in `chat.dom.test.tsx`; gallery and transcript captures, light and dark, at 1280 and 390 wide, before and after, with frames of thinking and working held at 0.5 s and of the idle hop held 0.3 s in, in the pull request text; in Chrome, the running animations counted per state, with and without reduced motion, and counted on Home, an agent list and a transcript; Home at rest and thinking after Send, light and dark, at 1280 and 390 wide. Not seen: a run of the entry agent thinking on a real model; the frames are driven from fixtures. |
+| DES-095 | Humagen is never a blank page: its mark lands from the first paint, where a title card's mark stands, while the console loads; every page in place of the console (no role yet, signed out, a sign-in that did not finish, the platform not reachable) is one still title card that continues from that frame, the mark, the name and one line on one centre line with what to do at its foot, at one size and spacing, light and dark, desktop and phone; a deployment or workspace with a logo of its own never shows Humagen's mark | Implemented: `apps/web/src/bootPage.ts` written into `index.html` by `vite.config.ts`, `boot.ts`, `TitleCard.tsx` (`TitleCard`, `SignedOut`), `Splash.tsx`, `signInProblem.ts`; `signInProblem` in `internal/httpapi/session.go`; `bootPlain` and `publicLogo` in `internal/branding`. Evidence: `splash.test.tsx`, `title-card.dom.test.tsx`, `mark-intro.test.tsx`, `TestASignInThatDidNotFinishShowsWhyOnTheConsole`, `TestALogoOfItsOwnHidesHumagensMarkWhileTheConsoleLoads`; captures before and after, light and dark, at 1280 and 390, in the pull request text. Not seen: Google's own sign-in page under IAP, which Humagen does not draw |
 | DES-089 | A session has no Side Chat: a second line of questions is a new session that refers to this one | Implemented: `WorkbenchSidechat.tsx`, `sidechat.ts`, the `sidechat` tab id, its header view and its key are removed; `session-context-panel.dom.test.tsx` and `route.test.ts` pass; checked in the browser that More Views and the workbench strip no longer list it |
 | DES-088 | The destination for work an agent starts without being asked is Automations, with a lightning mark, and has no Background tab: a session's background work is a section of that session's Details | Implemented: `Automations.tsx`, the entry in `Sidebar.tsx`, `/automations` in `route.ts` (old `/scheduled` addresses open it), `SessionBackground` in `Background.tsx` shown by `SessionPanel.tsx`; `automations.dom.test.tsx`, `background.dom.test.tsx`, `route.test.ts` and the sidebar tests pass; the page and the sidebar checked in the browser, the Background section by DOM tests only |
 | DES-087 | The composer is flat: the AI notice is in the middle of the footer row, the sentence is the link to the terms, messages that wait show greyed at the end of the conversation with Send now, and the box keeps its placeholder while agents work | Implemented: `NoticeSlotContext` and `queuePlace` in `Composer.tsx`, `ComposerFooter` in `SessionUsage.tsx`, `QueuedMessages` in `packages/web`, `.humagen-composer-footer` in `styles.css`; `composer-notice.dom.test.tsx`, `queued-messages.dom.test.tsx` and `composer-overlay.dom.test.tsx` pass; checked in the browser in a session and on Home, light and dark, at 1280 and 390 wide, with a real run and two waiting messages |
@@ -61,7 +65,7 @@ planned collections, browser, protocol and improvement work from this UI pass.
 | DES-010 | Notifications consolidates actionable work and delivered updates | Implemented; one Notifications feed, one status/type filter panel and a permission-aware Alert Rules companion tab |
 | DES-011 | Conversation drawers reflow desktop content, with a compact header and consistent controls | Implemented; shared inspector dock, mobile native dialogs and responsive browser regressions |
 | DES-012 | Workspace search is a centered modal with indexed content and native destinations | Implemented; permission-confined content indexes, API contract, replay and search interaction tests |
-| DES-013 | Project selection is directly editable before starting work; every starter suggestion remains available | Implemented; stacked project glyph, searchable drawer, draft-preserving selection and wrapping starters |
+| DES-013 | Project selection is directly editable before starting work; every starter suggestion remains available | Implemented; searchable project selection and draft-preserving prompts in the + menu |
 | DES-014 | Composer context choices use named categories and scoped subpanes | Implemented; Agents, Projects and Skills preserve the draft, and channel choices stay inside their project |
 | DES-015 | Shared web controls use one semantic theme, font and responsive sizing | Implemented; standard shadcn Radix controls, renderer adapters and foundation stories |
 | DES-016 | Skills packages and managed Memory chains have browsable, scoped files | Implemented; immutable packages, folder import/editor, native memory review and private contextual chat |
@@ -88,10 +92,10 @@ planned collections, browser, protocol and improvement work from this UI pass.
 | DES-036 | The composer holds what is picked, and the first message posts before anything else runs | Implemented in `Composer.tsx` and `Chat.tsx`; web tests and the `home` screens pass |
 | DES-037 | Health reports active model providers and dependencies. Workspace settings group configured and available providers, put Add in the header and offer a reversible switch for workspace-managed providers | Implemented: `GET /api/health`, `Health.tsx`, `ModelProviders.tsx`, `PATCH /api/model-providers/{name}`; platform, HTTP and web DOM coverage |
 | DES-038 | Screens open ready to read, filter once, and keep message actions quiet at rest | Implemented in #112; web, core and Slack tests pass; phone and desktop screens pass |
-| DES-039 | Changing screens never blanks or jumps; chrome is glass on one app frame | Implemented: `transition.ts`, delayed skeletons, frame and chrome glass; web tests and Console screens pass; navigation CLS measured 0 at no added latency |
+| DES-039 | Changing screens never blanks or jumps; chrome is glass on one app frame | Implemented: `transition.ts`, delayed skeletons, frame and chrome glass; web tests and Console screens pass; navigation CLS measured 0 at no added latency. Revised 2026-12-01: a change of screen waits on its own reads alone, drops the hold where reads are too slow for it to bridge, and pictures only the content area, so a press on the sidebar during the fade is taken; the hold measured about 95ms where it was about 350ms at 250ms a read. Revised 2026-12-02: a session's page reads its session first and draws its last answers whole, with what the agents they called answered, so nothing jumps into the thread; layout shift 0.0001 to 0.0009 where it was 0.037 to 0.11 |
 | DES-040 | The console works on a phone and installs as an app: touch targets, the keyboard, safe areas, a modal drawer, an Inspector sheet, an offline screen and a prompt for new versions | Implemented: `styles.css`, `viewport.ts`, `pwa.ts`, `sw.ts`; web and Go tests pass; Console screens pass at 320, 375, 390, 430 and 844x390 with 44px touch targets and 16px fields; iOS keyboard and install need a real device |
 | DES-041 | Agents a message goes to are its @mentions, never chips beside the project; a message has no cap on mentioned agents | Implemented: `mentionsIn`, `withMention`, `withoutMention` in `tags.ts`, `mentionPicks` in `Plus.tsx`; `pkg/threads.Decide` runs every tagged agent; web, tags and platform tests pass; `chat-mentions`, `channel-plus` and `workspace-find-help-selection` screens pass |
-| DES-042 | On a phone the console fills the installed app's screen, the drawer button floats instead of taking a row, and Home keeps the chat bar in reach of a thumb | Implemented: `viewport.ts`, `styles.css`, `HomePage.tsx`; web tests pass; Console screens pass at 320x568, 390x844 and 844x390; the iOS height needs a real device |
+| DES-042 | On a phone the console fills the installed app's screen, the navigation bar keeps page controls clear of the drawer button, and Home keeps the chat bar in reach of a thumb | Implemented: `App.tsx`, `viewport.ts`, `styles.css`, `HomePage.tsx`, `PaneMenu.tsx`; the screen harness rejects drawer overlap; Chromium captures use simulated device insets; installed iOS needs device verification |
 | DES-043 | The brand's colors edge the page round its corners and glow round the chat bar, turning while a reply is in flight | Implemented: `styles.css`, `Composer.tsx`; web tests pass; screens pass light and dark at 1280x800 and 390x844 |
 | DES-044 | A conversation has a wave down its left edge to scan and scrub through its turns, and the keyboard opens and closes cleanly on a phone | Implemented: `TurnRail.tsx`, `Thread.tsx`, `Chat.tsx`, `Room.tsx`, `viewport.ts`; web tests pass (`wave.dom.test.tsx`, `pwa.test.ts`); screens pass at 390x844 and 1280x800; the keyboard on iOS needs a real device |
 | DES-045 | A phone reads like a native chat app: quiet message actions, a one-line chat bar and header, Chat and Work at the top of Home, a swipe from the edge for the drawer, and the installed app opening on Chat | Implemented: `theme.css`, `styles.css`, `Composer.tsx`, `ConversationShell.tsx`, `ModeSwitch.tsx`, `Sidebar.tsx`, `manifest.webmanifest`; web tests pass; screens pass at 390x844 and 1280x800 |
@@ -223,10 +227,9 @@ connection control is implied.
 
 - The console fills the dynamic viewport. Main content scrolls inside its own
   column without moving the sidebar or the document.
-- New, Search and the section links stay fixed. Only the session lists
-  scroll, and only when that area is scrolled. Below 600px of viewport height
-  the fixed block would leave the lists no room, so the whole navigation
-  scrolls instead. Reaching the boundary must not scroll the main content.
+- New, Search, section links and sessions share one scroll area at every height.
+  Space separates navigation from Recent. Scrolling over either group moves
+  the entire list. Reaching its boundary leaves the main content in place.
 - Keep the sidebar header and account controls visible while its lists scroll,
   including in the phone drawer.
 - Evidence: `App.tsx`, `Sidebar.tsx`, and `styles.css` constrain the shell and
@@ -588,19 +591,14 @@ browser state checks centering, keyboard traversal and focus return.
 
 ### DES-013: Project selection and starter suggestions
 
-Projects use a folder with a small second edge underneath. The composer footer
-opens a searchable project drawer directly, including when Personal is selected.
-Personal and Company remain explicit homes; selecting another project resets
-only the channel. Draft text and attachments stay in the mounted composer.
-Existing conversations retain their fixed placement and Share review.
+The + menu opens the project picker before a session starts. It shows the
+current project. Choosing a different project preserves the draft and its files.
+An existing conversation keeps its project.
 
-Starter suggestions wrap with consistent marks and touch targets. They stay
-visible while the person edits a draft and change context only when the project
-changes. No action is hidden at phone widths. A suggestion fills an editable draft with its agent
-@mentioned first while retaining the project (DES-041); sending remains explicit. DOM regressions cover
-Personal selection, preserved drafts and project-aware starters. The
-`home-project-picker` screen exercises the complete selection flow and checks
-all three suggestion buttons fit within the phone viewport.
+On the first visit, + offers Suggested prompts when a starter agent is available
+in the selected project. Choosing a prompt appends its agent and text, closes
+the menu and returns focus to the draft. Sending requires a separate action.
+The `home-starters` screen checks that each choice fits at phone width.
 
 Validation for DES-011 through DES-013: production build; 15 workspace
 typechecks; 593 console tests; complete text-index, thread, run and artifact
@@ -934,6 +932,11 @@ approval, disabled early approval, restoration, refusal and the combined menu.
   `TestTheProductsOwnSenderIsShownByItsBrandedName`, `TestFontFilesAreServedAndNamedInTheStylesheet`
   (`internal/platform`) and `apps/web/src/branding.test.ts`.
 
+The site and console use IBM Plex and the interface values in
+`packages/render-web/src/foundation.css`. The stylesheet defines type, spacing,
+border width and control sizes for the Humagen and O4VE public interfaces.
+O4VE keeps a checked-in copy for its static build.
+
 ### DES-024: Agent calls read as messages
 
 - A call from one agent to another (subagent, handoff or delegation, all
@@ -1153,7 +1156,7 @@ Owner request, 2026-11-21: add "Humagen is AI and can make mistakes." under the
 composer, as the Claude app shows it, with a link to the terms where there are
 any. This reverses the first point of DES-030.
 
-- A composer ends with one line: "{name} is AI and can make mistakes.", where
+- An unsent first draft has no notice. After the first posted message or run, the composer shows one line: "{name} is AI and can make mistakes.", where
   {name} is the product's name from the branding (`branding.name`), not the
   copy key `product`, which names the sender of the product's own messages.
   A workspace may reword the sentence with the copy key `dock.aiNotice`.
@@ -1178,6 +1181,149 @@ any. This reverses the first point of DES-030.
   desktop width in both themes; with `branding.terms_url` set, the sentence
   links to that address, and an address that is not `https` is refused by the
   spec and never drawn as a link.
+
+### DES-094: The product's mark is the mark of work under way
+
+Owner request, 2026-12-01: "make the humagen logo the orb for thinking, etc..
+wherever applicable (where no mascot is present or where the default
+exists)". An agent is one call a person makes. When a person names no agent,
+the entry agent answers, and that agent is the product itself.
+
+- The entry agent (`branding.entry_agent`, `humagen` unless the spec names
+  another) is drawn as Humagen's mark at every size, beside its answers and
+  in every list. It holds no prop and is no mascot. Drawn under the name
+  people see (the workspace's), it is the same agent.
+- Humagen's mark is always the system's own ink: the theme's foreground,
+  black on light and white on dark (owner request, 2026-12-01: "lets keep the
+  colours black/white (the native colours for our system like whats in the
+  humagen logo in motion document; with the different animations) - we should
+  have that in our code"). It is never drawn in an agent's color, at rest or
+  moving, and never in an outcome's color. A failed or stopped default agent
+  keeps a black or white, still mark: what says it failed is beside the mark,
+  the row's pill, dot or words. Under 16px no place in the console passes a
+  state, so a 12px mark never said it; the status line says it in words
+  ("Failed", "Stopped").
+- An entry agent whose look picks a character is drawn as that character, as
+  any agent is. Reset on its Look tab brings the mark back. Every other agent
+  is unchanged from 16px.
+- Where the product itself is meant and no mascot is drawn, Humagen's mark
+  replaces the orb: the status line and a host avatar's small mark, moving by
+  state.
+- Every other agent under 16px is the orb in its own color, as before. If
+  every agent wore black or white squares there, they would all look alike,
+  and all look like the default agent, so the squares belong to the default
+  agent alone. The owner has not yet confirmed this reading of the request;
+  the gallery's "Under 16px" list shows it. An entry agent that picked a
+  character is the orb there too.
+- The mark stays as drawn. Only its four squares move, each about its own
+  centre:
+
+  | State | Motion |
+  | --- | --- |
+  | thinking | each square is one degree larger than the one before it, and the largest place goes round clockwise, once in 1.6 s; at 24px and under the range is narrower, so the smallest square stays a square |
+  | searching, calling, delegating, composing | the squares hop in turn, with a squash before and after, once in 1.5 s |
+  | idle, waiting, done, error, stopped | none |
+  | idle, where the hop is asked for | the mark rests, and once in 7 s its squares make one small hop in the same order: half the working hop's height and a lighter squash, over in the first second |
+
+- A mark moves only by a state it is given. A mark given no state is still.
+  Only the answer's header, live voice, the status line and a host avatar's
+  small mark pass a state, so these are still: agent lists, cards and tables,
+  the quick switcher, the sidebar's agent filter, the composer's @ list and
+  Who answers menu, speaker and subagent lines, the turn rail, hand-off and
+  checkpoint lines, @ tags and references, the session header, Details and
+  Activity, the inbox, alerts and usage. A mark under 16px is still unless a
+  state is passed.
+- The idle hop (owner request, 2026-12-01: "idle should actually periodically
+  move, just like a little jump from all of them in order") is not a mark's
+  default. The place that draws the mark asks for it (`hop` on `AgentMark`,
+  `AgentInitials` and `AgentOrb`, `motion` on `BrandMark`), and only the
+  product's own mark takes it: a mascot and a workspace's logo do not.
+  It is allowed in exactly these places, where the default agent's mark is
+  the subject, and a test names them:
+  - Home's headline mark.
+  - The default agent's own pages: its home (`AgentHomeTab`), its settings
+    (`AgentSettings`) and its Look tab (`AgentLookEditor`).
+  - The gallery's Idle column (`/gallery.html`), so the state can be seen.
+
+  It is not allowed anywhere else: not in a list, a menu, a transcript, a
+  session's header or panels, the inbox, or any mark under 16px in the
+  console.
+- This is an exception to "Anything waiting on a person must not animate",
+  made by the owner. Home waits on a person, and its headline mark hops.
+  Nothing else that waits on a person moves. A mark in the `waiting` state,
+  or one that has ended, never hops, even where the hop is asked for. Reduced
+  motion stops the hop too.
+- Home's headline mark is the default agent at rest. It keeps the brand's own
+  ink (black or white, not an agent's color) and its 36px. At rest it hops.
+  From Send until the conversation opens it thinks, whichever agent the
+  person named, because work is then under way. If the send fails it goes
+  back to rest. Naming an agent in the composer does not change it. Opening
+  the conversation is never delayed to show it.
+- A mark that waits on a person has no animation. Under reduced motion the
+  mark is still in every state.
+- A workspace with a logo of its own (`branding.logo`) never shows Humagen's
+  squares. Its entry agent is drawn as that logo, always still, in the dark
+  theme's variant when it has one, and the orb is drawn as before where no
+  mascot is. Home's headline is that logo, with no hop and no thinking. A
+  slide or document preview's mark is drawn through `BrandMark` too.
+- One component owns the motion: `HumagenMark` takes a `motion`, and its
+  keyframes are written once, in `theme.css`.
+- Acceptance: `entry-mark.dom.test.tsx` passes; in the gallery
+  (`/gallery.html`, and `?brand=own` for a workspace with its own logo) and
+  the transcript gallery (`?scene=thinking`, `?scene=running`), light and
+  dark, at 1280 and 390 wide, the mark reads at 12px, is black on light and
+  white on dark in every state, and moves as the table says; a waiting or ended mark runs no animation, and no mark runs one under
+  reduced motion. An agent list and a transcript run no animation of
+  Humagen's mark at rest; Home runs four (its headline's squares).
+
+### DES-095: Never a blank page, and one title card
+
+Owner request, 2026-12-02: "can we please have the splash page as things
+load - our animated page", and the same day: make every sign-in and sign-out
+surface look professional throughout, one family on one centre line.
+
+- From the first paint, before any script has run, Humagen's mark plays its
+  landing alone and then stands still, at the title card's size and where a
+  title card's mark stands (`CARD_MARK`, `CARD_LIFT` in `boot.ts`). It is
+  markup and a stylesheet the build writes into `index.html`
+  (`bootPage.ts`); the console's content security policy allows no inline
+  script. The page follows the device's theme until the console reads the
+  person's own. The mark stays over the console's loading frame and goes in
+  160 ms on every screen the console can end on: the console, a title card,
+  the platform not reachable, or a page whose code could not be read. The
+  console never waits for it.
+- This landing is the only time the mark moves on these pages. Every title
+  card continues from its last frame and never plays it again: the card's
+  mark is the still mark, in the same place.
+- Every page in place of the console is one `TitleCard`: no role yet
+  (Splash), signed out, a sign-in that did not finish, and the platform not
+  reachable. The mark, the name and one line stand on the page's centre line
+  at one size and spacing, the line keeps room for two lines so the mark
+  never moves, and what to do is at its foot in one control style.
+- A card waits on a person, so it does not move ("Anything waiting on a
+  person must not animate"). The signed-out, sign-in and unreachable cards
+  are still, with Sign In or Try Again at the foot from the start. Splash,
+  which waits on an admin rather than on the person, keeps the one reveal of
+  its name that #642 gave it: a line drawn under the mark that turns over
+  into the name, then its line and foot rise, once; nothing under reduced
+  motion. Its stylesheet is in Splash's own code, not in the shell.
+- A deployment with a logo of its own never shows Humagen's mark: the server
+  hides the first paint's mark as it serves the page, and names the logo at
+  the addresses that serve it to anyone (`/branding/logo`), so a card drawn
+  before sign-in shows that logo, still. On every card a logo fills the
+  mark's place, centred and in its own proportions: an SVG at the mark's
+  size, a raster no larger than its pixels, each logo (light and dark) by
+  its own type. A workspace's own logo is behind
+  sign-in: signed out of such a workspace on a deployment without one, and
+  whenever a logo cannot be read (the platform not reachable), its place is
+  kept empty. Humagen's mark is never drawn in its stead.
+- A sign-in that does not finish, or a person Tailscale or IAP did not
+  vouch for, sends a browser to the console's root with `?signin=` and the
+  reason, never back to the page it came from (which might send it to
+  sign-in again), and the card says why with Sign In, instead of a
+  page of plain text or another sign-in that would end the same way. A
+  caller that is not a browser still reads the reason in plain text.
+- Google's own sign-in page, under IAP sign-in, is Google's and outside this.
 
 ### DES-090: A mark that feels alive and says what it is doing
 
@@ -1216,6 +1362,9 @@ complete the cycle".
   Under 24px a working mascot shows its work by its own hop alone. The orb
   stays where no mascot is drawn: an `AgentMark` under 16px, a host's avatar
   picture and the status line.
+  Since DES-094 the status line and a host avatar's small mark are Humagen's
+  own mark, and so is the entry agent's under 16px. Every other agent's mark
+  under 16px is still the orb.
 - A prop fades in and out in 150 ms, and its loop stops under reduced
   motion.
 - The bot's shape, color and look do not change: only its motion and the
@@ -1285,6 +1434,38 @@ it needs you, red when it failed, a soft pulse while it works, grey
 otherwise. The reason is the dot's title and is read out with the row.
 
 
+### DES-093: Who answers a session
+
+Owner request, 2026-12-01: a person cannot talk in a conversation without an
+agent answering, and a session's agent cannot change once it starts.
+
+- Under a session's composer, after the approval mode, one control in quiet
+  text, no box: "@lead answers", "Agents decide" or "Only when named". It
+  opens a menu under one question, each mode with one line on what happens.
+  The mode the session takes unchosen says so under its own row. Agents
+  decide says, in its row, when search picks because no router is set up.
+- The default: every session answers by its agent until a person chooses
+  otherwise; people joining or a share change nothing. GitHub sessions, and
+  threads that are no session, have no control.
+- Agents decide is disabled, saying who may choose it, for someone who is
+  neither the session's starter nor an owner of its project.
+- The handoff list scrolls, and its foot fades while more agents are below.
+- A change of who answers is one quiet line in the transcript, as a handoff
+  is. A message nothing answered because it named no agent says so under it:
+  "Nobody answers untagged messages here; tag an agent or change Who
+  answers."
+- Post the next message only: one row in the same menu, offered unless only
+  a named agent answers. While it is on, the text says "Next message: posted
+  only"; sending a message turns it off, and choosing Only when named turns
+  it off. A message that asks for a child session keeps that pick.
+- Hand to another agent: rows in the same menu, every agent that may answer
+  where the session is filed in a list that scrolls, shown to whoever started
+  the session or an owner of its project. The transcript shows the handoff as one centered line
+  with the agent's mark, not as a message bubble.
+- Acceptance: the control is text at every width, never wraps the composer's
+  footer row onto a second line of controls, and the menu fits a 390 pixel
+  screen.
+
 ### DES-092: Repositories of a GitHub app
 
 Owner request, 2026-11-22: mentions start work and automatic review is off by
@@ -1307,6 +1488,34 @@ control per job.
   version read; a conflict asks to reload. Use App Defaults removes the
   settings.
 - Someone without `clients:write` sees the settings with the controls disabled.
+- Repository guidance has separate switches for reading instructions and
+  offering skills. Both default to Off when the app has no guidance policy.
+  Follow App Guidance clears only the guidance override. Evidence: the
+  repository settings DOM test and [desktop](../assets/repo-guidance/after-light-1280x800.png)
+  and [phone](../assets/repo-guidance/after-dark-390x844.png) captures using a
+  local GitHub fixture. Both themes were checked at both sizes.
+- Preview Guidance opens the saved policy's default-branch commit and file
+  metadata. The preview is available to readers of repository settings.
+  The [desktop](../assets/repo-guidance-preview/open-light-1280x800.png) and
+  [phone](../assets/repo-guidance-preview/open-dark-390x844.png) captures use
+  a local GitHub fixture. Both themes and sizes were checked. The phone
+  captures also show [loading](../assets/repo-guidance-preview/loading-dark-390x844.png),
+  [empty](../assets/repo-guidance-preview/empty-dark-390x844.png), and
+  [failure](../assets/repo-guidance-preview/failure-dark-390x844.png).
+- Import into Library creates a draft in a project where the person can
+  edit skills. The [phone capture](../assets/repository-skill-import/choose-dark-390x844.png)
+  shows the project choice. [View Draft](../assets/repository-skill-import/draft-dark-390x844.png)
+  opens the new revision. The API checks the previewed commit and package
+  hash and refuses an existing name in the destination library.
+
+Completed Slack answers with recorded repository instructions link to the
+session from one context line. GitHub answers and review summaries carry a
+footnote with the same names and pinned revision. GitHub limits the footnote
+to the destination repository. Outcome bridges omit the context line.
+The integration tests cover a streamed Slack answer and native GitHub
+review recovery. See the local [phone](../assets/repository-guidance-attribution/after-phone.png)
+and [desktop](../assets/repository-guidance-attribution/after-desktop.png)
+previews of the rendered output.
 
 ### DES-089: No Side Chat
 
@@ -1349,6 +1558,13 @@ in one global list beside the automations.
 - Acceptance: the sidebar links Automations to `/automations`; the page shows
   schedules and no tablist; a session that asked for a watch lists it under
   Background in its Details with Stop, and another session does not.
+
+The Automations page shows a skeleton until schedules load. A schedule has one
+switch for its enabled state, with a status pill for readers. Run Now stays a
+separate action. Empty Upcoming and Recent runs sections stay hidden.
+`Automations.tsx` and `Schedules.tsx` implement these states. The UI pass
+captures the list, loading, empty, enabled, paused and failed updates at 1440
+and 390 in both themes.
 
 ### DES-087: A flat composer: one footer line, and waiting messages in the conversation
 
@@ -1513,11 +1729,15 @@ same activity again makes no sense.
 
 ### DES-036: The composer holds the pick; the first message goes first
 
+- The composer has one + menu. Attach Files and Agents come first in new
+  and existing conversations. A new conversation also offers Project,
+  Repositories and Image. Each choice opens in the same scrollable menu.
+  Manual and Auto remain visible beside the input on New.
+
 - A project picked from the plus menu shows inside the prompt bar, not under
   it, so the bar keeps its height. Nothing is below it. An agent
   picked there is a mention in the box (DES-041).
-- Starter suggestions are centered. When they overflow, they scroll sideways
-  with fades and chevrons at the ends.
+- Suggested prompts open inside + on demand. Selecting a prompt appends its agent and text to the draft.
 - A new conversation's first message posts before anything queued behind it.
   If it fails, its words return to the composer and nothing queued is sent.
 - Binary image, PDF, Office, audio and video files travel as bounded uploads,
@@ -1614,11 +1834,24 @@ Rules:
   is about) runs through `swap` in `transition.ts`. The current screen stays
   on view while the next one's reads are in flight, up to `HOLD_MS` (320ms),
   then the content area cross-fades and rises into place with the View
-  Transitions API. The sidebar (`humagen-sidebar`) and the page's title
-  (`humagen-title`) are named, so only the content moves. A tab, a filter or
-  anything written with `replace` changes in place, and the address changes
-  in the same step as the screen. Without view transitions the swap is
-  instant.
+  Transitions API. Only the content area (`humagen-content`) and the page's
+  title (`humagen-title`) are pictured, so only the content moves. A tab, a
+  filter or anything written with `replace` changes in place, and the address
+  changes in the same step as the screen. Without view transitions the swap
+  is instant.
+- The hold is for the next screen's reads, and only where it can bridge them
+  (revised 2026-12-01). A read already in flight when the screen changes, a
+  poll or a list being reloaded, is another screen's and holds nothing: a
+  screen that starts no read shows after one quiet moment. Where a read takes
+  half the hold or more, as on a slow connection, a screen's reads outlast
+  the hold and it is only a delay, so the hold is dropped (`holdFor`): the
+  next screen shows after a moment with its skeleton, which still waits its
+  own `--aui-skeleton-delay`.
+- A press during the fade is taken (revised 2026-12-01). An element pictured
+  by a view transition takes no press until the transition ends, so the page
+  itself and the sidebar are not pictured (`:root` has no transition name):
+  they stay the live page under the pictures, which let a press through.
+  The sidebar shows its new selection at once in place of a cross-fade.
 - Reads are counted where they are made (`call` in `api.ts`, `mail.ts`,
   `storage.ts`). The first screen is drawn hidden until they land, up to
   `FIRST_HOLD_MS`, then fades in once; the session read draws the empty
@@ -1659,6 +1892,69 @@ Projects, recorded with Playwright, with layout shift summed from
 The remaining 0.006 at 300ms per read is the Agents roster's state chip,
 which arrives after two sequential reads, past the hold. `cd apps/web &&
 pnpm test` and `make screens` pass.
+
+Evidence for the 2026-12-01 revision: six changes of screen (Sessions, a
+conversation, Home, Agents, Projects) in Chrome at 1280px, on a workspace of
+360 sessions and 4,000 runs, timed from `startViewTransition` to its `ready`
+(the next screen's first frame) and to `finished`:
+
+| Case | Before | After |
+|------|--------|-------|
+| Held, 250ms added to each read | 337 to 371ms on all six | 57 to 110ms |
+| Fade finished, 250ms added to each read | 593 to 652ms | 315 to 406ms |
+| Held, no added latency, a screen with no read of its own (Home) | 87ms | 81ms |
+| Held, no added latency, a screen whose reads outlast the hold (Agents) | 356ms | 360ms |
+| Layout shift, no added latency | 0 on four, 0.023 on two | 0 on five, 0.023 on one |
+| A press on the sidebar 60ms into the fade | lost | taken |
+
+With no added latency the hold is as it was: fast reads keep it. The shift
+of 0.023 is opening a conversation, in both. A frame
+from the middle of the fade, slowed to four seconds, is the same in the
+content area before and after on a desktop and a phone, light and dark; the
+sidebar shows its new selection at once where it cross-faded.
+`apps/web/src/transition.test.ts` holds that a change of screen waits on the
+reads it starts and not on one already in flight, that a read its own read
+starts is waited for too, and that the hold is kept where reads are fast and
+dropped where they outlast it.
+
+Revised 2026-12-02: a session's page loads first and whole. Production, on a
+link of about 550ms a round trip, showed the thread after 7 seconds, behind
+about 25 reads at once, and the answer of an agent the answer called pushed
+into the middle of it seconds later.
+
+- The first screen's reads start with the page's entry (`early.ts`), before
+  the console's code: who the reader is, and on `/messages/<id>` the session,
+  then the journal and trace of its last three finished answers. The first
+  call for the same path takes the read in flight; leaving the first screen
+  drops the rest.
+- The page names the shell's scripts for the browser to fetch beside the
+  entry (`shellPreloads` in `swPolicy.ts`), and the entry reads them
+  together.
+- A conversation's first screen waits, up to `JOURNAL_WAIT_MS`, for its last
+  answers' journals and traces (`runTurns.ts`), and an answer whose trace is
+  on hand draws it in its first frame (`useResponse`, `ResponseSource.now`).
+- The workspace's lists are read on the pages that show them
+  (`shellLists.ts`), not on every page. A view that opens reads with
+  `opening` in `api.ts`, sharing the same read in flight or arrived in the
+  last few seconds; a write forgets the reads of its collection.
+- An answer shows the time it ended (`answeredAt`), not the time of the
+  message it answers.
+- The service worker registers once the first screen's reads are done, and
+  its install takes a built asset from the HTTP cache (`precacheMode`).
+
+Evidence: the session page at 1280x800 and 390x844, light and dark, behind a
+local HTTP/2 link adding 550ms to each request and sharing 10 Mbit/s
+(`ReadSession` on memory state), timed with a MutationObserver from the
+navigation:
+
+| Case | Before | After |
+|------|--------|-------|
+| Cold load, thread on screen | 4.5 to 4.6s | 2.8 to 3.0s |
+| Cold load, called agent's answer on screen | 5.1 to 5.2s | with the thread |
+| Warm reload, thread on screen | 2.4s | 1.8 to 1.9s |
+| Warm reload, called agent's answer on screen | 3.0s | with the thread |
+| Layout shift, desktop / phone | 0.037 / 0.11 | 0.0001 / 0.0009 |
+| API requests, duplicates | 50 to 51, 21 duplicates | 33 to 34, none |
 
 
 ### DES-040: A phone, and an installed app
@@ -1798,12 +2094,18 @@ Rules:
   `--humagen-app-height`, which the console, the drawer and the Inspector
   sheet are sized from. While the keyboard is up it hands back to `100dvh`,
   which the keyboard's height is measured against.
-- On a phone the drawer button is round, on glass, and floats over the top
-  left corner. A conversation's header and a hub's tabs start beside it; a
-  page's title starts just under it. Anything else keeps the reserved row.
-- On a phone Home keeps the chat bar at the bottom with its suggestions above
-  it, and centers the greeting in the space left. The boxes scroll under the
-  bar. A wide window is unchanged.
+- The phone shell owns a navigation bar outside the scroll pane. The drawer
+  button shares that bar with conversation headers and workspace tabs.
+  Pages with their own title put that title in the scroll pane.
+- Home docks the chat bar against the bottom of the visible app. The greeting
+  and updates can scroll above it.
+- The composer's add menu opens as a bottom sheet on phones. The sheet stops
+  at the keyboard or the home indicator and scrolls if its choices need room.
+
+Before the navigation bar, the drawer button covered the first Sessions
+filter after scrolling. The composer menu could also extend behind the
+software keyboard. The screen harness rejects overlaps between the drawer
+button and page controls.
 
 Evidence: `cd apps/web && pnpm test` covers the installed-app height and the
 handover to the keyboard (`pwa.test.ts`). `make screens` passes with
@@ -2287,8 +2589,8 @@ Rules:
 - Home holds its project picker in the composer toolbar at every width. The
   person's own project reads **No project** on desktop and uses its folder on
   a phone (DES-045). One picker is drawn at a time.
-- A conversation's composer has one approval mode control, **Ask** or
-  **Auto** with its icon, before Send. Its menu, headed **Approval mode**,
+- A conversation's composer has one approval mode control, **Manual** or
+  **Auto**, as a text button. Its menu, headed **Approval mode**,
   says what each does (DES-079). Someone else's choice reads "Auto, chosen
   by <name>". A refused change puts it back and says so.
 - **Approve for Me** answers, as the person who chose it, an approval of a
@@ -2461,7 +2763,9 @@ control implies an authenticated browser connection.
   servers sections at `/customize/{section}`, with permission-filtered tabs.
 - Personal MCP clients run in the trusted worker using the existing credential
   resolver and person-scoped MCP session path. Agents need an explicit
-  `person_tools` registry grant. Workspace and project host ceilings still apply.
+  `person_tools` registry grant; the entry agent ships with it. A run another
+  agent called acts for nobody and gets none. Workspace and project host
+  ceilings still apply.
 - A person previews and approves the exact tool list. Schema, description,
   tool additions/removals or readOnlyHint changes stop the server's tools until
   approved again. Revocation also stops admitted runs. Only a readOnlyHint
@@ -2500,7 +2804,7 @@ Removed 2026-11-07 with DES-067: agents no longer offer per-message choices.
 DES-017 and DES-062 retain page h1 headings across Customize, Library and
 Operations; the current hub link is visually hidden until focused, retaining
 its accessible name and destination. Agent metrics have one shared header.
-DES-013 and DES-057 keep starters immediately after the composer, with
+At that review, DES-013 and DES-057 kept starters immediately after the composer, with
 the project picker inside the toolbar.
 DES-069 groups sandbox workspace links under each agent without raw IDs and
 shows context percentage once. Thread content reserves space beneath the
@@ -2676,8 +2980,8 @@ provider behavior are not claimed by these automated tests.
 ### DES-074: Navigation recovery, readable context and priority preferences
 
 Unknown addresses stay on a Page not found screen with a Home link; compatibility
-routes retain their canonical destination. New and Search stay outside the
-sidebar's scrolling session list. Recents, Projects and Archived are directly
+routes retain their canonical destination. New and Search scroll with the
+sidebar's sessions. Recents, Projects and Archived are directly
 selectable, and Failed has the same meaning in the sidebar and Sessions. A touch
 row reveals its menu when selected or previewed; keyboard focus keeps it usable.
 Appearance owns theme changes; the account menu links there. Normal navigation
@@ -2718,6 +3022,11 @@ and split-pane visual acceptance, live provider behavior and measured browser
 request totals remain open.
 
 ### DES-075: A calm Home and states that say whose move it is
+
+New centers the workspace logo and one question above the composer. The approval mode sits beside the input.
+Available first-visit prompts open on demand inside +. The AI notice first appears after a message is posted.
+The returning view keeps the prompt in the same place.
+[Light and dark phone and desktop captures](../assets/flat-landing/) cover the ready, loading, failed and empty agent states.
 
 Home is the greeting and the composer, with nothing listed under them (owner
 request, 2026-11-21: "no need to show projects or anything"). The Projects
@@ -3083,14 +3392,12 @@ Rules:
   under the answer, or **Approval agent: Asked a person** with the reason
   above the options. The answer is recorded as the person's, so they see it
   and can correct the agent in the session.
-- The composer shows one control under the bar: a pill with the mode's icon
-  (a hand for **Manual**, fast-forward for **Auto**) and its word. It opens a
-  menu headed by one question, "Who approves gated actions?", with the two,
-  each with its icon, one line on what happens in that mode and a check on
-  the one in use; Auto's row carries the warning tint. Someone else's choice
-  reads "Auto, chosen by <name>", and the menu says so; it also says when the
-  approval agent has no model to run on. Slack sets a thread to Auto from a
-  waiting call's menu and back with **Switch to Manual** (DES-057).
+- The composer shows the current approval mode as a text button.
+  Its menu describes Manual and Auto and checks the selected mode.
+  The Auto row explains when a person still handles approvals.
+  The menu identifies another person who selected Auto.
+  Slack sets a thread to Auto from a waiting call's menu and back with
+  **Switch to Manual** (DES-057).
 - A workspace's own output schema for the approval agent keeps working: the
   `answer` field is optional, and a schema without it decides calls only, so
   every question goes to a person.
@@ -3187,9 +3494,12 @@ section, since the thread itself shows the progress:
   server (a `local` or `unisolated` deployment), Checking, or Unreachable
   with Try Again. The sandbox row opens the Terminal tab; Files, with how
   many, opens the Workspace pane's files; Browser, when the session used
-  one, opens the Browser tab. The repositories its pull requests are in, and
-  their branches, link to GitHub. humagen has no repository attached to a
-  session, so these are the ones the session's pull requests name.
+  one, opens the Browser tab. The repositories chosen for the session come
+  first, then those its pull requests are in, with their branches, each
+  linking to GitHub. A chosen repository's second line says what its
+  newest run did with it: "Checked out at" and the commit's first seven
+  characters, "Not checked out:" and why, or, before any run, the ref it is
+  pinned to (`owner/name@ref`).
 - **Context.** How full the context was at the latest model call, as a
   percent and a meter (`run.usage.context`). It opens in place to the window
   and model, and what all of the session's answers used: prompt, cached and
@@ -3211,6 +3521,12 @@ section, since the thread itself shows the progress:
 Context and Connectors are rows that open in place, between rules; the
 other sections are headed. Rows that leave the console show an external
 mark; rows that open a view show a chevron.
+
+**Repository guidance.** When a visible run records repository guidance,
+Details names its agent, links the pinned commit and files, and shows each
+file's hash on hover. It marks files the runtime cut or skipped and lists
+the skills the runtime offered. The existing message trace supplies metadata.
+A session without recorded guidance leaves the section out.
 
 The header's view controls are, in order: Details (with how many calls are
 working), Terminal, Changes, Browser and Files, then More Views. More Views

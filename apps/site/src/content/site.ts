@@ -10,9 +10,10 @@ export const site = {
   url: "https://withhumagen.com",
   repo: "https://github.com/urmzd/humagen",
   license: "Apache-2.0",
+  releases: "https://github.com/urmzd/humagen/releases",
   tagline: "The control plane for your team's agents.",
   summary:
-    "Humagen is a self-hosted workspace where your team's people and agents work together, on any model, in your cloud, under your rules.",
+    "Humagen is a self-hosted workspace for teams running agents across models. Choose the tools and approvals, then inspect the record of each run.",
 };
 
 /** A link into the repository's docs on GitHub. */
@@ -28,10 +29,10 @@ export const pages = {
     path: "/",
     title: "Humagen: the control plane for your team's agents",
     description:
-      "Humagen is the self-hosted control plane for your team's agents: many agents on any model, working beside your people, in your cloud, under your rules.",
+      "For teams that run agents across models. Set what each agent can use and inspect every run.",
     card: {
       title: "The control plane for your team's agents",
-      line: "Many agents on any model, working beside your people, in your cloud, under your rules.",
+      line: "A self-hosted workspace to run, govern, and review your team’s agents.",
     },
   },
   deploy: {
@@ -68,151 +69,70 @@ export const actions = {
 };
 
 export const hero = {
-  title: "The control plane for your team's agents",
-  lede: "Run agents on the models you choose, next to the people they work with, on machines you own. One workspace, one set of rules and one record of every run.",
+  title: "One workspace for your team’s agents",
+  lede: "For teams that run agents across models. Set what each agent can use and inspect every run.",
   status: "Open source under Apache 2.0.",
+  releases: "Releases on Nov 30, Dec 1 and Dec 2, 2026",
 };
 
-/**
- * Real console screens, recorded from a local preview on real models by
- * `make showcase` (scripts/screens/showcase-live.ts). Each has a light and a
- * dark take; the page shows the one that matches the reader's theme.
- */
 export const screens = {
   demo: {
     label:
-      "A recording: a person tags @lead with a launch task. lead asks researcher and writer, each answers in the thread under its own mark, and lead answers with both parts.",
-    caption: "Recorded on a local preview with real models. Idle pauses shortened, nothing else.",
+      "A recording of a sample release handoff. Lead asks Researcher to find the blocker and Writer to draft the handoff, then combines their replies.",
+    caption: "A release handoff in Humagen, recorded with a local model.",
+    play: "Watch the handoff",
+    waiting: "Loading recording",
+    failed: "The recording could not load. Try again.",
   },
-  answer: {
-    alt: "The end of the thread: writer's launch note under its own mark, then lead's answer with the reasons teams self-host and the launch note.",
-    caption: "Each agent it calls answers in the thread, under its own mark.",
+};
+
+export const journey = {
+  heading: "From a request to a handoff",
+  session: {
+    title: "Start a session",
+    body: "A session keeps the request and the agents’ replies together. In this run, a person asks Lead to prepare a release handoff.",
+    request: "Draft a release handoff from two notes.",
+    proof: "Request in this session",
+    guide: { label: "Projects and sessions", href: `${docs.href}architecture/projects/` },
   },
   agents: {
-    alt: "The Agents page: each agent with its health, runs, success rate and median time over 24 hours.",
-    caption: "Each agent's health, runs, success and median time.",
-  },
-  usage: {
-    alt: "The Usage page: work by day, runs, how many finished without help, failures, spend in US dollars and tokens.",
-    caption: "Runs, help needed, failures and spend, from the runs themselves.",
-  },
-};
-
-export type Point = { icon: string; title: string; body: string };
-
-/** The selling points, in the order the home page tells them. */
-export const points = {
-  together: {
-    title: "Agents work together, and with people",
-    body: "Tag an `@agent`, or let every available agent decide whether to join. Agents call other agents as subagents, handoffs or delegations. A run waits for a person when it needs an approval or an answer.",
-  },
-  govern: {
-    title: "Rules you set, and a bill you can read",
-    body: "Action policies decide whether agents may read context, write files, publish, send messages or call other agents, for the workspace, a project or a person. Every run is counted: whether it needed a person, whether it failed, and what it cost.",
-  },
-  operate: {
-    title: "Each agent has a history",
-    body: "Agents have revisions, evals, schedules, alerts and analytics. A run keeps the exact definition it started with, and fails rather than run a prompt that changed.",
-  },
-  grid: [
-    {
-      icon: "server",
-      title: "Self-hosted",
-      body: "One process and Postgres, on a laptop, a VM or Kubernetes. Your data stays in your cloud. The code is open source.",
-    },
-    {
-      icon: "layers",
-      title: "Any model, per agent",
-      body: "Anthropic, Google Gemini directly or through Vertex AI, or any OpenAI-compatible server, such as Ollama or vLLM. Change an agent's model without moving the workspace.",
-    },
-    {
-      icon: "shield",
-      title: "Rules you set",
-      body: "A policy file grants roles per project. Nothing is allowed until it is granted. Limits are checked before a run starts, and spend is counted per run.",
-    },
-    {
-      icon: "scroll",
-      title: "A record of every run",
-      body: "Run traces, the journal and alerts show who asked, which agent answered, what it called and what it cost.",
-    },
-    {
-      icon: "message",
-      title: "Where people work",
-      body: "The web console, a Slack app in channels and threads, and GitHub comments. Each one shows the same events.",
-    },
-    {
-      icon: "database",
-      title: "Answers from your knowledge",
-      body: "Knowledge sources per project, with hybrid search over vectors and keywords. Search returns only what the person asking may read.",
-    },
-    {
-      icon: "history",
-      title: "Runs that survive a crash",
-      body: "Runs are durable and replay after a crash. The ledger decides when a run is over.",
-    },
-    {
-      icon: "wrench",
-      title: "Tools that act as you",
-      body: "MCP tools run in the sandbox you choose, with each person's own credential, never a shared one.",
-    },
-  ] satisfies Point[],
-};
-
-/** One example roster: three agents on three providers, from the spec reference. */
-export const roster = {
-  caption: "Example: each agent names its own model.",
-  agents: [
-    { name: "assistant", hue: 0, model: "Google Gemini through Vertex AI" },
-    { name: "reviewer", hue: 210, model: "Anthropic" },
-    { name: "local-helper", hue: 120, model: "OpenAI-compatible, on Ollama" },
-  ],
-};
-
-export const why = {
-  heading: "Why Humagen",
-  intro: [
-    "Hosted assistants such as Claude in Slack, OpenAI Dots and Grok Bot put one vendor's model in your chat. They fit when one model and one vendor's cloud are enough.",
-    "Humagen is for teams that need more: several agents, more than one model, and rules that belong to them. Your models, your cloud, your rules.",
-  ],
-  caption: "Humagen compared with a hosted assistant",
-  columns: ["", "Humagen", "A hosted assistant"],
-  rows: [
-    ["Models", "Any provider you configure, per agent", "The vendor's models"],
-    ["Where it runs", "Your laptop, VM or Kubernetes cluster", "The vendor's cloud"],
-    [
-      "Who sets the rules",
-      "Your policy file: roles, projects, limits",
-      "The vendor's admin settings",
+    title: "Bring the right agents into the session",
+    body: "Mention an agent by name. In the recording, Lead brings in Researcher to find the blocker and Writer to draft the handoff.",
+    items: [
+      {
+        label: "Model",
+        body: "The model an agent uses to answer and act.",
+        href: `${docs.href}reference/spec/#platform`,
+      },
+      {
+        label: "Skills",
+        body: "Instructions the agent can use for a repeatable task.",
+        href: `${docs.href}architecture/library-personal/`,
+      },
+      {
+        label: "MCP tools",
+        body: "Connections an agent can use to fetch information or take actions.",
+        href: `${docs.href}reference/connections/`,
+      },
     ],
-    ["Agents", "Many, calling each other and asking people", "One assistant"],
-    ["Where people use it", "Web console, Slack and GitHub", "The app it ships for"],
-    ["Setup", "You deploy and run it", "Install it and start"],
-  ],
-};
-
-export const closing = {
-  heading: "Run your team's agents on your own terms",
-  body: "Humagen is free and open source. Deploy it in your cloud, name the models each agent uses, and keep every run on record.",
-};
-
-export const selfHost = {
-  heading: "Self-host it, private by default",
-  intro:
-    "The recommended setup is one private VM per team on Google Cloud. Nobody on the internet can reach it, and there is no model key to leak.",
-  points: [
-    {
-      title: "Only on your tailnet",
-      body: "No public IP. Caddy checks each person with Tailscale and passes their login to Humagen. No passwords and no identity provider to run.",
+  },
+  review: {
+    title: "Review the run",
+    body: "Open the session to see who contributed. Use approval policies to pause actions that need a person’s decision.",
+    proof: "Lead’s handoff",
+    items: [
+      { label: "Blocker", body: "Maintainer approval is pending." },
+      { label: "Next step", body: "After approval, merge to main and trigger deployment." },
+    ],
+    guide: {
+      label: "Action policies",
+      href: `${docs.href}architecture/agent-operations/#controls-and-action-policy`,
     },
-    {
-      title: "No API keys",
-      body: "Gemini and embeddings go through Vertex AI with the VM's service account. Calls are billed to your project.",
-    },
-    {
-      title: "Updates without SSH",
-      body: "Terraform describes it and GitHub Actions applies it. The VM picks up each change on its own. About $25 a month for the VM, plus model calls.",
-    },
-  ],
+  },
+  deploy: {
+    title: "Run Humagen on your infrastructure",
+    body: "Choose the models and tools your workspace can use. Run Humagen with Postgres on a machine or cluster you control.",
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -327,7 +247,7 @@ spec:
     - spec:
         name: assistant
         provider: gemini
-        model: gemini-3-flash-preview
+        model: gemini-4-hydrogen
         system_prompt: You are a helpful assistant. Answer plainly.`;
 
 const compose = `services:

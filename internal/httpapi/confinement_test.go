@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/urmzd/humagen/internal/toolprovider"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/background"
 	"github.com/urmzd/humagen/pkg/catalog"
 	"github.com/urmzd/humagen/pkg/graph"
+	"github.com/urmzd/humagen/pkg/toolprovider"
 	"github.com/urmzd/saige/flow/event"
 
 	"github.com/urmzd/humagen/internal/platform"
@@ -59,9 +59,13 @@ import (
 // so no id or digest can contain it by chance.
 const marker = "zqx"
 
+const repositorySkillImportPath = "/api/clients/{id}/repositories/{owner}/{repo}/context/skills/{name}/import"
+
 // hidden is what one workspace holds that an outsider must not see.
 type hidden struct {
-	session, sessionMessage                                       string
+	session, sessionMessage string
+	// sessionNote is a note the hidden session keeps for its agents.
+	sessionNote                                                   string
 	setup                                                         string
 	handoff                                                       string
 	notificationID                                                string
@@ -110,6 +114,9 @@ type hidden struct {
 	// file, its alert and its inbox message are hidden, and everything
 	// else is theirs to see.
 	private bool
+	// restricted is true when what is hidden lives in a shared thread of a
+	// restricted channel the outsider is not in, rather than a private one.
+	restricted bool
 }
 
 // confined is the fixture every sweep reads in: acme also offers a tool that
@@ -454,6 +461,15 @@ func hidePrivate(t *testing.T, f *fixture, owner string) hidden {
 	ended(t, f, ana, h.run)
 	h.rateDown(t, f, ana)
 	h.seedSession(t, f, ana)
+	h.hideInThread(t, f, owner)
+	return h
+}
+
+// hideInThread fills the hidden conversation with what lives in it: a
+// handoff, an assignment, a published file, a scratchpad, and the alert its
+// run raised with the inbox message about that.
+func (h *hidden) hideInThread(t *testing.T, f *fixture, owner string) {
+	t.Helper()
 	h.handoff = "private-handoff-" + marker
 	if _, err := f.p.Operations.SetHandoff("acme", operations.Handoff{ID: h.handoff, From: h.agent, To: h.agent, Project: h.project, Thread: h.thread, Owner: "00u-ana", Goal: "Contract " + marker, DoneWhen: "Review " + marker, State: operations.Result, RunID: h.run, Chain: []string{"root", h.agent}, Inputs: []operations.Input{}}, 0, time.Now()); err != nil {
 		t.Fatal(err)
@@ -499,7 +515,6 @@ func hidePrivate(t *testing.T, f *fixture, owner string) hidden {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	return h
 }
 
 // Seed a real canonical session and completed answer, so the session routes
@@ -520,6 +535,11 @@ func (h *hidden) seedSession(t *testing.T, f *fixture, owner string) {
 			if run, ok := message["run"].(map[string]any); ok {
 				h.sessionMessage = message["id"].(string)
 				ended(t, f, owner, run["id"].(string))
+				note, err := f.p.Memory.Add("acme", memory.ConversationOwner(h.session), "Session note "+marker, memory.Person, memory.Approved, "canary-memory-owner", time.Now())
+				if err != nil {
+					t.Fatal(err)
+				}
+				h.sessionNote = note.ID
 				return
 			}
 		}
@@ -647,6 +667,8 @@ func (h hidden) value(path, param string) (string, bool) {
 	switch param {
 	case "name":
 		switch {
+		case path == repositorySkillImportPath:
+			return "canary-" + marker, true
 		case prefix("/api/agent-setups/"):
 			return h.setup, true
 		case prefix("/api/agents/"):
@@ -762,6 +784,10 @@ func (h hidden) value(path, param string) (string, bool) {
 	case "mid":
 		if prefix("/api/sessions/") {
 			return h.sessionMessage, h.sessionMessage != ""
+		}
+	case "note":
+		if prefix("/api/sessions/") {
+			return h.sessionNote, h.sessionNote != ""
 		}
 	case "n":
 		// The first file attached to the hidden session's message.
@@ -1104,6 +1130,8 @@ func sweepWrites(t *testing.T, f *fixture, owner, outsider string, h hidden) {
 			body = ""
 		}
 		switch op.path {
+		case repositorySkillImportPath:
+			body = fmt.Sprintf(`{"project":%q,"sha":%q,"hash":%q}`, projects.RootAddress, strings.Repeat("a", 40), "sha256:"+strings.Repeat("a", 64))
 		case "/api/threads/{id}/files/content":
 			switch op.method {
 			case http.MethodDelete:
@@ -1140,7 +1168,11 @@ func sweepWrites(t *testing.T, f *fixture, owner, outsider string, h hidden) {
 			}
 		}
 		_, th := get(t, f, owner, "/api/threads/"+h.thread)
-		if !strings.Contains(th, `"visibility":"private"`) || strings.Contains(th, "svc-nonmember") {
+		visibility := `"visibility":"private"`
+		if h.restricted {
+			visibility = `"visibility":"shared"`
+		}
+		if !strings.Contains(th, visibility) || strings.Contains(th, "svc-nonmember") {
 			t.Errorf("after the sweep the private thread is %s", th)
 		}
 		for _, a := range kept(f.p.Alerts.Alerts("acme")) {

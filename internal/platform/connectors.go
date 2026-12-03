@@ -22,6 +22,7 @@ import (
 	"github.com/urmzd/saige/flow/runtime"
 	"github.com/urmzd/saige/flow/turn/native"
 
+	"github.com/urmzd/humagen/internal/repoguidance"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/authz"
@@ -108,6 +109,12 @@ type seat struct {
 	// commenter posts the note that tells a GitHub user how to link their
 	// account (link_prompts.go). Nil for a surface without.
 	commenter commenter
+	// repos reads one repository through a token limited to it, for a
+	// session's checkout (repo_checkout.go). Nil for a client that is no
+	// GitHub App.
+	repos repoReader
+	// guidance is the same GitHub client as the connector, for opted-in repository reads.
+	guidance repoguidance.GitHubAPI
 	// guard holds the client's writes to its surface to the egress policy
 	// (egress_guard.go). Nil for a Connection, and for a client whose API
 	// the embedding program supplied: their calls are not the platform's.

@@ -1,13 +1,21 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { defaultCopy } from "@humagen/components";
-import { reviewStreamingTurn, reviewTurn } from "@humagen/core/fixtures";
+import { sha256Hex } from "@humagen/core";
+import {
+  legacyReviewStreamingTurn,
+  legacyReviewTurn,
+  reviewToolPendingTurn,
+  reviewToolRefusedTurn,
+  reviewToolTurn,
+} from "@humagen/core/fixtures";
 import { SourceContext, WebSurface } from "@humagen/render-web";
 import { AgentMessage } from "@humagen/web";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { forgetApprover } from "./ApprovalToggle.tsx";
 import type { Run } from "./adapter.ts";
 import { api, type ProjectAgentsView, type Revision, type ThreadPage } from "./api.ts";
+import { servedBranding } from "./branding.ts";
 import { Chat } from "./Chat.tsx";
 import { takeDeparture } from "./dockArrival.ts";
 import { stubEventSource, stubFetch } from "./dom.ts";
@@ -185,19 +193,20 @@ function openChat(
 }
 
 const box = () => screen.getByLabelText("Message", { selector: "textarea" }) as HTMLTextAreaElement;
-/** Home's settings menu, opened from its control beside +. */
+/** Home's settings menu, opened from its control under +. */
 const settings = async () => {
-  fireEvent.click(screen.getByRole("button", { name: defaultCopy.chat.setup.label }));
-  return await screen.findByRole("dialog", { name: defaultCopy.chat.setup.label });
+  fireEvent.click(screen.getByRole("button", { name: defaultCopy.chat.plus }));
+  return await screen.findByRole("dialog", { name: defaultCopy.chat.menu });
 };
 /** Opens one of the settings menu's rows: "project", "agents", "repos" or "image". */
 const pane = (menu: HTMLElement, id: string) =>
   fireEvent.click(menu.querySelector(`[data-pane-row="${id}"]`) as HTMLElement);
-/** The left of the row under the bar: the approval mode. */
-const footerStart = () =>
-  screen
-    .getByRole("group", { name: defaultCopy.dock.footer })
-    .querySelector<HTMLElement>('[data-layer="composer-footer-start"]') as HTMLElement;
+
+async function openPrompts() {
+  const menu = await settings();
+  fireEvent.click(await within(menu).findByRole("button", { name: chat.suggestions }));
+  return within(menu).getByRole("list", { name: chat.suggestions });
+}
 
 test("Home's chat bar has no menu of who answers and no line saying who does", async () => {
   openChat(workspace("lead"));
@@ -258,7 +267,7 @@ test("Home's chat bar starts a private conversation in the picked project and op
   assert.ok(!net?.seen.some((s) => s.path.startsWith("/api/runs")), "no run is asked for");
 });
 
-test("Home's bar holds the settings control beside +, the approval mode sits under it, and Auto chosen there is applied once the session starts", async () => {
+test("Home holds settings and approval mode in its composer and applies Auto once the session starts", async () => {
   forgetApprover();
   forgetConfiguredProviders();
   const { opened } = openChat(
@@ -279,17 +288,14 @@ test("Home's bar holds the settings control beside +, the approval mode sits und
   );
   const bar = screen.getByRole("form", { name: "Message" });
   assert.deepEqual(within(bar).queryAllByRole("button", { name: /project/i }), []);
-  assert.deepEqual(within(bar).queryAllByRole("button", { name: /^Approval mode/ }), []);
-  // The session's settings are one control beside +; the approval mode is its own, under the bar.
-  assert.ok(within(bar).getByRole("button", { name: defaultCopy.chat.setup.label }));
-  const left = footerStart();
-  fireEvent.click(within(left).getByRole("button", { name: "Approval mode: Manual" }));
+  assert.ok(within(bar).getByRole("button", { name: defaultCopy.chat.plus }));
+  fireEvent.click(within(bar).getByRole("button", { name: "Approval mode: Manual" }));
   // The control opens a menu of the modes; Auto is picked from it.
   await screen.findByRole("menu", { name: "Approval mode" });
   const auto = document.querySelector<HTMLElement>('[data-approval-option="auto"]');
   assert.ok(auto, "the menu has no Auto row");
   fireEvent.click(auto);
-  assert.ok(within(left).getByRole("button", { name: "Approval mode: Auto" }));
+  assert.ok(within(bar).getByRole("button", { name: "Approval mode: Auto" }));
   assert.ok(!net?.seen.some((s) => s.method === "PUT"), "nothing is saved before the session");
   fireEvent.change(box(), { target: { value: "Plan the launch" } });
   fireEvent.keyDown(box(), { key: "Enter" });
@@ -314,38 +320,32 @@ const chips = () =>
         .map((li) => (li.textContent === "Select project" ? "" : (li.textContent ?? "")))
         .filter(Boolean);
 
-test("a link or suggestion @mentions the agent without submitting, and suggestions remain while typing", async () => {
+test("a link or suggestion @mentions the agent without submitting, and suggestions close after filling the draft", async () => {
   openChat(workspace("lead"), { startAgent: "helper", startAsk: "Help with the launch." });
   await waitFor(() => assert.equal(box().value, "@helper Help with the launch."));
   assert.deepEqual(chips(), [], "no agent shows where the project is");
   close();
   const writer = [...agents, agent("humagen-writer", "Writes reports.")];
   openChat(workspace("lead"), { agents: writer });
-  const suggestions = await screen.findByRole("list", { name: chat.suggestions });
+  const suggestions = await openPrompts();
   fireEvent.click(within(suggestions).getByRole("button", { name: /Write a report/ }));
   await waitFor(() => assert.equal(box().value, "@humagen-writer Write a one-page report on "));
   assert.deepEqual(chips(), []);
-  assert.equal(screen.getByRole("list", { name: chat.suggestions }) === suggestions, true);
-  fireEvent.change(box(), { target: { value: "Write a one-page report on launch notes" } });
-  assert.equal(
-    screen.getByRole("list", { name: chat.suggestions }) === suggestions,
-    true,
-    "typing keeps the suggestion list mounted",
-  );
+  assert.equal(screen.queryByRole("list", { name: chat.suggestions }), null);
+  assert.equal(document.activeElement, box());
   assert.equal(
     net?.seen.some((request) => request.method === "POST"),
     false,
   );
   fireEvent.change(box(), { target: { value: "" } });
-  assert.ok(screen.getByRole("list", { name: chat.suggestions }));
+  assert.ok(await openPrompts());
 });
 
 test("the settings menu picks mentions, and a session from Home is filed in the Personal project", async () => {
   const { opened } = openChat(workspace("lead"), { personalProject: "Personal" });
-  // + attaches files at once: there is no + menu on Home.
-  assert.equal(screen.queryByRole("button", { name: chat.plus }), null);
-  assert.ok(screen.getByRole("button", { name: "Attach files" }));
+  assert.equal(screen.getAllByRole("button", { name: chat.plus }).length, 1);
   const menu = await settings();
+  assert.ok(within(menu).getByRole("button", { name: chat.attach }));
   pane(menu, "agents");
   const lead = await within(menu).findByRole("checkbox", { name: /^lead/ });
   // The arrows move between items; a press checks one and the menu stays open.
@@ -361,7 +361,7 @@ test("the settings menu picks mentions, and a session from Home is filed in the 
     "each pick is mentioned as the @ completion writes it",
   );
   await waitFor(() => assert.equal(lead.getAttribute("aria-checked"), "true"));
-  assert.ok(screen.getByRole("dialog", { name: chat.setup.label }), "the menu stays open");
+  assert.ok(screen.getByRole("dialog", { name: chat.menu }), "the menu stays open");
   assert.ok(
     !within(menu).queryByRole("checkbox", { name: /globex-helper/ }),
     "an agent homed elsewhere is not offered at the workspace",
@@ -382,7 +382,7 @@ test("the settings menu picks mentions, and a session from Home is filed in the 
     assert.match(menu.querySelector('[data-pane-row="agents"]')?.textContent ?? "", /lead, helper/),
   );
   fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
-  assert.equal(screen.queryByRole("dialog", { name: chat.setup.label }), null);
+  assert.equal(screen.queryByRole("dialog", { name: chat.menu }), null);
 
   // Deleting a mention's words takes the agent off: the menu reads the box.
   fireEvent.change(box(), { target: { value: "@lead " } });
@@ -395,7 +395,7 @@ test("the settings menu picks mentions, and a session from Home is filed in the 
   fireEvent.click(within(again).getByRole("checkbox", { name: /^lead/ }));
   assert.equal(box().value, "@helper ");
   fireEvent.click(within(again).getByRole("checkbox", { name: /^lead/ }));
-  fireEvent.click(screen.getByRole("button", { name: chat.setup.label }));
+  fireEvent.click(screen.getByRole("button", { name: chat.plus }));
 
   fireEvent.change(box(), { target: { value: `${box().value}Plan the renewal` } });
   fireEvent.keyDown(box(), { key: "Enter" });
@@ -909,21 +909,21 @@ function openChatClose() {
 
 test("the settings control closes the menu it opened, and a press outside closes it too", async () => {
   openChat(workspace("lead"));
-  const control = screen.getByRole("button", { name: chat.setup.label });
+  const control = screen.getByRole("button", { name: chat.plus });
   await settings();
   assert.equal(control.getAttribute("aria-expanded"), "true");
   fireEvent.click(control);
-  assert.equal(screen.queryByRole("dialog", { name: chat.setup.label }), null);
+  assert.equal(screen.queryByRole("dialog", { name: chat.menu }), null);
   await settings();
   fireEvent.pointerDown(document.body);
-  assert.equal(screen.queryByRole("dialog", { name: chat.setup.label }), null);
+  assert.equal(screen.queryByRole("dialog", { name: chat.menu }), null);
 });
 
-test("all starter suggestions stay in one centered row that scrolls past its width, hiding none", async () => {
+test("Home shows each available starter as a row in the labelled list", async () => {
   const builtin = [...agents, agent("humagen-analyst"), agent("humagen"), agent("humagen-writer")];
   openChat(workspace("lead"), { agents: builtin });
-  const list = await screen.findByRole("list", { name: chat.suggestions });
-  assert.ok(list.className.split(/\s+/).includes("overflow-x-auto"));
+  const list = await openPrompts();
+  assert.equal(within(list).getAllByRole("listitem").length, 2);
   assert.equal(within(list).getAllByRole("button").length, 2);
   assert.ok(
     [...list.querySelectorAll("li")].every((row) => !row.className.split(/\s+/).includes("hidden")),
@@ -937,6 +937,8 @@ test("starters for store agents the workspace has not installed are not offered"
   openChat(workspace("lead"), { agents: [...agents, agent("humagen")] });
   await screen.findByRole("textbox", { name: "Message" });
   assert.equal(screen.queryByRole("list", { name: chat.suggestions }), null);
+  const menu = await settings();
+  assert.equal(within(menu).queryByRole("button", { name: chat.suggestions }), null);
   assert.equal(screen.queryByRole("button", { name: "Build an agent" }), null);
 });
 
@@ -971,7 +973,7 @@ test("a suggestion @mentions its agent, and the settings menu mentions as many a
   // A suggestion fills the box with its words, its agent mentioned first.
   fireEvent.change(box(), { target: { value: "" } });
   fireEvent.click(
-    within(await screen.findByRole("list", { name: chat.suggestions })).getByRole("button", {
+    within(await openPrompts()).getByRole("button", {
       name: /Write a report/,
     }),
   );
@@ -1014,6 +1016,34 @@ test("Home's first message says what it did in the conversation it opens", async
   fireEvent.change(box(), { target: { value: "@nobody hello" } });
   fireEvent.keyDown(box(), { key: "Enter" });
   await waitFor(() => assert.deepEqual(opened, ["th-00000000000000ad"]));
+});
+
+test("Home's mark hops at rest, thinks from Send until the conversation opens, and rests again when the send fails", async () => {
+  const motion = () => document.querySelector("svg.hm-mark")?.getAttribute("data-motion");
+  const { opened } = openChat(workspace("lead"), { branding: servedBranding() });
+  assert.equal(motion(), "idle", "at rest");
+  // Naming an agent in the composer changes nothing about the mark.
+  fireEvent.change(box(), { target: { value: "@lead what changed this week?" } });
+  assert.equal(motion(), "idle");
+
+  // The send is held open, so the wait between Send and the conversation can be seen.
+  let answer: (value: Response) => void = () => {};
+  net?.restore();
+  net = stubChatFetch({
+    "GET /api/projects/~/agents": () => workspace("lead"),
+    "POST /api/sessions": () => new Promise<Response>((done) => (answer = done)),
+  });
+  fireEvent.keyDown(box(), { key: "Enter" });
+  await waitFor(() => assert.equal(motion(), "thinking"));
+  await waitFor(() => assert.ok(net?.seen.some((r) => r.method === "POST")));
+  assert.equal(motion(), "thinking", "it thinks while the send is on its way");
+  assert.deepEqual(opened, [], "the conversation is not open yet");
+
+  // The send fails: the mark goes back to rest, and the words go back to the box.
+  answer(new Response(JSON.stringify({ error: "no" }), { status: 500 }));
+  await waitFor(() => assert.equal(motion(), "idle"));
+  assert.deepEqual(opened, []);
+  await waitFor(() => assert.equal(box().value, "@lead what changed this week?"));
 });
 
 test("a conversation of runs has the + menu: its agents are saved on its thread so a follow-up goes to them, and it picks no project", async () => {
@@ -1195,7 +1225,7 @@ test("the composer opens discovery in its picker and preserves the draft and att
   fireEvent.click(within(menu).getByRole("button", { name: c.choose }));
   // The match is mentioned where the cursor was, after the words kept.
   await waitFor(() => assert.equal(box().value, "Keep my detailed request. @globex-helper "));
-  assert.equal(screen.queryByRole("dialog", { name: chat.setup.label }), null);
+  assert.equal(screen.queryByRole("dialog", { name: chat.menu }), null);
   assert.ok(within(screen.getByRole("list", { name: "Attached files" })).getByText("evidence.txt"));
   assert.equal(document.activeElement, box());
   assert.ok(
@@ -1254,7 +1284,7 @@ test("Escape returns from discovery to its picker trigger before closing the pic
   const query = await within(menu).findByRole("textbox", { name: c.label });
   await waitFor(() => assert.equal(document.activeElement, query));
   fireEvent.keyDown(query, { key: "Escape" });
-  assert.ok(screen.getByRole("dialog", { name: chat.setup.label }));
+  assert.ok(screen.getByRole("dialog", { name: chat.menu }));
   assert.equal(within(menu).queryByRole("textbox", { name: c.label }), null);
   const trigger = within(menu).getByRole("button", { name: c.title });
   await waitFor(() => assert.equal(document.activeElement, trigger));
@@ -1262,12 +1292,8 @@ test("Escape returns from discovery to its picker trigger before closing the pic
   const agents = menu.querySelector<HTMLElement>('[data-pane-row="agents"]');
   await waitFor(() => assert.equal(document.activeElement, agents));
   fireEvent.keyDown(agents as HTMLElement, { key: "Escape" });
-  assert.equal(!!screen.queryByRole("dialog", { name: chat.setup.label }), false);
-  assert.equal(
-    document.activeElement,
-    screen.getByRole("button", { name: chat.setup.label }),
-    "focus goes back to the control that opened the menu",
-  );
+  assert.equal(!!screen.queryByRole("dialog", { name: chat.menu }), false);
+  assert.equal(document.activeElement, box(), "focus returns to the draft");
 });
 
 test("a starter suggestion keeps the project the session starts in and waits for explicit submission", async () => {
@@ -1277,7 +1303,7 @@ test("a starter suggestion keeps the project the session starts in and waits for
     projects: [globex] as never,
     agents: builtin,
   });
-  const list = await screen.findByRole("list", { name: chat.suggestions });
+  const list = await openPrompts();
   fireEvent.click(within(list).getByRole("button", { name: /Write a report/ }));
   await waitFor(() => assert.equal(box().value, "@humagen-writer Write a one-page report on "));
   assert.ok(!net?.seen.some((request) => request.method === "POST"));
@@ -1322,9 +1348,9 @@ test("a skill typed with / keeps the attached file and waits for explicit Send",
   ]);
 });
 
-test("a structured review is a card, and Ask Follow-up puts @agent and its prompt in the box without sending", async () => {
+test("legacy: a stored review answer is a card, and Ask Follow-up puts @agent and its prompt in the box without sending", async () => {
   const ana = { id: "ana", display: "Ana", user: "ana" };
-  open({ ...answered(ana), agent: "helper", answer: reviewTurn.text }, "ana");
+  open({ ...answered(ana), agent: "helper", answer: legacyReviewTurn.text }, "ana");
   const card = await screen.findByRole("region", { name: defaultCopy.reviewReport.title });
   // Never the JSON it came as.
   assert.ok(!screen.queryByText(/"format"/));
@@ -1366,7 +1392,7 @@ test("a structured review is a card, and Ask Follow-up puts @agent and its promp
   assert.equal(posts(), before);
 });
 
-test("a review copies as Markdown from its card", async () => {
+test("legacy: a stored review answer copies as Markdown from its card", async () => {
   const ana = { id: "ana", display: "Ana", user: "ana" };
   const copied: string[] = [];
   const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
@@ -1375,7 +1401,7 @@ test("a review copies as Markdown from its card", async () => {
     value: { writeText: async (t: string) => void copied.push(t) },
   });
   try {
-    open({ ...answered(ana), agent: "helper", answer: reviewTurn.text }, "ana");
+    open({ ...answered(ana), agent: "helper", answer: legacyReviewTurn.text }, "ana");
     const card = await screen.findByRole("region", { name: defaultCopy.reviewReport.title });
     fireEvent.click(
       within(card).getByRole("button", { name: defaultCopy.reviewReport.copyMarkdown }),
@@ -1392,10 +1418,10 @@ test("a review copies as Markdown from its card", async () => {
   }
 });
 
-test("a review still arriving shows its summary on a still card; one that ends unparsed is its text", () => {
+test("legacy: a review answer still arriving shows its summary on a still card; one that ends unparsed is its text", () => {
   const { rerender } = render(
     <WebSurface>
-      <AgentMessage turn={reviewStreamingTurn} onAskAgent={() => {}} />
+      <AgentMessage turn={legacyReviewStreamingTurn} onAskAgent={() => {}} />
     </WebSurface>,
   );
   const card = screen.getByRole("region", { name: defaultCopy.reviewReport.title });
@@ -1403,7 +1429,7 @@ test("a review still arriving shows its summary on a still card; one that ends u
   assert.ok(within(card).getByText(/Adds horizontal scaling/));
   assert.ok(!within(card).queryByRole("button"));
   assert.ok(!screen.queryByText(/"summary"/));
-  const cut = { ...reviewTurn, text: reviewStreamingTurn.text };
+  const cut = { ...legacyReviewTurn, text: legacyReviewStreamingTurn.text };
   rerender(
     <WebSurface>
       <AgentMessage turn={cut} onAskAgent={() => {}} />
@@ -1414,10 +1440,10 @@ test("a review still arriving shows its summary on a still card; one that ends u
   cleanup();
 });
 
-test("a review where nobody may ask the agent shows each follow-up as words, with no button", () => {
+test("legacy: a review answer where nobody may ask the agent shows each follow-up as words, with no button", () => {
   render(
     <WebSurface>
-      <AgentMessage turn={reviewTurn} />
+      <AgentMessage turn={legacyReviewTurn} />
     </WebSurface>,
   );
   const card = screen.getByRole("region", { name: defaultCopy.reviewReport.title });
@@ -1447,7 +1473,7 @@ test("a review's pinned evidence opens the cited lines in place, read through th
   render(
     <SourceContext.Provider value={load}>
       <WebSurface>
-        <AgentMessage turn={reviewTurn} onAskAgent={() => {}} />
+        <AgentMessage turn={legacyReviewTurn} onAskAgent={() => {}} />
       </WebSurface>
     </SourceContext.Provider>,
   );
@@ -1532,7 +1558,7 @@ test("composer only, as a project's page draws it: no greeting, its own words, a
   assert.deepEqual(started?.body, { project: "Globex", text: "Draft the renewal note" });
 });
 
-test("the project picked in the settings menu files the first message there, and the bar and its footer go down as one", async () => {
+test("the project picked in the settings menu files the first message there, and the composer keeps its approval control during the transition", async () => {
   const { opened } = openChat(workspace("lead"), {
     projects: [globex],
     personalProject: "Personal",
@@ -1542,7 +1568,7 @@ test("the project picked in the settings menu files the first message there, and
   pane(menu, "project");
   fireEvent.click(await within(menu).findByRole("button", { name: /Globex/, pressed: false }));
   // A project is one pick: the menu closes, and says the project when opened again.
-  await waitFor(() => assert.equal(screen.queryByRole("dialog", { name: chat.setup.label }), null));
+  await waitFor(() => assert.equal(screen.queryByRole("dialog", { name: chat.menu }), null));
   assert.match(
     (await settings()).querySelector('[data-pane-row="project"]')?.textContent ?? "",
     /Globex/,
@@ -1556,6 +1582,141 @@ test("the project picked in the settings menu files the first message there, and
   // What the conversation's loading screen draws in the bar's place: the bar and its footer together.
   const left_behind = takeDeparture();
   assert.ok(left_behind, "Home remembered its bar as it left");
-  assert.match(left_behind.html, /data-layer="composer-footer"/);
+  assert.match(left_behind.html, /data-approval-mode=/);
+  assert.doesNotMatch(left_behind.html, /data-layer="ai-notice"/);
   assert.match(left_behind.html, /humagen-composer-row/);
+});
+
+test("the bar offers skills that may fit a draft, and picking one writes it ahead of the words", async () => {
+  const asked: unknown[] = [];
+  openChat(
+    workspace("lead"),
+    { suggestSkills: true },
+    {
+      "POST /api/skills/suggestions": (body) => {
+        asked.push(body);
+        return {
+          enabled: true,
+          skills: [
+            { name: "review", description: "Reviews a change", argument_hint: "", from: "" },
+          ],
+        };
+      },
+    },
+  );
+  fireEvent.change(box(), { target: { value: "Look over the login change for leaks" } });
+  const pick = await screen.findByRole("button", { name: defaultCopy.threads.pickSkill("review") });
+  // Home starts a private conversation, and says so.
+  assert.equal((asked[0] as { visibility?: string }).visibility, "private");
+  fireEvent.click(pick);
+  await waitFor(() => assert.equal(box().value, "$review Look over the login change for leaks"));
+});
+
+test("without skill suggestions turned on, the bar never asks for them", async () => {
+  openChat(workspace("lead"));
+  fireEvent.change(box(), { target: { value: "Look over the login change for leaks" } });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  assert.equal(
+    net?.seen.some((r) => r.path.startsWith("/api/skills/suggestions")),
+    false,
+  );
+  assert.equal(screen.queryByText(defaultCopy.threads.skillsSuggested), null);
+});
+
+test("a submit_review call is drawn as the review card, keyed by its tool name", () => {
+  render(
+    <WebSurface>
+      <AgentMessage turn={reviewToolTurn} onAskAgent={() => {}} />
+    </WebSurface>,
+  );
+  try {
+    const card = screen.getByRole("region", { name: defaultCopy.reviewReport.title });
+    assert.ok(within(card).getByText(defaultCopy.reviewReport.verdict.request_changes));
+    const counts = within(card).getByRole("list", { name: defaultCopy.reviewReport.severity });
+    assert.deepEqual(
+      within(counts)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+      ["1 error", "1 warning", "1 info"],
+    );
+    assert.ok(within(card).getByRole("region", { name: "Errors" }));
+    assert.ok(within(card).getByText(/a second replica can take the lease/));
+    assert.ok(within(card).getByText(/Make the gap a spec field/));
+    // The place opens the line in the pull request's changed files.
+    const place = within(card).getByRole("link", { name: /internal\/app\/slack\.go:298/ });
+    assert.equal(
+      place.getAttribute("href"),
+      `https://github.com/urmzd/humagen/pull/212/files#diff-${sha256Hex("internal/app/slack.go")}R298`,
+    );
+    assert.equal(
+      within(card).getByRole("link", { name: "urmzd/humagen#212" }).getAttribute("href"),
+      "https://github.com/urmzd/humagen/pull/212#pullrequestreview-4100",
+    );
+    // The agent's answer is prose, drawn as words beside the card.
+    assert.ok(screen.getByText(/requested one fix before it merges/));
+    // The other step stays an ordinary step row.
+    assert.equal(screen.getAllByTestId("step-group").length, 1);
+  } finally {
+    cleanup();
+  }
+});
+
+test("a refused submit_review is an ordinary failed step, and only the accepted call is a card", () => {
+  render(
+    <WebSurface>
+      <AgentMessage turn={reviewToolRefusedTurn} />
+    </WebSurface>,
+  );
+  try {
+    assert.equal(screen.getAllByRole("region", { name: defaultCopy.reviewReport.title }).length, 1);
+    assert.equal(screen.getAllByTestId("step-group").length, 1);
+    assert.ok(!screen.queryByText(defaultCopy.reviewReport.verdict.approve));
+    assert.ok(screen.getByText(defaultCopy.reviewReport.verdict.request_changes));
+  } finally {
+    cleanup();
+  }
+});
+
+test("a submit_review still running is a still card with what it has", () => {
+  render(
+    <WebSurface>
+      <AgentMessage turn={reviewToolPendingTurn} />
+    </WebSurface>,
+  );
+  try {
+    const card = screen.getByRole("region", { name: defaultCopy.reviewReport.title });
+    assert.ok(within(card).getByText(defaultCopy.reviewReport.preparing));
+    assert.ok(within(card).getByText(/Adds horizontal scaling/));
+    assert.ok(!within(card).queryByRole("button"));
+    assert.ok(!within(card).queryByText(defaultCopy.reviewReport.verdict.request_changes));
+  } finally {
+    cleanup();
+  }
+});
+
+test("a submitted review copies as the Markdown its card shows", async () => {
+  const copied: string[] = [];
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: async (t: string) => void copied.push(t) },
+  });
+  render(
+    <WebSurface>
+      <AgentMessage turn={reviewToolTurn} />
+    </WebSurface>,
+  );
+  try {
+    const card = screen.getByRole("region", { name: defaultCopy.reviewReport.title });
+    fireEvent.click(
+      within(card).getByRole("button", { name: defaultCopy.reviewReport.copyMarkdown }),
+    );
+    await waitFor(() => assert.equal(copied.length, 1));
+    assert.match(copied[0] ?? "", /^\*\*Changes requested\*\* 🔴 \*\*1 error\*\*/);
+    assert.match(copied[0] ?? "", /### 🔴 Lease is released before the socket closes/);
+  } finally {
+    cleanup();
+    if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
+    else delete (navigator as { clipboard?: unknown }).clipboard;
+  }
 });

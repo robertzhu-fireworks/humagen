@@ -12,7 +12,7 @@ import type {
   TurnEvent,
 } from "@humagen/core";
 import { spelled } from "@humagen/core/spelling";
-import type { RunEvent } from "@humagen/client/types";
+import type { RunEvent, RunReview } from "@humagen/client/types";
 import { interruptOf, settledOf, type WireQuestion } from "./question.ts";
 
 /**
@@ -195,6 +195,8 @@ export interface Run {
   /** The agent reached its step limit and gave `answer` from what it had, with its tools withheld. */
   forced?: boolean;
   outcome?: {kind: "recommendation" | "decision" | "update"; summary: string; decisions?: string[]; next_action?: string};
+  /** The review the run submitted with `submit_review`, as the host accepted it. */
+  review?: RunReview;
   error?: string;
   reason?: string;
   created_at: string;
@@ -350,6 +352,26 @@ export function adapter(
         return [{ type: "turn.started", turnId: e.run ?? "", agent: { name: e.agent ?? "" } }];
       case "run.started.v1":
         return [{ type: "activity", activity: "thinking" }];
+      case "run.context.loaded.v1": {
+        const data = e.data;
+        const repository = typeof data?.repository === "string"
+          ? data.repository.replace(/^github\.com\//, "")
+          : undefined;
+        const ref = data?.ref;
+        const files = [...new Set((Array.isArray(data?.files) ? data.files : []).flatMap((file) => {
+          const name = typeof file?.path === "string" ? file.path.split("/").at(-1) : undefined;
+          return (file?.status === "given" || file?.status === "cut") && name && /^[a-z0-9._-]{1,64}$/i.test(name)
+            ? [name]
+            : [];
+        }))].slice(0, 3);
+        const guidance =
+          repository && /^[a-z0-9_.-]{1,100}\/[a-z0-9_.-]{1,100}$/i.test(repository) &&
+          !repository.split("/").some((part) => part === "." || part === "..") &&
+          typeof ref === "string" && /^[a-f0-9]{40}$/i.test(ref) && files.length > 0
+            ? { repository, ref: ref.slice(0, 7), files }
+            : undefined;
+        return [{ type: "repository.guidance", guidance }];
+      }
       case "run.resumed.v1": {
         // A run parked on several questions resumes once, with every answer.
         const answers: (Parameters<typeof settledOf>[0] & { question_id?: string })[] = e.data?.answers?.length

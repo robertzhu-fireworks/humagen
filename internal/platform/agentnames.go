@@ -17,6 +17,7 @@ import (
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/knowledge"
 	"github.com/urmzd/humagen/pkg/projects"
+	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
 )
 
@@ -335,6 +336,9 @@ func (s *Seer) Settings(st Settings) Settings {
 	if st.MemoryAgent != "" && !s.Agent(st.MemoryAgent) {
 		st.MemoryAgent = ""
 	}
+	if st.TriageAgent != "" && !s.Agent(st.TriageAgent) {
+		st.TriageAgent = ""
+	}
 	return st
 }
 
@@ -345,7 +349,7 @@ func (s *Seer) Settings(st Settings) Settings {
 // refusal does not name it.
 func (p *Platform) SetSettingsBy(ctx context.Context, who auth.Principal, next Settings) error {
 	seer := p.Seer(who)
-	for _, name := range []string{next.TitleAgent, next.MemoryAgent} {
+	for _, name := range []string{next.TitleAgent, next.MemoryAgent, next.TriageAgent} {
 		if name == "" {
 			continue
 		}
@@ -354,11 +358,17 @@ func (p *Platform) SetSettingsBy(ctx context.Context, who auth.Principal, next S
 		}
 	}
 	stored := p.Settings(who.Tenant)
+	// The router has a route of its own, which takes clients:write
+	// (SetRouter): a person's settings write keeps it as it is.
+	next.Router = stored.Router
 	if next.TitleAgent == "" && !seer.Agent(stored.TitleAgent) {
 		next.TitleAgent = stored.TitleAgent
 	}
 	if next.MemoryAgent == "" && !seer.Agent(stored.MemoryAgent) {
 		next.MemoryAgent = stored.MemoryAgent
+	}
+	if next.TriageAgent == "" && !seer.Agent(stored.TriageAgent) {
+		next.TriageAgent = stored.TriageAgent
 	}
 	return p.setSettings(ctx, who.Tenant, next, seer.Agent)
 }
@@ -720,7 +730,14 @@ func (s *Seer) Turns(th threads.Thread, turns []ThreadTurn) []ThreadTurn {
 	out := make([]ThreadTurn, len(turns))
 	for i, t := range turns {
 		if t.Run != nil {
-			run := s.p.ShownRunAs(s.who, *t.Run)
+			// A snapshot answers from what it has read; one that holds its
+			// reads back asks afresh, as each run is shown on its own.
+			var run runs.Run
+			if s.records != nil && s.held == nil {
+				run = s.shownRun(*t.Run)
+			} else {
+				run = s.p.ShownRunAs(s.who, *t.Run)
+			}
 			t.Run = &run
 		}
 		if t.Message != nil {

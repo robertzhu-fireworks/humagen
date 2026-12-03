@@ -45,6 +45,14 @@ func exampleProfiles(t *testing.T) []string {
 		if d.IsDir() && d.Name() == "node_modules" {
 			return filepath.SkipDir
 		}
+		// A module of its own (examples/distribution) is a program with
+		// kinds this binary does not have, so this binary refuses its spec.
+		// Its own binary checks it: `make distribution`.
+		if d.IsDir() {
+			if _, err := os.Stat(filepath.Join(path, "go.mod")); err == nil {
+				return filepath.SkipDir
+			}
+		}
 		if ext := filepath.Ext(path); !d.IsDir() && (ext == ".yaml" || ext == ".yml") {
 			out = append(out, path)
 		}
@@ -159,7 +167,7 @@ func exampleChains(t *testing.T) map[string]saigetypes.Provider {
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
-		ext, err := fileExtensions(context.Background(), Options{}, cfg, credref.Default)
+		ext, err := fileExtensions(context.Background(), Options{}, cfg, credref.Default, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}

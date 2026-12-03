@@ -9,9 +9,10 @@ import (
 	"os"
 	"slices"
 
-	"github.com/urmzd/humagen"
+	"github.com/urmzd/humagen/internal/app"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/integrations/github"
+	saigegithub "github.com/urmzd/saige/flow/connectors/github"
 )
 
 const (
@@ -51,6 +52,16 @@ func fixtureConfig(cfg *platform.Config) error {
 	if err := api.SeedContext(github.Ref{Owner: fixture.Owner, Repo: fixture.Repo, Number: fixture.Number}, fixture.Context); err != nil {
 		return fmt.Errorf("screen GitHub fixture: %w", err)
 	}
+	const guidanceSHA = "abcdef0123456789abcdef0123456789abcdef01"
+	ref := github.Ref{Owner: fixture.Owner, Repo: fixture.Repo}
+	api.SeedDefaultBranch(ref, saigegithub.RepositoryBase{Name: "trunk", SHA: guidanceSHA})
+	if err := api.SeedTree(ref, guidanceSHA, saigegithub.FakeTree{Files: map[string]string{
+		"AGENTS.md": "Check the launch owner before sharing a briefing.",
+		".agents/skills/launch-briefing/SKILL.md": "---\nname: launch-briefing\ndescription: Prepare a launch briefing.\n---\nCheck the launch plan and confirm its owner.\n",
+		".claude/settings.json":                   "{}",
+	}}); err != nil {
+		return fmt.Errorf("screen repository guidance fixture: %w", err)
+	}
 	// Every GitHub installation in this fixture process stays in memory, even
 	// when the shell happens to contain an unrelated production credential.
 	cfg.GitHubAPI = func(string) github.API { return api }
@@ -82,5 +93,8 @@ func fixtureConfig(cfg *platform.Config) error {
 }
 
 func main() {
-	os.Exit(humagen.Main(humagen.Version{Version: "screen-fixture"}, humagen.WithPlatform(fixtureConfig)))
+	// The fixture sets the platform's configuration directly, which only a
+	// program inside this module can do: the humagen package gives a program
+	// outside it named options instead.
+	os.Exit(app.Execute(app.Options{Version: app.Version{Version: "screen-fixture"}, Platform: fixtureConfig}, os.Args[1:]))
 }

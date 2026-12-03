@@ -90,8 +90,8 @@ parent.
 - Every project, the root included, has channels, like Slack channels.
   `general` always exists and cannot be removed. A channel has an immutable
   slug, a title, a purpose and an optional default agent. A channel has the
-  project's visibility today. The [per-channel membership proposal](#per-channel-membership-proposed)
-  narrows it further and requires approval before implementation.
+  project's visibility unless its `members` restrict it to some of the
+  project's readers ([per-channel membership](#per-channel-membership)).
 - Every thread is in exactly one channel of one project. A thread is a Humagen
   conversation: turns, branches, any agent on any turn. It gains participants
   (people and agents), an optional default agent and a visibility:
@@ -135,15 +135,28 @@ parent.
   one that does not exist, left out of the view, and kept when the caller
   rewrites the selection, while it still fits beside theirs and can answer
   there (otherwise their selection wins, and no refusal names it).
+- A person who reads and posts in a session may open a **side thread** from
+  it (`POST /api/sessions/{id}/side`): their own private conversation with
+  one agent, the session's unless they name another, which starts with the
+  session's history so far as passive context. It is theirs alone for as
+  long as it exists: it is never shared, nobody else is invited or told
+  (a tag of a person, an expert, a role or another agent there is refused),
+  and it opens no sessions of its own. It is read only while its starter
+  still reads the session it came from, and the session shows its other
+  readers nothing of it: no message, child, link, usage or notification.
+  What its starter wants the others to know they post back, as their own
+  message ("From a side thread with helper:"), which names nothing the
+  others cannot open.
 - A turn is either a **human message** (a person posted; no run) or an
   **agent's run** answering a message. A person posts only as themselves; no
   route lets anyone post as an agent, and agent turns exist only as runs.
 
-### Per-channel membership (proposed)
+### Per-channel membership
 
-**Design for review, not implemented.** Approval of this proposal is required
-before changing stores, API contracts, the Platform document or the console.
-The existing channel routes and records still inherit project visibility.
+**Implemented** as designed below, with the gaps named at the end of this
+section. A channel's `members` restrict it, and everything in it, to some of
+its project's readers; a channel without them inherits the project's
+audience, as every channel did before.
 
 #### Channel record and writes
 
@@ -322,6 +335,76 @@ replay and failed writes on memory and Postgres with no skips. Add console
 membership states to `scripts/screens` and run phone and desktop checks.
 Run every CI check listed in the task before opening that implementation PR.
 
+#### What is built, and what is not yet
+
+Built: the record, its writes and their checks (`pkg/projects`,
+`internal/platform/channels.go`); the read term in `Seer.placeDirect`
+(`channelAdmits`), so every read path that asks the seer (threads, runs and
+their events, files, alerts, the inbox and its counts, project counts,
+analytics and the event stream, which the confinement sweep checks route by route) leaves out a restricted channel's
+content for a reader not in it; hidden channels left out of channel lists and
+project history, and answered as missing on direct writes; starting, posting,
+Share, moves and invitations checked against the destination channel;
+mentions told only to the channel's members, and roles never; recaps, notes,
+titles and owners' questions not fed from a restricted channel
+(`privateThread`); Slack bindings, client homes and channels holding surface
+threads refused; and the Platform document's `members`, with `null` refused
+and `[]` kept on write. Tested in `pkg/projects/channel_members_test.go`,
+`internal/platform/restricted_channels_test.go`, the confinement sweep
+(`TestARestrictedChannelIsItsMembersAlone`: reads, writes and stream) and
+`pkg/spec/projects_test.go`.
+
+A deleted project's tombstone keeps each restricted channel's members
+(`Tombstone.Channels`), and one reader (`projects.Store.ChannelAudience`)
+answers for live and deleted channels alike, failing closed on a channel it
+cannot read. Members are kept under their own `cm:` records, so a write of a
+channel's record, by this binary or an older one, never drops them; an older
+binary refuses such a workspace rather than read it open
+([rolling back](../guides/upgrading.md#restricted-channels-and-rolling-back)).
+
+Not yet: project history is filtered after its page is cut, so a page can
+come back shorter than asked; and a turn queued before a member was removed
+is not rechecked before it runs.
+
+### Who takes part, and saige's membership
+
+**Decision: Humagen keeps its own participant list and channel members, and
+does not compose `saige/flow/membership`.** AGENTS.md says to compose what
+saige owns; saige does not own this concern. The two answer different
+questions:
+
+| | `saige/flow/membership` | Humagen's participants and channel members |
+|---|---|---|
+| Question | which agents wake for events on a bus channel | who reads a conversation or channel, and who has taken part |
+| Who | agents only, by event token (`event.ValidToken`) | people (subjects), `role:<name>`, and agents |
+| Rule | a `Rule` over event types, addressed or ambient | the read rule in `platform.Seer` (project role, channel members, private participation) |
+| Record | `(tenant, channel prefix, agent) → rule, joined` | `threads.Thread.Participants` (owner, added by, when) and `projects.Channel.Members`, written with the thread or channel record |
+| Reader | saige's dispatcher, which was not carried into saige | every read path, through one seer |
+
+Three reasons not to wire it:
+
+1. **It cannot hold what the read rule needs.** A person's subject (such as
+   `okta|00u1ana`) is not a valid event token, a role is not an agent, and a
+   membership has no owner, no adder and no order. Read confinement would
+   still need Humagen's records beside it.
+2. **One write, one rule.** A participant change is written with its thread
+   record under the thread's version, in the same write that checks it (a
+   side thread's `sideHeld`, Share, invitations by tag); a channel's members
+   are written with the channel under its version. Splitting the audience
+   across a second store with no shared transaction opens a window where a
+   read and a write disagree, which fails open.
+3. **Nothing would read it.** Humagen decides who answers in
+   `threads.Decide`, the entry agent and `pkg/join`, with its call and
+   availability policies. saige's dispatcher, the one reader of
+   `Members`, is not in saige, and Humagen's cron connector passes no
+   membership store (`Members` is nil). Wiring a store nothing reads adds a
+   second source of truth and no behavior.
+
+Revisit when saige ships a dispatcher and Humagen moves agent wake-up to bus
+subscriptions, for example agents that listen to a channel ambiently. Then
+the agents in a conversation could join through `flow/membership`, while
+people, roles and read confinement stay in Humagen's records.
+
 ### Tagging and defaults
 
 One grammar, parsed by the platform for every surface (`pkg/threads`):
@@ -374,8 +457,13 @@ What a message starts, first rule that applies:
    people.
 3. It answers a question or replies to a mention: no run. It is a human
    response.
-4. The poster chose **Post Only**: no run.
-5. It was posted in the console and the thread selects agents (rule
+4. The poster chose **Post Only**: no run. In a session the console offers
+   it for one message, under the composer ("Post the next message only").
+5. The conversation chose who answers its untagged messages
+   (see "Who answers a session" under Sessions): with **only when named** no run
+   (rule `named`), and with **agents decide** each agent that takes it
+   answers (rule `open`). With **its agent**, the rules below decide.
+6. It was posted in the console and the thread selects agents (rule
    `routed`): with `join` (the default
    with two or more) each of them decides whether to take the message, as
    [the dynamic router](#the-dynamic-router) asks, and each that does
@@ -386,18 +474,19 @@ What a message starts, first rule that applies:
    skill goes to them too, and they are told to use it; tags in a message
    always win over the selection. An agent the poster may not read is
    passed over for them.
-6. It was posted in the console, by a person as themselves: no run (rule
+7. It was posted in the console, by a person as themselves: no run (rule
    `untagged`). Console messages run only when they tag an agent, so a
    person can write several messages and nothing runs until they name one;
    the agent they name is then sent the conversation so far. `post_only` is
    still accepted there and means the same.
-7. Otherwise, for a message a client posts from Slack or GitHub, the
+8. Otherwise, for a message a client posts from Slack or GitHub, the
    inherited default answers: a named agent alone, or for `*` each agent
    that joins. With none, no run.
 
 The default is the first set of: the thread's, the client's (for a thread a
-Slack or GitHub client files outside a bound channel), the channel's, the
-project's, each ancestor's nearest first, the root's. A default must be
+Slack or GitHub client files outside a bound channel), and the workspace's
+(`workspace.agents.default`). A channel's and a project's defaults are no
+longer read (`platform.DefaultAt`, `threads.Nearer`). A default must be
 available in the thread's project when it is written (400 otherwise). A
 default that has stopped being available is not skipped in favor of the next
 one: the message is kept as a human message and the answer says why (fail
@@ -513,11 +602,12 @@ An agent's turn is given, in this order:
 |---|---|---|---|
 | 0 | The skills the message names, each under its name, after a line that ranks them below the agent's instructions | the pinned `_warp.skills` | 8,000 characters each, at most 4 named and a client's command |
 | 1 | Project instructions, root first, then each project down to the thread's, then the channel's purpose | `Project.Instructions`, `Channel.Purpose` | 4,000 characters per project, 8,000 in all; the farthest ancestors are dropped first, with "(instructions of Acme not sent)" |
-| 2 | Project memory, the thread's project first, then its ancestors | `pkg/memory` owners `project:<name>`, and `project:` for the root | own notes as today (at most 15,000 characters); ancestors share 6,000, nearest first, with "(n more notes from Field not sent)" |
+| 2 | Project memory, the thread's project first, then its ancestors | `pkg/memory` owners `project:<name>`, and `project:` for the root | own notes at most `memory.MaxPrompt` (16,000 characters), the newest that fit, with "(n more earlier notes not sent)"; ancestors share 6,000, nearest first, with "(n more notes from Field not sent)" |
 | 3 | The agent's instructions | the pinned revision's `AgentSpec.SystemPrompt`, which fiber sends as the system message | fiber's |
-| 4 | The agent's memory | `pkg/memory` owner `<agent>` | as today |
-| 5 | The thread | the branch so far, one turn a line: human messages, and follow-ups through the API, by the name and handle of who wrote or asked them, agents' answers by agent name, then a line that ends it and names who posted the message | the workspace history limit, as today |
-| 6 | The message | as posted | 8,000 characters |
+| 4 | The agent's memory, nearest first: its notes in the thread's project, then its workspace-wide notes | `pkg/memory` owners `agent:<project>/<agent>` and `<agent>` | 16,000 characters for the two together, the project's first |
+| 5 | The conversation's memory: what its people keep for every agent answering in it | `pkg/memory` owner `conversation:<thread>` | 16,000 characters, as layer 2's own |
+| 6 | The thread | the branch so far, one turn a line: human messages, and follow-ups through the API, by the name and handle of who wrote or asked them, agents' answers by agent name, then a line that ends it and names who posted the message | the workspace history limit; past it, the oldest turns are one marked summary line and the newest are word for word (docs/architecture/overview.md, Summarizing history) |
+| 7 | The message | as posted | 8,000 characters |
 
 Which wins on conflict: the later instruction layer. The agent's
 instructions win over a project's, a child project's over its ancestors',
@@ -528,6 +618,69 @@ must hold whatever the prompt says is a policy, enforced by the platform and
 never written into the prompt: limits, availability, tool approvals, call
 policies. The first line of layer 1 says this in words, so the order of
 authority does not depend on position.
+
+A note holds at most 1,000 characters (`memory.MaxChars`) and an owner keeps
+at most 100 (`memory.MaxNotes`). What a turn is sent of notes is bounded apart
+from what is kept: at most 16,000 characters of one owner's
+(`memory.MaxPrompt`), the newest that fit, and at most 16,000 characters of
+notes in all (`memory.MaxTurnNotes`), spent nearest the conversation first:
+the conversation's, the agent's, the project's, its ancestors', then the
+person's. 16,000 characters, about 4,000 tokens, is what one owner's 50 notes
+of 300 characters came to when that was a turn's whole share, so a model whose
+window fit a turn's notes then fits them now. The conversation is bounded
+apart, by the history limit (12,000 characters unless the workspace changes
+it). The notes are sent after the instructions and the channel's purpose,
+between a line that says they are remembered data that rank below the agent's
+instructions and below what it is asked now, and a line that ends them.
+
+#### An agent's memory in a project
+
+An agent keeps notes in each project as well as across the workspace: the
+owner `agent:<project>/<agent>`, over the drive tree `agent/<project>/<agent>`,
+beside its workspace-wide `<agent>` (the root's tree, as before). A turn filed
+in a project is sent the agent's notes there first, under "What you remember
+from earlier conversations in <project>:", then its workspace-wide notes, the
+two within one 16,000 characters; a turn in another project is sent neither
+project's but the workspace-wide set. They are read where the agent and the
+project both are, and changed by whoever may change the agent's notes and that
+project's notes: `?project=<name>` on `GET`, `POST /api/agents/{name}/memory`,
+`POST .../approve`, `PUT` and `DELETE .../{id}` (none, or `~`, is the
+workspace-wide set). A run's files hold the agent's notes where the run is
+filed at `/project/memory/<agent>`, which it proposes to, and its
+workspace-wide notes read-only at `/project/memory/@workspace-agent/<agent>`.
+The memory agent still proposes what a turn in a project teaches to the
+project's own notes. Deleting a project forgets every agent's notes in it, and
+creating a project forgets any notes a failed deletion left under its name
+first, so a project made again under the name starts with none. Memory search and the
+workspace's proposals read projects' and people's trees ahead of agents', so
+the many trees agents keep in projects never push a project's out of a
+bounded read.
+
+#### A conversation's memory
+
+A session keeps notes of its own, the `conversation:<thread>` owner over the
+drive tree `thread/<id>`. A thread that is not a session keeps none: nothing
+could list or remove them. They are
+read by whoever reads the conversation and kept, approved or removed by
+whoever may post in it, as a person (`GET`, `POST /api/sessions/{id}/memory`,
+`POST /api/sessions/{id}/memory/approve`, `DELETE
+/api/sessions/{id}/memory/{note}`; the console's Details shows them in a
+Memory section). Every agent answering in the conversation is sent them,
+the session's own and one a message mentions alike. When the workspace has a
+memory agent, it proposes what each turn settled, in a private session as in
+a shared one, unless the turn, or one before it on its branch, acted with a
+person's own credential or read private context; the same is checked again
+before a proposal is kept. A proposal is sent to nobody until someone approves
+it, unless the workspace keeps the memory agent's notes unasked. A conversation's
+notes never leave it: they are not among the workspace's proposals
+(`GET /api/memory/pending`), not in the inbox, not searched by
+`/api/memory/search`, cannot be promoted, are not mounted into a run's files,
+and are not part of a fork, an archive, or a link that opens the session for
+someone else. Deleting the conversation removes them first, with their
+versions and proposals, and takes the tree out of the listing; when that
+fails nothing is deleted, and approving again tries again. The files' content
+stays in the blob store, which nothing collects yet (a known gap, as for every
+dropped tree). So a private thread still teaches its project nothing.
 
 ### Inbox, announcements and scheduled agents
 
@@ -973,7 +1126,11 @@ the `agent` tool, each call a run nested under the call that made it, then
 answers once, naming who did what. No run picks who answers first, and an
 answer opens no child session. Routing has no page and no switch of its own:
 it is this agent, on its own model. The runtime's session tools are not
-offered to it.
+offered to it. It holds `person_tools`, the plugins the person it answers for
+connected and approved, each write waiting for that person. It uses them only
+where that person alone reads the conversation (their own private session,
+or a direct message), and an agent it calls acts for nobody and never has
+them ([spec](../reference/spec.md#personal-tool-server-grants)).
 
 - **A message gets one answer.** With no other agent mentioned, the session's
   agent answers. Exactly one other agent mentioned answers the message itself,
@@ -1000,6 +1157,37 @@ offered to it.
   says why on its node of the message's trace (`pick`), never as a line of the
   conversation.
 
+- **Who answers a session** is the session's to choose (`who_answers`):
+
+  | Mode | An untagged message |
+  |------|--------------------|
+  | `agent`, "@agent answers" (the default) | the session's agent answers it |
+  | `decide`, "Agents decide" | each agent the router asks that takes it answers (at most 5); without a router, search picks the best match; with no match, the session's agent answers |
+  | `named`, "Only when named" | no agent answers (rule `named`), and the message says so under it ("Nobody answers untagged messages here"); people talk freely |
+
+  Every session answers by its agent until a person chooses otherwise:
+  people joining or a share change nothing, so agents are never turned off
+  unasked, and a session that wants people to talk freely chooses only when
+  named. GitHub sessions are unaffected: their
+  mode is not chosen (400), and the console offers no control there; nor is
+  a thread that is no session. Only a person chooses
+  (`PUT /api/threads/{id}/who-answers`, audited, never a credential):
+  anyone who may post in the session for its agent or only when named, and
+  whoever started it or an owner of its project for `decide`, which may
+  start several runs a message. Each change is a line in the transcript, said
+  by who made it. The console shows the mode as quiet text under the
+  composer. A tag always wins, and Post Only always posts only.
+- **A session is handed to another agent** from then on with
+  `POST /api/sessions/{id}/handoff`, by whoever started it or an owner of
+  its project (only an owner, for a session nobody started), to an agent
+  available where it is filed that everyone reading it may read. A child
+  session keeps the agent it was opened for. The person who hands it off
+  does not join it by doing so. Its transcript records the handoff as the person's message
+  (`handoff`), which starts no run. The turns already taken keep their agent,
+  and the session's identity (`session.agent`) stays the agent it started
+  with, whose transcript it keeps; `default` and `agents` name the agent that
+  answers now. Once handed off, every agent that answers the session is sent
+  the conversation, as an agent joining a room is.
 - **Who answers a console session**, in order: an agent the message mentions;
   a default that names an agent (thread, client, workspace); the entry agent;
   without one (a server that ships no agents of its own), routing by search
@@ -1017,6 +1205,15 @@ offered to it.
   one passing word of a prompt, is never handed the message: it is refused
   with why the entry agent cannot run. A run that starts and then fails is a
   failed answer, not handed on.
+- **It reads what it was not sent with `get_context`.** It carries its own
+  transcript, which holds only what it was sent and said. In a session started
+  in the console, `get_context` answers with the conversation's own recent
+  turns: the newest 40 at most, each clipped to 2,000 characters and 12,000 in
+  all, oldest dropped first, as the person the run acts for reads them, and
+  without the run asking. Each turn is one JSON object on its own line (`by`,
+  `agent`, `text`), so what someone wrote cannot pass for another turn. A run acting for no one, or for someone who may not
+  read the session, reads nothing. A session from Slack or GitHub still reads
+  its place.
 - **It may call every other agent whose definition pins** (`Access.Spawn`,
   kept by the platform). A run pins its whole call tree, so an agent that no
   longer pins is left out rather than stopping the entry agent. The list is
@@ -1104,12 +1301,19 @@ ask refuses the message.
 - **An agent opts out** with `tagged_only: true` in its spec (fiber's
   `AgentSpec`): it runs only when a message names it, and is never asked
   about one that does not. Off by default.
-- **No workspace setting chooses the model that asks**: routing moves to
-  the entry agent, a built-in that picks on its own model chain. Until it
-  lands, no agent takes a message on its own unless a program built on
-  Humagen supplies its own asker through
-  `platform.Config.Router`; `join.Words` is a deterministic one, with no
-  model, that tests use.
+- **The workspace chooses the model that asks** in its settings,
+  `router: {enabled, provider, model}` (Settings, Workspace, Routing, or
+  `workspace.router` in a Platform file). It is off by default, and then no
+  agent takes a message on its own. On, it runs on a provider the deployment
+  declares or the workspace set up and left on, with that provider's key,
+  never one kept in the setting. Each question is one short, low-effort call
+  with a deadline, counted in usage and held to the spend and token limits
+  of the workspace, the project and the agent asked about; at a limit
+  nothing is asked. It changes through `PUT /api/settings/router`
+  (`clients:write`); a settings write keeps it. A program built on
+  Humagen may supply its own asker through `platform.Config.Router`, which
+  comes first; `join.Words` is a deterministic one, with no model, that
+  tests use.
 - An asker that fails, or an answer it cannot read, counts as no.
 - A run that joined on its own records `warp.picked`, "Joined on its own:
   <reason>".
@@ -1524,7 +1728,7 @@ mirror. `{name}` is `~` for the root (a name cannot start with `~`).
 | `PUT /api/agents/{name}/home` | `agents:write` | `{project}` ("" is none); 409 in use |
 | `GET /api/agents/{name}` | `agents:read` | gains `home` |
 | `GET /api/join` | `agents:read` | `?q=&project=`, each agent's answer without starting anything; replaces `GET /api/pick` |
-| `POST /api/runs` | `runs:write` | `agent` omitted uses the default chain; none is 409; `*` (or `auto`) asks every agent available, and none taking it is 409; not available is 403 |
+| `POST /api/runs` | `runs:write` | `agent` omitted uses the default chain; none is 409; `*` (or `auto`) asks the best few agents search finds through the workspace's router, and none taking it is 409; not available is 403 |
 | `PUT /api/settings` | `agents:write` | `baseline` removed (400) |
 
 ### Phase 4

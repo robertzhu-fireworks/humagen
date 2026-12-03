@@ -32,6 +32,7 @@ export function bridgeOutcome(turn: Turn): Turn {
     activity: undefined,
     attachments: undefined,
     source: undefined,
+    repositoryGuidance: undefined,
     usage: undefined,
     handoff: undefined,
     failure: turn.failure

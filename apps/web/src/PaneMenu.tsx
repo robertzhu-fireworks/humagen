@@ -1,5 +1,5 @@
 import { defaultCopy } from "@humagen/components";
-import { ChevronRightIcon } from "@humagen/render-web";
+import { ChevronRightIcon, PaperclipIcon, XIcon } from "@humagen/render-web";
 import {
   Fragment,
   type HTMLAttributes,
@@ -9,9 +9,11 @@ import {
   type RefObject,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
+import { DRAWER_BELOW } from "./sidebarState.ts";
 
 /*
  * One menu of rows, any of which may open a pane in the menu's place. The
@@ -58,7 +60,7 @@ export interface PaneMenuRow {
 
 /** One row of a pane menu, and of the choices a pane lists. */
 export const paneMenuRow =
-  "flex min-h-11 w-full min-w-0 items-center gap-2.5 rounded-aui px-2.5 py-2 text-left text-aui-sm text-aui-fg hover:bg-aui-hover focus-visible:outline-2 focus-visible:outline-aui-accent aria-checked:bg-aui-hover disabled:cursor-default disabled:text-aui-muted disabled:hover:bg-transparent";
+  "flex min-h-9 pointer-coarse:min-h-11 w-full min-w-0 items-center gap-2.5 rounded-aui px-2.5 py-2 text-left text-aui-sm text-aui-fg hover:bg-aui-hover focus-visible:outline-2 focus-visible:outline-aui-accent aria-checked:bg-aui-hover disabled:cursor-default disabled:text-aui-muted disabled:hover:bg-transparent";
 
 const ITEM = "[data-pane-item]:not(:disabled)";
 const SHEET =
@@ -74,6 +76,7 @@ export function PaneMenu({
   onLeave,
   onKey,
   sheet = false,
+  phoneHeading,
   anchor,
   className = "",
   ref,
@@ -94,6 +97,8 @@ export function PaneMenu({
    * it the host places the menu itself.
    */
   sheet?: boolean;
+  /** The root heading and close action in a phone composer sheet. */
+  phoneHeading?: string;
   /** The control that opens a sheet: a press on it is not a press outside. */
   anchor?: RefObject<HTMLElement | null>;
   /** A press outside a sheet: put it away and leave focus where the press put it. */
@@ -106,7 +111,7 @@ export function PaneMenu({
   const [path, setPath] = useState<string[]>([]);
   // A sheet arrives whole; a menu on the bar slides its first rows in.
   const [direction, setDirection] = useState<"forward" | "back" | undefined>(
-    sheet ? undefined : "forward",
+    sheet || phoneHeading ? undefined : "forward",
   );
   const panel = useRef<HTMLDivElement | null>(null);
   const backButton = useRef<HTMLButtonElement>(null);
@@ -141,7 +146,7 @@ export function PaneMenu({
   const back = () => {
     // A menu on the bar leaves the way it steps back, so its rows slide back as it closes.
     if (at.length === 0) {
-      if (!sheet) setDirection("back");
+      if (!sheet && !phoneHeading) setDirection("back");
       return onClose();
     }
     setDirection("back");
@@ -253,8 +258,11 @@ export function PaneMenu({
 
   return (
     <>
-      {sheet && (
-        <div aria-hidden className="fixed inset-0 z-(--aui-z-sheet) bg-black/30 sm:hidden" />
+      {(sheet || phoneHeading) && (
+        <div
+          aria-hidden
+          className={`fixed inset-0 z-(--aui-z-sheet) bg-black/30 ${sheet ? "sm:hidden" : "md:hidden"}`}
+        />
       )}
       <div
         {...rest}
@@ -290,6 +298,19 @@ export function PaneMenu({
             </>
           ) : (
             <>
+              {phoneHeading && (
+                <div className="mb-1 flex min-w-0 items-center justify-between gap-2 border-aui-border border-b px-2.5">
+                  <h2 className="min-w-0 text-aui-sm font-medium">{phoneHeading}</h2>
+                  <button
+                    type="button"
+                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-aui text-aui-muted hover:bg-aui-hover focus-visible:outline-2 focus-visible:outline-aui-accent"
+                    aria-label={defaultCopy.chat.closeContext}
+                    onClick={onClose}
+                  >
+                    <XIcon size={18} />
+                  </button>
+                </div>
+              )}
               {list(rows, true)}
               {children}
             </>
@@ -297,5 +318,59 @@ export function PaneMenu({
         </div>
       </div>
     </>
+  );
+}
+
+export function attachmentRow(onAttach: () => void): PaneMenuRow {
+  return {
+    id: "attach",
+    label: defaultCopy.chat.attach,
+    icon: <PaperclipIcon size={16} className="text-aui-muted" />,
+    onSelect: onAttach,
+  };
+}
+
+/** Place the shared + menu on the side of the message box with more space. */
+export function ComposerPaneMenu({
+  onLeave,
+  onClose,
+  ...props
+}: Pick<Parameters<typeof PaneMenu>[0], "rows" | "onClose" | "onLeave" | "onKey">) {
+  const panel = useRef<HTMLDivElement>(null);
+  const phone = () => window.innerWidth < DRAWER_BELOW;
+  const [place, setPlace] = useState(() => ({ up: false, max: 448, phone: phone() }));
+  useLayoutEffect(() => {
+    const bar = panel.current?.closest("form") ?? panel.current?.parentElement;
+    if (!bar) return;
+    const position = () => {
+      const rect = bar.getBoundingClientRect();
+      const above = rect.top - 8;
+      const below = window.innerHeight - rect.bottom - 8;
+      setPlace({
+        up: above > below,
+        max: Math.max(0, Math.min(448, Math.max(above, below))),
+        phone: phone(),
+      });
+    };
+    position();
+    window.addEventListener("resize", position);
+    return () => window.removeEventListener("resize", position);
+  }, []);
+  return (
+    <PaneMenu
+      {...props}
+      ref={panel}
+      label={defaultCopy.chat.menu}
+      onClose={onClose}
+      phoneHeading={place.phone ? defaultCopy.chat.menu : undefined}
+      onBlur={(event) => {
+        const to = event.relatedTarget as HTMLElement | null;
+        if (to && !event.currentTarget.contains(to) && !to.closest("[data-plus-button]"))
+          (onLeave ?? onClose)();
+      }}
+      data-layer="menu"
+      style={place.phone ? undefined : { maxHeight: place.max }}
+      className={`aui-scroll flex w-full min-w-0 flex-col overflow-x-hidden overflow-y-auto overscroll-contain border border-aui-border bg-aui-surface p-1.5 shadow-lg ${place.phone ? "humagen-composer-sheet" : `absolute left-0 z-(--aui-z-popover) max-w-[20rem] rounded-aui motion-safe:animate-aui-pop ${place.up ? "bottom-full mb-1 origin-bottom-left" : "top-full mt-1 origin-top-left"}`}`}
+    />
   );
 }

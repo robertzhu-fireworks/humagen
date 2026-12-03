@@ -328,6 +328,9 @@ export function ShareDialog({
 
   const inThread = thread.participants.filter((p) => p.kind === "person").map((p) => p.name);
   const names = channels?.map((c) => c.name) ?? [];
+  // A channel with members is read by them alone (Channel.members in the API).
+  const restricted = (n: string) =>
+    !!(channels?.find((c) => c.name === n) as { members?: string[] } | undefined)?.members;
   if (!names.includes("general")) names.unshift("general");
   if (project === thread.project && thread.channel && !names.includes(thread.channel))
     names.push(thread.channel);
@@ -364,7 +367,9 @@ export function ShareDialog({
       <p className="text-aui-xs text-aui-muted">
         {session
           ? "Share this session with the project's members. Review the audience and included context before sharing."
-          : words.shareLede}
+          : restricted(channel)
+            ? words.shareLedeMembers
+            : words.shareLede}
       </p>
       <form
         ref={form}
@@ -402,7 +407,7 @@ export function ShareDialog({
               >
                 {names.map((n) => (
                   <option key={n} value={n}>
-                    {words.channel(n)}
+                    {restricted(n) ? words.membersOnly(words.channel(n)) : words.channel(n)}
                   </option>
                 ))}
               </select>

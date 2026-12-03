@@ -12,7 +12,7 @@
 
 /* As apps/web/src/styles.css sets them. */
 @theme inline {
-  --font-humagen-display: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-humagen-display: var(--foundation-font-sans);
 }
 
 body {
@@ -28,7 +28,7 @@ body {
   font-variation-settings: normal;
   font-optical-sizing: auto;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.012em;
+  letter-spacing: var(--foundation-heading-tracking);
 }
 
 html {
@@ -450,14 +450,17 @@ a.site-link:hover {
  * A screen in the reader's theme. Shot.astro and the hero recording give a
  * light and a dark take; only the one matching the theme is shown.
  */
-.site-shot video {
+.site-demo {
+  aspect-ratio: 16 / 10;
+}
+
+.site-demo video {
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 10;
+  height: 100%;
   border: 1px solid var(--aui-border);
   border-radius: var(--radius-aui-lg);
-  background: var(--aui-bg);
+  background: var(--aui-bg) var(--demo-poster) center / contain no-repeat;
 }
 
 .site-shot .theme-dark {
@@ -480,4 +483,253 @@ a.site-link:hover {
 
 [data-theme="dark"] .site-shot .theme-dark {
   display: block;
+}
+
+/* The product page uses one surface from opening scene to deployment. */
+body:has(.landing)::before {
+  content: none;
+}
+
+body:has(.landing) .site-header {
+  border-bottom-color: transparent;
+}
+
+body:has(.landing) .site-header .site-frame {
+  border-inline: 0;
+}
+
+.landing-frame {
+  width: min(100% - 2.5rem, 63rem);
+  margin-inline: auto;
+}
+
+.landing-intro {
+  position: relative;
+  isolation: isolate;
+  padding-top: clamp(2.25rem, 5vw, 4.5rem);
+}
+
+.landing-intro::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(
+    ellipse at 50% 72%,
+    color-mix(in oklab, var(--aui-fg) 10%, var(--aui-bg)),
+    transparent 68%
+  );
+  pointer-events: none;
+  content: "";
+}
+
+.landing-lead {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+
+.landing-lead h1 {
+  max-width: 20ch;
+  font-size: var(--foundation-hero-size);
+  font-weight: 600;
+  line-height: 1.03;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+
+.landing-lead p {
+  max-width: 49ch;
+  font-size: clamp(1rem, 2.1vw, 1.175rem);
+  text-wrap: pretty;
+}
+
+.landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: .5rem 1.25rem;
+  margin-top: .15rem;
+}
+
+.landing-actions .site-btn {
+  min-height: 2.75rem;
+}
+
+.landing-recording {
+  max-width: 54rem;
+  margin: clamp(1.4rem, 3.2vw, 2.6rem) auto 0;
+}
+
+.landing-film.site-shot {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--aui-border);
+  border-radius: var(--radius-aui-lg);
+  background: var(--aui-bg);
+  box-shadow: var(--aui-shadow-md);
+}
+
+.landing-film video {
+  border: 0;
+  border-radius: 0;
+}
+
+.landing-playback {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  display: grid;
+  justify-items: center;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.landing-play,
+.landing-play-status:not(:empty) {
+  background: var(--aui-bg);
+  color: var(--aui-fg);
+  border: 1px solid var(--aui-border);
+  border-radius: var(--radius-aui-lg);
+  box-shadow: var(--aui-shadow-sm);
+}
+
+.landing-play {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: .4rem;
+  padding-inline: .85rem;
+  font-size: .875rem;
+  font-weight: 500;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.landing-play[hidden] {
+  display: none;
+}
+
+.landing-play-status:not(:empty) {
+  position: absolute;
+  top: calc(100% + .35rem);
+  width: max-content;
+  max-width: 15rem;
+  padding: .35rem .6rem;
+  font-size: .8125rem;
+  text-align: center;
+}
+
+.landing-caption {
+  margin-top: .65rem;
+  color: var(--aui-muted);
+  font-size: .875rem;
+  text-align: center;
+}
+
+.landing-journey {
+  padding-block: clamp(3rem, 7vw, 6rem);
+}
+
+.landing-journey h2,
+.landing-deploy h2 {
+  font-size: clamp(1.9rem, 4vw, 3.1rem);
+  font-weight: 600;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.landing-steps {
+  margin-top: clamp(1.2rem, 3vw, 2rem);
+}
+
+.landing-step {
+  display: grid;
+  align-items: start;
+  gap: 1.3rem;
+  padding-block: clamp(1.75rem, 4vw, 3.25rem);
+  border-top: 1px solid var(--aui-border);
+}
+
+.landing-number {
+  display: block;
+  margin-bottom: .45rem;
+  color: var(--aui-muted);
+  font: .875rem var(--font-aui-mono);
+}
+
+.landing-step h3 {
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-weight: 600;
+  letter-spacing: -.02em;
+  line-height: 1.15;
+}
+
+.landing-step p,
+.landing-deploy p {
+  max-width: 54ch;
+  margin-top: .65rem;
+  color: var(--aui-muted);
+}
+
+.landing-step a,
+.landing-deploy a {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+}
+
+.landing-notes {
+  padding-left: 1rem;
+  border-left: 2px solid var(--aui-border);
+}
+
+.landing-notes figcaption,
+.landing-result figcaption {
+  margin-bottom: .45rem;
+  color: var(--aui-muted);
+  font-size: .875rem;
+}
+
+.landing-parts > div {
+  display: grid;
+  grid-template-columns: minmax(5rem, 1fr) minmax(0, 2.3fr);
+  align-items: baseline;
+  gap: .5rem;
+}
+
+.landing-parts > div + div {
+  border-top: 1px solid var(--aui-border);
+}
+
+.landing-parts dd {
+  color: var(--aui-muted);
+  font-size: .9375rem;
+}
+
+.landing-result .landing-parts > div {
+  padding-block: .75rem;
+}
+
+.landing-deploy {
+  display: grid;
+  align-items: start;
+  gap: 1rem 3rem;
+  padding-block: clamp(2rem, 6vw, 4.5rem);
+  border-top: 1px solid var(--aui-border);
+}
+
+.landing-deploy-links p {
+  font-size: .875rem;
+}
+
+@media (min-width: 50rem) {
+  .landing-step,
+  .landing-deploy {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 3rem;
+  }
 }

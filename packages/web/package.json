@@ -1,13 +1,16 @@
 {
   "name": "@humagen/web",
-  "version": "0.216.0",
+  "version": "0.245.0",
   "private": true,
   "type": "module",
   "description": "Web-only agent chat: message frame, reasoning, conversation, prompt bar, live turn hooks. Slack has native equivalents.",
   "exports": {
     ".": "./src/index.ts",
     "./HumagenMark": "./src/HumagenMark.tsx",
-    "./AgentOrb": "./src/AgentOrb.tsx"
+    "./entryAgent": "./src/entryAgent.ts",
+    "./AgentOrb": "./src/AgentOrb.tsx",
+    "./MarkIntro": "./src/MarkIntro.tsx",
+    "./MarkAct": "./src/MarkAct.tsx"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

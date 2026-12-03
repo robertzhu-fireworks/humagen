@@ -372,6 +372,16 @@ func (p *Platform) mayPost(person auth.Principal, at Place, need projects.Role) 
 		return keeps, nil
 	}
 	th, err := p.Threads.Get(person.Tenant, at.Thread)
+	if err == nil {
+		// A restricted channel is posted in by its members alone, and
+		// what is said there is not kept as the project's notes.
+		if !p.Seer(person).Ordinary().channelAdmits(Place{Project: th.Project, Thread: th.ID}) {
+			return false, fmt.Errorf("%w: thread %q", threads.ErrNotFound, at.Thread)
+		}
+		if p.restrictedChannel(person.Tenant, th.Project, th.Channel) {
+			keeps = false
+		}
+	}
 	if err == nil && (th.Fork != nil || th.Import != nil || th.Session != nil) && !p.SeesThread(person, at.Thread) {
 		return false, threads.ErrNotFound
 	}
@@ -520,6 +530,11 @@ func (l tagLookup) Slashes() bool { return l.console }
 // Skill reports whether a skill goes by name on the chain of the project
 // the message is posted in.
 func (l tagLookup) Skill(name string) bool {
+	// A repository command is resolved against the pinned manifest at
+	// admission, after this parser has routed the person's message.
+	if wire.ValidRepositorySkill(name) {
+		return true
+	}
 	if l.tree == nil {
 		return false
 	}
@@ -809,6 +824,11 @@ func (p *Platform) placeFor(person auth.Principal, project, channel string) (str
 	if ch.Archived {
 		return "", projects.Channel{}, fmt.Errorf("%w: #%s is archived, so it takes no new threads", projects.ErrInvalid, ch.Name)
 	}
+	// A restricted channel takes threads from its members alone; one its
+	// poster is not in answers as one that does not exist.
+	if !ch.Admits(ReaderOf(person)) {
+		return "", projects.Channel{}, projects.ChannelNotFound(project, ch.Name)
+	}
 	return project, ch, nil
 }
 
@@ -1057,7 +1077,7 @@ func (p *Platform) PostMessage(ctx context.Context, who auth.Principal, id strin
 	if mentions, err = skillTags(mentions, on != nil, console, slices.ContainsFunc(th.Agents, sees)); err != nil {
 		return Posted{}, err
 	}
-	mentions = p.checkTags(who.Tenant, tree, th.Project, mentions)
+	mentions = sideTags(th, p.checkTags(who.Tenant, tree, th.Project, mentions))
 	msg := threads.Message{By: by, Name: name, Text: text, Mentions: mentions, Via: via, Prev: prev, SurfaceID: surfaceID, Spoken: in.Spoken, Heard: in.heard && on != nil}
 	if on != nil && len(in.Uploads) > 0 {
 		return Posted{}, fmt.Errorf("%w: surface files cannot be mixed with inline uploads", threads.ErrInvalid)
@@ -1088,6 +1108,13 @@ func (p *Platform) PostMessage(ctx context.Context, who auth.Principal, id strin
 	if !in.PostOnly && in.Answers == nil && !in.reply && (forcesStop(msg.Text) || p.startsWork(who.Tenant, th, msg.Mentions, clientOf(in.ActAs), sees)) {
 		if msg.Followup, err = p.followupOf(ctx, person, th, msg.Text); err != nil {
 			return Posted{}, err
+		}
+	}
+	// A message only a named agent would answer, that names none, says on
+	// itself that nothing answered it, as Decide decides it.
+	if !in.PostOnly && in.Answers == nil && !in.reply && msg.Followup == nil {
+		if d := threads.Decide(threads.Input{Mentions: msg.Mentions, WhoAnswers: whoAnswersFor(th, clientOf(in.ActAs), msg.Heard)}); d.Rule == threads.RuleNamed {
+			msg.Unanswered = threads.RuleNamed
 		}
 	}
 	if th, err = p.recordOf(who.Tenant, id, p.claimant(person, th.Project)); err != nil {
@@ -1266,7 +1293,7 @@ func (p *Platform) carryOut(ctx context.Context, poster auth.Principal, tenant s
 	root := ""
 	if th.Session != nil {
 		tagsOnly = false
-		owner := th.Session.Agent
+		owner := th.Answering()
 		var others, barred []string
 		if !postOnly && !reply {
 			// An answer is limited to what its place's readers may read: an
@@ -1301,9 +1328,11 @@ func (p *Platform) carryOut(ctx context.Context, poster auth.Principal, tenant s
 		case len(others) > 1:
 			keep = func(name string) bool { return slices.Contains(others, name) }
 		}
-		// A mention refused here stays, so the poster is told why.
+		// A mention refused here stays, so the poster is told why, and so
+		// does one a side thread refused (sideTags): another agent is not
+		// asked there, and the message starts nothing.
 		m.Mentions = slices.DeleteFunc(slices.Clone(m.Mentions), func(mn threads.Mention) bool {
-			return mn.Kind == threads.Agent && !keep(mn.Name) && !slices.Contains(barred, mn.Name)
+			return mn.Kind == threads.Agent && !keep(mn.Name) && !slices.Contains(barred, mn.Name) && (!threads.Side(th) || mn.Refused == "")
 		})
 		if len(mentioned) > 0 {
 			root = entry
@@ -1315,7 +1344,7 @@ func (p *Platform) carryOut(ctx context.Context, poster auth.Principal, tenant s
 	if len(routed) < 2 {
 		mode = ""
 	}
-	d := threads.Decide(threads.Input{Mentions: m.Mentions, Reply: reply, PostOnly: postOnly, TagsOnly: tagsOnly, Routed: routed, Mode: mode, Default: def, Unavailable: unavailable})
+	d := threads.Decide(threads.Input{Mentions: m.Mentions, Reply: reply, PostOnly: postOnly, TagsOnly: tagsOnly, Routed: routed, Mode: mode, Default: def, Unavailable: unavailable, WhoAnswers: whoAnswersFor(th, via, m.Heard)})
 	out := Posted{Runs: []runs.Run{}, Notified: []string{}, Refused: []threads.Mention{}, Rule: d.Rule, Reason: d.Reason}
 	mentions := d.Mentions
 	// The runs a message starts act for the person who posted it, and for
@@ -1339,6 +1368,11 @@ func (p *Platform) carryOut(ctx context.Context, poster auth.Principal, tenant s
 		startCtx := ctx
 		if agent == root && len(mentioned) > 0 {
 			startCtx = withMentioned(ctx, mentioned)
+		}
+		if d.Rule == threads.RuleOpen {
+			// The agents decide; with none taking it, the conversation's
+			// agent answers.
+			startCtx = withDeciding(startCtx, th.Answering())
 		}
 		started, err := p.answerMessage(startCtx, tenant, th, m, via, agent, d.Among, routedBy, actor, answerTagID(th.ID, m.ID, agent), keeps, sees)
 		for _, run := range started {
@@ -1378,7 +1412,7 @@ func (p *Platform) carryOut(ctx context.Context, poster auth.Principal, tenant s
 				continue
 			}
 			mn.Run = started[0].ID
-			if th.Session != nil && mn.Name != th.Session.Agent && len(d.Agents) == 1 {
+			if th.Session != nil && mn.Name != th.Answering() && len(d.Agents) == 1 {
 				p.keepPick(tenant, th.ID, m.ID, pickRecord{Pick: Pick{Decision: PickDelegate, Agents: []string{mn.Name}, Reason: "@" + mn.Name + " was mentioned."}, Run: started[0].ID})
 			}
 		}
@@ -1394,6 +1428,17 @@ func (p *Platform) carryOut(ctx context.Context, poster auth.Principal, tenant s
 			out.Reason = "No selected agent could answer: " + strings.Join(refused, "; ") + "."
 		case len(refused) > 0:
 			out.Reason = "Not every selected agent could answer: " + strings.Join(refused, "; ") + "."
+		}
+	case d.Rule == threads.RuleOpen:
+		started, err := start(Open)
+		switch {
+		case err != nil:
+			out.Reason = fmt.Sprintf("No agent could answer: %s.", refusalOf(err))
+		case len(started) > 0 && strings.HasPrefix(started[0].Picked, pickedNoRouter):
+			// Said once, where the poster reads what the message did.
+			out.Reason = "No router asks the agents here, so search picked @" + started[0].Agent + "."
+		case len(started) > 0 && started[0].Picked == pickedNoTaker:
+			out.Reason = "No agent took it, so @" + started[0].Agent + " answered."
 		}
 	case d.Default && len(d.Agents) == 1 && d.Agents[0] == Open:
 		if _, err := start(Open); err != nil {
@@ -1565,6 +1610,17 @@ func (p *Platform) answerDirect(ctx context.Context, tenant string, th threads.T
 	if routed != "" {
 		meta[runs.MetaRouted] = routed
 	}
+	// Whether the session was handed off is read here once: the body below
+	// and admission (Invoke) both follow it, so a run sent its words alone
+	// always carries its agent's transcript.
+	// A session whose agent's transcript holds a person's own layers, read
+	// now by more than that person, is answered as one handed off is, so
+	// no one is sent that transcript (personalTranscriptShared).
+	handedOff := th.Session != nil && (th.Handoffs > 0 || p.personalTranscriptShared(tenant, th, actor.User))
+	invokeCtx := ctx
+	if th.Session != nil {
+		invokeCtx = withHandedOff(ctx, handedOff)
+	}
 	skills := p.skillsOfMessage(tenant, th, m, via, actor.User)
 	pinSkills(meta, skills)
 	type answer struct{ agent, tag, picked string }
@@ -1577,7 +1633,13 @@ func (p *Platform) answerDirect(ctx context.Context, tenant string, th threads.T
 		keep := func(a string) bool {
 			return (len(among) == 0 || slices.Contains(among, a)) && (sees == nil || sees(a)) && p.mayRoute(tenant, th, via, a) == nil
 		}
-		landed, err := p.land(ctx, tenant, th.Project, pickText(m.Text, skills), keep)
+		var landed []Answerer
+		var err error
+		if fallback, deciding := decidingOf(ctx); deciding {
+			landed, err = p.decideAmong(ctx, tenant, th.Project, pickText(m.Text, skills), keep, fallback)
+		} else {
+			landed, err = p.land(ctx, tenant, th.Project, pickText(m.Text, skills), keep)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -1599,21 +1661,24 @@ func (p *Platform) answerDirect(ctx context.Context, tenant string, th threads.T
 	// for the entry agent) has none there, so it is sent the conversation up
 	// to the message, as an agent in a room is.
 	room := sync.OnceValue(func() string {
-		return threads.Ask(p.roomBefore(tenant, th, m), cfg.HistoryLimit, p.shower(tenant), threads.Asker{Person: m.By, Name: m.Name}, m.Text)
+		return p.askSummarized(tenant, th, p.roomBefore(tenant, th, m), m.By, cfg.HistoryLimit, threads.Asker{Person: m.By, Name: m.Name}, m.Text)
 	})
 	// A conversation adopted as a session (threads.Adopted) has no
 	// transcript of its agent's until that agent first answers it as the
 	// session's: that answer is sent the room, which its transcript then
-	// carries.
+	// carries. A side thread is the same: its agent's first answer there
+	// is sent the conversation it was opened from, as the room starts.
 	adoptedFirst := sync.OnceValue(func() bool {
-		if !threads.Adopted(th) {
+		if !threads.Adopted(th) && !threads.Side(th) {
 			return false
 		}
 		bound, err := p.Sessions.Runs(ctx, tenant, th.ID, 1)
 		return err == nil && len(bound) == 0
 	})
 	bodyFor := func(agent string) string {
-		if cfg.History == HistoryRecent && (th.Session == nil || th.Session.Agent != agent || adoptedFirst()) {
+		// A session once handed off is sent the room by whichever agent
+		// answers it: none of them carries the whole conversation.
+		if cfg.History == HistoryRecent && (th.Session == nil || th.Session.Agent != agent || handedOff || adoptedFirst()) {
 			return room()
 		}
 		// The room's transcript carries the commands run before the
@@ -1638,7 +1703,7 @@ func (p *Platform) answerDirect(ctx context.Context, tenant string, th threads.T
 		}
 		text := body
 		if hints := p.entryHintsFor(ctx, tenant, th.Project, a.agent, m.Text, sees); hints != "" {
-			text = hints + "\n\n" + body
+			text = hints + "\n\n" + text
 		}
 		mt := meta
 		if a.picked != "" {
@@ -1662,10 +1727,11 @@ func (p *Platform) answerDirect(ctx context.Context, tenant string, th threads.T
 			mt = maps.Clone(mt)
 			mt[runs.MetaClient] = via
 		}
-		run, err := p.Invoke(ctx, wire.NewEvent(wire.Raise{
+		text, shared, personal := p.turnContext(tenant, th.Project, th.Channel, a.agent, actor.User, text, mt)
+		run, err := p.Invoke(invokeCtx, wire.NewEvent(wire.Raise{
 			ID: a.tag, Tenant: tenant, Agent: a.agent, Origin: runs.OriginAPI, Channel: surface.channel,
 			Attachments: m.Attachments, Actor: actor, Context: mt,
-			Text: p.turnContext(tenant, th.Project, th.Channel, a.agent, actor.User, text, mt),
+			Text: text, Ephemeral: personal, Shared: shared,
 		}))
 		if err != nil {
 			firstErr = cmp.Or(firstErr, err)
@@ -1835,6 +1901,10 @@ func (p *Platform) notifyTagged(tenant string, tree *projects.Tree, th threads.T
 				mn.Refused = "a role is not told in a private thread; tag its people, or share the thread"
 				continue
 			}
+			if p.restrictedChannel(tenant, th.Project, th.Channel) {
+				mn.Refused = "a role is not told in a restricted channel; tag its people"
+				continue
+			}
 			to = []string{projects.RolePrefix + mn.Name}
 		}
 		reached, cut, blocked, outside := false, false, false, false
@@ -1905,11 +1975,21 @@ func (p *Platform) mayBeTold(tenant string, tree *projects.Tree, th threads.Thre
 	if pr, ok := tree.Get(th.Project); ok && pr.PersonalOwner != "" {
 		return who == pr.PersonalOwner
 	}
+	restricted := p.restrictedChannel(tenant, th.Project, th.Channel)
 	if strings.HasPrefix(who, projects.RolePrefix) {
-		return th.Visibility != threads.Private
+		// A role's holders are not each checked, so a role is told only
+		// where everyone who reads the project reads the thread.
+		return th.Visibility != threads.Private && !restricted
 	}
 	person := p.invitationReader(tenant, who)
 	reader := ReaderOf(person)
+	if restricted {
+		// Only a member of a restricted channel is told of what is said
+		// there, projects:govern or not.
+		if members, ok := p.Projects.ChannelAudience(tenant, th.Project, th.Channel); !ok || !(projects.Channel{Members: members}).Admits(reader) {
+			return false
+		}
+	}
 	return reader.Govern || tree.Resolve(th.Project, reader).Role.AtLeast(projects.Viewer)
 }
 
@@ -2014,6 +2094,9 @@ func (p *Platform) UpdateThread(ctx context.Context, who auth.Principal, id stri
 	th, err := p.ThreadRecord(who.Tenant, id)
 	if err != nil {
 		return threads.Thread{}, err
+	}
+	if threads.Side(th) && in.Visibility != "" && in.Visibility != th.Visibility {
+		return threads.Thread{}, errSide
 	}
 	seer := p.Seer(who)
 	// A default naming an agent the caller may not read was not shown to
@@ -2143,6 +2226,9 @@ func (p *Platform) SetParticipants(ctx context.Context, who auth.Principal, id s
 			return threads.Thread{}, err
 		}
 	}
+	if threads.Side(th) && slices.ContainsFunc(in.Add, func(a threads.Participant) bool { return a.Kind == threads.Person }) {
+		return threads.Thread{}, errSide
+	}
 	if in.Version != th.Version {
 		return threads.Thread{}, fmt.Errorf("%w: %q is at version %d, not %d", threads.ErrVersion, id, th.Version, in.Version)
 	}
@@ -2168,6 +2254,9 @@ func (p *Platform) SetParticipants(ctx context.Context, who auth.Principal, id s
 			a.Name = subject
 			if !p.sessionInviteeSeesAncestors(who.Tenant, th, subject) {
 				return threads.Thread{}, fmt.Errorf("%w: add this person to the parent session before inviting them here", threads.ErrInvalid)
+			}
+			if p.restrictedChannel(who.Tenant, th.Project, th.Channel) && !p.mayBeTold(who.Tenant, p.Projects.Tree(who.Tenant), th, subject) {
+				return threads.Thread{}, fmt.Errorf("%w: they are not a member of #%s, so they cannot read this conversation", threads.ErrInvalid, th.Channel)
 			}
 			if subject != who.Subject && !takesPart(th, subject) && th.Visibility == threads.Private && p.threadNeedsSummary(ctx, who.Tenant, th.ID, th.Project) {
 				return threads.Thread{}, fmt.Errorf("%w: private sources require a reviewed summary before adding people", threads.ErrInvalid)
@@ -2299,6 +2388,9 @@ func (p *Platform) share(ctx context.Context, who auth.Principal, id string, in 
 	if err := p.changesThread(who, th); err != nil {
 		return Shared{}, err
 	}
+	if threads.Side(th) {
+		return Shared{}, errSide
+	}
 	if !takesPart(th, who.Subject) {
 		return Shared{}, fmt.Errorf("%w: only its participants share a conversation", projects.ErrForbidden)
 	}
@@ -2334,8 +2426,12 @@ func (p *Platform) share(ctx context.Context, who auth.Principal, id string, in 
 		if !found {
 			return Shared{}, fmt.Errorf("%w: no one in this workspace goes by @%s", threads.ErrInvalid, handle)
 		}
-		if !p.mayBeTold(who.Tenant, tree, threads.Thread{Project: project, Visibility: threads.Shared}, subject) {
-			notAdded = append(notAdded, NotAdded{Handle: handle, Reason: "they cannot read this project, so they were not added"})
+		if !p.mayBeTold(who.Tenant, tree, threads.Thread{Project: project, Channel: channel, Visibility: threads.Shared}, subject) {
+			reason := "they cannot read this project, so they were not added"
+			if p.mayBeTold(who.Tenant, tree, threads.Thread{Project: project, Visibility: threads.Shared}, subject) {
+				reason = "they are not a member of this channel, so they were not added"
+			}
+			notAdded = append(notAdded, NotAdded{Handle: handle, Reason: reason})
 			continue
 		}
 		add = append(add, threads.Participant{Kind: threads.Person, Name: subject})

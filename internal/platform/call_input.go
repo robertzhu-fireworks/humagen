@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/call"
+	"github.com/urmzd/humagen/pkg/prompts"
 	"github.com/urmzd/humagen/pkg/runs"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/durable"
@@ -132,8 +134,9 @@ type callExecutor struct {
 	// the one an agent names, the knowledge sources the run's project chain
 	// was pinned with, and the skills the run was told to use
 	// (resolveRevision). Nil leaves the definition as it is.
-	resolve func(runtime.Request) (runtime.Request, error)
-	release func(runtime.Request)
+	resolve    func(runtime.Request) (runtime.Request, error)
+	repository func(context.Context, string, string, string) (*turn.RepositoryContext, error)
+	release    func(runtime.Request)
 	// hear puts the words of a voice note that arrived with the turn's
 	// event, from a surface that posts it as a run (a Slack clip), in its
 	// text (voice_turn.go). Nil hears nothing.
@@ -149,6 +152,9 @@ type callExecutor struct {
 	// given, by the provider's call id, called an agent whose run failed
 	// and was not retried (calledFailedForGood). Nil reports none.
 	calledFailed func(context.Context, runtime.Request, []string) bool
+	// reviewed checks the end of a run asked for a review: it fails, and
+	// is not retried, when the run did not submit one (submit_review.go).
+	reviewed func(context.Context, runtime.Request, bool) error
 }
 
 // maxFailedCalls bounds the failed agent calls a turn keeps to ask about.
@@ -210,13 +216,24 @@ var _ turn.Runtime = callExecutor{}
 func (e callExecutor) Turn(ctx context.Context, def turn.Pinned, in turn.Input, emit func(context.Context, event.Body) error) (turn.Result, error) {
 	req, ok := runtime.RequestFrom(ctx)
 	if !ok {
-		req = runtime.Request{Definition: def, Tenant: in.Tenant, RunID: in.Trigger.Run, Text: wire.TextOf(in.Trigger), Meta: wire.Meta(in.Trigger), Origin: wire.Origin(in.Trigger)}
+		req = runtime.Request{Definition: def, Tenant: in.Tenant, RunID: in.Trigger.Run, Text: wire.TextOf(in.Trigger), Ephemeral: wire.EphemeralOf(in.Trigger), Shared: wire.SharedOf(in.Trigger), Meta: wire.Meta(in.Trigger), Origin: wire.Origin(in.Trigger)}
 	}
 	defer func() {
 		if e.release != nil {
 			e.release(req)
 		}
 	}()
+	if raw := wire.Meta(in.Trigger)[wire.MetaRepositoryGuidance]; e.repository != nil && raw != "" {
+		repository, err := e.repository(ctx, req.Tenant, def.Name, raw)
+		if err != nil {
+			return turn.Result{}, err
+		}
+		in.Repository, req.Repository = repository, repository
+		in.Trigger = wire.Clone(in.Trigger)
+		wire.DeleteMeta(&in.Trigger, wire.MetaRepositoryGuidance)
+		req.Meta = maps.Clone(req.Meta)
+		delete(req.Meta, wire.MetaRepositoryGuidance)
+	}
 	asked := req.Text
 	if e.resolve != nil {
 		var err error
@@ -225,6 +242,7 @@ func (e callExecutor) Turn(ctx context.Context, def turn.Pinned, in turn.Input, 
 		}
 	}
 	resolved := req.Text
+	in.Repository = req.Repository
 	if e.bind != nil {
 		done := e.bind(ctx, req)
 		defer done()
@@ -270,6 +288,12 @@ func (e callExecutor) Turn(ctx context.Context, def turn.Pinned, in turn.Input, 
 			// of any run's.
 			if _, pinned := wire.Meta(in.Trigger)[runs.MetaSkills]; pinned && resolved != asked && strings.HasSuffix(resolved, asked) {
 				req.Text = resolved[:len(resolved)-len(asked)] + req.Text
+			}
+			// A call is told when its tree was asked (prompts.MetaRequestedAt),
+			// the one trigger context it keeps: it is rendered into the text
+			// the journal records, so a replay sends the same bytes.
+			if at := wire.Meta(in.Trigger)[prompts.MetaRequestedAt]; at != "" {
+				req.Text = native.RequestText(req.Text, map[string]string{prompts.MetaRequestedAt: at})
 			}
 			// Provenance belongs in the journal, not in the model's prompt.
 			req.Meta = nil
@@ -381,6 +405,11 @@ func (e callExecutor) Turn(ctx context.Context, def turn.Pinned, in turn.Input, 
 			}
 		}
 		return out, err
+	}
+	if e.reviewed != nil && out.Stopped == nil && out.Parked == nil {
+		if err := e.reviewed(ctx, req, out.Forced); err != nil {
+			return turn.Result{}, durable.NonRetryable(err)
+		}
 	}
 	if format != nil {
 		if utf8.RuneCountInString(out.Text) > call.MaxOutputChars {

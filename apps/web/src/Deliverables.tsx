@@ -1,12 +1,13 @@
 import { defaultCopy } from "@humagen/components";
 import { Markdown } from "@humagen/primitives";
 import { ArtifactIcon, DiffIcon, PencilIcon, WebSurface } from "@humagen/render-web";
-import { ChangeReview, HumagenMark, Inspector, type ReviewPin } from "@humagen/web";
+import { ChangeReview, Inspector, type ReviewPin } from "@humagen/web";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ArtifactPromotion, type ArtifactPromotionAccess } from "./ArtifactPromotion.tsx";
 import { api } from "./api.ts";
 import { canEditArtifact, copyArtifactToWorkspace } from "./artifact-copy.ts";
 import type { FilePreview } from "./artifactPreview.ts";
+import { BrandMark } from "./BrandMark.tsx";
 import { PersonMark } from "./PersonMark.tsx";
 import { type ArtifactTab, type ConversationView, href } from "./route.ts";
 import { appendPage, contentUrl, type Stored } from "./storage.ts";
@@ -150,7 +151,7 @@ function SlideView({
     <div className="humagen-slide-frame">
       <section className="humagen-native-slide" aria-label={`Slide ${slide + 1}: ${value.title}`}>
         <div className="flex items-center gap-1.5 text-aui-accent">
-          <HumagenMark size={16} />
+          <BrandMark size={16} />
           <span>Humagen Slide Preview</span>
         </div>
         <h3>{value.title}</h3>
@@ -325,7 +326,7 @@ export function NativePreview({
     return (
       <article className="rounded-aui border border-aui-border bg-aui-surface p-5 text-aui-sm leading-7">
         <div className="mb-5 text-aui-accent">
-          <HumagenMark />
+          <BrandMark size={24} />
         </div>
         {(
           preview.blocks ?? preview.paragraphs.map((text) => ({ kind: "paragraph" as const, text }))

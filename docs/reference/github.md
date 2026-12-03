@@ -366,7 +366,7 @@ reads it in its trigger context.
 
 | Shape | When | What the agent returns |
 | :--- | :--- | :--- |
-| `review` | On a pull request, and only on a signal that cannot be misread: an [automatic review](#automatic-review), a review requested from the app, an [event automation](#event-automations) whose shape is `review`, the bare command `@humagen review`, or `/review` | The fields of a `humagen.review.v2` report, as one JSON object. The host renders and posts it. |
+| `review` | On a pull request, and only on a signal that cannot be misread: an [automatic review](#automatic-review), a review requested from the app, an [event automation](#event-automations) whose shape is `review`, the bare command `@humagen review`, or `/review` | One `submit_review` call with the verdict, the summary and the findings ([Submitting a review](#submitting-a-review)). The host posts it; a run that ends without it fails. |
 | `reply` | Anything else: a question, a follow-up, a request for a review in other words, or anything on an issue | Plain Markdown prose: short paragraphs, code in fences, files linked as `path:line` at the head. |
 
 The host reads the command and nothing else. It does not guess what a
@@ -497,16 +497,15 @@ No ids, tool names or JSON are visible. The golden files in
 and their test checks the voice: no em dash, no filler opener, no internal
 id.
 
-Structured output is held while the run streams, then rendered in its existing
-comment. Lifecycle-only routes also render the final report. Ordinary Markdown
-answers retain their streaming behavior. The first format,
-`humagen.github.review.v1`, is an old name. On a pull request with a pinned
-head, a report in it is read as a v2 report, titled Review, with the comment
-verdict and an id for each finding, and is delivered as a v2 review is. The
-report may also sit under the format's id as the object's one key, as
-Gemini writes it. Only the provenance check reads it as v2, so its evidence
-is checked as a v2 report's is, and one past that check's size limit needs
-correction. Without a pinned head it renders as a comment, as before.
+A review is a tool call, `submit_review`; it is never read from an answer.
+Runs stored before the tool answered with a review in their text, in
+`humagen.review.v2` or the two formats before it (`humagen.github.review.v1`,
+and `warp.github.review.v1` from before the rename). Those answers stay
+readable through one read-only path in `internal/legacy`
+(`legacy.ReviewAnswer`, pinned by `TestStoredReviewAnswersStayReadable`): the
+console still draws them as a review card, saves them as their JSON and takes
+feedback on their findings, and a review the sink posted from one is still
+recovered. Nothing new is posted from an answer.
 
 ### The answer comment
 
@@ -641,6 +640,86 @@ removed is refused by GitHub at once, since the token no longer reaches it.
 
 A client with a personal token has no installation to list. It offers and
 reads only what its owners and `read_repositories` name.
+
+## A session's repositories in the sandbox
+
+A session's chosen repositories are checked out into each of its runs'
+sandbox instances, read only, one commit each:
+
+```
+/project/repos/<owner>/<name>/...   the commit's files, no .git
+/project/repos/checkouts.json       each repository's commit, or why it is missing
+```
+
+```
+run leases its instance
+  └─ for each repository the session chose
+       ├─ a GitHub App client of the workspace covers it?   no: refused
+       ├─ mint a token for it alone (contents and metadata: read)
+       ├─ resolve the commit: the run's recorded one, else the pinned ref, else the default branch head
+       ├─ this host has the commit?   no: download the archive (saige CheckoutAPI)
+       └─ copy it into /project/repos/<owner>/<name>
+```
+
+- **Which commit.** The default branch's head when the run's instance is
+  leased. A session pins a branch, tag or full commit SHA by choosing
+  `owner/name@ref`. A pull request's ref (`pull/...`, `refs/pull/...`) is
+  refused when the session is started: its head is whatever the person who
+  opened it pushed, from a fork or not. A commit SHA pin must be on the
+  default branch's history, since GitHub serves a fork's commit through its
+  parent repository too; pin a branch or tag for any other commit. The commit is kept on the run's
+  record, so a retried attempt checks out the same commit after the branch
+  has moved.
+- **Which client.** The first enabled GitHub client of the workspace that
+  covers the repository (its installation, `read_repositories` or
+  `action_repositories`) and signs in as a GitHub App. A repository its
+  [settings](#repository-settings) keep to its own runs is refused, and so
+  is one only a personal-token client reads: GitHub cannot narrow such a
+  token to one repository.
+- **The token.** Minted for the one repository with `contents: read` and
+  `metadata: read`, never cached, and refused if GitHub's answer carries any
+  other permission or repository. It is used by the server process for the
+  download only. It never enters the instance, the run's record, a tool's
+  description or result, or the log. The archive's signed link is fetched
+  without it.
+- **Writes.** The checkout holds no credential, remote or `.git`, and
+  `/project` is read only inside the instance. To change a repository, an
+  agent copies what it needs into its working directory and proposes the
+  change with `github_create_fix_pr` ([Separate fix pull
+  requests](#separate-fix-pull-requests)).
+- **Cache.** A commit is downloaded once per workspace and kept in the
+  server's directory under `checkouts/`. It is charged what it takes on
+  disk: each file rounded up to a 4 KiB block, and 4 KiB more for each file
+  and directory. The cache holds at most 8 GiB, and one workspace at most
+  2 GiB. A workspace over its share loses its own least recently used
+  commits first; past the whole, the workspace holding most gives first.
+  At most 4 downloads run at once, each charged the most it could take
+  until it ends. One server process holds the directory: a second process
+  given the same directory reports every checkout as failed until the
+  first lets go. A commit never changes, so nothing goes stale.
+- **Failures.** A repository that cannot be checked out does not stop the
+  run. Its record says why (`repos` on the run, `status` `failed` or
+  `refused`), `checkouts.json` tells the agent, and the session's
+  Environment panel tells the person. The reason is one of a fixed set of
+  phrases; the error itself, which can name a URL or a path on the server,
+  is only in the server's log.
+- **Unisolated deployments.** A run there has no instance, so nothing is
+  checked out. The read tools still reach the repositories.
+
+| Bound | Value | Over it |
+|---|---|---|
+| One repository's files | 256 MiB, 20,000 files, 40,000 entries | that repository fails |
+| One file | 8 MiB | the file is skipped and listed |
+| All of a run's repositories | 1 GiB | the repository that passes it fails |
+| One download | 2 minutes | that repository fails |
+| All of a run's checkouts | 4 minutes | the rest fail |
+| Commits kept on one server | 8 GiB | the least recently used are removed |
+
+A checkout copies regular files only: links and special files in the
+repository are skipped and listed. The checkout is a tree on the server's
+disk, so a reader of a repository's own agent files (saige's
+`agent/projectcontext`, RFC 0014) can read it through `os.Root.FS()` at the
+same commit.
 
 ## Repository settings
 
@@ -888,8 +967,60 @@ rule: it is the connection's switch (see [Automatic review](#automatic-review)).
 
 ## Native reviews and feedback
 
-Managed installations submit validated `humagen.review.v2` results as native
-reviews when `github.login` is configured, for runs saved as `review` (see
+### Submitting a review
+
+A run reviews by calling `submit_review` once:
+
+| Argument | What it holds |
+| :--- | :--- |
+| `verdict` | `approve`, `comment` or `request_changes` |
+| `summary` | One to three sentences, at most 1,500 characters |
+| `findings` | At most 100, each with `severity` (`error`, `warning`, `info`), `title`, `body` (what goes wrong and why), and optionally `suggestion` (what to do), `path`, `line` and `side` (`LEFT` or `RIGHT`) for a line of the diff |
+
+The executor (`internal/platform/submit_review.go`) checks the arguments,
+gives the findings ids (`f1` and on), claims the run's one review on its
+record in the run index (`runs.Index.ClaimReview`, a versioned write), and
+posts it through saige's `SubmitReview`, the one place a submitted review is
+posted, at the head the host pinned. It answers with
+`{"review_url": …, "id": …, "event": …}`.
+
+- **One review per run and head.** Every call claims first, whatever its
+  arguments. Of calls made at once, one posts; the same call made again
+  waits for it and returns its review; a different one is refused. The
+  posted review also carries a hidden marker of the tenant, the run and the
+  head, so saige's `SubmitReview` finds a review posted before and posts
+  nothing.
+- **A failed post releases the claim.** A refusal or a GitHub error leaves
+  nothing claimed, so the model submits again. A head that moved since the
+  run pinned it posts nothing, and the call says to review the new head.
+- **The policy is a guard, decided when the review posts.** An `approve` with
+  a finding at or above `block_on` is refused with the reason, and nothing is
+  posted: the model submits again with the verdict it names. An `approve` the
+  policy, the repository's settings or the commit's checks do not allow is
+  posted as a comment, and the call's `event` and `note` say so. Only an
+  approval that passes the guard and saige's `MayApprove` posts as one.
+- **What posted is recorded.** `Run.review` holds the event GitHub was sent,
+  its id and its address. Nothing else posts a submitted review: the sink
+  posts no review at delivery.
+- **A review run must post.** A run asked for a review (`answer_shape:
+  review`, or one that called `start_review`) that ends without a posted
+  review fails with the reason. One stopped at its step limit cannot call
+  tools: Humagen posts a short comment saying the review stopped there,
+  written by the host, and the run fails. The run's online check passes only
+  for exactly one accepted call.
+- **Versions.** A run pins its agent's definition, so an old call is read with
+  the schema it was made with. A compatible change revises the schema; an
+  incompatible one names a new tool.
+
+The run index keeps the review (`Run.review`, `RunReview` in the API), and
+lookups read it: the reviewed pull requests list, review pins and finding
+feedback. In a conversation with no pull request the review is recorded and
+not posted.
+
+### Posting
+
+Managed installations post submitted reviews as native reviews when
+`github.login` is configured, for runs saved as `review` (see
 [Reply or review](#reply-or-review)). The host pins the reviewed head; a moved
 head refuses publication. Each finding on a line of the diff gets a line
 comment and an optional committable suggestion. A finding with no location,

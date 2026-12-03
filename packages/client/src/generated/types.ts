@@ -41,6 +41,24 @@ export interface RunMemoryUse {
   finished?: boolean;
 }
 
+/** One repository a run's session chose, and what became of it in the
+run's instance: checked out read only at a commit under
+/project/repos/<owner>/<name>, failed, or refused because no
+client of the workspace may read it for this run.
+ */
+export interface RunRepoCheckout {
+  repo: string;
+  ref?: string;
+  commit?: string;
+  dir?: string;
+  status: "checked_out" | "failed" | "refused";
+  reason?: string;
+  files?: number;
+  bytes?: number;
+  cached?: boolean;
+  skipped?: string[];
+}
+
 export interface MemoryTreeView {
   kind: "person" | "project" | "agent";
   project?: string;
@@ -151,7 +169,7 @@ export interface RunSandboxRecord {
 
 export interface SandboxMount {
   dir: string;
-  kind: "session" | "person" | "project" | "agent";
+  kind: "session" | "person" | "project" | "agent" | "repo";
   name?: string;
   read_only?: boolean;
 }
@@ -203,6 +221,7 @@ export interface RunSandbox {
   files: SandboxFile[];
   more?: number;
   conflicts?: string[];
+  repos?: RunRepoCheckout[];
 }
 
 export interface ConversationSandboxes {
@@ -852,10 +871,10 @@ export interface AgentReview {
 person names. Left out, it loads none.
  */
 export interface AgentSkills {
-  /** The library skills the agent may load with `use_skill`, each run
-as a subagent of its own (`skill-runner`): skill names, or `*`
-alone for any published skill of the run's project chain. A
-personal skill never loads. Empty loads none.
+  /** The skills the agent may load with `use_skill` as a subagent.
+`*` opts into library skills. `repo:<name>` or `repo:*` opts
+into skills that the run's repository settings offer.
+Empty loads none.
  */
   loadable?: string[];
 }
@@ -980,6 +999,15 @@ export interface MemoryFolder {
   chat_agent?: string;
 }
 
+export interface RepositorySkillImport {
+  /** The destination project. Use ~ for workspace scope. */
+  project: string;
+  /** The default-branch commit from the preview. */
+  sha: string;
+  /** The package hash from the preview. */
+  hash: string;
+}
+
 export interface LibrarySkillDefinition {
   name: string;
   description: string;
@@ -1005,7 +1033,7 @@ export interface LibraryProvenance {
   version: number;
 }
 
-export type LibrarySkill = LibrarySkillDefinition & { id: string; scope: LibraryScope; version: number; by: string; at: string; published_at?: string; published_by?: string; tests: string[]; test_results?: { run: string; verdict: "passed" | "failed" | "unknown"; reason?: string; warnings?: string[] }[]; from?: LibraryProvenance; via?: "import"; package_hash?: string; origin_run?: string };
+export type LibrarySkill = LibrarySkillDefinition & { id: string; scope: LibraryScope; version: number; by: string; at: string; published_at?: string; published_by?: string; tests: string[]; test_results?: { run: string; verdict: "passed" | "failed" | "unknown"; reason?: string; warnings?: string[] }[]; from?: LibraryProvenance; repository_source?: string; via?: "import"; package_hash?: string; origin_run?: string };
 
 export interface AuditRecord {
   id: string;
@@ -1053,10 +1081,12 @@ export interface Note {
 
 /** A memory tree. Project "" is the workspace. */
 export interface DriveTree {
-  kind: "person" | "project" | "agent";
+  kind: "person" | "project" | "agent" | "conversation";
   person?: string;
   project?: string;
   agent?: string;
+  /** The conversation a conversation's tree belongs to. */
+  thread?: string;
 }
 
 export interface DriveEntry {
@@ -1165,6 +1195,12 @@ export interface NoteList {
   notes: Note[];
 }
 
+/** A session's own notes, and whether the caller may add, approve and remove them. */
+export interface SessionNoteList {
+  notes: Note[];
+  can_write: boolean;
+}
+
 export interface NoteInput {
   text: string;
   kind?: "fact" | "decision" | "preference" | "person" | "risk";
@@ -1182,6 +1218,8 @@ export interface Approved {
 /** A proposed note, for an agent or for a project. */
 export interface MemoryProposal {
   agent?: string;
+  /** For an agent's note, the project it keeps the note in; absent for its workspace-wide notes. */
+  agent_project?: string;
   /** The project the note is for, `~` for the workspace's own. */
   project?: string;
   note: Note;
@@ -1401,6 +1439,46 @@ export interface SourceDependencies {
   unsupported: ("skills" | "memory")[];
 }
 
+/** A review a run submitted with the `submit_review` tool: the model's
+verdict, summary and findings, the commit the host pinned, and once
+GitHub accepted it, the event it posted with and its id and address.
+ */
+export interface RunReview {
+  /** The reviewed commit the host pinned. */
+  head: string;
+  /** The pull request's repository, `owner/name`. Absent outside GitHub. */
+  repo?: string;
+  /** The pull request's number. Absent outside GitHub. */
+  number?: number;
+  verdict: "approve" | "comment" | "request_changes";
+  /** The GitHub event the host posted the review with. Absent until it posted. */
+  event?: string;
+  summary: string;
+  findings: RunReviewFinding[];
+  /** GitHub's id of the posted review. */
+  id?: number;
+  /** GitHub's address of the posted review. */
+  url?: string;
+  /** Names the call's arguments, so a replay is told from a second call. */
+  digest: string;
+  at: string;
+  /** The call that claimed the right to post the review. */
+  claim?: string;
+  claimed_at?: string;
+}
+
+/** One finding of a submitted review. `id` is the host's, `f1` and on. */
+export interface RunReviewFinding {
+  id: string;
+  severity: "error" | "warning" | "info";
+  title: string;
+  path?: string;
+  line?: number;
+  side?: "LEFT" | "RIGHT";
+  body: string;
+  suggestion?: string;
+}
+
 /** One run and its place in the call tree and in its conversation. */
 export interface Run {
   /** The run's id, `r` and 32 hex digits, derived from the workspace and the trigger's id. */
@@ -1468,6 +1546,7 @@ for a run that acts for nobody (`asked_by`). The run uses nobody's
 credentials; this only records who asked.
  */
   requested_by?: string;
+  review?: RunReview;
   /** The run's budget in micro-USD. Zero means unmetered. */
   lease: number;
   /** The budget the run has leased to calls that have not ended, in
@@ -1503,6 +1582,7 @@ the schema.
   outcome?: RunOutcome;
   sandbox?: RunSandboxRecord;
   memory?: RunMemoryUse[];
+  repos?: RunRepoCheckout[];
   /** Connections the run needed and the person it acts for had not
 made: a tool group it was granted could not be opened without
 that person's own credential. A run that called another agent
@@ -1748,6 +1828,9 @@ not selected. Absent when none is selected.
  */
   agents?: string[];
   mode?: ThreadMode;
+  who_answers?: WhoAnswersMode;
+  /** How often a session was handed to another agent (POST /api/sessions/{id}/handoff). Once it was, `default` and `agents` name the agent that answers it now, `session.agent` stays the agent it was started for, and every agent answering it is sent the conversation. */
+  handoffs?: number;
   surface?: ThreadSurface;
   /** The thread on its surface began with a message addressed to the app, a mention in a Slack channel thread's first message. It is listened to once the app has answered there. Absent for a thread a later mention started, where each mention is answered once, and for a direct message. */
   addressed?: boolean;
@@ -1846,6 +1929,8 @@ export interface ThreadFork {
   by: string;
   at: string;
   context: ThreadForkContextItem[];
+  /** How many of the source's oldest turns were left out so the rest fit 200 turns and 128 KiB, as a side thread opened from a long session is seeded. Absent when none were. */
+  cut?: number;
 }
 
 /** One fork of a conversation at a glance, without its saved history. */
@@ -2029,7 +2114,47 @@ export interface ThreadMessage {
   /** When its author last corrected a spoken message's words. */
   edited_at?: string;
   command?: ThreadCommand;
+  handoff?: ThreadHandoff;
+  /** The message records a change of who answers the conversation's untagged messages, by its author (PUT /api/threads/{id}/who-answers). It started no run, and its text says the same. */
+  who_answers?: ThreadMessageWhoAnswers;
+  /** `named`: it tagged no agent where only a named agent answers, so nothing answered it. */
+  unanswered: "named";
   at: string;
+}
+
+/** The message records a session handed from one agent to another by its author (POST /api/sessions/{id}/handoff). It started no run. Its text says the same, for the agents that read the conversation. */
+export interface ThreadHandoff {
+  /** The agent that answered the session. */
+  from: string;
+  /** The agent that answers it from then on. */
+  to: string;
+}
+
+/** Who answers a conversation's messages that tag no agent. `agent`:
+the conversation's own agent (a session's, or a thread's selected
+agents and default). `decide`: the agents decide; each agent the
+router asks that takes the message answers, and where no router is
+set up search picks the best match; with no match the conversation's
+agent answers. `named`: no agent answers until a message names one
+with @, so people talk freely. A tag always wins, and `post_only`
+always posts only.
+ */
+export type WhoAnswersMode = "agent" | "decide" | "named";
+
+/** Who answers a session's messages that tag no agent. Unchosen, every
+session answers by its agent; people joining or a share change
+nothing. On a surface a message
+reaches the platform by mentioning the app, which names the agent,
+so `named` there leaves only a heard reply, one that mentions
+nobody, unanswered, and asks no agent about it.
+ */
+export interface WhoAnswers {
+  mode: WhoAnswersMode;
+  /** A person chose it; otherwise it is the session's default. */
+  chosen: boolean;
+  default: WhoAnswersMode;
+  /** A router asks the agents whether they take a message. Without one, `decide` falls back to search. */
+  router: boolean;
 }
 
 /** A command the message's author ran in the session's sandbox, typed as `!` and the command, which is the message's text, and how it came out. The message started no run; the agent that answers the next message is sent the command and the end of its output. */
@@ -2275,13 +2400,16 @@ export interface ThreadParticipantsUpdate {
 `tagged` (the agents it tags answer), `people` (it tags only people
 or experts), `reply` (it answers a question or replies to a
 mention), `post_only`, `routed` (it tags no agent, and the thread's
-selected agents answer it, see `ThreadMode`), `untagged` (posted by
+selected agents answer it, see `ThreadMode`), `named` (it tags no
+agent where only a named agent answers, see `WhoAnswersMode`),
+`open` (it tags no agent where the agents decide, so each agent
+that takes it answers), `untagged` (posted by
 a person as themselves, as the console does, and it tags no agent,
 so nothing runs), `default` (the inherited default answers, if
 there is one), or `followup` (it was posted while agents worked in
 the thread, so its `followup` decides what it starts and when).
  */
-export type ThreadRule = "tagged" | "people" | "reply" | "post_only" | "routed" | "untagged" | "default" | "followup";
+export type ThreadRule = "tagged" | "people" | "reply" | "post_only" | "named" | "open" | "routed" | "untagged" | "default" | "followup";
 
 /** What posting a message did. */
 export interface ThreadPosted {
@@ -2328,8 +2456,10 @@ export interface ThreadNotice {
 
 /** One place in a project where threads live. Its name is its identity
 in the project and never changes. A channel has its project's
-visibility. `general` is in every project and reads as version 0
-until it is first written.
+visibility unless `members` restricts it. `general` is in every
+project and reads as version 0 until it is first written. A
+restricted channel the caller is not in is never listed, and a
+request naming it answers as one naming a channel that is not there.
  */
 export interface Channel {
   /** The project it is in. Empty is the workspace itself. */
@@ -2347,6 +2477,9 @@ binding made before Humagen kept the time, which the client's
 bindings then read as bound at the channel's last change.
  */
   bound_at?: string;
+  members?: ChannelMembers;
+  /** The platform file declares `members`. A file that stops declaring them restores the project's audience. */
+  members_file?: boolean;
   /** It and its threads stay, and it takes no new threads. */
   archived?: boolean;
   /** `file` when the platform file declares the channel. */
@@ -2369,15 +2502,30 @@ export interface ChannelInput {
   purpose?: string;
   default?: string;
   slack?: SlackBinding;
+  members?: ChannelMembers;
 }
 
-/** A channel's title, purpose, default and Slack binding, as a whole. */
+/** Who reads a restricted channel, and every thread, run, file and
+notification in it: the project's readers who match an entry, a
+subject or `role:<name>` for its holders (a machine matches only its
+own subject). Absent or null inherits the project's audience; `[]`
+closes the channel to everyone but `projects:govern`. At most 100,
+none blank, `*` or twice. `general` always inherits, a restricted
+channel is bound to no Slack channel, and one that is a client's home
+or holds threads from Slack or GitHub is not restricted (409). Whoever
+writes a list matches it, unless they hold `projects:govern`.
+ */
+export type ChannelMembers = string[] | null;
+
+/** A channel's title, purpose, default and Slack binding, as a whole, and its members when the body names them. */
 export interface ChannelUpdate {
   version: number;
   title?: string;
   purpose?: string;
   default?: string;
   slack?: SlackBinding;
+  /** Left out keeps the channel's members; null restores the project's audience; `[]` closes it; a list restricts it (ChannelMembers). */
+  members?: ChannelMembers;
 }
 
 /** The Slack channel a channel is bound to: a Slack thread there is a
@@ -2458,7 +2606,7 @@ export interface SurfaceAudience {
   members?: string[];
 }
 
-/** What one message posted to a chat surface's root session did. */
+/** What one message posted to a session did, as a chat surface's root session or the console posts it. */
 export interface SessionPosted {
   message: SessionPostedMessage;
   /** The runs it started, in the root or in the child of the agent it named. */
@@ -3088,6 +3236,35 @@ export interface VoiceSettings {
   speak: boolean;
   provider?: "groq" | "openai";
   max_bytes: number;
+  /** Live voice is on, from the deployment's realtime voice provider. */
+  live: boolean;
+  /** The longest one live conversation lasts. */
+  live_max_seconds?: number;
+  /** The most one live conversation spends, in micro-USD. */
+  live_max_cost_micros?: number;
+}
+
+/** A control the client sends in live voice. */
+export interface LiveVoiceControl {
+  type: "interrupt" | "end";
+}
+
+/** What live voice tells the client. `ready` carries the bounds;
+`state` what it is doing; `heard` the words posted, with their
+message; `said` the words being spoken, with their run;
+`interrupted` that speaking stopped; `usage` what the conversation
+has spent; `problem` something that went wrong; `ended` why it ended.
+ */
+export interface LiveVoiceMessage {
+  type: "ready" | "state" | "heard" | "said" | "interrupted" | "usage" | "problem" | "ended";
+  state?: "listening" | "hearing" | "thinking" | "speaking" | "waiting";
+  text?: string;
+  message?: string;
+  run?: string;
+  reason?: "closed" | "time_limit" | "cost_limit" | "spend_limit" | "provider";
+  max_seconds?: number;
+  max_cost_micros?: number;
+  cost_micros?: number;
 }
 
 /** What a voice provider charges, in micro-USD. Zero is unpriced. */
@@ -3252,6 +3429,8 @@ export interface Settings {
   title_agent: string;
   /** Writes notes after a turn. Empty as `title_agent` is. */
   memory_agent: string;
+  /** Labels each alert as it opens with a suggested cause, severity, next step and related alerts. It never resolves or changes an alert. Empty, the default, leaves the labelling to the rules alone. Empty too when it lives in a project the caller may not read. */
+  triage_agent: string;
   memory_auto_approve: boolean;
   workspace_name: string;
   /** Named, ordered lists of models with the errors that move a call from
@@ -3271,6 +3450,27 @@ key. A settings write keeps them as they are; they change through
   setup_by?: string;
   eval_limits?: EvaluationLimits;
   prompts?: PromptLayers;
+  router: RouterSettings;
+}
+
+/** The model that asks the workspace's agents whether to take a message
+that names none, and reads what a message posted while agents work
+does to that work. Off by default: then no agent takes a message on
+its own and every follow-up queues. On, it runs on a provider the
+deployment declares or the workspace set up and left on, with that
+provider's key, which is never part of the settings. Each question
+is one short, low-effort call about one of the best few agents
+search finds, counted in usage and held to the spend and token
+limits. Always returned. A settings write keeps it as it is; it
+changes through `PUT /api/settings/router`, which takes
+`clients:write`.
+ */
+export interface RouterSettings {
+  enabled: boolean;
+  /** A provider from `GET /api/model-providers`. Required when enabled. */
+  provider: string;
+  /** One of the provider's models, such as a small, fast one. Required when enabled. */
+  model: string;
 }
 
 /** The caller's interaction accent. Existing saved choices remain supported. workspace is the workspace's branded accent, red when its branding sets none. */
@@ -3291,6 +3491,8 @@ export interface PersonalPreferences {
   timezone: string;
   remember: boolean;
   use_personal_memory_in_projects: boolean;
+  /** Offer published skills that match a message that names none, for the person to pick, and tell an agent that may load skills the same shortlist. Off by default. */
+  suggest_skills?: boolean;
 }
 
 /** How the console brands itself for the caller's workspace. */
@@ -3311,6 +3513,10 @@ export interface Branding {
   logo_dark: string | null;
   /** The logo's text for a screen reader. */
   logo_alt: string;
+  /** Whether logo is an SVG, drawn at any size. A raster logo is never drawn larger than its pixels. */
+  logo_vector?: boolean;
+  /** Whether logo_dark is an SVG, the same way. False without logo_dark. */
+  logo_dark_vector?: boolean;
   /** Where the stylesheet of the palette and typefaces is served. Null when the branding sets neither. */
   style: string | null;
   /** The suggestions on an empty conversation, each shown only where its agent can answer. Null is the console's own; empty shows none. */
@@ -4115,6 +4321,42 @@ export interface Alert {
   /** What whoever acknowledged it is called, their name, else their handle, never a subject that holds an address. `acked_by` is the subject. */
   acked_by_name?: string;
   acked_at?: string;
+  triage?: AlertTriage;
+}
+
+/** A suggestion about an alert, never a decision on it: its probable
+cause, how severe it looks, a next step and the recent alerts that
+look related. The rules label every alert as it opens; a workspace
+that chose a `triage_agent` asks it too, and its answer replaces the
+rules' when it can be read. Writing it changes nothing else on the
+alert. Absent until the alert is labelled.
+ */
+export interface AlertTriage {
+  /** Who suggested it. */
+  source: "rules" | "agent";
+  /** The triage agent asked, when one was. */
+  agent?: string;
+  /** The triage agent was asked and has not answered; the rules' suggestion shows meanwhile. */
+  pending?: boolean;
+  /** The triage agent's run. */
+  run?: string;
+  /** The probable cause, at most 400 characters. */
+  cause: string;
+  /** How severe the alert looks. It does not change the alert's own severity or priority. */
+  severity: "info" | "warning" | "critical";
+  /** One thing to check or do next, at most 400 characters. */
+  next_step: string;
+  /** Recent alerts that look like the same problem, newest first. Only those the reader may read are listed. */
+  related?: AlertTriageRef[];
+  /** Why the triage agent's suggestion is not the one shown, when it is not. */
+  note?: string;
+  at: string;
+}
+
+/** A related alert. */
+export interface AlertTriageRef {
+  id: string;
+  title: string;
 }
 
 /** `corpus` scores a corpus's search as an agent runs it, with the access of whoever starts the run; its cases name the documents (by title) a query should return. */
@@ -4931,6 +5173,37 @@ export interface GitHubRepoAutoReview {
   pushes: boolean;
 }
 
+export interface GitHubRepositoryContextPreview {
+  /** "owner/name". */
+  repository: string;
+  enabled: boolean;
+  /** The full commit SHA of the default branch. */
+  sha?: string;
+  files: GitHubRepositoryContextPreviewFile[];
+  truncated?: boolean;
+}
+
+export interface GitHubRepositoryContextPreviewFile {
+  path: string;
+  kind: "instruction" | "import" | "skill" | "command" | "agent" | "skipped";
+  /** The name of an importable skill. */
+  name?: string;
+  format?: string;
+  hash?: string;
+  /** Code for why the file was skipped. */
+  reason?: string;
+}
+
+/** Repository guidance policy. Instructions and skill offers are off unless enabled. */
+export interface GitHubRepoContext {
+  /** Read instructions from the repository. */
+  instructions?: boolean;
+  /** Offer repository skills when the agent can load them. */
+  skills?: "off" | "offer";
+  /** Allowed formats. Omit to allow every supported format, or use an empty list to allow none. */
+  formats?: ("agents-md" | "agents-override-md" | "claude-md" | "claude-rule" | "gemini-md" | "copilot" | "copilot-path" | "cursor-rule" | "cursorrules" | "agents-skill" | "claude-skill" | "copilot-skill" | "gemini-skill" | "codex-skill" | "claude-command" | "gemini-command")[];
+}
+
 /** What the workspace set for one repository. A field left out follows the client. */
 export interface GitHubRepoSettings {
   /** "owner/name". */
@@ -4940,6 +5213,7 @@ export interface GitHubRepoSettings {
   agent?: string;
   /** Given to every run on the repository, after the workspace's and the project's instructions. */
   instructions?: string;
+  repo_context?: GitHubRepoContext;
   /** What the platform reads before a run here starts. */
   reads?: ("pull_diff" | "linked_issues")[];
   /** False keeps the repository to its own runs: a run raised on another surface or another repository may not read it, and the console does not show its source. Left out, it is readable. */
@@ -4958,6 +5232,7 @@ export interface GitHubRepository {
   /** The client's GitHub App installation covers it. */
   installed: boolean;
   auto_review: GitHubRepoAutoReview;
+  repo_context: GitHubRepoContext;
   /** The agent that answers here, the repository's or the client's default. */
   agent?: string;
   /** Runs other than the repository's own, and the console, may read it, in the whole workspace: false when any GitHub client keeps it to its own runs. */
@@ -4969,6 +5244,7 @@ export interface GitHubRepository {
 /** What a repository with no settings follows, from the client (and so from the environment for a client the environment configures). */
 export interface GitHubRepositoryDefaults {
   auto_review: GitHubRepoAutoReview;
+  repo_context: GitHubRepoContext;
   agent?: string;
 }
 
@@ -4985,6 +5261,8 @@ export interface GitHubRepositoryInput {
   auto_review?: GitHubRepoAutoReview | null;
   agent?: string;
   instructions?: string;
+  /** An object replaces the policy, null follows the app, and omission preserves the existing override. */
+  repo_context?: GitHubRepoContext | null;
   reads?: ("pull_diff" | "linked_issues")[];
   /** False keeps the repository to its own runs. Absent or true leaves it readable. */
   cross_surface_reads?: boolean;
@@ -5004,6 +5282,7 @@ Left out, it is off. Labels start nothing. A repository's
 settings (`/api/clients/{id}/repositories`) override it there.
  */
   auto_review?: GitHubOptionsAutoReview;
+  repo_context?: GitHubRepoContext;
   /** When set, the only GitHub logins whose mentions, reviews and pull requests the client acts on, among people with write access to the repository (owner, member or collaborator) and people it maps. */
   askers?: string[];
   checks?: boolean;
@@ -5095,7 +5374,7 @@ discriminator: dotted segments and a version, such as
 or one type. The set is open: a reader passes over a type it does not
 know (`UnknownEvent`). This list is the catalog this build registers.
  */
-export type EventType = "control.compact.v1" | "control.stop.v1" | "cron.tick.v1" | "github.issue_comment.created.v1" | "github.issues.labeled.v1" | "github.issues.opened.v1" | "github.pull_request.labeled.v1" | "github.pull_request.opened.v1" | "github.pull_request.ready_for_review.v1" | "github.pull_request.review_requested.v1" | "github.pull_request.synchronize.v1" | "github.pull_request_review.submitted.v1" | "github.pull_request_review_comment.created.v1" | "jira.comment.created.v1" | "jira.issue.assigned.v1" | "jira.issue.created.v1" | "message.posted.v1" | "run.accepted.v1" | "run.action.taken.v1" | "run.child.parked.v1" | "run.completed.v1" | "run.context.compacted.v1" | "run.delta.citation.v1" | "run.delta.text.v1" | "run.delta.thinking.v1" | "run.delta.tool.call.v1" | "run.delta.tool.done.v1" | "run.delta.tool.marker.v1" | "run.failed.v1" | "run.feedback.v1" | "run.parked.v1" | "run.resumed.v1" | "run.started.v1" | "run.stopped.v1" | "run.usage.child.v1" | "run.usage.v1" | "slack.command.invoked.v1" | "slack.session.stopped.v1";
+export type EventType = "control.compact.v1" | "control.stop.v1" | "cron.tick.v1" | "github.issue_comment.created.v1" | "github.issues.labeled.v1" | "github.issues.opened.v1" | "github.pull_request.labeled.v1" | "github.pull_request.opened.v1" | "github.pull_request.ready_for_review.v1" | "github.pull_request.review_requested.v1" | "github.pull_request.synchronize.v1" | "github.pull_request_review.submitted.v1" | "github.pull_request_review_comment.created.v1" | "jira.comment.created.v1" | "jira.issue.assigned.v1" | "jira.issue.created.v1" | "message.posted.v1" | "run.accepted.v1" | "run.action.taken.v1" | "run.child.parked.v1" | "run.completed.v1" | "run.context.compacted.v1" | "run.context.loaded.v1" | "run.delta.citation.v1" | "run.delta.text.v1" | "run.delta.thinking.v1" | "run.delta.tool.call.v1" | "run.delta.tool.done.v1" | "run.delta.tool.marker.v1" | "run.failed.v1" | "run.feedback.v1" | "run.parked.v1" | "run.resumed.v1" | "run.started.v1" | "run.stopped.v1" | "run.usage.child.v1" | "run.usage.v1" | "slack.command.invoked.v1" | "slack.session.stopped.v1";
 
 /** One fragment of the agent's answer, in order. Concatenate fragments. */
 export interface TextPayload {
@@ -5475,6 +5754,10 @@ export interface EventRequest {
   attachments?: Attachment[];
   /** Host context shown to the model next to the body's own fields. */
   context?: Record<string, string>;
+  /** What the model is sent ahead of this request for its turn only, such as the asking person's briefing and notes. A conversation's history never keeps it, so no later turn is sent it. */
+  ephemeral?: string;
+  /** Authorized host context placed before the turn's personal context and request text. It has a separate prompt cache boundary, and the conversation history leaves it out. */
+  shared?: string;
 }
 
 /** One thing a request refers to, an agent or a person it names, a place it points at, or a link it carries. */
@@ -5631,7 +5914,7 @@ which variant it is. A type not in the mapping is an `UnknownEvent`.
 The API sends run events only (`run.*`); the other types are listed
 so the union is the whole catalog.
  */
-export type RunEvent = CompactRequestedEvent | StopRequestedEvent | CronTickEvent | GitHubIssueCommentCreatedEvent | GitHubIssueLabeledEvent | GitHubIssueOpenedEvent | GitHubPullLabeledEvent | GitHubPullOpenedEvent | GitHubPullReadyForReviewEvent | GitHubReviewRequestedEvent | GitHubPullSynchronizeEvent | GitHubReviewSubmittedEvent | GitHubReviewCommentCreatedEvent | JiraCommentCreatedEvent | JiraIssueAssignedEvent | JiraIssueCreatedEvent | MessagePostedEvent | RunAcceptedEvent | ActionTakenEvent | ChildParkedEvent | RunCompletedEvent | ContextCompactedEvent | CitationEvent | TextDeltaEvent | ThinkingDeltaEvent | ToolCallEvent | ToolDoneEvent | ToolMarkerEvent | RunFailedEvent | RunFeedbackEvent | RunParkedEvent | RunResumedEvent | RunStartedEvent | RunStoppedEvent | UsageChildEvent | UsageCallEvent | SlackCommandInvokedEvent | SlackSessionStoppedEvent;
+export type RunEvent = CompactRequestedEvent | StopRequestedEvent | CronTickEvent | GitHubIssueCommentCreatedEvent | GitHubIssueLabeledEvent | GitHubIssueOpenedEvent | GitHubPullLabeledEvent | GitHubPullOpenedEvent | GitHubPullReadyForReviewEvent | GitHubReviewRequestedEvent | GitHubPullSynchronizeEvent | GitHubReviewSubmittedEvent | GitHubReviewCommentCreatedEvent | JiraCommentCreatedEvent | JiraIssueAssignedEvent | JiraIssueCreatedEvent | MessagePostedEvent | RunAcceptedEvent | ActionTakenEvent | ChildParkedEvent | RunCompletedEvent | ContextCompactedEvent | ContextLoadedEvent | CitationEvent | TextDeltaEvent | ThinkingDeltaEvent | ToolCallEvent | ToolDoneEvent | ToolMarkerEvent | RunFailedEvent | RunFeedbackEvent | RunParkedEvent | RunResumedEvent | RunStartedEvent | RunStoppedEvent | UsageChildEvent | UsageCallEvent | SlackCommandInvokedEvent | SlackSessionStoppedEvent;
 
 /** A request that a run compact its context. The runtime's traffic, never sent on this API. */
 export type CompactRequestedEvent = EventEnvelope & { type: "control.compact.v1"; data: CompactRequestPayload };
@@ -5698,6 +5981,29 @@ export type RunCompletedEvent = EventEnvelope & { type: "run.completed.v1"; data
 
 /** The run's context was compacted. Opt in: sent only to a reader that names `run.context`. */
 export type ContextCompactedEvent = EventEnvelope & { type: "run.context.compacted.v1"; data: CompactionPayload };
+
+/** Repository guidance provenance and processing status. Sent to readers that opt in to run.context. */
+export type ContextLoadedEvent = EventEnvelope & { type: "run.context.loaded.v1"; data: ContextLoaded };
+
+/** Metadata for the repository guidance a run read. Instruction text and skill contents are omitted. */
+export interface ContextLoaded {
+  repository: string;
+  ref: string;
+  digest: string;
+  files: ContextFile[];
+  offered_skills?: string[];
+}
+
+export interface ContextFile {
+  path: string;
+  format: string;
+  hash: string;
+  bytes: number;
+  scope?: string[];
+  status: string;
+  reason?: string;
+  stripped?: number;
+}
 
 /** A passage the turn was grounded in. */
 export type CitationEvent = EventEnvelope & { type: "run.delta.citation.v1"; data: CitationPayload };
@@ -5778,6 +6084,8 @@ export interface SessionIdentity {
   image?: string;
   /** Repositories ("owner/name") the session works on. */
   repos?: string[];
+  /** A private side thread: its starter's conversation with one agent, opened from the session `parent` names with POST /api/sessions/{id}/side. It is always private, no other person ever takes part in it, and it is read only while its starter reads the session it came from. */
+  side?: boolean;
 }
 
 export interface MessageFeedbackInput {
@@ -5969,6 +6277,7 @@ export interface TraceNode {
   error?: string;
   tools: TraceTool[];
   context: TraceContext[];
+  repository_context?: ContextLoaded;
   /** The run's citations as the caller is shown them. */
   sources: TraceSource[];
   approvals: TraceApproval[];
@@ -6113,7 +6422,7 @@ export interface SessionInput {
   listen?: boolean;
   /** The id of a ready image from GET /api/sessions/options. "" and "default" are the deployment's own. Refused with surface. */
   image?: string;
-  /** Repositories ("owner/name") the session works on, each listed by GET /api/sessions/options. Refused with surface. */
+  /** Repositories ("owner/name") the session works on, each listed by GET /api/sessions/options. "owner/name@ref" pins a branch, tag or full commit SHA instead of the default branch's head; a pull request's ref is refused. Each is checked out read only into a run's sandbox. Refused with surface. */
   repos?: string[];
   /** Start the session with a command in place of a message to its agent: the text is `!` and the command, run in the new session's sandbox as for SessionPostInput.command. The session's first message is the command and how it came out, and no run starts. Refused with surface, act_as, post_only, listen, parent, source_alert and uploads, and where GET /api/sessions/options does not say `terminal` (409, and no session is made). */
   command?: boolean;
@@ -6254,6 +6563,15 @@ export interface BrowserView {
   more?: number;
 }
 
+/** A private side thread's agent and first message. */
+export interface SideThreadInput {
+  /** The agent to talk to. Empty is the session's own. */
+  agent?: string;
+  text: string;
+  /** Inline uploaded files, at most 25 MiB decoded bytes in total. */
+  uploads?: Upload[];
+}
+
 /** A session message with optional routing to a mentioned agent. */
 export interface SessionPostInput {
   /** Inline uploaded files, at most 25 MiB decoded bytes in total. */
@@ -6355,6 +6673,7 @@ export interface AgentSession {
   next?: string;
   cursor: string;
   summary?: string;
+  who_answers?: WhoAnswers;
 }
 
 export interface EvalTrace {
@@ -6739,6 +7058,11 @@ export interface ThreadForkContextItem {
   at: string;
 }
 
+export interface ThreadMessageWhoAnswers {
+  from: WhoAnswersMode;
+  to: WhoAnswersMode;
+}
+
 export interface SessionPostedMessage {
   id: string;
   text: string;
@@ -6856,6 +7180,10 @@ export interface LinkSessionBody {
 
 export interface InviteSessionPersonBody {
   person: string;
+}
+
+export interface HandOffSessionBody {
+  agent: string;
 }
 
 export interface StopSessionBody {
@@ -7147,6 +7475,10 @@ export interface PublishThreadSummaryBody {
   placement_token: string;
 }
 
+export interface SetWhoAnswersBody {
+  mode: "" | "agent" | "decide" | "named";
+}
+
 export interface SetApprovalModeBody {
   mode: "ask" | "auto" | "decide";
   act_as?: ActAs;
@@ -7389,6 +7721,18 @@ export interface GetProjectInboxResponse {
 
 export interface ListSkillsResponse {
   skills: ProjectSkillRef[];
+}
+
+export interface SuggestSkillsResponse {
+  enabled: boolean;
+  skills: ProjectSkillRef[];
+}
+
+export interface SuggestSkillsBody {
+  project?: string;
+  thread?: string;
+  visibility?: "private" | "shared";
+  text: string;
 }
 
 export interface ListMentionsResponse {

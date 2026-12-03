@@ -1,6 +1,7 @@
 import { defaultCopy } from "@humagen/components";
 import type { ResponseState } from "@humagen/core";
 import {
+  BrainIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   DiffIcon,
@@ -13,14 +14,17 @@ import {
   ServerIcon,
   SettingsIcon,
 } from "@humagen/render-web";
-import { type ReactNode, useEffect, useId, useState } from "react";
+import { Input } from "@humagen/render-web/ui/input";
+import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
+import type { RunRepoCheckout } from "../../../packages/client/src/generated/types.ts";
 import type { Run } from "./adapter.ts";
-import { api, type ToolCredential } from "./api.ts";
-import { Reference } from "./cards.tsx";
+import { api, type Note, type ToolCredential } from "./api.ts";
+import { Pill, Reference } from "./cards.tsx";
 import type { PaneTab } from "./pane.ts";
 import { href, type WorkbenchTabId } from "./route.ts";
 import {
   type ContextUse,
+  checkoutOf,
   contextUse,
   localChanges,
   type PullFacts,
@@ -28,14 +32,16 @@ import {
   pullFacts,
   pullKey,
   pullsOf,
+  repoChoice,
   reposOf,
   type SandboxState,
   sandboxState,
 } from "./sessionContext.ts";
+import { sessionMemory } from "./sessionMemory.ts";
 import { type SessionOptions, useSessionOptions } from "./sessionOptions.ts";
 import type { SessionSummary } from "./sessionSummary.ts";
 import type { Reference as Ref } from "./trace.ts";
-import { menuRow, UsageMeter } from "./ui.tsx";
+import { menuRow, SkeletonRows, UsageMeter } from "./ui.tsx";
 import { costWords, count } from "./usage.ts";
 import { type ConversationSandboxes, workspaceFiles } from "./workspace-files.ts";
 
@@ -177,7 +183,7 @@ export function chosenImage(
   };
 }
 
-/** What a session was set up with before its first message (SessionPickers.tsx). */
+/** What a session was set up with before its first message (SettingsMenu.tsx). */
 export interface SessionChoice {
   /** The image's id; "default" or none is the deployment's own. */
   image?: string;
@@ -273,10 +279,11 @@ export function EnvironmentSection({
     Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, v ?? undefined])),
   );
   // The repositories chosen for the session come first, then those its pull requests name.
-  const repos = [
+  const repos: { repo: string; ref?: string; branches: string[] }[] = [
     ...(chosen?.repos ?? [])
-      .filter((r) => !fromPulls.some((p) => p.repo === r))
-      .map((repo) => ({ repo, branches: [] as string[] })),
+      .map(repoChoice)
+      .filter((c) => !fromPulls.some((p) => p.repo === c.repo))
+      .map((c) => ({ ...c, branches: [] as string[] })),
     ...fromPulls,
   ];
   const files = boxes?.session.files;
@@ -340,19 +347,47 @@ export function EnvironmentSection({
         />
       )}
       {repos.map((r) => (
-        <RepoRows key={r.repo} repo={r.repo} branches={r.branches} />
+        <RepoRows
+          key={r.repo}
+          repo={r.repo}
+          pin={r.ref}
+          checkout={checkoutOf(boxes, r.repo)}
+          branches={r.branches}
+        />
       ))}
     </Section>
   );
 }
 
-function RepoRows({ repo, branches }: { repo: string; branches: string[] }) {
+/**
+ * A repository the session works on, and under it what its latest run did
+ * with it: the commit checked out into the sandbox, or why it was not.
+ */
+function RepoRows({
+  repo,
+  pin,
+  checkout,
+  branches,
+}: {
+  repo: string;
+  pin?: string;
+  checkout?: RunRepoCheckout;
+  branches: string[];
+}) {
+  const sub = checkout
+    ? checkout.status === "checked_out" && checkout.commit
+      ? words.checkedOut(checkout.commit)
+      : words.notCheckedOut(checkout.reason ?? checkout.status)
+    : pin
+      ? words.pinnedTo(pin)
+      : undefined;
   return (
     <>
       <Row
         testId="panel-repo"
         mark={<GitHubIcon size={16} />}
         label={words.repo(repo)}
+        sub={sub && <span title={sub}>{sub}</span>}
         href={`https://github.com/${repo}`}
       />
       {branches.map((b) => (
@@ -654,6 +689,154 @@ function ConnectorRow({ name, state, tone }: { name: string; state: string; tone
   );
 }
 
+/** A session's own memory as the panel holds it: undefined while read, null when it could not be. */
+type SessionMemory = { notes: Note[]; canWrite: boolean } | null | undefined;
+
+const textAction =
+  "inline-flex min-h-7 pointer-coarse:min-h-11 items-center rounded-aui px-1 text-aui-xs text-aui-muted underline-offset-4 hover:text-aui-fg hover:underline focus-visible:outline-2 focus-visible:outline-aui-accent disabled:opacity-50";
+
+/**
+ * Memory: what this session keeps for every agent answering in it, kept by
+ * the people who read it. Proposals from the memory agent wait here, and are
+ * sent to no agent until someone approves them.
+ */
+export function MemorySection({ thread }: { thread: string | undefined }) {
+  const [memory, setMemory] = useState<SessionMemory>();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [tick, setTick] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tick reads it again.
+  useEffect(() => {
+    if (!thread) return;
+    let on = true;
+    sessionMemory
+      .read(thread)
+      .then((m) => on && setMemory({ notes: m.notes, canWrite: m.can_write }))
+      .catch(() => on && setMemory(null));
+    return () => {
+      on = false;
+    };
+  }, [thread, tick]);
+  if (!thread) return null;
+  const change = async (act: () => Promise<unknown>) => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await act();
+      setTick((t) => t + 1);
+      return true;
+    } catch {
+      setFailed(true);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const keep = async (e: FormEvent) => {
+    e.preventDefault();
+    const note = text.trim();
+    if (!note) return;
+    if (await change(() => sessionMemory.keep(thread, { text: note }))) setText("");
+  };
+  const notes = memory?.notes ?? [];
+  const kept = notes.filter((n) => n.status === "approved").length;
+  return (
+    <Section label={words.memory} testId="memory">
+      {memory === undefined ? (
+        <li className="px-2.5">
+          <SkeletonRows count={2} />
+        </li>
+      ) : memory === null ? (
+        <li className="flex items-center justify-between gap-2 px-2.5 text-aui-sm">
+          <span className="text-aui-muted">{words.memoryFailed}</span>
+          <button type="button" className={textAction} onClick={() => setTick((t) => t + 1)}>
+            {words.retry}
+          </button>
+        </li>
+      ) : (
+        <>
+          {notes.length === 0 && (
+            <li className="px-2.5 py-1 text-aui-muted text-aui-sm" data-testid="memory-empty">
+              {words.memoryEmpty}
+            </li>
+          )}
+          {notes.map((n) => (
+            <li
+              key={n.id}
+              className="flex gap-2 px-2.5 py-1.5 text-aui-sm"
+              data-testid="memory-note"
+              data-status={n.status}
+            >
+              <span className="flex size-5 shrink-0 items-start justify-center pt-0.5 text-aui-muted">
+                <BrainIcon size={16} aria-hidden />
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="line-clamp-4 break-words text-aui-fg">{n.text}</span>
+                {(n.status === "pending" || memory.canWrite) && (
+                  <span className="-ml-1 flex flex-wrap items-center gap-1">
+                    {n.status === "pending" && (
+                      <span className="ml-1">
+                        <Pill size="compact">{words.memoryProposed}</Pill>
+                      </span>
+                    )}
+                    {memory.canWrite && n.status === "pending" && (
+                      <button
+                        type="button"
+                        className={textAction}
+                        disabled={busy}
+                        onClick={() => void change(() => sessionMemory.approve(thread, [n.id]))}
+                      >
+                        {words.memoryApprove}
+                      </button>
+                    )}
+                    {memory.canWrite && (
+                      <button
+                        type="button"
+                        className={textAction}
+                        disabled={busy}
+                        onClick={() => void change(() => sessionMemory.forget(thread, n.id))}
+                      >
+                        {n.status === "pending" ? words.memoryDiscard : words.memoryRemove}
+                      </button>
+                    )}
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+          {memory.canWrite && (
+            <li className="px-2.5 pt-1">
+              <form className="flex items-center gap-2" onSubmit={(e) => void keep(e)}>
+                <Input
+                  aria-label={words.memoryPlaceholder}
+                  placeholder={words.memoryPlaceholder}
+                  value={text}
+                  maxLength={1000}
+                  disabled={busy}
+                  onChange={(e) => setText(e.target.value)}
+                  className="h-8 min-w-0 flex-1 text-aui-sm"
+                />
+                <button type="submit" className={textAction} disabled={busy || !text.trim()}>
+                  {words.memoryAdd}
+                </button>
+              </form>
+            </li>
+          )}
+          {failed && (
+            <li role="alert" className="px-2.5 pt-1 text-aui-bad text-aui-xs">
+              {words.memorySaveFailed}
+            </li>
+          )}
+          <li className="sr-only" aria-live="polite">
+            {words.memoryCount(kept)}
+          </li>
+        </>
+      )}
+    </Section>
+  );
+}
+
 /** How many pull requests show before Show More. */
 export const PULLS_SHOWN = 5;
 
@@ -794,6 +977,7 @@ export function SessionSections({
         <ContextSection runs={runs} />
         <ConnectorsSection summary={summary} origin={origin} />
       </div>
+      <MemorySection thread={thread} />
       {outputs}
       <PanelChanges
         pulls={pulls}

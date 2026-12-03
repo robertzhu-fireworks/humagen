@@ -103,9 +103,11 @@ import type {
   GitHubPull,
   GitHubRepositories,
   GitHubRepository,
+  GitHubRepositoryContextPreview,
   GitHubRepositoryInput,
   GraphNodeView,
   GraphView,
+  HandOffSessionBody,
   HandoffContract,
   HandoffUpdate,
   Health,
@@ -240,12 +242,14 @@ import type {
   ReimportKnowledgeDocumentBody,
   RememberOutcomeDecisionBody,
   ReplaceKnowledgeDocumentTextBody,
+  RepositorySkillImport,
   ResetAgentBody,
   Resolution,
   ReviewedPullsResponse,
   ReviseAgentBody,
   Revision,
   RootMessagePage,
+  RouterSettings,
   Run,
   RunFeedback,
   RunList,
@@ -262,6 +266,7 @@ import type {
   SearchKnowledgeResponse,
   SearchMemoryResponse,
   SessionInput,
+  SessionNoteList,
   SessionOptions,
   SessionPostInput,
   SetAgentHomeBody,
@@ -271,7 +276,9 @@ import type {
   SetKnowledgeSyncSettingsBody,
   SetModelProviderBody,
   SetModelProviderEnabledBody,
+  SetWhoAnswersBody,
   Settings,
+  SideThreadInput,
   SkillUsage,
   SnoozeInboxMessageBody,
   SnowflakeSetupInput,
@@ -289,6 +296,8 @@ import type {
   StoreInstall,
   StoreRemoval,
   StreamEventsStreamEvent,
+  SuggestSkillsBody,
+  SuggestSkillsResponse,
   Summary,
   TestLibrarySkillBody,
   Thread,
@@ -850,8 +859,12 @@ is 404.
 Slack thread or channel, the GitHub pull request or issue, a page),
 for what is asked in words. The place is the session's origin, never
 chosen by the caller. Resolvers read with the server's access and
-answer only what the place's audience may read. note says why nothing
-could be pulled, when nothing could.
+answer only what the place's audience may read. A session started in
+the console came from no other place: it answers with the
+conversation's own recent turns, as the caller reads them, newest
+kept within the bounds, one JSON object a line (`by`, `agent`,
+`text`). note says why nothing could be pulled, when
+nothing could.
  */
   async getMessageContext(id: string, body: GetMessageContextBody, options?: RequestOptions): Promise<ContextResult> {
     let path = "/api/messages/{id}/context";
@@ -1006,6 +1019,84 @@ visible older history pages on reset.
     });
   }
 
+  /** What every agent answering in the session is sent beside it. Readable by whoever reads the session. */
+  async listSessionMemory(id: string, options?: RequestOptions): Promise<SessionNoteList> {
+    let path = "/api/sessions/{id}/memory";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.request<SessionNoteList>("GET", path, {
+      ...options,
+    });
+  }
+
+  async listSessionMemoryRaw(id: string, options?: RequestOptions): Promise<ApiResponse<SessionNoteList>> {
+    let path = "/api/sessions/{id}/memory";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<SessionNoteList>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** A note a person writes is in use at once. Takes posting in the session. */
+  async addSessionMemory(id: string, body: NoteInput, options?: RequestOptions): Promise<Note> {
+    let path = "/api/sessions/{id}/memory";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.request<Note>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async addSessionMemoryRaw(id: string, body: NoteInput, options?: RequestOptions): Promise<ApiResponse<Note>> {
+    let path = "/api/sessions/{id}/memory";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<Note>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Approve proposed notes of a session's memory */
+  async approveSessionMemory(id: string, body: NoteSelection, options?: RequestOptions): Promise<Approved> {
+    let path = "/api/sessions/{id}/memory/approve";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.request<Approved>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async approveSessionMemoryRaw(id: string, body: NoteSelection, options?: RequestOptions): Promise<ApiResponse<Approved>> {
+    let path = "/api/sessions/{id}/memory/approve";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<Approved>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Remove a note or a proposal from a session's memory */
+  async forgetSessionMemory(id: string, note: string, options?: RequestOptions): Promise<void> {
+    let path = "/api/sessions/{id}/memory/{note}";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{note}", encodeURIComponent(String(note)));
+    await this.request<void>("DELETE", path, {
+      ...options,
+    });
+  }
+
+  async forgetSessionMemoryRaw(id: string, note: string, options?: RequestOptions): Promise<ApiResponse<void>> {
+    let path = "/api/sessions/{id}/memory/{note}";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{note}", encodeURIComponent(String(note)));
+    return this.rawRequest<void>("DELETE", path, {
+      ...options,
+    });
+  }
+
   /** Invite session person */
   async inviteSessionPerson(id: string, body: InviteSessionPersonBody, options?: RequestOptions): Promise<AgentSession> {
     let path = "/api/sessions/{id}/people";
@@ -1019,6 +1110,36 @@ visible older history pages on reset.
 
   async inviteSessionPersonRaw(id: string, body: InviteSessionPersonBody, options?: RequestOptions): Promise<ApiResponse<AgentSession>> {
     let path = "/api/sessions/{id}/people";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<AgentSession>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** From now on the session's messages that tag no agent go to `agent`,
+which is sent the conversation as an agent joining it is. The
+session records the handoff as a message of the caller's, which
+starts no run, and the turns already taken keep their agent. A child
+session keeps the agent it was opened for (400). Takes whoever
+started the session or an owner of its project (only an owner, for a
+session nobody started), and an
+agent the caller reads, available where the session is filed, that
+everyone reading the session may read and its surface may route to.
+ */
+  async handOffSession(id: string, body: HandOffSessionBody, options?: RequestOptions): Promise<AgentSession> {
+    let path = "/api/sessions/{id}/handoff";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.request<AgentSession>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async handOffSessionRaw(id: string, body: HandOffSessionBody, options?: RequestOptions): Promise<ApiResponse<AgentSession>> {
+    let path = "/api/sessions/{id}/handoff";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     return this.rawRequest<AgentSession>("POST", path, {
       body,
@@ -1210,6 +1331,27 @@ afterwards. Nothing is sent to the agent.
 
   async postSessionMessageRaw(id: string, body: SessionPostInput, options?: RequestOptions): Promise<ApiResponse<AgentSession>> {
     let path = "/api/sessions/{id}/messages";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<AgentSession>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Opens a side thread from a session the caller reads and posts in: a private session of the caller's alone with one agent (`agent`, the session's own when it is empty), seeded with the session's history up to now as passive context (`thread.fork`), and posts `text` there as its first message. Only a person opens one. The session shows nothing of it: no message, child, link, usage or notification reaches its other readers, and the side thread answers them 404. It refuses tags of people, experts, roles and other agents, and refuses sharing, invitations and child sessions (400). Post an answer back to the session with POST /api/threads/{id}/bring-back on the side thread. */
+  async openSideThread(id: string, body: SideThreadInput, options?: RequestOptions): Promise<AgentSession> {
+    let path = "/api/sessions/{id}/side";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.request<AgentSession>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async openSideThreadRaw(id: string, body: SideThreadInput, options?: RequestOptions): Promise<ApiResponse<AgentSession>> {
+    let path = "/api/sessions/{id}/side";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     return this.rawRequest<AgentSession>("POST", path, {
       body,
@@ -1470,6 +1612,54 @@ agent must be one the client may route to.
     const _qs = _q.toString();
     if (_qs) path += `?${_qs}`;
     return this.rawRequest<GitHubRepository>("DELETE", path, {
+      ...options,
+    });
+  }
+
+  /** Returns metadata only. An off policy returns no files. An uncovered or cross-surface restricted repository is not found. */
+  async getGitHubRepositoryContext(id: string, owner: string, repo: string, options?: RequestOptions): Promise<GitHubRepositoryContextPreview> {
+    let path = "/api/clients/{id}/repositories/{owner}/{repo}/context";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{owner}", encodeURIComponent(String(owner)));
+    path = path.replace("{repo}", encodeURIComponent(String(repo)));
+    return this.request<GitHubRepositoryContextPreview>("GET", path, {
+      ...options,
+    });
+  }
+
+  async getGitHubRepositoryContextRaw(id: string, owner: string, repo: string, options?: RequestOptions): Promise<ApiResponse<GitHubRepositoryContextPreview>> {
+    let path = "/api/clients/{id}/repositories/{owner}/{repo}/context";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{owner}", encodeURIComponent(String(owner)));
+    path = path.replace("{repo}", encodeURIComponent(String(repo)));
+    return this.rawRequest<GitHubRepositoryContextPreview>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** Copy a previewed repository skill into the library as a new draft */
+  async importGitHubRepositorySkill(id: string, owner: string, repo: string, name: string, body: RepositorySkillImport, options?: RequestOptions): Promise<LibrarySkill> {
+    let path = "/api/clients/{id}/repositories/{owner}/{repo}/context/skills/{name}/import";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{owner}", encodeURIComponent(String(owner)));
+    path = path.replace("{repo}", encodeURIComponent(String(repo)));
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    return this.request<LibrarySkill>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async importGitHubRepositorySkillRaw(id: string, owner: string, repo: string, name: string, body: RepositorySkillImport, options?: RequestOptions): Promise<ApiResponse<LibrarySkill>> {
+    let path = "/api/clients/{id}/repositories/{owner}/{repo}/context/skills/{name}/import";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{owner}", encodeURIComponent(String(owner)));
+    path = path.replace("{repo}", encodeURIComponent(String(repo)));
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    return this.rawRequest<LibrarySkill>("POST", path, {
+      body,
+      contentType: "application/json",
       ...options,
     });
   }
@@ -1940,7 +2130,11 @@ alert to `/alerts?alert={id}`.
 
   /** Redirects to the identity provider (authorization code flow with
 PKCE) and sets a short-lived `humagen_login` cookie. Under
-development auth it redirects straight to `/`. A browser navigates
+development auth it redirects straight to `/`. Under Tailscale or
+IAP sign-in a caller the proxy did not vouch for is refused: a
+browser on a server that serves the console goes to `/?signin=tailnet`
+or `/?signin=iap`, never back to `return_to`, and the console says why,
+and anything else is answered 401 in plain text. A browser navigates
 here; a script has no use for it.
  */
   async startLogin(returnTo?: string, options?: RequestOptions): Promise<void> {
@@ -1968,7 +2162,11 @@ here; a script has no use for it.
   /** The identity provider redirects here. On success it sets the
 `humagen_session` cookie (`__Host-humagen_session` over https),
 HttpOnly, SameSite=Lax, valid for 8 hours, and redirects to the
-`return_to` path. Errors are plain text, not JSON.
+`return_to` path. When the sign-in does not finish, a browser
+(a GET that accepts text/html) on a server that serves the console
+goes to `/?signin=` and the reason: `elsewhere`,
+`expired`, `refused` or `unverified`, which the console shows on its
+sign-in card. Anything else gets the reason in plain text, not JSON.
  */
   async finishLogin(state?: string, code?: string, error?: string, options?: RequestOptions): Promise<void> {
     let path = "/auth/callback";
@@ -3040,17 +3238,25 @@ own routes (`listProjectMemory`), so a name that is no agent's, a
 project's memory owner such as `project:News` among them, is 404 here
 and on every agent memory route.
  */
-  async listAgentMemory(name: string, options?: RequestOptions): Promise<NoteList> {
+  async listAgentMemory(name: string, project?: string, options?: RequestOptions): Promise<NoteList> {
     let path = "/api/agents/{name}/memory";
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.request<NoteList>("GET", path, {
       ...options,
     });
   }
 
-  async listAgentMemoryRaw(name: string, options?: RequestOptions): Promise<ApiResponse<NoteList>> {
+  async listAgentMemoryRaw(name: string, project?: string, options?: RequestOptions): Promise<ApiResponse<NoteList>> {
     let path = "/api/agents/{name}/memory";
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.rawRequest<NoteList>("GET", path, {
       ...options,
     });
@@ -3062,9 +3268,13 @@ project's to change: without owning its home it is 403, here and on
 approving and removing its notes. A name that is a project's memory
 owner is no agent's, and answers 404.
  */
-  async addAgentMemory(name: string, body: NoteInput, options?: RequestOptions): Promise<Note> {
+  async addAgentMemory(name: string, body: NoteInput, project?: string, options?: RequestOptions): Promise<Note> {
     let path = "/api/agents/{name}/memory";
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.request<Note>("POST", path, {
       body,
       contentType: "application/json",
@@ -3072,9 +3282,13 @@ owner is no agent's, and answers 404.
     });
   }
 
-  async addAgentMemoryRaw(name: string, body: NoteInput, options?: RequestOptions): Promise<ApiResponse<Note>> {
+  async addAgentMemoryRaw(name: string, body: NoteInput, project?: string, options?: RequestOptions): Promise<ApiResponse<Note>> {
     let path = "/api/agents/{name}/memory";
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.rawRequest<Note>("POST", path, {
       body,
       contentType: "application/json",
@@ -3083,9 +3297,13 @@ owner is no agent's, and answers 404.
   }
 
   /** Keeps the proposals named. The rest stay pending. */
-  async approveAgentMemory(name: string, body: NoteSelection, options?: RequestOptions): Promise<Approved> {
+  async approveAgentMemory(name: string, body: NoteSelection, project?: string, options?: RequestOptions): Promise<Approved> {
     let path = "/api/agents/{name}/memory/approve";
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.request<Approved>("POST", path, {
       body,
       contentType: "application/json",
@@ -3093,9 +3311,13 @@ owner is no agent's, and answers 404.
     });
   }
 
-  async approveAgentMemoryRaw(name: string, body: NoteSelection, options?: RequestOptions): Promise<ApiResponse<Approved>> {
+  async approveAgentMemoryRaw(name: string, body: NoteSelection, project?: string, options?: RequestOptions): Promise<ApiResponse<Approved>> {
     let path = "/api/agents/{name}/memory/approve";
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.rawRequest<Approved>("POST", path, {
       body,
       contentType: "application/json",
@@ -3104,10 +3326,14 @@ owner is no agent's, and answers 404.
   }
 
   /** Correct a visible memory while retaining its provenance */
-  async editAgentMemory(id: string, name: string, body: NoteInput, options?: RequestOptions): Promise<Note> {
+  async editAgentMemory(id: string, name: string, body: NoteInput, project?: string, options?: RequestOptions): Promise<Note> {
     let path = "/api/agents/{name}/memory/{id}";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.request<Note>("PUT", path, {
       body,
       contentType: "application/json",
@@ -3115,10 +3341,14 @@ owner is no agent's, and answers 404.
     });
   }
 
-  async editAgentMemoryRaw(id: string, name: string, body: NoteInput, options?: RequestOptions): Promise<ApiResponse<Note>> {
+  async editAgentMemoryRaw(id: string, name: string, body: NoteInput, project?: string, options?: RequestOptions): Promise<ApiResponse<Note>> {
     let path = "/api/agents/{name}/memory/{id}";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.rawRequest<Note>("PUT", path, {
       body,
       contentType: "application/json",
@@ -3127,19 +3357,27 @@ owner is no agent's, and answers 404.
   }
 
   /** An agent that does not exist, or a note that is not its own, is 404. */
-  async removeAgentMemory(name: string, id: string, options?: RequestOptions): Promise<void> {
+  async removeAgentMemory(name: string, id: string, project?: string, options?: RequestOptions): Promise<void> {
     let path = "/api/agents/{name}/memory/{id}";
     path = path.replace("{name}", encodeURIComponent(String(name)));
     path = path.replace("{id}", encodeURIComponent(String(id)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     await this.request<void>("DELETE", path, {
       ...options,
     });
   }
 
-  async removeAgentMemoryRaw(name: string, id: string, options?: RequestOptions): Promise<ApiResponse<void>> {
+  async removeAgentMemoryRaw(name: string, id: string, project?: string, options?: RequestOptions): Promise<ApiResponse<void>> {
     let path = "/api/agents/{name}/memory/{id}";
     path = path.replace("{name}", encodeURIComponent(String(name)));
     path = path.replace("{id}", encodeURIComponent(String(id)));
+    const _q = new URLSearchParams();
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.rawRequest<void>("DELETE", path, {
       ...options,
     });
@@ -3605,12 +3843,15 @@ such as BigQuery, use your connection instead and refuse this (400).
     });
   }
 
-  /** Each agent available in the project that takes untagged messages
-(its spec is not `tagged_only`) is asked, all at once, whether it
-should be involved. Each that says yes would answer, side by side.
-When none does, a message still lands, on the entry agent or the
-best match (see createRun). Nothing is started.
-Agents the caller may not read are left out.
+  /** The agents available in the project that take untagged messages
+(their spec is not `tagged_only`) are searched, and the best few
+search finds are asked, all at once, through the workspace's router,
+whether they should be involved. Each that says yes would answer,
+side by side. When none does, a message still lands, on the entry
+agent or the best match (see createRun). Nothing is started.
+Asking spends, so only a caller who also holds `runs:write` has the
+router asked; anyone else gets what search found, with nothing
+asked. Agents the caller may not read are left out.
  */
   async previewJoin(q: string, project?: string, options?: RequestOptions): Promise<PreviewJoinResponse> {
     let path = "/api/join";
@@ -4633,7 +4874,7 @@ with `POST /api/agents` and styled with `PUT /api/agents/{name}/look`.
     });
   }
 
-  /** The caller explicitly posts a completed result as their own passive message. Requires posting access to the parent and read access to both conversations. Tags are plain text, not routing or notification instructions. */
+  /** The caller explicitly posts a completed result as their own passive message. Requires posting access to the parent and read access to both conversations. Tags are plain text, not routing or notification instructions. From a side thread the message reads "From a side thread with <agent>:" and names neither the side thread nor its run. */
   async bringBackThreadResult(id: string, body: BringBackThreadResultBody, options?: RequestOptions): Promise<ThreadMessage> {
     let path = "/api/threads/{id}/bring-back";
     path = path.replace("{id}", encodeURIComponent(String(id)));
@@ -4901,6 +5142,34 @@ whoever started the thread or an owner of its project (403).
     });
   }
 
+  /** `agent`, `decide` or `named` (see `WhoAnswersMode`), or an empty
+mode for the session's default. Only for a session, other than a
+GitHub one (400). Takes a person, never a credential, who may post in
+the session; `decide`, which may start several runs a message, takes
+whoever started the session or an owner of its project. Audited, and
+said in the session's transcript as a message of the caller's. A
+message's tags and `post_only` still decide for that message.
+ */
+  async setWhoAnswers(id: string, body: SetWhoAnswersBody, options?: RequestOptions): Promise<Thread> {
+    let path = "/api/threads/{id}/who-answers";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.request<Thread>("PUT", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async setWhoAnswersRaw(id: string, body: SetWhoAnswersBody, options?: RequestOptions): Promise<ApiResponse<Thread>> {
+    let path = "/api/threads/{id}/who-answers";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<Thread>("PUT", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
   /** Two modes. `ask` (Ask) asks a person, the default. `auto` (Auto)
 lets the approval agent act for the caller: it approves what they may
 approve themselves, through the same checks as their own answer (the
@@ -5088,6 +5357,30 @@ name none in its place.
   async updateSettingsRaw(body: Settings, options?: RequestOptions): Promise<ApiResponse<Settings>> {
     const path = "/api/settings";
     return this.rawRequest<Settings>("PUT", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Turns the router on or off, or changes its provider or model. On, it
+needs a model and a provider the deployment declares or the
+workspace set up and left on (400 otherwise). It takes
+`clients:write`, as managing model providers does: the router
+spends on their keys.
+ */
+  async updateRouter(body: RouterSettings, options?: RequestOptions): Promise<RouterSettings> {
+    const path = "/api/settings/router";
+    return this.request<RouterSettings>("PUT", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async updateRouterRaw(body: RouterSettings, options?: RequestOptions): Promise<ApiResponse<RouterSettings>> {
+    const path = "/api/settings/router";
+    return this.rawRequest<RouterSettings>("PUT", path, {
       body,
       contentType: "application/json",
       ...options,
@@ -5590,7 +5883,7 @@ to that machine only, wherever the message is read.
     });
   }
 
-  /** An agent's answer (source run), a person's message (source message) or a scratchpad. A structured review (humagen.github.review.v1) is kept as its JSON. Saving the same title again makes a new version. */
+  /** An agent's answer (source run), a person's message (source message) or a scratchpad. A review a run submitted (`submit_review`) is kept as its JSON. Saving the same title again makes a new version. */
   async saveArtifact(id: string, body: ArtifactSave, options?: RequestOptions): Promise<Artifact> {
     let path = "/api/threads/{id}/artifacts";
     path = path.replace("{id}", encodeURIComponent(String(id)));
@@ -8710,6 +9003,38 @@ answers 404, as one that does not exist.
     });
   }
 
+  /** For a person who turned on `suggest_skills`, at most three published
+skills a message posted in the project could name that match the
+draft, best first, found by BM25 over each skill's name, description
+and instructions; only strong matches are offered. The project
+chain's skills come first; the person's own are offered only for a
+new conversation that starts `private`, or one they alone read (a
+private console conversation in no tree a surface started), and
+never in place of a chain skill of the same name. A draft that names a skill already
+gets none. `enabled` is false, with no skills, for anyone who has not
+turned suggestions on. A suggestion is only offered: nothing is
+applied until the person names the skill. The draft is in the body,
+never the address. A project or conversation the caller cannot see
+answers 404, as one that does not exist.
+ */
+  async suggestSkills(body: SuggestSkillsBody, options?: RequestOptions): Promise<SuggestSkillsResponse> {
+    const path = "/api/skills/suggestions";
+    return this.request<SuggestSkillsResponse>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async suggestSkillsRaw(body: SuggestSkillsBody, options?: RequestOptions): Promise<ApiResponse<SuggestSkillsResponse>> {
+    const path = "/api/skills/suggestions";
+    return this.rawRequest<SuggestSkillsResponse>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
   /** Without `kind`, the kinds of `@<kind>:<name>` a message can use: the
 built-in `sme` (experts) and `skill` (skills) first, then the ones the
 workspace's Platform document declares. With `kind`, the items it
@@ -8930,6 +9255,48 @@ voice provider, 402 when a spend limit is reached.
     return this.rawRequest<VoiceSpeech>("POST", path, {
       body,
       contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Opens live voice in a session: a WebSocket (`Upgrade: websocket`)
+relayed by this server to the deployment's realtime voice provider,
+whose key never reaches the client. The client sends its microphone
+as binary frames of 16-bit little-endian PCM, mono, at 24 kHz (at
+most 32 KiB a frame, and at most twice real time), and
+`LiveVoiceControl` JSON: `interrupt` stops what is being said, `end`
+ends the conversation. It is sent `LiveVoiceMessage` JSON (`ready`,
+`state`, `heard`, `said`, `interrupted`, `usage`, `problem`,
+`ended`) and the agent's spoken answer as binary frames of the same
+audio.
+
+What the person says is posted in the session as their own message,
+marked spoken, and answered by the session's agent as a typed
+message is. Talking over the answer stops it at once; its text stays
+in the session. The conversation ends after the deployment's
+`max_duration`, at its `max_cost_micros`, or once a spend limit over
+the session is reached, and every call is counted in the usage
+ledger. Refused before the upgrade: 409 when the server has no
+realtime provider, 402 when a spend limit is reached, 429 when the
+workspace has as many live conversations open as it may, 503 when
+the provider does not answer, 403 from another origin. Asked without
+an upgrade, it opens nothing and answers the same refusals, or 204
+when it would open: a browser is not told why an upgrade was
+refused, so the console asks first. It also needs `runs:write`,
+since it posts messages.
+ */
+  async liveVoice(id: string, options?: RequestOptions): Promise<void> {
+    let path = "/api/sessions/{id}/voice/live";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    await this.request<void>("GET", path, {
+      ...options,
+    });
+  }
+
+  async liveVoiceRaw(id: string, options?: RequestOptions): Promise<ApiResponse<void>> {
+    let path = "/api/sessions/{id}/voice/live";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<void>("GET", path, {
       ...options,
     });
   }

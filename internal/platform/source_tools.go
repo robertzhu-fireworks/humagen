@@ -127,27 +127,39 @@ func (p *Platform) ownPrivateConversation(req runtime.Request) (runs.Run, string
 	if person == "" {
 		return runs.Run{}, "", knowledge.ProviderError{Cause: knowledge.AuthExpired}
 	}
-	thread, err := p.Threads.Get(req.Tenant, run.Thread)
+	if err := p.ownPrivateThread(req.Tenant, run.Thread, person); err != nil {
+		return runs.Run{}, "", err
+	}
+	return run, person, nil
+}
+
+// ownPrivateThread is nil when thread is person's own private console
+// conversation: private, on no surface, and with person its only person.
+func (p *Platform) ownPrivateThread(tenant, id, person string) error {
+	if person == "" {
+		return knowledge.ProviderError{Cause: knowledge.AuthExpired}
+	}
+	thread, err := p.Threads.Get(tenant, id)
 	if err != nil || thread.Visibility != threads.Private {
-		return runs.Run{}, "", fmt.Errorf("%w: live results require your own private conversation", knowledge.ErrInvalid)
+		return fmt.Errorf("%w: live results require your own private conversation", knowledge.ErrInvalid)
 	}
 	// A session in a tree a surface started answers on that surface, a
 	// child session that copied its root's people too: it is not the
 	// person's own private conversation.
-	if sf, ok := p.treeSurface(req.Tenant, run.Thread); !ok || sf != nil {
-		return runs.Run{}, "", fmt.Errorf("%w: live results require your own private conversation", knowledge.ErrInvalid)
+	if sf, ok := p.treeSurface(tenant, id); !ok || sf != nil {
+		return fmt.Errorf("%w: live results require your own private conversation", knowledge.ErrInvalid)
 	}
 	own := false
 	for _, participant := range thread.Participants {
 		if participant.Kind == threads.Person {
 			if participant.Name != person {
-				return runs.Run{}, "", fmt.Errorf("%w: live results require your own private conversation", knowledge.ErrInvalid)
+				return fmt.Errorf("%w: live results require your own private conversation", knowledge.ErrInvalid)
 			}
 			own = true
 		}
 	}
 	if !own {
-		return runs.Run{}, "", knowledge.ErrNotFound
+		return knowledge.ErrNotFound
 	}
-	return run, person, nil
+	return nil
 }

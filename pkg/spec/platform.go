@@ -2,9 +2,9 @@ package spec
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/url"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -12,13 +12,14 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/urmzd/humagen/internal/toolprovider"
+	"github.com/urmzd/humagen/pkg/toolprovider"
 
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/evals"
 	"github.com/urmzd/humagen/pkg/inbox"
 	"github.com/urmzd/humagen/pkg/prompts"
+	"github.com/urmzd/humagen/pkg/reposettings"
 	"github.com/urmzd/humagen/pkg/settings"
 )
 
@@ -55,6 +56,14 @@ type Workspace struct {
 	History     *History `json:"history,omitempty"`
 	TitleAgent  *string  `json:"title_agent,omitempty"`
 	MemoryAgent *string  `json:"memory_agent,omitempty"`
+	// TriageAgent labels each alert as it opens, as a suggestion only. Left
+	// out, the console decides; empty, the rules label alerts alone.
+	TriageAgent *string `json:"triage_agent,omitempty"`
+	// Router is the model that asks the workspace's agents whether to take
+	// a message that names none, and reads follow-ups. Set here, it is
+	// applied at every start, as title_agent is. Left out, it is the
+	// console's, which starts off.
+	Router *Router `json:"router,omitempty"`
 	// Instructions are the workspace's own, the root project's: sent first
 	// to every agent answering anywhere in it. Set here, the console cannot
 	// change them.
@@ -199,6 +208,15 @@ type Agents struct {
 	Default string `json:"default,omitempty"`
 }
 
+// Router is the workspace's router: off, or on a provider the deployment
+// declares or the workspace set up, and one of its models. Its key is the
+// provider's, never set here.
+type Router struct {
+	Enabled  bool   `json:"enabled,omitempty"`
+	Provider string `json:"provider,omitempty"`
+	Model    string `json:"model,omitempty"`
+}
+
 // History is how much of a conversation the next turn sees.
 type History struct {
 	Mode  string `json:"mode,omitempty"`
@@ -295,6 +313,54 @@ type Channel struct {
 	// thread there is a shared thread here. The client is named by its id
 	// and need not exist yet; until it does the binding binds nothing.
 	Slack *ChannelSlack `json:"slack,omitempty"`
+	// Members restricts the channel to the project's readers it names, by
+	// subject or role:<name>. Left out, the channel inherits the project's
+	// audience; [] closes it to everyone but projects:govern. null is
+	// refused, so a list written wrong never opens a channel.
+	Members ChannelMembers `json:"members,omitzero"`
+}
+
+// ChannelMembers is a channel's members as the file declares them: Set
+// when the file writes the field at all.
+type ChannelMembers struct {
+	Set  bool
+	List []string
+}
+
+// UnmarshalJSON reads a list, and refuses null.
+func (m *ChannelMembers) UnmarshalJSON(raw []byte) error {
+	if string(raw) == "null" {
+		return fmt.Errorf("members: null is not a list: leave members out for the project's audience, or write [] to close the channel")
+	}
+	var list []string
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return fmt.Errorf("members: a list of subjects and role:<name> entries: %w", err)
+	}
+	if list == nil {
+		list = []string{}
+	}
+	m.Set, m.List = true, list
+	return nil
+}
+
+// MarshalJSON writes the list the file declared.
+func (m ChannelMembers) MarshalJSON() ([]byte, error) {
+	if !m.Set {
+		return []byte("null"), nil
+	}
+	return json.Marshal(m.List)
+}
+
+// IsZero reports a channel whose members the file leaves out.
+func (m ChannelMembers) IsZero() bool { return !m.Set }
+
+// Ptr is the members as a channel record keeps them: nil to inherit.
+func (m ChannelMembers) Ptr() *[]string {
+	if !m.Set {
+		return nil
+	}
+	list := append([]string{}, m.List...)
+	return &list
 }
 
 // ChannelSlack is the Slack channel a channel is bound to.
@@ -400,6 +466,132 @@ type ModelBlock struct {
 	// own limit, since it takes a cap on every request, and the other kinds
 	// are sent none.
 	MaxOutputTokens *int `json:"max_output_tokens,omitempty"`
+	// WorkloadIdentity authenticates kind anthropic or openai with workload
+	// identity federation in place of a key: the process proves who it is
+	// with an identity token, and the provider's SDK exchanges it for a
+	// short-lived access token. Left out, the block needs a key.
+	WorkloadIdentity *WorkloadIdentity `json:"workload_identity,omitempty"`
+}
+
+// The identity token sources a workload_identity block names.
+const (
+	// WorkloadSourceGCP is the Google metadata server's ID token for the
+	// process's service account, such as a GKE pod's with Workload
+	// Identity.
+	WorkloadSourceGCP = "gcp"
+	// WorkloadSourceFile is a JWT read from a file on every exchange, such
+	// as a projected Kubernetes service account token.
+	WorkloadSourceFile = "file"
+)
+
+// The audience a gcp source asks for when the block names none: the
+// provider's own API address, as its workload identity guide registers it.
+const (
+	AnthropicAudience = "https://api.anthropic.com"
+	OpenAIAudience    = "https://api.openai.com/v1"
+)
+
+// WorkloadIdentity is where a model's identity token comes from and who the
+// provider maps it to. The IDs are the ones the provider's console shows:
+// Anthropic's federation rule, organization, service account and workspace,
+// or OpenAI's identity provider and service account.
+type WorkloadIdentity struct {
+	// Source is gcp or file. Required.
+	Source string `json:"source"`
+	// Audience is the aud a gcp source asks the metadata server for. Left
+	// out: AnthropicAudience or OpenAIAudience. A file's token carries its
+	// own.
+	Audience string `json:"audience,omitempty"`
+	// TokenFile is the absolute path a file source reads. Required for
+	// file.
+	TokenFile string `json:"token_file,omitempty"`
+	// FederationRule ("fdrl_...") and Organization (a UUID) are required
+	// for anthropic.
+	FederationRule string `json:"federation_rule,omitempty"`
+	Organization   string `json:"organization,omitempty"`
+	// ServiceAccount is the provider's service account: optional for
+	// anthropic ("svac_..."), required for openai.
+	ServiceAccount string `json:"service_account,omitempty"`
+	// Workspace is an Anthropic workspace ("wrkspc_..." or "default").
+	// Left out, the federation rule decides.
+	Workspace string `json:"workspace,omitempty"`
+	// IdentityProvider is OpenAI's workload identity provider. Required for
+	// openai.
+	IdentityProvider string `json:"identity_provider,omitempty"`
+}
+
+// AudienceFor is the audience a gcp source asks for on behalf of kind.
+func (w WorkloadIdentity) AudienceFor(kind string) string {
+	if w.Audience != "" {
+		return w.Audience
+	}
+	return AudienceDefault(kind)
+}
+
+// AudienceDefault is the audience a gcp source asks for on behalf of kind
+// when the block names none.
+func AudienceDefault(kind string) string {
+	if kind == "openai" {
+		return OpenAIAudience
+	}
+	return AnthropicAudience
+}
+
+// uuidPattern is a UUID in its canonical form, as an Anthropic organization
+// ID is written.
+var uuidPattern = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+func (w WorkloadIdentity) check(kind string, b ModelBlock) error {
+	switch {
+	case kind != "anthropic" && kind != "openai":
+		return fmt.Errorf("workload_identity is for kind anthropic or openai")
+	case b.Key.Set():
+		return fmt.Errorf("set key or workload_identity, not both")
+	case b.BaseURL != "":
+		return fmt.Errorf("workload_identity sends its token only to the provider's own address; leave base_url out")
+	}
+	switch w.Source {
+	case WorkloadSourceGCP:
+		if w.TokenFile != "" {
+			return fmt.Errorf("workload_identity: token_file is for source file")
+		}
+		if w.Audience != "" {
+			if u, err := url.Parse(w.Audience); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+				return fmt.Errorf("workload_identity: audience is an https URL, such as %s", AudienceDefault(kind))
+			}
+		}
+	case WorkloadSourceFile:
+		if !filepath.IsAbs(w.TokenFile) {
+			return fmt.Errorf("workload_identity: source file needs token_file, an absolute path")
+		}
+		if w.Audience != "" {
+			return fmt.Errorf("workload_identity: audience is for source gcp; a file's token carries its own")
+		}
+	default:
+		return fmt.Errorf("workload_identity: source is gcp or file")
+	}
+	if kind == "anthropic" {
+		switch {
+		case w.IdentityProvider != "":
+			return fmt.Errorf("workload_identity: identity_provider is for kind openai")
+		case !strings.HasPrefix(w.FederationRule, "fdrl_") || w.Organization == "":
+			return fmt.Errorf("workload_identity: anthropic needs federation_rule (fdrl_...) and organization")
+		case !uuidPattern.MatchString(w.Organization):
+			return fmt.Errorf("workload_identity: organization is the Anthropic organization's UUID")
+		case w.ServiceAccount != "" && !strings.HasPrefix(w.ServiceAccount, "svac_"):
+			return fmt.Errorf("workload_identity: an anthropic service_account starts with svac_")
+		case w.Workspace != "" && w.Workspace != "default" && !strings.HasPrefix(w.Workspace, "wrkspc_"):
+			return fmt.Errorf("workload_identity: an anthropic workspace is wrkspc_... or default")
+		}
+		return nil
+	}
+	switch {
+	case w.FederationRule != "" || w.Organization != "" || w.Workspace != "":
+		return fmt.Errorf("workload_identity: federation_rule, organization and workspace are for kind anthropic")
+	case w.IdentityProvider == "" || w.ServiceAccount == "":
+		return fmt.Errorf("workload_identity: openai needs identity_provider and service_account")
+	}
+	return nil
 }
 
 // Vertex is where google's calls go on Vertex AI.
@@ -760,21 +952,21 @@ type ClientCredentials struct {
 // CheckSignIn reports whether the app can call humagen's API under the sign-in
 // kind auth, where empty is dev, the default, and whether the server can know
 // which credential acts for People. Dev needs no credential. Under tailscale
-// the server gives the app it starts a credential of its own, new at every
+// and iap (ProxiedSignIn) the server gives the app it starts a credential of its own, new at every
 // start, so one in the file is refused: nothing could verify it. Every other
 // kind needs humagen_client or humagen_token.
 //
-// The machine follows the credential. Under tailscale the server made it and
+// The machine follows the credential. Under those the server made it and
 // knows its subject, so a machine in the file is refused. Under every other
 // kind the subject is the identity provider's to choose, so people need a
 // machine written beside them.
 func (s Slack) CheckSignIn(auth string) error {
-	if auth == "tailscale" {
+	if ProxiedSignIn(auth) {
 		if s.HumagenClient != nil || s.HumagenToken.Set() {
-			return errors.New("under tailscale sign-in the server gives the Slack app it starts its own credential, and nothing could verify another; remove humagen_client and humagen_token")
+			return fmt.Errorf("under %s sign-in the server gives the Slack app it starts its own credential, and nothing could verify another; remove humagen_client and humagen_token", auth)
 		}
 		if s.Machine != "" {
-			return errors.New("under tailscale sign-in the server makes the Slack app's credential and knows its subject, slack-app:<team>; remove machine")
+			return fmt.Errorf("under %s sign-in the server makes the Slack app's credential and knows its subject, slack-app:<team>; remove machine", auth)
 		}
 		return nil
 	}
@@ -793,16 +985,17 @@ func (s Slack) CheckSignIn(auth string) error {
 
 // GitHub is a GitHub App installation answering through signed webhooks.
 type GitHub struct {
-	Enabled       bool     `json:"enabled"`
-	Owners        []string `json:"owners"`
-	App           string   `json:"app,omitempty"`
-	Installation  string   `json:"installation,omitempty"`
-	Token         *Ref     `json:"token"`
-	WebhookSecret *Ref     `json:"webhook_secret"`
-	ReadRepos     []string `json:"read_repositories,omitempty"`
-	Checks        bool     `json:"checks,omitempty"`
-	Guides        bool     `json:"guides,omitempty"`
-	Mutations     bool     `json:"mutations,omitempty"`
+	Enabled       bool                      `json:"enabled"`
+	Owners        []string                  `json:"owners"`
+	App           string                    `json:"app,omitempty"`
+	Installation  string                    `json:"installation,omitempty"`
+	Token         *Ref                      `json:"token"`
+	WebhookSecret *Ref                      `json:"webhook_secret"`
+	ReadRepos     []string                  `json:"read_repositories,omitempty"`
+	Checks        bool                      `json:"checks,omitempty"`
+	Guides        bool                      `json:"guides,omitempty"`
+	Mutations     bool                      `json:"mutations,omitempty"`
+	RepoContext   *reposettings.RepoContext `json:"repo_context,omitempty"`
 	// Login is the app's own login, such as "humagen[bot]". A comment that
 	// mentions it and names no agent is answered by the client's default,
 	// then by the default chain of the client's home. Left empty, only a
@@ -833,6 +1026,14 @@ func (p Platform) check(kinds Kinds) error {
 	sp := p.Spec
 	if h := sp.Workspace.History; h != nil && h.Mode != "" && h.Mode != "recent" && h.Mode != "none" {
 		return fmt.Errorf("%s: workspace.history.mode is recent or none", where)
+	}
+	if r := sp.Workspace.Router; r != nil && r.Enabled {
+		switch {
+		case strings.TrimSpace(r.Provider) == "" || strings.TrimSpace(r.Model) == "":
+			return fmt.Errorf("%s: workspace.router needs a provider and a model when it is enabled", where)
+		case r.Provider == "policy":
+			return fmt.Errorf("%s: workspace.router runs on one model, not a model policy", where)
+		}
 	}
 	if _, err := ParseRetention(sp.Workspace.InboxRetention); err != nil {
 		return fmt.Errorf("%s: workspace.inbox_retention: %w", where, err)
@@ -962,8 +1163,11 @@ func (p Platform) check(kinds Kinds) error {
 			}
 		}
 	}
-	if g := sp.Surfaces.GitHub; g != nil && g.Enabled {
-		if len(g.Owners) == 0 || !g.Token.Set() || !g.WebhookSecret.Set() {
+	if g := sp.Surfaces.GitHub; g != nil {
+		if err := g.RepoContext.Validate(); err != nil {
+			return fmt.Errorf("%s: surfaces.github: %w", where, err)
+		}
+		if g.Enabled && (len(g.Owners) == 0 || !g.Token.Set() || !g.WebhookSecret.Set()) {
 			return fmt.Errorf("%s: surfaces.github: owners, token and webhook_secret are required", where)
 		}
 	}
@@ -1040,6 +1244,8 @@ func checkModel(kind string, b ModelBlock) error {
 	if b.MaxOutputTokens != nil && *b.MaxOutputTokens < 1 {
 		return fmt.Errorf("max_output_tokens is at least 1; leave it out for the model's own limit")
 	}
+	// Every field is checked whatever else the block sets: a field this kind
+	// does not read is an error, never ignored.
 	b = ModelDefaults(kind, b)
 	if b.Vertex != nil {
 		switch {
@@ -1048,10 +1254,12 @@ func checkModel(kind string, b ModelBlock) error {
 		case b.Vertex.Project == "" || b.Vertex.Location == "":
 			return fmt.Errorf("vertex needs project and location")
 		}
-		return nil
 	}
-	if b.BaseURL == "" && !b.Key.Set() {
-		return fmt.Errorf("a hosted API needs key, as {ref: env:NAME}; a local server such as Ollama is kind openai with its base_url")
+	if w := b.WorkloadIdentity; w != nil {
+		return w.check(kind, b)
+	}
+	if b.Vertex == nil && b.BaseURL == "" && !b.Key.Set() {
+		return fmt.Errorf("a hosted API needs key, as {ref: env:NAME}, or for anthropic and openai workload_identity; a local server such as Ollama is kind openai with its base_url")
 	}
 	return nil
 }

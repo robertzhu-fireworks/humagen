@@ -31,11 +31,12 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/urmzd/humagen/internal/mcptools"
-	"github.com/urmzd/humagen/internal/toolprovider"
 	"github.com/urmzd/humagen/internal/wire"
+	"github.com/urmzd/humagen/pkg/toolprovider"
 	"github.com/urmzd/saige/agent/agenttest"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/connectors/cron"
+	saigegithub "github.com/urmzd/saige/flow/connectors/github"
 	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/runtime"
 	orchsession "github.com/urmzd/saige/flow/session"
@@ -630,7 +631,7 @@ func TestSpecSchemasHaveTheFieldsTheGoTypesMarshal(t *testing.T) {
 		"Principal": {typ: auth.Principal{}}, "AccessDecision": {typ: accessDecision{}}, "AccessHeldRole": {typ: heldRole{}}, "AgentSpec": {typ: wire.AgentSpec{}}, "AgentSource": {typ: wire.Source{}},
 		"StorePackage": {typ: platform.StorePackage{}}, "StoreAgent": {typ: platform.StoreAgent{}}, "StoreInstall": {typ: platform.StoreInstall{}}, "StoreRemoval": {typ: platform.StoreRemoval{}},
 		"PackageBase": {typ: wire.PackageBase{}}, "AgentPackage": {typ: wire.AgentPackage{}}, "AgentAccess": {typ: wire.Access{}}, "Revision": {typ: revisionView{}}, "JoinDecision": {typ: join.Decision{}},
-		"Note": {typ: noteView{}}, "DriveTree": {typ: drive.Tree{}}, "DriveEntry": {typ: drive.Entry{}}, "DriveChange": {typ: drive.Change{}}, "DriveProposal": {typ: drive.Proposal{}}, "DriveVersion": {typ: drive.Version{}}, "DriveHit": {typ: drive.Hit{}}, "MemoryFiles": {typ: memoryTree{}}, "MemoryFile": {typ: memoryFile{}}, "MemoryRestoreInput": {typ: memoryRestore{}, written: true}, "MemoryWriteInput": {typ: memoryWrite{}, written: true}, "MemoryDecisionInput": {typ: memoryDecision{}, written: true}, "LibraryScope": {typ: library.Scope{}}, "MemoryFolder": {typ: platform.MemoryFolder{}}, "LibrarySkillFile": {typ: library.File{}}, "LibrarySkillDefinition": {typ: library.Definition{}}, "LibrarySkill": {typ: skillView{}}, "LibraryProvenance": {typ: library.Provenance{}}, "AuditRecord": {typ: audit.Record{}}, "PersonalPreferences": {typ: prefs.Personal{}}, "NativeNotification": {typ: platform.Notification{}}, "NativeNotificationItem": {typ: platform.NotificationItem{}}, "Actor": {typ: event.Actor{}}, "Run": {typ: runs.Run{}},
+		"Note": {typ: noteView{}}, "DriveTree": {typ: drive.Tree{}}, "DriveEntry": {typ: drive.Entry{}}, "DriveChange": {typ: drive.Change{}}, "DriveProposal": {typ: drive.Proposal{}}, "DriveVersion": {typ: drive.Version{}}, "DriveHit": {typ: drive.Hit{}}, "MemoryFiles": {typ: memoryTree{}}, "MemoryFile": {typ: memoryFile{}}, "MemoryRestoreInput": {typ: memoryRestore{}, written: true}, "MemoryWriteInput": {typ: memoryWrite{}, written: true}, "MemoryDecisionInput": {typ: memoryDecision{}, written: true}, "LibraryScope": {typ: library.Scope{}}, "MemoryFolder": {typ: platform.MemoryFolder{}}, "LibrarySkillFile": {typ: library.File{}}, "LibrarySkillDefinition": {typ: library.Definition{}}, "LibrarySkill": {typ: skillView{}}, "LibraryProvenance": {typ: library.Provenance{}}, "AuditRecord": {typ: audit.Record{}}, "PersonalPreferences": {typ: prefs.Personal{}}, "NativeNotification": {typ: platform.Notification{}}, "NativeNotificationItem": {typ: platform.NotificationItem{}}, "Actor": {typ: event.Actor{}}, "Run": {typ: runs.Run{}}, "ContextFile": {typ: event.ContextFile{}},
 
 		"SourceDependency": {typ: platform.SourceDependency{}}, "SourceDependencies": {typ: platform.SourceDependencies{}},
 		"ThreadSummary": {typ: platform.ThreadSummary{}},
@@ -654,7 +655,7 @@ func TestSpecSchemasHaveTheFieldsTheGoTypesMarshal(t *testing.T) {
 		"ModelProvider": {typ: platform.ModelProvider{}},
 		"VoiceSettings": {typ: platform.VoiceSettings{}}, "VoiceProvider": {typ: platform.VoiceProvider{}}, "VoiceKind": {typ: platform.VoiceKind{}},
 		"VoiceProviderInput": {typ: platform.VoiceProviderInput{}, written: true}, "VoicePrice": {typ: speech.Price{}}, "VoiceCheck": {typ: platform.VoiceCheck{}},
-		"VoiceUsage": {typ: platform.VoiceUsage{}}, "VoiceSpeech": {typ: platform.VoiceSpeech{}}, "VoiceSpeechInput": {typ: speakInput{}, written: true}, "SpokenCorrection": {typ: correction{}, written: true}, "SpokenAnswer": {typ: platform.SpokenAnswer{}},
+		"VoiceUsage": {typ: platform.VoiceUsage{}}, "VoiceSpeech": {typ: platform.VoiceSpeech{}}, "VoiceSpeechInput": {typ: speakInput{}, written: true}, "SpokenCorrection": {typ: correction{}, written: true}, "SpokenAnswer": {typ: platform.SpokenAnswer{}}, "LiveVoiceMessage": {typ: platform.LiveOut{}}, "LiveVoiceControl": {typ: liveControl{}, written: true},
 		"ProjectInput": {typ: platform.ProjectInput{}, written: true}, "ProjectUpdate": {typ: platform.ProjectUpdate{}, written: true},
 		"ProjectAgents": {typ: projects.Agents{}}, "AgentAvailability": {typ: projects.Availability{}}, "AgentOffer": {typ: platform.Offer{}},
 		"DefaultResolved": {typ: platform.Nearer{}}, "ProjectAgentsView": {typ: platform.ProjectAgents{}},
@@ -669,7 +670,7 @@ func TestSpecSchemasHaveTheFieldsTheGoTypesMarshal(t *testing.T) {
 			Text     string `json:"text"`
 			Severity string `json:"severity,omitempty"`
 		}{}, written: true},
-		"Settings": {typ: platform.Settings{}}, "Preferences": {typ: prefs.Preferences{}},
+		"Settings": {typ: platform.Settings{}}, "RouterSettings": {typ: platform.Router{}}, "Preferences": {typ: prefs.Preferences{}},
 		"ConnectionHealth": {typ: platform.ConnectionHealth{}}, "ConnectionPreset": {typ: platform.ConnectionPreset{}}, "ConnectionAuthorization": {typ: connectionauth.Authorization{}},
 		"ConnectionAuthorizationInput": {typ: platform.ConnectionAuthorizationInput{}, written: true},
 		"ConnectionRegistration":       {typ: connectionauth.Registration{}, written: true},
@@ -714,10 +715,12 @@ func TestSpecSchemasHaveTheFieldsTheGoTypesMarshal(t *testing.T) {
 		"ClientIdentity": {typ: clients.Identity{}}, "SecretRef": {typ: clients.SecretRef{}}, "SecretInput": {typ: clients.SecretInput{}},
 		"SlackCommand": {typ: clients.Command{}}, "SlackOptions": {typ: clients.SlackOptions{}}, "GitHubOptions": {typ: clients.GitHubOptions{}},
 		"ClientView": {typ: clientView{}}, "ClientCaps": {typ: clients.Caps{}}, "ClientInput": {typ: clientBody{}, written: true},
-		"GitHubRepoAutoReview": {typ: reposettings.AutoReview{}}, "GitHubRepoSettings": {typ: reposettings.Settings{}},
+		"GitHubRepoAutoReview": {typ: reposettings.AutoReview{}}, "GitHubRepoSettings": {typ: reposettings.Settings{}}, "GitHubRepoContext": {typ: reposettings.RepoContext{}},
 		"GitHubRepository": {typ: platform.GitHubRepository{}}, "GitHubRepositories": {typ: platform.GitHubRepositories{}},
 		"GitHubRepositoryDefaults": {typ: platform.GitHubRepositoryDefaults{}}, "GitHubRepositoryInput": {typ: githubRepoBody{}, written: true},
-		"Provenance": {typ: event.Provenance{}}, "Question": {typ: event.Question{}}, "Answer": {typ: struct {
+		"GitHubRepositoryContextPreview": {typ: platform.GitHubRepositoryContextPreview{}}, "GitHubRepositoryContextPreviewFile": {typ: platform.GitHubRepositoryContextPreviewFile{}},
+		"RepositorySkillImport": {typ: platform.RepositorySkillImport{}, written: true},
+		"Provenance":            {typ: event.Provenance{}}, "Question": {typ: event.Question{}}, "Answer": {typ: struct {
 			event.Answer
 			// What a route hands out beside the subject (shownEvent).
 			ByName string `json:"by_name,omitempty"`
@@ -2181,11 +2184,24 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	// A GitHub client's repositories follow it until one is given settings
 	// of its own; a write names the version it read.
 	const repoRoute = "/api/clients/{id}/repositories/{owner}/{repo}"
+	const previewRoute = repoRoute + "/context"
+	const previewPath = "/api/clients/gh/repositories/acme/site/context"
+	const repoImportRoute = previewRoute + "/skills/{name}/import"
+	const repoImportPath = previewPath + "/skills/contract-guidance/import"
 	if got := c.call(acme, "GET", "/api/clients/{id}/repositories", "/api/clients/gh/repositories", "", http.StatusOK); obj(got.field("defaults"))["agent"] != "helper" {
 		t.Errorf("the GitHub client's repository defaults are %s", got.raw)
 	}
 	c.call(acme, "GET", "/api/clients/{id}/repositories", "/api/clients/support/repositories", "", http.StatusNotFound)
-	c.call(acme, "GET", repoRoute, "/api/clients/gh/repositories/acme/site", "", http.StatusOK)
+	if got := c.call(acme, "GET", repoRoute, "/api/clients/gh/repositories/acme/site", "", http.StatusOK); len(obj(got.field("repo_context"))) != 0 {
+		t.Errorf("repository guidance defaults to off: %s", got.raw)
+	}
+	c.call(globex, "GET", repoRoute, "/api/clients/gh/repositories/acme/site", "", http.StatusNotFound)
+	c.call(globex, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", `{"version":0,"repo_context":{"instructions":true}}`, http.StatusNotFound)
+	beforeTreeReads := sourceFake.TreeReads()
+	if got := c.call(acme, "GET", previewRoute, previewPath, "", http.StatusOK); got.field("enabled") != false || len(sliceOf(got.field("files"))) != 0 || sourceFake.TreeReads() != beforeTreeReads {
+		t.Errorf("an off guidance preview read files or enabled guidance: %s", got.raw)
+	}
+	c.call(globex, "GET", previewRoute, previewPath, "", http.StatusNotFound)
 	c.call(acme, "GET", repoRoute, "/api/clients/gh/repositories/globex/site", "", http.StatusNotFound)
 	setRepo := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", `{"version":0,"auto_review":{"opened":true,"pushes":false},"agent":"helper","instructions":"Run make check.","reads":["pull_diff"]}`, http.StatusOK)
 	c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", `{"version":0,"agent":"helper"}`, http.StatusConflict)
@@ -2205,7 +2221,75 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	if _, has := obj(cleared.field("settings"))["approve"]; has {
 		t.Errorf("an empty approve: %s", cleared.raw)
 	}
-	c.call(acme, "DELETE", repoRoute, "/api/clients/gh/repositories/acme/site?version=9", "", http.StatusConflict)
+	clientGuidance := strings.Replace(gh, `"read_repositories"`, `"repo_context":{"instructions":true,"skills":"offer"},"read_repositories"`, 1)
+	c.call(acme, "PUT", "/api/clients/{id}", "/api/clients/gh", clientGuidance, http.StatusOK)
+	if got := c.call(acme, "GET", repoRoute, "/api/clients/gh/repositories/acme/site", "", http.StatusOK); obj(got.field("repo_context"))["skills"] != "offer" {
+		t.Errorf("repository did not inherit guidance: %s", got.raw)
+	}
+	disabled := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":{"instructions":false,"skills":"off"}}`, cleared.field("version")), http.StatusOK)
+	if got := obj(disabled.field("repo_context")); got["instructions"] == true || got["skills"] != "off" {
+		t.Errorf("repository guidance did not turn off: %s", disabled.raw)
+	}
+	c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":{"formats":["unknown"]}}`, disabled.field("version")), http.StatusBadRequest)
+	inherited := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":null,"instructions":"Kept for the contract."}`, disabled.field("version")), http.StatusOK)
+	if got := obj(inherited.field("repo_context")); got["instructions"] != true || got["skills"] != "offer" {
+		t.Errorf("repository guidance did not return to app defaults: %s", inherited.raw)
+	}
+	c.call(acme, "GET", previewRoute, previewPath, "", http.StatusServiceUnavailable)
+	const defaultHead = "abcdef0123456789abcdef0123456789abcdef01"
+	const guidanceText = "Use this text only inside a run."
+	const repoSkillFile = "---\nname: contract-guidance\ndescription: Evaluate guidance.\n---\nKeep the related reference.\n"
+	const repoSkillPath = ".agents/skills/contract-guidance/SKILL.md"
+	importBody := func(sha, hash string) string { return fmt.Sprintf(`{"project":"~","sha":%q,"hash":%q}`, sha, hash) }
+	c.call(acme, "POST", repoImportRoute, repoImportPath, `{}`, http.StatusBadRequest)
+	c.call(acme, "POST", repoImportRoute, repoImportPath, importBody(defaultHead, "sha256:"+strings.Repeat("a", 64)), http.StatusServiceUnavailable)
+	ref := github.Ref{Owner: "acme", Repo: "site"}
+	sourceFake.SeedDefaultBranch(ref, saigegithub.RepositoryBase{Name: "trunk", SHA: defaultHead})
+	if err := sourceFake.SeedTree(ref, defaultHead, saigegithub.FakeTree{Files: map[string]string{
+		"AGENTS.md":             guidanceText,
+		".claude/settings.json": "{}",
+		repoSkillPath:           repoSkillFile,
+		".agents/skills/contract-guidance/references/details.md": "Original supporting file.",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	preview := c.call(acme, "GET", previewRoute, previewPath, "", http.StatusOK)
+	if preview.str("sha") != defaultHead || !bytes.Contains(preview.raw, []byte("AGENTS.md")) || !bytes.Contains(preview.raw, []byte(`"reason":"refused"`)) || bytes.Contains(preview.raw, []byte(guidanceText)) {
+		t.Errorf("the preview must give metadata from the default branch only: %s", preview.raw)
+	}
+	var skillHash string
+	for _, entry := range sliceOf(preview.field("files")) {
+		if item := obj(entry); item["name"] == "contract-guidance" {
+			skillHash, _ = item["hash"].(string)
+		}
+	}
+	if skillHash == "" {
+		t.Fatal("the preview did not identify the importable package")
+	}
+	c.call(globex, "POST", repoImportRoute, repoImportPath, importBody(defaultHead, skillHash), http.StatusNotFound)
+	beforeTreeReads = sourceFake.TreeReads()
+	c.call(acme, "POST", repoImportRoute, repoImportPath, importBody(strings.Repeat("a", 40), skillHash), http.StatusConflict)
+	if sourceFake.TreeReads() != beforeTreeReads {
+		t.Error("a stale preview read the replacement tree")
+	}
+	importedSkill := c.call(acme, "POST", repoImportRoute, repoImportPath, importBody(defaultHead, skillHash), http.StatusCreated)
+	if importedSkill.str("repository_source") != "github.com/acme/site/"+repoSkillPath+"@"+defaultHead || importedSkill.field("published_at") != nil || importedSkill.field("files") != nil || importedSkill.str("package_hash") != skillHash {
+		t.Errorf("the import must create one pinned, unpublished draft: %s", importedSkill.raw)
+	}
+	draftRow, draftErr := f.p.SkillLibrary.Find("acme", importedSkill.str("id"))
+	if draftErr != nil || len(draftRow.Files) != 2 || string(draftRow.Files[0].Data) != repoSkillFile {
+		t.Fatalf("the draft did not preserve the package bytes: %+v, %v", draftRow.Files, draftErr)
+	}
+	c.call(acme, "POST", repoImportRoute, repoImportPath, importBody(defaultHead, skillHash), http.StatusConflict)
+	noFormats := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":{"instructions":true,"formats":[]}}`, inherited.field("version")), http.StatusOK)
+	beforeTreeReads = sourceFake.TreeReads()
+	if got := c.call(acme, "GET", previewRoute, previewPath, "", http.StatusOK); len(sliceOf(got.field("files"))) != 0 || sourceFake.TreeReads() != beforeTreeReads {
+		t.Errorf("an empty allowlist must read no files: %s", got.raw)
+	}
+	confined := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"cross_surface_reads":false}`, noFormats.field("version")), http.StatusOK)
+	c.call(acme, "GET", previewRoute, previewPath, "", http.StatusNotFound)
+	c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":null,"instructions":"Kept for the contract."}`, confined.field("version")), http.StatusOK)
+	c.call(acme, "DELETE", repoRoute, "/api/clients/gh/repositories/acme/site?version=1", "", http.StatusConflict)
 	c.call(acme, "PUT", "/api/policies", "/api/policies", `{"scope":{"kind":"client","name":"support"},"period":"day","max_runs":3}`, http.StatusOK)
 	c.call(acme, "GET", "/api/clients/{id}", "/api/clients/support", "", http.StatusOK)
 	c.call(globex, "GET", "/api/clients/{id}", "/api/clients/support", "", http.StatusNotFound)
@@ -2372,6 +2456,16 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	}
 	c.call(acme, "GET", "/api/skills", "/api/skills", "", http.StatusOK)
 	c.call(acme, "GET", "/api/skills", "/api/skills?project=Nowhere", "", http.StatusNotFound)
+	// Skill suggestions are a person's opt-in: off, a draft gets none. The
+	// draft is in the body.
+	sug := "/api/skills/suggestions"
+	got = c.call(acme, "POST", sug, sug, `{"project":"Field","text":"review the renewal"}`, http.StatusOK)
+	if got.field("enabled") != false || len(sliceOf(got.field("skills"))) != 0 {
+		t.Errorf("suggestions for someone who did not turn them on are %s", got.raw)
+	}
+	c.call(acme, "POST", sug, sug, fmt.Sprintf(`{"project":"Field","text":%q}`, strings.Repeat("a", 4001)), http.StatusBadRequest)
+	c.call(acme, "POST", sug, sug, `{"project":"Nowhere","text":"review"}`, http.StatusNotFound)
+	c.call(acme, "POST", sug, sug, `{"project":"Field","thread":"th-0000000000000404","text":"review"}`, http.StatusNotFound)
 	got = c.call(acme, "GET", "/api/mentions", "/api/mentions?project=Field", "", http.StatusOK)
 	if k := sliceOf(got.field("kinds")); len(k) != 1 || obj(k[0])["kind"] != "skill" {
 		t.Errorf("the mention kinds are %s", got.raw)
@@ -2564,6 +2658,8 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	c.call(acme, "PUT", "/api/settings", "/api/settings", `{"baseline":"ghost","history":"recent","history_limit":10}`, http.StatusBadRequest)
 	// Projects left settings for their own routes.
 	c.call(acme, "PUT", "/api/settings", "/api/settings", `{"history":"recent","history_limit":10,"projects":[]}`, http.StatusBadRequest)
+	c.call(acme, "PUT", "/api/settings/router", "/api/settings/router", `{"enabled":false,"provider":"","model":"tiny-1"}`, http.StatusOK)
+	c.call(acme, "PUT", "/api/settings/router", "/api/settings/router", `{"enabled":true,"provider":"nowhere","model":"tiny-1"}`, http.StatusBadRequest)
 	c.call(acme, "PUT", "/api/preferences", "/api/preferences", `{"display_name":"Service","theme":"dark","accent":"teal","onboarded":true}`, http.StatusOK)
 	c.call(acme, "PUT", "/api/preferences", "/api/preferences", `{"theme":"neon"}`, http.StatusBadRequest)
 	// A restored consent record can outlive an operator's relay configuration.
@@ -2887,6 +2983,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		"/api/messages/{id}/stop":                           {"id": sessionContract["id"]},
 		"/api/messages/{id}/context":                        {"id": sessionContract["id"]},
 		"/api/sessions/{id}/messages":                       {"id": sessionContract["id"]},
+		"/api/sessions/{id}/side":                           {"id": sessionContract["id"]},
 		"/api/sessions/{id}/stream":                         {"id": sessionContract["id"]},
 		"/api/sessions/{id}/voice/transcriptions":           {"id": sessionContract["id"]},
 		"/api/sessions/{id}/voice/speech":                   {"id": sessionContract["id"]},
@@ -2894,8 +2991,12 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		"/api/sessions/{id}/stop":                           {"id": sessionContract["id"]},
 		"/api/sessions/{id}/browser":                        {"id": sessionContract["id"]},
 		"/api/sessions/{id}/people":                         {"id": sessionContract["id"]},
+		"/api/sessions/{id}/handoff":                        {"id": sessionContract["id"]},
 		"/api/sessions/{id}/links":                          {"id": sessionContract["id"]},
 		"/api/sessions/{id}/alerts":                         {"id": sessionContract["id"]},
+		"/api/sessions/{id}/memory":                         {"id": sessionContract["id"]},
+		"/api/sessions/{id}/memory/approve":                 {"id": sessionContract["id"]},
+		"/api/sessions/{id}/memory/{note}":                  {"id": sessionContract["id"]},
 		"/api/alerts/{id}":                                  {"id": sessionContract["alert"]},
 		"/api/alerts/{id}/review":                           {"id": sessionContract["alert"]},
 		"/api/sessions/{id}/messages/{mid}/attachments/{n}": {"id": sessionContract["review"], "mid": "m-1", "n": "0"},
@@ -2987,6 +3088,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		"/api/agents/{name}":                    revised, "/api/agents/{name}/memory": `{"text":"x"}`, "/api/agents/{name}/call-policy": `{"callers":"anyone","approval":"never"}`, "/api/agents/{name}/memory/approve": `{"ids":[]}`,
 		"/api/projects/{name}/fork":                     `{"name":"ForkedGhost"}`,
 		"/api/clients/{id}/repositories/{owner}/{repo}": `{"version":1,"agent":"helper"}`,
+		repoImportRoute:                                 importBody(defaultHead, skillHash),
 		"/api/clients/{id}":                             `{"name":"Support","surface":"slack","identity":{"team":"T01ABCDEF"}}`, "/api/evals/{name}": `{"name":"smoke","target":"agent","subject":"helper","cases":[]}`,
 		"/api/inbox/{id}/read": `{}`, "/api/inbox/{id}/snooze": `{"until":"2999-01-01T00:00:00Z"}`,
 		"/api/inbox/{id}/parts/{part}/resolve": `{"action":"acknowledge"}`, "/api/knowledge/{name}/documents": `{"title":"t","text":"words here"}`,
@@ -3010,7 +3112,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		"/api/projects/{name}/experts": `{"version":1,"experts":[]}`, "/api/projects/{name}/knowledge": `{"version":1,"knowledge":[]}`, "/api/projects/{name}/corpora": `{"version":1,"corpora":[]}`, "/api/projects/{name}/skills": `{"version":1,"skills":[]}`, "/api/threads/{id}": `{"version":1}`,
 		"/api/threads/{id}/messages": `{"text":"x"}`, "/api/threads/{id}/participants": `{"version":1}`,
 		"/api/threads/{id}/fork": `{"through":"m-1"}`, "/api/threads/{id}/bring-back": `{"run":"r00000000000000000000000000000000"}`,
-		"/api/threads/{id}/share": `{}`, "/api/threads/{id}/marks": `{"read":true}`, "/api/threads/{id}/approval": `{"mode":"ask"}`,
+		"/api/threads/{id}/share": `{}`, "/api/threads/{id}/marks": `{"read":true}`, "/api/threads/{id}/approval": `{"mode":"ask"}`, "/api/threads/{id}/who-answers": `{"mode":"agent"}`, "/api/sessions/{id}/handoff": `{"agent":"helper"}`,
 		"/api/projects/{name}/members": `{"version":1,"members":[{"who":"*","role":"member"}]}`, "/api/projects/{name}/move": `{"version":1,"parent":""}`,
 		"/api/projects/{name}/limits": `{"period":"day","max_runs":1}`, "/api/projects/{name}/announcements": `{"subject":"Hi","text":"Hi."}`,
 		"/api/memory/files/proposals/{id}": `{"scope":"project","decision":"discard"}`,
@@ -3154,6 +3256,10 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		if !strings.HasPrefix(op.path, "/api/") || op.path == "/api/events" {
 			continue
 		}
+		if _, upgrade := op.schemas["101"]; upgrade {
+			// A WebSocket succeeds by upgrading, which TestLiveVoiceHearsPostsAndSpeaksTheAnswer checks.
+			continue
+		}
 		ok := false
 		for code := range op.schemas {
 			if strings.HasPrefix(code, "2") && c.seen[key+" "+code] {
@@ -3182,6 +3288,9 @@ var unexercised = map[string]string{
 	"POST /api/messages 409":                                "a place nobody answers (no entry agent, no client default, no mention), covered by TestAPlaceNobodyAnswersIsRefusedSayingWhy",
 	"POST /api/sessions/{id}/messages 409":                  "deleted-project admission uses the same PostMessage path tested by thread/run responses",
 	"POST /api/sessions/{id}/people 409":                    "concurrent participant changes fail thread version CAS covered by participant race tests",
+	"POST /api/sessions/{id}/handoff 403":                   "someone in the session who did not start it, covered by TestASessionIsHandedToAnotherAgent",
+	"POST /api/sessions/{id}/handoff 409":                   "a handoff at a stale version fails the thread's CAS, covered by TestASessionIsHandedOffOnlyByHandOffAndTheTranscriptSaysSo",
+	"PUT /api/threads/{id}/who-answers 403":                 "someone who may not post in the conversation, covered by TestWhoAnswersASessionsUntaggedMessages",
 	"POST /api/sessions/{id}/alerts 409":                    "random alert identity collision fails CreateSession CAS; callers cannot supply the ID",
 	"POST /api/alerts/{id}/review 400":                      "a review session whose key another source alert holds, the same StartSession check POST /api/sessions makes",
 	"POST /api/alerts/{id}/review 409":                      "deleted-project admission, the same StartSession path POST /api/sessions takes",
@@ -3197,6 +3306,14 @@ var unexercised = map[string]string{
 	"POST /api/runs/{id}/speech 402":                   "a spend limit reached, the same check TestVoiceModeStopsAtTheSpendLimit covers",
 	"POST /api/runs/{id}/speech 422":                   "an answer with no words, covered by TestAFinishedAnswerIsOneClip",
 	"POST /api/runs/{id}/speech 503":                   "a provider that fails, covered by TestAFinishedAnswerIsOneClip",
+
+	// Live voice, a WebSocket the contract's plain requests cannot open; voice_live_test.go covers each.
+	"GET /api/sessions/{id}/voice/live 101": "the upgrade, covered by TestLiveVoiceHearsPostsAndSpeaksTheAnswer",
+	"GET /api/sessions/{id}/voice/live 204": "asked without an upgrade when it would open, covered by TestLiveVoiceHearsPostsAndSpeaksTheAnswer",
+	"GET /api/sessions/{id}/voice/live 409": "no realtime provider, covered by TestLiveVoiceIsRefusedWhereItMayNotOpen",
+	"GET /api/sessions/{id}/voice/live 429": "the workspace's live conversations at their bound, covered by TestLiveVoiceIsRefusedWhereItMayNotOpen",
+	"GET /api/sessions/{id}/voice/live 402": "a spend limit reached, the same speechAllowed check TestVoiceModeStopsAtTheSpendLimit covers",
+	"GET /api/sessions/{id}/voice/live 503": "a provider that refuses the connection, covered by TestLiveVoiceSaysAProviderDidNotAnswer",
 
 	"POST /api/voice/transcriptions 404":            "a deployment with speech left out, covered by TestWithoutSpeechTheConsoleHasNoVoiceNotes",
 	"POST /api/catalog/connectors/{name}/crawl 409": "a crawl asked for while another of the same connector runs; the guard is in platform.crawl",

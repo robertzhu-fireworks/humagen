@@ -35,6 +35,11 @@ export const AgentDetail = lazyPage(
   () => import("./AgentDetail.tsx"),
   (m) => m.AgentDetail,
 );
+export const AlertsPage = lazyPage(
+  () => import("./AlertsPage.tsx"),
+  (m) => m.AlertsPage,
+  { title: () => defaultCopy.attention.table.label },
+);
 export const AgentNetwork = lazyPage(
   () => import("./AgentNetwork.tsx"),
   (m) => m.AgentNetwork,
@@ -73,7 +78,7 @@ export const Audit = lazyPage(
 );
 export const Automations = lazyPage(
   () => import("./Automations.tsx"),
-  (m) => m.Automations,
+  (m) => m.AutomationPage,
   {
     title: () => defaultCopy.automations.title,
   },
@@ -188,9 +193,11 @@ export const QuickSwitcher = lazyPage(
   (m) => m.QuickSwitcher,
   { frame: "none" },
 );
-export const Schedules = lazyPage(
-  () => import("./Schedules.tsx"),
-  (m) => m.Schedules,
+/** The skills that may fit a draft, over the chat bar (SkillSuggestions.tsx). */
+export const SkillSuggestions = lazyPage(
+  () => import("./SkillSuggestions.tsx"),
+  (m) => m.SkillSuggestions,
+  { frame: "none" },
 );
 export const Settings = lazyPage(
   () => import("./Settings.tsx"),
@@ -204,6 +211,12 @@ export const SkillsLibrary = lazyPage(
   () => import("./SkillsLibrary.tsx"),
   (m) => m.SkillsLibrary as ComponentType<NonNullable<Parameters<typeof m.SkillsLibrary>[0]>>,
   { title: () => nav.skills },
+);
+/** In place of the console, for a person who is signed in and holds no role. */
+export const Splash = lazyPage(
+  () => import("./Splash.tsx"),
+  (m) => m.Splash,
+  { frame: "rows" },
 );
 export const Storage = lazyPage(
   () => import("./Storage.tsx"),
@@ -228,6 +241,11 @@ export const WorkspaceGraph = lazyPage(
 export const VoiceLevel = lazyView(
   () => import("./ComposerLight.tsx"),
   (m) => m.VoiceLevel,
+);
+// Live voice over a session.
+export const LiveVoiceView = lazyView(
+  () => import("./LiveVoice.tsx"),
+  (m) => m.LiveVoice,
 );
 export const SendRing = lazyView(
   () => import("./ComposerLight.tsx"),
@@ -265,10 +283,11 @@ function viewsOf(route: Route): Preloads {
       return [AgentBuilderStart];
     case "agent-create":
       return [AgentCreate];
+    case "alerts":
+      return [AlertsPage];
     case "automations":
-      return [Automations];
     case "schedules":
-      return [Schedules];
+      return [Automations];
     case "artifacts":
       return [Storage];
     case "settings":
@@ -333,6 +352,11 @@ export function preloadLink(route: Route): void {
   if (!sparing()) preloadRoute(route);
 }
 
+/** The conversation Home's Send opens; read even when `sparing()`, as Send needs it. */
+export function preloadConversation(): void {
+  void ThreadRoom.preload();
+}
+
 /**
  * Read ahead what the sidebar leads to and the search, once Home is on
  * screen and the browser is idle, so going there waits on nothing. A person
@@ -366,7 +390,7 @@ export const PlusMenu = lazyPage(
 );
 
 /**
- * The menu of a new session's settings, beside + on Home (SettingsMenu.tsx):
+ * The menu of a new session's settings, under + on Home (SettingsMenu.tsx):
  * read as soon as its control is drawn, so the first press waits on nothing.
  */
 export const SettingsMenu = lazyPage(

@@ -4,6 +4,7 @@ import { defaultCopy } from "@humagen/components";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { GitHubPull } from "../../../packages/client/src/generated/types.ts";
 import type { Run } from "./adapter.ts";
+import type { TraceNode } from "./api.ts";
 import { stubFetch } from "./dom.ts";
 import type { PaneTab } from "./pane.ts";
 import type { ConversationView, WorkbenchTabId } from "./route.ts";
@@ -18,10 +19,12 @@ import {
 } from "./SessionSections.tsx";
 import { type SessionView, SessionViews } from "./SessionViews.tsx";
 import {
+  checkoutOf,
   contextUse,
   localChanges,
   pullFacts,
   pullsOf,
+  repoChoice,
   reposOf,
   sandboxState,
 } from "./sessionContext.ts";
@@ -254,6 +257,66 @@ test("local changes count the files the session wrote and their lines", () => {
   assert.deepEqual(localChanges(undefined), { files: 0, additions: 0, deletions: 0 });
 });
 
+test("a chosen repository reads as owner/name, its pin apart, and the newest run's checkout wins", () => {
+  assert.deepEqual(repoChoice("acme/web"), { repo: "acme/web" });
+  assert.deepEqual(repoChoice("acme/web@release/1.0"), { repo: "acme/web", ref: "release/1.0" });
+  const answer = boxes({}, 2);
+  answer.runs[0]!.repos = [
+    { repo: "acme/web", status: "failed", reason: "it could not be downloaded" },
+  ];
+  answer.runs[1]!.repos = [{ repo: "Acme/Web", status: "checked_out", commit: "a".repeat(40) }];
+  assert.equal(checkoutOf(answer, "acme/web")?.status, "failed");
+  assert.equal(checkoutOf(answer, "acme/api"), undefined);
+  assert.equal(checkoutOf(undefined, "acme/web"), undefined);
+});
+
+test("Environment: each chosen repository says the commit its sandbox has, or why it has none", async () => {
+  const answer = () => {
+    const b = boxes();
+    b.runs[0]!.repos = [
+      {
+        repo: "acme/web",
+        status: "checked_out",
+        commit: "0123456789abcdef0123456789abcdef01234567",
+        dir: "/project/repos/acme/web",
+      },
+      {
+        repo: "acme/api",
+        status: "refused",
+        reason: "no GitHub client of this workspace reads it",
+      },
+    ];
+    return b;
+  };
+  const fetch = stubFetch({ [`GET /api/threads/${thread}/sandboxes`]: answer });
+  render(
+    <ul>
+      <EnvironmentSection
+        thread={thread}
+        summary={summarize([], {})}
+        pulls={[]}
+        facts={{}}
+        open={{ tab: () => {} }}
+        chosen={{ repos: ["acme/web", "acme/api@release/1.0", "acme/docs@v2"] }}
+      />
+    </ul>,
+  );
+  await waitFor(() => assert.match(document.body.textContent ?? "", /Checked out at 0123456/));
+  const rows = screen.getAllByTestId("panel-repo");
+  assert.deepEqual(
+    rows.map((r) => [r.getAttribute("href"), r.textContent]),
+    [
+      ["https://github.com/acme/web", "acme/webChecked out at 0123456"],
+      [
+        "https://github.com/acme/api",
+        "acme/apiNot checked out: no GitHub client of this workspace reads it",
+      ],
+      ["https://github.com/acme/docs", "acme/docsPinned to v2"],
+    ],
+  );
+  fetch.restore();
+});
+
 function environment(answer: () => unknown, summary = summaryWithPulls()) {
   const opened: { tab: [WorkbenchTabId, string | undefined][]; pane: PaneTab[] } = {
     tab: [],
@@ -469,10 +532,90 @@ test("Details in the workbench draws the sections, and their rows open the workb
   await waitFor(() =>
     assert.deepEqual(
       [...document.querySelectorAll("[data-section]")].map((s) => s.getAttribute("data-section")),
-      ["environment", "context", "connectors"],
+      ["environment", "context", "connectors", "memory"],
     ),
   );
   fetch.restore();
+});
+
+test("Details reads pinned repository guidance from the run's trace", async () => {
+  const fetch = stubFetch({
+    [`GET /api/threads/${thread}/sandboxes`]: () => boxes(),
+    "GET /api/me/credentials": () => ({ providers: [], values: true, references: [] }),
+  });
+  const sha = "a".repeat(40);
+  const root: TraceNode = {
+    run: "r1",
+    agent: "billing-dev",
+    status: "completed",
+    started_at: usageRun.created_at,
+    ms: 5000,
+    tools: [],
+    context: [],
+    sources: [],
+    approvals: [],
+    children: [],
+    repository_context: {
+      repository: "github.com/acme/billing",
+      ref: sha,
+      digest: "fixture",
+      files: [
+        {
+          path: "docs/Shared rules.md",
+          format: "agents-md",
+          hash: "abc",
+          bytes: 812,
+          status: "given",
+        },
+        {
+          path: ".claude/rules/payments.md",
+          format: "claude-rule",
+          hash: "def",
+          bytes: 8800,
+          status: "cut",
+        },
+        {
+          path: "docs/AGENTS.md",
+          format: "agents-md",
+          hash: "ghi",
+          bytes: 4211,
+          status: "skipped",
+        },
+      ],
+      offered_skills: ["repo:invoice-review"],
+    },
+  };
+  try {
+    render(
+      <SessionWorkbench
+        runs={[usageRun]}
+        thread={thread}
+        view={{ panel: "details" }}
+        onView={() => {}}
+        onClose={() => {}}
+        loader={{
+          trace: async () => ({ message: "r1", nodes: [root], hidden: 1, truncated: false }),
+        }}
+      />,
+    );
+    const guidance = within(await screen.findByRole("region", { name: "Repository guidance" }));
+    assert.equal(
+      guidance.getByRole("link", { name: "acme/billing @ aaaaaaa" }).getAttribute("href"),
+      `https://github.com/acme/billing/commit/${sha}`,
+    );
+    const file = guidance.getByRole("link", { name: "docs/Shared rules.md" });
+    assert.equal(
+      file.getAttribute("href"),
+      `https://github.com/acme/billing/blob/${sha}/docs/Shared%20rules.md`,
+    );
+    assert.match(file.title, /abc/);
+    assert.ok(guidance.getByText("Cut"));
+    assert.ok(guidance.getByText("Not sent"));
+    assert.ok(guidance.getByText("repo:invoice-review"));
+    assert.ok(!guidance.queryByRole("button"));
+  } finally {
+    fetch.restore();
+  }
 });
 
 function views(active?: SessionView, hidden: SessionView[] = []) {

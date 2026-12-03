@@ -73,6 +73,10 @@ type Settings struct {
 	// MemoryAutoApprove keeps what the memory agent writes without asking.
 	// Off, which is the default, every note it writes waits for a person.
 	MemoryAutoApprove bool `json:"memory_auto_approve"`
+	// TriageAgent labels each alert as it opens with a probable cause, a
+	// severity, a next step and related alerts, as a suggestion only. Empty,
+	// the default, leaves it to the rules (alert_triage.go).
+	TriageAgent string `json:"triage_agent"`
 	// WorkspaceName is what the workspace calls itself.
 	WorkspaceName string `json:"workspace_name"`
 	// ModelPolicies are the workspace's named lists of models, with when a
@@ -83,6 +87,9 @@ type Settings struct {
 	// administrators set up. Dedicated provider operations change them; a
 	// settings write keeps them as they are.
 	ModelProviders []ModelProvider `json:"model_providers"`
+	// Router is the model that asks the workspace's agents whether to take
+	// a message that names none, and reads follow-ups. Off by default.
+	Router Router `json:"router"`
 	// SetupAt and SetupBy record the first time an admin saved the
 	// workspace's settings. The server sets them once. A value sent by a
 	// client is ignored.
@@ -297,13 +304,17 @@ func (p *Platform) setSettings(ctx context.Context, tenant string, next Settings
 		}
 	}
 	next.SetupAt, next.SetupBy = stored.SetupAt, stored.SetupBy
+	next.Router = normalRouter(next.Router)
+	if err := p.checkRouter(tenant, next.Router); err != nil {
+		return err
+	}
 	next.WorkspaceName = strings.TrimSpace(next.WorkspaceName)
 	if len(next.WorkspaceName) > 80 || strings.ContainsAny(next.WorkspaceName, "\r\n\t<>") {
 		return fmt.Errorf("%w: a workspace name is plain text on one line, at most 80 characters", ErrSettings)
 	}
 	// Each agent is kept by its own name, whatever spelling named it, as a
 	// home and a list are.
-	for _, name := range []*string{&next.TitleAgent, &next.MemoryAgent} {
+	for _, name := range []*string{&next.TitleAgent, &next.MemoryAgent, &next.TriageAgent} {
 		if *name == "" {
 			continue
 		}
@@ -447,7 +458,7 @@ func NoProjectCalled(name string) error {
 // message people posted, the room up to it, each turn with who asked or said
 // it, fenced off from the words it answers, which follow with who asks them
 // (threads.Ask); ahead of it is what the conversation's project chain, its
-// channel and the agent itself bring (see contextIn).
+// channel and the agent itself bring (see turnContext).
 func (p *Platform) Converse(ctx context.Context, tenant string, t Turn) (runs.Run, error) {
 	// Refused before anything is posted, so a refused turn leaves no
 	// message without a run behind it.
@@ -484,7 +495,7 @@ func (p *Platform) Converse(ctx context.Context, tenant string, t Turn) (runs.Ru
 			meta[runs.MetaChannel] = th.Channel
 		}
 		if cfg.History == HistoryRecent {
-			body = threads.Ask(p.branchBefore(tenant, th, path), cfg.HistoryLimit, p.shower(tenant), threads.AskerOf(t.Actor), t.Text)
+			body = p.askSummarized(tenant, th, p.branchBefore(tenant, th, path), personOf(t.Actor), cfg.HistoryLimit, threads.AskerOf(t.Actor), t.Text)
 		}
 	} else if project := projects.NameOf(t.Project); project != "" {
 		if !p.HasProject(tenant, project) {
@@ -573,9 +584,10 @@ func (p *Platform) Converse(ctx context.Context, tenant string, t Turn) (runs.Ru
 			if hints := p.entryHintsFor(ctx, tenant, th.Project, a.Agent, t.Text, routes); hints != "" {
 				text = hints + "\n\n" + body
 			}
+			text, shared, personal := p.turnContext(tenant, th.Project, th.Channel, a.Agent, t.Actor.User, text, m)
 			run, err = p.Invoke(ctx, wire.NewEvent(wire.Raise{
 				ID: id, Tenant: tenant, Agent: a.Agent, Origin: runs.OriginAPI, Actor: t.Actor, Context: m,
-				Text: p.turnContext(tenant, th.Project, th.Channel, a.Agent, t.Actor.User, text, m),
+				Text: text, Ephemeral: personal, Shared: shared,
 			}))
 		}
 		if err != nil {

@@ -332,6 +332,10 @@ type Tombstone struct {
 	Parent        string  `json:"parent,omitempty"`
 	Members       []Entry `json:"members,omitempty"`
 	Kept          bool    `json:"kept,omitempty"`
+	// Channels is each restricted channel's members when the project was
+	// deleted, by channel name, so what such a channel held is read by them
+	// alone (channelAudience). A channel not named inherited the project's.
+	Channels map[string][]string `json:"channels,omitempty"`
 }
 
 var validName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 _-]{0,62}$`)

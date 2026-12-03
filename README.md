@@ -18,10 +18,10 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="showcase/demo-dark.gif">
-    <img src="showcase/demo-light.gif" alt="A person tags @lead with a launch task. lead asks researcher and writer, each answers in the thread under its own mark, and lead answers with both parts." width="80%">
+    <img src="showcase/demo-light.gif" alt="Lead asks researcher to identify a rollout blocker and writer to draft the handoff, then combines their work." width="80%">
   </picture>
 </p>
-<p align="center"><em>Real models on a local preview: <code>lead</code> asks <code>researcher</code> and <code>writer</code>, then answers. Idle pauses shortened.</em></p>
+<p align="center"><em>Three agents prepare a rollout handoff using a local model. The recording shortens idle pauses.</em></p>
 
 ## Features
 

@@ -36,6 +36,7 @@ func (s *Server) threadRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/threads/{id}/publication", s.authed(auth.RunsWrite, s.seenThread(s.publishSummary)))
 	mux.HandleFunc("POST /api/threads/{id}/share", s.authed(auth.RunsWrite, s.seenThread(s.shareThread)))
 	mux.HandleFunc("PUT /api/threads/{id}/approval", s.authed(auth.RunsWrite, s.seenThread(s.putApprovalMode)))
+	mux.HandleFunc("PUT /api/threads/{id}/who-answers", s.authed(auth.RunsWrite, s.seenThread(s.putWhoAnswers)))
 	s.archiveRoutes(mux)
 }
 
@@ -72,9 +73,13 @@ func (s *Server) listChannels(w http.ResponseWriter, r *http.Request, who auth.P
 		s.problem(w, err)
 		return
 	}
+	seer := s.P.Seer(who)
 	out := make([]channelView, 0, len(list))
 	for _, c := range list {
-		out = append(out, s.channelView(who, c))
+		// A restricted channel the caller is not in is not listed at all.
+		if seer.ChannelVisible(c) {
+			out = append(out, s.channelView(who, c))
+		}
 	}
 	ok(w, http.StatusOK, map[string]any{"channels": out})
 }
@@ -131,7 +136,7 @@ func (s *Server) archiveChannel(w http.ResponseWriter, r *http.Request, who auth
 		return
 	}
 	name := pr.Name
-	if _, err := s.P.ArchiveChannel(who.Tenant, name, r.PathValue("channel"), writer(who)); err != nil {
+	if _, err := s.P.ArchiveChannelAs(who, name, r.PathValue("channel"), writer(who)); err != nil {
 		s.problem(w, err)
 		return
 	}
@@ -241,6 +246,23 @@ func (s *Server) putApprovalMode(w http.ResponseWriter, r *http.Request, who aut
 		who = person
 	}
 	got, err := s.P.SetApprovalMode(who, r.PathValue("id"), in.Mode)
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	ok(w, http.StatusOK, s.P.Seer(who).Thread(s.P.ShowThread(who.Tenant, got)))
+}
+
+// putWhoAnswers sets who answers the conversation's messages that tag no
+// agent: agent, decide or named, or "" for the conversation's default.
+func (s *Server) putWhoAnswers(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	var in struct {
+		Mode string `json:"mode"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	got, err := s.P.SetWhoAnswers(who, r.PathValue("id"), in.Mode)
 	if err != nil {
 		s.problem(w, err)
 		return

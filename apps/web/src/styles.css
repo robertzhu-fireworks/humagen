@@ -55,8 +55,6 @@ body {
  * column with room for two fields side by side. Anywhere else they fold behind one control.
  * One variant says both halves, so what folds and what takes its place cannot disagree.
  */
-@custom-variant short (@media (height <= 600px));
-
 @custom-variant filter-row {
   @media (width >= 48rem) {
     @container (width >= 26rem) {
@@ -71,7 +69,7 @@ body {
  * glass for its chrome and panels, and the run tape.
  */
 @theme inline {
-  --font-humagen-display: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-humagen-display: var(--foundation-font-sans);
 }
 
 :root {
@@ -137,7 +135,7 @@ body {
   font-variation-settings: normal;
   font-optical-sizing: auto;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.012em;
+  letter-spacing: var(--foundation-heading-tracking);
 }
 
 /* Content panels stay opaque and readable; the bevel gives their glass edge. */
@@ -193,6 +191,29 @@ body {
   }
 }
 
+/* Keep the greeting and prompt together as suggestions arrive below them. */
+.humagen-content > .humagen-home {
+  padding-top: clamp(4.5rem, calc(43dvh - 3rem), 26rem);
+}
+.humagen-home .humagen-composer {
+  border-radius: 1.75rem;
+  background-color: var(--aui-hover);
+}
+.humagen-home .humagen-composer [data-approval-mode] button[aria-haspopup] {
+  background: transparent;
+}
+.humagen-home .humagen-composer [data-approval-mode] button[aria-haspopup]:hover {
+  background: var(--aui-surface);
+}
+@media (min-width: 48rem) {
+  .humagen-content:has(> .humagen-home) {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--aui-bg);
+    box-shadow: none;
+  }
+}
 /* The first screen, hidden while its reads land (App.tsx), so nothing on it moves into place. */
 .humagen-content[data-arriving] > * {
   visibility: hidden;
@@ -797,21 +818,16 @@ button.humagen-tick:focus-visible {
 }
 
 /*
- * Changing screens (transition.ts). The sidebar and the page's title are
- * named, so they hold their place; only the content area gives way, and the
- * next screen rises into it. Nothing else on the page is animated by it.
+ * Changing screens (transition.ts). Only the content area is pictured, so
+ * only it gives way, and the next screen rises into it. The page's title is
+ * named too, so it holds its place. The rest of the page, the sidebar with
+ * it, is not pictured: it stays the live page, and a press on it during the
+ * fade is taken, since a pictured element takes none.
  */
-.humagen-sidebar { view-transition-name: humagen-sidebar; }
+:root { view-transition-name: none; }
 .humagen-content { view-transition-name: humagen-content; }
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-}
-::view-transition-group(humagen-sidebar),
-::view-transition-old(humagen-sidebar),
-::view-transition-new(humagen-sidebar) {
-  animation-duration: var(--aui-dur-route-out);
-}
+/* The pictures lie over the page. A press goes through them to the page. */
+::view-transition { pointer-events: none; }
 ::view-transition-old(humagen-content) {
   animation: humagen-route-out var(--aui-dur-route-out) var(--aui-ease-leave) both;
 }
@@ -878,35 +894,58 @@ html[data-gallery], html[data-gallery] body, html[data-gallery] #root {
 @media (min-width: 48rem) {
   .humagen-shell { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
 }
-/*
- * The drawer button on a phone floats over the page's top left corner, round
- * and on glass. What starts a page makes room for it beside it where it can (a
- * conversation's header, a hub's tabs) and below it otherwise, so no page
- * spends a row of its own on the button.
- */
-.humagen-drawer-button {
-  background: color-mix(in oklch, var(--aui-bg) 82%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 4px 16px oklch(0 0 0 / 10%);
-}
 @media (max-width: 47.99rem) {
-  .humagen-content { padding-top: calc(3.5rem + env(safe-area-inset-top)); }
-  .humagen-content:has(> .humagen-beside-drawer:first-child),
-  .humagen-content:has(.humagen-conversation-header),
-  .humagen-content:has(> .humagen-page:first-child),
-  .humagen-content:has(> .humagen-home:first-child) {
+  .humagen-content {
     padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
   }
-  .humagen-beside-drawer { padding-left: 4.25rem; }
-  .humagen-content > .humagen-page:first-child > .humagen-page-column { padding-top: 4.25rem; }
-  .humagen-content > .humagen-home:first-child { padding-top: 4rem; }
-}
-
-@media (max-width: 47.99rem) {
-  /* The page ends above the home indicator, except while the keyboard covers it. */
-  .humagen-content { padding-bottom: env(safe-area-inset-bottom); }
   :root[data-keyboard] .humagen-content { padding-bottom: 0; }
+
+  /* The drawer button and the current header share a row outside the scroller. */
+  .humagen-phone-bar {
+    position: relative;
+    z-index: var(--aui-z-sticky);
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 3.75rem;
+    padding: 0.5rem 1rem;
+    border-bottom: 1px solid var(--aui-border);
+    background: var(--aui-bg);
+  }
+  .humagen-phone-bar > :last-child:empty { display: none; }
+  .humagen-phone-bar:has(> :last-child:empty) { border-bottom-color: transparent; }
+
+  .humagen-content > .humagen-home {
+    padding-top: 0;
+    overscroll-behavior: contain;
+  }
+  .humagen-home-layout { min-height: 100%; }
+  .humagen-home-greeting { margin-block: auto; padding-top: 1rem; }
+  .humagen-home-prompt {
+    position: sticky;
+    z-index: var(--aui-z-sticky);
+    bottom: 0;
+    order: 1;
+    flex: none;
+    padding-block: 0.25rem 0.5rem;
+    background: var(--aui-bg);
+  }
+  :root[data-keyboard] .humagen-home-prompt { padding-bottom: 0; }
+
+  .humagen-composer-sheet {
+    position: fixed;
+    z-index: var(--aui-z-sheet);
+    inset: auto 0 var(--humagen-keyboard, 0px);
+    max-height: calc(var(--humagen-app-height) - var(--humagen-keyboard, 0px) - env(safe-area-inset-top) - 1rem);
+    border-radius: 1rem 1rem 0 0;
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+  :root[data-keyboard] .humagen-composer-sheet { padding-bottom: 0.5rem; }
+
+
   /* The drawer runs the full height and keeps its rows clear of the notch and the indicator. */
   .humagen-sidebar {
     padding-top: env(safe-area-inset-top);

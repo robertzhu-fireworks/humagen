@@ -98,6 +98,7 @@ func (p *Platform) resolveRevision(req runtime.Request) (runtime.Request, error)
 	}
 	req = p.withBackgroundTools(req)
 	req = p.withStartedReview(req)
+	req = p.withReviewTool(req)
 	if req, err = boundRunContext(req); err != nil {
 		return req, err
 	}
@@ -120,7 +121,12 @@ func (p *Platform) resolveRevision(req runtime.Request) (runtime.Request, error)
 	if err != nil {
 		return req, err
 	}
-	return withSkills(req, p.hostSkillFiles)
+	req, err = p.withRepositorySkill(p.filterRepositorySkillOffers(req))
+	if err != nil {
+		return req, err
+	}
+	req, err = withSkills(p.withSkillHints(req), p.hostSkillFiles)
+	return triageTools(req), err
 }
 
 // withSources adds the knowledge sources a run's tag was pinned with to its

@@ -49,6 +49,19 @@ func (p *Platform) UseTool(ctx context.Context, req runtime.Request, name string
 	return out, reported, err
 }
 
+// ToolDescription is how a turn's tool describes itself to the model.
+func (p *Platform) ToolDescription(req runtime.Request, name string) (string, error) {
+	tools, err := p.registryTools()(req, func(event.Action) error { return nil })
+	if err != nil {
+		return "", err
+	}
+	tool, err := tools.Lookup(name)
+	if err != nil {
+		return "", err
+	}
+	return tool.Definition().Description, nil
+}
+
 // Claim is the claim a turn of req makes on an instance, on ctx, as the
 // runtime would put it there; release it when the turn is over.
 func (p *Platform) Claim(ctx context.Context, req runtime.Request) (context.Context, *isolation.Run) {
@@ -245,6 +258,9 @@ func (p *Platform) ScoreOnline(run runs.Run) error { return p.scoreOnline(run) }
 // dropped.
 func (p *Platform) WaitTitles() { p.titling.Wait() }
 
+// WaitTriage waits for the triage agents being asked about alerts.
+func (p *Platform) WaitTriage() { p.triaging.Wait() }
+
 // CleanTitle is cleanTitle, for tests.
 func CleanTitle(answer string) string { return cleanTitle(answer) }
 
@@ -272,3 +288,14 @@ func (p *Platform) ClientAction(ctx context.Context, tenant, client, name string
 // BreakAnswerViews makes every answer's message fail to be read back once
 // the answer is recorded.
 func (p *Platform) BreakAnswerViews() { p.breakAnswerView = true }
+
+// PrivateThread is privateThread: whether nothing of a conversation becomes
+// project-wide.
+func (p *Platform) PrivateThread(tenant, id string) bool { return p.privateThread(tenant, id) }
+
+// HasHistorySummary reports whether a conversation keeps a summary of its
+// oldest turns.
+func (p *Platform) HasHistorySummary(tenant, thread string) bool {
+	_, err := p.histories.Lookup(tenant, thread)
+	return err == nil
+}

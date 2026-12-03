@@ -21,6 +21,7 @@ import { loadTests } from "./testload.ts";
 // may still be running the tests after this module returns.
 GlobalRegistrator.register({ url: "http://localhost:5173/" });
 await loadTests([
+  "/src/title-card.dom.test.tsx",
   "/src/composer-overlay.dom.test.tsx",
   "/src/pane-menu.dom.test.tsx",
   "/src/bigquery-connection.dom.test.tsx",
@@ -30,6 +31,7 @@ await loadTests([
   "/src/agent-builder.dom.test.tsx",
   "/src/session-panel.dom.test.tsx",
   "/src/session-context-panel.dom.test.tsx",
+  "/src/session-memory.dom.test.tsx",
   "/src/session-setup.dom.test.tsx",
   "/src/image-settings.dom.test.tsx",
   "/src/github-repositories.dom.test.tsx",
@@ -48,6 +50,7 @@ await loadTests([
   "/src/agent-review-settings.dom.test.tsx",
   "/src/agent-look.dom.test.tsx",
   "/src/agent-props.dom.test.tsx",
+  "/src/entry-mark.dom.test.tsx",
   "/src/agent-slack-app.dom.test.tsx",
   "/src/agent-home.dom.test.tsx",
   "/src/agent-create.dom.test.tsx",
@@ -56,6 +59,7 @@ await loadTests([
   "/src/agent-health.dom.test.tsx",
   "/src/history.dom.test.tsx",
   "/src/voice-notes.dom.test.tsx",
+  "/src/live-voice.dom.test.tsx",
   "/src/voice-settings.dom.test.tsx",
   "/src/automations.dom.test.tsx",
   "/src/background.dom.test.tsx",
@@ -71,6 +75,7 @@ await loadTests([
   "/src/wave.dom.test.tsx",
   "/src/sidebar-views.dom.test.tsx",
   "/src/approval-toggle.dom.test.tsx",
+  "/src/who-answers.dom.test.tsx",
   "/src/replay.dom.test.tsx",
   "/src/usage-page.dom.test.tsx",
   "/src/operations.dom.test.tsx",

@@ -35,12 +35,13 @@ const (
 	SlotTools      = "tools"
 	SlotConnectors = "connectors"
 	SlotSpeech     = "speech"
+	SlotRealtime   = "realtime"
 )
 
 // Builtin is the kinds each slot has with no extension. internal/app builds
 // every one of them.
 var Builtin = map[string][]string{
-	SlotAuth:       {"dev", "tailscale", "oidc", "mock"},
+	SlotAuth:       {"dev", "tailscale", "iap", "oidc", "mock"},
 	SlotStores:     {"memory", "postgres"},
 	SlotBus:        {"memory", "postgres"},
 	SlotBlobs:      {"disk", "gcs", "memory", "s3"},
@@ -53,6 +54,7 @@ var Builtin = map[string][]string{
 	SlotTools:      {"mcp"},
 	SlotConnectors: {"bigquery", "snowflake", "gcs", "s3"},
 	SlotSpeech:     {"none", "groq", "openai"},
+	SlotRealtime:   {"none", "openai"},
 }
 
 // System is how and where humagen runs.
@@ -76,7 +78,11 @@ type SystemSpec struct {
 	Knowledge Knowledge `json:"knowledge,omitzero"`
 	// Speech turns voice notes into text before a run starts: none (the
 	// default, audio stays an attachment no agent hears) or groq.
-	Speech    Slot      `json:"speech,omitzero"`
+	Speech Slot `json:"speech,omitzero"`
+	// Realtime is live voice in a console session: none (the default, voice
+	// stays one message at a time) or openai. The provider hears the person
+	// as they speak and reads the agent's answer aloud; it never answers.
+	Realtime  Slot      `json:"realtime,omitzero"`
 	Execution Execution `json:"execution,omitzero"`
 	// Sandbox is where a run's tools execute: the file tools, the shell
 	// and stdio MCP servers, in an instance of the run's own. docker (the
@@ -194,7 +200,7 @@ func CheckGitHubLinks(v string) error {
 
 // GitHubLinksPublished reports whether posts on GitHub may link to the
 // console, from server.github_links, the sign-in kind and the console's
-// public URL. auto links only under oidc (or its alias okta) at a public
+// public URL. auto links only under oidc (or its alias okta) or iap at a public
 // address (publicHost): under tailscale the console is on the owner's
 // tailnet, dev and mock answer on loopback, and a private address cannot
 // be opened from the internet either, so a reader on GitHub could not open
@@ -209,7 +215,7 @@ func GitHubLinksPublished(setting, authKind, publicURL string) bool {
 	default:
 		return false
 	}
-	if authKind != "oidc" && authKind != "okta" {
+	if authKind != "oidc" && authKind != "okta" && authKind != "iap" {
 		return false
 	}
 	u, err := url.Parse(publicURL)
@@ -337,6 +343,36 @@ type OIDC struct {
 	ClientSecret *Ref   `json:"client_secret,omitempty"`
 	Audience     string `json:"audience"`
 }
+
+// IAP is the iap kind's block: Google Cloud Identity-Aware Proxy in front of
+// a proxy in the same pod, which forwards to humagen on loopback.
+type IAP struct {
+	// Audience is the aud IAP signs for:
+	// /projects/<number>/global/backendServices/<id>.
+	Audience string `json:"audience"`
+	// Domain, when set, is the only Google Workspace or Cloud Identity
+	// domain (the hd claim) let in.
+	Domain string `json:"domain,omitempty"`
+}
+
+// iapAudience is the aud IAP writes for a global backend service.
+var iapAudience = regexp.MustCompile(`^/projects/[0-9]+/global/backendServices/[0-9]+$`)
+
+// CheckIAPAudience refuses an audience that is not the aud IAP writes for a
+// global backend service: /projects/<number>/global/backendServices/<id>.
+// The server checks -iap-audience (or $HUMAGEN_IAP_AUDIENCE) with it at
+// start, and config check the iap block's.
+func CheckIAPAudience(aud string) error {
+	if !iapAudience.MatchString(aud) {
+		return fmt.Errorf("an IAP audience is /projects/<number>/global/backendServices/<id>, not %q", aud)
+	}
+	return nil
+}
+
+// ProxiedSignIn reports whether, under the sign-in kind auth, a proxy on this
+// host signs people in and the server makes the credential of each process it
+// starts itself: tailscale and iap.
+func ProxiedSignIn(auth string) bool { return auth == "tailscale" || auth == "iap" }
 
 // Mock is the mock kind's block: a loopback development identity provider.
 type Mock struct {
@@ -759,7 +795,7 @@ func (s System) check(kinds Kinds) error {
 	slots := []struct {
 		name string
 		slot Slot
-	}{{SlotAuth, sp.Auth.Slot}, {SlotStores, sp.Stores}, {SlotBus, sp.Bus}, {SlotBlobs, sp.Blobs}, {SlotEmbedder, sp.Knowledge.Embedder}, {SlotSpeech, sp.Speech}, {SlotDeploy, sp.Deploy}, {SlotSandbox, sp.Sandbox}, {SlotEgress, sp.Egress}}
+	}{{SlotAuth, sp.Auth.Slot}, {SlotStores, sp.Stores}, {SlotBus, sp.Bus}, {SlotBlobs, sp.Blobs}, {SlotEmbedder, sp.Knowledge.Embedder}, {SlotSpeech, sp.Speech}, {SlotRealtime, sp.Realtime}, {SlotDeploy, sp.Deploy}, {SlotSandbox, sp.Sandbox}, {SlotEgress, sp.Egress}}
 	for _, e := range sp.Extensions {
 		slots = append(slots, struct {
 			name string
@@ -805,6 +841,9 @@ func (s System) check(kinds Kinds) error {
 	if err := checkSpeech(sp.Speech); err != nil {
 		return err
 	}
+	if err := checkRealtime(sp.Realtime); err != nil {
+		return err
+	}
 	return checkEmbedder(sp.Knowledge.Embedder)
 }
 
@@ -831,7 +870,7 @@ func checkEmbedder(e Slot) error {
 // checked when the file is read.
 func builtinBlock(slot, kind string) (any, bool) {
 	switch slot + "." + kind {
-	case "auth.dev", "auth.tailscale", "stores.memory", "bus.memory", "blobs.memory", "deploy.local", "sandbox.unisolated", "embedder.none", "egress.none", "speech.none":
+	case "auth.dev", "auth.tailscale", "stores.memory", "bus.memory", "blobs.memory", "deploy.local", "sandbox.unisolated", "embedder.none", "egress.none", "speech.none", "realtime.none":
 		return &struct{}{}, true
 	case "deploy.compose":
 		return &Compose{}, true
@@ -839,6 +878,8 @@ func builtinBlock(slot, kind string) (any, bool) {
 		return &Kubernetes{}, true
 	case "auth.oidc":
 		return &OIDC{}, true
+	case "auth.iap":
+		return &IAP{}, true
 	case "auth.mock":
 		return &Mock{}, true
 	case "bus.postgres":
@@ -862,6 +903,8 @@ func builtinBlock(slot, kind string) (any, bool) {
 		return &ModelBlock{}, true
 	case "speech.groq", "speech.openai":
 		return &GroqSpeech{}, true
+	case "realtime.openai":
+		return &RealtimeVoice{}, true
 	case "connectors.snowflake":
 		return &SnowflakeConnector{}, true
 	case "connectors.gcs", "connectors.s3":
@@ -911,6 +954,13 @@ func checkBlock(where string, blk any) error {
 	case *OIDC:
 		if b.Issuer == "" || b.ClientID == "" || b.Audience == "" {
 			return fmt.Errorf("%s: issuer, client_id and audience are required", where)
+		}
+	case *IAP:
+		// Empty is $HUMAGEN_IAP_AUDIENCE, read when the server starts.
+		if b.Audience != "" {
+			if err := CheckIAPAudience(b.Audience); err != nil {
+				return fmt.Errorf("%s: %w", where, err)
+			}
 		}
 	case *URLBlock:
 		if !b.URL.Set() {

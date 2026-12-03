@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSharedPrefixIsPinnedAndTamperingFailsClosed(t *testing.T) {
@@ -104,6 +105,18 @@ func TestPlatformTellsTheModelNotToGuess(t *testing.T) {
 	for _, want := range []string{"You already have this conversation", "Never guess a tool's name", "Settings > Connections"} {
 		if !strings.Contains(Platform, want) {
 			t.Errorf("the platform layer does not say %q", want)
+		}
+	}
+}
+
+func TestRequestedAtIsInTheZoneOrUTC(t *testing.T) {
+	at := time.Date(2026, 12, 2, 18, 2, 45, 0, time.UTC)
+	if got, want := RequestedAt(at, "America/Chicago"), "Wednesday, 2 December 2026 at 12:02 (America/Chicago, UTC-06:00)"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	for _, zone := range []string{"", "Not/AZone"} {
+		if got, want := RequestedAt(at, zone), "Wednesday, 2 December 2026 at 18:02 (UTC, UTC+00:00)"; got != want {
+			t.Fatalf("%q: got %q, want %q", zone, got, want)
 		}
 	}
 }

@@ -9,6 +9,8 @@ import {
 } from "@humagen/core";
 import { XIcon } from "@humagen/render-web";
 import type { ReactNode } from "react";
+import { BrandMark } from "./BrandMark.tsx";
+import type { Branding } from "./branding.ts";
 import { ago, RowButton, Section, textAction } from "./ui.tsx";
 
 /** The urgency word's tint, the same tones the Notifications list uses. */
@@ -17,9 +19,19 @@ const URGENCY_TINT: Partial<Record<string, string>> = {
   warning: "text-aui-warn",
 };
 
-/** Before the first message, the prompt is the page. Chat owns its controls and submission. */
+/**
+ * Before the first message, the prompt is the page. Chat owns its controls and submission.
+ *
+ * The headline mark is the product at rest: Humagen's mark, in the brand's
+ * own ink, makes one small hop about every 7 seconds, and it thinks from
+ * Send until the conversation opens (`sending`). It is the one thing on Home
+ * that moves while Home waits on the person, by the owner's exception
+ * (DES-094). A workspace's own logo is still, and so is reduced motion.
+ */
 export function HomePage({
   greeting,
+  branding,
+  sending = false,
   canRun,
   hasAgents,
   banner,
@@ -28,6 +40,9 @@ export function HomePage({
 }: {
   banner?: HomeAnnouncement;
   greeting: string;
+  branding?: Branding;
+  /** A first message is on its way: the mark thinks until its conversation opens. */
+  sending?: boolean;
   canRun: boolean;
   hasAgents: boolean;
   /** Optional project and artifact shortcuts under the prompt. */
@@ -35,35 +50,35 @@ export function HomePage({
   children: ReactNode;
 }) {
   return (
-    // Optional sections flow below the desktop prompt and above the phone's
-    // bottom composer. Their arrival must not recenter the greeting or prompt.
-    // On a desktop the top padding puts the greeting and prompt a little above
-    // the middle of the page, at any height.
     <section
       aria-label="New session"
-      className="humagen-home aui-scroll humagen-fade relative flex min-h-0 flex-1 flex-col overflow-y-auto pt-8 pb-2 md:pt-[clamp(2rem,calc(45dvh-5rem),24rem)] md:pb-8"
+      className="humagen-home aui-scroll humagen-fade relative min-h-0 flex-1 overflow-y-auto md:pb-8"
     >
-      <div className="flex w-full min-w-0 flex-1 flex-col md:block md:flex-none">
+      <div className="humagen-home-layout mx-auto flex w-full max-w-2xl flex-col">
         {banner && <AnnouncementBanner announcement={banner} />}
-        <h1 className="humagen-display px-6 pb-6 text-center text-[2rem] font-semibold leading-tight text-aui-fg max-md:mt-[clamp(1rem,16dvh,9rem)]">
-          {greeting}
-        </h1>
-        {!canRun ? (
-          <p className="px-6 text-center text-aui-sm text-aui-muted max-md:order-last max-md:mt-auto max-md:pb-6">
-            You do not have permission to start conversations in this workspace.
-          </p>
-        ) : !hasAgents ? (
-          <p className="px-6 text-center text-aui-sm text-aui-muted max-md:order-last max-md:mt-auto max-md:pb-6">
-            An agent needs to be configured before you can start a conversation.
-          </p>
-        ) : (
-          <div
-            data-layer="sticky"
-            className="flex flex-col max-md:sticky max-md:bg-aui-bg max-md:gap-2 max-md:bottom-0 max-md:z-10 max-md:order-last max-md:mt-auto max-md:pt-2"
-          >
-            {children}
-          </div>
-        )}
+        <div className="humagen-home-greeting flex items-center justify-center gap-2 px-4 pb-6">
+          {branding && (
+            <span aria-hidden className="flex shrink-0 text-aui-fg">
+              <BrandMark branding={branding} prominent motion={sending ? "thinking" : "idle"} />
+            </span>
+          )}
+          <h1 className="humagen-display text-balance text-center text-[clamp(1.5rem,3vw,2rem)] font-medium leading-tight text-aui-fg">
+            {greeting}
+          </h1>
+        </div>
+        <div className="humagen-home-prompt">
+          {!canRun ? (
+            <p className="px-6 text-center text-aui-sm text-aui-muted">
+              You do not have permission to start conversations in this workspace.
+            </p>
+          ) : !hasAgents ? (
+            <p className="px-6 text-center text-aui-sm text-aui-muted">
+              An agent needs to be configured before you can start a conversation.
+            </p>
+          ) : (
+            children
+          )}
+        </div>
         {below && <div className="max-md:pb-6">{below}</div>}
       </div>
     </section>
@@ -79,8 +94,9 @@ export type Loaded<T> = { state: "loading" } | { state: "failed" } | { state: "r
  * in all) and What's new (announcements in their projects, unread marked,
  * where each was posted). Every row opens where it lives. A box with nothing
  * in it says so; a person with nothing in either is told what Home is for, in
- * one box. A box left out is one the person may not read. Nothing here moves:
- * it waits on the person.
+ * one box. A box left out is one the person may not read. Nothing in these
+ * boxes moves: they wait on the person. The one thing on Home that moves is
+ * its headline mark (`HomePage`).
  */
 export function HomeBoxes({
   notifications,

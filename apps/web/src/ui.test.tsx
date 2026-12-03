@@ -1914,7 +1914,9 @@ test("SessionGauge: the bottom edge follows the binding limit, and without one i
 
 test("every custom property the console reads is one it defines", () => {
   const dir = new URL("./", import.meta.url);
-  const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+  const css = ["./styles.css", "../../../packages/render-web/src/foundation.css"]
+    .map((file) => readFileSync(new URL(file, dir), "utf8"))
+    .join("\n");
   const sources = readdirSync(dir).filter((f) => /\.(tsx|ts)$/.test(f) && !f.includes(".test."));
   const code = sources.map((f) => readFileSync(new URL(f, dir), "utf8")).join("\n");
   // Defined in the stylesheet, or set inline on an element as a custom property.
@@ -2201,18 +2203,18 @@ test("a run held at a limit reads in the mailbox as a grant or a stop, with the 
 });
 
 test("under a hub's tabs, a page whose title repeats the open tab says it once", async () => {
-  const { HubTabLabel, Page } = await import("./ui.tsx");
+  const { PageChrome, Page } = await import("./ui.tsx");
   const hub = renderToStaticMarkup(
-    <HubTabLabel.Provider value="Agents">
+    <PageChrome.Provider value={{ hubLabel: "Agents" }}>
       <Page title="Agents">body</Page>
-    </HubTabLabel.Provider>,
+    </PageChrome.Provider>,
   );
   assert.match(hub, /<h1 class="sr-only">Agents<\/h1>/);
   // A page inside the hub with its own name keeps its visible title.
   const detail = renderToStaticMarkup(
-    <HubTabLabel.Provider value="Agents">
+    <PageChrome.Provider value={{ hubLabel: "Agents" }}>
       <Page title="lead">body</Page>
-    </HubTabLabel.Provider>,
+    </PageChrome.Provider>,
   );
   assert.doesNotMatch(detail, /class="sr-only">lead/);
   assert.match(detail, />lead<\/h1>/);

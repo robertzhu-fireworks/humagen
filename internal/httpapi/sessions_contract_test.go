@@ -36,6 +36,16 @@ func exerciseSessionContract(t *testing.T, c *contract) map[string]string {
 	c.call(token, "POST", "/api/sessions/{id}/messages", path+"/messages", `{"text":"@helper independent check","agent":"helper","fresh":true}`, 201)
 	c.call(token, "POST", "/api/sessions/{id}/people", path+"/people", `{"person":"ben"}`, 200)
 	c.call(token, "POST", "/api/sessions/{id}/links", path+"/links", fmt.Sprintf(`{"target":%q,"kind":"evidence"}`, child.str("id")), 204)
+	// Who answers the session's untagged messages, and a handoff to another agent.
+	c.call(token, "PUT", "/api/threads/{id}/who-answers", "/api/threads/"+id+"/who-answers", `{"mode":"named"}`, 200)
+	c.call(token, "PUT", "/api/threads/{id}/who-answers", "/api/threads/"+id+"/who-answers", `{"mode":"everyone"}`, 400)
+	c.call(token, "PUT", "/api/threads/{id}/who-answers", "/api/threads/"+id+"/who-answers", `{"mode":""}`, 200)
+	c.call(token, "POST", "/api/agents", "/api/agents", `{"name":"scribe","model":"offline","provider":"offline","system_prompt":"Write."}`, 201)
+	handed := c.call(token, "POST", "/api/sessions/{id}/handoff", path+"/handoff", `{"agent":"scribe"}`, 200)
+	if handed.str("agent") != "scribe" {
+		t.Fatalf("handed off: %s", handed.raw)
+	}
+	c.call(token, "POST", "/api/sessions/{id}/handoff", path+"/handoff", `{"agent":"scribe"}`, 400)
 	runID := ""
 	for _, msg := range sliceOf(root.field("messages")) {
 		if run := obj(obj(msg)["run"]); run != nil {
@@ -46,6 +56,11 @@ func exerciseSessionContract(t *testing.T, c *contract) map[string]string {
 		t.Fatal("session has no accepted run")
 	}
 	c.settled(token, runID)
+	// A side thread, the caller's alone, from the session as it stands.
+	side := c.call(token, "POST", "/api/sessions/{id}/side", path+"/side", `{"text":"Between us, is it healthy?"}`, 201)
+	if th := obj(side.field("thread")); obj(th["session"])["side"] != true || th["visibility"] != "private" {
+		t.Fatalf("the side thread is %s", side.raw)
+	}
 	c.call(token, "GET", "/api/sessions/{id}", path+"?around="+runID, "", 200)
 	c.call(token, "GET", "/api/sessions/{id}", path+"?around=missing", "", 404)
 	c.call(token, "GET", "/api/sessions/{id}", path+"?around="+runID+"&before=bad", "", 400)
@@ -71,6 +86,13 @@ func exerciseSessionContract(t *testing.T, c *contract) map[string]string {
 	c.call(token, "GET", "/api/sessions/{id}/messages/{mid}/attachments/{n}", attached+"1", "", 404)
 	c.call(token, "GET", "/api/sessions/{id}/messages/{mid}/attachments/{n}", attached+"x", "", 400)
 	c.call(token, "PATCH", "/api/alerts/{id}", "/api/alerts/"+alert.str("id"), `{"state":"resolved"}`, 200)
+	// The session's own memory: kept, read, approved and removed.
+	kept := c.call(token, "POST", "/api/sessions/{id}/memory", path+"/memory", `{"text":"The service runs in two regions.","kind":"fact"}`, 201)
+	c.call(token, "POST", "/api/sessions/{id}/memory", path+"/memory", `{"text":""}`, 400)
+	c.call(token, "GET", "/api/sessions/{id}/memory", path+"/memory", "", 200)
+	c.call(token, "POST", "/api/sessions/{id}/memory/approve", path+"/memory/approve", fmt.Sprintf(`{"ids":[%q]}`, kept.str("id")), 200)
+	c.call(token, "DELETE", "/api/sessions/{id}/memory/{note}", path+"/memory/"+kept.str("id"), "", 204)
+	c.call(token, "DELETE", "/api/sessions/{id}/memory/{note}", path+"/memory/"+kept.str("id"), "", 404)
 	c.call(token, "POST", "/api/sessions/{id}/stop", path+"/stop", `{"children":true}`, 204)
 	exerciseMessagesContract(t, c, token, f.person(t, "session-contract", "cy", "Cy", "humagen-operators"))
 	// Streaming bodies have their own reconnect test. Validate the first real

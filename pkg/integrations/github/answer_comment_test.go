@@ -15,8 +15,13 @@ import (
 // arrow at its end links to. While the run works, one status line stands in.
 func TestTheCommentIsTheAnswerAndALinkToItsSession(t *testing.T) {
 	fake := github.NewFake()
-	c, err := github.New(github.Config{API: fake, Owners: []string{"urmzd"}, Interval: -1,
-		SessionLink: func(v transport.View) string { return "https://console.example/sessions/s_" + v.RunID }})
+	c, err := github.New(github.Config{DeliveredReview: answerReview, API: fake, Owners: []string{"urmzd"}, Interval: -1,
+		SessionLink: func(v transport.View) string { return "https://console.example/sessions/s_" + v.RunID },
+		RepositoryGuidance: func(transport.View) *event.ContextLoaded {
+			return &event.ContextLoaded{Repository: "github.com/urmzd/repo", Ref: strings.Repeat("a", 40),
+				Files: []event.ContextFile{{Path: "AGENTS.md", Status: "given"}, {Path: "PRIVATE.md", Status: "skipped"}}}
+		},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +46,7 @@ func TestTheCommentIsTheAnswerAndALinkToItsSession(t *testing.T) {
 		}
 	}
 	body := fake.Comments()[0].Body
-	want := "It retries the sink twice. [↗](https://console.example/sessions/s_run_1)"
+	want := "It retries the sink twice. [↗](https://console.example/sessions/s_run_1)\n\n<sub>Followed AGENTS.md from urmzd/repo@aaaaaaa</sub>"
 	if body != want {
 		t.Fatalf("the finished comment is\n%s\nwant\n%s", body, want)
 	}

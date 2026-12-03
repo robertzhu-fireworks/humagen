@@ -1,0 +1,17 @@
+/* Public interface foundation. Humagen maintains this file and O4VE vendors it. */
+:root {
+  --foundation-font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --foundation-font-mono:
+    "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    monospace;
+  --foundation-heading-weight: 600;
+  --foundation-heading-tracking: -0.012em;
+  --foundation-hero-size: clamp(2.25rem, 5vw, 4.25rem);
+  --foundation-space: 0.25rem;
+  --foundation-gutter: calc(var(--foundation-space) * 5);
+  --foundation-gutter-wide: calc(var(--foundation-space) * 10);
+  --foundation-control-radius: calc(0.6rem - 2px);
+  --foundation-panel-radius: 0.8rem;
+  --foundation-touch-height: calc(var(--foundation-space) * 11);
+  --foundation-rule: 1px;
+}

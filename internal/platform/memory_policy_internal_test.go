@@ -22,7 +22,7 @@ func TestAutomaticNotesRespectReadContextPolicy(t *testing.T) {
 		if _, err := p.Operations.SetPolicy("t", operations.Policy{Scope: policy.Scope, Rules: map[operations.Category]operations.Level{operations.ReadContext: decision}}, policy.Version, "ada", time.Now()); err != nil {
 			t.Fatal(err)
 		}
-		got := p.turnContext("t", "", "", "a", "ada", "Hello", map[string]string{})
+		_, got, _ := p.turnContext("t", "", "", "a", "ada", "Hello", map[string]string{})
 		if strings.Contains(got, "quarterly review") != (decision == operations.Allow) {
 			t.Fatalf("%s: %s", decision, got)
 		}
@@ -31,7 +31,7 @@ func TestAutomaticNotesRespectReadContextPolicy(t *testing.T) {
 	if _, err := p.Operations.SetPolicy("t", operations.Policy{Scope: policy.Scope, Rules: map[operations.Category]operations.Level{operations.ReadContext: operations.Allow}}, policy.Version, "ada", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if got := p.turnContext("t", "", "", "a", "ada", "Hello", map[string]string{operations.MetaForceAsk: "true"}); strings.Contains(got, "quarterly review") {
+	if _, got, _ := p.turnContext("t", "", "", "a", "ada", "Hello", map[string]string{operations.MetaForceAsk: "true"}); strings.Contains(got, "quarterly review") {
 		t.Fatal("dry run consumed notes before approval")
 	}
 }

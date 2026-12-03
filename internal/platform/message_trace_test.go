@@ -9,6 +9,7 @@ import (
 
 	"github.com/urmzd/saige/agent/agenttest"
 	saigetypes "github.com/urmzd/saige/agent/types"
+	"github.com/urmzd/saige/flow/event"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/wire"
@@ -111,7 +112,7 @@ func TestAMessagesTraceShowsTheRootAndWhatTheAgentItCalledDid(t *testing.T) {
 		t.Fatalf("the child's context reads = %+v", child.Context)
 	}
 	read := child.Context[0]
-	if read.Request != "what they said about the release" || !strings.HasPrefix(read.Reference, "console://") || !strings.Contains(read.Summary, "did not come from another place") || len(read.Sources) != 0 || read.Withheld {
+	if read.Request != "what they said about the release" || !strings.HasPrefix(read.Reference, "console://") || !strings.Contains(read.Summary, "made for no one") || len(read.Sources) != 0 || read.Withheld {
 		t.Fatalf("the context read = %+v", read)
 	}
 	if len(child.Approvals) != 1 {
@@ -161,6 +162,25 @@ func TestAMessagesTraceShowsTheRootAndWhatTheAgentItCalledDid(t *testing.T) {
 
 func TestAMessagesTraceLeavesOutACalledAgentItsReaderMayNotRead(t *testing.T) {
 	p, v, ops := tracedDeploy(t)
+	guidance := event.ContextLoaded{
+		Repository: "github.com/acme/ops", Ref: strings.Repeat("a", 40), Digest: "fixture",
+		Files: []event.ContextFile{{Path: "operations/AGENTS.md", Format: "agents-md", Status: "given"}},
+	}
+	if err := p.Journal.Append(event.Envelope{
+		ID: ops.ID + ":guidance", Tenant: ops.Tenant, Run: ops.ID, Agent: ops.Agent,
+		Type: guidance.Type(), Data: guidance, Time: ops.UpdatedAt,
+	}, runs.OriginAPI); err != nil {
+		t.Fatal(err)
+	}
+	visible, err := p.MessageTrace(t.Context(), operator, v.ID+":"+ops.ID)
+	if err != nil || len(visible.Nodes) != 1 {
+		t.Fatalf("readable trace = %+v, %v", visible, err)
+	}
+	got := visible.Nodes[0].RepositoryContext
+	if got == nil || got.Repository != guidance.Repository || got.Ref != guidance.Ref ||
+		len(got.Files) != 1 || got.Files[0].Path != guidance.Files[0].Path {
+		t.Fatalf("repository guidance = %+v", got)
+	}
 	if _, err := p.CreateProject(t.Context(), tenant, projects.Writer{By: "olu"}, platform.ProjectInput{Name: "Vault", Kind: projects.Account}); err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +200,7 @@ func TestAMessagesTraceLeavesOutACalledAgentItsReaderMayNotRead(t *testing.T) {
 		t.Fatalf("the call to an agent out of reach = %+v", calls)
 	}
 	raw, _ := json.Marshal(tr)
-	if strings.Contains(string(raw), ops.ID) || strings.Contains(string(raw), "plan.md") || strings.Contains(string(raw), "what they said about the release") || strings.Contains(string(raw), "Shipped.") {
+	if strings.Contains(string(raw), ops.ID) || strings.Contains(string(raw), "plan.md") || strings.Contains(string(raw), "what they said about the release") || strings.Contains(string(raw), "Shipped.") || strings.Contains(string(raw), "operations/AGENTS.md") {
 		t.Fatalf("the trace shows what ops did: %s", raw)
 	}
 	if byRun, err := p.MessageTrace(t.Context(), operator, v.ID+":"+ops.ID); err != nil || len(byRun.Nodes) != 0 || byRun.Hidden != 1 {
