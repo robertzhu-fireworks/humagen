@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.251.0 (2026-12-03)
+
+### Features
+
+- **journal**: read Saige repository guidance records (#685) ([af41a56](https://github.com/urmzd/humagen/commit/af41a56afc6fd9df610571df80f28114d6c61c5a))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.250.0...v0.251.0)
+
+
 ## 0.249.0 (2026-12-03)
 
 ### Features
