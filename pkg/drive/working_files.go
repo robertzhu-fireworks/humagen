@@ -2,8 +2,10 @@ package drive
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/urmzd/humagen/pkg/state"
 )
@@ -16,6 +18,32 @@ func (s *Store) workingFilesImported(ctx context.Context, tenant string, tree Tr
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// OpenWorkingFiles returns the current working files and records their use.
+// An expired tree with no active pins is dropped before it can be reopened.
+func (s *Store) OpenWorkingFiles(ctx context.Context, tenant, thread string, expiresBefore time.Time) (Version, error) {
+	tree := Files(thread)
+	if !expiresBefore.IsZero() {
+		if err := s.drop(ctx, tenant, tree, "retention", expiresBefore); err != nil {
+			return Version{}, err
+		}
+	}
+	var current Version
+	err := state.Retry(func() error {
+		h, rev, err := s.head(ctx, tenant, tree)
+		if err != nil {
+			return err
+		}
+		current, err = s.version(ctx, tenant, h, h.Version)
+		if err != nil || rev == state.Missing {
+			return err
+		}
+		h.Touched = s.now().UTC()
+		raw, _ := json.Marshal(h)
+		return s.st.Write(ctx, nsTrees, state.PutAt(tenant, headKey(tree), raw, rev))
+	})
+	return current, err
 }
 
 // ImportWorkingFiles copies the regular files from the root of an old scratch

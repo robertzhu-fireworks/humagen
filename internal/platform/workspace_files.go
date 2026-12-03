@@ -38,6 +38,11 @@ func (a lockedWorkspaceArea) close() error {
 	return a.fileArea.close()
 }
 
+type workspaceFileArea interface {
+	fileArea
+	remove(context.Context, string) error
+}
+
 type WorkspaceFile struct {
 	Path     string `json:"path"`
 	Size     int64  `json:"size"`
@@ -183,6 +188,17 @@ func (p *Platform) WorkspaceFiles(ctx context.Context, who auth.Principal, id st
 }
 
 func (p *Platform) workspaceSnapshot(ctx context.Context, tenant, id string) ([]WorkspaceFile, error) {
+	if p.sharedWorkingFiles() {
+		area, err := p.workingTreeArea(ctx, tenant, id)
+		if err != nil {
+			return nil, err
+		}
+		files := make([]WorkspaceFile, 0, len(area.head.Entries))
+		for _, entry := range area.head.Entries {
+			files = append(files, WorkspaceFile{Path: entry.Path, Size: entry.Size, Revision: entry.Hash})
+		}
+		return files, nil
+	}
 	p.workspaceMu.Lock()
 	defer p.workspaceMu.Unlock()
 	out := []WorkspaceFile{}
@@ -275,6 +291,18 @@ func (p *Platform) readWorkspace(ctx context.Context, who auth.Principal, id, na
 	if _, err := p.workspaceThread(who, id); err != nil {
 		return "", nil, err
 	}
+	if p.sharedWorkingFiles() {
+		clean, err := cleanPath(name)
+		if err != nil {
+			return "", nil, err
+		}
+		area, err := p.workingTreeArea(ctx, who.Tenant, id)
+		if err != nil {
+			return "", nil, err
+		}
+		data, err := area.read(ctx, clean)
+		return clean, data, err
+	}
 	p.workspaceMu.Lock()
 	defer p.workspaceMu.Unlock()
 	root, err := p.openSandbox(who.Tenant, id)
@@ -295,7 +323,7 @@ func (p *Platform) readWorkspace(ctx context.Context, who auth.Principal, id, na
 
 // changeWorkspace holds the same admission lock that starts runs, and the
 // file lock used by run copyback. A stale content hash never overwrites data.
-func (p *Platform) changeWorkspace(ctx context.Context, who auth.Principal, id, name, revision string, change func(threads.Thread, rootArea, string) error) error {
+func (p *Platform) changeWorkspace(ctx context.Context, who auth.Principal, id, name, revision string, change func(threads.Thread, workspaceFileArea, string) error) error {
 	mu := p.moves.of(who.Tenant, id)
 	mu.Lock()
 	defer mu.Unlock()
@@ -307,6 +335,24 @@ func (p *Platform) changeWorkspace(ctx context.Context, who auth.Principal, id, 
 	}
 	if err := p.workspaceMayWrite(ctx, who, th); err != nil {
 		return err
+	}
+	if p.sharedWorkingFiles() {
+		clean, err := cleanPath(name)
+		if err != nil {
+			return err
+		}
+		area, err := p.workingTreeArea(ctx, who.Tenant, id)
+		if err != nil {
+			return err
+		}
+		entry, exists := area.head.Lookup(clean)
+		if !exists && revision != "" {
+			return fmt.Errorf("%w: the file was removed; refresh before saving", ErrWorkspaceConflict)
+		}
+		if exists && entry.Hash != revision {
+			return fmt.Errorf("%w: the file changed; refresh before saving", ErrWorkspaceConflict)
+		}
+		return change(th, area, clean)
 	}
 	p.workspaceMu.Lock()
 	defer p.workspaceMu.Unlock()
@@ -348,7 +394,7 @@ func (p *Platform) WriteWorkspaceFile(ctx context.Context, who auth.Principal, i
 		return WorkspaceFileContent{}, fmt.Errorf("%w: provide UTF-8 text of at most %d bytes", ErrSandbox, MaxFileBytes)
 	}
 	var out WorkspaceFileContent
-	err := p.changeWorkspace(ctx, who, id, in.Path, in.Revision, func(_ threads.Thread, area rootArea, clean string) error {
+	err := p.changeWorkspace(ctx, who, id, in.Path, in.Revision, func(_ threads.Thread, area workspaceFileArea, clean string) error {
 		if in.Revision != "" {
 			data, err := area.read(ctx, clean)
 			if err != nil {
@@ -369,7 +415,7 @@ func (p *Platform) DeleteWorkspaceFile(ctx context.Context, who auth.Principal, 
 	if revision == "" {
 		return fmt.Errorf("%w: a current revision is required", ErrWorkspaceConflict)
 	}
-	return p.changeWorkspace(ctx, who, id, name, revision, func(_ threads.Thread, area rootArea, clean string) error { return area.remove(clean) })
+	return p.changeWorkspace(ctx, who, id, name, revision, func(_ threads.Thread, area workspaceFileArea, clean string) error { return area.remove(ctx, clean) })
 }
 
 func (p *Platform) PublishWorkspaceFile(ctx context.Context, who auth.Principal, id string, in WorkspaceFilePublish) (artifacts.Artifact, error) {
@@ -380,7 +426,7 @@ func (p *Platform) PublishWorkspaceFile(ctx context.Context, who auth.Principal,
 		return artifacts.Artifact{}, fmt.Errorf("%w: a current revision is required", ErrWorkspaceConflict)
 	}
 	var out artifacts.Artifact
-	err := p.changeWorkspace(ctx, who, id, in.Path, in.Revision, func(th threads.Thread, area rootArea, clean string) error {
+	err := p.changeWorkspace(ctx, who, id, in.Path, in.Revision, func(th threads.Thread, area workspaceFileArea, clean string) error {
 		var err error
 		out, err = p.publishFrom(ctx, area, Publication{Tenant: who.Tenant, Thread: id, Project: th.Project, By: who.Subject, Path: clean, Title: in.Title})
 		return err
