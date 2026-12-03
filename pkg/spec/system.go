@@ -66,10 +66,12 @@ type System struct {
 // SystemSpec is a System document's spec.
 type SystemSpec struct {
 	Connections *ConnectionAuthorization `json:"connections,omitempty"`
+	A2APeers    map[string]A2APeer       `json:"a2a_peers,omitempty"`
 	// Branding is the deployment's look and name in the console.
 	Branding      Branding             `json:"branding,omitzero"`
 	Notifications NotificationSettings `json:"notifications,omitzero"`
 	Server        Server               `json:"server,omitzero"`
+	Telemetry     Telemetry            `json:"telemetry,omitzero"`
 	Auth          Auth                 `json:"auth,omitzero"`
 	Stores        Slot                 `json:"stores,omitzero"`
 	Bus           Slot                 `json:"bus,omitzero"`
@@ -154,6 +156,7 @@ type Server struct {
 	Addr        string `json:"addr,omitempty"`
 	PublicURL   string `json:"public_url,omitempty"`
 	WebhookAddr string `json:"webhook_addr,omitempty"`
+	A2A         A2A    `json:"a2a,omitzero"`
 	// MetricsAddr is a second listener that serves only this process's
 	// metrics, at /metrics, with no sign-in. Left out, none is served.
 	MetricsAddr string  `json:"metrics_addr,omitempty"`
@@ -814,6 +817,15 @@ func (s System) check(kinds Kinds) error {
 		return fmt.Errorf("system: %w", err)
 	}
 	if err := sp.Server.check(); err != nil {
+		return fmt.Errorf("system: %w", err)
+	}
+	if err := sp.Telemetry.Check(); err != nil {
+		return fmt.Errorf("system: %w", err)
+	}
+	if err := sp.Server.A2A.Check(sp.Server.PublicURL, sp.Auth.Kind); err != nil {
+		return fmt.Errorf("system: %w", err)
+	}
+	if err := CheckA2APeers(sp.A2APeers); err != nil {
 		return fmt.Errorf("system: %w", err)
 	}
 	if sp.Bus.Kind == "redis" {

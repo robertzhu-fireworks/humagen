@@ -167,6 +167,10 @@ may read. A project record from before roles reads as everyone owning it,
 which is what any operator could do to it; the workspace reads as everyone a
 member, owned by `projects:govern`.
 
+The Agent2Agent endpoint uses the `a2a:use` machine scope. The deployment
+also binds it to one tenant, token subject, project and agent. A caller must
+still be a member of the project. See [Agent2Agent ingress](spec.md#agent2agent-ingress).
+
 Voice notes have one permission, `speech:write`: sending a recording from
 the console to be transcribed. The built-in operator role holds it (`allow
 write on ... speech`), and so do manager and admin; a policy file that lists

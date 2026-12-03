@@ -13,6 +13,7 @@ import (
 	"github.com/urmzd/humagen/pkg/call"
 	"github.com/urmzd/humagen/pkg/inbox"
 	"github.com/urmzd/humagen/pkg/operations"
+	"github.com/urmzd/humagen/pkg/orchestration"
 	"github.com/urmzd/humagen/pkg/runs"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/event"
@@ -40,7 +41,11 @@ func (p *Platform) checkOperationCall(ctx context.Context, parent runs.Run, req 
 	}
 	if level == operations.Ask && !approvedCall(ctx, req.Agent) {
 		info, _ := saigetypes.ToolCallInfoFromContext(ctx)
-		approved := p.approvedCallTo(parent.Tenant, parent.ID, info.ID+":action", "tool:"+ToolAgent)
+		tool := ToolAgent
+		if workflow, _ := ctx.Value(workflowActionKey{}).(bool); workflow {
+			tool = orchestration.ToolName
+		}
+		approved := p.approvedCallTo(parent.Tenant, parent.ID, info.ID+":action", "tool:"+tool)
 		if r, ok := ctx.Value(operationRequestKey{}).(runtime.Request); ok && r.Resume != nil {
 			if a, ok := r.Resume.Answers[info.ID]; ok && a.Decision == event.DecisionApprove {
 				approved = true

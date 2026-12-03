@@ -21,6 +21,7 @@ import (
 
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/pkg/approve"
+	"github.com/urmzd/humagen/pkg/orchestration"
 )
 
 // ErrInvalidAgent reports a definition that will not be accepted. Callers match with
@@ -199,6 +200,8 @@ type AgentSpec struct {
 	// Skills is what the agent may do with the skill library beyond the
 	// skills a person names. Nil loads none.
 	Skills *Skills `json:"skills,omitempty"`
+	// Workflows are the operator-authored graphs and swarms this revision may run.
+	Workflows []orchestration.Workflow `json:"workflows,omitempty"`
 }
 
 // The values Review.Approve takes.
@@ -444,6 +447,7 @@ func (s AgentSpec) Clone() AgentSpec {
 		s.Package = &base
 	}
 	s.Tools = slices.Clone(s.Tools)
+	s.Workflows = orchestration.Clone(s.Workflows)
 	s.Fallbacks = slices.Clone(s.Fallbacks)
 	s.FallbackOn = slices.Clone(s.FallbackOn)
 	s.Approvals = slices.Clone(s.Approvals)
@@ -513,7 +517,8 @@ func (s AgentSpec) Normalize() AgentSpec {
 			Approve: strings.ToLower(strings.TrimSpace(s.Review.Approve)),
 			BlockOn: strings.ToLower(strings.TrimSpace(s.Review.BlockOn)),
 		},
-		Skills: normalizeSkills(s.Skills),
+		Skills:    normalizeSkills(s.Skills),
+		Workflows: orchestration.Clone(s.Workflows),
 	}
 	if len(s.Sources) > 0 {
 		sources := make([]Source, 0, len(s.Sources))
@@ -686,8 +691,25 @@ func (s AgentSpec) ValidateAccepting(providers []string, accept func(string) boo
 	if err := validSkills(c); err != nil {
 		return err
 	}
+	if err := validWorkflows(c); err != nil {
+		return err
+	}
 	return validOutput(c)
 }
+
+func validWorkflows(c AgentSpec) error {
+	if slices.Contains(c.Tools, orchestration.ToolName) != (len(c.Workflows) > 0) {
+		return fmt.Errorf("%w: %s and workflows must be granted together", ErrInvalidAgent, orchestration.ToolName)
+	}
+	if err := orchestration.Validate(c.Workflows, c.Name, c.Access.Spawn); err != nil {
+		return fmt.Errorf("%w: %w", ErrInvalidAgent, err)
+	}
+	return nil
+}
+
+// ValidateWorkflows checks only workflow definitions and their grants, so a
+// configuration can validate them before loading deployment model providers.
+func (s AgentSpec) ValidateWorkflows() error { return validWorkflows(s.Normalize()) }
 
 // ValidateOutput checks the definition's output schema alone, as Validate
 // does: a file can be checked for it before the deployment it runs on is

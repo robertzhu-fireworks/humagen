@@ -35,6 +35,7 @@ func (s *Server) observeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/journal", s.authed(auth.RunsRead, s.journal))
 	mux.HandleFunc("GET /api/runs/{id}/trace", s.authed(auth.RunsRead, s.seenRun(s.trace)))
 	mux.HandleFunc("GET /api/runs/{id}/events", s.authed(auth.RunsRead, s.seenRun(s.runEvents)))
+	mux.HandleFunc("GET /api/runs/{id}/ag-ui", s.authed(auth.RunsRead, s.seenRun(s.aguiRun)))
 	mux.HandleFunc("GET /api/runs/{id}/manifest", s.authed(auth.RunsRead, s.seenRun(s.manifest)))
 
 	mux.HandleFunc("GET /api/alerts", s.authed(auth.AlertsRead, s.listAlerts))

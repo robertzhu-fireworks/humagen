@@ -83,6 +83,8 @@ func autoApprovable(q event.Question, alwaysAsk []string, forced bool, level ope
 		return false, "a budget request"
 	case q.Tool == nil || q.Tool.Name == "":
 		return false, "names no tool"
+	case q.Tool.Name == toolSendA2A:
+		return false, "sending to an A2A peer needs the person who asked for the run"
 	case q.Tool.ActsForPerson:
 		return false, "it acts with a person's own account, so it waits for them"
 	case slices.Contains(alwaysAsk, q.Tool.Name):

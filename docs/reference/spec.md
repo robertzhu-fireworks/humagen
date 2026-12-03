@@ -70,6 +70,19 @@ spec:
     replicas: 1             # how many server processes the deployment runs; more than 1 is refused on the memory bus (Process roles)
     github_links: auto      # auto | always | never: whether GitHub posts link to the console (Links on GitHub)
 
+  telemetry:                # omit each collector to keep its traces off
+    server:
+      endpoint: https://infra-collector.example.com/v1/traces
+      sample_ratio: 0.1
+    agents:
+      endpoint: https://agent-collector.example.com/v1/traces
+      bearer_token: {ref: env:HUMAGEN_AGENT_OTLP_TOKEN}
+      sample_ratio: 1
+      tenants: [default]
+      names: [researcher]
+      run_events: true
+      run_ids: true
+
   auth:                     # slot: dev | tailscale | iap | oidc | mock
     kind: oidc
     oidc:
@@ -290,7 +303,12 @@ run tools. **Giving Humagen the Docker socket is root on that host**:
 whoever can start containers through it can mount the host's filesystem. So
 the `docker` driver is for a host that exists to run sandboxes, not a shared
 server or a Kubernetes node; the chart and the compose stack set
-`unisolated` explicitly for that reason.
+`unisolated` explicitly for that reason. Before an instance starts, the
+daemon must confirm that it can enforce CPU, process, memory and swap limits.
+Register `runsc` with `--oci-seccomp` and cgroups enabled, plus
+`--host-uds=all` if any tools run in the connectors compartment. The driver
+checks the mounts from the workload user's side before leasing an instance.
+See [macOS and Linux setup](../guides/install.md#sandbox-tools-on-macos-and-linux).
 
 `host` points the `docker` sandbox at a daemon on a sandbox host instead,
 so Humagen holds no Docker socket on its own machine: whoever takes over
@@ -623,6 +641,53 @@ or a surface started counts: a call between agents is its root's work, and a
 schedule's or an eval's run is asked by nobody. With `stores.kind: postgres`
 the counts are shared by every replica.
 
+### OpenTelemetry
+
+Set `telemetry.server.endpoint` to export HTTP request traces from API
+processes. These spans report the registered route, method, status and elapsed
+time. Set `telemetry.agents.endpoint` to export turn attempt traces from worker
+processes, with model call and tool execution spans for the native runtime.
+A process with role `all` can export both. The two providers have independent
+destinations, credentials, sampling and trace roots.
+
+```yaml title="System spec settings"
+telemetry:
+  server:
+    endpoint: https://server-telemetry.example.com/v1/traces
+    sample_ratio: 0.1
+  agents:
+    endpoint: https://agent-telemetry.example.com/v1/traces
+    bearer_token: {ref: env:HUMAGEN_AGENT_OTLP_TOKEN}
+    sample_ratio: 0.5
+    tenants: [acme]
+    names: [partner-assistant]
+    run_events: true
+    run_ids: true
+```
+
+Each pipeline sends OTLP/HTTP protobuf to its configured path, using
+`/v1/traces` when the URL has no path. HTTPS is required. For a collector on
+the same host, `allow_insecure_loopback: true` permits plain HTTP to a literal
+loopback IP without credentials. `bearer_token` takes a credential reference.
+Humagen uses the deployment's configured endpoint and credential with a
+direct connection that refuses collector redirects. A sample ratio of `0`
+samples nothing. The default of `1` samples every eligible trace. Humagen starts its own trace
+without using inbound propagation or baggage.
+
+`telemetry.agents.tenants` and `telemetry.agents.names` limit tracing to exact
+tenant IDs and pinned agent names. An omitted list places no restriction.
+`run_events` adds selected event names, such as tool completion, usage and
+context compaction. `run_ids` adds
+the opaque run ID for lookup in the authenticated run journal. Both switches
+default to off. Exported traces omit prompt and message text, tool arguments
+and results, agent, tool and model names, tenant and person identifiers,
+error text, and request URLs, headers and bodies.
+
+Each pipeline buffers a bounded number of spans in memory and attempts to
+flush for up to four seconds on shutdown. Allow time for enabled pipelines
+in the deployment's termination grace period. Use the run journal for the
+durable record and the `server.metrics_addr` listener for Prometheus metrics.
+
 ### Stopping and readiness
 
 `GET /healthz` says the process is alive. `GET /readyz` says it should be
@@ -648,6 +713,80 @@ A second signal skips the wait. Give a container longer than
 `drain_grace` plus `shutdown_timeout` to stop (Kubernetes'
 `terminationGracePeriodSeconds`), or it is killed mid-drain. Flags
 `-drain-grace` and `-shutdown-timeout` win over the file.
+
+### Agent2Agent ingress
+
+Leave `server.a2a` out to disable discovery and task submission. A binding
+publishes one Agent Card at `/.well-known/agent-card.json`. It accepts one
+OIDC machine principal at `POST /api/a2a` and sends its text to the named
+agent in the named project.
+
+```yaml title="System spec settings"
+server:
+  public_url: https://agents.example.com
+  a2a:
+    tenant: acme
+    machine_subject: partner-a2a-client
+    agent: partner-assistant
+    project: Partner Work
+```
+
+Use `auth.kind: oidc`, enable the named agent in the project, give the machine
+project membership, and issue its
+access token for the API audience with the single scope `humagen:a2a:use`.
+The endpoint verifies the token's tenant and subject and checks project
+membership on every request. Additional token scopes do not widen the binding.
+The run acts as the machine and has no person's
+credentials. Existing admission and sandbox policies apply and tools that
+would run automatically are held for approval.
+
+Clients send `A2A-Version: 1.0` and `Content-Type: application/json` with
+the bearer token. The [A2A 1.0 JSON-RPC interface](https://a2a-protocol.org/v1.0.0/specification/#9-json-rpc-protocol-binding)
+offers `SendMessage`, `GetTask` and `CancelTask`. Each task maps to an independent Humagen run. Pass
+`configuration.returnImmediately: true` to obtain its ID right away and
+poll with `GetTask`. A blocking send waits up to 25 seconds. To retrieve
+the task after a timeout, retry with the original message ID and
+`returnImmediately: true`. A retry with changed text is refused.
+
+The binding accepts text parts up to 64 KiB altogether. The completed
+answer is projected through Humagen's read checks and returned as a text
+artifact. Tasks awaiting an authorized human are reported as
+`TASK_STATE_INPUT_REQUIRED`. Review and approval take place in Humagen.
+The interface supports independent text tasks and polling. Streaming,
+push notifications, task listing and continuation, attachments and
+extended cards are outside this binding.
+
+### Agent2Agent peers
+
+`a2a_peers` configures outbound A2A 1.0 JSON-RPC peers. Omit it to disable
+outbound A2A. Each alias names one public HTTPS endpoint and the Humagen
+tenant, project and agent that may use it.
+
+```yaml title="System spec settings"
+a2a_peers:
+  partner:
+    tenant: acme
+    project: Partner Work
+    agent: partner-assistant
+    endpoint: https://partner.example.com/a2a
+    credential: {ref: env:HUMAGEN_PARTNER_A2A_TOKEN}
+```
+
+Add `send_a2a` to the agent revision's tools and set the applicable
+`external_messages` policy to `ask` or `allow`. Each send waits for the
+person the run acts for to approve the exact text and endpoint, including
+in Auto mode. The person must still be allowed to post in the project.
+The tool is unavailable to runs carrying private context.
+Credentials are resolved when the approved call runs. The client verifies
+TLS, rejects redirects and refuses private or reserved addresses after DNS.
+
+The tool sends at most 768 bytes of text per call. It can return a direct
+text reply or poll the task it just received for up to six updates, within a
+20-second request budget. It returns the last known state and any text reply.
+The delivery key is reserved before transmission and kept in the configured
+store. A replay reuses the recorded result, or reports an unknown outcome
+after an interrupted delivery. An unknown outcome requires checking the
+peer before deciding whether to send a new message.
 
 ### Process roles
 
@@ -1129,6 +1268,56 @@ its bot's picture are set on the app's page at api.slack.com: Slack's
 manifest has no field for them. A GitHub App's name and avatar are its
 registration's on GitHub, and every review comment and check run carries
 them; `surfaces.github.login` only tells Humagen what that login is.
+
+### Agent workflows
+
+Add `run_workflow` to an agent's `tools` and define its named `workflows` in the
+same spec. The model supplies the name and task input. The definition and its
+worker list are pinned to that agent revision for the life of the run.
+
+```yaml title="Agent spec settings"
+tools: [run_workflow]
+access:
+  spawn: [reviewer, analyst, writer]
+workflows:
+  - name: release-brief
+    graph:
+      - id: review
+        agent: reviewer
+        brief: Return ready if all release checks passed.
+      - id: risks
+        agent: analyst
+        brief: Summarize rollout risks.
+      - id: write
+        agent: writer
+        brief: Draft the release brief from the checks and risks.
+        after: [review, risks]
+        when: {node: review, equals: ready}
+  - name: refine-brief
+    swarm:
+      members: [reviewer, writer]
+      entry: writer
+      max_steps: 4
+```
+
+A graph runs in dependency order and starts independent nodes together. A
+node receives the task and bounded answers from the nodes in `after`. The
+optional `when` matches the trimmed answer of a direct dependency exactly.
+Nodes downstream of a failure are blocked. A conditional skip has no answer
+and does not block a dependency on its own. Graphs accept up to eight nodes
+and reject cycles.
+
+A swarm starts at `entry`. Each worker returns its current answer and may
+nominate another configured member. The next worker receives that answer and
+the original task. A worker can finish immediately. If the swarm reaches
+`max_steps`, it returns `step_limit` with the last answer and visited members.
+The configured maximum is eight steps.
+
+Each worker is an attached child run with its own audit trail, sandbox, and
+budget. Project visibility, spawn grants, call policy, action policy, budget,
+depth and fan-out controls still apply. A worker that needs separate call
+approval must be called through the `agent` tool. Workflows refuse to forward
+private run context or return a worker's private answer.
 
 ### What the file owns
 

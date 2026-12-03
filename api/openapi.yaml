@@ -22,6 +22,8 @@ info:
       route does not know: an unknown field answers 400.
     - An error is `{"error": "..."}` with the status saying what kind. A run a
       limit refused answers 429 or 402 with a larger body, see `Refusal`.
+      The MCP and A2A endpoints use their JSON-RPC envelopes for protocol
+      errors after authentication.
     - A state-changing request that a browser sends from another origin is
       refused with a plain-text 403 before it reaches a handler. Bearer
       callers are not browsers and are unaffected.
@@ -1878,6 +1880,22 @@ paths:
         "404":
           description: No current picture at that address.
 
+  /.well-known/agent-card.json:
+    get:
+      operationId: getA2AAgentCard
+      tags: [agents]
+      summary: Discover the configured A2A interface
+      description: The public Agent2Agent 1.0 Agent Card, when the deployment enables it.
+      x-permission: public
+      security: []
+      responses:
+        "200":
+          description: Agent2Agent 1.0 Agent Card.
+          content:
+            application/json:
+              schema: {type: object}
+        "404": {$ref: "#/components/responses/NotFound"}
+
   /readyz:
     get:
       operationId: getReadiness
@@ -2083,6 +2101,48 @@ paths:
               schema: {$ref: "#/components/schemas/Me"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "500": {$ref: "#/components/responses/ServerError"}
+
+  /api/a2a:
+    post:
+      operationId: callA2A
+      tags: [agents]
+      summary: Submit, read or cancel an A2A task
+      description: |
+        Agent2Agent 1.0 JSON-RPC for the deployment's explicitly configured
+        OIDC machine, agent and project. Supports SendMessage, GetTask and
+        CancelTask. Method results and method errors use JSON-RPC envelopes.
+      x-permission: a2a:use
+      security: [{bearerToken: []}]
+      parameters:
+        - {name: A2A-Version, in: header, required: true, schema: {type: string, const: "1.0"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jsonrpc, id, method, params]
+              properties:
+                jsonrpc: {type: string, const: "2.0"}
+                id:
+                  oneOf: [{type: string}, {type: number}]
+                method: {type: string}
+                params: {type: object}
+      responses:
+        "200":
+          description: The Agent2Agent JSON-RPC result or method error.
+          content:
+            application/json:
+              schema: {type: object}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "415":
+          description: The request is not application/json.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ErrorBody"}
 
   /api/mcp:
     post:
@@ -4807,6 +4867,29 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "500": {$ref: "#/components/responses/ServerError"}
+  /api/runs/{id}/ag-ui:
+    get:
+      operationId: observeRunAGUI
+      tags: [runs]
+      summary: Observe an existing run as AG-UI events
+      description: |
+        The SSE stream starts with RUN_STARTED, then emits humagen.run.status
+        snapshots and the visible final assistant text before RUN_FINISHED or
+        RUN_ERROR. It observes one run, including one already finished. A
+        connection closes after two minutes and can be reopened for a fresh
+        snapshot. This observer does not start, answer, or cancel runs.
+      x-permission: runs:read
+      parameters:
+        - {$ref: "#/components/parameters/RunID"}
+      responses:
+        "200":
+          description: AG-UI lifecycle, state and final assistant text events.
+          content:
+            text/event-stream:
+              itemSchema: {$ref: "#/components/schemas/AGUIRunEvent"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
   /api/runs/{id}/manifest:
     get:
       operationId: getRunManifest
@@ -13748,6 +13831,7 @@ components:
         - agents:write
         - runs:read
         - runs:write
+        - a2a:use
         - schedules:read
         - schedules:write
         - alerts:read
@@ -14132,6 +14216,57 @@ components:
         output: {$ref: "#/components/schemas/AgentOutput"}
         skills: {$ref: "#/components/schemas/AgentSkills"}
         review: {$ref: "#/components/schemas/AgentReview"}
+        workflows:
+          description: Operator-authored workflows pinned to this revision and invoked by the run_workflow tool.
+          type: array
+          maxItems: 8
+          items: {$ref: "#/components/schemas/AgentWorkflow"}
+    AgentWorkflow:
+      type: object
+      required: [name]
+      additionalProperties: false
+      description: Define one of graph or swarm. All participants require spawn grants and must admit the caller.
+      properties:
+        name: {type: string, maxLength: 48, pattern: '^[a-z][a-z0-9_-]*$'}
+        graph:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items: {$ref: "#/components/schemas/AgentWorkflowNode"}
+        swarm: {$ref: "#/components/schemas/AgentWorkflowSwarm"}
+    AgentWorkflowNode:
+      type: object
+      required: [id, agent, brief]
+      additionalProperties: false
+      properties:
+        id: {type: string, maxLength: 48, pattern: '^[a-z][a-z0-9_-]*$'}
+        agent: {type: string}
+        brief: {type: string, maxLength: 2000}
+        after:
+          type: array
+          maxItems: 7
+          items: {type: string}
+        when: {$ref: "#/components/schemas/AgentWorkflowCondition"}
+    AgentWorkflowCondition:
+      type: object
+      required: [node, equals]
+      additionalProperties: false
+      properties:
+        node: {type: string}
+        equals: {type: string, maxLength: 4000}
+    AgentWorkflowSwarm:
+      type: object
+      required: [members, entry, max_steps]
+      additionalProperties: false
+      properties:
+        members:
+          type: array
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
+          items: {type: string}
+        entry: {type: string}
+        max_steps: {type: integer, minimum: 1, maximum: 8}
     AgentReview:
       description: |
         How the agent's pull request reviews decide. The host chooses the
@@ -14901,6 +15036,26 @@ components:
       properties:
         ref: {type: string, maxLength: 512}
         value: {type: string, maxLength: 8192, writeOnly: true}
+    AGUIRunEvent:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [RUN_STARTED, RUN_FINISHED, RUN_ERROR, CUSTOM, TEXT_MESSAGE_START, TEXT_MESSAGE_CONTENT, TEXT_MESSAGE_END]
+        threadId: {type: string}
+        runId: {type: string}
+        messageId: {type: string}
+        role: {type: string, enum: [assistant]}
+        delta: {type: string}
+        message: {type: string}
+        code: {type: string}
+        name: {type: string, enum: [humagen.run.status]}
+        value:
+          type: object
+          required: [status]
+          properties:
+            status: {$ref: "#/components/schemas/RunStatus"}
     RunStatus:
       description: Where a run stands. `completed`, `failed` and `stopped` are final.
       type: string

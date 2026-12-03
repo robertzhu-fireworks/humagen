@@ -62,6 +62,7 @@ import (
 	"github.com/urmzd/humagen/pkg/scratchpads"
 	"github.com/urmzd/humagen/pkg/sessionlinks"
 	"github.com/urmzd/humagen/pkg/sourcelinks"
+	"github.com/urmzd/humagen/pkg/spec"
 	"github.com/urmzd/saige/flow/bus"
 	"github.com/urmzd/saige/flow/connectors/cron"
 	"github.com/urmzd/saige/flow/event"
@@ -88,6 +89,9 @@ type Server struct {
 	// Metrics counts and times every request by its route, and tells each
 	// caller how long the server took (Server-Timing). Nil counts nothing.
 	Metrics *metrics.Set
+	// A2A is a deployment-owned binding. Zero leaves discovery and RPC off.
+	A2A          spec.A2A
+	A2APublicURL string
 }
 
 // Handler returns the server's routes.
@@ -109,6 +113,8 @@ func (s *Server) Handlers() (public, machine http.Handler) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	mux.HandleFunc("GET /readyz", s.readyz)
+	mux.HandleFunc("GET /.well-known/agent-card.json", s.a2aCard)
+	mux.HandleFunc("POST /api/a2a", s.authed(auth.A2AUse, s.a2aRPC))
 	// An agent's drawn picture, which Slack fetches without a credential: its
 	// unguessable address is what authorizes it (agentMark).
 	mux.HandleFunc("GET /agent-marks/{tenant}/{file}", s.agentMark)

@@ -29,6 +29,7 @@ import (
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/ready"
 	"github.com/urmzd/humagen/internal/release"
+	"github.com/urmzd/humagen/internal/telemetry"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/alerts"
 	"github.com/urmzd/humagen/pkg/blob"
@@ -336,6 +337,10 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if err := spec.CheckGitHubLinks(*githubLinks); err != nil {
 		return err
 	}
+	a2a := file.cfg.System.Spec.Server.A2A
+	if err := a2a.Check(*publicURL, *authMode); err != nil {
+		return err
+	}
 	serves := role.Serves()
 	// A split role hands turns to other processes through the run queue,
 	// which only a shared database holds.
@@ -506,7 +511,19 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if err != nil {
 		return err
 	}
+	tracePipelines, err := telemetry.Open(ctx, file.cfg.System.Spec.Telemetry, keys, serves, role.Executes())
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err := tracePipelines.Close(); err != nil {
+			log.Warn("telemetry could not finish exporting", "error", err)
+		}
+	}()
 	cfg := platform.Config{
+		A2APeers:       file.cfg.System.Spec.A2APeers,
+		A2ACredentials: keys,
+		AgentTracing:   tracePipelines.Agents,
 		PublicURL:      *publicURL,
 		GitHubLinks:    spec.GitHubLinksPublished(*githubLinks, *authMode, *publicURL),
 		ConnectionAuth: connectionAuth,
@@ -659,10 +676,10 @@ func serve(o Options, args []string, d serveDefaults) error {
 		}()
 	}
 	if serves {
-		public, machine := (&httpapi.Server{P: p, Authn: authn, Log: log, WebDir: *webDir, Branding: brand, Ready: gate, Metrics: counted}).Handlers()
+		public, machine := (&httpapi.Server{P: p, Authn: authn, Log: log, WebDir: *webDir, Branding: brand, Ready: gate, Metrics: counted, A2A: a2a, A2APublicURL: *publicURL}).Handlers()
 		srv = &http.Server{
 			Addr:              *addr,
-			Handler:           public,
+			Handler:           tracePipelines.HTTP(public),
 			ReadHeaderTimeout: 5 * time.Second,
 			ReadTimeout:       15 * time.Second,
 			WriteTimeout:      30 * time.Second,
@@ -681,7 +698,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		}
 
 		if *webhookAddr != "" {
-			ingress = &http.Server{Addr: *webhookAddr, Handler: p.IngressHandler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 1 << 16}
+			ingress = &http.Server{Addr: *webhookAddr, Handler: tracePipelines.HTTP(p.IngressHandler()), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 1 << 16}
 			go func() {
 				log.Info("webhook ingress listening", "addr", *webhookAddr)
 				if err := ingress.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
@@ -697,7 +714,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		}()
 		if mln != nil {
 			machines = &http.Server{
-				Handler:           machine,
+				Handler:           tracePipelines.HTTP(machine),
 				ReadHeaderTimeout: 5 * time.Second,
 				ReadTimeout:       15 * time.Second,
 				WriteTimeout:      30 * time.Second,

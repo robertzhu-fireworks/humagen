@@ -50,6 +50,24 @@ workspace turns on `surfaces.slack`, the server writes it to your cache
 directory and runs it, so the only other thing it needs is Node.js 22 or newer
 on `PATH`.
 
+### Sandbox tools on macOS and Linux
+
+On macOS, start Docker Desktop or Colima (`colima start --runtime docker`)
+before using file tools, shell commands or stdio MCP servers. On Linux, use
+a Docker daemon with cgroup support for CPU, processes, memory and swap. In
+both cases `docker info` should reach the intended Linux daemon. A locally
+mounted workspace must be shared with that daemon. On macOS, keep the default
+`~/Library/Caches/humagen/sandbox` or share the directory you choose with
+`-sandbox-work-root` and give the VM write access.
+
+`humagen start` uses `runc` for trusted local development. For untrusted
+code, use a dedicated Linux daemon or VM with gVisor. Register `runsc` with
+`sudo runsc install -- --oci-seccomp --host-uds=all` on that Linux host and
+restart Docker. Use a gVisor release dated 20261116 or later and leave cgroup
+enforcement enabled. A macOS Humagen server can use that same daemon with
+`sandbox.docker.host` and its supported authentication. See the
+[sandbox reference](../reference/spec.md#sandbox) for remote configuration.
+
 ### Agents need a model
 
 Enable a provider in the console under Settings, Model providers: an

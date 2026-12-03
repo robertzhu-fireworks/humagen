@@ -583,9 +583,26 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
 | A client changed through one replica is seated on the others within 2 seconds, polled from one change count; a webhook in that window is looked up at once only if no other unclaimed request read the count in the last 250ms. A connector's stream state (the message a run is editing) is in its replica's memory, so a reseat or a lease takeover starts a new message | A change notice pushed to every replica, and stream state kept with the run |
 | A download reads the whole file into memory, which the 2 MB cap makes safe | Streaming, before the cap is raised |
 | A conversation's room (`pkg/rooms`) counts its readers per server, so `rooms.coalesce_above` is per replica, and each room reads the tenant's whole run stream once and keeps its conversation's events. The workspace-wide stream the console's lists follow is not coalesced: every reader with it open is still sent every run state change and thread notice they may read | The bus sharded by conversation (RFC 0004), and the lists' stream moved onto rooms |
-| The journal keeps 100,000 events per tenant, each twice (by time and by run), and a query looks at most at 10,000 | An event store, or OTel export |
+| The journal keeps 100,000 events per tenant, each twice (by time and by run), and a query looks at most at 10,000 | A retained event store |
 
 ## Status
+
+- Agent workflows run configured dependency graphs and bounded swarms through
+  the existing attached call path. The definition is pinned to the caller's
+  revision. Native run tests exercise parallel branches, conditional routing,
+  swarm step limits, and callee approval refusal.
+
+Docker isolation verifies the daemon's resource controls and gVisor's runtime
+arguments before starting an instance. The workload verifies bind mounts
+before a lease can use them, and a proxy-enabled instance joins the verified
+internal Docker network by ID. Saige's CI runs the development Docker path
+with Colima on macOS and the gVisor path on Linux. See
+[sandbox setup](../guides/install.md#sandbox-tools-on-macos-and-linux).
+
+AG-UI run observation is built at `GET /api/runs/{id}/ag-ui`. It takes
+`runs:read`, rechecks the caller's access during observation, and maps the
+authoritative run status and the reader's projected answer to AG-UI SSE.
+See [Observe a run with AG-UI](../reference/api.md#observe-a-run-with-ag-ui).
 
 The New page centers the workspace logo and prompt. Optional starters open inside +. [Design evidence](../reference/design-requirements.md#des-075-a-calm-home-and-states-that-say-whose-move-it-is).
 
@@ -1393,8 +1410,12 @@ routes too long for a table column. Each is followed by its state.
   - Built, tested (`TestAPromptIsBoundedAndKeepsTheNewest`, `TestANoteHoldsMaxChars`, `TestANotesLengthIsCountedInCharacters`, `TestATurnsNotesStayWithinOneBudgetAndAreFenced`). The reason is in `pkg/memory` and docs/architecture/projects.md#context-layers
 - Resource link rules and project fork snapshots
   - Durable bounded rule matching and ambiguity fallback in `pkg/sourcelinks`. Recorded fork snapshots restore only immutable Off rules, without credentials or live bindings. Configuration and connector wiring remain under implementation
+- Agent2Agent ingress
+  - Built for an explicitly bound OIDC machine, agent and project. A2A 1.0 JSON-RPC task submission, polling and cancellation use ordinary run admission, policy and the ledger. The public discovery card advertises only the configured interface. Tests cover token and tenant confinement, protocol negotiation, retries and entry through the ordinary run policy. See [Agent2Agent ingress](../reference/spec.md#agent2agent-ingress).
+- Agent2Agent peers
+  - `send_a2a` sends approved text through a deployment-bound peer and polls the task it receives. The native tool uses the external messages policy and requires the acting person's approval of the exact message and destination. The shared state store prevents another worker from replaying a claimed send. See [Agent2Agent peers](../reference/spec.md#agent2agent-peers).
 - Conversation-first collections, browser and protocol expansion
-  - Proposed next backend delivery: tenant-scoped Corpus, CorpusRun, stable CorpusFile, immutable FileVersion, RunFile membership and version-bound chunks with derived vector/fact provenance. Verified pull planning separates content, metadata, ACL and deletion changes; bounded resumable attempts stage complete manifests before atomic last-good publication, with independent authorization/cache invalidation. Preserve Source API compatibility and compose Saige SyncSource/retrieval. Browser and A2UI/A2A/AG-UI adapters remain planned; native AgentSpec, `pkg/call` and human-reviewed publication remain authoritative. See [the corpus and workspace design](../rfcs/0003-conversation-first-delivery.md#proposed-corpus-model).
+  - Proposed next backend delivery: tenant-scoped Corpus, CorpusRun, stable CorpusFile, immutable FileVersion, RunFile membership and version-bound chunks with derived vector/fact provenance. Verified pull planning separates content, metadata, ACL and deletion changes; bounded resumable attempts stage complete manifests before atomic last-good publication, with independent authorization/cache invalidation. Preserve Source API compatibility and compose Saige SyncSource/retrieval. Browser and A2UI corpus adapters remain planned. The run adapters and their supported operations are listed in [the API reference](../reference/api.md). Native AgentSpec, `pkg/call` and human-reviewed publication remain authoritative. See [the corpus and workspace design](../rfcs/0003-conversation-first-delivery.md#proposed-corpus-model).
 - Source lifecycle storage and publication safety
   - Durable bounded refresh attempts, atomic last-good copies, failure causes and stale stop rules are implemented in `pkg/knowledge`. Native Drive/Notion boundaries, per-reader references, lifecycle APIs, selected resources and recorded dependencies use the existing tenant and project checks. Project visibility does not grant upstream file access. Provider collection and private current-reader queries remain separate; retained external source history cannot be published raw. Transport, persistence, HTTP and UI fixtures exist; source-access and full Go race regressions pass; final browser/CI verification is pending. Live provider-account trials remain unverified. See [sources.md](sources.md).
 - Knowledge retrieval inside a run: an agent's declared sources ground each turn in its tenant
@@ -1465,7 +1486,7 @@ routes too long for a table column. Each is followed by its state.
 - Alert delivery outside the console
   - Not built
 - OTel export
-  - Not built. Traces are rebuilt from the journal
+  - Built. The [System spec](../reference/spec.md#opentelemetry) independently enables OTLP/HTTP traces for server requests and agent turn attempts. The native runtime reuses Saige's model and tool spans. Tenant filtering, sampling, event markers and run ID correlation are configurable. Export sends only allowlisted trace metadata. The journal keeps the durable record.
 - Evals that run on their own, on a schedule or on each revision
   - Built: leader-driven schedules, deterministic checks on ordinary completed runs, and sampled gates for agent/shared-prompt revisions. Recorded replay rechecks current person and source authority before admission and around each case. Builder scorecards require reviewed application and an explicit reason for a measured regression; incomplete checks fail closed. Isolated race tests cover gates, privacy, replay, prompt pinning, setup isolation, and structured review format. No model judge or live provider validation is claimed
 - Model-graded evals

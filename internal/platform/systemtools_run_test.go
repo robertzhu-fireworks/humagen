@@ -15,6 +15,7 @@ import (
 	"github.com/urmzd/saige/flow/turn/native"
 
 	"github.com/urmzd/humagen/pkg/operations"
+	"github.com/urmzd/humagen/pkg/orchestration"
 )
 
 // namedCategories is the category each tool had while a tool's category was
@@ -42,6 +43,8 @@ var namedCategories = map[string]operations.Category{
 	"session_status": operations.Other, "set_workspace_prompt": operations.Other, "shell": operations.WriteFiles, "slack_add_reaction": operations.ExternalMessages,
 	"slack_post_message": operations.ExternalMessages, "source_search": operations.ReadContext, "tag_writer": operations.CallAgents, "write_eval_suite": operations.Other,
 	"start_review": operations.Other, "submit_review": operations.Other, "use_skill": operations.CallAgents,
+	toolSendA2A:            operations.ExternalMessages,
+	orchestration.ToolName: operations.CallAgents,
 }
 
 func registryPlatform(t *testing.T) *Platform {
@@ -302,8 +305,8 @@ func TestEachToolsOwnApprovalIsWhatItAsked(t *testing.T) {
 			t.Errorf("%s declares approvers of its own", tl.Name)
 		}
 	}
-	if own != 12 {
-		t.Errorf("%d tools carry their own approvers, want 12", own)
+	if own != 13 {
+		t.Errorf("%d tools carry their own approvers, want 13", own)
 	}
 }
 

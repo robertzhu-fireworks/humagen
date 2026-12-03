@@ -12,6 +12,7 @@ import (
 	"github.com/urmzd/saige/flow/turn/native"
 
 	"github.com/urmzd/humagen/pkg/operations"
+	"github.com/urmzd/humagen/pkg/orchestration"
 )
 
 // The tools an agent's run is offered, as the registry declares them. Each
@@ -133,10 +134,12 @@ func (p *Platform) registerRunTools() error {
 		// A library skill run as a subagent (use_skill.go): an agent call
 		// the host makes, to skill-runner.
 		{Name: ToolUseSkill, Category: operations.CallAgents, Parallel: true, Run: acting(p.useSkillTool)},
+		{Name: orchestration.ToolName, Category: operations.CallAgents, Offered: workflowOffered, Run: p.workflowTool},
 
 		// The public web, read from the server (pkg/webtools).
 		reads(SystemTool{Name: ToolWebSearch, Category: read, Run: of(p.webSearchTool)}),
 		reads(SystemTool{Name: ToolWebFetch, Category: read, Run: of(p.webFetchTool)}),
+		{Name: toolSendA2A, Category: operations.ExternalMessages, Destructive: true, Approval: p.a2aApproval(), Offered: p.a2aOffered, Run: of(p.a2aTool)},
 
 		// The analyst's.
 		reads(SystemTool{Name: ToolRunsSummary, Category: read, Run: builtin(ToolRunsSummary)}),
