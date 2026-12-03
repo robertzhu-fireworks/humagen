@@ -2,6 +2,7 @@ package mcptools_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"slices"
 	"testing"
@@ -12,6 +13,33 @@ import (
 	"github.com/urmzd/saige/flow/isolation"
 	"github.com/urmzd/saige/flow/isolation/isolationtest"
 )
+
+type cancelingLeaser struct{ cancel context.CancelFunc }
+
+func (l cancelingLeaser) Lease(ctx context.Context, _ isolation.Request) (isolation.Instance, error) {
+	l.cancel()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return nil, errors.New("the run's lease did not see cancellation")
+}
+
+func TestCancelingAStdioGrantExpansionCancelsItsRunLease(t *testing.T) {
+	store := toolprovider.NewMemory()
+	rec := stdioProvider(t)
+	rec.Version = 0
+	if _, err := store.PutProvider(t.Context(), rec); err != nil {
+		t.Fatal(err)
+	}
+	g := mcptools.NewGrants(store, mcptools.Dialer(mcptools.WithResolver(resolver(t))))
+	t.Cleanup(func() { _ = g.Close() })
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	run := isolation.NewRun(cancelingLeaser{cancel: cancel}, isolation.Request{Tenant: tenant, Run: "r1", Connectors: true}, nil)
+	if _, ok, err := g.Expand(isolation.WithRun(ctx, run), tenant, "mcp:fake"); !ok || !errors.Is(err, context.Canceled) {
+		t.Fatalf("expanding a grant while its lease is canceled: found %v, error %v, want cancellation", ok, err)
+	}
+}
 
 func stdioProvider(t *testing.T) toolprovider.Provider {
 	t.Helper()
@@ -135,7 +163,9 @@ func TestAGrantInAnIsolatedRunHasASessionOfTheRunsOwn(t *testing.T) {
 		t.Helper()
 		ctx := isolation.WithRun(context.Background(), run)
 		for range 2 { // twice in one run: one server
-			tools, ok, err := g.Expand(ctx, tenant, "mcp:fake")
+			expansion, cancel := context.WithCancel(ctx)
+			tools, ok, err := g.Expand(expansion, tenant, "mcp:fake")
+			cancel()
 			if !ok || err != nil || len(tools) != 1 {
 				t.Fatalf("Expand = %d tools, ok %v, %v", len(tools), ok, err)
 			}
