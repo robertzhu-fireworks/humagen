@@ -8,10 +8,8 @@ import (
 	"github.com/urmzd/saige/flow/journal"
 )
 
-// observeJournalUsage folds a run's typed usage through the same accounting
-// IDs and policy path as its legacy usage. IDs are required here because the
-// legacy and typed records have different sequence numbers in dual mode.
-func (p *Platform) observeJournalUsage(ctx context.Context, e event.Envelope) {
+// observeJournalRecord folds internal records on the primary run stream.
+func (p *Platform) observeJournalRecord(ctx context.Context, e event.Envelope) {
 	body, ok := e.Data.(event.Message)
 	if !ok || len(body.Parent) != 0 || body.Role != string(saigetypes.RoleSystem) || body.Visibility != string(saigetypes.VisibilityInternal) {
 		return
@@ -25,14 +23,19 @@ func (p *Platform) observeJournalUsage(ctx context.Context, e event.Envelope) {
 		return
 	}
 	for _, part := range message.Parts {
-		u, ok := part.(saigetypes.UsagePart)
-		if !ok || u.AccountingID == "" {
-			continue
+		switch record := part.(type) {
+		case saigetypes.UsagePart:
+			// Typed and legacy twins have different sequences, so only the
+			// runtime's accounting ID can deduplicate them.
+			if record.AccountingID != "" {
+				report := usageReport(record)
+				fold := e
+				fold.Type, fold.Data = report.Type(), report
+				p.observeUsage(ctx, fold)
+			}
+		case saigetypes.StatusPart:
+			p.observeJournalStatus(ctx, e, record)
 		}
-		report := usageReport(u)
-		fold := e
-		fold.Type, fold.Data = report.Type(), report
-		p.observeUsage(ctx, fold)
 	}
 }
 
