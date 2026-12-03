@@ -73,7 +73,8 @@ copy, and may lose it.
 ```text
 lease        base ──Install──▶ instance /work
 tool call    /work ──diff──▶ the run's checkpoint       content ──▶ blob store
-release      /work ──diff──▶ Commit on the base         a new version, or a conflict
+release      /work ──diff──▶ staged changes
+outcome      recorded activity ──Commit on base──▶ a new version, or a conflict
 ```
 
 ### The base is pinned
@@ -89,17 +90,31 @@ later asks the model what the first attempt asked. A second attempt runs the
 loop from its start, so it must start from the files the first one started
 from. Today it starts from whatever the directory holds at that time.
 
-Retire the pin when the commit is durable and the activity has ended, or
-when the activity ends without a commit and cannot retry. A parked turn
-commits when it parks, so people see its files while it waits. The
+Retire the pin when the activity's file outcome is durable, or when the
+activity ends without a commit and cannot retry. A parked turn commits
+before it shows the question, so people see its files while it waits. The
 continuation is a separate activity and pins the head it finds.
 
 ### Commit and conflicts
 
-At release the platform reads every file in `/work`, as now, and commits the
-difference on the base. `drive` applies it to the head, or reports each path
-that both sides changed. The rule is today's: the later change to one path
-is not applied. Two things are new:
+At release the platform reads every file in `/work` and stages the
+difference on the base. The recorded activity outcome identifies its staged
+changes. After `durable` records a completed or parked outcome, the workflow
+publishes those changes before exposing the result or question. Failed or
+superseded attempts leave their staged changes outside the conversation.
+
+Publish under a key for the activity that stays the same across retries.
+Store the file outcome (the version and any conflicts) with the tree
+mutation under that key, including an outcome that writes no new version.
+If the worker dies before the activity outcome is recorded, its retry
+still sees the pinned base and no published changes from its lost attempt.
+If the outcome was recorded, replay publishes the same changes or reads
+the recorded file outcome without running the model again. Retain the
+file outcome until the workflow can no longer replay the publish step.
+
+`drive` applies the difference to the head, or reports each path that both
+sides changed. The rule is today's: the later change to one path is not
+applied. Two things are new:
 
 - The rule holds between processes, because the head is in the database.
 - The run's content for a refused path is already in the blob store. The
@@ -128,7 +143,7 @@ else. The commit at release never uses a listing.
 
 What a checkpoint is for:
 
-1. **The instance is gone at release.** The platform commits the checkpoint
+1. **The instance is gone at release.** The platform stages the checkpoint
    instead of reading `/work`. The run's record says that files written
    after the last checkpoint were not kept.
 2. **The instance dies during the loop.** With the change to saige below,
@@ -146,12 +161,10 @@ proposed here.
 ### Without an instance
 
 An unisolated run gets a working copy: a host directory for that run, filled
-with `drive.Install` through `drive.RootTarget` and committed with
-`drive.Finish` when the turn ends. Its file tools work there. So a run's
-files follow one rule on every sandbox kind: pinned at the start, visible to
-others at the end, and never half applied by a turn that failed. Today an
-unisolated run's writes are in the conversation at once, and stay there when
-the turn fails.
+with `drive.Install` through `drive.RootTarget`. Its file tools work there.
+The platform stages changes from that copy and publishes them from the
+recorded activity outcome, as for an isolated run. Today an unisolated run's
+writes are in the conversation at once, and stay there when the turn fails.
 
 ## The Files panel
 
@@ -178,9 +191,10 @@ need routes and a place in the panel. They are the last step below.
   host copies.
 - **Content nothing refers to.** `pkg/drive` never deletes content. Memory
   changes slowly; files do not. The leader collects for one tenant at a
-  time. Kept versions, open proposals, pinned bases, checkpoints and refused
-  file copies in retained run records all keep their content live. The
-  sweep removes unreferenced content older than a day. Coordinate deletion
+  time. Kept versions, open proposals, pinned bases, checkpoints, staged
+  changes awaiting publish and refused file copies in retained run records
+  all keep their content live. The sweep removes unreferenced content older
+  than a day. Coordinate deletion
   with writes that upload or publish a reference to the same hash: a writer
   that adds a reference during a sweep must still have the content when it
   publishes. Content is shared within a tenant only, so one tenant's
@@ -193,10 +207,15 @@ need routes and a place in the panel. They are the last step below.
 
 ## What saige changes
 
-One change, in `flow/isolation`: a `Run` whose instance died closes it,
-leases another and calls `Files.Load` again. The platform's `Load` installs
-the run's checkpoint when the attempt has one, else the base. Until that
-change lands, use 1 of a checkpoint still holds.
+In `flow/runtime`, carry the staged file reference from instance release
+into the recorded agent or resume outcome. After the outcome is recorded,
+call the platform to publish its files before announcing the result or
+showing the question. Use the durable activity's identity across retries.
+
+In `flow/isolation`, a `Run` whose instance died closes it, leases another
+and calls `Files.Load` again. The platform's `Load` installs the run's
+checkpoint when the attempt has one, else the base. Until that change lands,
+use 1 of a checkpoint still holds.
 
 Nothing changes in `sandbox` or `durable`.
 
@@ -225,8 +244,8 @@ the run's changes, and is destroyed with the instance.
 
 | Step | What lands | Done when |
 |------|------------|-----------|
-| 1 | The `files` kind with its bounds and the executable bit; `runFiles` on `Install` and `Finish` with the pinned base, on every sandbox kind; the Files panel on the tree; the move of a directory; retention by `Drop` | Two platforms on one database and one blob store: a file a run writes through one is read through the other, and after both restart. Two runs on two platforms that change different files both keep them; two that change one file leave a conflict whose refused content can still be read. A second attempt installs the version the first installed, though the head moved. A script written executable runs on the next turn |
-| 2 | Checkpoints after `file_write`, `shell` and a person's command; the commit from a checkpoint when the instance is gone | An instance destroyed after a tool call: the release commits the files of that call, and the run's record says what was not kept. A listing with false hashes changes no other tree and no committed version |
+| 1 | The `files` kind with its bounds and the executable bit; `runFiles` with the pinned base on every sandbox kind; a `flow/runtime` outcome that publishes staged changes; the Files panel on the tree; the move of a directory; retention by `Drop` | Two platforms on one database and one blob store: a file a run writes through one is read through the other, and after both restart. Two runs on two platforms that change different files both keep them; two that change one file leave a conflict whose refused content can still be read. A second attempt installs the version the first installed, though the head moved. Kill a worker before recording the outcome, after recording it and before publish, and after publish. Each completed activity publishes once, replay neither repeats the committed model work nor conflicts with its own writes, and a pending question appears after its files. A script written executable runs on the next turn |
+| 2 | Checkpoints after `file_write`, `shell` and a person's command; stage from a checkpoint when the instance is gone | An instance destroyed after a tool call: a completed or parked outcome publishes the files of that call, and the run's record says what was not kept. A listing with false hashes changes no other tree and no committed version |
 | 3 | saige: a `Run` replaces an instance that died | An instance destroyed between two tool calls: the second call runs in a new instance and reads what the first wrote |
 | 4 | Collection of content nothing refers to | Content of an unpinned, pruned version is gone after the grace. An active retry can read its pinned base after 200 later versions and seven days. A retained run can still read its refused copy after the grace. Race a new reference to an old hash with a sweep and read the content after both finish. A checkpoint, another tree and a second tenant with the same bytes each keep their content |
 | 5 | History and restore in the API and the Files panel | A person puts a file back to an earlier version, and the change is a new version |
