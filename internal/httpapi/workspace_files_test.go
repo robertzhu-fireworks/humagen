@@ -208,9 +208,14 @@ func TestWorkspaceHistoryRestoresDeletedVersionsAndConfinesReaders(t *testing.T)
 }
 
 func TestWorkspaceRefusedCopyDownloadConfinesReaders(t *testing.T) {
+	exerciseWorkspaceRefusedCopy(t, loadSpec(t), map[string]bool{})
+}
+
+func exerciseWorkspaceRefusedCopy(t *testing.T, spec *apiSpec, seen map[string]bool) {
+	t.Helper()
 	shared := state.NewMemory()
 	f := newFixtureWith(t, platform.Config{Backends: platform.Backends{State: shared, Shared: shared}})
-	c := &contract{t: t, f: f, spec: loadSpec(t), seen: map[string]bool{}}
+	c := &contract{t: t, f: f, spec: spec, seen: seen}
 	owner := f.person(t, "acme", "conflict-author", "File author", "humagen-admins")
 	reader := f.person(t, "acme", "conflict-reader", "Reader", "humagen-admins")
 	other := f.person(t, "other", "outsider", "Outsider", "humagen-admins")
@@ -259,7 +264,7 @@ func TestWorkspaceRefusedCopyDownloadConfinesReaders(t *testing.T) {
 	}
 	base := "/api/threads/" + id
 	const sandboxes = "/api/threads/{id}/sandboxes"
-	const raw = "/api/threads/{id}/files/raw"
+	const conflictCopy = "/api/threads/{id}/files/conflict"
 	response := c.call(owner, "GET", sandboxes, base+"/sandboxes", "", http.StatusOK)
 	runRows := sliceOf(response.field("runs"))
 	if len(runRows) != 1 {
@@ -271,23 +276,23 @@ func TestWorkspaceRefusedCopyDownloadConfinesReaders(t *testing.T) {
 	}
 	copyID := obj(copies[0])["id"].(string)
 	link := func(path, run, copy string) string {
-		return base + "/files/raw?" + (url.Values{"path": {path}, "run": {run}, "conflict": {copy}, "inline": {"1"}}).Encode()
+		return base + "/files/conflict?" + (url.Values{"path": {path}, "run": {run}, "conflict": {copy}, "inline": {"1"}}).Encode()
 	}
 	download := link(name, runID, copyID)
-	if got := c.call(owner, "GET", raw, download, "", http.StatusOK); string(got.raw) != refused ||
+	if got := c.call(owner, "GET", conflictCopy, download, "", http.StatusOK); string(got.raw) != refused ||
 		got.header.Get("ETag") != `"`+out.Refused[0].Change.Hash+`"` ||
 		got.header.Get("Content-Type") != "application/octet-stream" ||
 		!strings.HasPrefix(got.header.Get("Content-Disposition"), "attachment") {
 		t.Fatalf("refused copy returned %q with headers %v", got.raw, got.header)
 	}
-	c.call(owner, "GET", raw, base+"/files/raw?path="+name+"&conflict="+copyID, "", http.StatusBadRequest)
+	c.call(owner, "GET", conflictCopy, base+"/files/conflict?path="+name+"&conflict="+copyID, "", http.StatusBadRequest)
 	for _, bad := range []string{link("other.png", runID, copyID), link(name, runID, out.Refused[0].Change.Hash), link(name, "other-run", copyID)} {
-		c.call(owner, "GET", raw, bad, "", http.StatusNotFound)
+		c.call(owner, "GET", conflictCopy, bad, "", http.StatusNotFound)
 	}
 	for _, who := range []string{reader, other} {
-		c.call(who, "GET", raw, download, "", http.StatusNotFound)
+		c.call(who, "GET", conflictCopy, download, "", http.StatusNotFound)
 	}
-	if got := c.call(owner, "GET", raw, base+"/files/raw?path="+name, "", http.StatusOK); string(got.raw) != "current" {
+	if got := c.call(owner, "GET", "/api/threads/{id}/files/raw", base+"/files/raw?path="+name, "", http.StatusOK); string(got.raw) != "current" {
 		t.Fatalf("current file = %q", got.raw)
 	}
 	// Change the audience using the thread store: the ordinary share flow
@@ -300,7 +305,7 @@ func TestWorkspaceRefusedCopyDownloadConfinesReaders(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, who := range []string{owner, reader} {
-		c.call(who, "GET", raw, download, "", http.StatusNotFound)
+		c.call(who, "GET", conflictCopy, download, "", http.StatusNotFound)
 		r := c.call(who, "GET", sandboxes, base+"/sandboxes", "", http.StatusOK)
 		if strings.Contains(string(r.raw), copyID) {
 			t.Fatalf("refused copy advertised to a shared conversation: %s", r.raw)

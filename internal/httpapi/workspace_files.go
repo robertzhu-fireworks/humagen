@@ -16,6 +16,7 @@ func (s *Server) workspaceFileRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/threads/{id}/files", s.authed(auth.RunsRead, s.seenThread(s.workspaceFiles)))
 	mux.HandleFunc("GET /api/threads/{id}/files/content", s.authed(auth.RunsRead, s.seenThread(s.workspaceFile)))
 	mux.HandleFunc("GET /api/threads/{id}/files/raw", s.authed(auth.RunsRead, s.seenThread(s.workspaceFileBytes)))
+	mux.HandleFunc("GET /api/threads/{id}/files/conflict", s.authed(auth.RunsRead, s.seenThread(s.workspaceConflictBytes)))
 	mux.HandleFunc("GET /api/threads/{id}/files/history", s.authed(auth.RunsRead, s.seenThread(s.workspaceHistory)))
 	mux.HandleFunc("POST /api/threads/{id}/files/restore", s.authed(auth.RunsWrite, s.seenThread(s.restoreWorkspaceFile)))
 	mux.HandleFunc("PUT /api/threads/{id}/files/content", s.authed(auth.RunsWrite, s.seenThread(s.writeWorkspaceFile)))
@@ -112,26 +113,26 @@ func (s *Server) restoreWorkspaceFile(w http.ResponseWriter, r *http.Request, wh
 // the rules a published file is served by: a download unless an inert type
 // is asked for inline, and never in a form a browser would run.
 func (s *Server) workspaceFileBytes(w http.ResponseWriter, r *http.Request, who auth.Principal) {
-	q := r.URL.Query()
-	if q.Has("conflict") {
-		if q.Get("conflict") == "" || q.Get("run") == "" {
-			fail(w, http.StatusBadRequest, "a conflict copy requires both run and conflict")
-			return
-		}
-		file, err := s.P.WorkspaceConflictBytes(r.Context(), who, r.PathValue("id"), q.Get("run"), q.Get("conflict"), q.Get("path"))
-		if err != nil {
-			s.problem(w, err)
-			return
-		}
-		serveBytes(w, path.Base(file.Path), file.Mime, file.Revision, file.Data, false)
-		return
-	}
 	file, err := s.P.WorkspaceFileBytes(r.Context(), who, r.PathValue("id"), r.URL.Query().Get("path"))
 	if err != nil {
 		s.problem(w, err)
 		return
 	}
 	serveBytes(w, path.Base(file.Path), file.Mime, file.Revision, file.Data, r.URL.Query().Get("inline") == "1")
+}
+
+func (s *Server) workspaceConflictBytes(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	q := r.URL.Query()
+	if q.Get("conflict") == "" || q.Get("run") == "" {
+		fail(w, http.StatusBadRequest, "a conflict copy requires both run and conflict")
+		return
+	}
+	file, err := s.P.WorkspaceConflictBytes(r.Context(), who, r.PathValue("id"), q.Get("run"), q.Get("conflict"), q.Get("path"))
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	serveBytes(w, path.Base(file.Path), file.Mime, file.Revision, file.Data, false)
 }
 
 func (s *Server) writeWorkspaceFile(w http.ResponseWriter, r *http.Request, who auth.Principal) {

@@ -2958,6 +2958,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 
 	workspaceID := exerciseWorkspaceFileContract(t, c, auditAdmin, globex)
 	exerciseWorkspaceFileHistory(t, c.spec, c.seen, false)
+	exerciseWorkspaceRefusedCopy(t, c.spec, c.seen)
 	exerciseSandboxCommandContract(t, c)
 	exerciseBangCommandContract(t, c)
 	padID := exerciseScratchpadContract(t, c, auditAdmin, globex, workspaceID)
@@ -3012,6 +3013,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		"/api/threads/{id}/files/restore":                     {"id": workspaceID},
 		"/api/threads/{id}/files/publish":                     {"id": workspaceID},
 		"/api/threads/{id}/files/raw":                         {"id": workspaceID},
+		"/api/threads/{id}/files/conflict":                    {"id": workspaceID},
 		"/api/threads/{id}/sandboxes":                         {"id": workspaceID},
 		"/api/threads/{id}/sandboxes/commands":                {"id": workspaceID},
 		"/api/threads/{id}/memory":                            {"id": workspaceID},

@@ -7053,15 +7053,10 @@ paths:
         never served inline. The `ETag` is the file's revision, its SHA-256.
         A path with no file, and a file past the 2 MiB bound, answer 400, as
         the text read does.
-        A run and conflict from its sandbox select a retained refused copy.
-        These copies are available to the private conversation's creator and
-        always downloaded as attachments.
       x-permission: runs:read
       parameters:
         - {$ref: "#/components/parameters/ThreadID"}
         - {name: path, in: query, required: true, schema: {type: string, maxLength: 240}}
-        - {name: run, in: query, schema: {type: string}, description: "Run that attempted the conflicting change."}
-        - {name: conflict, in: query, schema: {type: string, maxLength: 80}, description: "Refused copy identifier from that run's sandbox."}
         - name: inline
           in: query
           description: Ask for the file's own type, inline, when it is an inert type.
@@ -7069,6 +7064,35 @@ paths:
       responses:
         "200":
           description: The bytes.
+          headers:
+            Content-Disposition: {schema: {type: string}}
+            ETag: {schema: {type: string}}
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /api/threads/{id}/files/conflict:
+    get:
+      operationId: getWorkspaceConflictBytes
+      tags: [threads]
+      summary: Download a refused working-file copy
+      description: |
+        A run and conflict from its sandbox select a retained refused copy.
+        The private conversation's creator can download the copy as an
+        attachment. The ETag is the copy's SHA-256 revision.
+      x-permission: runs:read
+      parameters:
+        - {$ref: "#/components/parameters/ThreadID"}
+        - {name: path, in: query, required: true, schema: {type: string, maxLength: 240}}
+        - {name: run, in: query, required: true, schema: {type: string}, description: "Run that attempted the conflicting change."}
+        - {name: conflict, in: query, required: true, schema: {type: string, maxLength: 80}, description: "Refused copy identifier from that run's sandbox."}
+      responses:
+        "200":
+          description: The refused copy's bytes.
           headers:
             Content-Disposition: {schema: {type: string}}
             ETag: {schema: {type: string}}
