@@ -13,6 +13,8 @@ import (
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/threads"
+	saigetypes "github.com/urmzd/saige/agent/types"
+	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/session"
 )
 
@@ -42,7 +44,21 @@ func placeRoomOn(t *testing.T, st state.Store) (*platform.Platform, state.Store,
 	if err != nil || !started || first.Thread.Visibility != threads.Private {
 		t.Fatalf("the private channel's root = %s, started %v, %v", first.Thread.Visibility, started, err)
 	}
-	await(t, p, sessionRun(t, first).ID, runs.Completed)
+	run := await(t, p, sessionRun(t, first).ID, runs.Completed)
+	// The legacy completion settles the run. The separate typed cursor
+	// can still be journaling its status, so settle that cursor as well
+	// before taking the baseline for tests of unauthorized writes.
+	within(t, "the original run's typed completion is kept", func() bool {
+		events := kept(p.Journal.Events(tenant, []string{run.ID}))
+		for _, e := range events {
+			if m, ok := e.Data.(event.Message); ok {
+				if phase, _ := m.Status(); phase == string(saigetypes.RunCompleted) {
+					return true
+				}
+			}
+		}
+		return false
+	})
 	return p, st, machine, first.ID
 }
 
