@@ -119,4 +119,3 @@ The image and chart jobs re-run safely: `imagetools create` points the tags at
 the same digest, and `helm push` of the same version replaces it. The binaries
 job uploads with `--clobber`. If a job fails after the tag exists, re-run that
 job from the run's page.
-

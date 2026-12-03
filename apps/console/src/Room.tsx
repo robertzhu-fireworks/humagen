@@ -11,9 +11,11 @@ import {
   ActionsExtraContext,
   BellIcon,
   BringBackIcon,
+  ChevronRightIcon,
   ForkIcon,
   GitHubRefKindsContext,
   githubRefKinds,
+  SettingsIcon,
   WebSurface,
 } from "@humagen/renderweb";
 import {
@@ -32,7 +34,7 @@ import {
   useQueue,
 } from "@humagen/web";
 import { Fragment, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ApprovalToggle } from "./ApprovalToggle.tsx";
+import { type ApprovalMode, ApprovalToggle } from "./ApprovalToggle.tsx";
 import { AttachedDocument, opensAsDocument } from "./AttachedDocument.tsx";
 import { actedFor, citationOf, type Run, turnOf } from "./adapter.ts";
 import { besideItsTurn, placeAlerts, turnKey } from "./alertPlacement.ts";
@@ -128,11 +130,13 @@ import {
   answeredAt,
   button,
   Checkpoint,
+  composerIconControl,
   field,
   isWorking,
   Label,
   Mentioned,
   Page,
+  Popover,
   Presence,
   Problem,
   primary,
@@ -249,6 +253,46 @@ export function postedLine(p: ThreadPosted): string {
     parts.push(words.refused(written(r, p.message?.text ?? ""), r.refused ?? ""));
   if (p.rule === "routed" && p.reason) parts.push(p.reason);
   return parts.join(" ");
+}
+
+/** A compact entry to the same choices available from the desktop composer. */
+function SessionSettingsPanel({ approval, routing }: { approval: ReactNode; routing: ReactNode }) {
+  const [section, setSection] = useState<"approval" | "routing">();
+  const row =
+    "flex min-h-11 w-full items-center justify-between gap-2 rounded-aui px-2.5 text-left text-aui-sm text-aui-fg hover:bg-aui-hover focus-visible:outline-2 focus-visible:outline-aui-accent";
+  if (section) {
+    return (
+      <>
+        <button type="button" className={row} onClick={() => setSection(undefined)}>
+          <span className="inline-flex items-center gap-2">
+            <ChevronRightIcon size={16} className="rotate-180" aria-hidden />
+            {defaultCopy.dock.settings}
+          </span>
+        </button>
+        {section === "approval" ? approval : routing}
+      </>
+    );
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className={row}
+        onClick={() => setSection("approval")}
+        // biome-ignore lint/a11y/noAutofocus: keyboard focus enters the opened settings.
+        autoFocus
+      >
+        {defaultCopy.approvals.label}
+        <ChevronRightIcon size={16} aria-hidden />
+      </button>
+      {routing && (
+        <button type="button" className={row} onClick={() => setSection("routing")}>
+          {defaultCopy.whoAnswers.label}
+          <ChevronRightIcon size={16} aria-hidden />
+        </button>
+      )}
+    </>
+  );
 }
 
 /**
@@ -1107,6 +1151,11 @@ export function ThreadRoom({
   }, [id, focus]);
 
   const th = page.thread;
+  const [approvalSaving, setApprovalSaving] = useState<ApprovalMode>();
+  const [routingSaving, setRoutingSaving] =
+    useState<NonNullable<ThreadPage["whoAnswers"]>["mode"]>();
+  const approvalSaved = (approval: ThreadPage["thread"]["approval"]) =>
+    setPage((p) => (p.thread.id === th.id ? { ...p, thread: { ...p.thread, approval } } : p));
   const place = usePlace(th);
   // The next message is posted only: chosen under the composer, cleared once sent.
   const [postOnly, setPostOnly] = useState(false);
@@ -1502,33 +1551,92 @@ export function ThreadRoom({
                             thread={id}
                             postOnly={postOnly}
                             onPostOnlySent={() => setPostOnly(false)}
-                            trailing={<ApprovalToggle thread={th} me={handle || me} />}
+                            trailing={
+                              <span className="hidden min-[30rem]:contents">
+                                <ApprovalToggle
+                                  thread={th}
+                                  me={handle || me}
+                                  onApprovalSaved={approvalSaved}
+                                  savingMode={approvalSaving}
+                                  onSavingMode={setApprovalSaving}
+                                />
+                              </span>
+                            }
                             footer={(() => {
                               // The ring reads again as runs end.
                               const runs = turns.flatMap((turn) => (turn.run ? [turn.run] : []));
+                              const whoAnswers = (inlineClose?: () => void) =>
+                                page.whoAnswers &&
+                                id.startsWith("s_") && (
+                                  <WhoAnswersControl
+                                    thread={th}
+                                    agent={page.answers.agent}
+                                    who={page.whoAnswers}
+                                    agents={tags.agents}
+                                    postOnly={postOnly}
+                                    onPostOnly={setPostOnly}
+                                    savingMode={routingSaving}
+                                    onSavingMode={setRoutingSaving}
+                                    onModeSaved={(mode) =>
+                                      setPage((p) =>
+                                        p.thread.id === th.id && p.whoAnswers
+                                          ? {
+                                              ...p,
+                                              whoAnswers: { ...p.whoAnswers, mode, chosen: true },
+                                            }
+                                          : p,
+                                      )
+                                    }
+                                    canHandOff={started || owner}
+                                    canDecide={started || owner}
+                                    inlineClose={inlineClose}
+                                    onHandedOff={(next) => {
+                                      setPage(next);
+                                      setTurns((t) => mergeTurns(t, next.turns));
+                                    }}
+                                  />
+                                );
                               return (
                                 <ComposerFooter
-                                  // Left, in order: image (footerStart), then who answers. The approval
-                                  // mode is in the bar, before Send, as on Home.
                                   start={
                                     <>
                                       {footerStart}
-                                      {page.whoAnswers && id.startsWith("s_") && (
-                                        <WhoAnswersControl
-                                          thread={th}
-                                          agent={page.answers.agent}
-                                          who={page.whoAnswers}
-                                          agents={tags.agents}
-                                          postOnly={postOnly}
-                                          onPostOnly={setPostOnly}
-                                          canHandOff={started || owner}
-                                          canDecide={started || owner}
-                                          onHandedOff={(next) => {
-                                            setPage(next);
-                                            setTurns((t) => mergeTurns(t, next.turns));
-                                          }}
-                                        />
-                                      )}
+                                      <span className="hidden min-[30rem]:contents">
+                                        {whoAnswers()}
+                                      </span>
+                                      <div className="flex min-w-0 items-center gap-2 min-[30rem]:hidden">
+                                        <Popover
+                                          label={defaultCopy.dock.settings}
+                                          button={<SettingsIcon size={18} aria-hidden />}
+                                          className={`${composerIconControl} text-aui-muted hover:text-aui-fg`}
+                                          up
+                                        >
+                                          {(close) => (
+                                            <SessionSettingsPanel
+                                              approval={
+                                                <ApprovalToggle
+                                                  thread={th}
+                                                  me={handle || me}
+                                                  onApprovalSaved={approvalSaved}
+                                                  savingMode={approvalSaving}
+                                                  onSavingMode={setApprovalSaving}
+                                                  inlineClose={close}
+                                                />
+                                              }
+                                              routing={
+                                                page.whoAnswers && id.startsWith("s_")
+                                                  ? whoAnswers(close)
+                                                  : null
+                                              }
+                                            />
+                                          )}
+                                        </Popover>
+                                        {postOnly && (
+                                          <span data-session-post-only="">
+                                            {defaultCopy.whoAnswers.postOnlyOn}
+                                          </span>
+                                        )}
+                                      </div>
                                     </>
                                   }
                                   usage={

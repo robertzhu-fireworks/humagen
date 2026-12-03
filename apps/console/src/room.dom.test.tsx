@@ -332,6 +332,58 @@ test("a conversation's composer floats over it with its footer, the usage ring o
   assert.ok(!left.contains(ring), "the ring is on the right");
 });
 
+test("reopening mobile settings keeps pending and saved approval modes", async () => {
+  const requested: string[] = [];
+  let releaseAuto = () => {};
+  const autoReply = new Promise<void>((resolve) => {
+    releaseAuto = resolve;
+  });
+  room({
+    "PUT /api/threads/th-0123456789abcdef/approval": async (body) => {
+      const mode = (body as { mode: string }).mode;
+      requested.push(mode);
+      if (mode === "auto") await autoReply;
+      return {
+        ...page.thread,
+        approval: mode === "auto" ? { mode: "auto", by: "ana", at } : undefined,
+      };
+    },
+  });
+  const gear = within(screen.getByRole("group", { name: defaultCopy.dock.footer })).getByRole(
+    "button",
+    { name: defaultCopy.dock.settings },
+  );
+  const openApproval = async () => {
+    fireEvent.click(gear);
+    fireEvent.click(await screen.findByRole("button", { name: defaultCopy.approvals.label }));
+    return screen.findByRole("menu", { name: defaultCopy.approvals.label });
+  };
+
+  let menu = await openApproval();
+  const auto = within(menu).getByRole("menuitemradio", { name: /^Auto/ });
+  fireEvent.click(auto);
+  await waitFor(() => assert.deepEqual(requested, ["auto"]));
+  fireEvent.keyDown(auto, { key: "Escape" });
+  await waitFor(() =>
+    assert.equal(screen.queryByRole("dialog", { name: defaultCopy.dock.settings }), null),
+  );
+  menu = await openApproval();
+  assert.equal(
+    within(menu).getByRole("menuitemradio", { name: /^Auto/ }).getAttribute("aria-checked"),
+    "true",
+  );
+  const manual = within(menu).getByRole("menuitemradio", { name: /^Manual/ });
+  assert.equal(manual.getAttribute("aria-disabled"), "true");
+  fireEvent.click(manual);
+  assert.deepEqual(requested, ["auto"]);
+  releaseAuto();
+  await waitFor(() => assert.equal(manual.getAttribute("aria-disabled"), null));
+  await screen.findByRole("button", { name: "Approval mode: Auto" });
+  fireEvent.click(manual);
+  await screen.findByRole("button", { name: "Approval mode: Manual" });
+  assert.deepEqual(requested, ["auto", "ask"]);
+});
+
 test("the reader's messages sit on the right, everyone else's on the left under one name per run", async () => {
   const message = (id: string, by: string, name: string, text: string): ThreadTurn => ({
     kind: "message",

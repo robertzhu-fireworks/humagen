@@ -1293,6 +1293,7 @@ var copyKeyList = []string{
 	"dock.footer",
 	"dock.more",
 	"dock.sendNow",
+	"dock.settings",
 	"dock.stop",
 	"dock.stopAll",
 	"dock.stopAllFailed",

@@ -263,7 +263,15 @@ export function composerChrome(conversation: string): Scene[] {
       path: `/conversations/${conversation}`,
       // The menu open: Ask and Auto under their heading, each with its one line.
       act: async (page) => {
-        await page.getByRole("button", { name: /^Approval mode: / }).click();
+        const mobile = page.getByRole("button", { name: "Session settings", exact: true });
+        await page.locator('form[aria-label="Message"] textarea').waitFor();
+        if (await mobile.isVisible()) {
+          await mobile.click();
+          await page.getByRole("button", { name: "Who answers", exact: true }).waitFor();
+          await page.getByRole("button", { name: "Approval mode", exact: true }).click();
+        } else {
+          await page.getByRole("button", { name: /^Approval mode: / }).click();
+        }
         await page.getByRole("menu", { name: "Approval mode" }).waitFor();
       },
     },

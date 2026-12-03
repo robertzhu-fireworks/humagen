@@ -11,11 +11,7 @@ import { Popover } from "./ui.tsx";
 const pill =
   "inline-flex h-8 pointer-coarse:h-11 shrink-0 min-w-11 items-center justify-center rounded-aui px-2 text-aui-xs text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent aria-expanded:bg-aui-hover aria-expanded:text-aui-fg";
 
-/**
- * How a session's gated actions are approved: ✋ Ask, a person, or ⏩ Auto,
- * the approval agent, which also answers questions the session already
- * settles (DES-057, DES-079).
- */
+/** Manual asks a person to approve gated actions. Auto uses the approval agent. */
 export type ApprovalMode = "ask" | "auto";
 
 /** The built-in that decides gated actions in a session set to Auto. */
@@ -28,11 +24,7 @@ export function forgetApprover() {
   approverRead = null;
 }
 
-/**
- * Whether the approval agent can run: one model in its chain is on a provider
- * an administrator enabled, or it runs on a workspace model policy. Null while
- * it is read. An agent that cannot be read counts as one that cannot run.
- */
+/** An available provider or workspace policy can run the approver. Null while loading. */
 export function useApproverReady(): boolean | null {
   const configured = useConfiguredProviders();
   const [approver, setApprover] = useState<Revision | null | undefined>(undefined);
@@ -59,15 +51,8 @@ export function useApproverReady(): boolean | null {
   return chain.some((m) => m.provider === POLICY || configured.some((c) => c.name === m.provider));
 }
 
-/**
- * The composer shows the current approval mode in a dropdown named "Approval
- * mode: <mode>" for assistive technology and in a tooltip on hover and
- * focus, that opens a menu of the two under an "Approval mode" heading. Each row says in one line what happens in that
- * mode (DES-057, DES-079), so the choice is read before it is made
- * and nothing about it sits in a tooltip. The menu also says when the
- * approval agent has no model to run on, so every action waits for a person,
- * and who chose the mode when it was someone else. With no session yet, as
- * on Home, the choice is held and applied once the session starts.
+/** Shares the approval menu between the composer and mobile settings.
+ * Home applies its choice when the session starts.
  */
 export function ApprovalToggle({
   thread,
@@ -75,55 +60,64 @@ export function ApprovalToggle({
   nameOf = (s) => s,
   pending = "ask",
   onPending,
+  onApprovalSaved,
+  savingMode,
+  onSavingMode,
   disabled = false,
+  inlineClose,
 }: {
-  /** The session's mode is still being read: the pill holds its place and waits. */
+  inlineClose?: () => void;
+  /** The initial mode is still loading. */
   disabled?: boolean;
-  /** The session, once there is one. */
   thread?: Pick<Thread, "id" | "approval">;
-  /** The reader's handle, to tell their own choice from someone else's. */
   me: string;
   nameOf?: (handle: string) => string;
-  /** The mode held for a session not started yet. */
   pending?: ApprovalMode;
   onPending?: (mode: ApprovalMode) => void;
+  onApprovalSaved?: (approval: Thread["approval"]) => void;
+  savingMode?: ApprovalMode;
+  onSavingMode?: (mode: ApprovalMode | undefined) => void;
 }) {
   const words = defaultCopy.approvals;
   const ready = useApproverReady();
-  const [approval, setApproval] = useState(thread?.approval);
+  const [localApproval, setApproval] = useState(thread?.approval);
   const [problem, setProblem] = useState("");
   useEffect(() => setApproval(thread?.approval), [thread?.approval]);
 
-  // Any approval a session holds is Auto; the server reads an old one as Auto too.
-  const mode: ApprovalMode = thread ? (approval ? "auto" : "ask") : pending;
+  const approval = onApprovalSaved ? thread?.approval : localApproval;
+  const mode = savingMode ?? (thread ? (approval ? "auto" : "ask") : pending);
   const someoneElse = approval && thread && approval.by !== me ? nameOf(approval.by) : "";
   const label = mode === "ask" ? words.ask : someoneElse ? words.autoFor(someoneElse) : words.auto;
   const choose = (next: ApprovalMode) => {
+    if (savingMode || next === mode) return;
     setProblem("");
-    if (next === mode) return;
     if (!thread) {
       onPending?.(next);
       return;
     }
     const was = approval;
+    onSavingMode?.(next);
     setApproval(next === "ask" ? undefined : { mode: next, by: me, at: new Date().toISOString() });
-    coworking.setApprovalMode(thread.id, next).then(
-      (t) => setApproval(t.approval),
-      (e) => {
-        setApproval(was);
-        setProblem(e instanceof ApiError && e.status === 403 ? e.message : words.failed);
-      },
-    );
+    coworking
+      .setApprovalMode(thread.id, next)
+      .then(
+        (t) => {
+          setApproval(t.approval);
+          onApprovalSaved?.(t.approval);
+        },
+        (e) => {
+          setApproval(was);
+          setProblem(e instanceof ApiError && e.status === 403 ? e.message : words.failed);
+        },
+      )
+      .finally(() => onSavingMode?.(undefined));
   };
   const options: { mode: ApprovalMode; name: string; hint: string }[] = [
     { mode: "ask", name: words.ask, hint: words.askHint },
     { mode: "auto", name: words.auto, hint: words.autoHint },
   ];
-  // Arrow keys, Home and End move through the rows, and Escape or Tab closes
-  // the menu and puts focus back on the control, as in every menu here.
   const keys = (close: () => void) => (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape" || e.key === "Tab") {
-      // Focus goes back to the control, not on past it.
+    if (e.key === "Escape" || (!inlineClose && e.key === "Tab")) {
       e.preventDefault();
       e.stopPropagation();
       close();
@@ -152,7 +146,6 @@ export function ApprovalToggle({
       <span className="inline-flex min-w-0 items-center gap-1" data-approval-mode="loading">
         <button
           type="button"
-          // The name starts with the words the pill shows, as the enabled one's does.
           aria-label={`${modeName}, ${words.label}`}
           aria-disabled
           className={`${pill} cursor-default opacity-60 hover:bg-aui-hover/60 hover:text-aui-muted`}
@@ -161,77 +154,85 @@ export function ApprovalToggle({
         </button>
       </span>
     );
-  return (
-    <span className="inline-flex min-w-0 items-center gap-1" data-approval-mode={mode}>
-      <Popover
-        align="right"
-        popup="menu"
-        label={`${words.label}: ${label}`}
-        className={pill}
-        button={modeName}
-      >
-        {(close) => (
-          <div
-            role="menu"
-            aria-label={words.label}
-            onKeyDown={keys(close)}
-            className="flex flex-col"
+  const menu = (close: () => void) => (
+    <div
+      role="menu"
+      aria-label={words.label}
+      aria-busy={savingMode !== undefined}
+      onKeyDown={keys(close)}
+      className="flex flex-col"
+    >
+      <p aria-hidden className="px-2.5 pt-1 pb-1.5 text-aui-xs text-aui-muted">
+        {words.question}
+      </p>
+      {options.map((o) => {
+        const RowIcon = o.mode === "ask" ? HandIcon : FastForwardIcon;
+        const on = o.mode === mode;
+        return (
+          <button
+            key={o.mode}
+            type="button"
+            role="menuitemradio"
+            aria-checked={on}
+            aria-disabled={savingMode !== undefined || undefined}
+            // biome-ignore lint/a11y/noAutofocus: an opened menu takes focus on its current row.
+            autoFocus={on}
+            data-approval-option={o.mode}
+            onClick={() => {
+              if (savingMode) return;
+              if (!inlineClose) close();
+              choose(o.mode);
+            }}
+            className="flex min-h-11 w-full items-start gap-2.5 rounded-aui px-2.5 py-2 text-left outline-none hover:bg-aui-hover focus-visible:bg-aui-hover"
           >
-            <p aria-hidden className="px-2.5 pt-1 pb-1.5 text-aui-xs text-aui-muted">
-              {words.question}
-            </p>
-            {options.map((o) => {
-              const RowIcon = o.mode === "ask" ? HandIcon : FastForwardIcon;
-              const on = o.mode === mode;
-              return (
-                <button
-                  key={o.mode}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={on}
-                  // biome-ignore lint/a11y/noAutofocus: an opened menu takes focus on its current row.
-                  autoFocus={on}
-                  data-approval-option={o.mode}
-                  onClick={() => {
-                    close();
-                    choose(o.mode);
-                  }}
-                  // Auto acts without a person, so its icon carries the warning color. A filled
-                  // row would read as the chosen one, which only the check says.
-                  className="flex min-h-11 w-full items-start gap-2.5 rounded-aui px-2.5 py-2 text-left outline-none hover:bg-aui-hover focus-visible:bg-aui-hover"
-                >
-                  <RowIcon
-                    size={16}
-                    className={`mt-0.5 shrink-0 ${o.mode === "auto" ? "text-aui-warn" : "text-aui-muted"}`}
-                  />
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-aui-sm text-aui-fg">{o.name}</span>
-                    <span className="text-aui-xs text-aui-muted">
-                      {o.mode === "auto" && ready === false ? words.waiting : o.hint}
-                    </span>
-                  </span>
-                  <CheckIcon
-                    size={16}
-                    aria-hidden
-                    className={`mt-0.5 shrink-0 text-aui-fg ${on ? "" : "invisible"}`}
-                  />
-                </button>
-              );
-            })}
-            {someoneElse && (
-              <p className="mt-1 border-[var(--humagen-rule)] border-t px-2.5 pt-2 pb-1 text-aui-xs text-aui-muted">
-                {words.chosenBy(someoneElse)}
-              </p>
-            )}
-          </div>
-        )}
-      </Popover>
+            <RowIcon
+              size={16}
+              className={`mt-0.5 shrink-0 ${o.mode === "auto" ? "text-aui-warn" : "text-aui-muted"}`}
+            />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-aui-sm text-aui-fg">{o.name}</span>
+              <span className="text-aui-xs text-aui-muted">
+                {o.mode === "auto" && ready === false ? words.waiting : o.hint}
+              </span>
+            </span>
+            <CheckIcon
+              size={16}
+              aria-hidden
+              className={`mt-0.5 shrink-0 text-aui-fg ${on ? "" : "invisible"}`}
+            />
+          </button>
+        );
+      })}
+      {someoneElse && (
+        <p className="mt-1 border-[var(--humagen-rule)] border-t px-2.5 pt-2 pb-1 text-aui-xs text-aui-muted">
+          {words.chosenBy(someoneElse)}
+        </p>
+      )}
+    </div>
+  );
+  return (
+    <div
+      className={inlineClose ? "block" : "inline-flex min-w-0 items-center gap-1"}
+      data-approval-mode={mode}
+    >
+      {inlineClose ? (
+        menu(inlineClose)
+      ) : (
+        <Popover
+          align="right"
+          popup="menu"
+          label={`${words.label}: ${label}`}
+          className={pill}
+          button={modeName}
+        >
+          {menu}
+        </Popover>
+      )}
       {problem && (
-        // The bar's note, so the words in the bar keep their width.
-        <span role="alert" className={floatNote}>
+        <span role="alert" className={inlineClose ? "block px-2.5 text-aui-xs" : floatNote}>
           <span className="text-aui-bad">{problem}</span>
         </span>
       )}
-    </span>
+    </div>
   );
 }

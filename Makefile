@@ -1,4 +1,4 @@
-.PHONY: all init build release-build test integration lint fmt check start dev dev-live dev-signin web tilt screens showcase up down chart-check image client client-check spec-lint oag-install slack-manifest slack-diff slack-push distribution
+.PHONY: all init build release-build test integration lint fmt check start dev dev-live dev-signin web tilt screens showcase showcase-frames up down chart-check image client client-check spec-lint oag-install slack-manifest slack-diff slack-push distribution
 
 BIN := humagen
 
@@ -99,11 +99,14 @@ screens: build
 	pnpm --filter @humagen/console build
 	pnpm --filter @humagen/screens screens
 
-# The README and website demo, recorded from a live preview on real models,
-# and the gallery stills (scripts/screens/showcase-live.ts). Start a fresh
-# `make dev-live` with the console built first. Needs Chrome and ffmpeg.
+# Record the original release-handoff film. Start a fresh `make dev-live`
+# with the console built first. Needs Chrome and ffmpeg.
 showcase:
 	pnpm --filter @humagen/screens showcase
+
+# Capture the four real sessions named in SHOWCASE_SESSIONS, then run teasr.
+showcase-frames:
+	pnpm --filter @humagen/screens showcase-frames
 
 # The container image, from the Dockerfile at the root.
 IMAGE ?= humagen:local

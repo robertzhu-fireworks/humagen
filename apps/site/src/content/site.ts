@@ -11,9 +11,9 @@ export const site = {
   repo: "https://github.com/urmzd/humagen",
   license: "Apache-2.0",
   releases: "https://github.com/urmzd/humagen/releases",
-  tagline: "The control plane for your team's agents.",
+  tagline: "See how models behave on your own systems",
   summary:
-    "Humagen is a self-hosted workspace for teams running agents across models. Choose the tools and approvals, then inspect the record of each run.",
+    "Humagen is a self-hosted workspace for running agents on real work. Watch what they do, decide what they can change, and keep the record of each run.",
 };
 
 /** A link into the repository's docs on GitHub. */
@@ -27,12 +27,11 @@ export type Page = { path: string; title: string; description: string; card?: Ca
 export const pages = {
   home: {
     path: "/",
-    title: "Humagen: the control plane for your team's agents",
-    description:
-      "For teams that run agents across models. Set what each agent can use and inspect every run.",
+    title: `Humagen | ${site.tagline}`,
+    description: site.summary,
     card: {
-      title: "The control plane for your team's agents",
-      line: "A self-hosted workspace to run, govern, and review your team’s agents.",
+      title: site.tagline,
+      line: "Run agents on your work, watch what they do, and keep what works.",
     },
   },
   deploy: {
@@ -68,57 +67,59 @@ export const actions = {
 };
 
 export const hero = {
-  title: "One workspace for your team’s agents",
-  lede: "For teams that run agents across models. Set what each agent can use and inspect every run.",
+  title: site.tagline,
+  lede: pages.home.card.line,
   status: "Open source under Apache 2.0.",
-};
-
-export const screens = {
-  demo: {
-    label:
-      "A recording of a release handoff in the Humagen console. Lead asks Researcher to find the blocker and Writer to draft the handoff, then combines their replies.",
-    caption: "A release handoff in Humagen, recorded live on Claude.",
-  },
 };
 
 /** A text link in a chapter: sentence case, to the page that owns the detail. */
 export type Link = { label: string; href: string };
 
-/**
- * The flow under the opening: four chapters beside the recorded session,
- * which moves to each chapter's moment as the reader scrolls.
- */
 export const journey = {
-  heading: "From a request to a handoff",
-  session: {
-    title: "Start a session",
-    body: "A person asks Lead for a release handoff from two notes.",
-    links: [{ label: "Projects and sessions", href: `${docs.href}architecture/projects/` }],
-  },
-  agents: {
-    title: "Bring the right agents into the session",
-    body: "Lead asks Researcher for the blocker and Writer for the draft. Each agent has its own model, skills and MCP tools.",
-    links: [
-      { label: "Model", href: `${docs.href}reference/spec/#platform` },
-      { label: "Skills", href: `${docs.href}architecture/library-personal/` },
-      { label: "MCP tools", href: `${docs.href}reference/connections/` },
-    ],
-  },
-  review: {
-    title: "Review the run",
-    body: "Lead returns the blocker and the next step, and names what the notes leave out. Action policies pause what needs a person.",
-    links: [
-      {
-        label: "Action policies",
-        href: `${docs.href}architecture/agent-operations/#controls-and-action-policy`,
-      },
-    ],
-  },
-  deploy: {
-    title: "Run Humagen on your infrastructure",
-    body: "Choose the models and tools your workspace can use. Run it with Postgres on a machine or cluster you control.",
-    links: [{ label: actions.guide, href: pages.deploy.path }],
-  },
+  heading: "From the request to the record",
+  chapters: [
+    {
+      id: "request",
+      title: "Give agents real work",
+      body: "Start with a task your team already does and the context an agent needs to do it.",
+      alt: "A request to check IANA’s Example Domains page in the Humagen conversation.",
+      caption:
+        "Web Researcher was asked to check IANA’s Example Domains page. The run recorded that the page and search service were unreachable.",
+      links: [{ label: "Projects and sessions", href: `${docs.href}architecture/projects/` }],
+    },
+    {
+      id: "parallel",
+      title: "Watch agents work in parallel",
+      body: "See who each agent calls and what each one contributes to the answer.",
+      alt: "The release handoff’s Details panel lists one call for Release Writer and one for Release Reviewer.",
+      caption:
+        "Release Lead asked one agent to identify the blocker and another to draft the handoff in the same turn.",
+      links: [{ label: "Agent operations", href: `${docs.href}architecture/agent-operations/` }],
+    },
+    {
+      id: "approval",
+      title: "Put a person in charge of changes",
+      body: "Choose which actions can proceed and which need a person’s approval.",
+      alt: "The Travel Clerk run is waiting for a person to approve a file write.",
+      caption:
+        "Travel Clerk drafted a refund request from sample booking records. Humagen paused before writing the file.",
+      links: [
+        {
+          label: "Action policies",
+          href: `${docs.href}architecture/agent-operations/#controls-and-action-policy`,
+        },
+      ],
+    },
+    {
+      id: "record",
+      title: "Keep the result and its record",
+      body: "Read the answer alongside the requests and replies that produced it. Run the next test on infrastructure you control.",
+      alt: "The Records agent reports the saved chronology and the conversation keeps its file activity.",
+      caption:
+        "Records saved a chronology from six sample files. The example checker rejected the CSV’s columns.",
+      links: [{ label: actions.guide, href: pages.deploy.path }],
+    },
+  ],
 };
 
 // ---------------------------------------------------------------------------

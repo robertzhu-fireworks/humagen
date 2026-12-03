@@ -49,10 +49,16 @@ export function WhoAnswersControl({
   agents,
   postOnly,
   onPostOnly,
+  onModeSaved,
+  savingMode,
+  onSavingMode,
   onHandedOff,
   canHandOff,
   canDecide,
+  inlineClose,
 }: {
+  /** The mobile settings panel already has a trigger. */
+  inlineClose?: () => void;
   /** The reader may let the agents decide, which may start several runs a message: whoever started the session, or an owner of its project. */
   canDecide: boolean;
   thread: { id: string };
@@ -65,14 +71,20 @@ export function WhoAnswersControl({
   /** The next message is posted only. */
   postOnly: boolean;
   onPostOnly: (on: boolean) => void;
+  /** Share the saved mode with other controls for this session. */
+  onModeSaved?: (mode: WhoAnswersMode) => void;
+  savingMode?: WhoAnswersMode;
+  onSavingMode?: (mode: WhoAnswersMode | undefined) => void;
   /** The session as it reads once handed off. */
   onHandedOff?: (page: ThreadPage) => void;
   /** The reader may hand the session off: whoever started it, or an owner of its project. */
   canHandOff: boolean;
 }) {
   const words = defaultCopy.whoAnswers;
-  const [mode, setMode] = useState<WhoAnswersMode>(who.mode);
-  const [chosen, setChosen] = useState(who.chosen);
+  const [localMode, setMode] = useState<WhoAnswersMode>(who.mode);
+  const mode = savingMode ?? (onModeSaved ? who.mode : localMode);
+  const [localChosen, setChosen] = useState(who.chosen);
+  const chosen = onModeSaved ? who.chosen : localChosen;
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -82,23 +94,28 @@ export function WhoAnswersControl({
   const said =
     mode === "agent" ? words.agent(agent) : mode === "decide" ? words.decide : words.named;
   const choose = (next: WhoAnswersMode) => {
+    if (savingMode || busy || (next === mode && chosen)) return;
     setProblem("");
-    if (next === mode && chosen) return;
     // Only a named agent answers: a message posted only would change nothing.
     if (next === "named" && postOnly) onPostOnly(false);
     const was = { mode, chosen };
+    onSavingMode?.(next);
     setMode(next);
     setChosen(true);
-    setWhoAnswers(thread.id, next).then(
-      (t) => {
-        if (t.who_answers) setMode(t.who_answers);
-      },
-      (e) => {
-        setMode(was.mode);
-        setChosen(was.chosen);
-        setProblem(e instanceof ApiError && e.status === 403 ? e.message : words.failed);
-      },
-    );
+    setWhoAnswers(thread.id, next)
+      .then(
+        (t) => {
+          const saved = t.who_answers ?? next;
+          setMode(saved);
+          onModeSaved?.(saved);
+        },
+        (e) => {
+          setMode(was.mode);
+          setChosen(was.chosen);
+          setProblem(e instanceof ApiError && e.status === 403 ? e.message : words.failed);
+        },
+      )
+      .finally(() => onSavingMode?.(undefined));
   };
   const handOff = (to: string) => {
     setProblem("");
@@ -130,8 +147,8 @@ export function WhoAnswersControl({
   ];
   // Arrow keys, Home and End move through the rows; Escape or Tab closes the
   // menu and puts focus back on the control, as in every menu here.
-  const keys = (close: () => void) => (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape" || e.key === "Tab") {
+  const keys = (close: () => void, closeOnTab: boolean) => (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape" || (closeOnTab && e.key === "Tab")) {
       e.preventDefault();
       e.stopPropagation();
       close();
@@ -157,138 +174,145 @@ export function WhoAnswersControl({
     e.preventDefault();
     rows[to]?.focus();
   };
-  return (
-    <span className="inline-flex min-w-0 items-center gap-1" data-who-answers={mode}>
-      <Popover
-        popup="menu"
-        up
-        label={`${words.label}: ${postOnly ? words.postOnlyOn : said}`}
-        className={face}
-        button={<span className="truncate">{postOnly ? words.postOnlyOn : said}</span>}
-      >
-        {(close) => (
-          <div
-            role="menu"
-            aria-label={words.label}
-            onKeyDown={keys(close)}
-            className="flex flex-col"
+  const menu = (close: () => void, focusSelected: boolean) => (
+    <div
+      role="menu"
+      aria-label={words.label}
+      aria-busy={savingMode !== undefined}
+      onKeyDown={keys(close, focusSelected)}
+      className="flex flex-col"
+    >
+      <p aria-hidden className="px-2.5 pt-1 pb-1.5 text-aui-xs text-aui-muted">
+        {words.question}
+      </p>
+      {options.map((o) => {
+        const on = o.mode === mode;
+        const barred = o.mode === "decide" && !canDecide && !on;
+        return (
+          <button
+            key={o.mode}
+            type="button"
+            role="menuitemradio"
+            aria-checked={on}
+            aria-disabled={barred || !!savingMode || busy || undefined}
+            // biome-ignore lint/a11y/noAutofocus: an opened menu takes focus on its current row.
+            autoFocus={on}
+            data-who-option={o.mode}
+            onClick={() => {
+              if (barred || savingMode || busy) return;
+              if (focusSelected) close();
+              choose(o.mode);
+            }}
+            className={`${row} ${barred ? "cursor-default opacity-60 hover:bg-transparent" : ""}`}
           >
-            <p aria-hidden className="px-2.5 pt-1 pb-1.5 text-aui-xs text-aui-muted">
-              {words.question}
-            </p>
-            {options.map((o) => {
-              const on = o.mode === mode;
-              const barred = o.mode === "decide" && !canDecide && !on;
-              return (
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-aui-sm text-aui-fg">{o.name}</span>
+              <span className="text-aui-xs text-aui-muted">{o.hint}</span>
+              {barred && <span className="text-aui-xs text-aui-muted">{words.decideNotYours}</span>}
+              {o.mode === who.default && (
+                <span className="text-aui-xs text-aui-muted">{words.byDefault}</span>
+              )}
+            </span>
+            <CheckIcon
+              size={16}
+              aria-hidden
+              className={`mt-0.5 shrink-0 text-aui-fg ${on ? "" : "invisible"}`}
+            />
+          </button>
+        );
+      })}
+      {mode !== "named" && (
+        <>
+          <MenuSeparator />
+          <button
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={postOnly}
+            data-who-post-only=""
+            onClick={() => {
+              if (focusSelected) close();
+              onPostOnly(!postOnly);
+            }}
+            className={row}
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-aui-sm text-aui-fg">{words.postOnly}</span>
+              <span className="text-aui-xs text-aui-muted">{words.postOnlyHint}</span>
+            </span>
+            <CheckIcon
+              size={16}
+              aria-hidden
+              className={`mt-0.5 shrink-0 text-aui-fg ${postOnly ? "" : "invisible"}`}
+            />
+          </button>
+        </>
+      )}
+      {canHandOff && (
+        <>
+          <MenuSeparator />
+          <p className="px-2.5 pt-1 pb-1 text-aui-xs text-aui-muted">{words.handOff}</p>
+          {others.length === 0 ? (
+            <p className="px-2.5 pb-1.5 text-aui-xs text-aui-muted">{words.handOffNone}</p>
+          ) : (
+            <div
+              ref={(el) => {
+                list.current = el;
+                if (el) queueMicrotask(measure);
+              }}
+              onScroll={measure}
+              data-hand-list=""
+              data-more={more || undefined}
+              className={`flex max-h-56 flex-col overflow-y-auto [scrollbar-width:thin] ${more ? "[mask-image:linear-gradient(to_bottom,black_75%,transparent)]" : ""}`}
+            >
+              {others.map((a) => (
                 <button
-                  key={o.mode}
+                  key={a.name}
                   type="button"
-                  role="menuitemradio"
-                  aria-checked={on}
-                  aria-disabled={barred || undefined}
-                  // biome-ignore lint/a11y/noAutofocus: an opened menu takes focus on its current row.
-                  autoFocus={on}
-                  data-who-option={o.mode}
+                  role="menuitem"
+                  disabled={busy || !!savingMode}
+                  data-hand-to={a.name}
                   onClick={() => {
-                    if (barred) return;
-                    close();
-                    choose(o.mode);
+                    if (focusSelected) close();
+                    handOff(a.name);
                   }}
-                  className={`${row} ${barred ? "cursor-default opacity-60 hover:bg-transparent" : ""}`}
+                  className={`${row} items-center`}
                 >
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-aui-sm text-aui-fg">{o.name}</span>
-                    <span className="text-aui-xs text-aui-muted">{o.hint}</span>
-                    {barred && (
-                      <span className="text-aui-xs text-aui-muted">{words.decideNotYours}</span>
-                    )}
-                    {o.mode === who.default && (
-                      <span className="text-aui-xs text-aui-muted">{words.byDefault}</span>
-                    )}
+                  <AgentMark name={a.name} size={16} />
+                  <span className="min-w-0 flex-1 truncate text-aui-sm text-aui-fg">
+                    {words.handOffTo(a.name)}
                   </span>
-                  <CheckIcon
-                    size={16}
-                    aria-hidden
-                    className={`mt-0.5 shrink-0 text-aui-fg ${on ? "" : "invisible"}`}
-                  />
                 </button>
-              );
-            })}
-            {mode !== "named" && (
-              <>
-                <MenuSeparator />
-                <button
-                  type="button"
-                  role="menuitemcheckbox"
-                  aria-checked={postOnly}
-                  data-who-post-only=""
-                  onClick={() => {
-                    close();
-                    onPostOnly(!postOnly);
-                  }}
-                  className={row}
-                >
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-aui-sm text-aui-fg">{words.postOnly}</span>
-                    <span className="text-aui-xs text-aui-muted">{words.postOnlyHint}</span>
-                  </span>
-                  <CheckIcon
-                    size={16}
-                    aria-hidden
-                    className={`mt-0.5 shrink-0 text-aui-fg ${postOnly ? "" : "invisible"}`}
-                  />
-                </button>
-              </>
-            )}
-            {canHandOff && (
-              <>
-                <MenuSeparator />
-                <p className="px-2.5 pt-1 pb-1 text-aui-xs text-aui-muted">{words.handOff}</p>
-                {others.length === 0 ? (
-                  <p className="px-2.5 pb-1.5 text-aui-xs text-aui-muted">{words.handOffNone}</p>
-                ) : (
-                  <div
-                    ref={(el) => {
-                      list.current = el;
-                      if (el) queueMicrotask(measure);
-                    }}
-                    onScroll={measure}
-                    data-hand-list=""
-                    data-more={more || undefined}
-                    className={`flex max-h-56 flex-col overflow-y-auto [scrollbar-width:thin] ${more ? "[mask-image:linear-gradient(to_bottom,black_75%,transparent)]" : ""}`}
-                  >
-                    {others.map((a) => (
-                      <button
-                        key={a.name}
-                        type="button"
-                        role="menuitem"
-                        disabled={busy}
-                        data-hand-to={a.name}
-                        onClick={() => {
-                          close();
-                          handOff(a.name);
-                        }}
-                        className={`${row} items-center`}
-                      >
-                        <AgentMark name={a.name} size={16} />
-                        <span className="min-w-0 flex-1 truncate text-aui-sm text-aui-fg">
-                          {words.handOffTo(a.name)}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        )}
-      </Popover>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+  return (
+    <div
+      className={inlineClose ? "block" : "inline-flex min-w-0 items-center gap-1"}
+      data-who-answers={mode}
+    >
+      {inlineClose ? (
+        menu(inlineClose, false)
+      ) : (
+        <Popover
+          popup="menu"
+          up
+          label={`${words.label}: ${postOnly ? words.postOnlyOn : said}`}
+          className={face}
+          button={<span className="truncate">{postOnly ? words.postOnlyOn : said}</span>}
+        >
+          {(close) => menu(close, true)}
+        </Popover>
+      )}
       {problem && (
         <span role="alert" className="text-aui-2xs text-aui-bad">
           {problem}
         </span>
       )}
-    </span>
+    </div>
   );
 }
 
