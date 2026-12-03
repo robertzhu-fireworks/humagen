@@ -331,8 +331,9 @@ helm install humagen oci://ghcr.io/urmzd/charts/humagen --version X.Y.Z -n humag
 ```
 
 The published chart pulls `ghcr.io/urmzd/humagen` at its own version. From a
-checkout, `helm install humagen deploy/helm/humagen` works the same and takes
-`--set image.repository=... --set image.tag=...` for an image you built.
+checkout, use `helm install humagen deploy/helm/humagen` with the same
+deployment values and `--set-string image.tag=X.Y.Z` for an available image
+release. Use `image.repository` and `image.tag` to select your own build.
 
 Models, tools and agents go in a values file under `platforms`, as in the
 [Flux example](https://github.com/urmzd/humagen/blob/main/deploy/flux/app/values.yaml). Helm merges maps key by key and
@@ -511,8 +512,7 @@ chart with [`deploy/kind/values.yaml`](https://github.com/urmzd/humagen/blob/mai
 development sign-in, memory stores and an example project, so nothing needs a
 key, a database or an identity provider. Run it again after a change. For
 another local cluster (k3d, minikube, Docker Desktop), install the chart with
-the same values and an image that cluster can pull, such as the release image
-the chart names by default.
+the same values and an explicit image tag that cluster can pull.
 
 Development sign-in signs every request in as an admin, which the chart
 otherwise refuses in a pod. `development.loopback: true` is what lets it
