@@ -719,8 +719,21 @@ func trace(hs []held) []*Span {
 			*s = nil
 		}
 	}
+	legacyStatus := make(map[uint64]string)
+	for _, h := range hs {
+		if wire.IsLifecycle(h.e.Type) {
+			legacyStatus[h.e.Seq] = h.e.Type
+		}
+	}
 	for _, h := range hs {
 		e := h.e
+		if e.Type == event.TypeMessage {
+			var ok bool
+			e, ok = traceStatus(e, legacyStatus)
+			if !ok {
+				continue
+			}
+		}
 		if run == nil && e.Type != event.TypeAccepted {
 			// The accepted event fell out of the journal. Open the run at
 			// the first event still held, rather than drop the run.
