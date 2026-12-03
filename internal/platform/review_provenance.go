@@ -15,9 +15,11 @@ import (
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
+	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/address"
 	transport "github.com/urmzd/saige/flow/connectors/github"
 	"github.com/urmzd/saige/flow/event"
+	saigejournal "github.com/urmzd/saige/flow/journal"
 	"github.com/urmzd/saige/flow/session"
 )
 
@@ -76,7 +78,7 @@ func (p *Platform) reviewText(ctx context.Context, run runs.Run, text string, wh
 	deniedSessions := map[string]bool{}
 	loadedSessions := map[string][]string{}
 	for _, e := range events {
-		done, ok := e.Data.(event.ToolDone)
+		done, ok := reviewToolDone(e)
 		if !ok || done.Name != "session_read" || done.Error != "" || e.Time.IsZero() || cutoff.IsZero() || e.Time.After(cutoff) || cutoffSeq != 0 && e.Seq > cutoffSeq {
 			continue
 		}
@@ -202,7 +204,7 @@ func (p *Platform) reviewText(ctx context.Context, run runs.Run, text string, wh
 						if e.Time.IsZero() || e.Time.After(cutoff) || candidate.ID == run.ID && cutoffSeq != 0 && e.Seq > cutoffSeq {
 							continue
 						}
-						if done, ok := e.Data.(event.ToolDone); ok && claim.Step != "" && (done.ID == claim.Step || e.ID == claim.Step) && (claim.Source == "" || strings.Contains(done.Result, claim.Source) || strings.Contains(string(done.Arguments), claim.Source)) {
+						if done, ok := reviewToolDone(e); ok && claim.Step != "" && (done.ID == claim.Step || e.ID == claim.Step) && (claim.Source == "" || strings.Contains(done.Result, claim.Source) || strings.Contains(string(done.Arguments), claim.Source)) {
 							verified = true
 						}
 						if done, ok := e.Data.(event.Completed); ok && claim.Step == "" && claim.Session != "" && done.Text != "" && (claim.Source == "" || strings.Contains(done.Text, claim.Source)) {
@@ -228,6 +230,30 @@ func (p *Platform) reviewText(ctx context.Context, run runs.Run, text string, wh
 		return reviewNeedsCorrection
 	}
 	return string(data)
+}
+
+// reviewToolDone reads a tool result whose executed argument provenance can
+// support a review. A model's draft tool call does not establish what the
+// tool actually ran with after an approval.
+func reviewToolDone(e event.Envelope) (event.ToolDone, bool) {
+	switch b := e.Data.(type) {
+	case event.ToolDone:
+		return b, true
+	case event.MessageDelta:
+		if b.Kind != saigetypes.WireToolExecEnd || len(b.Parent) != 0 {
+			break
+		}
+		delta, _, err := saigejournal.DecodeDelta(b)
+		d, ok := delta.(saigetypes.ToolExecEndDelta)
+		if err != nil || !ok || d.Arguments == nil || !d.Arguments.FromExecution {
+			break
+		}
+		return event.ToolDone{
+			ID: d.ToolCallID, Name: d.Name, Result: d.Result, Error: d.Error,
+			Arguments: d.Arguments.JSON, ArgumentsBytes: d.Arguments.Bytes,
+		}, true
+	}
+	return event.ToolDone{}, false
 }
 
 func reviewReadRunIDs(result string) map[string]bool {
@@ -315,7 +341,7 @@ func reviewCutoff(events []event.Envelope, cutoff time.Time) (time.Time, uint64)
 func readHead(events []event.Envelope, cutoff time.Time, cutoffSeq uint64) string {
 	head := ""
 	for _, e := range events {
-		done, ok := e.Data.(event.ToolDone)
+		done, ok := reviewToolDone(e)
 		if !ok || done.Name != "github_read_context" || done.Error != "" || cutoff.IsZero() || e.Time.After(cutoff) || cutoffSeq != 0 && e.Seq > cutoffSeq {
 			continue
 		}
