@@ -76,7 +76,10 @@ export function ApprovalToggle({
   pending = "ask",
   onPending,
   disabled = false,
+  inlineClose,
 }: {
+  /** The mobile settings panel already has a trigger. */
+  inlineClose?: () => void;
   /** The session's mode is still being read: the pill holds its place and waits. */
   disabled?: boolean;
   /** The session, once there is one. */
@@ -121,8 +124,8 @@ export function ApprovalToggle({
   ];
   // Arrow keys, Home and End move through the rows, and Escape or Tab closes
   // the menu and puts focus back on the control, as in every menu here.
-  const keys = (close: () => void) => (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape" || e.key === "Tab") {
+  const keys = (close: () => void, closeOnTab: boolean) => (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape" || (closeOnTab && e.key === "Tab")) {
       // Focus goes back to the control, not on past it.
       e.preventDefault();
       e.stopPropagation();
@@ -161,77 +164,85 @@ export function ApprovalToggle({
         </button>
       </span>
     );
-  return (
-    <span className="inline-flex min-w-0 items-center gap-1" data-approval-mode={mode}>
-      <Popover
-        align="right"
-        popup="menu"
-        label={`${words.label}: ${label}`}
-        className={pill}
-        button={modeName}
-      >
-        {(close) => (
-          <div
-            role="menu"
-            aria-label={words.label}
-            onKeyDown={keys(close)}
-            className="flex flex-col"
+  const menu = (close: () => void, focusSelected: boolean) => (
+    <div
+      role="menu"
+      aria-label={words.label}
+      onKeyDown={keys(close, focusSelected)}
+      className="flex flex-col"
+    >
+      <p aria-hidden className="px-2.5 pt-1 pb-1.5 text-aui-xs text-aui-muted">
+        {words.question}
+      </p>
+      {options.map((o) => {
+        const RowIcon = o.mode === "ask" ? HandIcon : FastForwardIcon;
+        const on = o.mode === mode;
+        return (
+          <button
+            key={o.mode}
+            type="button"
+            role="menuitemradio"
+            aria-checked={on}
+            // biome-ignore lint/a11y/noAutofocus: an opened menu takes focus on its current row.
+            autoFocus={on}
+            data-approval-option={o.mode}
+            onClick={() => {
+              if (focusSelected) close();
+              choose(o.mode);
+            }}
+            // Auto acts without a person, so its icon carries the warning color. A filled
+            // row would read as the chosen one, which only the check says.
+            className="flex min-h-11 w-full items-start gap-2.5 rounded-aui px-2.5 py-2 text-left outline-none hover:bg-aui-hover focus-visible:bg-aui-hover"
           >
-            <p aria-hidden className="px-2.5 pt-1 pb-1.5 text-aui-xs text-aui-muted">
-              {words.question}
-            </p>
-            {options.map((o) => {
-              const RowIcon = o.mode === "ask" ? HandIcon : FastForwardIcon;
-              const on = o.mode === mode;
-              return (
-                <button
-                  key={o.mode}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={on}
-                  // biome-ignore lint/a11y/noAutofocus: an opened menu takes focus on its current row.
-                  autoFocus={on}
-                  data-approval-option={o.mode}
-                  onClick={() => {
-                    close();
-                    choose(o.mode);
-                  }}
-                  // Auto acts without a person, so its icon carries the warning color. A filled
-                  // row would read as the chosen one, which only the check says.
-                  className="flex min-h-11 w-full items-start gap-2.5 rounded-aui px-2.5 py-2 text-left outline-none hover:bg-aui-hover focus-visible:bg-aui-hover"
-                >
-                  <RowIcon
-                    size={16}
-                    className={`mt-0.5 shrink-0 ${o.mode === "auto" ? "text-aui-warn" : "text-aui-muted"}`}
-                  />
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="text-aui-sm text-aui-fg">{o.name}</span>
-                    <span className="text-aui-xs text-aui-muted">
-                      {o.mode === "auto" && ready === false ? words.waiting : o.hint}
-                    </span>
-                  </span>
-                  <CheckIcon
-                    size={16}
-                    aria-hidden
-                    className={`mt-0.5 shrink-0 text-aui-fg ${on ? "" : "invisible"}`}
-                  />
-                </button>
-              );
-            })}
-            {someoneElse && (
-              <p className="mt-1 border-[var(--humagen-rule)] border-t px-2.5 pt-2 pb-1 text-aui-xs text-aui-muted">
-                {words.chosenBy(someoneElse)}
-              </p>
-            )}
-          </div>
-        )}
-      </Popover>
+            <RowIcon
+              size={16}
+              className={`mt-0.5 shrink-0 ${o.mode === "auto" ? "text-aui-warn" : "text-aui-muted"}`}
+            />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-aui-sm text-aui-fg">{o.name}</span>
+              <span className="text-aui-xs text-aui-muted">
+                {o.mode === "auto" && ready === false ? words.waiting : o.hint}
+              </span>
+            </span>
+            <CheckIcon
+              size={16}
+              aria-hidden
+              className={`mt-0.5 shrink-0 text-aui-fg ${on ? "" : "invisible"}`}
+            />
+          </button>
+        );
+      })}
+      {someoneElse && (
+        <p className="mt-1 border-[var(--humagen-rule)] border-t px-2.5 pt-2 pb-1 text-aui-xs text-aui-muted">
+          {words.chosenBy(someoneElse)}
+        </p>
+      )}
+    </div>
+  );
+  return (
+    <div
+      className={inlineClose ? "block" : "inline-flex min-w-0 items-center gap-1"}
+      data-approval-mode={mode}
+    >
+      {inlineClose ? (
+        menu(inlineClose, false)
+      ) : (
+        <Popover
+          align="right"
+          popup="menu"
+          label={`${words.label}: ${label}`}
+          className={pill}
+          button={modeName}
+        >
+          {(close) => menu(close, true)}
+        </Popover>
+      )}
       {problem && (
         // The bar's note, so the words in the bar keep their width.
-        <span role="alert" className={floatNote}>
+        <span role="alert" className={inlineClose ? "block px-2.5 text-aui-xs" : floatNote}>
           <span className="text-aui-bad">{problem}</span>
         </span>
       )}
-    </span>
+    </div>
   );
 }

@@ -5894,6 +5894,7 @@ export const defaultCopy = {
     backgroundWork: (kind: string, text: string) => `the ${kind} "${text}"`,
     /** The footer under the composer: the approval mode, the AI notice and the usage ring. */
     footer: "Session details",
+    settings: "Session settings",
     more: "More session controls",
     /** The line under a composer. {name} is the product's name. */
     aiNotice: "{name} is AI and can make mistakes.",
