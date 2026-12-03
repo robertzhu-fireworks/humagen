@@ -51,7 +51,7 @@ const chapters = journey.chapters.map((chapter) => ({
         <h1 id="hero-title" class="humagen-display">{hero.title}</h1>
         <p class="landing-lede">{hero.lede}</p>
         <div class="landing-actions">
-          <a class={primaryButton} href="#request">See a Run</a>
+          <a class={primaryButton} href="#request-title">See a Run</a>
           <a class="site-link" href={site.repo}>
             {actions.github}
             <Icon name="external" />
@@ -61,11 +61,11 @@ const chapters = journey.chapters.map((chapter) => ({
     </section>
 
     {
-      chapters.map(({ id, title, body, links, light, dark, alt, caption }) => (
+      chapters.map(({ id, title, body, links, light, dark, alt, outcome, caption }) => (
         <section class="landing-chapter" id={id} aria-labelledby={`${id}-title`}>
           <div class="landing-chapter-inner">
             <div class="landing-copy">
-              <h2 id={`${id}-title`} class="humagen-display">{title}</h2>
+              <h2 id={`${id}-title`} class="humagen-display" tabindex="-1">{title}</h2>
               <p>{body}</p>
             </div>
             <figure class="landing-figure">
@@ -96,7 +96,10 @@ const chapters = journey.chapters.map((chapter) => ({
                   decoding="async"
                 />
               </picture>
-              <figcaption>{caption}</figcaption>
+              <figcaption>
+                <strong>{outcome}</strong>
+                {caption}
+              </figcaption>
             </figure>
             <div class="landing-actions landing-chapter-links">
               {links.map(({ label, href }) => <a class="site-link" href={href}>{label}</a>)}

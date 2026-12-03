@@ -83,8 +83,8 @@ export const journey = {
       title: "Give agents real work",
       body: "Start with a task your team already does and the context an agent needs to do it.",
       alt: "A request to check IANA’s Example Domains page in the Humagen conversation.",
-      caption:
-        "Web Researcher was asked to check IANA’s Example Domains page. The run recorded that the page and search service were unreachable.",
+      outcome: "Public-web requests failed.",
+      caption: "Web Researcher could not reach IANA’s Example Domains page or the search service.",
       links: [{ label: "Projects and sessions", href: `${docs.href}architecture/projects/` }],
     },
     {
@@ -92,8 +92,8 @@ export const journey = {
       title: "Watch agents work in parallel",
       body: "See who each agent calls and what each one contributes to the answer.",
       alt: "The release handoff’s Details panel lists one call for Release Writer and one for Release Reviewer.",
-      caption:
-        "Release Lead asked one agent to identify the blocker and another to draft the handoff in the same turn.",
+      outcome: "Two agents got tasks in the same turn.",
+      caption: "Release Lead asked one to identify the blocker and the other to draft the handoff.",
       links: [{ label: "Agent operations", href: `${docs.href}architecture/agent-operations/` }],
     },
     {
@@ -101,8 +101,8 @@ export const journey = {
       title: "Put a person in charge of changes",
       body: "Choose which actions can proceed and which need a person’s approval.",
       alt: "The Travel Clerk run is waiting for a person to approve a file write.",
-      caption:
-        "Travel Clerk drafted a refund request from sample booking records. Humagen paused before writing the file.",
+      outcome: "A file write waited for approval.",
+      caption: "Travel Clerk had drafted a refund request from sample booking records.",
       links: [
         {
           label: "Action policies",
@@ -115,8 +115,8 @@ export const journey = {
       title: "Keep the result and its record",
       body: "Read the answer alongside the requests and replies that produced it. Run the next test on infrastructure you control.",
       alt: "The Records agent reports the saved chronology and the conversation keeps its file activity.",
-      caption:
-        "Records saved a chronology from six sample files. The example checker rejected the CSV’s columns.",
+      outcome: "The checker rejected the CSV’s columns.",
+      caption: "Records saved a chronology from six sample files.",
       links: [{ label: actions.guide, href: pages.deploy.path }],
     },
   ],
