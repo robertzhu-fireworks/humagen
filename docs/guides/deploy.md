@@ -5,6 +5,10 @@ schedules and agent execution, and serves the built console with `-web`. The
 console and the Slack app are clients of it. Everything here runs that one
 process with its stores beside it.
 
+For agent-assisted setup or upgrades, use the
+[`humagen-deploy` skill](https://github.com/urmzd/humagen/tree/main/.agents/skills/humagen-deploy)
+with the files for your release.
+
 | Where | What | Files |
 |-------|------|-------|
 | Your machine, no containers | `humagen start`, or `make dev` and `make web` | [README](https://github.com/urmzd/humagen/blob/main/README.md#quick-start) |
@@ -94,10 +98,9 @@ connection drops, another process takes over within about ten seconds,
 without a restart. Each process logs `msg=process role=...` at start and
 `platform: leading` when it becomes the leader.
 
-Until the stores read the database per request, `pkg/state` still refuses a
-second process on one database, so run one process with `role: all`. The
-split is for the step that lifts that limit
-([Limits at scale](../architecture/overview.md#limits-at-scale)).
+Use `role: all` for a single process. To scale turns separately on
+Kubernetes, see [Workers and KEDA](#workers-and-keda) for the chart's worker
+values and shared storage requirements.
 
 ### Upgrading: choose a sandbox
 
@@ -291,8 +294,10 @@ an agent's `file`, go in `files` and sit beside it as `/etc/warp/NAME`.
 Everything else in the values is the chart's own: image, volume, Service,
 Ingress, probes, resources. The defaults are OIDC (`issuer`, `client_id` and
 `audience` are required) and Postgres, both reading their credentials through
-references. Rendering fails for `auth.kind` `dev`, `mock` or `tailscale`, for
-missing OIDC values, and for `replicaCount` other than 1.
+references. When OIDC is selected, rendering requires its issuer, client ID
+and audience. For the other sign-in modes, see [Local Kubernetes with Tilt](#local-kubernetes-with-tilt)
+and [Tailscale sign-in](#tailscale-sign-in). More than one server replica
+requires Postgres stores, a shared event bus, and S3 or GCS blobs.
 
 The bus is left unset in the values: when `stores.kind` is `postgres` the
 chart writes `bus: {kind: postgres}`, and with memory stores it stays memory.
