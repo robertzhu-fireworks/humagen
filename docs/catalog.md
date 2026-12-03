@@ -68,6 +68,7 @@
 | [RFC 0011: Handoffs and threads](rfcs/0011-handoffs-and-threads.md) | RFC, Proposed | Who answers, how agents reach each other by tool call, and where their work shows |
 | [RFC 0014: Repository instructions and skills](rfcs/0014-repository-instructions-and-skills.md) | RFC, Decided | A repository's AGENTS.md, CLAUDE.md, Copilot and Cursor rules and skills, read from the default branch as untrusted guidance, off unless an admin turns it on |
 | [RFC 0015: Distributions](rfcs/0015-distributions.md) | RFC, Partly built | Adapt Humagen from your own repository without a fork: public option types, a template, the console in each release, sign-in as a slot, extension routes |
+| [RFC 0016: Lanes in shared sessions, and prompt caching](rfcs/0016-lanes-and-prompt-caching.md) | RFC, Proposed | One private lane for each person in a shared session and one coordinator; prompt cache hit rate measured, and the layer order that keeps lanes affordable |
 | [Roadmap](plans/roadmap.md) | Plan | Product direction by area and the next delivery boundary |
 | [Task queue](plans/2026-10-ui-task-queue.md) | Plan | Current UI delivery and follow-on platform work, in order |
 | [Workspace implementation plan](plans/2026-10-workspace-implementation.md) | Plan | Tasks and requirement traceability for the workspace and control plane |
