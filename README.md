@@ -204,7 +204,7 @@ make tilt
 | Set up hooks and modules | `make init` |
 | Format, lint and test | `make check` |
 | Test with race detection | `make test` |
-| Web typecheck and tests | `cd apps/web && pnpm typecheck && pnpm test` |
+| Web typecheck and tests | `cd apps/console && pnpm typecheck && pnpm test` |
 | Adapter typecheck and tests | `cd packages/adapter && pnpm typecheck && pnpm test` |
 | Slack app lint, typecheck and tests | `cd apps/slack && pnpm exec biome check && pnpm typecheck && pnpm test` |
 | Regenerate the TypeScript client | `make client` |

@@ -236,7 +236,7 @@ item chosen from a list opens in a tab of its own. A tab closes with its X;
 closing the last closes the pane. The open tabs, the active one and the
 Expand and split toggles are the pane's address, so a copied link reopens the
 same pane: `/conversations/{id}/workspace?tabs=files,file%3Asrc%252Fa.ts&active=file%3Asrc%252Fa.ts&full=1&split=1`
-(`apps/web/src/pane.ts`; at most 12 tabs, the oldest closing first). An item
+(`apps/console/src/pane.ts`; at most 12 tabs, the oldest closing first). An item
 tab is one of:
 
 | Tab | What it shows |
@@ -281,7 +281,7 @@ column on a phone, with line comments that prepare a message. A file's
 **Changes** compares its saved and edited state. An artifact's **Versions**
 offers **Compare** on each other text version, at
 `?artifact_tab=versions&compare=<id>`, older on the left. `ChangeReview` takes
-`pins`, notes under the lines they cite; `reviewPins` (apps/web/src/review-pins.ts)
+`pins`, notes under the lines they cite; `reviewPins` (apps/console/src/review-pins.ts)
 reads them from a saved review's findings (`path:line` or a permalink's
 `#L<line>`), and Deliverables passes them to its comparison, so a review view
 can show findings in place.

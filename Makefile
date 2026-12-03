@@ -33,7 +33,7 @@ VERSION ?= dev
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 release-build:
 	pnpm --filter @humagen/console build
-	rm -rf internal/console/dist && cp -R apps/web/dist internal/console/dist
+	rm -rf internal/console/dist && cp -R apps/console/dist internal/console/dist
 	CGO_ENABLED=0 go build -trimpath -tags embedconsole \
 	  -ldflags="-s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
 	  -o bin/$(BIN) ./cmd/$(BIN)

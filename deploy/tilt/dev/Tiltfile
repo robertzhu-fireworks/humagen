@@ -117,6 +117,9 @@ def humagen_dev(
     """
     main = config.main_dir
     root = _abs(main, humagen_dir) if humagen_dir else _ROOT
+    web = os.path.join(root, 'apps', 'console')
+    if not os.path.exists(os.path.join(web, 'package.json')):
+        web = os.path.join(root, 'apps', 'web')
     go_dir = _abs(main, go_dir) if go_dir else main
     data = _abs(main, data_dir)
     specs = [_abs(main, p) for p in specs]
@@ -200,6 +203,7 @@ def humagen_dev(
     doctor_env.update({
         'HUMAGEN_DEV_BIN': bin,
         'HUMAGEN_DEV_ROOT': root,
+        'HUMAGEN_DEV_CONSOLE': web,
         'HUMAGEN_DEV_GO_DIR': go_dir,
         'HUMAGEN_DEV_SPECS': '\n'.join(specs),
         'HUMAGEN_DEV_CREDENTIALS': ' '.join(credentials),
@@ -266,7 +270,6 @@ def humagen_dev(
     if not console:
         return
 
-    web = os.path.join(root, 'apps', 'web')
     local_resource(
         'console-deps',
         cmd = 'pnpm install --frozen-lockfile',

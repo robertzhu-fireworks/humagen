@@ -8,7 +8,7 @@ import {
   type Pressure,
   type SessionState,
 } from "@humagen/core";
-import { AlertTriangleIcon, ListChecksIcon, ShieldIcon, ZapIcon } from "@humagen/render-web";
+import { AlertTriangleIcon, ListChecksIcon, ShieldIcon, ZapIcon } from "@humagen/renderweb";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { AgentOrb, orbLabel, orbStateOf } from "./AgentOrb";
 

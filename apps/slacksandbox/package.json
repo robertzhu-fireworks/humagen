@@ -1,0 +1,24 @@
+{
+  "name": "@humagen/slacksandbox",
+  "version": "0.252.0",
+  "private": true,
+  "type": "module",
+  "description": "Real-Slack test bench: app manifest generator, fixture poster, live streaming, and an interactive Socket Mode handler.",
+  "scripts": {
+    "cli": "tsx --tsconfig ../../tsconfig.base.json src/cli.tsx",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@humagen/components": "workspace:*",
+    "@humagen/core": "workspace:*",
+    "@humagen/primitives": "workspace:*",
+    "@humagen/renderslack": "workspace:*",
+    "@humagen/slackhost": "workspace:*",
+    "react": "^19.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.4",
+    "tsx": "^4.23.15"
+  }
+}

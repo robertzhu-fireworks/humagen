@@ -224,7 +224,7 @@ BigQuery, Snowflake), removes them, changes its readers and the agents it is
 granted to, and hands it off. Each reader connects or forgets their own
 warehouse login on a warehouse's card. A source opened from a corpus sits
 under it, at `/knowledge/{corpus}/sources/{source}`. Built in
-`apps/web/src/Corpora.tsx`, tested in `corpora.dom.test.tsx`.
+`apps/console/src/Corpora.tsx`, tested in `corpora.dom.test.tsx`.
 
 The Graph tab (`/knowledge/{corpus}/graph`) shows the slice's health on one
 line and a row per document and table, with who owns it and whether it is

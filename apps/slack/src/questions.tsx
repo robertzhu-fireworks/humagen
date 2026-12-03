@@ -7,7 +7,7 @@ import {
   type WireQuestion,
 } from "@humagen/adapter";
 import { type Copy, defaultCopy, InterruptCard } from "@humagen/components";
-import { renderToSlack } from "@humagen/render-slack";
+import { renderToSlack } from "@humagen/renderslack";
 
 /**
  * A question's card in a thread, once the question is no longer waiting.
@@ -92,7 +92,7 @@ const isFor = (b: unknown, question: string) => {
   return id === `clarification:${question}` || id.startsWith(`approval:${question}:`);
 };
 
-/** Slack's own blocks a question is drawn as (render-slack `native.tsx`). */
+/** Slack's own blocks a question is drawn as (renderslack `native.tsx`). */
 const NATIVE = new Set(["card", "container"]);
 
 /** Where a question's buttons are in a message's blocks, or -1. */

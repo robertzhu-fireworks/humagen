@@ -1,0 +1,27 @@
+{
+  "name": "@humagen/renderslack",
+  "version": "0.252.0",
+  "private": true,
+  "type": "module",
+  "description": "Render humagen components to Slack Block Kit JSON via a custom React reconciler.",
+  "exports": {
+    ".": "./src/index.tsx",
+    "./preview": "./src/preview.tsx"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@humagen/components": "workspace:*",
+    "@humagen/core": "workspace:*",
+    "@humagen/primitives": "workspace:*",
+    "react-reconciler": "^0.34.0"
+  },
+  "peerDependencies": {
+    "react": "^19"
+  },
+  "devDependencies": {
+    "@types/react-reconciler": "^0.33.1"
+  }
+}

@@ -41,7 +41,7 @@ import {
   THINKING_VERBS,
   TurnMetaContext,
   useVerbSequence,
-} from "@humagen/render-web";
+} from "@humagen/renderweb";
 import {
   Children,
   type CSSProperties,

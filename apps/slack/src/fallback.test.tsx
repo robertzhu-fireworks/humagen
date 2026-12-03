@@ -8,7 +8,7 @@ import {
   pendingClarification,
   waitingTurn,
 } from "@humagen/core/fixtures";
-import { renderToSlack } from "@humagen/render-slack";
+import { renderToSlack } from "@humagen/renderslack";
 import { withBlockFallback } from "./fallback.ts";
 import { CHANNEL, FakeSlack, TEAM, USER } from "./harness.ts";
 import { Presenter } from "./present.tsx";

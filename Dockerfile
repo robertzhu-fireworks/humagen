@@ -81,7 +81,7 @@ COPY --from=go /out/humagen /usr/local/bin/humagen
 # The command's old name still runs it, with a note, for custom entrypoints
 # and `docker exec ... warp` written before the rename.
 RUN ln -s humagen /usr/local/bin/warp
-COPY --from=web /src/apps/web/dist /usr/share/warp/web
+COPY --from=web /src/apps/console/dist /usr/share/warp/web
 # Node as the build used it, with the C++ runtime it links, and the Slack
 # app where the server looks for it (HUMAGEN_SLACK_APP_DIR). The app starts
 # only when a spec turns surfaces.slack on.

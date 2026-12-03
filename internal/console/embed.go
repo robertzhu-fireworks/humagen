@@ -7,7 +7,7 @@ import (
 	"io/fs"
 )
 
-// dist is apps/web/dist, copied here by the release build.
+// dist is apps/console/dist, copied here by the release build.
 //
 //go:embed all:dist
 var dist embed.FS

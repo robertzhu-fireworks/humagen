@@ -49,9 +49,9 @@ The chosen test crosses attention, surface continuity and delivery in one observ
 
 | Job | Evidence of working behavior | Remaining gap |
 | --- | --- | --- |
-| Start | A composer accepts draft text while agent data loads. A permitted starter inserts a draft. | Time from opening Home to the first accepted message, especially on a phone. [Composer regression](../../../apps/web/src/composer-early.dom.test.tsx) |
+| Start | A composer accepts draft text while agent data loads. A permitted starter inserts a draft. | Time from opening Home to the first accepted message, especially on a phone. [Composer regression](../../../apps/console/src/composer-early.dom.test.tsx) |
 | Supervise | The phone approval card names the agent, target path and proposed content. The workbench can show a change beside its session. | Whether people can identify the correct request under concurrency, using keyboard, touch or a screen reader. [Workbench](../../architecture/workbench.md) |
-| Recover | A failed delegation can offer Retry. The console posts a follow-up naming the agent and request. | A retry of one underlying tool operation has different semantics. Measure whether people understand which work will repeat. [Retry handling](../../../apps/web/src/Room.tsx) |
+| Recover | A failed delegation can offer Retry. The console posts a follow-up naming the agent and request. | A retry of one underlying tool operation has different semantics. Measure whether people understand which work will repeat. [Retry handling](../../../apps/console/src/Room.tsx) |
 | Verify delivery | The native document test opened a corrected file and checked its contents. A later session reported an unreadable result during real work. | A baseline for successful opens across file types and entry surfaces, with expired and unavailable results counted. |
 | Track the design | The requirements table preserves acceptance details and specific evidence. | Its 92 DES/OPS rows use 82 distinct IDs. DES-080 occurs four times across three distinct descriptions. A completion percentage based on IDs would mix different work. [Requirements](../../reference/design-requirements.md) |
 

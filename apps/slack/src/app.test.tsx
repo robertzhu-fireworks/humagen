@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fromServer } from "@humagen/adapter";
 import { defaultCopy, MessageView } from "@humagen/components";
-import { renderToSlack } from "@humagen/render-slack";
+import { renderToSlack, validateBlocks } from "@humagen/renderslack";
 import { echoed, forSlack, opensWithApp, tagsSomeoneElse, wholeMessage } from "./app.tsx";
 import {
   alertMail,
@@ -35,7 +35,6 @@ import {
   world,
 } from "./harness.ts";
 import { type ClientRecord, HumagenError } from "./humagen.ts";
-import { validateBlocks } from "./validate.ts";
 
 const TS = "1700000000.000100";
 const KEY = `slack-${TEAM}-${CHANNEL}-1700000000-000100`;

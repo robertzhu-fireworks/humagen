@@ -1,5 +1,5 @@
 import { defaultCopy } from "@humagen/components/copy";
-import { DiffIcon, FileIcon, MessageSquareIcon, XIcon } from "@humagen/render-web";
+import { DiffIcon, FileIcon, MessageSquareIcon, XIcon } from "@humagen/renderweb";
 import { Fragment, useEffect, useId, useMemo, useState } from "react";
 import {
   compareText,

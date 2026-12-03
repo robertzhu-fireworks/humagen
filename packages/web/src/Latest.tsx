@@ -1,5 +1,5 @@
 import { defaultCopy } from "@humagen/components/copy";
-import { ArrowDownIcon } from "@humagen/render-web";
+import { ArrowDownIcon } from "@humagen/renderweb";
 import { type RefObject, useCallback, useEffect, useReducer, useRef } from "react";
 import { type LatestLook, latestLook, latestReduce, latestStart } from "./latestState.ts";
 

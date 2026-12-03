@@ -10,15 +10,15 @@ tab. Read it before adding one.
 
 | Piece | File | Exports |
 | --- | --- | --- |
-| Tab registry | `apps/web/src/workbench.ts` | `WORKBENCH_TABS`, `WorkbenchTab`, `WorkbenchTabEntry`, `WorkbenchTabProps`, `WorkbenchSession`, `workbenchTabs`, `activeBench`, `openBench`, `WorkbenchOpen`, `useOpenWorkbench` |
-| The pane | `apps/web/src/Workbench.tsx` | `SessionWorkbench` |
-| Details, the first tab | `apps/web/src/SessionPanel.tsx` | `DetailsTab`, `useSessionSummary` |
-| Tab addresses | `apps/web/src/route.ts` | `WORKBENCH_TAB_IDS`, `WorkbenchTabId`, `MAX_BENCH_REF`, `ConversationView.bench`, `ConversationView.benchRef` |
+| Tab registry | `apps/console/src/workbench.ts` | `WORKBENCH_TABS`, `WorkbenchTab`, `WorkbenchTabEntry`, `WorkbenchTabProps`, `WorkbenchSession`, `workbenchTabs`, `activeBench`, `openBench`, `WorkbenchOpen`, `useOpenWorkbench` |
+| The pane | `apps/console/src/Workbench.tsx` | `SessionWorkbench` |
+| Details, the first tab | `apps/console/src/SessionPanel.tsx` | `DetailsTab`, `useSessionSummary` |
+| Tab addresses | `apps/console/src/route.ts` | `WORKBENCH_TAB_IDS`, `WorkbenchTabId`, `MAX_BENCH_REF`, `ConversationView.bench`, `ConversationView.benchRef` |
 | What was done by hand, no React | `packages/core/src/human-activity.ts` | `humanActivity`, `createHumanActivityStore`, `HumanActivityStore`, `HumanActivityRecord`, `HumanActivityInput`, `HumanActivitySource`, `foldHumanActivity`, `splitHumanActivity`, `postWithHumanActivity`, `HUMAN_DETAIL_LEFT_OUT`, the `MAX_*` limits |
-| The same, on the page | `apps/web/src/humanActivity.tsx` | `useHumanActivity`, `HumanActivityList`, `HumanActivityNote` |
+| The same, on the page | `apps/console/src/humanActivity.tsx` | `useHumanActivity`, `HumanActivityList`, `HumanActivityNote` |
 | Words | `packages/components/src/copy.ts` | `workbench`, and one block per tab: `workbenchBrowser`, `workbenchTerminal`, `workbenchChanges`, `workbenchSearch` |
 
-`SessionWorkbench` is mounted by `ThreadRoom` in `apps/web/src/Room.tsx`
+`SessionWorkbench` is mounted by `ThreadRoom` in `apps/console/src/Room.tsx`
 where `SessionDetailsPanel` was. With only Details to show there is no tab
 strip and the pane is the Details it always was. The strip is a component of
 its own (`BenchStrip`), so that it brings the open tab into view when the
@@ -54,7 +54,7 @@ wants to show a file calls `openFile` with an artifact id, or
 
 A tab's change is one new file and one entry.
 
-1. Write `apps/web/src/Workbench<Name>.tsx` exporting a component that takes
+1. Write `apps/console/src/Workbench<Name>.tsx` exporting a component that takes
    `WorkbenchTabProps`: `WorkbenchBrowser`, `WorkbenchTerminal`,
    `WorkbenchChanges`, `WorkbenchSearch`.
 2. In `workbench.ts`, replace your slot's one line in `entries`. Keep the
@@ -72,8 +72,8 @@ A tab's change is one new file and one entry.
 
 3. Put your words in your own block of `copy.ts` (`workbenchTerminal: {}`
    becomes an object). The tab's label and icon are already declared.
-4. Add `apps/web/src/workbench-<name>.dom.test.tsx` and list it in
-   `apps/web/src/dom.test.ts` next to `workbench.dom.test.tsx`.
+4. Add `apps/console/src/workbench-<name>.dom.test.tsx` and list it in
+   `apps/console/src/dom.test.ts` next to `workbench.dom.test.tsx`.
 
 `WorkbenchTabEntry`:
 
@@ -237,4 +237,4 @@ kept in memory: it survives moving between pages and is lost on reload.
   use `text-aui-xs`, `text-aui-2xs` or `text-aui-sm` in a tab.
 - Use the console's own pieces: `Reference`, `ItemCard`, `Pill`,
   `SkeletonRows`, `LoadMore`, `menuRow`, and `openStream` for any event
-  stream. Icons come from `@humagen/render-web`.
+  stream. Icons come from `@humagen/renderweb`.

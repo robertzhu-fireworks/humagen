@@ -1,0 +1,40 @@
+{
+  "name": "@humagen/console",
+  "version": "0.252.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test-guard.mjs node --import ./src/test-assert.ts --test --experimental-strip-types src/*.test.ts"
+  },
+  "dependencies": {
+    "@humagen/adapter": "workspace:*",
+    "@humagen/components": "workspace:*",
+    "@humagen/core": "workspace:*",
+    "@humagen/primitives": "workspace:*",
+    "@humagen/renderweb": "workspace:*",
+    "@humagen/web": "workspace:*",
+    "fflate": "0.8.3",
+    "metal-fx": "2.0.11",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "voice-glow": "0.3.0"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.3",
+    "@tailwindcss/vite": "^4.3.3",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.4",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "@xmldom/xmldom": "^0.9.12",
+    "happy-dom": "^21.0.3",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^6.0.0",
+    "vite": "^8.3.3"
+  }
+}

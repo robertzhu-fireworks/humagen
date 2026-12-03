@@ -27,6 +27,24 @@ import (
 	"github.com/urmzd/humagen/internal/platform"
 )
 
+func TestWebDirFindsBothCheckoutLayouts(t *testing.T) {
+	root := t.TempDir()
+	t.Chdir(root)
+	readEnv := func(string) string { return "" }
+	for _, name := range []string{"web", "console"} {
+		dir := filepath.Join(root, "apps", name, "dist")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<title>Console</title>"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := filepath.Rel(root, webDir(readEnv)); err != nil || got != filepath.Join("apps", name, "dist") {
+			t.Fatalf("webDir with %s built: %q, %v", name, got, err)
+		}
+	}
+}
+
 func TestStartWorksWithNothingConfigured(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HUMAGEN_HOME", home)

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defaultCopy } from "@humagen/components";
-import { LIMITS } from "@humagen/render-slack";
+import { LIMITS } from "@humagen/renderslack";
 import {
   alertMail,
   announcementMail,
