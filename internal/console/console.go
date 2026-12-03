@@ -1,11 +1,11 @@
-// Package webui carries the built web console inside the binary, for an
+// Package console carries the built web console inside the binary, for an
 // install with no checkout and no -web directory: a release binary or
-// `go install` built with the embedweb tag.
+// `go install` built with the embedconsole tag.
 //
 // A plain build embeds nothing, so a checkout keeps serving apps/web/dist and
 // development is unchanged. A release build copies apps/web/dist to
-// internal/webui/dist and builds with -tags embedweb (see `make release-build`).
-package webui
+// internal/console/dist and builds with -tags embedconsole (see `make release-build`).
+package console
 
 import (
 	"crypto/sha256"
@@ -19,7 +19,7 @@ import (
 )
 
 // embedded is the console this binary carries, or nil when it carries none.
-// embed.go sets it under the embedweb tag.
+// embed.go sets it under the embedconsole tag.
 var embedded fs.FS
 
 // Embedded reports whether this binary carries a console.
@@ -87,7 +87,7 @@ func digest(src fs.FS) (string, error) {
 		return "", err
 	}
 	if len(names) == 0 {
-		return "", errors.New("webui: the embedded console is empty")
+		return "", errors.New("console: the embedded console is empty")
 	}
 	sort.Strings(names)
 	h := sha256.New()

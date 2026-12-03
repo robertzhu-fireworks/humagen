@@ -26,15 +26,15 @@ init:
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/$(BIN) ./cmd/$(BIN)
 
-# A binary that carries the web console (internal/webui), as releases ship it:
+# A binary that carries the web console (internal/console), as releases ship it:
 # no checkout and no -web directory needed. VERSION and COMMIT name the build;
 # GOOS and GOARCH cross-compile.
 VERSION ?= dev
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 release-build:
 	pnpm --filter @humagen/console build
-	rm -rf internal/webui/dist && cp -R apps/web/dist internal/webui/dist
-	CGO_ENABLED=0 go build -trimpath -tags embedweb \
+	rm -rf internal/console/dist && cp -R apps/web/dist internal/console/dist
+	CGO_ENABLED=0 go build -trimpath -tags embedconsole \
 	  -ldflags="-s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
 	  -o bin/$(BIN) ./cmd/$(BIN)
 

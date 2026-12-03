@@ -1,6 +1,6 @@
-//go:build embedweb
+//go:build embedconsole
 
-package webui
+package console
 
 import (
 	"embed"

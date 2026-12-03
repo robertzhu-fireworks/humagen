@@ -1,4 +1,4 @@
-package webui
+package console
 
 import (
 	"os"
@@ -38,7 +38,7 @@ func TestExtract(t *testing.T) {
 
 func TestNoneEmbedded(t *testing.T) {
 	if Embedded() {
-		t.Skip("built with embedweb")
+		t.Skip("built with embedconsole")
 	}
 	if d, err := Dir(); d != "" || err != nil {
 		t.Fatalf("Dir() = %q, %v; want empty", d, err)
