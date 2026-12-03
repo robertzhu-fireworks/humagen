@@ -34,7 +34,9 @@ const whoAnswers = (page: Page, says: string) =>
   page.getByRole("button", { name: `${defaultCopy.whoAnswers.label}: ${says}`, exact: true });
 
 const mobileSettings = (page: Page) =>
-  page.getByRole("button", { name: defaultCopy.dock.settings, exact: true });
+  page
+    .getByRole("group", { name: defaultCopy.dock.footer, exact: true })
+    .getByRole("button", { name: defaultCopy.dock.settings, exact: true });
 
 async function openWhoAnswers(page: Page, says: string, mode: string) {
   if (await mobileSettings(page).isVisible()) {
