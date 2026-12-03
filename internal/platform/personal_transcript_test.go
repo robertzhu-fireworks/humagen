@@ -124,7 +124,7 @@ func TestAOnePersonSessionGetsTheBriefingEveryTurnOnAStablePrefix(t *testing.T) 
 	}
 	var prev []byte
 	for k, req := range sent {
-		msgs := req.Messages
+		msgs := req.Messages.All()
 		if last := fmt.Sprintf("%+v", msgs[len(msgs)-1]); !strings.Contains(last, secretBrief) {
 			t.Fatalf("turn %d's request was not sent ana's briefing: %s", k+1, last)
 		}

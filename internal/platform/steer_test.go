@@ -61,7 +61,7 @@ type steeredAgent struct {
 }
 
 func (a *steeredAgent) Stream(ctx context.Context, req saigetypes.Request) (<-chan saigetypes.Delta, error) {
-	results := toolResults(req.Messages)
+	results := toolResults(req.Messages.All())
 	search := func(tool, q string) []saigetypes.Delta {
 		a.m.mu.Lock()
 		a.m.queries = append(a.m.queries, q)

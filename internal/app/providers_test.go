@@ -72,7 +72,7 @@ func TestAnAnthropicRequestCarriesTheModelsOutputLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := p.Stream(t.Context(), saigetypes.Request{Messages: []saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})}})
+	out, err := p.Stream(t.Context(), saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})})})
 	if err == nil {
 		for range out {
 		}
@@ -110,7 +110,7 @@ func toolsSent(t *testing.T) (*httptest.Server, chan any) {
 func askWithATool(t *testing.T, p saigetypes.Provider) {
 	t.Helper()
 	out, err := p.Stream(t.Context(), saigetypes.Request{
-		Messages: []saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})},
+		Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})}),
 		Tools:    []saigetypes.ToolDef{{Name: "write", Parameters: saigetypes.ParameterSchema{Type: "object"}}},
 	})
 	if err == nil {
@@ -196,7 +196,7 @@ func bodiesSent(t *testing.T) (*httptest.Server, chan map[string]any) {
 // ask sends one message and reads the answer to its end.
 func ask(t *testing.T, p saigetypes.Provider) {
 	t.Helper()
-	out, err := p.Stream(t.Context(), saigetypes.Request{Messages: []saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})}})
+	out, err := p.Stream(t.Context(), saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})})})
 	if err == nil {
 		for range out {
 		}
@@ -481,7 +481,7 @@ func TestAWorkloadIdentityModelSendsTheExchangedToken(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, err := p.Stream(t.Context(), saigetypes.Request{Messages: []saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})}})
+		out, err := p.Stream(t.Context(), saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})})})
 		if err == nil {
 			for range out {
 			}

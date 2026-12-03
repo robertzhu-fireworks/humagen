@@ -10,6 +10,7 @@ import (
 
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/saige/agent/agenttest"
+	"github.com/urmzd/saige/agent/provider/catalog"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/turn/native"
@@ -208,6 +209,89 @@ func TestARunsUsageIsRecordedOnceDespiteRedeliveredTerminalEventsAndReconcilerPa
 	again, _ := p.Runs.Get(tenant, r.ID)
 	if again.Spent != done.Spent || again.Usage.Total.Cost.Micros != u.Total.Cost.Micros {
 		t.Fatalf("redelivery changed the run: spent %d, usage %+v", again.Spent, again.Usage.Total)
+	}
+}
+
+// A provider may report search fees separately from tokens. The call's cost
+// is settled once and counts against the agent's DailySpend while it runs.
+func TestNativeSearchFeesCountAgainstDailySpend(t *testing.T) {
+	const (
+		searches  = 2
+		webSearch = "web_search"
+	)
+	for _, tt := range []struct {
+		provider saigetypes.ProviderName
+		model    string
+		fee      int64
+	}{
+		{platform.KindAnthropic, "claude-sonnet-4-5", 20_000},
+		{platform.KindGoogle, "gemini-3-flash-preview", 28_000},
+	} {
+		t.Run(string(tt.provider), func(t *testing.T) {
+			price := catalog.MustLookup(tt.provider, tt.model).Pricing
+			p := metered(t, platform.Config{}, map[string]agentModel{
+				"lead": {tools: probes, model: func(int) saigetypes.Provider {
+					first := append(probe("search-paid"), saigetypes.UsageDelta{
+						ServerToolUses: map[saigetypes.ServerToolKind]int{saigetypes.ServerToolWebSearch: searches},
+					})
+					return priced{Provider: &heldAfter{
+						ScriptedProvider: &agenttest.ScriptedProvider{Responses: [][]saigetypes.Delta{first}}, n: 1,
+					}, pricing: price}
+				}},
+			})
+			ctx := t.Context()
+			scope := policy.Scope{Kind: policy.Agent, Name: "lead"}
+			now := time.Now()
+			if _, err := p.Policies.Put(tenant, policy.Policy{
+				Scope: scope, Period: policy.Day, SpendLimit: tt.fee, Action: policy.Block,
+			}, "ada", now); err != nil {
+				t.Fatal(err)
+			}
+			run, err := p.Invoke(ctx, tag("search-1", "lead"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			stopped := await(t, p, run.ID, runs.Stopped)
+			if !strings.Contains(stopped.Cause, "reached its limit of spend") {
+				t.Fatalf("run stopped for %q", stopped.Cause)
+			}
+			within(t, "search spend is settled", func() bool { return settled(p, run.ID) == 1 })
+			stopped, err = p.Runs.Get(tenant, run.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if stopped.Usage == nil || stopped.Usage.Own.ServerToolUses[webSearch] != searches {
+				t.Fatalf("run usage = %+v, want %d native searches", stopped.Usage, searches)
+			}
+			var fees int64
+			for _, e := range kept(p.Journal.Events(tenant, []string{run.ID})) {
+				c, ok := e.Data.(event.UsageCall)
+				if !ok || c.ServerToolUses[webSearch] == 0 {
+					continue
+				}
+				if c.Cost == nil {
+					t.Fatal("the call with searches has no cost")
+				}
+				withoutSearch := saigetypes.UsageFromDelta(saigetypes.UsageDelta{
+					PromptTokens: c.PromptTokens, CachedPromptTokens: c.CachedPromptTokens, CacheWriteTokens: c.CacheWriteTokens,
+					CompletionTokens: c.CompletionTokens, Requests: c.Requests,
+				})
+				fees += c.Cost.Micros - int64(price.Cost(withoutSearch))
+			}
+			if fees != tt.fee {
+				t.Fatalf("charged %d for searches, want %d", fees, tt.fee)
+			}
+			ledger := spendOf(p, tenant).Spend
+			if ledger != stopped.Spent || ledger < fees || ledger-fees >= tt.fee {
+				t.Fatalf("run spent %d, ledger counted %d including %d in fees, with a limit of %d",
+					stopped.Spent, ledger, fees, tt.fee)
+			}
+			_, err = p.Invoke(ctx, tag("search-2", "lead"))
+			var denied *platform.Denied
+			if !errors.As(err, &denied) || denied.Decision.Limit != policy.LimitSpend {
+				t.Fatalf("search fees should exhaust DailySpend, got %v", err)
+			}
+		})
 	}
 }
 

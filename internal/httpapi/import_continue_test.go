@@ -40,7 +40,7 @@ type factModel struct {
 
 func (m *factModel) Stream(ctx context.Context, req saigetypes.Request) (<-chan saigetypes.Delta, error) {
 	var parts []string
-	for _, msg := range req.Messages {
+	for _, msg := range req.Messages.All() {
 		if u, ok := msg.(saigetypes.UserMessage); ok {
 			for _, part := range u.Parts {
 				if t, ok := part.(saigetypes.TextPart); ok {

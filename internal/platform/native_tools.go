@@ -17,8 +17,8 @@ import (
 
 // Native tools are tools a model's provider runs itself, inside its own
 // model call. Native web search uses Anthropic's web search tool.
-// Their names are saige's server tool kinds
-// (saigetypes.ServerToolKind), the same for every provider, and a model has
+// Their names are saige's server tool kinds (saigetypes.ServerToolKind),
+// the same for every provider, and a model has
 // one when saige's model catalog lists it for that model and the provider's
 // adapter can send it (availableNativeTools).
 //
@@ -87,7 +87,8 @@ func serverTools(names []string) []saigetypes.ServerTool {
 }
 
 // availableNativeTools are the native tools saige's catalog lists for model
-// behind a provider of kind, when that kind's adapter can send them, sorted.
+// behind a provider of kind, when the adapter can send them and Humagen
+// can meter their fees, sorted.
 // It may name tools Humagen does not run yet (spec.NativeToolNames).
 func availableNativeTools(kind, model string) []string {
 	out := []string{}
@@ -96,9 +97,18 @@ func availableNativeTools(kind, model string) []string {
 	}
 	caps := catalog.MustLookup(saigetypes.ProviderName(kind), model)
 	for _, k := range caps.ServerTools {
-		// The current Google adapter does not request server-side tool invocations.
-		if kind == KindGoogle && k == saigetypes.ServerToolWebSearch {
-			continue
+		if k == saigetypes.ServerToolWebSearch {
+			// Google does not request native tool invocations today. A search
+			// and its model tokens also need a USD price so the fee reaches the
+			// same spending limits as the rest of the call.
+			price := caps.Pricing
+			usd := price.Currency == "" || price.Currency == saigetypes.DefaultCurrency
+			if kind == KindGoogle || !usd || price.Unpriced(saigetypes.TokenUsage{
+				InputTokens: 1, OutputTokens: 1,
+				ServerToolUses: map[saigetypes.ServerToolKind]int{k: 1},
+			}) {
+				continue
+			}
 		}
 		if caps.Supports(saigetypes.ServerTool{Kind: k}.Capability()) {
 			out = append(out, string(k))
@@ -256,8 +266,7 @@ func (p *Platform) resolveNative(ref string) (native.ProviderFunc, bool) {
 }
 
 // NativeTools is what one model behind one provider has of native tools:
-// what saige's catalog lists for it (Available, which may name tools Humagen
-// does not run yet), what the provider allows (Allowed), and what a turn on
+// what saige's catalog lists for it and Humagen can meter (Available), what the provider allows (Allowed), and what a turn on
 // it alone would use for an agent granted each (Runs).
 type NativeTools struct {
 	Provider  string   `json:"provider"`

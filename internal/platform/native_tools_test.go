@@ -95,6 +95,7 @@ func TestNativeWebSearchReplacesTheWebSearchToolOnlyWhereAllowedAndSupported(t *
 		{name: "anthropic", kind: platform.KindAnthropic, model: "claude-sonnet-5-5", allow: []string{spec.NativeWebSearch}, grant: both,
 			native: webSearch, offered: []string{platform.ToolWebFetch}, notOffers: []string{platform.ToolWebSearch}},
 		{name: "google keeps the function", kind: platform.KindGoogle, model: "gemini-3-flash-preview", allow: []string{spec.NativeWebSearch}, grant: both, offered: both},
+		{name: "unpriced Anthropic model keeps the function", kind: platform.KindAnthropic, model: "claude-haiku-5", allow: []string{spec.NativeWebSearch}, grant: both, offered: both},
 		{name: "openai keeps the function", kind: platform.KindOpenAI, model: "gpt-5", allow: []string{spec.NativeWebSearch}, grant: both,
 			offered: both},
 		{name: "not allowed keeps the function", kind: platform.KindAnthropic, model: "claude-sonnet-5-5", grant: both,
