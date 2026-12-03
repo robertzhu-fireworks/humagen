@@ -352,6 +352,11 @@ export function preloadLink(route: Route): void {
   if (!sparing()) preloadRoute(route);
 }
 
+/** The conversation Home's Send opens; read even when `sparing()`, as Send needs it. */
+export function preloadConversation(): void {
+  void ThreadRoom.preload();
+}
+
 /**
  * Read ahead what the sidebar leads to and the search, once Home is on
  * screen and the browser is idle, so going there waits on nothing. A person

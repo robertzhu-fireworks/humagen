@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.242.1 (2026-12-03)
+
+### Bug Fixes
+
+- **web**: open the conversation Send starts on the session the post answered (#671) ([6a5221b](https://github.com/urmzd/humagen/commit/6a5221bec7a193c32c7eb8e7bf7de46f318d001c))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.242.0...v0.242.1)
+
+
 ## 0.242.0 (2026-12-02)
 
 ### Features
