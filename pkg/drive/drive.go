@@ -167,10 +167,12 @@ func (t Tree) Key() string {
 	case ConversationKind:
 		return "thread/" + url.PathEscape(t.Thread)
 	case FilesKind:
-		return "work/" + url.PathEscape(t.Thread)
+		return workingTreePrefix + url.PathEscape(t.Thread)
 	}
 	return "project/" + url.PathEscape(t.Project)
 }
+
+const workingTreePrefix = "work/"
 
 // ProjectMount is the directory, under /project/memory, that a project's
 // shared tree is installed at. An agent's name cannot hold "@", so it never

@@ -73,6 +73,7 @@ type Event struct {
 type Store struct {
 	st       state.Store
 	blobs    blob.Store
+	tenants  *state.Tenants
 	cache    *lru
 	screen   Screen
 	now      func() time.Time
@@ -130,6 +131,11 @@ func Open(st state.Store, blobs blob.Store, opts ...Option) (*Store, error) {
 	if err := s.list(); err != nil {
 		return nil, fmt.Errorf("drive: list trees: %w", err)
 	}
+	tenants, err := state.OpenTenants(st, nsDir)
+	if err != nil {
+		return nil, fmt.Errorf("drive: open tenants: %w", err)
+	}
+	s.tenants = tenants
 	return s, nil
 }
 
@@ -728,6 +734,9 @@ func (s *Store) mutate(ctx context.Context, tenant string, tree Tree, fn func(t 
 
 // mark lists a tree in the directory. Listing it again writes the same.
 func (s *Store) mark(ctx context.Context, tenant string, tree Tree) error {
+	if err := s.tenants.Mark(tenant); err != nil {
+		return fmt.Errorf("drive: list tree tenant: %w", err)
+	}
 	raw, _ := json.Marshal(tree)
 	if err := s.st.Write(ctx, nsDir, state.Put(tenant, tree.Key(), raw)); err != nil {
 		return fmt.Errorf("drive: list tree: %w", err)
