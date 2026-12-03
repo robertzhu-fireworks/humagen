@@ -123,10 +123,6 @@ func (s *Server) workspaceFileBytes(w http.ResponseWriter, r *http.Request, who 
 
 func (s *Server) workspaceConflictBytes(w http.ResponseWriter, r *http.Request, who auth.Principal) {
 	q := r.URL.Query()
-	if q.Get("conflict") == "" || q.Get("run") == "" {
-		fail(w, http.StatusBadRequest, "a conflict copy requires both run and conflict")
-		return
-	}
 	file, err := s.P.WorkspaceConflictBytes(r.Context(), who, r.PathValue("id"), q.Get("run"), q.Get("conflict"), q.Get("path"))
 	if err != nil {
 		s.problem(w, err)

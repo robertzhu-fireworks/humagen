@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/drive"
@@ -24,6 +25,9 @@ func (p *Platform) WorkspaceConflictBytes(ctx context.Context, who auth.Principa
 	}
 	if !p.workspaceHistoryAllowed(who, th) {
 		return WorkspaceFileBytes{}, threads.ErrNotFound
+	}
+	if runID == "" || id == "" {
+		return WorkspaceFileBytes{}, fmt.Errorf("%w: a conflict copy requires both run and conflict", threads.ErrInvalid)
 	}
 	run, err := p.Runs.Get(who.Tenant, runID)
 	if err != nil || p.RunPlace(who.Tenant, run).Thread != thread || !p.Seer(who).Run(run) {
