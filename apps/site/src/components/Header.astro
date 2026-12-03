@@ -28,7 +28,7 @@ const link =
           >
         </li>
         <li><a class={link} href={docs.href}>{docs.label}</a></li>
-        <li><a class={link} href={site.repo}>GitHub</a></li>
+        {current !== "/" && <li><a class={link} href={site.repo}>GitHub</a></li>}
       </ul>
     </nav>
   </div>

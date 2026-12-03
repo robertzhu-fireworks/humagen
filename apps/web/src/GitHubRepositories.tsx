@@ -4,13 +4,18 @@ import { toast } from "@humagen/render-web/ui/sonner";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import type {
   GitHubRepoAutoReview,
+  GitHubRepoContext,
   GitHubRepository,
+  GitHubRepositoryContextPreview,
   GitHubRepositoryInput,
+  LibrarySkill,
   GitHubRepositories as Repositories,
+  RepositorySkillImport,
 } from "../../../packages/client/src/generated/types.ts";
 import { api, type Client, call } from "./api.ts";
 import { Tag } from "./cards.tsx";
 import { DataTable } from "./DataTable.tsx";
+import { type ImportProject, RepositoryGuidancePreview } from "./RepositoryGuidancePreview.tsx";
 import { href, type Route } from "./route.ts";
 import { button, card, field, Label, Page, Problem, primary, SkeletonRows, Switch } from "./ui.tsx";
 
@@ -27,6 +32,14 @@ const repos = {
   list: (client: string) =>
     call<Repositories>("GET", `/api/clients/${encodeURIComponent(client)}/repositories`),
   get: (client: string, repo: string) => call<GitHubRepository>("GET", at(client, repo)),
+  guidance: (client: string, repo: string) =>
+    call<GitHubRepositoryContextPreview>("GET", `${at(client, repo)}/context`),
+  importSkill: (client: string, repo: string, name: string, input: RepositorySkillImport) =>
+    call<LibrarySkill>(
+      "POST",
+      `${at(client, repo)}/context/skills/${encodeURIComponent(name)}/import`,
+      input,
+    ),
   save: (client: string, repo: string, input: GitHubRepositoryInput) =>
     call<GitHubRepository>("PUT", at(client, repo), input),
   reset: (client: string, repo: string, version: number) =>
@@ -55,11 +68,13 @@ export function GitHubRepositories({
   client,
   repo,
   canWrite,
+  importProjects,
   onNavigate,
 }: {
   client: string;
   repo?: string;
   canWrite: boolean;
+  importProjects?: ImportProject[];
   onNavigate: (route: Route) => void;
 }) {
   return repo ? (
@@ -68,6 +83,7 @@ export function GitHubRepositories({
       client={client}
       repo={repo}
       canWrite={canWrite}
+      importProjects={importProjects}
       onNavigate={onNavigate}
     />
   ) : (
@@ -217,11 +233,13 @@ function RepositorySettings({
   client,
   repo,
   canWrite,
+  importProjects,
   onNavigate,
 }: {
   client: string;
   repo: string;
   canWrite: boolean;
+  importProjects?: ImportProject[];
   onNavigate: (route: Route) => void;
 }) {
   const [view, setView] = useState<GitHubRepository | null>(null);
@@ -235,6 +253,7 @@ function RepositorySettings({
   const [agent, setAgent] = useState("");
   const [instructions, setInstructions] = useState("");
   const [reads, setReads] = useState<string[]>([]);
+  const [guidance, setGuidance] = useState<GitHubRepoContext | null>();
   const [crossSurface, setCrossSurface] = useState(true);
   const fill = (v: GitHubRepository) => {
     const s = v.settings;
@@ -243,6 +262,7 @@ function RepositorySettings({
     setAgent(s?.agent ?? "");
     setInstructions(s?.instructions ?? "");
     setReads(s?.reads ?? []);
+    setGuidance(undefined);
     // This app's own setting; whether the workspace keeps it is kept_by.
     setCrossSurface(s?.cross_surface_reads !== false);
   };
@@ -303,6 +323,7 @@ function RepositorySettings({
           agent,
           instructions,
           reads: reads as ("pull_diff" | "linked_issues")[],
+          repo_context: guidance,
           cross_surface_reads: crossSurface,
           // Not shown here, so saved as it was read.
           approve: view.settings?.approve === "never" ? "never" : undefined,
@@ -320,6 +341,9 @@ function RepositorySettings({
   const others = (view?.kept_by ?? []).filter((name) => name !== app?.name);
   const appReview = defaults ? words.review[reviewOf(defaults.auto_review)] : "…";
   const appAgent = defaults ? agentWords(defaults.agent) : "…";
+  const effectiveGuidance =
+    (guidance === undefined ? view?.repo_context : (guidance ?? defaults?.repo_context)) ?? {};
+  const customGuidance = guidance === undefined ? view?.settings?.repo_context : guidance;
   const toggleRead = (read: string, on: boolean) =>
     setReads((prev) => (on ? [...new Set([...prev, read])] : prev.filter((r) => r !== read)));
   return (
@@ -391,6 +415,65 @@ function RepositorySettings({
                 onChange={(e) => setInstructions(e.target.value)}
               />
             </Label>
+          </fieldset>
+          <div
+            role="group"
+            aria-labelledby="repo-guidance"
+            className={`${card} flex min-w-0 flex-col gap-3 [&>label]:items-center pointer-coarse:gap-1 pointer-coarse:pb-2`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span id="repo-guidance" className="text-aui-xs font-medium text-aui-muted">
+                {words.form.guidance}
+              </span>
+              {canWrite && customGuidance && defaults && (
+                <button
+                  type="button"
+                  className={button}
+                  disabled={busy}
+                  onClick={() => setGuidance(null)}
+                >
+                  {words.form.guidanceDefault}
+                </button>
+              )}
+            </div>
+            <Switch
+              label={words.form.guidanceInstructions}
+              checked={effectiveGuidance.instructions === true}
+              disabled={!canWrite || busy}
+              onChange={(instructions) => setGuidance({ ...effectiveGuidance, instructions })}
+            />
+            <Switch
+              label={words.form.guidanceSkills}
+              checked={effectiveGuidance.skills === "offer"}
+              disabled={!canWrite || busy}
+              onChange={(on) => setGuidance({ ...effectiveGuidance, skills: on ? "offer" : "off" })}
+            />
+            {guidance === undefined &&
+              view.cross_surface_reads &&
+              (effectiveGuidance.instructions || effectiveGuidance.skills === "offer") && (
+                <RepositoryGuidancePreview
+                  load={() => repos.guidance(client, repo)}
+                  importer={
+                    importProjects?.length
+                      ? {
+                          projects: importProjects,
+                          create: (name, input) => repos.importSkill(client, repo, name, input),
+                          open: (draft) =>
+                            onNavigate({
+                              page: "library",
+                              section: "skills",
+                              scope: draft.scope.kind === "workspace" ? "workspace" : "project",
+                              project: draft.scope.project,
+                              skill: draft.id,
+                              version: draft.version,
+                            }),
+                        }
+                      : undefined
+                  }
+                />
+              )}
+          </div>
+          <fieldset disabled={!canWrite || busy} className="flex min-w-0 flex-col gap-5">
             <div
               role="group"
               aria-labelledby="repo-reads"

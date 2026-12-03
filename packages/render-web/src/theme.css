@@ -16,6 +16,8 @@
  *
  * Theme: data-theme="light|dark" on any ancestor, else the OS preference.
  */
+@import "./foundation.css";
+
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 :root {
@@ -52,7 +54,7 @@
   --aui-z-sheet: 40; /* drawers, sheets, the inspector */
   --aui-z-toast: 60; /* toasts, update prompts, tooltips */
   /* One hairline for chrome and panels. */
-  --aui-hairline: 1px;
+  --aui-hairline: var(--foundation-rule);
   /*
    * Chrome glass: the frame around the content (a sidebar, a sticky header, a
    * menu, a dialog), never the content itself. Translucent over a blur, a
@@ -259,6 +261,8 @@
 
 @theme inline {
   /* transition and transition-colors move like everything else, not on Tailwind's 150ms. */
+  --spacing: var(--foundation-space);
+  --font-weight-semibold: var(--foundation-heading-weight);
   --default-transition-duration: var(--aui-dur-press);
   --default-transition-timing-function: var(--aui-ease-arrive);
   --animate-aui-pop: aui-pop-in 180ms var(--aui-ease-arrive) backwards;
@@ -286,11 +290,11 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-md: var(--foundation-control-radius);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: var(--foundation-font-sans);
+  --font-mono: var(--foundation-font-mono);
 
   --color-aui-bg: var(--aui-bg);
   --color-aui-surface: var(--aui-surface);
@@ -321,7 +325,7 @@
   /* Radii: one scale, derived from the sample's 0.8rem. */
   --radius-aui-sm: 0.4rem;
   --radius-aui: 0.6rem;
-  --radius-aui-lg: 0.8rem;
+  --radius-aui-lg: var(--foundation-panel-radius);
 
   --shadow-aui-sm: var(--aui-shadow-sm);
   --shadow-aui-md: var(--aui-shadow-md);
@@ -344,9 +348,8 @@
   --text-aui-xl: 1.25rem;
   --text-aui-xl--line-height: 1.75rem;
 
-  --font-aui-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-aui-mono:
-    "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --font-aui-sans: var(--foundation-font-sans);
+  --font-aui-mono: var(--foundation-font-mono);
 }
 
 @layer components {

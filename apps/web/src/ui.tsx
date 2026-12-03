@@ -139,7 +139,7 @@ export function Chip({ children }: { children: ReactNode }) {
 }
 
 // Formatting with no React in it lives in format.ts, so plain modules and their tests can use it too.
-export { ago, cause, elapsed, isEnded, took, usd } from "./format.ts";
+export { ago, answeredAt, cause, elapsed, isEnded, took, usd } from "./format.ts";
 
 /**
  * Every page sits in the same left-aligned column, so the title and the first
@@ -294,11 +294,22 @@ export const tabItem =
 export const dropPointerFocus = (e: { detail: number; currentTarget: HTMLElement }) => {
   if (e.detail > 0) e.currentTarget.blur();
 };
+/** A conversation's or a project's title row, as the shell's bar holds it on a phone. */
+export const barHeader = "humagen-conversation-header grid items-center gap-x-2";
 /** The page column a hub's tab strip shares with the page under it. */
 export const pageColumn = "mx-auto w-full max-w-[68rem] px-5 md:px-10";
 
-/** The label of the hub tab that is open, when a hub's tabs head the page. */
-export const HubTabLabel = createContext<string | undefined>(undefined);
+/** The open hub tab and the phone shell's host for page headers. */
+export const PageChrome = createContext<{
+  hubLabel?: string;
+  bar?: HTMLElement | null;
+}>({});
+
+/** What heads a page: in the shell's bar on a phone (`phone`), in the page itself anywhere else. */
+export function InBar({ phone, children }: { phone: ReactNode; children?: ReactNode }) {
+  const { bar } = useContext(PageChrome);
+  return bar && phone != null ? createPortal(phone, bar) : children;
+}
 
 export function Page({
   title,
@@ -346,30 +357,37 @@ export function Page({
   wide?: boolean;
   children: ReactNode;
 }) {
-  const hubLabel = useContext(HubTabLabel);
+  const { hubLabel, bar } = useContext(PageChrome);
   if (layout === "conversation") {
+    const head = (
+      <>
+        <div className="humagen-conversation-title min-w-0">
+          <h1
+            className="truncate text-aui-base font-semibold leading-6 text-aui-fg"
+            title={typeof title === "string" ? title : undefined}
+          >
+            {title}
+          </h1>
+          {(start || meta) && (
+            // On a phone the header is one line; where it is and who is in it move to its menu.
+            <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-aui-xs text-aui-muted max-md:hidden">
+              {start}
+              {meta}
+            </div>
+          )}
+        </div>
+        <div className="humagen-conversation-actions flex min-w-0 items-center justify-end gap-1">
+          {actions}
+        </div>
+      </>
+    );
     return (
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="@container/conversation humagen-conversation-header humagen-beside-drawer relative max-md:min-h-[3.75rem] z-10 grid shrink-0 items-center gap-x-4 gap-y-2 border-aui-border border-b px-4 py-3 md:px-6 lg:h-[var(--humagen-header-h,4.5rem)]">
-          <div className="humagen-conversation-title min-w-0">
-            <h1
-              className="truncate text-aui-base font-semibold leading-6 text-aui-fg"
-              title={typeof title === "string" ? title : undefined}
-            >
-              {title}
-            </h1>
-            {(start || meta) && (
-              // On a phone the header is one line; where it is and who is in it move to its menu.
-              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-aui-xs text-aui-muted max-md:hidden">
-                {start}
-                {meta}
-              </div>
-            )}
-          </div>
-          <div className="humagen-conversation-actions flex min-w-0 items-center justify-end gap-1">
-            {actions}
-          </div>
-        </header>
+        <InBar phone={<header className={`@container/conversation ${barHeader}`}>{head}</header>}>
+          <header className="@container/conversation humagen-conversation-header relative z-10 grid shrink-0 items-center gap-x-4 gap-y-2 border-aui-border border-b px-4 py-3 md:px-6 lg:h-[var(--humagen-header-h,4.5rem)]">
+            {head}
+          </header>
+        </InBar>
         {children}
       </div>
     );
@@ -433,21 +451,32 @@ export function Page({
           </div>
         </header>
         {tabs && (
-          <div
-            data-layer="sticky"
-            className="aui-chrome humagen-sticky sticky top-0 z-10 -mx-1 px-1"
-          >
-            {bare && actions ? (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <div className="min-w-0 flex-1">{tabs}</div>
-                <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-                  {actions}
+          <InBar
+            phone={
+              bare ? (
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="min-w-0 flex-1">{tabs}</div>
+                  {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
                 </div>
-              </div>
-            ) : (
-              tabs
-            )}
-          </div>
+              ) : null
+            }
+          >
+            <div
+              data-layer="sticky"
+              className="aui-chrome humagen-sticky sticky top-0 z-10 -mx-1 px-1"
+            >
+              {bare && actions ? (
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <div className="min-w-0 flex-1">{tabs}</div>
+                  <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                    {actions}
+                  </div>
+                </div>
+              ) : (
+                tabs
+              )}
+            </div>
+          </InBar>
         )}
         {/*
           Under tabs, what a tab shows is one column of its own. The tab strip draws a rule,

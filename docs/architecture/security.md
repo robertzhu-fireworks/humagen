@@ -11,7 +11,7 @@ Report vulnerabilities as described in [SECURITY.md](https://github.com/urmzd/hu
 | A person through Tailscale Serve | Serve identity headers from a loopback peer at the configured HTTPS host | Roles, from subject or anyone grants |
 | A person in a CLI | An access token as `Authorization: Bearer` | Roles, from the policy's grants |
 | A machine | A client-credentials access token as `Authorization: Bearer` | Exactly the scopes on the token |
-| The Slack app the server starts, under Tailscale sign-in | A token the server made for it at start, as `Authorization: Bearer`, from a loopback peer at the loopback address | Exactly the scopes the server gives it |
+| The Slack app the server starts, under Tailscale or IAP sign-in | A token the server made for it at start, as `Authorization: Bearer`, from a loopback peer on the machine listener only | Exactly the scopes the server gives it |
 
 Every caller becomes a `Principal`, and every route asks it one question:
 `Can(permission)`.
@@ -585,6 +585,118 @@ identity. Reloading the console signs the user in again. Remove the policy
 grant or tailnet access to revoke access. This mode does not accept OIDC
 machine tokens; use OIDC mode for those deployments.
 
+## Identity-Aware Proxy: Google signs people in
+
+Run Humagen behind [Google Cloud Identity-Aware Proxy](https://cloud.google.com/iap/docs/concepts-overview)
+(IAP) on an external HTTPS load balancer. IAP signs people in with their
+Google account and lets through only those its IAM policy allows, for example
+`domain:example.com` with the role `IAP-secured Web App User`. It signs an
+assertion for every request it lets through. Humagen verifies that assertion
+itself, so nothing between IAP and Humagen is trusted to vouch for anyone.
+
+A proxy in the same pod, such as Caddy, takes the load balancer's traffic and
+forwards it to Humagen on the pod's loopback. It must keep the `Host` header
+and pass `X-Goog-Iap-Jwt-Assertion` through unchanged.
+
+```sh
+export HUMAGEN_AUTHZ_POLICY=/etc/warp/iap.authz
+humagen serve -auth=iap -addr 127.0.0.1:8080 \
+  -public-url https://platform.example.com -tenant acme \
+  -iap-audience /projects/123456/global/backendServices/7890 \
+  -iap-domain example.com
+```
+
+In a System document:
+
+```yaml
+auth:
+  kind: iap
+  iap:
+    audience: /projects/123456/global/backendServices/7890
+    domain: example.com    # optional: the only hd claim let in
+```
+
+Humagen checks, on every request:
+
+- **One assertion.** Exactly one `X-Goog-Iap-Jwt-Assertion` header. The
+  unsigned `X-Goog-Authenticated-User-*` headers are never read.
+- **Signature.** ES256 only, with a `kid` header naming a key Google
+  publishes at `https://www.gstatic.com/iap/verify/public_key-jwk`. Humagen
+  reads the keys one read at a time, under the server's context with a
+  10-second limit; a request that gives up only stops waiting. Keys stay
+  fresh from the time of the request for the response's `max-age` less its
+  `Age` (RFC 9111), 1 hour when it names no `max-age`, and at most 24 hours;
+  a set already stale on arrival is refused. A read is due at half the freshness, for an unknown key id at
+  most every 30 seconds, and after a failed read only once the backoff has
+  passed (1 second, doubling, up to 5 minutes), whether scheduled or on
+  demand. The half-life is counted from when the keys are installed, so a
+  slow read does not make the next one due at once. Keys past their freshness are never used: if the keys cannot be
+  read, nobody is let in.
+- **Claims.** `iss` is `https://cloud.google.com/iap`. `aud` is one string
+  equal to `-iap-audience`, which must have the form
+  `/projects/<digits>/global/backendServices/<digits>`. With 30 seconds of
+  clock skew, `iat` is not in the future and `exp` has not passed, and the
+  lifetime, `exp` minus `iat`, is at most 11 minutes, as
+  [Google requires](https://cloud.google.com/iap/docs/signed-headers-howto).
+  `sub` and `email` are set. With `-iap-domain`, `hd` must equal it, so a
+  personal Google account is refused even if IAP's policy lets it in.
+- **A person.** Only a person's Google account signs in, with `-iap-domain`
+  or without it: `sub` starts with `accounts.google.com:`, the assertion has
+  no `gcip` claim, and `email` is not a service account's
+  (`.gserviceaccount.com`). A service account, an
+  [external identity](https://cloud.google.com/iap/docs/signed-headers-howto#jwts_for_external_identities)
+  or a workforce identity that IAP lets through is refused.
+- **The listener.** The peer is loopback and `Host` is the `-public-url`
+  host, compared with the hostname in lower case without a trailing dot and
+  without port 443. This listener takes people only: a request with any
+  `Authorization` header, even an empty one, is refused. The server refuses
+  a non-loopback listener, a non-HTTPS public URL, a malformed audience, or
+  `-tenant-claim` in this mode.
+
+The policy receives the subject `iap:<sub>`, for example
+`iap:accounts.google.com:112233445566778899000`. `sub` is Google's id for the
+account. Google never gives it to another account, so a grant cannot pass to
+whoever later holds the same address, and a renamed address keeps its grants.
+The email is kept apart and is never the subject. IAP's assertion carries no
+display name, so a person's name is empty until they set one in their
+preferences.
+
+**Under IAP a grant names only a subject, or anyone.** The server refuses to
+start with a grant to an `email domain`, a `group` or a `claim`. A Slack
+click, a GitHub comment and a background run act for a person with no
+sign-in of theirs, so there the server knows only their subject. A grant
+that matched more, with an allow or a deny in its roles, would decide
+differently there than in the console. Decide who may sign in at all with
+IAP's IAM members (for example `domain:example.com`) and `-iap-domain`. IAP
+signs no groups: the group flags' defaults are not applied, and a group flag
+given on purpose (`-admin-group` and the others) or `auth.groups.roles` is
+refused. Every process role checks this, a worker too.
+
+To grant someone a role:
+
+1. Add them to IAP's members, so they can reach the console.
+2. Have them sign in once and open `/api/me`. Any signed-in person may read
+   it, with no role. Copy `subject`.
+3. Add the grant to the policy file and restart:
+
+```text
+role viewer { allow read on * }
+role admin { allow * on * }
+grant viewer to anyone
+grant admin to subject "iap:accounts.google.com:112233445566778899000"
+```
+
+No role is granted by default. `grant ... to anyone` reaches everyone IAP
+lets in.
+
+Readiness (`/readyz`) waits for a fresh key set from Google, since nobody can
+sign in without one; liveness (`/healthz`) does not.
+
+Signing out clears Humagen cookies but not the IAP session: reloading the
+console signs the person in again. Remove the IAM binding or the policy grant
+to revoke access. The Slack app gets its credential as it does under
+Tailscale, below.
+
 ### The Slack app under Tailscale
 
 The Slack app is a process, and a process cannot sign in through Serve. So
@@ -595,11 +707,18 @@ starts (`surfaces.slack`):
   the app in its environment (`HUMAGEN_TOKEN`). The server keeps only its
   hash, in memory. It is in no file, log line or error, and a restart makes a
   new one. Each workspace's app has its own, and so does each replica.
-- **When it is taken.** Only from a loopback peer, at the loopback address the
-  server listens on, with one `Authorization: Bearer` header and no
-  `Tailscale-` header. A request that came through Serve names the Serve host
-  and is refused, so the token is of no use from the tailnet. A token together
-  with an identity header is refused. Tokens are compared in constant time.
+- **When it is taken.** Only on the machine listener: a second loopback
+  listener, on a port the system picks, that the server opens for the Slack
+  apps it starts and passes to them as `HUMAGEN_URL`. It serves only the
+  routes the Slack app calls, and checks the token before anything runs: no
+  other API route, and not the console, the probes, sign-in or the signed
+  webhooks. The proxy is never
+  pointed at it, and the listener the proxy forwards to takes no token at
+  all. There it is taken from a loopback peer, naming a loopback host, with
+  one `Authorization: Bearer` header and no `Tailscale-`, `X-Goog-Iap-` or
+  `X-Goog-Authenticated-` header. The machine listener takes no person, and
+  a token is of no use from the tailnet or through IAP. Tokens are compared
+  in constant time.
 - **Who it is.** A machine in the surface's workspace, with the subject
   `slack-app:<team id>` and no role. It holds `runs:read`, `runs:write`,
   `agents:read`, `clients:read` and `projects:read`, the least the app asks an
@@ -852,7 +971,9 @@ that kind.
 - In a shared conversation, an answer that used a person's own account is
   not sent to later turns other people post: they get a note in its place.
   A session turn answered from a transcript that holds such an answer of
-  someone else's sends nothing out of the run, and asks nobody. A GitHub run acts for nobody
+  someone else's sends nothing out of the run, and asks nobody. Its answer
+  may repeat what that account returned, so it is a note for every later
+  request, its own asker's too. A GitHub run acts for nobody
   too, since no client maps GitHub logins.
 - A conversation's transcript does not say who wrote what. A turn is sent
   every earlier turn as the user's, whoever asked it, and an answer drawn

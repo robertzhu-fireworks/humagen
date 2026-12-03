@@ -521,6 +521,42 @@ func TestTheReferenceAlternativeBlobsLoad(t *testing.T) {
 	}
 }
 
+// The reference's workload identity example loads and checks, so it cannot
+// drift from the block it describes.
+func TestTheReferenceWorkloadIdentityExampleLoads(t *testing.T) {
+	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "reference", "spec.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile("(?s)```yaml title=\"Models with workload identity\"\n(.*?)```").FindStringSubmatch(string(doc))
+	if m == nil {
+		t.Fatal("docs/reference/spec.md has no workload identity example")
+	}
+	block := regexp.MustCompile(`(?m)^`).ReplaceAllString(strings.TrimRight(m[1], "\n"), "  ")
+	path := filepath.Join(t.TempDir(), "humagen.yaml")
+	writeFile(t, path, "api_version: humagen/v1\nkind: System\n---\napi_version: humagen/v1\nkind: Platform\nmetadata: {name: default}\nspec:\n"+block+"\n")
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Check(Kinds{}); err != nil {
+		t.Fatal(err)
+	}
+	models := cfg.Platforms[0].Spec.Models
+	if len(models) != 2 {
+		t.Fatalf("models = %+v", models)
+	}
+	claude, err := Block[ModelBlock](models[0].Slot)
+	if w := claude.WorkloadIdentity; err != nil || w == nil || w.Source != WorkloadSourceGCP || w.FederationRule != "fdrl_YOUR_RULE" ||
+		w.Organization != "00000000-0000-0000-0000-000000000000" || w.ServiceAccount != "svac_YOUR_ACCOUNT" || w.Workspace != "wrkspc_YOUR_WORKSPACE" || w.AudienceFor(models[0].Kind) != AnthropicAudience {
+		t.Fatalf("anthropic = %+v %v", w, err)
+	}
+	gpt, err := Block[ModelBlock](models[1].Slot)
+	if w := gpt.WorkloadIdentity; err != nil || w == nil || w.IdentityProvider == "" || w.ServiceAccount == "" || w.AudienceFor(models[1].Kind) != OpenAIAudience {
+		t.Fatalf("openai = %+v %v", w, err)
+	}
+}
+
 // The reference's .agent.md example reads as the agent it describes.
 func TestTheReferenceAgentFileReads(t *testing.T) {
 	doc, err := os.ReadFile(filepath.Join("..", "..", "docs", "reference", "spec.md"))
@@ -564,6 +600,92 @@ func TestModelKinds(t *testing.T) {
 		if err := checkModel(c.kind, c.b); (err == nil) != c.ok {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+// A hosted anthropic or openai model authenticates with a key or with
+// workload identity, never both and never neither, and the identity names
+// what its provider needs and nothing for the other one.
+func TestModelWorkloadIdentity(t *testing.T) {
+	key := &Ref{Ref: "env:K"}
+	claude := func(f func(*WorkloadIdentity)) ModelBlock {
+		w := WorkloadIdentity{Source: "gcp", FederationRule: "fdrl_x", Organization: "00000000-0000-0000-0000-000000000000"}
+		if f != nil {
+			f(&w)
+		}
+		return ModelBlock{WorkloadIdentity: &w}
+	}
+	gpt := func(f func(*WorkloadIdentity)) ModelBlock {
+		w := WorkloadIdentity{Source: "gcp", IdentityProvider: "idp_x", ServiceAccount: "sa_x"}
+		if f != nil {
+			f(&w)
+		}
+		return ModelBlock{WorkloadIdentity: &w}
+	}
+	withVertex := func(b ModelBlock) ModelBlock {
+		b.Vertex = &Vertex{Project: "p", Location: "us-central1"}
+		return b
+	}
+	both := claude(nil)
+	both.Key = key
+	gateway := claude(nil)
+	gateway.BaseURL = "https://gateway.example.com"
+	for name, c := range map[string]struct {
+		kind string
+		b    ModelBlock
+		ok   bool
+	}{
+		"neither key nor identity": {"anthropic", ModelBlock{}, false},
+		"neither for openai":       {"openai", ModelBlock{}, false},
+		"anthropic on gcp":         {"anthropic", claude(nil), true},
+		"anthropic, every id": {"anthropic", claude(func(w *WorkloadIdentity) {
+			w.ServiceAccount, w.Workspace, w.Audience = "svac_x", "wrkspc_x", "https://api.anthropic.com"
+		}), true},
+		"anthropic default workspace": {"anthropic", claude(func(w *WorkloadIdentity) { w.Workspace = "default" }), true},
+		"anthropic from a file": {"anthropic", claude(func(w *WorkloadIdentity) {
+			w.Source, w.TokenFile = "file", "/var/run/secrets/tokens/anthropic"
+		}), true},
+		"openai on gcp":             {"openai", gpt(nil), true},
+		"key and identity":          {"anthropic", both, false},
+		"identity with base_url":    {"anthropic", gateway, false},
+		"identity on google":        {"google", claude(nil), false},
+		"identity on groq":          {"groq", gpt(nil), false},
+		"no source":                 {"anthropic", claude(func(w *WorkloadIdentity) { w.Source = "" }), false},
+		"an unknown source":         {"anthropic", claude(func(w *WorkloadIdentity) { w.Source = "aws" }), false},
+		"file with no path":         {"anthropic", claude(func(w *WorkloadIdentity) { w.Source = "file" }), false},
+		"file with a relative path": {"anthropic", claude(func(w *WorkloadIdentity) { w.Source, w.TokenFile = "file", "token" }), false},
+		"file with an audience": {"anthropic", claude(func(w *WorkloadIdentity) {
+			w.Source, w.TokenFile, w.Audience = "file", "/t", "https://api.anthropic.com"
+		}), false},
+		"gcp with a path":                 {"anthropic", claude(func(w *WorkloadIdentity) { w.TokenFile = "/t" }), false},
+		"anthropic, no rule":              {"anthropic", claude(func(w *WorkloadIdentity) { w.FederationRule = "" }), false},
+		"anthropic, a malformed rule":     {"anthropic", claude(func(w *WorkloadIdentity) { w.FederationRule = "rule" }), false},
+		"anthropic, no organization":      {"anthropic", claude(func(w *WorkloadIdentity) { w.Organization = "" }), false},
+		"anthropic, a malformed account":  {"anthropic", claude(func(w *WorkloadIdentity) { w.ServiceAccount = "sa" }), false},
+		"anthropic, a malformed space":    {"anthropic", claude(func(w *WorkloadIdentity) { w.Workspace = "ws" }), false},
+		"anthropic with openai's field":   {"anthropic", claude(func(w *WorkloadIdentity) { w.IdentityProvider = "idp" }), false},
+		"openai, no identity provider":    {"openai", gpt(func(w *WorkloadIdentity) { w.IdentityProvider = "" }), false},
+		"openai, no service account":      {"openai", gpt(func(w *WorkloadIdentity) { w.ServiceAccount = "" }), false},
+		"openai with anthropic's field":   {"openai", gpt(func(w *WorkloadIdentity) { w.FederationRule = "fdrl_x" }), false},
+		"anthropic with vertex":           {"anthropic", withVertex(claude(nil)), false},
+		"google with vertex and identity": {"google", withVertex(claude(nil)), false},
+		"an http audience":                {"anthropic", claude(func(w *WorkloadIdentity) { w.Audience = "http://api.anthropic.com" }), false},
+		"an audience with no host":        {"anthropic", claude(func(w *WorkloadIdentity) { w.Audience = "https://" }), false},
+		"an audience that is no URL":      {"openai", gpt(func(w *WorkloadIdentity) { w.Audience = "anthropic" }), false},
+		"an audience with credentials":    {"openai", gpt(func(w *WorkloadIdentity) { w.Audience = "https://u:p@api.openai.com/v1" }), false},
+		"another https audience":          {"openai", gpt(func(w *WorkloadIdentity) { w.Audience = "https://wif.example.com/openai" }), true},
+		"an organization that is no UUID": {"anthropic", claude(func(w *WorkloadIdentity) { w.Organization = "org-acme" }), false},
+		"an organization in upper case":   {"anthropic", claude(func(w *WorkloadIdentity) { w.Organization = "ABCDEF00-0000-0000-0000-000000000000" }), true},
+	} {
+		if err := checkModel(c.kind, c.b); (err == nil) != c.ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if got := (WorkloadIdentity{}).AudienceFor("anthropic"); got != AnthropicAudience {
+		t.Errorf("anthropic audience = %q", got)
+	}
+	if got := (WorkloadIdentity{}).AudienceFor("openai"); got != OpenAIAudience {
+		t.Errorf("openai audience = %q", got)
 	}
 }
 

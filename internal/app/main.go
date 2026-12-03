@@ -228,7 +228,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if authDefault == "" {
 		authDefault = "oidc"
 	}
-	authMode := fs.String("auth", authDefault, `who may call: "oidc" (or "okta") for SSO; "tailscale" behind local Tailscale Serve; "mock" for the loopback development identity provider; "dev" for a loopback preview with no sign-in`)
+	authMode := fs.String("auth", authDefault, `who may call: "oidc" (or "okta") for SSO; "tailscale" behind local Tailscale Serve; "iap" behind Google Cloud Identity-Aware Proxy; "mock" for the loopback development identity provider; "dev" for a loopback preview with no sign-in`)
 	tenant := fs.String("tenant", "default", "tenant every caller is confined to, unless -tenant-claim is set")
 	tenantClaim := fs.String("tenant-claim", "", "token claim that carries the caller's tenant")
 	groupsClaim := fs.String("groups-claim", "groups", "token claim that lists a person's groups")
@@ -241,6 +241,8 @@ func serve(o Options, args []string, d serveDefaults) error {
 	counted := metrics.New()
 	stateKind.metrics = counted
 	mockAddr := fs.String("mock-idp-addr", "127.0.0.1:8081", "with -auth=mock, the loopback address the development identity provider listens on")
+	iapAudience := fs.String("iap-audience", "", "with -auth=iap, the aud IAP signs for: /projects/<number>/global/backendServices/<id>. Empty reads HUMAGEN_IAP_AUDIENCE")
+	iapDomain := fs.String("iap-domain", "", "with -auth=iap, the only Google Workspace or Cloud Identity domain (the hd claim) let in. Empty lets in whoever IAP lets through")
 	mockPersonas := fs.String("mock-personas", "", `with -auth=mock, a JSON file of {"people": [...], "machines": [...]} to sign in as. Empty means the built-in set`)
 	publicURL := fs.String("public-url", or(strings.TrimSpace(legacy.Getenv(publicURLEnv)), "http://localhost:8080"), "where browsers reach this server. The default is $"+publicURLEnv+" when that is set")
 	webDir := fs.String("web", d.web, "directory of a built web console to serve")
@@ -370,6 +372,13 @@ func serve(o Options, args []string, d serveDefaults) error {
 		return err
 	}
 	maps.Copy(groupRoles, file.roles)
+	if *authMode == "iap" {
+		explicit := len(file.roles) > 0
+		fs.Visit(func(f *flag.Flag) { explicit = explicit || strings.HasSuffix(f.Name, "-group") })
+		if err := checkIAPPolicy(pol, explicit); err != nil {
+			return err
+		}
+	}
 	if *authMode == "oidc" || *authMode == "okta" {
 		noteOldGroups(groupRoles, o.notes)
 	}
@@ -378,6 +387,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		tenant: *tenant, tenantClaim: *tenantClaim, groups: *groupsClaim,
 		policy: pol, groupRoles: groupRoles,
 		mockAddr: *mockAddr, mockPersonas: *mockPersonas,
+		iapAudience: *iapAudience, iapDomain: *iapDomain,
 		getenv: getenv, log: log,
 	}
 	// Sign-in is for callers of the API, which a worker does not serve.
@@ -388,8 +398,8 @@ func serve(o Options, args []string, d serveDefaults) error {
 			return err
 		}
 		defer stopAuthn()
-		// Tailscale sign-in has no credential a process can be given from
-		// outside, so the server makes one for each Slack app it starts.
+		// Tailscale and IAP sign-in have no credential a process can be given
+		// from outside, so the server makes one for each Slack app it starts.
 		if err := mintSlackCredentials(*authMode, authn, slack); err != nil {
 			return err
 		}
@@ -439,7 +449,10 @@ func serve(o Options, args []string, d serveDefaults) error {
 	}
 	// Model and tool providers: the spec's Platform documents for the common
 	// cases, options for the rest. Keys are references, read when used.
-	fromFile, err := fileExtensions(ctx, o, file.cfg, keys)
+	// Every failed model call is logged and counted, so a turn that falls
+	// back to its next model is seen (modelWatch).
+	watch := &modelWatch{log: log, metrics: counted}
+	fromFile, err := fileExtensions(ctx, o, file.cfg, keys, watch)
 	if err != nil {
 		return err
 	}
@@ -467,6 +480,11 @@ func serve(o Options, args []string, d serveDefaults) error {
 	// A bus that can say whether it is connected is asked too.
 	if b, ok := broker.(interface{ Ping(context.Context) error }); ok {
 		checks = append(checks, ready.Check{Name: "bus", Probe: b.Ping})
+	}
+	// Under IAP sign-in nobody can sign in without a fresh key set from
+	// Google, so readiness waits for one; liveness does not.
+	if authn != nil && *authMode == "iap" {
+		checks = append(checks, ready.Check{Name: "iap-keys", Probe: authn.SignInReady})
 	}
 	gate := ready.New(log, checks...)
 	elector, err := openLeader(stateKind, getenv, log)
@@ -505,7 +523,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		// administrators add in the console.
 		ConfiguredModelsOnly: true,
 		ShipBuiltins:         true,
-		ModelKinds:           platform.ModelKinds{Build: workspaceModel, Probe: workspaceProbe},
+		ModelKinds:           platform.ModelKinds{Build: watch.workspaceModel, Probe: workspaceProbe},
 		DeclaredKinds:        declaredKinds(file.cfg),
 		Blobs:                blobs,
 		Embedder:             embedder,
@@ -611,7 +629,15 @@ func serve(o Options, args []string, d serveDefaults) error {
 	// The listeners, sign-in's clients and the seed are the API's. A worker
 	// runs the platform's loops, the turns among them, and the extensions,
 	// and listens on nothing; it stops through the same path as a server.
-	var srv, ingress, scrape *http.Server
+	var srv, ingress, scrape, machines *http.Server
+	// The API's sockets are bound before anything listens, the metrics too,
+	// so a failure leaves nothing open.
+	var ln, mln net.Listener
+	if serves {
+		if ln, mln, err = bindListeners(*addr, spec.ProxiedSignIn(*authMode) && len(slack) > 0, net.Listen); err != nil {
+			return err
+		}
+	}
 	// A worker has metrics too: its statements and its pool.
 	if *metricsAddr != "" {
 		mux := http.NewServeMux()
@@ -625,14 +651,25 @@ func serve(o Options, args []string, d serveDefaults) error {
 		}()
 	}
 	if serves {
+		public, machine := (&httpapi.Server{P: p, Authn: authn, Log: log, WebDir: *webDir, Branding: brand, Ready: gate, Metrics: counted}).Handlers()
 		srv = &http.Server{
 			Addr:              *addr,
-			Handler:           (&httpapi.Server{P: p, Authn: authn, Log: log, WebDir: *webDir, Branding: brand, Ready: gate, Metrics: counted}).Handler(),
+			Handler:           public,
 			ReadHeaderTimeout: 5 * time.Second,
 			ReadTimeout:       15 * time.Second,
 			WriteTimeout:      30 * time.Second,
 			IdleTimeout:       2 * time.Minute,
 			MaxHeaderBytes:    1 << 16,
+		}
+
+		// Under Tailscale or IAP sign-in
+		// the listener the proxy forwards to takes people only; the Slack apps
+		// this server starts call it on a listener of their own, on a loopback
+		// port the proxy is never pointed at, which serves only the API and
+		// only to the tokens MintMachine made.
+		appURL := "http://" + ln.Addr().String()
+		if mln != nil {
+			appURL = "http://" + mln.Addr().String()
 		}
 
 		if *webhookAddr != "" {
@@ -644,16 +681,28 @@ func serve(o Options, args []string, d serveDefaults) error {
 				}
 			}()
 		}
-		ln, err := net.Listen("tcp", *addr)
-		if err != nil {
-			return err
-		}
 		go func() {
 			log.Info("listening", "addr", ln.Addr().String(), "auth", *authMode, "tenant", *tenant)
 			if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 				errc <- err
 			}
 		}()
+		if mln != nil {
+			machines = &http.Server{
+				Handler:           machine,
+				ReadHeaderTimeout: 5 * time.Second,
+				ReadTimeout:       15 * time.Second,
+				WriteTimeout:      30 * time.Second,
+				IdleTimeout:       2 * time.Minute,
+				MaxHeaderBytes:    1 << 16,
+			}
+			go func() {
+				log.Info("machine listener", "addr", mln.Addr().String())
+				if err := machines.Serve(mln); !errors.Is(err, http.ErrServerClosed) {
+					errc <- err
+				}
+			}()
+		}
 		if o.ready != nil {
 			o.ready(ln.Addr().String())
 		}
@@ -671,7 +720,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 				})
 				if err == nil {
 					err = runLeased(ctx, lease, &slackHeld, log, key, func(ctx context.Context) error {
-						return app.run(ctx, "http://"+ln.Addr().String(), *publicURL, log)
+						return app.run(ctx, appURL, *publicURL, log)
 					})
 				}
 				if err != nil {
@@ -702,6 +751,9 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if ingress != nil {
 		_ = ingress.Shutdown(shutdown)
 	}
+	if machines != nil {
+		_ = machines.Shutdown(shutdown)
+	}
 	if scrape != nil {
 		_ = scrape.Shutdown(shutdown)
 	}
@@ -710,6 +762,23 @@ func serve(o Options, args []string, d serveDefaults) error {
 	stop()
 	<-ran
 	return err
+}
+
+// bindListeners binds the listener at addr and, when machines is set, the
+// machine listener on a loopback port the system picks. Both are bound before
+// either serves; if the second cannot be, the first is closed.
+func bindListeners(addr string, machines bool, listen func(network, addr string) (net.Listener, error)) (ln, mln net.Listener, err error) {
+	if ln, err = listen("tcp", addr); err != nil {
+		return nil, nil, err
+	}
+	if !machines {
+		return ln, nil, nil
+	}
+	if mln, err = listen("tcp", "127.0.0.1:0"); err != nil {
+		_ = ln.Close()
+		return nil, nil, fmt.Errorf("machine listener: %w", err)
+	}
+	return ln, mln, nil
 }
 
 // drainPlatform takes the process out of rotation and stops it taking new

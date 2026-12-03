@@ -4,6 +4,7 @@ import { defaultCopy } from "@humagen/components";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { GitHubPull } from "../../../packages/client/src/generated/types.ts";
 import type { Run } from "./adapter.ts";
+import type { TraceNode } from "./api.ts";
 import { stubFetch } from "./dom.ts";
 import type { PaneTab } from "./pane.ts";
 import type { ConversationView, WorkbenchTabId } from "./route.ts";
@@ -535,6 +536,86 @@ test("Details in the workbench draws the sections, and their rows open the workb
     ),
   );
   fetch.restore();
+});
+
+test("Details reads pinned repository guidance from the run's trace", async () => {
+  const fetch = stubFetch({
+    [`GET /api/threads/${thread}/sandboxes`]: () => boxes(),
+    "GET /api/me/credentials": () => ({ providers: [], values: true, references: [] }),
+  });
+  const sha = "a".repeat(40);
+  const root: TraceNode = {
+    run: "r1",
+    agent: "billing-dev",
+    status: "completed",
+    started_at: usageRun.created_at,
+    ms: 5000,
+    tools: [],
+    context: [],
+    sources: [],
+    approvals: [],
+    children: [],
+    repository_context: {
+      repository: "github.com/acme/billing",
+      ref: sha,
+      digest: "fixture",
+      files: [
+        {
+          path: "docs/Shared rules.md",
+          format: "agents-md",
+          hash: "abc",
+          bytes: 812,
+          status: "given",
+        },
+        {
+          path: ".claude/rules/payments.md",
+          format: "claude-rule",
+          hash: "def",
+          bytes: 8800,
+          status: "cut",
+        },
+        {
+          path: "docs/AGENTS.md",
+          format: "agents-md",
+          hash: "ghi",
+          bytes: 4211,
+          status: "skipped",
+        },
+      ],
+      offered_skills: ["repo:invoice-review"],
+    },
+  };
+  try {
+    render(
+      <SessionWorkbench
+        runs={[usageRun]}
+        thread={thread}
+        view={{ panel: "details" }}
+        onView={() => {}}
+        onClose={() => {}}
+        loader={{
+          trace: async () => ({ message: "r1", nodes: [root], hidden: 1, truncated: false }),
+        }}
+      />,
+    );
+    const guidance = within(await screen.findByRole("region", { name: "Repository guidance" }));
+    assert.equal(
+      guidance.getByRole("link", { name: "acme/billing @ aaaaaaa" }).getAttribute("href"),
+      `https://github.com/acme/billing/commit/${sha}`,
+    );
+    const file = guidance.getByRole("link", { name: "docs/Shared rules.md" });
+    assert.equal(
+      file.getAttribute("href"),
+      `https://github.com/acme/billing/blob/${sha}/docs/Shared%20rules.md`,
+    );
+    assert.match(file.title, /abc/);
+    assert.ok(guidance.getByText("Cut"));
+    assert.ok(guidance.getByText("Not sent"));
+    assert.ok(guidance.getByText("repo:invoice-review"));
+    assert.ok(!guidance.queryByRole("button"));
+  } finally {
+    fetch.restore();
+  }
 });
 
 function views(active?: SessionView, hidden: SessionView[] = []) {

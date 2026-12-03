@@ -548,6 +548,8 @@ export interface Turn {
   handoff?: Handoff;
   /** Wall time so far; Slack's finished plan is titled with it ("Worked for 12s"). */
   durationMs?: number;
+  /** Repository instruction names recorded for the run. */
+  repositoryGuidance?: { repository: string; ref: string; files: string[] };
   /** Deep link to the full session, if the host has one. */
   sessionUrl?: string;
   /**

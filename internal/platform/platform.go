@@ -346,6 +346,9 @@ type Platform struct {
 	// fileAgents is the agents the platform file (or an -agent flag)
 	// declares in this process, by workspace and name (DeclareFileAgent).
 	fileAgents sync.Map
+	// builtinsRead is when a read of each workspace's agents last made sure
+	// of its built-in agents (EnsureBuiltinsOnRead).
+	builtinsRead builtinChecks
 	// systemTools is the registry's own tools and how its API operations
 	// reach the routes (systemtools.go).
 	systemTools systemRegistry
@@ -696,6 +699,10 @@ func New(cfg Config) (*Platform, error) {
 	if p.Agents == nil {
 		p.Agents = wire.NewMemoryAgentsAccepting(acceptProviderName, append(providers(), cfg.Ext.ProviderNames()...)...)
 	}
+	// A write to a workspace's agents has its next read check the built-ins again.
+	if a, ok := p.Agents.(*wire.Agents); ok {
+		a.OnWrite(p.builtinsRead.forget)
+	}
 	if p.ledger == nil {
 		p.ledger, p.queue = ledger.NewMemory(), dqueue.NewMemory()
 	}
@@ -873,7 +880,7 @@ func (p *Platform) executor(groups runtime.ToolGroupSource) (turn.Runtime, error
 	if p.cfg.Runtime != nil {
 		inner := sandbox.Sandboxed(p.cfg.Runtime, sandbox.Plane{Control: plane, Tools: tools},
 			sandbox.WithReplicas(p.slots()), sandbox.WithLogger(p.log))
-		return callExecutor{inner: inner, resolve: p.resolveRevision, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood}, nil
+		return callExecutor{inner: inner, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood, reviewed: p.reviewedTurn}, nil
 	}
 	exec, err := runtime.NewSandbox(plane, tools, p.Agents.Resolver(),
 		runtime.WithCatalog(p.operationsCatalog(p.cfg.Ext.catalog(p.registryTools()), groups)),
@@ -899,7 +906,7 @@ func (p *Platform) executor(groups runtime.ToolGroupSource) (turn.Runtime, error
 	if err != nil {
 		return nil, fmt.Errorf("platform: sandbox: %w", err)
 	}
-	return callExecutor{inner: exec, resolve: p.resolveRevision, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood}, nil
+	return callExecutor{inner: exec, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood, reviewed: p.reviewedTurn}, nil
 }
 
 // Invoke accepts an event for the one agent it names and starts its run. The
@@ -912,6 +919,7 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	wire.DeleteMeta(&tag, wire.MetaSession)
 	wire.DeleteMeta(&tag, wire.MetaSourceAlert)
 	wire.DeleteMeta(&tag, wire.MetaHandedOff)
+	wire.DeleteMeta(&tag, wire.MetaRepositoryGuidance)
 	if p.handedOffAt(ctx, tag) {
 		meta := wire.Meta(tag)
 		meta[wire.MetaHandedOff] = "true"
@@ -941,6 +949,20 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	// together. Two tenants offering the same tag id name two different runs,
 	// so a trigger's id, chosen outside, cannot join another tenant's run.
 	runID := runtime.RunID(tag.Tenant, tag.ID)
+	// Repository reads and blob writes have their own deadline. Keep them
+	// outside the admission lock so another run can start while they wait.
+	var requestedCommands []pinnedSkill
+	if _, err := p.Runs.Get(tag.Tenant, runID); err != nil {
+		if err := p.pinRepositoryGuidance(ctx, &tag, edge); err != nil {
+			return runs.Run{}, err
+		}
+		if edge.IsRoot() {
+			requestedCommands, err = p.invokedRepositorySkills(ctx, tag)
+			if err != nil {
+				return runs.Run{}, err
+			}
+		}
+	}
 
 	// Admission and acceptance are one step, so the count a policy is judged
 	// on always includes every run already let in.
@@ -950,6 +972,9 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	// run, so it is neither judged nor counted a second time.
 	if existing, err := p.Runs.Get(tag.Tenant, runID); err == nil {
 		return existing, nil
+	}
+	if err := p.keepAcceptedRepositoryGuidance(&tag, edge); err != nil {
+		return runs.Run{}, err
 	}
 	project, within, client, err := p.placeOf(tag, edge)
 	if err != nil {
@@ -963,6 +988,9 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	// The one other way a child is told a skill: the host's own use_skill
 	// call (use_skill.go).
 	if tag, err = p.pinLoadedSkill(ctx, tag, edge); err != nil {
+		return runs.Run{}, err
+	}
+	if err := pinInvokedRepositorySkills(&tag, requestedCommands); err != nil {
 		return runs.Run{}, err
 	}
 	if tag, err = p.pinRunContext(tag, edge, project, within); err != nil {
@@ -1056,11 +1084,15 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	if p.afterAccept != nil {
 		p.afterAccept(tag)
 	}
-	// The run's record keeps what was asked, never the person's own layers
-	// sent with it for this turn only (turnContext): those stay in the
-	// ledger alone, which every attempt of the turn reads.
+	// The run index keeps the existing text projection for inspection. The
+	// accepted tag keeps the shared block separate for inference and replay.
+	// The asker's own layers stay in the ledger alone.
 	recorded := tag
 	wire.SetEphemeral(&recorded, "")
+	if shared := wire.SharedOf(recorded); shared != "" {
+		wire.SetText(&recorded, shared+"\n\n"+wire.TextOf(recorded))
+		wire.SetShared(&recorded, "")
+	}
 	if err := p.Runs.Record(acc.RunID, recorded, wire.RevOf(acc.Version)); err != nil {
 		return runs.Run{}, err
 	}
@@ -1141,8 +1173,9 @@ func (p *Platform) pin(tag event.Envelope, edge call.Edge, project string, withi
 	if scheduled {
 		// turnContext marks meta when it sends a person's own notes
 		// (MetaPersonalMemoryContext), so the mark is kept on the tag.
-		text, personal := p.turnContext(tag.Tenant, project, "", tag.Agent, personOf(wire.ActorOf(tag)), wire.TextOf(tag), meta)
+		text, shared, personal := p.turnContext(tag.Tenant, project, "", tag.Agent, personOf(wire.ActorOf(tag)), wire.TextOf(tag), meta)
 		wire.SetText(&tag, text)
+		wire.SetShared(&tag, shared)
 		wire.SetEphemeral(&tag, personal)
 	}
 	wire.SetContext(&tag, meta)

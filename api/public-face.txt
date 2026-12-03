@@ -193,6 +193,7 @@ type pkg/clients.GitHubOptions struct
 	pkg/clients.GitHubOptions.People map[string]string
 	pkg/clients.GitHubOptions.Askers []string
 	pkg/clients.GitHubOptions.AutoReview *pkg/clients.AutoReview
+	pkg/clients.GitHubOptions.RepoContext *pkg/reposettings.RepoContext
 	pkg/clients.GitHubOptions.Checks bool
 	pkg/clients.GitHubOptions.Guides bool
 	pkg/clients.GitHubOptions.Mutations bool
@@ -284,6 +285,15 @@ type pkg/realtime.Usage struct
 	pkg/realtime.Usage.TranscribeIn int64
 	pkg/realtime.Usage.TranscribeOut int64
 	pkg/realtime.Usage.Zero() bool
+
+type pkg/reposettings.RepoContext struct
+	pkg/reposettings.RepoContext.Instructions bool
+	pkg/reposettings.RepoContext.Skills string
+	pkg/reposettings.RepoContext.Formats []github.com/urmzd/saige/agent/projectcontext.Format
+	pkg/reposettings.RepoContext.Clone() *pkg/reposettings.RepoContext
+	pkg/reposettings.RepoContext.DiscoveryFormats() []github.com/urmzd/saige/agent/projectcontext.Format
+	pkg/reposettings.RepoContext.Enabled() bool
+	pkg/reposettings.RepoContext.Validate() error
 
 type pkg/secret.Resolver interface, 1 methods
 	pkg/secret.Resolver.Resolve(ctx context.Context, ref string) (pkg/secret.Secret, error)

@@ -13,6 +13,7 @@ import type {
   AnalyticsGroup,
   AuditRecord,
   Branding,
+  ContextLoaded,
   ContinueImportedDocumentBody,
   DriveVersion,
   EvalCandidate,
@@ -69,6 +70,7 @@ import type {
   VoiceTranscript,
 } from "../../../packages/client/src/generated/types.ts";
 import type { Run, RunEvent } from "./adapter.ts";
+import { takeEarly } from "./early.ts";
 import { sessionPage, sessionPosted } from "./sessionAdapter.ts";
 import { track } from "./transition.ts";
 
@@ -1025,17 +1027,95 @@ export type VoiceKind = {
 export type VoiceProviderView = { provider?: VoiceProvider; kinds: VoiceKind[] };
 export type VoiceCheck = { audio: string; media_type: string; heard: string; cost_micros: number };
 
+/** How long a read that has arrived may still serve a view that opens (`opening`). */
+export const OPENING_REUSE_MS = 5000;
+
+/**
+ * The last read of each path: in flight (`at` undefined), or when it arrived.
+ * A write forgets the reads of what it writes to (`/api/<collection>`), so
+ * nothing a person changed is read from here.
+ */
+const reading = new Map<string, { read: Promise<unknown>; at?: number }>();
+
+/** Forgets every read kept for `opening`, as a new server (a test's) needs. */
+export function forgetReads(): void {
+  reading.clear();
+}
+
+/** The collection a path is in: `/api/agents/x/skills` is in `/api/agents`. */
+const collectionOf = (path: string) => path.split(/[/?]/, 3).join("/");
+
+/**
+ * The collections a write changes: its own, and the agents where it makes
+ * or removes them elsewhere, as installing or removing a store package and
+ * activating an agent's setup do.
+ */
+export function writtenBy(path: string): string[] {
+  const own = collectionOf(path);
+  return own === "/api/store" || /^\/api\/agent-setups\/[^/?]+\/activate\b/.test(path)
+    ? [own, "/api/agents"]
+    : [own];
+}
+
+/** Forgets the reads of what a write changes. */
+function forgetWritten(path: string): void {
+  const written = writtenBy(path);
+  for (const read of reading.keys()) if (written.includes(collectionOf(read))) reading.delete(read);
+}
+
 export function call<T>(method: string, path: string, json?: unknown): Promise<T> {
-  return method === "GET" ? track(send<T>(method, path, json)) : send<T>(method, path, json);
+  if (method !== "GET") {
+    // Before it is sent, and again once it settles: a read begun while it
+    // was in flight may hold what it replaced.
+    forgetWritten(path);
+    const write = send<T>(method, path, json);
+    const settled = () => forgetWritten(path);
+    write.then(settled, settled);
+    return write;
+  }
+  const read = track(send<T>(method, path, json));
+  if (json === undefined) {
+    const entry: { read: Promise<unknown>; at?: number } = { read };
+    // What arrived a while ago is let go, so the list stays as short as the moment.
+    const now = Date.now();
+    for (const [p, e] of reading)
+      if (e.at !== undefined && now - e.at > OPENING_REUSE_MS) reading.delete(p);
+    reading.set(path, entry);
+    read.then(
+      () => {
+        entry.at = Date.now();
+      },
+      () => {
+        if (reading.get(path) === entry) reading.delete(path);
+      },
+    );
+  }
+  return read;
+}
+
+/**
+ * A read a view makes as it opens, sharing the same read when one is in
+ * flight or arrived a moment ago: views that open together, such as the
+ * parts of one page, read once. A read made because something changed uses
+ * `call`, never this, so it cannot take an answer begun before the change.
+ */
+export function opening<T>(path: string): Promise<T> {
+  const last = reading.get(path);
+  if (last && (last.at === undefined || Date.now() - last.at <= OPENING_REUSE_MS))
+    return last.read as Promise<T>;
+  return call<T>("GET", path);
 }
 
 async function send<T>(method: string, path: string, json?: unknown): Promise<T> {
-  const res = await fetch(path, {
-    method,
-    credentials: "same-origin",
-    headers: json === undefined ? undefined : { "Content-Type": "application/json" },
-    body: json === undefined ? undefined : JSON.stringify(json),
-  });
+  // The first screen's reads may have started before this code loaded (early.ts).
+  const ahead = method === "GET" && json === undefined ? takeEarly(path) : undefined;
+  const res = await (ahead ??
+    fetch(path, {
+      method,
+      credentials: "same-origin",
+      headers: json === undefined ? undefined : { "Content-Type": "application/json" },
+      body: json === undefined ? undefined : JSON.stringify(json),
+    }));
   if (res.status === 204) return undefined as T;
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Request failed (${res.status})`);
@@ -1280,7 +1360,7 @@ export const api = {
   readAudit: () =>
     call<{ records: ReadAuditRecord[] }>("GET", "/api/read-audit").then((r) => r.records),
   me: () => call<Me>("GET", "/api/me"),
-  agents: () => call<{ agents: Revision[] }>("GET", "/api/agents").then((r) => r.agents),
+  agents: () => opening<{ agents: Revision[] }>("/api/agents").then((r) => r.agents),
   /** Every agent, and the names of those the platform provides, which cannot be edited. */
   agentHues: (names: string[], path = "/api/agent-hues") =>
     call<{ hues: Record<string, number>; looks?: Record<string, AgentLook> }>(
@@ -1298,7 +1378,8 @@ export const api = {
     call<AgentSetup>("POST", `/api/agent-setups/${encodeURIComponent(name)}/test`, { text }),
   activateAgentSetup: (name: string) =>
     call<AgentSetup>("POST", `/api/agent-setups/${encodeURIComponent(name)}/activate`),
-  modelProviders: () => api.modelProviderSetup().then((response) => response.providers),
+  modelProviders: () =>
+    opening<ModelProviderSetup>("/api/model-providers").then((response) => response.providers),
   /** What agents may run on, the kinds an admin may add, and, for an admin, the workspace's own. */
   modelProviderSetup: () => call<ModelProviderSetup>("GET", "/api/model-providers"),
   setModelProvider: (name: string, input: ModelProviderInput) =>
@@ -1672,7 +1753,7 @@ export const api = {
     },
   ) => call<Preferences>("PUT", "/api/preferences", p),
   /** What voice the workspace has: whether recordings are heard, voice mode, the largest recording. */
-  voice: () => call<VoiceSettings & VoiceModeSettings>("GET", "/api/voice"),
+  voice: () => opening<VoiceSettings & VoiceModeSettings>("/api/voice"),
   /** The workspace's voice provider, if any, and the kinds it can be. */
   voiceProvider: () => call<VoiceProviderView>("GET", "/api/voice/provider"),
   setVoiceProvider: (input: VoiceProviderInput) =>
@@ -2383,6 +2464,7 @@ export interface TraceNode {
   error?: string;
   tools: TraceTool[];
   context: TraceContext[];
+  repository_context?: ContextLoaded;
   sources: TraceSource[];
   approvals: TraceApproval[];
   /** Absent from a server older than questions in traces. */
@@ -2606,7 +2688,7 @@ export const coworking = {
   /**
    * Starts a thread: private unless `visibility` says shared, read then by
    * the people in it alone until it is shared. A message starts a run only
-   * for the agents it tags.
+   * for the agents it tags. `page`: a private session as read.
    */
   start: (t: {
     uploads?: { name: string; data: string; kind?: string }[];
@@ -2622,7 +2704,7 @@ export const coworking = {
     repos?: string[];
     /** The text is "!" and a command to run in the new session's sandbox, in place of a message to its agent. */
     command?: boolean;
-  }) =>
+  }): Promise<ThreadPosted & { page?: ThreadPage }> =>
     t.visibility === "shared"
       ? call<ThreadPosted>("POST", "/api/threads", t)
       : call<AgentSession>("POST", "/api/sessions", {
@@ -2633,7 +2715,7 @@ export const coworking = {
           ...(t.image && t.image !== "default" ? { image: t.image } : {}),
           ...(t.repos?.length ? { repos: t.repos } : {}),
           ...(t.command ? { command: true } : {}),
-        }).then(sessionPosted),
+        }).then((session) => ({ ...sessionPosted(session), page: sessionPage(session) })),
   /**
    * Shares a private thread in a project's channel (general unless named)
    * and adds people by handle. The project may change only while the thread

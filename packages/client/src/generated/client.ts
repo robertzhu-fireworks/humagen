@@ -103,6 +103,7 @@ import type {
   GitHubPull,
   GitHubRepositories,
   GitHubRepository,
+  GitHubRepositoryContextPreview,
   GitHubRepositoryInput,
   GraphNodeView,
   GraphView,
@@ -241,6 +242,7 @@ import type {
   ReimportKnowledgeDocumentBody,
   RememberOutcomeDecisionBody,
   ReplaceKnowledgeDocumentTextBody,
+  RepositorySkillImport,
   ResetAgentBody,
   Resolution,
   ReviewedPullsResponse,
@@ -1614,6 +1616,54 @@ agent must be one the client may route to.
     });
   }
 
+  /** Returns metadata only. An off policy returns no files. An uncovered or cross-surface restricted repository is not found. */
+  async getGitHubRepositoryContext(id: string, owner: string, repo: string, options?: RequestOptions): Promise<GitHubRepositoryContextPreview> {
+    let path = "/api/clients/{id}/repositories/{owner}/{repo}/context";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{owner}", encodeURIComponent(String(owner)));
+    path = path.replace("{repo}", encodeURIComponent(String(repo)));
+    return this.request<GitHubRepositoryContextPreview>("GET", path, {
+      ...options,
+    });
+  }
+
+  async getGitHubRepositoryContextRaw(id: string, owner: string, repo: string, options?: RequestOptions): Promise<ApiResponse<GitHubRepositoryContextPreview>> {
+    let path = "/api/clients/{id}/repositories/{owner}/{repo}/context";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{owner}", encodeURIComponent(String(owner)));
+    path = path.replace("{repo}", encodeURIComponent(String(repo)));
+    return this.rawRequest<GitHubRepositoryContextPreview>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** Copy a previewed repository skill into the library as a new draft */
+  async importGitHubRepositorySkill(id: string, owner: string, repo: string, name: string, body: RepositorySkillImport, options?: RequestOptions): Promise<LibrarySkill> {
+    let path = "/api/clients/{id}/repositories/{owner}/{repo}/context/skills/{name}/import";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{owner}", encodeURIComponent(String(owner)));
+    path = path.replace("{repo}", encodeURIComponent(String(repo)));
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    return this.request<LibrarySkill>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async importGitHubRepositorySkillRaw(id: string, owner: string, repo: string, name: string, body: RepositorySkillImport, options?: RequestOptions): Promise<ApiResponse<LibrarySkill>> {
+    let path = "/api/clients/{id}/repositories/{owner}/{repo}/context/skills/{name}/import";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{owner}", encodeURIComponent(String(owner)));
+    path = path.replace("{repo}", encodeURIComponent(String(repo)));
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    return this.rawRequest<LibrarySkill>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
   /** Recheck a native host's current permission to deliver this visible run */
   async clientBridgeDelivery(id: string, run: string, channel: string, ts?: string, options?: RequestOptions): Promise<ClientBridgeDeliveryResponse> {
     let path = "/api/clients/{id}/delivery";
@@ -2080,7 +2130,11 @@ alert to `/alerts?alert={id}`.
 
   /** Redirects to the identity provider (authorization code flow with
 PKCE) and sets a short-lived `humagen_login` cookie. Under
-development auth it redirects straight to `/`. A browser navigates
+development auth it redirects straight to `/`. Under Tailscale or
+IAP sign-in a caller the proxy did not vouch for is refused: a
+browser on a server that serves the console goes to `/?signin=tailnet`
+or `/?signin=iap`, never back to `return_to`, and the console says why,
+and anything else is answered 401 in plain text. A browser navigates
 here; a script has no use for it.
  */
   async startLogin(returnTo?: string, options?: RequestOptions): Promise<void> {
@@ -2108,7 +2162,11 @@ here; a script has no use for it.
   /** The identity provider redirects here. On success it sets the
 `humagen_session` cookie (`__Host-humagen_session` over https),
 HttpOnly, SameSite=Lax, valid for 8 hours, and redirects to the
-`return_to` path. Errors are plain text, not JSON.
+`return_to` path. When the sign-in does not finish, a browser
+(a GET that accepts text/html) on a server that serves the console
+goes to `/?signin=` and the reason: `elsewhere`,
+`expired`, `refused` or `unverified`, which the console shows on its
+sign-in card. Anything else gets the reason in plain text, not JSON.
  */
   async finishLogin(state?: string, code?: string, error?: string, options?: RequestOptions): Promise<void> {
     let path = "/auth/callback";
@@ -5825,7 +5883,7 @@ to that machine only, wherever the message is read.
     });
   }
 
-  /** An agent's answer (source run), a person's message (source message) or a scratchpad. A structured review (humagen.github.review.v1) is kept as its JSON. Saving the same title again makes a new version. */
+  /** An agent's answer (source run), a person's message (source message) or a scratchpad. A review a run submitted (`submit_review`) is kept as its JSON. Saving the same title again makes a new version. */
   async saveArtifact(id: string, body: ArtifactSave, options?: RequestOptions): Promise<Artifact> {
     let path = "/api/threads/{id}/artifacts";
     path = path.replace("{id}", encodeURIComponent(String(id)));

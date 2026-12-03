@@ -69,23 +69,24 @@ type MessageTrace struct {
 // says why: the agents the message mentioned, or the search match that
 // answered because the entry agent could not run.
 type TraceNode struct {
-	Run       string          `json:"run"`
-	Agent     string          `json:"agent"`
-	Status    string          `json:"status"`
-	StartedAt time.Time       `json:"started_at"`
-	EndedAt   time.Time       `json:"ended_at,omitzero"`
-	Ms        int64           `json:"ms"`
-	Cost      int64           `json:"cost,omitempty"`
-	Pick      *TracePick      `json:"pick,omitempty"`
-	Model     string          `json:"model,omitempty"`
-	Answer    string          `json:"answer,omitempty"`
-	Error     string          `json:"error,omitempty"`
-	Tools     []TraceTool     `json:"tools"`
-	Context   []TraceContext  `json:"context"`
-	Sources   []TraceSource   `json:"sources"`
-	Approvals []TraceApproval `json:"approvals"`
-	Questions []TraceQuestion `json:"questions"`
-	Children  []TraceNode     `json:"children"`
+	Run               string               `json:"run"`
+	Agent             string               `json:"agent"`
+	Status            string               `json:"status"`
+	StartedAt         time.Time            `json:"started_at"`
+	EndedAt           time.Time            `json:"ended_at,omitzero"`
+	Ms                int64                `json:"ms"`
+	Cost              int64                `json:"cost,omitempty"`
+	Pick              *TracePick           `json:"pick,omitempty"`
+	Model             string               `json:"model,omitempty"`
+	Answer            string               `json:"answer,omitempty"`
+	Error             string               `json:"error,omitempty"`
+	Tools             []TraceTool          `json:"tools"`
+	Context           []TraceContext       `json:"context"`
+	RepositoryContext *event.ContextLoaded `json:"repository_context,omitempty"`
+	Sources           []TraceSource        `json:"sources"`
+	Approvals         []TraceApproval      `json:"approvals"`
+	Questions         []TraceQuestion      `json:"questions"`
+	Children          []TraceNode          `json:"children"`
 }
 
 // TracePick is why a message's answer came from where it did, when the
@@ -524,6 +525,11 @@ func (t *tracer) activity(n *TraceNode, r runs.Run) {
 		}
 		v, shown := t.p.ShownAPI(t.who, e)
 		switch e.Type {
+		case event.TypeContextLoaded:
+			var guidance event.ContextLoaded
+			if shown && json.Unmarshal(v.Data, &guidance) == nil {
+				n.RepositoryContext = &guidance
+			}
 		case event.TypeToolCall, event.TypeToolDone:
 			id, name := "", ""
 			switch b := e.Data.(type) {

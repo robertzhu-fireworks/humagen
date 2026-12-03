@@ -36,6 +36,7 @@ import (
 	"github.com/urmzd/saige/agent/agenttest"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/connectors/cron"
+	saigegithub "github.com/urmzd/saige/flow/connectors/github"
 	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/runtime"
 	orchsession "github.com/urmzd/saige/flow/session"
@@ -630,7 +631,7 @@ func TestSpecSchemasHaveTheFieldsTheGoTypesMarshal(t *testing.T) {
 		"Principal": {typ: auth.Principal{}}, "AccessDecision": {typ: accessDecision{}}, "AccessHeldRole": {typ: heldRole{}}, "AgentSpec": {typ: wire.AgentSpec{}}, "AgentSource": {typ: wire.Source{}},
 		"StorePackage": {typ: platform.StorePackage{}}, "StoreAgent": {typ: platform.StoreAgent{}}, "StoreInstall": {typ: platform.StoreInstall{}}, "StoreRemoval": {typ: platform.StoreRemoval{}},
 		"PackageBase": {typ: wire.PackageBase{}}, "AgentPackage": {typ: wire.AgentPackage{}}, "AgentAccess": {typ: wire.Access{}}, "Revision": {typ: revisionView{}}, "JoinDecision": {typ: join.Decision{}},
-		"Note": {typ: noteView{}}, "DriveTree": {typ: drive.Tree{}}, "DriveEntry": {typ: drive.Entry{}}, "DriveChange": {typ: drive.Change{}}, "DriveProposal": {typ: drive.Proposal{}}, "DriveVersion": {typ: drive.Version{}}, "DriveHit": {typ: drive.Hit{}}, "MemoryFiles": {typ: memoryTree{}}, "MemoryFile": {typ: memoryFile{}}, "MemoryRestoreInput": {typ: memoryRestore{}, written: true}, "MemoryWriteInput": {typ: memoryWrite{}, written: true}, "MemoryDecisionInput": {typ: memoryDecision{}, written: true}, "LibraryScope": {typ: library.Scope{}}, "MemoryFolder": {typ: platform.MemoryFolder{}}, "LibrarySkillFile": {typ: library.File{}}, "LibrarySkillDefinition": {typ: library.Definition{}}, "LibrarySkill": {typ: skillView{}}, "LibraryProvenance": {typ: library.Provenance{}}, "AuditRecord": {typ: audit.Record{}}, "PersonalPreferences": {typ: prefs.Personal{}}, "NativeNotification": {typ: platform.Notification{}}, "NativeNotificationItem": {typ: platform.NotificationItem{}}, "Actor": {typ: event.Actor{}}, "Run": {typ: runs.Run{}},
+		"Note": {typ: noteView{}}, "DriveTree": {typ: drive.Tree{}}, "DriveEntry": {typ: drive.Entry{}}, "DriveChange": {typ: drive.Change{}}, "DriveProposal": {typ: drive.Proposal{}}, "DriveVersion": {typ: drive.Version{}}, "DriveHit": {typ: drive.Hit{}}, "MemoryFiles": {typ: memoryTree{}}, "MemoryFile": {typ: memoryFile{}}, "MemoryRestoreInput": {typ: memoryRestore{}, written: true}, "MemoryWriteInput": {typ: memoryWrite{}, written: true}, "MemoryDecisionInput": {typ: memoryDecision{}, written: true}, "LibraryScope": {typ: library.Scope{}}, "MemoryFolder": {typ: platform.MemoryFolder{}}, "LibrarySkillFile": {typ: library.File{}}, "LibrarySkillDefinition": {typ: library.Definition{}}, "LibrarySkill": {typ: skillView{}}, "LibraryProvenance": {typ: library.Provenance{}}, "AuditRecord": {typ: audit.Record{}}, "PersonalPreferences": {typ: prefs.Personal{}}, "NativeNotification": {typ: platform.Notification{}}, "NativeNotificationItem": {typ: platform.NotificationItem{}}, "Actor": {typ: event.Actor{}}, "Run": {typ: runs.Run{}}, "ContextFile": {typ: event.ContextFile{}},
 
 		"SourceDependency": {typ: platform.SourceDependency{}}, "SourceDependencies": {typ: platform.SourceDependencies{}},
 		"ThreadSummary": {typ: platform.ThreadSummary{}},
@@ -714,10 +715,12 @@ func TestSpecSchemasHaveTheFieldsTheGoTypesMarshal(t *testing.T) {
 		"ClientIdentity": {typ: clients.Identity{}}, "SecretRef": {typ: clients.SecretRef{}}, "SecretInput": {typ: clients.SecretInput{}},
 		"SlackCommand": {typ: clients.Command{}}, "SlackOptions": {typ: clients.SlackOptions{}}, "GitHubOptions": {typ: clients.GitHubOptions{}},
 		"ClientView": {typ: clientView{}}, "ClientCaps": {typ: clients.Caps{}}, "ClientInput": {typ: clientBody{}, written: true},
-		"GitHubRepoAutoReview": {typ: reposettings.AutoReview{}}, "GitHubRepoSettings": {typ: reposettings.Settings{}},
+		"GitHubRepoAutoReview": {typ: reposettings.AutoReview{}}, "GitHubRepoSettings": {typ: reposettings.Settings{}}, "GitHubRepoContext": {typ: reposettings.RepoContext{}},
 		"GitHubRepository": {typ: platform.GitHubRepository{}}, "GitHubRepositories": {typ: platform.GitHubRepositories{}},
 		"GitHubRepositoryDefaults": {typ: platform.GitHubRepositoryDefaults{}}, "GitHubRepositoryInput": {typ: githubRepoBody{}, written: true},
-		"Provenance": {typ: event.Provenance{}}, "Question": {typ: event.Question{}}, "Answer": {typ: struct {
+		"GitHubRepositoryContextPreview": {typ: platform.GitHubRepositoryContextPreview{}}, "GitHubRepositoryContextPreviewFile": {typ: platform.GitHubRepositoryContextPreviewFile{}},
+		"RepositorySkillImport": {typ: platform.RepositorySkillImport{}, written: true},
+		"Provenance":            {typ: event.Provenance{}}, "Question": {typ: event.Question{}}, "Answer": {typ: struct {
 			event.Answer
 			// What a route hands out beside the subject (shownEvent).
 			ByName string `json:"by_name,omitempty"`
@@ -2181,11 +2184,24 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	// A GitHub client's repositories follow it until one is given settings
 	// of its own; a write names the version it read.
 	const repoRoute = "/api/clients/{id}/repositories/{owner}/{repo}"
+	const previewRoute = repoRoute + "/context"
+	const previewPath = "/api/clients/gh/repositories/acme/site/context"
+	const repoImportRoute = previewRoute + "/skills/{name}/import"
+	const repoImportPath = previewPath + "/skills/contract-guidance/import"
 	if got := c.call(acme, "GET", "/api/clients/{id}/repositories", "/api/clients/gh/repositories", "", http.StatusOK); obj(got.field("defaults"))["agent"] != "helper" {
 		t.Errorf("the GitHub client's repository defaults are %s", got.raw)
 	}
 	c.call(acme, "GET", "/api/clients/{id}/repositories", "/api/clients/support/repositories", "", http.StatusNotFound)
-	c.call(acme, "GET", repoRoute, "/api/clients/gh/repositories/acme/site", "", http.StatusOK)
+	if got := c.call(acme, "GET", repoRoute, "/api/clients/gh/repositories/acme/site", "", http.StatusOK); len(obj(got.field("repo_context"))) != 0 {
+		t.Errorf("repository guidance defaults to off: %s", got.raw)
+	}
+	c.call(globex, "GET", repoRoute, "/api/clients/gh/repositories/acme/site", "", http.StatusNotFound)
+	c.call(globex, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", `{"version":0,"repo_context":{"instructions":true}}`, http.StatusNotFound)
+	beforeTreeReads := sourceFake.TreeReads()
+	if got := c.call(acme, "GET", previewRoute, previewPath, "", http.StatusOK); got.field("enabled") != false || len(sliceOf(got.field("files"))) != 0 || sourceFake.TreeReads() != beforeTreeReads {
+		t.Errorf("an off guidance preview read files or enabled guidance: %s", got.raw)
+	}
+	c.call(globex, "GET", previewRoute, previewPath, "", http.StatusNotFound)
 	c.call(acme, "GET", repoRoute, "/api/clients/gh/repositories/globex/site", "", http.StatusNotFound)
 	setRepo := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", `{"version":0,"auto_review":{"opened":true,"pushes":false},"agent":"helper","instructions":"Run make check.","reads":["pull_diff"]}`, http.StatusOK)
 	c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", `{"version":0,"agent":"helper"}`, http.StatusConflict)
@@ -2205,7 +2221,75 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	if _, has := obj(cleared.field("settings"))["approve"]; has {
 		t.Errorf("an empty approve: %s", cleared.raw)
 	}
-	c.call(acme, "DELETE", repoRoute, "/api/clients/gh/repositories/acme/site?version=9", "", http.StatusConflict)
+	clientGuidance := strings.Replace(gh, `"read_repositories"`, `"repo_context":{"instructions":true,"skills":"offer"},"read_repositories"`, 1)
+	c.call(acme, "PUT", "/api/clients/{id}", "/api/clients/gh", clientGuidance, http.StatusOK)
+	if got := c.call(acme, "GET", repoRoute, "/api/clients/gh/repositories/acme/site", "", http.StatusOK); obj(got.field("repo_context"))["skills"] != "offer" {
+		t.Errorf("repository did not inherit guidance: %s", got.raw)
+	}
+	disabled := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":{"instructions":false,"skills":"off"}}`, cleared.field("version")), http.StatusOK)
+	if got := obj(disabled.field("repo_context")); got["instructions"] == true || got["skills"] != "off" {
+		t.Errorf("repository guidance did not turn off: %s", disabled.raw)
+	}
+	c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":{"formats":["unknown"]}}`, disabled.field("version")), http.StatusBadRequest)
+	inherited := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":null,"instructions":"Kept for the contract."}`, disabled.field("version")), http.StatusOK)
+	if got := obj(inherited.field("repo_context")); got["instructions"] != true || got["skills"] != "offer" {
+		t.Errorf("repository guidance did not return to app defaults: %s", inherited.raw)
+	}
+	c.call(acme, "GET", previewRoute, previewPath, "", http.StatusServiceUnavailable)
+	const defaultHead = "abcdef0123456789abcdef0123456789abcdef01"
+	const guidanceText = "Use this text only inside a run."
+	const repoSkillFile = "---\nname: contract-guidance\ndescription: Evaluate guidance.\n---\nKeep the related reference.\n"
+	const repoSkillPath = ".agents/skills/contract-guidance/SKILL.md"
+	importBody := func(sha, hash string) string { return fmt.Sprintf(`{"project":"~","sha":%q,"hash":%q}`, sha, hash) }
+	c.call(acme, "POST", repoImportRoute, repoImportPath, `{}`, http.StatusBadRequest)
+	c.call(acme, "POST", repoImportRoute, repoImportPath, importBody(defaultHead, "sha256:"+strings.Repeat("a", 64)), http.StatusServiceUnavailable)
+	ref := github.Ref{Owner: "acme", Repo: "site"}
+	sourceFake.SeedDefaultBranch(ref, saigegithub.RepositoryBase{Name: "trunk", SHA: defaultHead})
+	if err := sourceFake.SeedTree(ref, defaultHead, saigegithub.FakeTree{Files: map[string]string{
+		"AGENTS.md":             guidanceText,
+		".claude/settings.json": "{}",
+		repoSkillPath:           repoSkillFile,
+		".agents/skills/contract-guidance/references/details.md": "Original supporting file.",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	preview := c.call(acme, "GET", previewRoute, previewPath, "", http.StatusOK)
+	if preview.str("sha") != defaultHead || !bytes.Contains(preview.raw, []byte("AGENTS.md")) || !bytes.Contains(preview.raw, []byte(`"reason":"refused"`)) || bytes.Contains(preview.raw, []byte(guidanceText)) {
+		t.Errorf("the preview must give metadata from the default branch only: %s", preview.raw)
+	}
+	var skillHash string
+	for _, entry := range sliceOf(preview.field("files")) {
+		if item := obj(entry); item["name"] == "contract-guidance" {
+			skillHash, _ = item["hash"].(string)
+		}
+	}
+	if skillHash == "" {
+		t.Fatal("the preview did not identify the importable package")
+	}
+	c.call(globex, "POST", repoImportRoute, repoImportPath, importBody(defaultHead, skillHash), http.StatusNotFound)
+	beforeTreeReads = sourceFake.TreeReads()
+	c.call(acme, "POST", repoImportRoute, repoImportPath, importBody(strings.Repeat("a", 40), skillHash), http.StatusConflict)
+	if sourceFake.TreeReads() != beforeTreeReads {
+		t.Error("a stale preview read the replacement tree")
+	}
+	importedSkill := c.call(acme, "POST", repoImportRoute, repoImportPath, importBody(defaultHead, skillHash), http.StatusCreated)
+	if importedSkill.str("repository_source") != "github.com/acme/site/"+repoSkillPath+"@"+defaultHead || importedSkill.field("published_at") != nil || importedSkill.field("files") != nil || importedSkill.str("package_hash") != skillHash {
+		t.Errorf("the import must create one pinned, unpublished draft: %s", importedSkill.raw)
+	}
+	draftRow, draftErr := f.p.SkillLibrary.Find("acme", importedSkill.str("id"))
+	if draftErr != nil || len(draftRow.Files) != 2 || string(draftRow.Files[0].Data) != repoSkillFile {
+		t.Fatalf("the draft did not preserve the package bytes: %+v, %v", draftRow.Files, draftErr)
+	}
+	c.call(acme, "POST", repoImportRoute, repoImportPath, importBody(defaultHead, skillHash), http.StatusConflict)
+	noFormats := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":{"instructions":true,"formats":[]}}`, inherited.field("version")), http.StatusOK)
+	beforeTreeReads = sourceFake.TreeReads()
+	if got := c.call(acme, "GET", previewRoute, previewPath, "", http.StatusOK); len(sliceOf(got.field("files"))) != 0 || sourceFake.TreeReads() != beforeTreeReads {
+		t.Errorf("an empty allowlist must read no files: %s", got.raw)
+	}
+	confined := c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"cross_surface_reads":false}`, noFormats.field("version")), http.StatusOK)
+	c.call(acme, "GET", previewRoute, previewPath, "", http.StatusNotFound)
+	c.call(acme, "PUT", repoRoute, "/api/clients/gh/repositories/acme/site", fmt.Sprintf(`{"version":%v,"repo_context":null,"instructions":"Kept for the contract."}`, confined.field("version")), http.StatusOK)
+	c.call(acme, "DELETE", repoRoute, "/api/clients/gh/repositories/acme/site?version=1", "", http.StatusConflict)
 	c.call(acme, "PUT", "/api/policies", "/api/policies", `{"scope":{"kind":"client","name":"support"},"period":"day","max_runs":3}`, http.StatusOK)
 	c.call(acme, "GET", "/api/clients/{id}", "/api/clients/support", "", http.StatusOK)
 	c.call(globex, "GET", "/api/clients/{id}", "/api/clients/support", "", http.StatusNotFound)
@@ -3004,6 +3088,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		"/api/agents/{name}":                    revised, "/api/agents/{name}/memory": `{"text":"x"}`, "/api/agents/{name}/call-policy": `{"callers":"anyone","approval":"never"}`, "/api/agents/{name}/memory/approve": `{"ids":[]}`,
 		"/api/projects/{name}/fork":                     `{"name":"ForkedGhost"}`,
 		"/api/clients/{id}/repositories/{owner}/{repo}": `{"version":1,"agent":"helper"}`,
+		repoImportRoute:                                 importBody(defaultHead, skillHash),
 		"/api/clients/{id}":                             `{"name":"Support","surface":"slack","identity":{"team":"T01ABCDEF"}}`, "/api/evals/{name}": `{"name":"smoke","target":"agent","subject":"helper","cases":[]}`,
 		"/api/inbox/{id}/read": `{}`, "/api/inbox/{id}/snooze": `{"until":"2999-01-01T00:00:00Z"}`,
 		"/api/inbox/{id}/parts/{part}/resolve": `{"action":"acknowledge"}`, "/api/knowledge/{name}/documents": `{"title":"t","text":"words here"}`,

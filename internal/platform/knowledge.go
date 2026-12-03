@@ -98,6 +98,7 @@ func (p *Platform) resolveRevision(req runtime.Request) (runtime.Request, error)
 	}
 	req = p.withBackgroundTools(req)
 	req = p.withStartedReview(req)
+	req = p.withReviewTool(req)
 	if req, err = boundRunContext(req); err != nil {
 		return req, err
 	}
@@ -117,6 +118,10 @@ func (p *Platform) resolveRevision(req runtime.Request) (runtime.Request, error)
 	} else {
 		req, err = p.withSourceGrounding(req, project, person)
 	}
+	if err != nil {
+		return req, err
+	}
+	req, err = p.withRepositorySkill(p.filterRepositorySkillOffers(req))
 	if err != nil {
 		return req, err
 	}

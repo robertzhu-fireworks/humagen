@@ -70,7 +70,7 @@ spec:
     replicas: 1             # how many server processes the deployment runs; more than 1 is refused on the memory bus (Process roles)
     github_links: auto      # auto | always | never: whether GitHub posts link to the console (Links on GitHub)
 
-  auth:                     # slot: dev | tailscale | oidc | mock
+  auth:                     # slot: dev | tailscale | iap | oidc | mock
     kind: oidc
     oidc:
       issuer: https://login.example.com
@@ -697,7 +697,7 @@ session and alert.
 
 | Value | Links |
 |-------|-------|
-| `auto` (the default) | only when people sign in with `oidc` and `server.public_url` is a public address: not an IP address that is loopback, private, shared (100.64.0.0/10), link-local or unspecified, and not a name of one label or under `.ts.net`, `.local`, `.internal`, `.localhost`, `.home.arpa` or `.lan` |
+| `auto` (the default) | only when people sign in with `oidc` or `iap` and `server.public_url` is a public address: not an IP address that is loopback, private, shared (100.64.0.0/10), link-local or unspecified, and not a name of one label or under `.ts.net`, `.local`, `.internal`, `.localhost`, `.home.arpa` or `.lan` |
 | `always` | always, for example for a `tailscale` console that posts only in private repositories |
 | `never` | never |
 
@@ -779,7 +779,7 @@ spec:
   models:                   # each a slot: anthropic | openai | google | groq
     - name: anthropic       # what an agent names as its provider
       kind: anthropic
-      anthropic: {key: {ref: env:ANTHROPIC_API_KEY}, max_output_tokens: 32000}   # at most this much output from one model call. Left out: the model's own limit
+      anthropic: {key: {ref: env:ANTHROPIC_API_KEY}, max_output_tokens: 32000}   # at most this much output from one model call. Left out: the model's own limit. workload_identity in place of key: see Workload identity
     - name: gemini
       kind: google          # Gemini; vertex: {project: P, location: us-central1} for Vertex AI
       google: {key: {ref: env:GOOGLE_API_KEY}}
@@ -834,7 +834,7 @@ spec:
         name: lead
         provider: anthropic     # a model, never a nickname: the chain is the agent's own
         model: claude-sonnet-5-5
-        fallbacks: [{provider: openai, model: gpt-5.1}]
+        fallbacks: [{provider: openai, model: gpt-6.2-sol}]
         system_prompt: You coordinate work.
         access: {spawn: [helper]}
         tools: [use_skill]
@@ -881,6 +881,10 @@ spec:
       token: {ref: env:HUMAGEN_GITHUB_TOKEN}
       webhook_secret: {ref: env:HUMAGEN_GITHUB_WEBHOOK_SECRET}
       login: humagen[bot]      # the app's own login; see github.md, "Who a comment asks"
+      repo_context:           # defaults for repositories this app covers
+        instructions: false
+        skills: off
+        formats: [agents-md, agents-skill]
 
   branding:                 # this workspace's, over the System document's, once its people sign in
     wordmark: Acme Field
@@ -891,6 +895,16 @@ spec:
     copy:                   # the console's own text, by key: humagen config copy-keys lists them
       navigation.projects: Accounts
 ```
+
+### Repository guidance policy
+
+`surfaces.github.repo_context` sets the guidance policy for repositories this
+GitHub app covers. `instructions` defaults to `false`. `skills` defaults to
+`off`. Set `skills: offer` to allow repository skills for agents that can
+load them. Leave out `formats` to allow all supported formats. Use `[]` to
+allow none. The formats are listed in [RFC 0014](../rfcs/0014-repository-instructions-and-skills.md#3-who-turns-it-on).
+Each repository can override the policy in its settings. This phase stores
+the policy. Run-time reading and skill offers are tracked in RFC 0014.
 
 ### Model output cap
 
@@ -914,6 +928,77 @@ so one call may pass the budget by up to this much output.
 
 A provider a workspace's administrators set up in the console has no such
 field: it runs as a block that leaves it out.
+
+### Workload identity
+
+A model of kind `anthropic` or `openai` can authenticate with workload
+identity federation in place of `key`. The process proves who it is with an
+identity token, and the provider's SDK exchanges that token for a short-lived
+access token and refreshes it. No API key is stored.
+
+```yaml title="Models with workload identity"
+models:
+  - name: claude
+    kind: anthropic
+    anthropic:
+      workload_identity:
+        source: gcp                           # the Google metadata server's ID token
+        federation_rule: fdrl_YOUR_RULE
+        organization: 00000000-0000-0000-0000-000000000000   # your organization's UUID
+        service_account: svac_YOUR_ACCOUNT    # optional
+        workspace: wrkspc_YOUR_WORKSPACE      # optional. Left out: the rule decides
+  - name: gpt
+    kind: openai
+    openai:
+      workload_identity:
+        source: gcp
+        identity_provider: YOUR_IDENTITY_PROVIDER
+        service_account: YOUR_SERVICE_ACCOUNT
+```
+
+| Field | Kinds | Required | Left out |
+|-------|-------|----------|----------|
+| `source` | both | yes: `gcp` or `file` | |
+| `audience` | both, `gcp` only | no, an https URL | `https://api.anthropic.com` for anthropic, `https://api.openai.com/v1` for openai |
+| `token_file` | both, `file` only | yes, an absolute path | |
+| `federation_rule` | anthropic | yes, `fdrl_...` | |
+| `organization` | anthropic | yes, a UUID | |
+| `service_account` | anthropic: `svac_...`; openai | openai only | anthropic: the rule's target |
+| `workspace` | anthropic | no, `wrkspc_...` or `default` | the rule decides |
+| `identity_provider` | openai | yes | |
+
+A refused exchange reports its cause to `fallback_on`: `auth` when the
+provider or the metadata server refuses the identity, `rate_limit` for a 429,
+and `unavailable` for a timeout, a 5xx or an unreachable metadata server. A
+policy with `fallback_on: [unavailable, rate_limit]` moves on to its next
+model for the last two, and stops on `auth`.
+
+- `gcp` asks the metadata server for an ID token with the `audience` and
+  `format=full`, so the token carries the service account's `email`. On GKE
+  this is the Google service account the pod's Kubernetes service account
+  impersonates. The token is kept until five minutes before it expires.
+- `file` reads a JWT from `token_file` at every exchange, such as a projected
+  Kubernetes service account token. Its audience is the one the projected
+  volume asks for. Anthropic accepts a token with a `jti` claim only once,
+  and a projected token has one: the file must hold a new token before each
+  refresh, or the exchange fails with `jti_reused`. Prefer `gcp` on GKE.
+- A block with both `key` and `workload_identity` is refused, and so is a
+  block with neither. A `base_url` beside `workload_identity` is refused: the
+  token goes only to the provider's own address. Another provider's field is
+  refused, and so is `vertex`, which is for kind `google`.
+- Each declared model builds its identity once, so every turn shares one
+  access token. Health has no check for such a model, as for Vertex.
+- Only a Platform document sets it. A provider a workspace's administrators
+  set up in the console has no such field.
+
+Register the issuer and a rule in each provider's console:
+
+| | Claude Console, Workload identity | OpenAI dashboard, Workload Identity Provider |
+|---|---|---|
+| Issuer | `https://accounts.google.com`, discovery | `https://accounts.google.com`, no uploaded JWKS |
+| Audience | `https://api.anthropic.com` | `https://api.openai.com/v1` |
+| Subject | rule claims `sub` (the Google service account's unique ID) and `email` | service account mapping `sub` = the unique ID |
+| Maps to | a service account (`svac_...`) in a workspace | an OpenAI project's service account |
 
 ### The router
 
@@ -1148,6 +1233,16 @@ message does. A run another agent called acts for nobody and loads no
 personal skill, and no run loads another person's. An
 `.agent.md` file sets the list in metadata, `humagen_skills_loadable`, as one
 comma-separated string.
+
+A repository skill has the name `repo:<name>`. An agent can load one when
+its pinned spec names it or `repo:*`, grants `use_skill`, and the repository
+settings offer skills. The agent can list repository selectors alongside
+library selectors. The run uses the skill from its pinned repository commit.
+The repository's `allowed-tools` can restrict the subagent within the caller's
+tools. Supporting files come from the same snapshot. A person can invoke a
+person-only repository command with `$repo:<name>` when the repository offers
+skills. Humagen uses the pinned command's prompt as untrusted guidance. The
+command does not grant tools or execute files.
 
 The approval agent ships with a schema of `decision` (allow, ask or deny),
 `reason` and `references`. A workspace may give it its own, which must keep
@@ -1952,8 +2047,9 @@ answered stays with its person:
 - a turn a session's agent answers from its own transcript, when that
   transcript holds such an answer of someone else's, is refused every call
   out of the run (agents, the web, tool providers, messages) without asking
-  anyone. An answer another agent gave, one a message mentioned, is not in
-  that transcript and holds nothing back;
+  anyone. Its answer may repeat that transcript, so it is a note for every
+  later request, the asker's own too. An answer another agent gave, one a
+  message mentioned, is not in that transcript and holds nothing back;
 - a turn in a conversation marked by someone else's own account (one that
   person alone read when it was used) is refused every call out of the run
   too: only the person whose account it was may let it out, and they are not

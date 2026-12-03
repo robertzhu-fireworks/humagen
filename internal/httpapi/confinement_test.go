@@ -59,6 +59,8 @@ import (
 // so no id or digest can contain it by chance.
 const marker = "zqx"
 
+const repositorySkillImportPath = "/api/clients/{id}/repositories/{owner}/{repo}/context/skills/{name}/import"
+
 // hidden is what one workspace holds that an outsider must not see.
 type hidden struct {
 	session, sessionMessage string
@@ -665,6 +667,8 @@ func (h hidden) value(path, param string) (string, bool) {
 	switch param {
 	case "name":
 		switch {
+		case path == repositorySkillImportPath:
+			return "canary-" + marker, true
 		case prefix("/api/agent-setups/"):
 			return h.setup, true
 		case prefix("/api/agents/"):
@@ -1126,6 +1130,8 @@ func sweepWrites(t *testing.T, f *fixture, owner, outsider string, h hidden) {
 			body = ""
 		}
 		switch op.path {
+		case repositorySkillImportPath:
+			body = fmt.Sprintf(`{"project":%q,"sha":%q,"hash":%q}`, projects.RootAddress, strings.Repeat("a", 40), "sha256:"+strings.Repeat("a", 64))
 		case "/api/threads/{id}/files/content":
 			switch op.method {
 			case http.MethodDelete:

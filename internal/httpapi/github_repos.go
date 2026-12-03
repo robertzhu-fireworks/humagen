@@ -1,9 +1,13 @@
 package httpapi
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 
+	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/reposettings"
 )
@@ -17,6 +21,8 @@ import (
 func (s *Server) githubRepoRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/clients/{id}/repositories", s.authed(auth.ClientsRead, s.listGitHubRepositories))
 	mux.HandleFunc("GET /api/clients/{id}/repositories/{owner}/{repo}", s.authed(auth.ClientsRead, s.getGitHubRepository))
+	mux.HandleFunc("GET /api/clients/{id}/repositories/{owner}/{repo}/context", s.authed(auth.ClientsRead, s.getGitHubRepositoryContext))
+	mux.HandleFunc("POST /api/clients/{id}/repositories/{owner}/{repo}/context/skills/{name}/import", s.authed(auth.ProjectsWrite, s.importGitHubRepositorySkill))
 	mux.HandleFunc("PUT /api/clients/{id}/repositories/{owner}/{repo}", s.authed(auth.ClientsWrite, s.putGitHubRepository))
 	mux.HandleFunc("DELETE /api/clients/{id}/repositories/{owner}/{repo}", s.authed(auth.ClientsWrite, s.deleteGitHubRepository))
 }
@@ -29,6 +35,8 @@ type githubRepoBody struct {
 	Instructions      string                   `json:"instructions"`
 	Reads             []string                 `json:"reads"`
 	CrossSurfaceReads *bool                    `json:"cross_surface_reads"`
+	// RepoContext left out keeps what was set; null removes it.
+	RepoContext json.RawMessage `json:"repo_context"`
 	// Approve left out keeps what was set; "" removes it.
 	Approve *string `json:"approve"`
 	Version int64   `json:"version"`
@@ -54,12 +62,54 @@ func (s *Server) getGitHubRepository(w http.ResponseWriter, r *http.Request, who
 	ok(w, http.StatusOK, out)
 }
 
+func (s *Server) getGitHubRepositoryContext(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	out, err := s.P.GitHubRepositoryContext(r.Context(), who.Tenant, r.PathValue("id"), repoPath(r))
+	if errors.Is(err, platform.ErrRepositoryGuidanceUnavailable) {
+		fail(w, http.StatusServiceUnavailable, platform.ErrRepositoryGuidanceUnavailable.Error())
+		return
+	}
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	ok(w, http.StatusOK, out)
+}
+
+func (s *Server) importGitHubRepositorySkill(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	var in platform.RepositorySkillImport
+	if !decode(w, r, &in) {
+		return
+	}
+	row, err := s.P.ImportGitHubRepositorySkill(r.Context(), who, r.PathValue("id"), repoPath(r), r.PathValue("name"), in)
+	if errors.Is(err, platform.ErrRepositoryGuidanceUnavailable) {
+		fail(w, http.StatusServiceUnavailable, platform.ErrRepositoryGuidanceUnavailable.Error())
+		return
+	}
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	view := s.skillView(who, row)
+	view.Files = nil
+	ok(w, http.StatusCreated, view)
+}
+
 func (s *Server) putGitHubRepository(w http.ResponseWriter, r *http.Request, who auth.Principal) {
 	var body githubRepoBody
 	if !decode(w, r, &body) {
 		return
 	}
 	in := reposettings.Settings{AutoReview: body.AutoReview, Agent: body.Agent, Instructions: body.Instructions, Reads: body.Reads, CrossSurfaceReads: body.CrossSurfaceReads}
+	if body.RepoContext != nil {
+		dec := json.NewDecoder(bytes.NewReader(body.RepoContext))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&in.RepoContext); err != nil {
+			fail(w, http.StatusBadRequest, "repo_context must contain repository guidance settings or null")
+			return
+		}
+		in.ClearRepoContext = in.RepoContext == nil
+	}
 	if body.Approve != nil {
 		in.Approve, in.ClearApprove = *body.Approve, *body.Approve == ""
 	}

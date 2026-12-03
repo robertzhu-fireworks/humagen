@@ -42,6 +42,7 @@ planned collections, browser, protocol and improvement work from this UI pass.
 | DES-092 | A GitHub app lists its repositories, and each repository has its own settings: automatic review and on which events, the agent that answers a mention naming none, instructions, reads made before a run, and whether runs elsewhere may read it; the app's settings are the defaults | Implemented: `apps/web/src/GitHubRepositories.tsx` (a `DataTable` at `/settings/apps/github/<client>/repositories`, one repository's form at `.../<owner>/<repo>`), linked from the app's sheet under Apps; `pkg/reposettings`, `internal/platform/github_repo_settings.go`, `internal/httpapi/github_repos.go`. Evidence: `github-repositories.dom.test.tsx`, `route.test.ts`, `pkg/reposettings` store tests, `TestARepositorysSettingsDecideItsAutomaticReview`, `TestAMentionFollowsTheRepositorysAgentInstructionsAndReads`, `TestARepositoryKeptToItsOwnRunsIsNotReadElsewhere`; browser captures at 1440x900 and 390x844, light and dark, list, form, empty and loading. Not seen: the list from a real App installation (a local token client has none, so the page shows its "not listed" line). |
 | DES-093 | A session's Details has a Memory section: the notes every agent answering in the session is sent, proposals marked and approved or discarded in place, a note added in one line, and for someone who may only read, the notes alone | Implemented: `MemorySection` in `apps/web/src/SessionSections.tsx`, `GET`, `POST /api/sessions/{id}/memory`, `POST .../approve`, `DELETE .../{note}`. Evidence: `session-memory.dom.test.tsx`, `TestASessionsMemoryIsItsReadersAlone`; captures of the section before and after at 1280 and 390, light and dark, in the pull request text. |
 | DES-094 | The product's mark is the mark of work under way: the entry agent, which answers when a person names no agent, is drawn as Humagen's mark, not a mascot, at every size, and the status line and a host avatar's small mark are that mark too; the mark is always the theme's own black or white, never an agent's color and never an outcome's; every other agent keeps its mascot, and under 16px its orb in its own color; its four squares grade round while the agent thinks and hop in turn while it works, and it is still at rest, while waiting on a person, when ended, and under reduced motion; a mark given no state does not move; the default agent's own mark at rest makes one small hop about every 7 seconds only where it is the subject, on Home and on its own pages, and Home's headline mark thinks from Send until the conversation opens; an agent with a character of its own keeps it, and a workspace with a logo of its own shows that logo, still, and never Humagen's squares | Implemented: `HumagenMark` with `motion` (`packages/web/src/HumagenMark.tsx`), `markMotionOf`, `AgentOrb` and `AgentInitials` (`packages/web/src/AgentOrb.tsx`), `configureEntryAgent` (`packages/web/src/entryAgent.ts`) told by `brandCopy` (`apps/web/src/branding.ts`), `.hm-mark` in `packages/render-web/src/theme.css`. `BrandMark` with `motion` and `HomePage`'s `sending` (`apps/web/src/BrandMark.tsx`, `HomePage.tsx`, `Chat.tsx`). Evidence: `entry-mark.dom.test.tsx` and the Home test in `chat.dom.test.tsx`; gallery and transcript captures, light and dark, at 1280 and 390 wide, before and after, with frames of thinking and working held at 0.5 s and of the idle hop held 0.3 s in, in the pull request text; in Chrome, the running animations counted per state, with and without reduced motion, and counted on Home, an agent list and a transcript; Home at rest and thinking after Send, light and dark, at 1280 and 390 wide. Not seen: a run of the entry agent thinking on a real model; the frames are driven from fixtures. |
+| DES-095 | Humagen is never a blank page: its mark lands from the first paint, where a title card's mark stands, while the console loads; every page in place of the console (no role yet, signed out, a sign-in that did not finish, the platform not reachable) is one still title card that continues from that frame, the mark, the name and one line on one centre line with what to do at its foot, at one size and spacing, light and dark, desktop and phone; a deployment or workspace with a logo of its own never shows Humagen's mark | Implemented: `apps/web/src/bootPage.ts` written into `index.html` by `vite.config.ts`, `boot.ts`, `TitleCard.tsx` (`TitleCard`, `SignedOut`), `Splash.tsx`, `signInProblem.ts`; `signInProblem` in `internal/httpapi/session.go`; `bootPlain` and `publicLogo` in `internal/branding`. Evidence: `splash.test.tsx`, `title-card.dom.test.tsx`, `mark-intro.test.tsx`, `TestASignInThatDidNotFinishShowsWhyOnTheConsole`, `TestALogoOfItsOwnHidesHumagensMarkWhileTheConsoleLoads`; captures before and after, light and dark, at 1280 and 390, in the pull request text. Not seen: Google's own sign-in page under IAP, which Humagen does not draw |
 | DES-089 | A session has no Side Chat: a second line of questions is a new session that refers to this one | Implemented: `WorkbenchSidechat.tsx`, `sidechat.ts`, the `sidechat` tab id, its header view and its key are removed; `session-context-panel.dom.test.tsx` and `route.test.ts` pass; checked in the browser that More Views and the workbench strip no longer list it |
 | DES-088 | The destination for work an agent starts without being asked is Automations, with a lightning mark, and has no Background tab: a session's background work is a section of that session's Details | Implemented: `Automations.tsx`, the entry in `Sidebar.tsx`, `/automations` in `route.ts` (old `/scheduled` addresses open it), `SessionBackground` in `Background.tsx` shown by `SessionPanel.tsx`; `automations.dom.test.tsx`, `background.dom.test.tsx`, `route.test.ts` and the sidebar tests pass; the page and the sidebar checked in the browser, the Background section by DOM tests only |
 | DES-087 | The composer is flat: the AI notice is in the middle of the footer row, the sentence is the link to the terms, messages that wait show greyed at the end of the conversation with Send now, and the box keeps its placeholder while agents work | Implemented: `NoticeSlotContext` and `queuePlace` in `Composer.tsx`, `ComposerFooter` in `SessionUsage.tsx`, `QueuedMessages` in `packages/web`, `.humagen-composer-footer` in `styles.css`; `composer-notice.dom.test.tsx`, `queued-messages.dom.test.tsx` and `composer-overlay.dom.test.tsx` pass; checked in the browser in a session and on Home, light and dark, at 1280 and 390 wide, with a real run and two waiting messages |
@@ -91,10 +92,10 @@ planned collections, browser, protocol and improvement work from this UI pass.
 | DES-036 | The composer holds what is picked, and the first message posts before anything else runs | Implemented in `Composer.tsx` and `Chat.tsx`; web tests and the `home` screens pass |
 | DES-037 | Health reports active model providers and dependencies. Workspace settings group configured and available providers, put Add in the header and offer a reversible switch for workspace-managed providers | Implemented: `GET /api/health`, `Health.tsx`, `ModelProviders.tsx`, `PATCH /api/model-providers/{name}`; platform, HTTP and web DOM coverage |
 | DES-038 | Screens open ready to read, filter once, and keep message actions quiet at rest | Implemented in #112; web, core and Slack tests pass; phone and desktop screens pass |
-| DES-039 | Changing screens never blanks or jumps; chrome is glass on one app frame | Implemented: `transition.ts`, delayed skeletons, frame and chrome glass; web tests and Console screens pass; navigation CLS measured 0 at no added latency. Revised 2026-12-01: a change of screen waits on its own reads alone, drops the hold where reads are too slow for it to bridge, and pictures only the content area, so a press on the sidebar during the fade is taken; the hold measured about 95ms where it was about 350ms at 250ms a read |
+| DES-039 | Changing screens never blanks or jumps; chrome is glass on one app frame | Implemented: `transition.ts`, delayed skeletons, frame and chrome glass; web tests and Console screens pass; navigation CLS measured 0 at no added latency. Revised 2026-12-01: a change of screen waits on its own reads alone, drops the hold where reads are too slow for it to bridge, and pictures only the content area, so a press on the sidebar during the fade is taken; the hold measured about 95ms where it was about 350ms at 250ms a read. Revised 2026-12-02: a session's page reads its session first and draws its last answers whole, with what the agents they called answered, so nothing jumps into the thread; layout shift 0.0001 to 0.0009 where it was 0.037 to 0.11 |
 | DES-040 | The console works on a phone and installs as an app: touch targets, the keyboard, safe areas, a modal drawer, an Inspector sheet, an offline screen and a prompt for new versions | Implemented: `styles.css`, `viewport.ts`, `pwa.ts`, `sw.ts`; web and Go tests pass; Console screens pass at 320, 375, 390, 430 and 844x390 with 44px touch targets and 16px fields; iOS keyboard and install need a real device |
 | DES-041 | Agents a message goes to are its @mentions, never chips beside the project; a message has no cap on mentioned agents | Implemented: `mentionsIn`, `withMention`, `withoutMention` in `tags.ts`, `mentionPicks` in `Plus.tsx`; `pkg/threads.Decide` runs every tagged agent; web, tags and platform tests pass; `chat-mentions`, `channel-plus` and `workspace-find-help-selection` screens pass |
-| DES-042 | On a phone the console fills the installed app's screen, the drawer button floats instead of taking a row, and Home keeps the chat bar in reach of a thumb | Implemented: `viewport.ts`, `styles.css`, `HomePage.tsx`; web tests pass; Console screens pass at 320x568, 390x844 and 844x390; the iOS height needs a real device |
+| DES-042 | On a phone the console fills the installed app's screen, the navigation bar keeps page controls clear of the drawer button, and Home keeps the chat bar in reach of a thumb | Implemented: `App.tsx`, `viewport.ts`, `styles.css`, `HomePage.tsx`, `PaneMenu.tsx`; the screen harness rejects drawer overlap; Chromium captures use simulated device insets; installed iOS needs device verification |
 | DES-043 | The brand's colors edge the page round its corners and glow round the chat bar, turning while a reply is in flight | Implemented: `styles.css`, `Composer.tsx`; web tests pass; screens pass light and dark at 1280x800 and 390x844 |
 | DES-044 | A conversation has a wave down its left edge to scan and scrub through its turns, and the keyboard opens and closes cleanly on a phone | Implemented: `TurnRail.tsx`, `Thread.tsx`, `Chat.tsx`, `Room.tsx`, `viewport.ts`; web tests pass (`wave.dom.test.tsx`, `pwa.test.ts`); screens pass at 390x844 and 1280x800; the keyboard on iOS needs a real device |
 | DES-045 | A phone reads like a native chat app: quiet message actions, a one-line chat bar and header, Chat and Work at the top of Home, a swipe from the edge for the drawer, and the installed app opening on Chat | Implemented: `theme.css`, `styles.css`, `Composer.tsx`, `ConversationShell.tsx`, `ModeSwitch.tsx`, `Sidebar.tsx`, `manifest.webmanifest`; web tests pass; screens pass at 390x844 and 1280x800 |
@@ -931,6 +932,11 @@ approval, disabled early approval, restoration, refusal and the combined menu.
   `TestTheProductsOwnSenderIsShownByItsBrandedName`, `TestFontFilesAreServedAndNamedInTheStylesheet`
   (`internal/platform`) and `apps/web/src/branding.test.ts`.
 
+The site and console use IBM Plex and the interface values in
+`packages/render-web/src/foundation.css`. The stylesheet defines type, spacing,
+border width and control sizes for the Humagen and O4VE public interfaces.
+O4VE keeps a checked-in copy for its static build.
+
 ### DES-024: Agent calls read as messages
 
 - A call from one agent to another (subagent, handoff or delegation, all
@@ -1270,6 +1276,55 @@ the entry agent answers, and that agent is the product itself.
   reduced motion. An agent list and a transcript run no animation of
   Humagen's mark at rest; Home runs four (its headline's squares).
 
+### DES-095: Never a blank page, and one title card
+
+Owner request, 2026-12-02: "can we please have the splash page as things
+load - our animated page", and the same day: make every sign-in and sign-out
+surface look professional throughout, one family on one centre line.
+
+- From the first paint, before any script has run, Humagen's mark plays its
+  landing alone and then stands still, at the title card's size and where a
+  title card's mark stands (`CARD_MARK`, `CARD_LIFT` in `boot.ts`). It is
+  markup and a stylesheet the build writes into `index.html`
+  (`bootPage.ts`); the console's content security policy allows no inline
+  script. The page follows the device's theme until the console reads the
+  person's own. The mark stays over the console's loading frame and goes in
+  160 ms on every screen the console can end on: the console, a title card,
+  the platform not reachable, or a page whose code could not be read. The
+  console never waits for it.
+- This landing is the only time the mark moves on these pages. Every title
+  card continues from its last frame and never plays it again: the card's
+  mark is the still mark, in the same place.
+- Every page in place of the console is one `TitleCard`: no role yet
+  (Splash), signed out, a sign-in that did not finish, and the platform not
+  reachable. The mark, the name and one line stand on the page's centre line
+  at one size and spacing, the line keeps room for two lines so the mark
+  never moves, and what to do is at its foot in one control style.
+- A card waits on a person, so it does not move ("Anything waiting on a
+  person must not animate"). The signed-out, sign-in and unreachable cards
+  are still, with Sign In or Try Again at the foot from the start. Splash,
+  which waits on an admin rather than on the person, keeps the one reveal of
+  its name that #642 gave it: a line drawn under the mark that turns over
+  into the name, then its line and foot rise, once; nothing under reduced
+  motion. Its stylesheet is in Splash's own code, not in the shell.
+- A deployment with a logo of its own never shows Humagen's mark: the server
+  hides the first paint's mark as it serves the page, and names the logo at
+  the addresses that serve it to anyone (`/branding/logo`), so a card drawn
+  before sign-in shows that logo, still. On every card a logo fills the
+  mark's place, centred and in its own proportions: an SVG at the mark's
+  size, a raster no larger than its pixels, each logo (light and dark) by
+  its own type. A workspace's own logo is behind
+  sign-in: signed out of such a workspace on a deployment without one, and
+  whenever a logo cannot be read (the platform not reachable), its place is
+  kept empty. Humagen's mark is never drawn in its stead.
+- A sign-in that does not finish, or a person Tailscale or IAP did not
+  vouch for, sends a browser to the console's root with `?signin=` and the
+  reason, never back to the page it came from (which might send it to
+  sign-in again), and the card says why with Sign In, instead of a
+  page of plain text or another sign-in that would end the same way. A
+  caller that is not a browser still reads the reason in plain text.
+- Google's own sign-in page, under IAP sign-in, is Google's and outside this.
+
 ### DES-090: A mark that feels alive and says what it is doing
 
 Owner request, 2026-11-21: make the agents' mascots feel alive, "not often so
@@ -1433,6 +1488,34 @@ control per job.
   version read; a conflict asks to reload. Use App Defaults removes the
   settings.
 - Someone without `clients:write` sees the settings with the controls disabled.
+- Repository guidance has separate switches for reading instructions and
+  offering skills. Both default to Off when the app has no guidance policy.
+  Follow App Guidance clears only the guidance override. Evidence: the
+  repository settings DOM test and [desktop](../assets/repo-guidance/after-light-1280x800.png)
+  and [phone](../assets/repo-guidance/after-dark-390x844.png) captures using a
+  local GitHub fixture. Both themes were checked at both sizes.
+- Preview Guidance opens the saved policy's default-branch commit and file
+  metadata. The preview is available to readers of repository settings.
+  The [desktop](../assets/repo-guidance-preview/open-light-1280x800.png) and
+  [phone](../assets/repo-guidance-preview/open-dark-390x844.png) captures use
+  a local GitHub fixture. Both themes and sizes were checked. The phone
+  captures also show [loading](../assets/repo-guidance-preview/loading-dark-390x844.png),
+  [empty](../assets/repo-guidance-preview/empty-dark-390x844.png), and
+  [failure](../assets/repo-guidance-preview/failure-dark-390x844.png).
+- Import into Library creates a draft in a project where the person can
+  edit skills. The [phone capture](../assets/repository-skill-import/choose-dark-390x844.png)
+  shows the project choice. [View Draft](../assets/repository-skill-import/draft-dark-390x844.png)
+  opens the new revision. The API checks the previewed commit and package
+  hash and refuses an existing name in the destination library.
+
+Completed Slack answers with recorded repository instructions link to the
+session from one context line. GitHub answers and review summaries carry a
+footnote with the same names and pinned revision. GitHub limits the footnote
+to the destination repository. Outcome bridges omit the context line.
+The integration tests cover a streamed Slack answer and native GitHub
+review recovery. See the local [phone](../assets/repository-guidance-attribution/after-phone.png)
+and [desktop](../assets/repository-guidance-attribution/after-desktop.png)
+previews of the rendered output.
 
 ### DES-089: No Side Chat
 
@@ -1475,6 +1558,13 @@ in one global list beside the automations.
 - Acceptance: the sidebar links Automations to `/automations`; the page shows
   schedules and no tablist; a session that asked for a watch lists it under
   Background in its Details with Stop, and another session does not.
+
+The Automations page shows a skeleton until schedules load. A schedule has one
+switch for its enabled state, with a status pill for readers. Run Now stays a
+separate action. Empty Upcoming and Recent runs sections stay hidden.
+`Automations.tsx` and `Schedules.tsx` implement these states. The UI pass
+captures the list, loading, empty, enabled, paused and failed updates at 1440
+and 390 in both themes.
 
 ### DES-087: A flat composer: one footer line, and waiting messages in the conversation
 
@@ -1827,6 +1917,45 @@ reads it starts and not on one already in flight, that a read its own read
 starts is waited for too, and that the hold is kept where reads are fast and
 dropped where they outlast it.
 
+Revised 2026-12-02: a session's page loads first and whole. Production, on a
+link of about 550ms a round trip, showed the thread after 7 seconds, behind
+about 25 reads at once, and the answer of an agent the answer called pushed
+into the middle of it seconds later.
+
+- The first screen's reads start with the page's entry (`early.ts`), before
+  the console's code: who the reader is, and on `/messages/<id>` the session,
+  then the journal and trace of its last three finished answers. The first
+  call for the same path takes the read in flight; leaving the first screen
+  drops the rest.
+- The page names the shell's scripts for the browser to fetch beside the
+  entry (`shellPreloads` in `swPolicy.ts`), and the entry reads them
+  together.
+- A conversation's first screen waits, up to `JOURNAL_WAIT_MS`, for its last
+  answers' journals and traces (`runTurns.ts`), and an answer whose trace is
+  on hand draws it in its first frame (`useResponse`, `ResponseSource.now`).
+- The workspace's lists are read on the pages that show them
+  (`shellLists.ts`), not on every page. A view that opens reads with
+  `opening` in `api.ts`, sharing the same read in flight or arrived in the
+  last few seconds; a write forgets the reads of its collection.
+- An answer shows the time it ended (`answeredAt`), not the time of the
+  message it answers.
+- The service worker registers once the first screen's reads are done, and
+  its install takes a built asset from the HTTP cache (`precacheMode`).
+
+Evidence: the session page at 1280x800 and 390x844, light and dark, behind a
+local HTTP/2 link adding 550ms to each request and sharing 10 Mbit/s
+(`ReadSession` on memory state), timed with a MutationObserver from the
+navigation:
+
+| Case | Before | After |
+|------|--------|-------|
+| Cold load, thread on screen | 4.5 to 4.6s | 2.8 to 3.0s |
+| Cold load, called agent's answer on screen | 5.1 to 5.2s | with the thread |
+| Warm reload, thread on screen | 2.4s | 1.8 to 1.9s |
+| Warm reload, called agent's answer on screen | 3.0s | with the thread |
+| Layout shift, desktop / phone | 0.037 / 0.11 | 0.0001 / 0.0009 |
+| API requests, duplicates | 50 to 51, 21 duplicates | 33 to 34, none |
+
 
 ### DES-040: A phone, and an installed app
 
@@ -1965,12 +2094,18 @@ Rules:
   `--humagen-app-height`, which the console, the drawer and the Inspector
   sheet are sized from. While the keyboard is up it hands back to `100dvh`,
   which the keyboard's height is measured against.
-- On a phone the drawer button is round, on glass, and floats over the top
-  left corner. A conversation's header and a hub's tabs start beside it; a
-  page's title starts just under it. Anything else keeps the reserved row.
-- On a phone Home keeps the chat bar at the bottom with its suggestions above
-  it, and centers the greeting in the space left. The boxes scroll under the
-  bar. A wide window is unchanged.
+- The phone shell owns a navigation bar outside the scroll pane. The drawer
+  button shares that bar with conversation headers and workspace tabs.
+  Pages with their own title put that title in the scroll pane.
+- Home docks the chat bar against the bottom of the visible app. The greeting
+  and updates can scroll above it.
+- The composer's add menu opens as a bottom sheet on phones. The sheet stops
+  at the keyboard or the home indicator and scrolls if its choices need room.
+
+Before the navigation bar, the drawer button covered the first Sessions
+filter after scrolling. The composer menu could also extend behind the
+software keyboard. The screen harness rejects overlaps between the drawer
+button and page controls.
 
 Evidence: `cd apps/web && pnpm test` covers the installed-app height and the
 handover to the keyboard (`pwa.test.ts`). `make screens` passes with
@@ -3386,6 +3521,12 @@ section, since the thread itself shows the progress:
 Context and Connectors are rows that open in place, between rules; the
 other sections are headed. Rows that leave the console show an external
 mark; rows that open a view show a chevron.
+
+**Repository guidance.** When a visible run records repository guidance,
+Details names its agent, links the pinned commit and files, and shows each
+file's hash on hover. It marks files the runtime cut or skipped and lists
+the skills the runtime offered. The existing message trace supplies metadata.
+A session without recorded guidance leaves the section out.
 
 The header's view controls are, in order: Details (with how many calls are
 working), Terminal, Changes, Browser and Files, then More Views. More Views

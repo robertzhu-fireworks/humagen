@@ -3,7 +3,6 @@ package platform
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
 	"time"
 
@@ -43,8 +42,6 @@ type approvalCase struct {
 	verdict  string
 	finding  string // a finding's severity, "" for none
 	summary  string
-	// forced is a report the agent was made to give at its step limit.
-	forced bool
 }
 
 // githubID is the GitHub user ID of each login in these tests. A renamed
@@ -162,14 +159,20 @@ func postedReview(t *testing.T, c approvalCase) transport.Review {
 	if err != nil {
 		t.Fatal(err)
 	}
-	done := reviewAppend(t, p, run, 1, at.Add(30*time.Second), event.Completed{Text: string(text), Forced: c.forced, ForcedReason: forcedReasonOf(c.forced)})
-	done.Channel = target.String()
-	if err := peer.Deliver(t.Context(), target, done); err != nil {
+	_ = text
+	if _, err := submitAsTheModel(t, p, peer, run, report); err != nil {
+		t.Fatal(err)
+	}
+	if err := deliverAnswer(t, p, peer, run, target, at.Add(30*time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	reviews := api.SubmittedReviews()
 	if len(reviews) != 1 || reviews[0].Review.CommitID != approvalSHA {
 		t.Fatalf("posted %+v, want one review of the pinned commit", reviews)
+	}
+	// The run records the event GitHub was sent, never the verdict.
+	if kept, _ := p.Runs.Get("t", run.ID); kept.Review == nil || kept.Review.Event != reviews[0].Review.Event || kept.Review.ID != reviews[0].Result.ID {
+		t.Fatalf("the run records %+v, posted %s", kept.Review, reviews[0].Review.Event)
 	}
 	return reviews[0].Review
 }
@@ -215,8 +218,6 @@ func TestTheReviewEventFollowsThePolicyAndTheChecks(t *testing.T) {
 			c.checks = []transport.CommitCheck{{Kind: transport.CheckKindRun, Name: "fiber/gatekeeper", Status: "in_progress", App: "humagen", ExternalID: "any-run"}}
 		}, want: "COMMENT"},
 		"a comment verdict": {mutate: func(c *approvalCase) { c.verdict = "comment" }, want: "COMMENT"},
-		// The agent ran out of steps: a clean report is not a whole review.
-		"a report forced at the step limit": {mutate: func(c *approvalCase) { c.forced = true }, want: "COMMENT"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ac := cleanApproval()
@@ -265,28 +266,6 @@ func TestTextAskingForApprovalChangesNothing(t *testing.T) {
 	if got := postedEvent(t, c); got != "APPROVE" {
 		t.Fatalf("a clean review posted %s", got)
 	}
-}
-
-// A native review written at the agent's step limit opens by saying so, and
-// never says it looks good to merge: the agent read only part of the change.
-func TestAReviewForcedAtItsStepLimitSaysSoInItsBody(t *testing.T) {
-	c := cleanApproval()
-	c.forced = true
-	body := postedReview(t, c).Body
-	if !strings.HasPrefix(body, "**This review stopped at its step limit.**") || strings.Contains(body, "Looks good to merge") {
-		t.Fatalf("the forced review's body = %q", body)
-	}
-	if body := postedReview(t, cleanApproval()).Body; !strings.Contains(body, "Looks good to merge") || strings.Contains(body, "step limit") {
-		t.Fatalf("a finished review's body = %q", body)
-	}
-}
-
-// forcedReasonOf is the reason a forced answer carries.
-func forcedReasonOf(forced bool) string {
-	if forced {
-		return "agent: max iterations reached"
-	}
-	return ""
 }
 
 // appBotLogin is GitHub naming the App's bot account humagen[bot].

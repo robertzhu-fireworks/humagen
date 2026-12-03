@@ -15,6 +15,7 @@ import {
   keeps,
   OFFLINE_PATH,
   type OpenPages,
+  precacheMode,
   rememberOpen,
   strategyFor,
   tidy,
@@ -45,12 +46,15 @@ const CACHE = cacheName(manifest.version);
 const precached = new Set(manifest.precache);
 
 scope.addEventListener("install", (event) => {
-  // `cache: "reload"` skips the browser's HTTP cache, so the copies are fresh.
+  // A built asset the page already read comes from the browser's HTTP cache,
+  // not the network a second time (precacheMode).
   event.waitUntil(
     caches
       .open(CACHE)
       .then((cache) =>
-        cache.addAll(manifest.precache.map((url) => new Request(url, { cache: "reload" }))),
+        cache.addAll(
+          manifest.precache.map((url) => new Request(url, { cache: precacheMode(url) })),
+        ),
       ),
   );
 });

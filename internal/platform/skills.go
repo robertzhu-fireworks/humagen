@@ -13,6 +13,7 @@ import (
 	saigeskills "github.com/urmzd/saige/agent/skills"
 	"github.com/urmzd/saige/flow/runtime"
 
+	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/operations"
 	"github.com/urmzd/humagen/pkg/projects"
@@ -55,6 +56,7 @@ import (
 
 // pinnedSkill is one skill as a run's tag carries it.
 type pinnedSkill struct {
+	Repository  *repoSkillPin               `json:"repository,omitempty"`
 	PackageID   string                      `json:"package_id,omitempty"`
 	PackageHash string                      `json:"package_hash,omitempty"`
 	Resources   []saigeskills.SkillResource `json:"resources,omitempty"`
@@ -166,6 +168,9 @@ func (p *Platform) skillsNamed(tenant, project, person, text string) ([]pinnedSk
 	}
 	var out []pinnedSkill
 	for _, mn := range mentions {
+		if wire.ValidRepositorySkill(mn.Name) {
+			continue
+		}
 		skill, ok := p.librarySkill(tenant, project, person, mn.Name)
 		if !ok {
 			// Unpublished or deleted between the two reads.
@@ -294,9 +299,14 @@ func withSkills(req runtime.Request, host func(runtime.Request, []pinnedSkill) (
 			return req, err
 		}
 	}
-	parts := []string{skillsPrecedence}
+	var parts []string
+	if slices.ContainsFunc(skills, func(s pinnedSkill) bool { return s.Repository == nil }) {
+		parts = append(parts, skillsPrecedence)
+	}
 	for _, s := range skills {
-		parts = append(parts, fmt.Sprintf("Skill $%s:\n%s", s.Name, strings.TrimSpace(s.Instructions)))
+		if s.Repository == nil {
+			parts = append(parts, fmt.Sprintf("Skill $%s:\n%s", s.Name, strings.TrimSpace(s.Instructions)))
+		}
 		if len(s.Resources) == 0 {
 			continue
 		}
@@ -323,10 +333,10 @@ func withSkills(req runtime.Request, host func(runtime.Request, []pinnedSkill) (
 			}
 			manifest := []string{opening}
 			for _, resource := range listedSkillFiles(s.Instructions, s.Resources) {
-				manifest = append(manifest, fmt.Sprintf("%s (%d bytes)", filepath.Join(files.dir, s.Name, filepath.FromSlash(resource.Path)), resource.Size))
+				manifest = append(manifest, fmt.Sprintf("%s (%d bytes)", filepath.Join(files.dir, skillFileDirectory(s), filepath.FromSlash(resource.Path)), resource.Size))
 			}
 			if more := len(s.Resources) - maxListedSkillFiles; more > 0 {
-				manifest = append(manifest, fmt.Sprintf("%d of %d supporting files are listed: those the instructions name first, then by path. %d more are not listed; every file is under %s.", maxListedSkillFiles, len(s.Resources), more, filepath.Join(files.dir, s.Name)+string(filepath.Separator)))
+				manifest = append(manifest, fmt.Sprintf("%d of %d supporting files are listed: those the instructions name first, then by path. %d more are not listed; every file is under %s.", maxListedSkillFiles, len(s.Resources), more, filepath.Join(files.dir, skillFileDirectory(s))+string(filepath.Separator)))
 			}
 			parts = append(parts, strings.Join(manifest, "\n"))
 		}
