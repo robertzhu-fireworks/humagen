@@ -28,6 +28,7 @@ import (
 //	                                  its generation and its open proposals
 //	drive.trees     <tree>#v/<seq>    a version, written with the head
 //	drive.trees     <tree>#p/<id>     an open proposal, written with the head
+//	drive.trees     <tree>#imported   a working tree has begun on durable storage
 //	drive.dir       <tree>            the tree, so a tenant's trees can be paged
 //	drive.versions  <tree>#v/<seq>    a version written before versions were
 //	                                  kept beside their head; read, never written
@@ -101,7 +102,7 @@ type headRecord struct {
 // Option configures a Store.
 type Option func(*Store)
 
-// WithScreen screens what is written to any tree but a person's own.
+// WithScreen screens what is written to shared memory.
 func WithScreen(fn Screen) Option { return func(s *Store) { s.screen = fn } }
 
 // WithClock sets the clock versions are stamped with when the caller gives no
@@ -646,6 +647,9 @@ func (s *Store) mutate(ctx context.Context, tenant string, tree Tree, fn func(t 
 			v = Version{Tree: tree, N: h.Version + 1, Parent: h.Version, Entries: c.entries, By: m.By, At: m.At.UTC(), Message: m.Message, Origin: m.Origin, Restored: c.restored, Resolves: m.Resolves}
 			raw, _ := json.Marshal(v)
 			ops = append(ops, state.Put(tenant, versionKey(tree, v.N), raw))
+			if tree.Kind == FilesKind && h.Version == 0 {
+				ops = append(ops, state.Put(tenant, workingFilesImportedKey(tree), []byte("true")))
+			}
 			next.Version, next.Oldest = v.N, max(h.Oldest, 1)
 			for next.Version-next.Oldest+1 > MaxVersions {
 				ops = append(ops, state.Delete(tenant, versionKey(tree, next.Oldest)))

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/urmzd/humagen/pkg/blob"
@@ -235,4 +236,73 @@ func TestWorkingDiffBoundsTheOpenedFileDespiteStaleListing(t *testing.T) {
 	if _, err := drive.Diff(in, staleWorkingFileSize{Target: target}); !errors.Is(err, drive.ErrTooLarge) {
 		t.Fatalf("oversized file after stale listing = %v", err)
 	}
+}
+
+func TestWorkingFilesImportIsSharedAndSurvivesRetention(t *testing.T) {
+	statetest.Processes(t, func(t *testing.T, a, b state.Store) {
+		ctx := context.Background()
+		one, two := openOn(t, a), openOn(t, b)
+		empty := workingSource(t, "")
+		first := workingSource(t, "first pod")
+		second := workingSource(t, "second pod")
+		if imported, err := one.ImportWorkingFiles(ctx, "acme", "room", empty); err != nil || imported {
+			t.Fatalf("empty directory import = %t, %v", imported, err)
+		}
+		var wg sync.WaitGroup
+		var imported [2]bool
+		for i, store := range []*drive.Store{one, two} {
+			wg.Go(func() {
+				source := []drive.Target{first, second}[i]
+				var err error
+				imported[i], err = store.ImportWorkingFiles(ctx, "acme", "room", source)
+				if err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Wait()
+		if imported[0] == imported[1] {
+			t.Fatalf("two imports = %v, want only one winner", imported)
+		}
+		want := "second pod"
+		if imported[0] {
+			want = "first pod"
+		}
+		tree := drive.Files("room")
+		data, entry, err := two.ReadFile(ctx, "acme", drive.System, tree, 0, ".command")
+		if err != nil || string(data) != want || !entry.Executable {
+			t.Fatalf("imported executable = %q, %+v, %v", data, entry, err)
+		}
+		if _, _, err := one.ReadFile(ctx, "acme", drive.System, tree, 0, "link"); !errors.Is(err, drive.ErrNotFound) {
+			t.Fatalf("scratch link import = %v", err)
+		}
+		if err := two.Drop(ctx, "acme", tree, "retention"); err != nil {
+			t.Fatal(err)
+		}
+		if imported, err := one.ImportWorkingFiles(ctx, "acme", "room", first); err != nil || imported {
+			t.Fatalf("old files imported after retention = %t, %v", imported, err)
+		}
+		head, err := two.Head(ctx, "acme", drive.System, tree)
+		if err != nil || len(head.Entries) != 0 {
+			t.Fatalf("head after retention = %+v, %v", head, err)
+		}
+	})
+}
+
+func workingSource(t *testing.T, data string) drive.Target {
+	t.Helper()
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	if data != "" {
+		if err := root.WriteFile(".command", []byte(data), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := root.Symlink(".command", "link"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return drive.RootTarget(root)
 }

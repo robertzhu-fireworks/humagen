@@ -309,7 +309,14 @@ func Diff(in Installed, t Target) ([]Change, error) {
 		if n > count {
 			return fmt.Errorf("%w: more than %d files under %s", ErrTooLarge, count, in.Mount.Dir)
 		}
-		rel := strings.TrimPrefix(strings.TrimPrefix(name, in.Mount.Dir), "/")
+		rel := name
+		if in.Mount.Dir != "." {
+			var ok bool
+			rel, ok = strings.CutPrefix(name, in.Mount.Dir+"/")
+			if !ok {
+				return fmt.Errorf("%w: %s is outside %s", ErrInvalid, name, in.Mount.Dir)
+			}
+		}
 		p, err := tree.cleanFilePath(rel)
 		if err != nil {
 			return err
