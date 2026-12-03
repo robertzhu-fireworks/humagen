@@ -28,7 +28,8 @@ import (
 // whichever pool asked for them and whether or not that pool still exists.
 type countingDriver struct {
 	isolate.Driver
-	started atomic.Int64
+	started  atomic.Int64
+	lastSpec atomic.Pointer[isolate.Spec]
 }
 
 func (d *countingDriver) Start(ctx context.Context, spec isolate.Spec) (isolate.Instance, error) {
@@ -36,6 +37,7 @@ func (d *countingDriver) Start(ctx context.Context, spec isolate.Spec) (isolate.
 	if err != nil {
 		return nil, err
 	}
+	d.lastSpec.Store(&spec)
 	d.started.Add(1)
 	return &countedInstance{Instance: inst, d: d}, nil
 }
@@ -147,6 +149,33 @@ func TestTheDeploymentsImageStaysInItsPool(t *testing.T) {
 	waitForImagePool(t, l, want)
 	if base := l.Leaser.Stats(); base != want {
 		t.Errorf("deployment image pool: got %+v, want %+v", base, want)
+	}
+}
+
+func TestWorkspaceImageDoesNotSelectTheConnectorImage(t *testing.T) {
+	const deploymentImage = "ghcr.io/acme/sandbox:1"
+	const workspaceImage = "ghcr.io/acme/workspace:1"
+	for _, tc := range []struct{ name, connectorsImage, want string }{
+		{"deployment default", "", deploymentImage},
+		{"explicit connector image", "ghcr.io/acme/connectors:1", "ghcr.io/acme/connectors:1"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d := &countingDriver{Driver: local.Driver{Dir: t.TempDir(), Log: io.Discard}}
+			l, err := newImageLeaser(d, poolleaser.Config{Image: deploymentImage, ConnectorsImage: tc.connectorsImage})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = l.Close(context.Background()) }()
+			inst, err := l.Lease(t.Context(), isolation.Request{Image: workspaceImage, Connectors: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = inst.Close(context.Background()) }()
+			got := d.lastSpec.Load()
+			if got.Image != workspaceImage || got.Connectors == nil || got.Connectors.Image != tc.want {
+				t.Fatalf("instance spec = %+v, want workload image %q and connector image %q", got, workspaceImage, tc.want)
+			}
+		})
 	}
 }
 
