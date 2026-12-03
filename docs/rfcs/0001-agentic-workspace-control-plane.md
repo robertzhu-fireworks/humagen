@@ -21,7 +21,7 @@ for this list.
 | Handoff contracts: goal, done-when, due; a cycle or more than three hops goes to a person | Built | `pkg/operations/operations.go`, `internal/platform/handoffs.go` |
 | Standing assignments | Built | `pkg/operations/operations.go` (`Assignment`) |
 | Source lifecycle with attempts and last good copy | Built | `pkg/knowledge/lifecycle.go` (#80) |
-| Agent network and Context health | Built | `apps/web/src/AgentNetwork.tsx`, `apps/web/src/ContextHealth.tsx`, both mounted in `apps/web/src/App.tsx` |
+| Agent network and Context health | Built | `apps/console/src/AgentNetwork.tsx`, `apps/console/src/ContextHealth.tsx`, both mounted in `apps/console/src/App.tsx` |
 | Conversation fork and "Bring back result" | Built | `internal/platform/forks.go` (#82) |
 | Project fork | Built | `internal/platform/project_forks.go` |
 | Integration link modes: Suggest, Auto-link, Off | Built | `pkg/sourcelinks/links.go` |
@@ -29,10 +29,10 @@ for this list.
 | Dry run for a new agent | Built | `internal/platform/agent_setup.go`, `internal/platform/converse.go` |
 | Memory expiry | Built | `pkg/memory/memory.go` |
 | Notification modes and digest | Built | `pkg/notifications/notifications.go` |
-| Quick switcher | Built | `apps/web/src/QuickSwitcher.tsx` |
-| Skill promotion | Built | `internal/platform/skill_library.go`, `apps/web/src/SkillsLibrary.tsx` |
+| Quick switcher | Built | `apps/console/src/QuickSwitcher.tsx` |
+| Skill promotion | Built | `internal/platform/skill_library.go`, `apps/console/src/SkillsLibrary.tsx` |
 | Initiatives | Partly built | A flag on a Team project (`pkg/projects/projects.go`) and a rollup (`internal/platform/project_rollup.go`). Initiative agents across child projects: not confirmed |
-| Personal agents | Partly built | `apps/web/src/PersonalAgents.tsx`, `pkg/projects/personal.go`. Promotion of a personal agent to a project: not confirmed |
+| Personal agents | Partly built | `apps/console/src/PersonalAgents.tsx`, `pkg/projects/personal.go`. Promotion of a personal agent to a project: not confirmed |
 | Conversation re-homing after agents ran | Not built | Refused on purpose: `ErrStaysInProject` and `ErrStaysInChannel` in `internal/platform/threads.go` |
 
 ## Summary and principles

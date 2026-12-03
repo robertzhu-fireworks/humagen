@@ -276,7 +276,7 @@ func (a *Authn) handleLogout(w http.ResponseWriter, r *http.Request) {
 
 // signInProblem tells a person why their sign-in did not finish. A browser
 // goes to the console's root, where the console shows the sign-in card with
-// the reason and the way to start again (apps/web: SignedOut). Never back to
+// the reason and the way to start again (apps/console: SignedOut). Never back to
 // the page it came from: that page may be one that sends a person who is not
 // signed in to sign-in again (a session or alert link), and a refusal there
 // would go round for ever. Any other caller, and a server that serves no

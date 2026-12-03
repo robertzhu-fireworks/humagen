@@ -1,16 +1,16 @@
 /*
- * The site wears the console's design system: render-web's tokens, type and
+ * The site wears the console's design system: renderweb's tokens, type and
  * utilities (bg-aui-bg, text-aui-muted, border-aui-border, rounded-aui-lg),
  * imported, not copied. This file adds only what a document page needs and
- * the console keeps in apps/web/src/styles.css.
+ * the console keeps in apps/console/src/styles.css.
  */
 @import "tailwindcss";
-@import "@humagen/render-web/theme.css";
-@import "@humagen/render-web/fonts.css";
+@import "@humagen/renderweb/theme.css";
+@import "@humagen/renderweb/fonts.css";
 
-@source "../../../../packages/render-web/src/ui/button.tsx";
+@source "../../../../packages/renderweb/src/ui/button.tsx";
 
-/* As apps/web/src/styles.css sets them. */
+/* As apps/console/src/styles.css sets them. */
 @theme inline {
   --font-humagen-display: var(--foundation-font-sans);
 }

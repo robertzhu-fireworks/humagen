@@ -15,7 +15,7 @@ Nothing was run for this list.
 | 3 | Asking: sample rate, caps, opt out, the asked record | Not built | No code found in `pkg/spec`, `pkg/feedback` or `pkg/prefs` |
 | 4 | Proposals: the review queue and eval case drafts | Partly built | The eval candidate queue: `internal/platform/eval_candidates.go`, `GET /api/eval-candidates` in `internal/httpapi/observe.go`. Instruction and memory proposals from rated runs: not confirmed |
 | 5, 6 | Consent, redaction, KTO and DPO export | Not built | No code found on main |
-| 7 | Reward analytics on Monitor | Not built | No code found in `apps/web/src` |
+| 7 | Reward analytics on Monitor | Not built | No code found in `apps/console/src` |
 
 ## Goal
 

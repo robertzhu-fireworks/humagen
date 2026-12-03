@@ -1,5 +1,5 @@
 import type { QueuedMessage } from "@humagen/core";
-import { PencilIcon, XIcon } from "@humagen/render-web";
+import { PencilIcon, XIcon } from "@humagen/renderweb";
 import { useEffect, useRef, useState } from "react";
 import type { QueueControls } from "./useQueue";
 

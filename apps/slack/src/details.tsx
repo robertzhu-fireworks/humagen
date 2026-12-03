@@ -1,7 +1,7 @@
 import "./react.ts";
 import { runDetails } from "@humagen/adapter";
 import { type Copy, defaultCopy, RunDetailsView } from "@humagen/components";
-import { type Block, renderToSlack } from "@humagen/render-slack";
+import { type Block, renderToSlack } from "@humagen/renderslack";
 import type { ActAs, ClientRecord, Humagen } from "./humagen.ts";
 
 /**

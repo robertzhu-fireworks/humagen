@@ -266,7 +266,7 @@ def humagen_dev(
     if not console:
         return
 
-    web = os.path.join(root, 'apps', 'web')
+    web = os.path.join(root, 'apps', 'console')
     local_resource(
         'console-deps',
         cmd = 'pnpm install --frozen-lockfile',

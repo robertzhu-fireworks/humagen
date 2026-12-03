@@ -1,10 +1,10 @@
 /**
- * Captures the transcript gallery (apps/web/transcript-gallery.html) for each
+ * Captures the transcript gallery (apps/console/transcript-gallery.html) for each
  * scene at phone and desktop width, in light and dark: the evidence for the
  * transcript's failures, connections, references and step cards. Run it
  * against a dev server already serving the console:
  *
- *   cd apps/web && pnpm exec vite --port 5391
+ *   cd apps/console && pnpm exec vite --port 5391
  *   TRANSCRIPT_URL=http://127.0.0.1:5391 TRANSCRIPT_OUT=out \
  *     node --experimental-strip-types scripts/screens/transcript.ts
  *

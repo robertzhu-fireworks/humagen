@@ -388,7 +388,7 @@ Each phase updates `docs/architecture/surfaces.md` and the status table.
 
 1. Does `chat.update` on a customized message keep its `username` and
    `icon_url`? The app relies on it (an update never sends them). Check in
-   `apps/slack-sandbox`.
+   `apps/slacksandbox`.
 2. Does a thread that is one agent's stay that agent's in the console too,
    so a Slack thread and its Humagen thread agree on who answers next?
 3. Should a person be able to turn following off for a channel, so the app

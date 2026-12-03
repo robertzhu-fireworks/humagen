@@ -78,7 +78,7 @@ Navigation links reveal text labels on hover and keyboard focus. New conversatio
 uses a compose symbol, execution history uses a history symbol, the sidebar
 toggle shows its opening or closing direction, and collapsed Settings uses a
 gear. Home remains directly reachable in both sidebar states. The shared icons
-and tooltip live in `packages/render-web`.
+and tooltip live in `packages/renderweb`.
 
 Verified in the local browser: collapsed project navigation, selection and active
 state, keyboard opening and Escape focus restoration, keyboard tooltip labels,
@@ -149,7 +149,7 @@ platform's parts.
 
 The console is built from a small set of usage patterns. A change uses one of
 them; it does not add a new kind of UI. Web-only layout lives in
-`apps/web/src/ui.tsx`. Anything Slack also draws lives in the shared packages:
+`apps/console/src/ui.tsx`. Anything Slack also draws lives in the shared packages:
 the model and ordering in `packages/core` (such as `HomeModel`,
 `orderNotifications`, `HOME_NEEDS`), the words in
 `packages/components/src/copy.ts`.
@@ -255,7 +255,7 @@ a pure function of the measured page, tested in `checks.test.ts`):
 - No line of text over another in the main column.
 
 The CI job "Console screens" runs it on every pull request that changes
-`apps/web`, `packages`, `scripts/screens`, the `Makefile`, the lockfile or the
+`apps/console`, `packages`, `scripts/screens`, the `Makefile`, the lockfile or the
 workflow, and uploads `.screens/` as the
 `console-screens` artifact.
 

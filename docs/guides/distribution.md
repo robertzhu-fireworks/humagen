@@ -88,7 +88,7 @@ The program serves the console from a directory: `-web <dir>`, or
 from a Humagen checkout at the version your `go.mod` requires:
 
 ```sh
-pnpm install && pnpm --filter @humagen/console build   # writes apps/web/dist
+pnpm install && pnpm --filter @humagen/console build   # writes apps/console/dist
 ```
 
 Use a console from the same version as the module. The API has one contract,

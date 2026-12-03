@@ -37,7 +37,7 @@ row pnpm "$(first_line pnpm --version)"
 row docker "$(first_line docker version --format '{{.Server.Version}}')"
 row tilt "$(first_line tilt version)"
 row humagen "$(first_line "$HUMAGEN_DEV_BIN" version)"
-console_version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$HUMAGEN_DEV_ROOT/apps/web/package.json" 2>/dev/null | head -n1)
+console_version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$HUMAGEN_DEV_ROOT/apps/console/package.json" 2>/dev/null | head -n1)
 row console "${console_version:-unknown} ($HUMAGEN_DEV_ROOT)"
 
 # A project built on humagen pins it in go.mod; its console comes from the

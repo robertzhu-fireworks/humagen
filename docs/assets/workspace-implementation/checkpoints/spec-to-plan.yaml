@@ -32,8 +32,8 @@
       "title": "Badge outlines contain labels at narrow widths and enlarged text",
       "source": "user supplied badge screenshot",
       "paths": [
-        "apps/web/src/ui.tsx",
-        "apps/web/src/Agents.tsx",
+        "apps/console/src/ui.tsx",
+        "apps/console/src/Agents.tsx",
         "scripts/screens/run.ts"
       ],
       "owner": "root",
@@ -52,7 +52,7 @@
       "source": "user supplied message-actions screenshot",
       "paths": [
         "packages/web/src/AgentMessage.tsx",
-        "apps/web/src/Room.tsx"
+        "apps/console/src/Room.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "1.3",
@@ -60,7 +60,7 @@
       "status": "verified",
       "evidence": [
         "PR #75",
-        "apps/web/src/room.dom.test.tsx: human and agent replies keep Copy and Reply in the same footer",
+        "apps/console/src/room.dom.test.tsx: human and agent replies keep Copy and Reply in the same footer",
         "Local existing conversation: Reply prepared linked draft without submitting"
       ]
     },
@@ -171,7 +171,7 @@
       "title": "Publish completed private work with audience preview and race safety",
       "source": "docs/architecture/company-workspace.md#moving-work-into-a-public-project",
       "paths": [
-        "apps/web/src/ConversationShell.tsx",
+        "apps/console/src/ConversationShell.tsx",
         "internal/platform/threads.go"
       ],
       "owner": "company_placement",
@@ -185,7 +185,7 @@
       "source": "docs/architecture/company-workspace.md#an-announcement-above-the-greeting",
       "paths": [
         "internal/platform/announce.go",
-        "apps/web/src/Home.tsx"
+        "apps/console/src/Home.tsx"
       ],
       "owner": "company_placement",
       "plan_item": "2.6",
@@ -199,7 +199,7 @@
       "paths": [
         "pkg/pick",
         "internal/platform/threads.go",
-        "apps/web/src/Chat.tsx"
+        "apps/console/src/Chat.tsx"
       ],
       "owner": "company_placement",
       "plan_item": "2.7",
@@ -213,7 +213,7 @@
       "paths": [
         "pkg/operations",
         "internal/platform/assignments.go",
-        "apps/web/src/Assignments.tsx"
+        "apps/console/src/Assignments.tsx"
       ],
       "owner": "agent_operations",
       "plan_item": "3.1",
@@ -281,7 +281,7 @@
       "paths": [
         "pkg/operations",
         "internal/platform/agents.go",
-        "apps/web/src/AgentControls.tsx"
+        "apps/console/src/AgentControls.tsx"
       ],
       "owner": "agent_operations",
       "plan_item": "3.6",
@@ -293,7 +293,7 @@
       "title": "Real console Stop control follows terminal ledger state",
       "source": "docs/reference/control-plane-gap-analysis.md#not-built",
       "paths": [
-        "apps/web/src/Room.tsx",
+        "apps/console/src/Room.tsx",
         "packages/web/src/AgentMessage.tsx"
       ],
       "owner": "workspace_outcomes",
@@ -302,7 +302,7 @@
       "status": "verified",
       "evidence": [
         "PR #75",
-        "apps/web/src/room.dom.test.tsx: Stop Turn reports a request and waits for the ledger",
+        "apps/console/src/room.dom.test.tsx: Stop Turn reports a request and waits for the ledger",
         "pnpm test:server: in-flight stop acknowledged then ledger confirmed"
       ]
     },
@@ -312,7 +312,7 @@
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#agents-and-how-they-talk-to-each-other",
       "paths": [
         "internal/platform/agent_network.go",
-        "apps/web/src/AgentNetwork.tsx"
+        "apps/console/src/AgentNetwork.tsx"
       ],
       "owner": "agent_operations",
       "plan_item": "3.8",
@@ -337,8 +337,8 @@
       "title": "Roster exposes working, waiting, watching, paused, failed and last run",
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#agents-and-how-they-talk-to-each-other",
       "paths": [
-        "apps/web/src/Agents.tsx",
-        "apps/web/src/AgentControls.tsx"
+        "apps/console/src/Agents.tsx",
+        "apps/console/src/AgentControls.tsx"
       ],
       "owner": "agent_operations",
       "plan_item": "3.10",
@@ -351,7 +351,7 @@
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#context-provenance-and-the-sync-lifecycle",
       "paths": [
         "pkg/knowledge",
-        "apps/web/src/Context.tsx"
+        "apps/console/src/Context.tsx"
       ],
       "owner": "source_lifecycle",
       "plan_item": "4.1",
@@ -419,7 +419,7 @@
       "paths": [
         "pkg/clients",
         "internal/platform/surfaces.go",
-        "apps/web/src/Clients.tsx"
+        "apps/console/src/Clients.tsx"
       ],
       "owner": "source_lifecycle",
       "plan_item": "4.6",
@@ -433,7 +433,7 @@
       "paths": [
         "pkg/clients",
         "pkg/projects/channels.go",
-        "apps/web/src/Clients.tsx"
+        "apps/console/src/Clients.tsx"
       ],
       "owner": "source_lifecycle",
       "plan_item": "4.7",
@@ -458,8 +458,8 @@
       "title": "Connect Resources Links Access Events Actions report real state",
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#integrations",
       "paths": [
-        "apps/web/src/Clients.tsx",
-        "apps/web/src/ClientConnect.tsx"
+        "apps/console/src/Clients.tsx",
+        "apps/console/src/ClientConnect.tsx"
       ],
       "owner": "source_lifecycle",
       "plan_item": "4.9",
@@ -486,7 +486,7 @@
       "paths": [
         "pkg/skills",
         "internal/platform/skills.go",
-        "apps/web/src/Skills.tsx"
+        "apps/console/src/Skills.tsx"
       ],
       "owner": "library_personal",
       "plan_item": "5.1",
@@ -512,7 +512,7 @@
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#skills-and-memory",
       "paths": [
         "pkg/memory",
-        "apps/web/src/Memory.tsx"
+        "apps/console/src/Memory.tsx"
       ],
       "owner": "library_personal",
       "plan_item": "5.3",
@@ -538,7 +538,7 @@
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#user-level-configuration-you",
       "paths": [
         "pkg/prefs",
-        "apps/web/src/Settings.tsx"
+        "apps/console/src/Settings.tsx"
       ],
       "owner": "library_personal",
       "plan_item": "5.5",
@@ -565,7 +565,7 @@
       "paths": [
         "pkg/prefs",
         "internal/platform/agents.go",
-        "apps/web/src/Skills.tsx"
+        "apps/console/src/Skills.tsx"
       ],
       "owner": "library_personal",
       "plan_item": "5.7",
@@ -578,7 +578,7 @@
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#user-level-configuration-you",
       "paths": [
         "pkg/credentials",
-        "apps/web/src/Connections.tsx"
+        "apps/console/src/Connections.tsx"
       ],
       "owner": "library_personal",
       "plan_item": "5.8",
@@ -592,7 +592,7 @@
       "paths": [
         "pkg/audit",
         "internal/httpapi/audit.go",
-        "apps/web/src/Audit.tsx"
+        "apps/console/src/Audit.tsx"
       ],
       "owner": "library_personal",
       "plan_item": "5.9",
@@ -606,7 +606,7 @@
       "paths": [
         "pkg/threads",
         "internal/platform/forks.go",
-        "apps/web/src/ForkConversation.tsx"
+        "apps/console/src/ForkConversation.tsx"
       ],
       "owner": "conversation_actions",
       "plan_item": "6.1",
@@ -619,7 +619,7 @@
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#forking",
       "paths": [
         "internal/platform/forks.go",
-        "apps/web/src/ForkConversation.tsx"
+        "apps/console/src/ForkConversation.tsx"
       ],
       "owner": "conversation_actions",
       "plan_item": "6.2",
@@ -644,7 +644,7 @@
       "title": "People shows actual audience, roles, removal and safe invitations",
       "source": "docs/reference/control-plane-gap-analysis.md#partial",
       "paths": [
-        "apps/web/src/ConversationShell.tsx",
+        "apps/console/src/ConversationShell.tsx",
         "internal/platform/threads.go"
       ],
       "owner": "conversation_actions",
@@ -658,7 +658,7 @@
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#hierarchy-initiatives-projects-and-sub-projects",
       "paths": [
         "internal/httpapi/discovery.go",
-        "apps/web/src/QuickSwitcher.tsx"
+        "apps/console/src/QuickSwitcher.tsx"
       ],
       "owner": "conversation_actions",
       "plan_item": "6.5",
@@ -672,7 +672,7 @@
       "paths": [
         "pkg/projects",
         "internal/platform/projects.go",
-        "apps/web/src/Projects.tsx"
+        "apps/console/src/Projects.tsx"
       ],
       "owner": "conversation_actions",
       "plan_item": "6.6",
@@ -684,7 +684,7 @@
       "title": "Create project blank, template, fork or under initiative",
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#hierarchy-initiatives-projects-and-sub-projects",
       "paths": [
-        "apps/web/src/Projects.tsx",
+        "apps/console/src/Projects.tsx",
         "internal/platform/project_forks.go"
       ],
       "owner": "conversation_actions",
@@ -737,8 +737,8 @@
       "title": "Versioned native previews keep real bytes, provenance and parser bounds",
       "source": "docs/architecture/conversation-workspace.md#versioned-deliverables",
       "paths": [
-        "apps/web/src/Deliverables.tsx",
-        "apps/web/src/artifactPreview.ts"
+        "apps/console/src/Deliverables.tsx",
+        "apps/console/src/artifactPreview.ts"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.4",
@@ -752,7 +752,7 @@
       "paths": [
         "pkg/artifacts",
         "internal/platform/sandbox.go",
-        "apps/web/src/Deliverables.tsx"
+        "apps/console/src/Deliverables.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.5",
@@ -764,8 +764,8 @@
       "title": "Revision requests retain immutable version/slide context and unsent draft",
       "source": "docs/architecture/conversation-workspace.md#versioned-deliverables",
       "paths": [
-        "apps/web/src/Deliverables.tsx",
-        "apps/web/src/Room.tsx"
+        "apps/console/src/Deliverables.tsx",
+        "apps/console/src/Room.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.6",
@@ -793,7 +793,7 @@
       "paths": [
         "packages/web/src/AgentMessage.tsx",
         "packages/adapter/src/fold.ts",
-        "apps/web/src/Room.tsx"
+        "apps/console/src/Room.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.8",
@@ -801,7 +801,7 @@
       "status": "verified",
       "evidence": [
         "PR #75",
-        "apps/web/src/room.dom.test.tsx: recorded instant and accessible timestamp",
+        "apps/console/src/room.dom.test.tsx: recorded instant and accessible timestamp",
         "make screens: conversation-message-time phone and desktop passed"
       ]
     },
@@ -810,8 +810,8 @@
       "title": "Composer is compact, mobile safe, textual and permission aware",
       "source": "docs/reference/control-plane-gap-analysis.md#partial",
       "paths": [
-        "apps/web/src/Chat.tsx",
-        "apps/web/src/Room.tsx"
+        "apps/console/src/Chat.tsx",
+        "apps/console/src/Room.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.9",
@@ -823,9 +823,9 @@
       "title": "Projects Library Operations You navigation exposes working routed pages",
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#mental-model-and-information-architecture",
       "paths": [
-        "apps/web/src/Sidebar.tsx",
-        "apps/web/src/App.tsx",
-        "apps/web/src/route.ts"
+        "apps/console/src/Sidebar.tsx",
+        "apps/console/src/App.tsx",
+        "apps/console/src/route.ts"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.10",
@@ -838,7 +838,7 @@
       "source": "docs/assets/workspace-prototype/README.md",
       "paths": [
         "scripts/screens/run.ts",
-        "apps/web/src/styles.css"
+        "apps/console/src/styles.css"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.11",
@@ -864,7 +864,7 @@
       "title": "Presentation, notes, versions and downloads preserve immutable selection",
       "source": "docs/assets/workspace-prototype/README.md#try-the-interaction-loop",
       "paths": [
-        "apps/web/src/Deliverables.tsx",
+        "apps/console/src/Deliverables.tsx",
         "packages/web/src/ArtifactPreview.tsx"
       ],
       "owner": "workspace_outcomes",
@@ -879,7 +879,7 @@
       "paths": [
         "packages/components/src/copy.ts",
         "packages/core/src/types.ts",
-        "apps/web/src/ui.tsx"
+        "apps/console/src/ui.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.14",

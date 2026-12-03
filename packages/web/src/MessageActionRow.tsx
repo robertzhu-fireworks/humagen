@@ -1,5 +1,5 @@
 import { type Copy, defaultCopy } from "@humagen/components";
-import { CopyButton } from "@humagen/render-web";
+import { CopyButton } from "@humagen/renderweb";
 import type { ReactNode } from "react";
 
 export const messageActionButton =

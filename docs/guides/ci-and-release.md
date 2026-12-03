@@ -105,7 +105,7 @@ after it check out the tag, so what they build carries that commit's
 changelog and version. The Go module needs no publishing; the tag is the
 version `go get` resolves.
 
-The binaries carry the web console: the job builds `apps/web/dist`, copies it
+The binaries carry the web console: the job builds `apps/console/dist`, copies it
 to `internal/console/dist` and builds with `-tags embedconsole` (`make
 release-build` locally). They do not carry the Slack app, which runs under
 Node from `apps/slack`; the image has it.

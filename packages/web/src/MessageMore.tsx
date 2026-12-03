@@ -1,4 +1,4 @@
-import { EllipsisIcon } from "@humagen/render-web";
+import { EllipsisIcon } from "@humagen/renderweb";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { messageActionButton } from "./MessageActionRow";

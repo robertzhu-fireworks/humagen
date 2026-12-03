@@ -6,7 +6,7 @@ import {
   SearchIcon,
   WrapIcon,
   XIcon,
-} from "@humagen/render-web";
+} from "@humagen/renderweb";
 import { type KeyboardEvent, useId, useMemo, useRef, useState } from "react";
 
 export interface CodeEditorProps {

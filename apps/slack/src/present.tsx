@@ -16,21 +16,21 @@ import {
   streamStopTitle,
   streamTrailer,
   streamUpdate,
-} from "@humagen/render-slack";
+} from "@humagen/renderslack";
 import { bridgeOutcome } from "./bridge.ts";
 import { type SlackApi, SlackError } from "./slack.ts";
 
 /**
  * One turn on Slack, kept in step with the turn's state as it changes.
  *
- * This is the host loop from humagen's Slack sandbox (`apps/slack-sandbox`,
+ * This is the host loop from humagen's Slack sandbox (`apps/slacksandbox`,
  * `run.tsx`), driven by a live turn instead of a recorded one: a reaction on
  * the message that asked, the session's status, `chat.startStream`, ordered
  * `chat.appendStream` calls, and `chat.stopStream` with the final blocks. A
  * one-line status above the reply box says what the run is doing while it
  * works (`assistant.threads.setStatus`), and is cleared when it parks or ends. A
  * turn that outgrows one message continues in the next, in the same thread.
- * Every block and every chunk comes from `@humagen/render-slack`.
+ * Every block and every chunk comes from `@humagen/renderslack`.
  *
  * Where native streaming is not available the turn is posted once and edited
  * in place, from the same components.

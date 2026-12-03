@@ -3438,7 +3438,7 @@ export const defaultCopy = {
     fromMessage: "Answer several calls at once from the message that lists them.",
   },
   /**
-   * Slack's own blocks for what waits on a person (render-slack `native.tsx`):
+   * Slack's own blocks for what waits on a person (renderslack `native.tsx`):
    * an approval as a card, several as a carousel, an alert as a card and a
    * question as a container.
    */

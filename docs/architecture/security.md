@@ -561,7 +561,7 @@ grant admin to subject "tailscale:operator@example.com"
 export HUMAGEN_AUTHZ_POLICY=/etc/warp/tailnet.authz
 humagen serve -auth=tailscale -addr 127.0.0.1:8080 \
   -public-url https://humagen.your-tailnet.ts.net -tenant acme \
-  -web apps/web/dist
+  -web apps/console/dist
 # In another terminal on the same host:
 tailscale serve --bg http://127.0.0.1:8080
 ```

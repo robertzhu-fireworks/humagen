@@ -1614,7 +1614,7 @@ project"). The same change updates:
 - the legacy table in `pkg/auth/policy_test.go`;
 - the `Permission` enum in `api/openapi.yaml`;
 - `everything` in `internal/httpapi/observe_test.go`;
-- `apps/web/src/access.ts` (`PERMISSIONS`, `doing`, `NOTABLE`:
+- `apps/console/src/access.ts` (`PERMISSIONS`, `doing`, `NOTABLE`:
   "projects:govern owns every project") and its test;
 - docs/architecture/security.md and docs/reference/authorization.md.
 
@@ -1690,7 +1690,7 @@ and survives replay. Old numeric/base64 history cursors must be refreshed.
 
 Lists use opaque `before`/`next` cursors ending in `next: null`; a bad cursor
 is 400; an empty list is `[]`. Then run `make client`, `make client-check`
-and `make spec-lint`, and update the hand-written `apps/web/src/api.ts`
+and `make spec-lint`, and update the hand-written `apps/console/src/api.ts`
 mirror. `{name}` is `~` for the root (a name cannot start with `~`).
 
 ### Phase 1
@@ -1982,7 +1982,7 @@ docs/reference/spec.md gains:
 
 ## Console and Slack
 
-### Console addresses (`apps/web/src/route.ts`, each with a round trip in `route.test.ts`)
+### Console addresses (`apps/console/src/route.ts`, each with a round trip in `route.test.ts`)
 
 | Route | Path |
 |---|---|
@@ -2186,7 +2186,7 @@ and its total, What's new and Your projects to the same on both renderers.
 - **Mentions and experts.** A mention or an expert question for a mapped
   person who is not already in the Slack thread goes to their DM with the app
   (`chat.postMessage` to the user id, covered by `chat:write`), with "Open
-  Thread" and "Reply". "Reply" opens a reply modal in `@humagen/render-slack`
+  Thread" and "Reply". "Reply" opens a reply modal in `@humagen/renderslack`
   (the listed follow-up). The modal posts, as that person, a human message or
   the question's answer.
 - **Announcements.** The app's `watchInbox` sees an announcement of a project

@@ -19,7 +19,7 @@
     "@humagen/components": "workspace:*",
     "@humagen/core": "workspace:*",
     "@humagen/primitives": "workspace:*",
-    "@humagen/render-web": "workspace:*",
+    "@humagen/renderweb": "workspace:*",
     "bot-avatars": "0.2.2",
     "thinking-orbs": "0.3.2"
   },

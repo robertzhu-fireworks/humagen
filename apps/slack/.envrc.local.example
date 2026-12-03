@@ -1,7 +1,7 @@
 # Copy to the repository root as .envrc.local (gitignored), fill it in, then run `direnv allow`.
 # Keep secrets in your secret store and reference them, for example with `op read`.
 
-# Slack: the app created from humagen's sandbox manifest (apps/slack-sandbox)
+# Slack: the app created from humagen's sandbox manifest (apps/slacksandbox)
 # Bot token from OAuth & Permissions after installing the app
 export SLACK_BOT_TOKEN=""
 # App-level token with connections:write, for Socket Mode

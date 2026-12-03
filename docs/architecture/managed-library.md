@@ -1,7 +1,7 @@
 # Managed Library and web foundation
 
 The console keeps React, Vite and Tailwind 4. Standard shadcn Radix controls live
-in `packages/render-web/src/ui`, below the existing surface-neutral primitive
+in `packages/renderweb/src/ui`, below the existing surface-neutral primitive
 contract. Legacy button and field helpers consume that foundation. Web-only
 resource layouts live in `packages/web`; their hosts own identity, API calls and
 persistence. Slack continues using its own renderer.
@@ -20,7 +20,7 @@ identity hues do not change. Glass and a thin static color streak are limited
 to chrome. Content and popovers keep opaque readable surfaces with restrained
 borders, bevels and shadows.
 `components.json` records the component boundary; upstream source and its license
-are recorded in `packages/render-web/THIRD_PARTY.md` and `SHADCN_LICENSE`.
+are recorded in `packages/renderweb/THIRD_PARTY.md` and `SHADCN_LICENSE`.
 
 ## Navigation and reading order
 

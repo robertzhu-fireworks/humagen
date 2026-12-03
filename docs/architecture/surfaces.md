@@ -2,17 +2,17 @@
 
 Humagen defines each agent concept once, in `@humagen/core`, and draws it on the web and in Slack. This page maps every concept to both surfaces and lists the gaps that are still open.
 
-- **Web**: `@humagen/render-web` (primitives), `@humagen/web` (web-only: composer, orb, status line, rail, preview)
-- **Slack**: `@humagen/render-slack` (Block Kit, streaming, lifecycle), tested in a real workspace with `apps/slack-sandbox`
+- **Web**: `@humagen/renderweb` (primitives), `@humagen/web` (web-only: composer, orb, status line, rail, preview)
+- **Slack**: `@humagen/renderslack` (Block Kit, streaming, lifecycle), tested in a real workspace with `apps/slacksandbox`
 - **Check either one**: `make screens` for the web; `pnpm sandbox post <fixture>` for Slack, where fixture names match `@humagen/core/fixtures`
 
 ## How a concept reaches each surface
 
 ```
-core type ──► shared component (components/) ──► primitives ──► render-web  → DOM
-                                                             └─► render-slack → Block Kit JSON
+core type ──► shared component (components/) ──► primitives ──► renderweb  → DOM
+                                                             └─► renderslack → Block Kit JSON
 web-only component (web/) ─────────────────────────────────────► DOM
-Slack-only signal (render-slack lifecycle/stream) ─────────────► Web API calls
+Slack-only signal (renderslack lifecycle/stream) ─────────────► Web API calls
 ```
 
 Shared components use only primitives, never DOM or Block Kit. When a concept can't exist on one surface, the other surface gets its native equivalent, listed in the right-hand column below.
@@ -26,7 +26,7 @@ Shared components use only primitives, never DOM or Block Kit. When a concept ca
 | Answer text | Markdown with a streaming caret | `markdown_text` stream chunks, then a `markdown` block | One 12k-character budget per message on Slack |
 | Token streaming | `useTurn` plus the event reducer, live re-render | `chat.startStream` → `appendStream` → `stopStream` (`streamUpdate` diffs two turn snapshots) | Progress goes out before the text, and each append is awaited |
 | Plan | Collapsible card with an N of M counter; it folds when done | `plan` block, or `task_display_mode: "plan"` | The title ends as the outcome: "Worked for 12s", "Error" or "Stopped" |
-| Task (tool call) | One compact row with a status icon | `task_card`, or `task_update` chunks | Slack has no `pending` in task cards and no `waiting` or `denied`, so they are mapped (see `render-slack/src/status.ts`) |
+| Task (tool call) | One compact row with a status icon | `task_card`, or `task_update` chunks | Slack has no `pending` in task cards and no `waiting` or `denied`, so they are mapped (see `renderslack/src/status.ts`) |
 | Waiting on approval | Static icon that never spins | `pending` in a plan, plus the note "Waiting for approval" | Anything blocked on a person must not animate |
 | Sub-agent step | Task row: "Deploy agent · 6 steps · 12k tokens" | Same text in `details` | |
 | Handoff | Muted line: "→ Switched to Billing agent · reason" | `context` line | |
@@ -83,5 +83,5 @@ Shared components use only primitives, never DOM or Block Kit. When a concept ca
 4. **Slash commands and skills in the composer.** Web only. Slack has native slash commands defined in the manifest.
 5. **Evidence strength.** A score from unverified to strong, based on citation count and distinct domains. Show it on both surfaces, or only on the web?
 6. **Agent sessions in Slack App Home.** A log of recent actions and the "Always Allow" grants that can be revoked.
-7. **Delivery receipts.** Whether to borrow the sample's alerting copy ("didn't reach #x") for render-slack delivery errors.
+7. **Delivery receipts.** Whether to borrow the sample's alerting copy ("didn't reach #x") for renderslack delivery errors.
 8. **Producers.** Map saige's stream deltas and opentag's envelope events onto `TurnEvent`, so either runtime can feed both surfaces.

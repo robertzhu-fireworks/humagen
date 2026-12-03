@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fromServer } from "@humagen/adapter";
 import { defaultCopy, MessageView } from "@humagen/components";
-import { renderToSlack } from "@humagen/render-slack";
+import { renderToSlack } from "@humagen/renderslack";
 import { echoed, forSlack, opensWithApp, tagsSomeoneElse, wholeMessage } from "./app.tsx";
 import {
   alertMail,

@@ -28,8 +28,8 @@
       "title": "Badge outlines contain labels at narrow widths and enlarged text",
       "source": "user supplied badge screenshot",
       "paths": [
-        "apps/web/src/ui.tsx",
-        "apps/web/src/Agents.tsx",
+        "apps/console/src/ui.tsx",
+        "apps/console/src/Agents.tsx",
         "scripts/screens/run.ts"
       ],
       "owner": "root",
@@ -37,7 +37,7 @@
       "task": "T002",
       "status": "implemented_native_checks_passed",
       "evidence": [
-        "apps/web/src/ui.tsx",
+        "apps/console/src/ui.tsx",
         "scripts/screens/run.ts",
         "PR #75/#76 and integrated a0d7059",
         "PR #75",
@@ -53,9 +53,9 @@
       "source": "user supplied message-actions screenshot",
       "paths": [
         "packages/web/src/AgentMessage.tsx",
-        "apps/web/src/Room.tsx",
+        "apps/console/src/Room.tsx",
         "packages/web/src/MessageActionRow.tsx",
-        "apps/web/src/room.dom.test.tsx"
+        "apps/console/src/room.dom.test.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "1.3",
@@ -63,10 +63,10 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "packages/web/src/MessageActionRow.tsx",
-        "apps/web/src/room.dom.test.tsx",
+        "apps/console/src/room.dom.test.tsx",
         "27513cb, 9d5df97 and 1cce847",
         "PR #75",
-        "apps/web/src/room.dom.test.tsx: human and agent replies keep Copy and Reply in the same footer",
+        "apps/console/src/room.dom.test.tsx: human and agent replies keep Copy and Reply in the same footer",
         "Local existing conversation: Reply prepared linked draft without submitting"
       ],
       "verification": "Shared footer has one Copy/Reply row for every human and repeated-agent message; selected Reply targets its own run. Actual full-screen failure was an ambiguous two-agent locator, not missing controls.",
@@ -236,11 +236,11 @@
       "title": "Publish completed private work with audience preview and race safety",
       "source": "docs/architecture/company-workspace.md#moving-work-into-a-public-project",
       "paths": [
-        "apps/web/src/ConversationShell.tsx",
+        "apps/console/src/ConversationShell.tsx",
         "internal/platform/threads.go",
         "internal/platform/publication_race_test.go",
         "internal/platform/summary_publication.go",
-        "apps/web/src/Share.tsx"
+        "apps/console/src/Share.tsx"
       ],
       "owner": "company_placement",
       "plan_item": "2.5",
@@ -249,7 +249,7 @@
       "evidence": [
         "internal/platform/publication_race_test.go",
         "internal/platform/summary_publication.go",
-        "apps/web/src/Share.tsx",
+        "apps/console/src/Share.tsx",
         "PR #78, 5835f11"
       ],
       "verification": "Current-placement preview tokens and reviewed summary publication protect completed/private-source work; source and destination races are covered.",
@@ -262,7 +262,7 @@
       "paths": [
         "internal/platform/announce.go",
         "internal/platform/welcome.go",
-        "apps/web/src/HomePage.tsx"
+        "apps/console/src/HomePage.tsx"
       ],
       "owner": "company_placement",
       "plan_item": "2.6",
@@ -270,7 +270,7 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "internal/platform/welcome.go",
-        "apps/web/src/HomePage.tsx",
+        "apps/console/src/HomePage.tsx",
         "PR #78, 5835f11"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -283,10 +283,10 @@
       "paths": [
         "pkg/pick",
         "internal/platform/threads.go",
-        "apps/web/src/Chat.tsx",
+        "apps/console/src/Chat.tsx",
         "internal/platform/find_help.go",
-        "apps/web/src/FindHelp.tsx",
-        "apps/web/src/chat.dom.test.tsx"
+        "apps/console/src/FindHelp.tsx",
+        "apps/console/src/chat.dom.test.tsx"
       ],
       "owner": "company_placement",
       "plan_item": "2.7",
@@ -294,8 +294,8 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "internal/platform/find_help.go",
-        "apps/web/src/FindHelp.tsx",
-        "apps/web/src/chat.dom.test.tsx",
+        "apps/console/src/FindHelp.tsx",
+        "apps/console/src/chat.dom.test.tsx",
         "PR #78, 5835f11"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -308,7 +308,7 @@
       "paths": [
         "pkg/operations",
         "internal/platform/assignments.go",
-        "apps/web/src/Assignments.tsx",
+        "apps/console/src/Assignments.tsx",
         "pkg/operations/operations_test.go",
         "internal/platform/assignment_deadline_runtime_test.go"
       ],
@@ -319,7 +319,7 @@
       "evidence": [
         "pkg/operations/operations_test.go",
         "internal/platform/assignment_deadline_runtime_test.go",
-        "apps/web/src/Assignments.tsx",
+        "apps/console/src/Assignments.tsx",
         "PR #79, 0bb37bee and dccda80"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -354,7 +354,7 @@
       "paths": [
         "pkg/operations",
         "internal/platform/action_policy_view_test.go",
-        "apps/web/src/ActionPolicies.tsx"
+        "apps/console/src/ActionPolicies.tsx"
       ],
       "owner": "agent_operations",
       "plan_item": "3.3",
@@ -362,7 +362,7 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "internal/platform/action_policy_view_test.go",
-        "apps/web/src/ActionPolicies.tsx",
+        "apps/console/src/ActionPolicies.tsx",
         "PR #79, 0bb37bee and dccda80"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -399,7 +399,7 @@
         "pkg/call",
         "internal/platform/handoffs.go",
         "pkg/operations/invocation_test.go",
-        "apps/web/src/AgentNetwork.tsx"
+        "apps/console/src/AgentNetwork.tsx"
       ],
       "owner": "agent_operations",
       "plan_item": "3.5",
@@ -408,7 +408,7 @@
       "evidence": [
         "internal/platform/handoffs.go",
         "pkg/operations/invocation_test.go",
-        "apps/web/src/AgentNetwork.tsx",
+        "apps/console/src/AgentNetwork.tsx",
         "PR #79, 0bb37bee and dccda80"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -421,7 +421,7 @@
       "paths": [
         "pkg/operations",
         "internal/platform/agents.go",
-        "apps/web/src/AgentControls.tsx",
+        "apps/console/src/AgentControls.tsx",
         "internal/platform/operations_internal_test.go"
       ],
       "owner": "agent_operations",
@@ -430,7 +430,7 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "internal/platform/operations_internal_test.go",
-        "apps/web/src/AgentControls.tsx",
+        "apps/console/src/AgentControls.tsx",
         "PR #79, 0bb37bee and dccda80"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -441,21 +441,21 @@
       "title": "Real console Stop control follows terminal ledger state",
       "source": "docs/reference/control-plane-gap-analysis.md#not-built",
       "paths": [
-        "apps/web/src/Room.tsx",
+        "apps/console/src/Room.tsx",
         "packages/web/src/AgentMessage.tsx",
-        "apps/web/src/RunStop.tsx",
-        "apps/web/src/room.dom.test.tsx"
+        "apps/console/src/RunStop.tsx",
+        "apps/console/src/room.dom.test.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "3.7",
       "task": "T020",
       "status": "implemented_native_checks_passed",
       "evidence": [
-        "apps/web/src/RunStop.tsx",
-        "apps/web/src/room.dom.test.tsx",
+        "apps/console/src/RunStop.tsx",
+        "apps/console/src/room.dom.test.tsx",
         "27513cb, 9d5df97 and 1cce847",
         "PR #75",
-        "apps/web/src/room.dom.test.tsx: Stop Turn reports a request and waits for the ledger",
+        "apps/console/src/room.dom.test.tsx: Stop Turn reports a request and waits for the ledger",
         "pnpm test:server: in-flight stop acknowledged then ledger confirmed"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -466,7 +466,7 @@
       "title": "Bounded Agent Network volumes, waiting time and blocked work",
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#agents-and-how-they-talk-to-each-other",
       "paths": [
-        "apps/web/src/AgentNetwork.tsx",
+        "apps/console/src/AgentNetwork.tsx",
         "internal/httpapi/operations_test.go"
       ],
       "owner": "agent_operations",
@@ -474,7 +474,7 @@
       "task": "T021",
       "status": "implemented_native_checks_passed",
       "evidence": [
-        "apps/web/src/AgentNetwork.tsx",
+        "apps/console/src/AgentNetwork.tsx",
         "internal/httpapi/operations_test.go",
         "PR #79, 0bb37bee and dccda80"
       ],
@@ -508,12 +508,12 @@
       "title": "Roster exposes working, waiting, watching, paused, failed and last run",
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#agents-and-how-they-talk-to-each-other",
       "paths": [
-        "apps/web/src/Agents.tsx",
-        "apps/web/src/AgentControls.tsx",
+        "apps/console/src/Agents.tsx",
+        "apps/console/src/AgentControls.tsx",
         "internal/platform/operations.go",
-        "apps/web/src/AgentOperations.tsx",
+        "apps/console/src/AgentOperations.tsx",
         "internal/platform/agent_skill_defaults_test.go",
-        "apps/web/src/agents.dom.test.tsx"
+        "apps/console/src/agents.dom.test.tsx"
       ],
       "owner": "agent_operations",
       "plan_item": "3.10",
@@ -522,8 +522,8 @@
       "evidence": [
         "internal/platform/operations.go",
         "internal/platform/agent_skill_defaults_test.go",
-        "apps/web/src/AgentOperations.tsx",
-        "apps/web/src/agents.dom.test.tsx",
+        "apps/console/src/AgentOperations.tsx",
+        "apps/console/src/agents.dom.test.tsx",
         "3272306 and 902641d"
       ],
       "verification": "Native Needs Review state and needs_skill_review flag now reach roster labels/filter and the agent Context review link. A matching registry revision does not hide an audience review requirement. No binding is silently cleared.",
@@ -535,16 +535,16 @@
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#context-provenance-and-the-sync-lifecycle",
       "paths": [
         "pkg/knowledge",
-        "apps/web/src/conversation-sources.dom.test.tsx",
-        "apps/web/src/SourceLifecycle.tsx"
+        "apps/console/src/conversation-sources.dom.test.tsx",
+        "apps/console/src/SourceLifecycle.tsx"
       ],
       "owner": "source_lifecycle",
       "plan_item": "4.1",
       "task": "T024",
       "status": "implemented_native_checks_passed",
       "evidence": [
-        "apps/web/src/conversation-sources.dom.test.tsx",
-        "apps/web/src/SourceLifecycle.tsx",
+        "apps/console/src/conversation-sources.dom.test.tsx",
+        "apps/console/src/SourceLifecycle.tsx",
         "PR #80, 09910bc"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -652,7 +652,7 @@
       "paths": [
         "pkg/clients",
         "internal/platform/surfaces.go",
-        "apps/web/src/Clients.tsx",
+        "apps/console/src/Clients.tsx",
         "internal/platform/source_suggestions.go",
         "pkg/integrations/github/runtime_test.go"
       ],
@@ -675,10 +675,10 @@
       "paths": [
         "pkg/clients",
         "pkg/projects/channels.go",
-        "apps/web/src/Clients.tsx",
+        "apps/console/src/Clients.tsx",
         "internal/platform/bridge_delivery_test.go",
         "pkg/projects/bridge_direction_test.go",
-        "apps/web/src/integrations.dom.test.tsx"
+        "apps/console/src/integrations.dom.test.tsx"
       ],
       "owner": "source_lifecycle",
       "plan_item": "4.7",
@@ -687,7 +687,7 @@
       "evidence": [
         "internal/platform/bridge_delivery_test.go",
         "pkg/projects/bridge_direction_test.go",
-        "apps/web/src/integrations.dom.test.tsx",
+        "apps/console/src/integrations.dom.test.tsx",
         "PR #80, 09910bc"
       ],
       "verification": "Versioned event/action allow-lists and two-way/inbound/outcomes bridge rules are implemented. Final external Slack authorization/delivery smoke remains separately recorded by root.",
@@ -719,18 +719,18 @@
       "title": "Connect Resources Links Access Events Actions report real state",
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#integrations",
       "paths": [
-        "apps/web/src/Clients.tsx",
-        "apps/web/src/ClientConnect.tsx",
-        "apps/web/src/Integrations.tsx",
-        "apps/web/src/integrations.dom.test.tsx"
+        "apps/console/src/Clients.tsx",
+        "apps/console/src/ClientConnect.tsx",
+        "apps/console/src/Integrations.tsx",
+        "apps/console/src/integrations.dom.test.tsx"
       ],
       "owner": "source_lifecycle",
       "plan_item": "4.9",
       "task": "T032",
       "status": "implemented_native_checks_passed",
       "evidence": [
-        "apps/web/src/Integrations.tsx",
-        "apps/web/src/integrations.dom.test.tsx",
+        "apps/console/src/Integrations.tsx",
+        "apps/console/src/integrations.dom.test.tsx",
         "PR #80, 09910bc"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -744,7 +744,7 @@
         "pkg/clients",
         "pkg/sourcelinks/suggestions_test.go",
         "internal/platform/source_rules_test.go",
-        "apps/web/src/integrations.dom.test.tsx"
+        "apps/console/src/integrations.dom.test.tsx"
       ],
       "owner": "source_lifecycle",
       "plan_item": "4.10",
@@ -753,7 +753,7 @@
       "evidence": [
         "pkg/sourcelinks/suggestions_test.go",
         "internal/platform/source_rules_test.go",
-        "apps/web/src/integrations.dom.test.tsx",
+        "apps/console/src/integrations.dom.test.tsx",
         "PR #80, 09910bc"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -767,10 +767,10 @@
         "internal/platform/skills.go",
         "pkg/library/skills_test.go",
         "internal/platform/skill_library_test.go",
-        "apps/web/src/SkillsLibrary.tsx",
+        "apps/console/src/SkillsLibrary.tsx",
         "internal/platform/skill_usage.go",
         "internal/httpapi/skill_usage_test.go",
-        "apps/web/src/library.dom.test.tsx"
+        "apps/console/src/library.dom.test.tsx"
       ],
       "owner": "library_personal",
       "plan_item": "5.1",
@@ -779,8 +779,8 @@
       "evidence": [
         "internal/platform/skill_usage.go",
         "internal/httpapi/skill_usage_test.go",
-        "apps/web/src/SkillsLibrary.tsx",
-        "apps/web/src/library.dom.test.tsx",
+        "apps/console/src/SkillsLibrary.tsx",
+        "apps/console/src/library.dom.test.tsx",
         "3272306 and 902641d"
       ],
       "verification": "Exact-version Used By lists real readable agent bindings separately from test runs. Skill publication requires a readable Completed test for the selected exact revision; bounded polling updates that actual state. Scoped draft/test/publish/promotion and exact published defaults remain native.",
@@ -812,7 +812,7 @@
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#skills-and-memory",
       "paths": [
         "pkg/memory",
-        "apps/web/src/MemoryLibrary.tsx",
+        "apps/console/src/MemoryLibrary.tsx",
         "internal/platform/personal_context_test.go"
       ],
       "owner": "library_personal",
@@ -821,7 +821,7 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "pkg/memory",
-        "apps/web/src/MemoryLibrary.tsx",
+        "apps/console/src/MemoryLibrary.tsx",
         "internal/platform/personal_context_test.go",
         "PR #81, 9995748a8 and caf1d4c"
       ],
@@ -856,7 +856,7 @@
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#user-level-configuration-you",
       "paths": [
         "pkg/prefs",
-        "apps/web/src/Settings.tsx",
+        "apps/console/src/Settings.tsx",
         "internal/httpapi/personal_profile_test.go",
         "pkg/prefs/personal_test.go"
       ],
@@ -903,7 +903,7 @@
       "paths": [
         "pkg/prefs",
         "internal/platform/agents.go",
-        "apps/web/src/PersonalAgents.tsx",
+        "apps/console/src/PersonalAgents.tsx",
         "pkg/projects/personal_test.go"
       ],
       "owner": "library_personal",
@@ -911,7 +911,7 @@
       "task": "T040",
       "status": "implemented_native_checks_passed",
       "evidence": [
-        "apps/web/src/PersonalAgents.tsx",
+        "apps/console/src/PersonalAgents.tsx",
         "pkg/projects/personal_test.go",
         "PR #81, 9995748a8 and caf1d4c"
       ],
@@ -924,7 +924,7 @@
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#user-level-configuration-you",
       "paths": [
         "pkg/credentials",
-        "apps/web/src/Connections.tsx",
+        "apps/console/src/Connections.tsx",
         "internal/platform/credentials_test.go",
         "internal/httpapi/credentials_test.go"
       ],
@@ -935,7 +935,7 @@
       "evidence": [
         "internal/platform/credentials_test.go",
         "internal/httpapi/credentials_test.go",
-        "apps/web/src/Connections.tsx",
+        "apps/console/src/Connections.tsx",
         "PR #81, 9995748a8 and caf1d4c"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -948,7 +948,7 @@
       "paths": [
         "pkg/audit",
         "internal/httpapi/audit.go",
-        "apps/web/src/Audit.tsx",
+        "apps/console/src/Audit.tsx",
         "internal/httpapi/audit_test.go",
         "internal/platform/audit_client_visibility_test.go"
       ],
@@ -959,7 +959,7 @@
       "evidence": [
         "internal/httpapi/audit_test.go",
         "internal/platform/audit_client_visibility_test.go",
-        "apps/web/src/Audit.tsx",
+        "apps/console/src/Audit.tsx",
         "PR #81, 9995748a8 and caf1d4c"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -972,7 +972,7 @@
       "paths": [
         "pkg/threads",
         "internal/platform/forks.go",
-        "apps/web/src/ForkConversation.tsx",
+        "apps/console/src/ForkConversation.tsx",
         "internal/platform/forks_test.go",
         "pkg/threads/forks_test.go"
       ],
@@ -994,7 +994,7 @@
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#forking",
       "paths": [
         "internal/platform/forks.go",
-        "apps/web/src/ForkConversation.tsx",
+        "apps/console/src/ForkConversation.tsx",
         "internal/platform/forks_test.go"
       ],
       "owner": "conversation_actions",
@@ -1003,7 +1003,7 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "internal/platform/forks_test.go",
-        "apps/web/src/ForkConversation.tsx",
+        "apps/console/src/ForkConversation.tsx",
         "PR #82, 0151938"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -1036,18 +1036,18 @@
       "title": "People shows actual audience, roles, removal and safe invitations",
       "source": "docs/reference/control-plane-gap-analysis.md#partial",
       "paths": [
-        "apps/web/src/ConversationShell.tsx",
+        "apps/console/src/ConversationShell.tsx",
         "internal/platform/threads.go",
-        "apps/web/src/ConversationAccess.tsx",
-        "apps/web/src/conversation-sources.dom.test.tsx"
+        "apps/console/src/ConversationAccess.tsx",
+        "apps/console/src/conversation-sources.dom.test.tsx"
       ],
       "owner": "conversation_actions",
       "plan_item": "6.4",
       "task": "T046",
       "status": "implemented_native_checks_passed",
       "evidence": [
-        "apps/web/src/ConversationAccess.tsx",
-        "apps/web/src/conversation-sources.dom.test.tsx",
+        "apps/console/src/ConversationAccess.tsx",
+        "apps/console/src/conversation-sources.dom.test.tsx",
         "PR #82, 0151938"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -1059,7 +1059,7 @@
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#hierarchy-initiatives-projects-and-sub-projects",
       "paths": [
         "internal/httpapi/discovery.go",
-        "apps/web/src/QuickSwitcher.tsx",
+        "apps/console/src/QuickSwitcher.tsx",
         "internal/platform/discovery_test.go"
       ],
       "owner": "conversation_actions",
@@ -1068,7 +1068,7 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "internal/platform/discovery_test.go",
-        "apps/web/src/QuickSwitcher.tsx",
+        "apps/console/src/QuickSwitcher.tsx",
         "PR #82, 0151938"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -1081,9 +1081,9 @@
       "paths": [
         "pkg/projects",
         "internal/platform/projects.go",
-        "apps/web/src/Projects.tsx",
+        "apps/console/src/Projects.tsx",
         "internal/platform/project_rollup_test.go",
-        "apps/web/src/ProjectRollup.tsx"
+        "apps/console/src/ProjectRollup.tsx"
       ],
       "owner": "conversation_actions",
       "plan_item": "6.6",
@@ -1091,7 +1091,7 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "internal/platform/project_rollup_test.go",
-        "apps/web/src/ProjectRollup.tsx",
+        "apps/console/src/ProjectRollup.tsx",
         "PR #82, 0151938"
       ],
       "verification": "Rollups use actual confined decisions, risks, needs and usage. Prototype sample milestone fractions are reference data, not inferred model state.",
@@ -1102,10 +1102,10 @@
       "title": "Create project blank, template, fork or under initiative",
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#hierarchy-initiatives-projects-and-sub-projects",
       "paths": [
-        "apps/web/src/Projects.tsx",
+        "apps/console/src/Projects.tsx",
         "internal/platform/project_forks.go",
         "pkg/projects/templates_test.go",
-        "apps/web/src/ForkProject.tsx"
+        "apps/console/src/ForkProject.tsx"
       ],
       "owner": "conversation_actions",
       "plan_item": "6.7",
@@ -1113,8 +1113,8 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "pkg/projects/templates_test.go",
-        "apps/web/src/Projects.tsx",
-        "apps/web/src/ForkProject.tsx",
+        "apps/console/src/Projects.tsx",
+        "apps/console/src/ForkProject.tsx",
         "PR #82, 0151938"
       ],
       "verification": "File-defined templates and real fork/initiative destinations are implemented.",
@@ -1129,7 +1129,7 @@
         "packages/components/src/components.tsx",
         "packages/web/src/AgentMessage.tsx",
         "internal/platform/outcome_test.go",
-        "apps/web/src/workspace.dom.test.tsx"
+        "apps/console/src/workspace.dom.test.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.1",
@@ -1138,7 +1138,7 @@
       "evidence": [
         "internal/platform/outcome_test.go",
         "packages/web/src/AgentMessage.tsx",
-        "apps/web/src/workspace.dom.test.tsx",
+        "apps/console/src/workspace.dom.test.tsx",
         "27513cb, 9d5df97 and 1cce847"
       ],
       "verification": "Typed authored recommendations/decisions lead the turn; ledger tool and call records remain execution truth.",
@@ -1150,18 +1150,18 @@
       "source": "docs/assets/workspace-prototype/index.html",
       "paths": [
         "packages/components/src/components.tsx",
-        "apps/web/src/Chat.tsx",
-        "apps/web/src/Room.tsx",
-        "apps/web/src/workspace.dom.test.tsx"
+        "apps/console/src/Chat.tsx",
+        "apps/console/src/Room.tsx",
+        "apps/console/src/workspace.dom.test.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.2",
       "task": "T051",
       "status": "implemented_native_checks_passed",
       "evidence": [
-        "apps/web/src/Chat.tsx",
-        "apps/web/src/Room.tsx",
-        "apps/web/src/workspace.dom.test.tsx",
+        "apps/console/src/Chat.tsx",
+        "apps/console/src/Room.tsx",
+        "apps/console/src/workspace.dom.test.tsx",
         "27513cb, 9d5df97 and 1cce847"
       ],
       "verification": "Redirect seeds an editable linked draft; only normal user submission records new intent. It grants no action approval.",
@@ -1174,8 +1174,8 @@
       "paths": [
         "packages/web/src/AgentMessage.tsx",
         "packages/components/src/components.tsx",
-        "apps/web/src/Activity.tsx",
-        "apps/web/src/activity.dom.test.tsx"
+        "apps/console/src/Activity.tsx",
+        "apps/console/src/activity.dom.test.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.3",
@@ -1183,8 +1183,8 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "packages/web/src/AgentMessage.tsx",
-        "apps/web/src/Activity.tsx",
-        "apps/web/src/activity.dom.test.tsx",
+        "apps/console/src/Activity.tsx",
+        "apps/console/src/activity.dom.test.tsx",
         "27513cb, 9d5df97 and 1cce847"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -1195,11 +1195,11 @@
       "title": "Versioned native previews keep real bytes, provenance and parser bounds",
       "source": "docs/architecture/conversation-workspace.md#versioned-deliverables",
       "paths": [
-        "apps/web/src/Deliverables.tsx",
-        "apps/web/src/artifactPreview.ts",
+        "apps/console/src/Deliverables.tsx",
+        "apps/console/src/artifactPreview.ts",
         "pkg/nativefiles/tables_test.go",
-        "apps/web/src/artifactPreview.test.ts",
-        "apps/web/src/workspace.dom.test.tsx"
+        "apps/console/src/artifactPreview.test.ts",
+        "apps/console/src/workspace.dom.test.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.4",
@@ -1207,8 +1207,8 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "pkg/nativefiles/tables_test.go",
-        "apps/web/src/artifactPreview.test.ts",
-        "apps/web/src/workspace.dom.test.tsx",
+        "apps/console/src/artifactPreview.test.ts",
+        "apps/console/src/workspace.dom.test.tsx",
         "27513cb, 9d5df97 and 1cce847"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -1221,7 +1221,7 @@
       "paths": [
         "pkg/artifacts",
         "internal/platform/sandbox.go",
-        "apps/web/src/Deliverables.tsx",
+        "apps/console/src/Deliverables.tsx",
         "internal/platform/sandbox_test.go",
         "pkg/nativefiles/nativefiles_test.go",
         "scripts/screens/native.ts"
@@ -1244,10 +1244,10 @@
       "title": "Revision requests retain immutable version/slide context and unsent draft",
       "source": "docs/architecture/conversation-workspace.md#versioned-deliverables",
       "paths": [
-        "apps/web/src/Deliverables.tsx",
-        "apps/web/src/Room.tsx",
+        "apps/console/src/Deliverables.tsx",
+        "apps/console/src/Room.tsx",
         "scripts/screens/workspace.ts",
-        "apps/web/src/workspace.dom.test.tsx",
+        "apps/console/src/workspace.dom.test.tsx",
         "internal/platform/sandbox_test.go"
       ],
       "owner": "workspace_outcomes",
@@ -1256,7 +1256,7 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "scripts/screens/workspace.ts",
-        "apps/web/src/workspace.dom.test.tsx",
+        "apps/console/src/workspace.dom.test.tsx",
         "internal/platform/sandbox_test.go",
         "27513cb, 9d5df97 and 1cce847"
       ],
@@ -1294,20 +1294,20 @@
       "paths": [
         "packages/web/src/AgentMessage.tsx",
         "packages/adapter/src/fold.ts",
-        "apps/web/src/Room.tsx",
-        "apps/web/src/MessageTime.tsx",
-        "apps/web/src/room.dom.test.tsx"
+        "apps/console/src/Room.tsx",
+        "apps/console/src/MessageTime.tsx",
+        "apps/console/src/room.dom.test.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.8",
       "task": "T057",
       "status": "implemented_native_checks_passed",
       "evidence": [
-        "apps/web/src/MessageTime.tsx",
-        "apps/web/src/room.dom.test.tsx",
+        "apps/console/src/MessageTime.tsx",
+        "apps/console/src/room.dom.test.tsx",
         "27513cb, 9d5df97 and 1cce847",
         "PR #75",
-        "apps/web/src/room.dom.test.tsx: recorded instant and accessible timestamp",
+        "apps/console/src/room.dom.test.tsx: recorded instant and accessible timestamp",
         "make screens: conversation-message-time phone and desktop passed"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -1318,11 +1318,11 @@
       "title": "Composer is compact, mobile safe, textual and permission aware",
       "source": "docs/reference/control-plane-gap-analysis.md#partial",
       "paths": [
-        "apps/web/src/Chat.tsx",
-        "apps/web/src/Room.tsx",
+        "apps/console/src/Chat.tsx",
+        "apps/console/src/Room.tsx",
         "packages/core/src/queue.test.ts",
-        "apps/web/src/chat.dom.test.tsx",
-        "apps/web/src/Composer.tsx"
+        "apps/console/src/chat.dom.test.tsx",
+        "apps/console/src/Composer.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.9",
@@ -1330,8 +1330,8 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "packages/core/src/queue.test.ts",
-        "apps/web/src/chat.dom.test.tsx",
-        "apps/web/src/Composer.tsx",
+        "apps/console/src/chat.dom.test.tsx",
+        "apps/console/src/Composer.tsx",
         "27513cb, 9d5df97 and 1cce847"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",
@@ -1342,19 +1342,19 @@
       "title": "Projects Library Operations You navigation exposes working routed pages",
       "source": "docs/rfcs/0001-agentic-workspace-control-plane.md#mental-model-and-information-architecture",
       "paths": [
-        "apps/web/src/Sidebar.tsx",
-        "apps/web/src/App.tsx",
-        "apps/web/src/route.ts",
-        "apps/web/src/route.test.ts"
+        "apps/console/src/Sidebar.tsx",
+        "apps/console/src/App.tsx",
+        "apps/console/src/route.ts",
+        "apps/console/src/route.test.ts"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.10",
       "task": "T059",
       "status": "implemented_native_checks_passed",
       "evidence": [
-        "apps/web/src/App.tsx",
-        "apps/web/src/Sidebar.tsx",
-        "apps/web/src/route.test.ts",
+        "apps/console/src/App.tsx",
+        "apps/console/src/Sidebar.tsx",
+        "apps/console/src/route.test.ts",
         "27513cb, 9d5df97 and 1cce847"
       ],
       "verification": "Canonical routes mount real domain pages, addressable Library versions and conversation Instructions. Route access follows actual scope permissions.",
@@ -1366,7 +1366,7 @@
       "source": "docs/assets/workspace-prototype/README.md",
       "paths": [
         "scripts/screens/run.ts",
-        "apps/web/src/styles.css",
+        "apps/console/src/styles.css",
         "scripts/screens/workspace.ts",
         "scripts/screens/library.ts"
       ],
@@ -1394,7 +1394,7 @@
         "packages/web/src/AgentMessage.tsx",
         "internal/platform/source_provenance_test.go",
         "pkg/runs/citations_test.go",
-        "apps/web/src/citation-provenance.dom.test.tsx"
+        "apps/console/src/citation-provenance.dom.test.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.12",
@@ -1403,7 +1403,7 @@
       "evidence": [
         "internal/platform/source_provenance_test.go",
         "pkg/runs/citations_test.go",
-        "apps/web/src/citation-provenance.dom.test.tsx",
+        "apps/console/src/citation-provenance.dom.test.tsx",
         "27513cb, 9d5df97 and 1cce847"
       ],
       "verification": "Trusted per-run retrieval recorder preserves mode/copy_at/refresh_failed; reader projection including explicit empty arrays revokes streamed and saved citations.",
@@ -1414,9 +1414,9 @@
       "title": "Presentation, notes, versions and downloads preserve immutable selection",
       "source": "docs/assets/workspace-prototype/README.md#try-the-interaction-loop",
       "paths": [
-        "apps/web/src/Deliverables.tsx",
+        "apps/console/src/Deliverables.tsx",
         "packages/web/src/ArtifactPreview.tsx",
-        "apps/web/src/workspace.dom.test.tsx",
+        "apps/console/src/workspace.dom.test.tsx",
         "scripts/screens/native.ts"
       ],
       "owner": "workspace_outcomes",
@@ -1424,8 +1424,8 @@
       "task": "T062",
       "status": "implemented_native_checks_passed",
       "evidence": [
-        "apps/web/src/Deliverables.tsx",
-        "apps/web/src/workspace.dom.test.tsx",
+        "apps/console/src/Deliverables.tsx",
+        "apps/console/src/workspace.dom.test.tsx",
         "scripts/screens/native.ts",
         "27513cb, 9d5df97 and 1cce847"
       ],
@@ -1439,8 +1439,8 @@
       "paths": [
         "packages/components/src/copy.ts",
         "packages/core/src/types.ts",
-        "apps/web/src/ui.tsx",
-        "apps/web/src/Plus.tsx"
+        "apps/console/src/ui.tsx",
+        "apps/console/src/Plus.tsx"
       ],
       "owner": "workspace_outcomes",
       "plan_item": "7.14",
@@ -1448,8 +1448,8 @@
       "status": "implemented_native_checks_passed",
       "evidence": [
         "packages/components/src/copy.ts",
-        "apps/web/src/Plus.tsx",
-        "apps/web/src/ui.tsx",
+        "apps/console/src/Plus.tsx",
+        "apps/console/src/ui.tsx",
         "27513cb, 9d5df97 and 1cce847"
       ],
       "verification": "Native implementation and relevant regression checks passed. Final integrated responsive and stacked CI acceptance remains separate.",

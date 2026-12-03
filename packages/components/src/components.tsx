@@ -309,7 +309,7 @@ export type ApprovalCardProps = {
 /**
  * Approval gate. Point first, a preview of exactly what will happen, specific
  * verbs, one emphasized button, and a record in place of the controls once decided.
- * Slack draws it as its own card block (render-slack `native.tsx`).
+ * Slack draws it as its own card block (renderslack `native.tsx`).
  */
 export const ApprovalCard = overridable("ApprovalCard", ApprovalCardBase);
 
@@ -500,7 +500,7 @@ export type ApprovalBatchProps = {
  * a long or nested value is its own approval card under the list, so nothing
  * in the list approves a value nobody saw; with fewer than two calls left for
  * the list, every call is its own card.
- * Slack draws it as a carousel of approval cards (render-slack `native.tsx`).
+ * Slack draws it as a carousel of approval cards (renderslack `native.tsx`).
  */
 export const ApprovalBatch = overridable("ApprovalBatch", ApprovalBatchBase);
 
@@ -594,7 +594,7 @@ export type ClarificationCardProps = { turnId: string; clarification: Clarificat
 
 /**
  * Clarifying choice: two to four unstyled options, each with a line of context, plus a way out.
- * Slack draws it as its own container block (render-slack `native.tsx`).
+ * Slack draws it as its own container block (renderslack `native.tsx`).
  */
 export const ClarificationCard = overridable("ClarificationCard", ClarificationCardBase);
 
@@ -1088,7 +1088,7 @@ const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 const TABLE_DELIMITER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)+\|?\s*$/;
 
 /**
- * Room for markdown in one Slack message, as render-slack counts it
+ * Room for markdown in one Slack message, as renderslack counts it
  * (`LIMITS.markdownTotal`): the arrow never makes an answer need another.
  */
 const SLACK_MARKDOWN = 12_000;
@@ -1246,7 +1246,7 @@ export function TurnView({
   return (
     <>
       <Summary text={summarizeTurn(turn, copy, agentName)} />
-      {/* Slack shows status as a reaction and the session status (see render-slack lifecycle). */}
+      {/* Slack shows status as a reaction and the session status (see renderslack lifecycle). */}
       <Only surface="web">
         <Context items={[`**${turn.agent.name}**: ${copy.status[turn.status]}`]} />
       </Only>
@@ -1305,7 +1305,7 @@ export function TurnView({
         ))}
       {/*
         Legacy: an answer in an old review format is never streamed as words
-        (render-slack holds it back), so it is drawn here: as a card, or as the
+        (renderslack holds it back), so it is drawn here: as a card, or as the
         text it was if it did not parse.
       */}
       {(!streamed || readLegacyReview(turn.text, true).kind !== "text") &&

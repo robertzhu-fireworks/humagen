@@ -78,7 +78,7 @@ makes it unnecessary for the cases an enterprise has.
    five.
 4. **A distribution cannot get the console.** The binary serves the console
    from a directory (`-web`, `HUMAGEN_WEB_DIR`). The `Dockerfile` builds
-   `apps/web` and copies `apps/web/dist` into the image. No release publishes
+   `apps/console` and copies `apps/console/dist` into the image. No release publishes
    the built console where a distribution can fetch it, so a distribution
    must clone and build this repository.
 5. **Sign-in is closed.** `newAuthn` in `internal/app/authn.go` is a switch
@@ -190,7 +190,7 @@ before work starts.
   machine credential, as `apps/slack` does. It gets no handle on the stores.
 - `GET /api/extensions` lists each extension's pages: a title, a path and the
   permission that shows it. The console adds one route, `/x/<name>/...`, in
-  `apps/web/src/route.ts`, one lazy page in `pages.ts`, and one sidebar
+  `apps/console/src/route.ts`, one lazy page in `pages.ts`, and one sidebar
   group.
 - A page is a sandboxed frame without `allow-same-origin`. The frame holds no
   credential. It asks the console by message, and the console calls only that
@@ -225,10 +225,10 @@ before work starts.
 |---|---|---|
 | Public option types | `pkg/toolprovider`, `pkg/secret`, `humagen.go`, `options_test.go` | packages moved; `Peer`, `Embedder`, `Connectors` added; `WithPlatform` removed |
 | Template | `examples/distribution`, `Makefile`, `.github/workflows/ci.yml`, `docs/guides/distribution.md` | new module, new CI job |
-| Console delivery | `.github/workflows/release.yml`, `apps/web` build, `internal/httpapi/server.go` (`spa`) | public image; version check at start |
+| Console delivery | `.github/workflows/release.yml`, `apps/console` build, `internal/httpapi/server.go` (`spa`) | public image; version check at start |
 | Sign-in slot | `pkg/auth` (`Verifier`), `internal/app/authn.go`, `internal/httpapi`, `docs/reference/spec.md` | new interface; the switch's default reads the registry |
 | Extension routes | `internal/app/config.go` (`Extension`), `internal/httpapi/server.go`, `pkg/authz` | optional routes; extension resources |
-| Extension pages | `api/openapi.yaml` (`/api/extensions`), `apps/web/src/route.ts`, `pages.ts`, the sidebar | new route, page and manifest |
+| Extension pages | `api/openapi.yaml` (`/api/extensions`), `apps/console/src/route.ts`, `pages.ts`, the sidebar | new route, page and manifest |
 | Contract | `docs/reference/extending.md`, `api/public-face.txt`, `publicface_record_test.go`, `scripts/public-face-breaking.sh`, `.github/workflows/ci.yml` | new document, record, test and CI job |
 
 ## Sequence and acceptance

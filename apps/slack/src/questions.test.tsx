@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defaultCopy } from "@humagen/components";
-import { type decodeReplyModal, REPLY_MODAL } from "@humagen/render-slack";
+import { type decodeReplyModal, REPLY_MODAL } from "@humagen/renderslack";
 import type { AppOptions } from "./app.tsx";
 import { parseBranding } from "./branding.ts";
 import {
