@@ -189,25 +189,43 @@ func (s *Store) PublishWorkingActivity(ctx context.Context, a WorkingActivity) (
 	}
 	tree := Files(a.Thread)
 	pin, stage, published := a.keys()
+	closed := closedWorkingRunKey(tree, a.Run)
 	var out WorkingOutcome
 	mutated, err := s.mutate(ctx, a.Tenant, tree, func(t treeState) (change, error) {
 		if err := s.workingRecord(ctx, a.Tenant, published, &out); !errors.Is(err, state.ErrNotFound) {
 			return change{}, err
 		}
-		var installed Installed
-		if err := s.workingRecord(ctx, a.Tenant, pin, &installed); err != nil {
+		if _, err := s.st.Lookup(ctx, nsTrees, a.Tenant, closed); !errors.Is(err, state.ErrNotFound) {
+			if err == nil {
+				return change{}, fmt.Errorf("%w: the run's working activity ended", ErrInvalid)
+			}
+			return change{}, err
+		}
+		base, err := s.st.Lookup(ctx, nsTrees, a.Tenant, pin)
+		if err != nil {
 			return change{}, fmt.Errorf("drive: missing working activity base: %w", err)
 		}
-		var changes []Change
-		if err := s.workingRecord(ctx, a.Tenant, stage, &changes); err != nil {
+		var installed Installed
+		if err := json.Unmarshal(base.Value, &installed); err != nil {
+			return change{}, err
+		}
+		staged, err := s.st.Lookup(ctx, nsTrees, a.Tenant, stage)
+		if err != nil {
 			return change{}, fmt.Errorf("drive: missing staged working files: %w", err)
+		}
+		var changes []Change
+		if err := json.Unmarshal(staged.Value, &changes); err != nil {
+			return change{}, err
 		}
 		entries, applied, refused := rebaseWorkingFiles(tree, installed.Entries, t.cur, changes)
 		out = WorkingOutcome{Applied: applied, Refused: refused}
 		return change{entries: entries, meta: Version{Origin: "working files"}, workingOps: func(v Version) []state.Op {
 			out.Version = v.N
 			raw, _ := json.Marshal(out)
-			return []state.Op{state.Create(a.Tenant, published, raw), state.Delete(a.Tenant, stage), state.Delete(a.Tenant, pin)}
+			return []state.Op{
+				state.Create(a.Tenant, closed, []byte("{}")), state.Delete(a.Tenant, closed),
+				state.Create(a.Tenant, published, raw), state.DeleteAt(a.Tenant, stage, staged.Version), state.DeleteAt(a.Tenant, pin, base.Version),
+			}
 		}}, nil
 	})
 	if err != nil {

@@ -15,6 +15,7 @@ import (
 	"github.com/urmzd/humagen/pkg/blob"
 	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/runs"
+	drun "github.com/urmzd/saige/durable/run"
 	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/runtime"
 	"github.com/urmzd/saige/flow/turn"
@@ -197,27 +198,41 @@ func (p *Platform) sweepWorkingAttempts(ctx context.Context) {
 			if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "turn-") {
 				continue
 			}
-			file, err := root.Open(filepath.Join(entry.Name(), "run"))
-			if err != nil {
-				continue
-			}
-			runID, err := io.ReadAll(io.LimitReader(file, 256))
-			_ = file.Close()
-			if err != nil || len(runID) == 0 || len(runID) == 256 {
-				continue
-			}
-			rec, err := p.ledger.GetRun(ctx, string(runID))
-			if err != nil || !rec.Status.Terminal() {
+			if !p.finishedWorkingAttempt(ctx, root, entry) {
 				continue
 			}
 			if err := root.RemoveAll(entry.Name()); err != nil {
-				p.log.Warn("platform: a finished run's working copy could not be removed", "run", rec.ID, "error", err)
+				p.log.Warn("platform: a finished run's working copy could not be removed", "error", err)
 			}
 		}
 		if len(entries) < drive.MaxPage {
 			return
 		}
 	}
+}
+
+func (p *Platform) finishedWorkingAttempt(ctx context.Context, root *os.Root, entry fs.DirEntry) bool {
+	info, err := entry.Info()
+	old := err == nil && info.ModTime().Before(p.now().Add(-SandboxRetention))
+	marker := filepath.Join(entry.Name(), "run")
+	st, err := root.Lstat(marker)
+	if errors.Is(err, fs.ErrNotExist) {
+		return old
+	}
+	if err != nil || !st.Mode().IsRegular() {
+		return false
+	}
+	file, err := root.Open(marker)
+	if err != nil {
+		return false
+	}
+	runID, err := io.ReadAll(io.LimitReader(file, 256))
+	_ = file.Close()
+	if err != nil || len(runID) == 0 || len(runID) == 256 {
+		return false
+	}
+	rec, err := p.ledger.GetRun(ctx, string(runID))
+	return (err == nil && rec.Status.Terminal()) || (old && errors.Is(err, drun.ErrNotFound))
 }
 
 type workingTreeArea struct {

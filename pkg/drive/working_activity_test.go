@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"reflect"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -141,4 +143,61 @@ func TestTerminalRunReleasesAbandonedWorkingFilesForExpiry(t *testing.T) {
 	if err != nil || len(v.Entries) != 0 {
 		t.Fatalf("files after expiry = %+v, %v", v, err)
 	}
+}
+
+type pausedWorkingPublication struct {
+	state.Store
+	before, resume chan struct{}
+	once           sync.Once
+}
+
+func (s *pausedWorkingPublication) Write(ctx context.Context, namespace string, ops ...state.Op) error {
+	for _, op := range ops {
+		if strings.Contains(op.Key, "#published/") && strings.HasPrefix(string(op.Value), `{"version":`) {
+			s.once.Do(func() {
+				close(s.before)
+				<-s.resume
+			})
+			break
+		}
+	}
+	return s.Store.Write(ctx, namespace, ops...)
+}
+
+func TestWorkingActivityCannotPublishAfterTerminalCleanup(t *testing.T) {
+	statetest.Processes(t, func(t *testing.T, a, b state.Store) {
+		ctx := t.Context()
+		paused := &pausedWorkingPublication{Store: a, before: make(chan struct{}), resume: make(chan struct{})}
+		one, two := openOn(t, paused), openOn(t, b)
+		tree := drive.Files("room")
+		activity := drive.WorkingActivity{Tenant: "acme", Thread: "room", Run: "stopped", Key: "stopped:agent", Attempt: 1}
+		target := workingTarget(t)
+		if err := one.InstallWorkingActivity(ctx, activity, target); err != nil {
+			t.Fatal(err)
+		}
+		if err := target.WriteFile("work/late.md", []byte("must stay unpublished")); err != nil {
+			t.Fatal(err)
+		}
+		if err := one.StageWorkingActivity(ctx, activity, target); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() {
+			_, err := one.PublishWorkingActivity(ctx, activity)
+			done <- err
+		}()
+		select {
+		case <-paused.before:
+		case err := <-done:
+			t.Fatalf("publisher did not reach the paused write: %v", err)
+		}
+		cleanupErr := two.DiscardWorkingRun(ctx, "acme", "room", "stopped")
+		close(paused.resume)
+		if err := <-done; cleanupErr != nil || !errors.Is(err, drive.ErrInvalid) {
+			t.Fatalf("cleanup = %v, stale publication = %v", cleanupErr, err)
+		}
+		if _, _, err := two.ReadFile(ctx, "acme", drive.System, tree, 0, "late.md"); !errors.Is(err, drive.ErrNotFound) {
+			t.Fatalf("a stale publication became readable: %v", err)
+		}
+	})
 }
