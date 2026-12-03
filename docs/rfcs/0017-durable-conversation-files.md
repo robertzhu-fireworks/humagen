@@ -60,7 +60,7 @@ A new kind beside the four in `pkg/drive`:
 | Kind | `files`, one tree for each conversation: `drive.Files(thread)` |
 | Read and write | Whoever may read, or change, the conversation's files today (`workspaceThread`, `workspaceMayWrite`). No proposals |
 | Bounds | 200 files, 2 MiB a file, 20 MiB in all: the bounds the directory has now. They are the kind's own, so memory's bounds do not change |
-| Versions | The last 200, as for every tree |
+| Versions | The last 200 in history, plus any older base still pinned by a run |
 | Entry | A path, the content's hash, and whether the file is executable |
 
 Only regular files are kept, as now. A link is not a file.
@@ -79,18 +79,20 @@ release      /work ──diff──▶ Commit on the base         a new version,
 ### The base is pinned
 
 The first lease of a run installs the tree's head and writes what it
-installed, `drive.Installed`, in the run's record. The record is written
-once. Every later attempt of the same activity installs that version, not
-the head.
+installed, `drive.Installed`, in the run's record. Each activity writes its
+pin once. Every later attempt of that activity installs the pinned version,
+even if it has aged out of the last 200. The base stays available for
+conflict checks until no activity can retry or commit against it.
 
 This follows the rule flow already holds for history: an attempt made a day
 later asks the model what the first attempt asked. A second attempt runs the
 loop from its start, so it must start from the files the first one started
 from. Today it starts from whatever the directory holds at that time.
 
-The pin is removed when the run's files are committed. A parked turn commits
-when it parks, so people see its files while it waits, and its continuation
-pins the head it finds.
+Retire the pin when the commit is durable and the activity has ended, or
+when the activity ends without a commit and cannot retry. A parked turn
+commits when it parks, so people see its files while it waits. The
+continuation is a separate activity and pins the head it finds.
 
 ### Commit and conflicts
 
@@ -169,16 +171,21 @@ need routes and a place in the panel. They are the last step below.
 
 ## Keeping and removing
 
-- **Retention.** A files tree untouched for seven days is dropped
-  (`drive.Drop`) by the process that holds leadership. `sweepSandboxes`
-  then removes only host copies.
+- **Retention.** The process that holds leadership drops a files tree with
+  `drive.Drop` after seven days untouched if no activity still holds a base
+  pin. Check for pins as part of dropping the tree so a concurrent lease
+  cannot pin a tree that the drop removes. `sweepSandboxes` then removes only
+  host copies.
 - **Content nothing refers to.** `pkg/drive` never deletes content. Memory
   changes slowly; files do not. The leader collects for one tenant at a
-  time: content that no kept version, open proposal or checkpoint of any
-  tree in the tenant refers to, and that is older than a day, is removed.
-  Content is shared within a tenant only, so one tenant's collection never
-  reads another's trees. The sweep pages, and logs when it stops at its
-  bound.
+  time. Kept versions, open proposals, pinned bases, checkpoints and refused
+  file copies in retained run records all keep their content live. The
+  sweep removes unreferenced content older than a day. Coordinate deletion
+  with writes that upload or publish a reference to the same hash: a writer
+  that adds a reference during a sweep must still have the content when it
+  publishes. Content is shared within a tenant only, so one tenant's
+  collection never reads another's trees. The sweep pages, and logs when it
+  stops at its bound.
 - **What is on a disk now.** The first time a conversation with no files
   tree is opened by a process that has its directory, the directory is
   committed as version 1 and marked as moved. A deployment whose pods lose
@@ -221,7 +228,7 @@ the run's changes, and is destroyed with the instance.
 | 1 | The `files` kind with its bounds and the executable bit; `runFiles` on `Install` and `Finish` with the pinned base, on every sandbox kind; the Files panel on the tree; the move of a directory; retention by `Drop` | Two platforms on one database and one blob store: a file a run writes through one is read through the other, and after both restart. Two runs on two platforms that change different files both keep them; two that change one file leave a conflict whose refused content can still be read. A second attempt installs the version the first installed, though the head moved. A script written executable runs on the next turn |
 | 2 | Checkpoints after `file_write`, `shell` and a person's command; the commit from a checkpoint when the instance is gone | An instance destroyed after a tool call: the release commits the files of that call, and the run's record says what was not kept. A listing with false hashes changes no other tree and no committed version |
 | 3 | saige: a `Run` replaces an instance that died | An instance destroyed between two tool calls: the second call runs in a new instance and reads what the first wrote |
-| 4 | Collection of content nothing refers to | Content of a pruned version is gone after the grace; content a checkpoint or another tree still names is not; a second tenant with the same bytes keeps its own |
+| 4 | Collection of content nothing refers to | Content of an unpinned, pruned version is gone after the grace. An active retry can read its pinned base after 200 later versions and seven days. A retained run can still read its refused copy after the grace. Race a new reference to an old hash with a sweep and read the content after both finish. A checkpoint, another tree and a second tenant with the same bytes each keep their content |
 | 5 | History and restore in the API and the Files panel | A person puts a file back to an earlier version, and the change is a new version |
 
 Each step updates `docs/architecture/overview.md#status`. Step 1 removes
