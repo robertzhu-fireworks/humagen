@@ -4,20 +4,26 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
+	"time"
 
+	"github.com/urmzd/humagen/pkg/blob"
 	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/runs"
+	drun "github.com/urmzd/saige/durable/run"
 	"github.com/urmzd/saige/flow/event"
 	"github.com/urmzd/saige/flow/runtime"
 	"github.com/urmzd/saige/flow/turn"
 )
 
 func (p *Platform) sharedWorkingFiles() bool {
-	return p.cfg.Backends.Shared != nil && !p.cfg.Sandbox.Isolated()
+	_, localBlobs := p.cfg.Blobs.(*blob.Disk)
+	return p.cfg.Backends.Shared != nil && !p.cfg.Sandbox.Isolated() && !localBlobs
 }
 
 func (p *Platform) importScratch(ctx context.Context, tenant, thread string) error {
@@ -55,7 +61,10 @@ func (a *workingRunArea) files() (fileArea, error) {
 	return lockedWorkspaceArea{fileArea: rootArea{root}, unlock: a.mu.Unlock}, nil
 }
 
-func (p *Platform) workingActivity(ref runtime.TurnActivity) (drive.WorkingActivity, error) {
+func (p *Platform) workingActivity(ctx context.Context, ref runtime.TurnActivity) (drive.WorkingActivity, error) {
+	// The API replica can accept a run into the queue before its run record
+	// is visible on this worker. Its process-local admission lock is remote.
+	p.AwaitRunRecord(ctx, ref.Tenant, ref.RunID, 2*time.Second)
 	r, err := p.runRecordOf(ref.Tenant, ref.RunID)
 	if err != nil {
 		return drive.WorkingActivity{}, err
@@ -64,7 +73,7 @@ func (p *Platform) workingActivity(ref runtime.TurnActivity) (drive.WorkingActiv
 	if thread == "" {
 		thread = r.ID
 	}
-	return drive.WorkingActivity{Tenant: ref.Tenant, Thread: thread, Key: ref.Key, Attempt: ref.Attempt}, nil
+	return drive.WorkingActivity{Tenant: ref.Tenant, Thread: thread, Run: ref.RunID, Key: ref.Key, Attempt: ref.Attempt}, nil
 }
 
 func (p *Platform) withWorkingFiles(inner turn.Runtime) turn.Runtime {
@@ -73,12 +82,15 @@ func (p *Platform) withWorkingFiles(inner turn.Runtime) turn.Runtime {
 		if !ok {
 			return inner.Turn(ctx, def, in, emit)
 		}
-		activity, err := p.workingActivity(ref)
+		activity, err := p.workingActivity(ctx, ref)
 		if err != nil {
 			return turn.Result{}, fmt.Errorf("workspace files: find the run's conversation: %w", err)
 		}
 		if err := p.importScratch(ctx, ref.Tenant, activity.Thread); err != nil {
 			return turn.Result{}, fmt.Errorf("workspace files: import scratch: %w", err)
+		}
+		if _, err := p.Drive.OpenWorkingFiles(ctx, ref.Tenant, activity.Thread, p.now().Add(-SandboxRetention)); err != nil {
+			return turn.Result{}, fmt.Errorf("workspace files: open the conversation's files: %w", err)
 		}
 		attempts := filepath.Join(p.dir, "working-attempts")
 		if err := os.MkdirAll(attempts, 0o700); err != nil {
@@ -99,6 +111,9 @@ func (p *Platform) withWorkingFiles(inner turn.Runtime) turn.Runtime {
 			defer area.mu.Unlock()
 			_ = root.Close()
 		}()
+		if err := root.WriteFile("run", []byte(ref.RunID), 0o600); err != nil {
+			return turn.Result{}, err
+		}
 		if err := root.Mkdir("work", 0o700); err != nil {
 			return turn.Result{}, err
 		}
@@ -125,7 +140,7 @@ func (p *Platform) withWorkingFiles(inner turn.Runtime) turn.Runtime {
 }
 
 func (p *Platform) publishWorkingActivity(ctx context.Context, ref runtime.TurnActivity) error {
-	activity, err := p.workingActivity(ref)
+	activity, err := p.workingActivity(ctx, ref)
 	if err != nil {
 		return err
 	}
@@ -141,7 +156,83 @@ func (p *Platform) publishWorkingActivity(ctx context.Context, ref runtime.TurnA
 	for _, r := range out.Refused {
 		conflicts = append(conflicts, fmt.Sprintf("%s: %s", r.Change.Path, r.Reason))
 	}
-	return p.Runs.RecordSandbox(ref.Tenant, ref.RunID, false, files, conflicts)
+	return p.Runs.RecordSandboxActivity(ref.Tenant, ref.RunID, ref.Key, false, files, conflicts)
+}
+
+func (p *Platform) releaseWorkingFiles(ctx context.Context, run runs.Run) error {
+	rec, err := p.ledger.GetRun(ctx, run.ID)
+	if err != nil {
+		return err
+	}
+	if !rec.Status.Terminal() {
+		return errWorkingRunPending
+	}
+	thread := run.Thread
+	if thread == "" {
+		thread = run.ID
+	}
+	return p.Drive.DiscardWorkingRun(ctx, run.Tenant, thread, run.ID)
+}
+
+var errWorkingRunPending = errors.New("workspace files: waiting for the durable run to finish")
+
+// sweepWorkingAttempts removes host copies abandoned by a worker. A current
+// run may still be using its copy even after a lifecycle message said it ended.
+func (p *Platform) sweepWorkingAttempts(ctx context.Context) {
+	if !p.sharedWorkingFiles() {
+		return
+	}
+	root, err := os.OpenRoot(filepath.Join(p.dir, "working-attempts"))
+	if err != nil {
+		return
+	}
+	defer root.Close()
+	dir, err := root.Open(".")
+	if err != nil {
+		return
+	}
+	defer dir.Close()
+	for ctx.Err() == nil {
+		entries, _ := dir.ReadDir(drive.MaxPage)
+		for _, entry := range entries {
+			if !entry.IsDir() || !strings.HasPrefix(entry.Name(), "turn-") {
+				continue
+			}
+			if !p.finishedWorkingAttempt(ctx, root, entry) {
+				continue
+			}
+			if err := root.RemoveAll(entry.Name()); err != nil {
+				p.log.Warn("platform: a finished run's working copy could not be removed", "error", err)
+			}
+		}
+		if len(entries) < drive.MaxPage {
+			return
+		}
+	}
+}
+
+func (p *Platform) finishedWorkingAttempt(ctx context.Context, root *os.Root, entry fs.DirEntry) bool {
+	info, err := entry.Info()
+	old := err == nil && info.ModTime().Before(p.now().Add(-SandboxRetention))
+	marker := filepath.Join(entry.Name(), "run")
+	st, err := root.Lstat(marker)
+	if errors.Is(err, fs.ErrNotExist) {
+		return old
+	}
+	if err != nil || !st.Mode().IsRegular() {
+		return false
+	}
+	file, err := root.Open(marker)
+	if err != nil {
+		return false
+	}
+	runID, err := io.ReadAll(io.LimitReader(file, 256))
+	_ = file.Close()
+	if err != nil || len(runID) == 0 || len(runID) == 256 {
+		return false
+	}
+	rec, err := p.ledger.GetRun(ctx, string(runID))
+	return (err == nil && rec.Status.Terminal()) || (old && errors.Is(err, drun.ErrNotFound))
 }
 
 type workingTreeArea struct {
@@ -154,7 +245,7 @@ func (p *Platform) workingTreeArea(ctx context.Context, tenant, thread string) (
 	if err := p.importScratch(ctx, tenant, thread); err != nil {
 		return workingTreeArea{}, err
 	}
-	head, err := p.Drive.Head(ctx, tenant, drive.System, drive.Files(thread))
+	head, err := p.Drive.OpenWorkingFiles(ctx, tenant, thread, p.now().Add(-SandboxRetention))
 	return workingTreeArea{store: p.Drive, tenant: tenant, head: head}, err
 }
 

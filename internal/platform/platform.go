@@ -1711,6 +1711,7 @@ func (p *Platform) Run(ctx context.Context) error {
 		defer tick.Stop()
 		for {
 			p.sweepSandboxes()
+			p.sweepWorkingAttempts(ctx)
 			select {
 			case <-ctx.Done():
 				return nil

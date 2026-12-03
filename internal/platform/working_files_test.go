@@ -17,6 +17,9 @@ import (
 	"github.com/urmzd/humagen/pkg/threads"
 	"github.com/urmzd/saige/agent/agenttest"
 	saigetypes "github.com/urmzd/saige/agent/types"
+	"github.com/urmzd/saige/durable/ledger"
+	"github.com/urmzd/saige/durable/queue"
+	"github.com/urmzd/saige/flow/bus"
 	"github.com/urmzd/saige/flow/turn/native"
 )
 
@@ -71,23 +74,26 @@ func TestSharedWorkingFilesAreVisibleOnAnotherReplicaAfterRecordedOutcome(t *tes
 	}
 	var finish sync.Once
 	t.Cleanup(func() { finish.Do(func() { close(model.finish) }) })
-	cfg := platform.Config{Backends: platform.Backends{State: shared, Shared: shared}, Blobs: blobs,
+	cfg := platform.Config{Backends: platform.Backends{State: shared, Shared: shared, Ledger: ledger.NewMemory(), Queue: queue.NewMemory(), Bus: bus.NewMemory()}, Blobs: blobs,
 		AgentOptions: []native.Option{native.WithProvider("files-test", func(native.Spec) (saigetypes.Provider, error) { return model, nil })},
 	}
 	writer := startWith(t, cfg)
 	createWorkingWriter(t, writer)
-	posted := startWorkingWriter(t, writer)
-	select {
-	case <-model.written:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the turn did not reach its post-write model call")
-	}
 	cfg.Workspace = t.TempDir()
+	cfg.Backends.Agents = writer.Agents
 	reader, err := platform.New(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = reader.Close() })
+	reader.DelayRecord(400 * time.Millisecond)
+	// This server admits work; the other platform owns the only worker.
+	posted := startWorkingWriter(t, reader)
+	select {
+	case <-model.written:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the separate worker did not reach its post-write model call")
+	}
 	if _, err := reader.WorkspaceFile(t.Context(), operator, posted.Thread.ID, "note.md"); !errors.Is(err, platform.ErrSandbox) {
 		t.Fatalf("second replica: unrecorded file read returned %v", err)
 	}

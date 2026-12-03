@@ -77,10 +77,7 @@ func (s *Sandbox) merged(isolated bool, files []SandboxFile, conflicts []string)
 		if len(out.Conflicts) >= MaxSandboxConflicts {
 			break
 		}
-		c = clipSandbox(c)
-		if !slices.Contains(out.Conflicts, c) {
-			out.Conflicts = append(out.Conflicts, c)
-		}
+		out.Conflicts = append(out.Conflicts, clipSandbox(c))
 	}
 	return out
 }
@@ -89,6 +86,12 @@ func (s *Sandbox) merged(isolated bool, files []SandboxFile, conflicts []string)
 // copyback refused. It is recorded after the run ended too: an instance is
 // released once the turn is over. A run with no record is skipped.
 func (x *Index) RecordSandbox(tenant, runID string, isolated bool, files []SandboxFile, conflicts []string) error {
+	return x.RecordSandboxActivity(tenant, runID, "", isolated, files, conflicts)
+}
+
+// RecordSandboxActivity projects a recorded activity's file publication once.
+// An empty activity records a write from outside the durable file lifecycle.
+func (x *Index) RecordSandboxActivity(tenant, runID, activity string, isolated bool, files []SandboxFile, conflicts []string) error {
 	if len(files) == 0 && len(conflicts) == 0 {
 		return nil
 	}
@@ -99,6 +102,12 @@ func (x *Index) RecordSandbox(tenant, runID string, isolated bool, files []Sandb
 		}
 		if r == nil {
 			return ErrNotFound
+		}
+		if activity != "" {
+			if slices.Contains(r.sandboxActivities, activity) {
+				return nil
+			}
+			r.sandboxActivities = append(slices.Clone(r.sandboxActivities), activity)
 		}
 		next := r.Sandbox.merged(isolated, files, conflicts)
 		r.Sandbox = &next
