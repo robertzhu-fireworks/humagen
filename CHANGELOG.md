@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.254.1 (2026-12-03)
+
+### Bug Fixes
+
+- **site**: refine run chapters and keyboard focus (#708) ([c13cf59](https://github.com/urmzd/humagen/commit/c13cf5988074ce939d9c196248865d7a54e66540))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.254.0...v0.254.1)
+
+
 ## 0.253.0 (2026-12-03)
 
 ### Features
