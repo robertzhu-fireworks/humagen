@@ -57,7 +57,6 @@ export const help = { label: "Ask on GitHub", href: `${site.repo}/issues` };
 /** Button labels are Title Case, as in the console; a text link is sentence case. */
 export const actions = {
   docs: "Read the docs",
-  run: "See a run",
 };
 
 export const hero = {

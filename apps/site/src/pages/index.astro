@@ -51,7 +51,6 @@ const chapters = journey.chapters.map((chapter) => ({
         <p class="landing-lede">{hero.lede}</p>
         <div class="landing-actions">
           <a class={primaryButton} href={docs.href}>{actions.docs}</a>
-          <a class="site-link" href="#request-title">{actions.run}</a>
         </div>
       </div>
     </section>
@@ -94,12 +93,12 @@ const chapters = journey.chapters.map((chapter) => ({
               </picture>
               <figcaption>
                 <strong>{outcome}</strong>
-                {caption}
+                <p>{caption}</p>
+                <div class="landing-actions landing-caption-links">
+                  {links.map(({ label, href }) => <a class="site-link" href={href}>{label}</a>)}
+                </div>
               </figcaption>
             </figure>
-            <div class="landing-actions landing-chapter-links">
-              {links.map(({ label, href }) => <a class="site-link" href={href}>{label}</a>)}
-            </div>
           </div>
         </section>
       ))

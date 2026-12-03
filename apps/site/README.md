@@ -82,7 +82,7 @@ Start a fresh `make dev-live`, then run `SHOWCASE_PARTS=films make showcase` fro
 - **The flow.** The recorded session is pinned under the bar as the subject of its screen, with the four chapters beside it (under it on a phone, one at a time). It moves to each chapter's moment with the scroll, and fades before it leaves its pin so it never passes under the bar. Link model, skill and tool names to their documentation.
 - **No band behind a section.** No glow, gradient or second background behind the opening or any chapter. The glow behind the opening ended in a visible seam, and the owner called that split not clean (2026-12-03).
 - **One column edge.** The header, every section and the footer start on the same line: 1.25rem from the edge on a phone, 2.5rem from tablet width. The product page's column is 90rem at most, so the session can fill its screen; a document page's is 63rem.
-- **Docs and GitHub in the masthead.** The opening leads with "Read the docs", followed by "See a run". The last chapter links to the deployment options in the docs.
+- **Docs and GitHub in the masthead.** The opening has one action, "Read the docs". The run chapters follow the opening, and the last chapter links to the deployment options in the docs.
 - **One filled primary button per page.** Use the console’s neutral primary colors. Use outline buttons or text links for secondary actions.
 - **Copy** follows `packages/components/src/copy.ts`: Title Case buttons, sentence case elsewhere.
 

@@ -460,6 +460,7 @@ body:has(.landing) .site-header a:focus-visible,
 
 .landing-chapter-inner {
   display: grid;
+  align-items: center;
   width: min(100%, 84rem);
   margin-inline: auto;
   gap: 1.25rem;
@@ -510,9 +511,21 @@ body:has(.landing) .site-header a:focus-visible,
   font-weight: 600;
 }
 
+.landing-caption-links {
+  margin-block-start: 0.125rem;
+}
+
 @media (max-width: 47.99rem) and (max-height: 46rem) {
+  .landing-chapter-inner {
+    gap: 0.875rem;
+  }
+
+  .landing-figure {
+    gap: 0.625rem;
+  }
+
   .landing-frame img {
-    max-block-size: max(14rem, calc(100svh - 22rem));
+    max-block-size: max(14rem, calc(100svh - 25.5rem));
     inline-size: auto;
     object-fit: contain;
   }
@@ -524,25 +537,8 @@ body:has(.landing) .site-header a:focus-visible,
   }
 
   .landing-chapter-inner {
-    grid-template:
-      "copy evidence" 1fr
-      "link evidence" 1fr
-      / minmax(12rem, 2fr) minmax(0, 5fr);
+    grid-template-columns: minmax(12rem, 2fr) minmax(0, 5fr);
     column-gap: clamp(2.5rem, 5vw, 4.75rem);
-  }
-
-  .landing-copy {
-    grid-area: copy;
-    align-self: end;
-  }
-
-  .landing-figure {
-    grid-area: evidence;
-  }
-
-  .landing-chapter-links {
-    grid-area: link;
-    align-self: start;
   }
 
   .landing-copy h2 {
