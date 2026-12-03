@@ -1,4 +1,4 @@
-import { fallbackOf } from "@humagen/render-slack";
+import { fallbackOf } from "@humagen/renderslack";
 import { type SlackApi, SlackError } from "./slack.ts";
 
 /** Slack refused the blocks themselves, not the call. */
@@ -9,7 +9,7 @@ const invalid = (e: unknown) => e instanceof SlackError && INVALID.test(e.code);
 /**
  * Slack, with a call whose blocks Slack refuses as `invalid_blocks` sent
  * again when those blocks hold Slack's own card, carousel or container
- * (render-slack `native.tsx`): first with the same page drawn as sections
+ * (renderslack `native.tsx`): first with the same page drawn as sections
  * (`fallbackOf`), then, when there is no such page or Slack refuses it too,
  * with the message's text alone. A call whose blocks hold none fails as
  * before, since sending it again would fail the same way.

@@ -385,7 +385,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = push ]; then
             echo "ui=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(apps/web/|packages/|scripts/screens/|Makefile$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$)'; then
+          elif git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(apps/console/|packages/|scripts/screens/|Makefile$|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$)'; then
             echo "ui=true" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.changed.outputs.ui == 'true'
@@ -412,9 +412,12 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
 
+  # The required UI job tests the validator locally. This check asks
+  # Slack to validate the rendered payloads over its public endpoint.
   slack-blocks:
     name: Slack Block Kit (allowed to fail)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4

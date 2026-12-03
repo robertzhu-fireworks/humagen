@@ -2,7 +2,7 @@
 
 /*
  * Humagen's own look, as withhumagen.com wears it: the console tokens in
- * packages/render-web/src/theme.css (neutral black and white, a red accent)
+ * packages/renderweb/src/theme.css (neutral black and white, a red accent)
  * and the type in fonts.css. Zensical sets 1rem to 20px, so sizes here are
  * the site's pixel sizes divided by 20.
  */

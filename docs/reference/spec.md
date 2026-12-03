@@ -63,7 +63,7 @@ spec:
     public_url: http://localhost:8080   # where browsers reach the server. Unset, $HUMAGEN_PUBLIC_URL, then this default
     webhook_addr: ""        # a second listener that serves only signed webhooks
     metrics_addr: ""        # a second listener that serves only /metrics, with no sign-in (metrics.md)
-    console: {enabled: true, dir: auto}      # auto finds a built apps/web
+    console: {enabled: true, dir: auto}      # auto finds a built apps/console
     drain_grace: 25s        # after SIGTERM, how long runs in flight may finish before they are handed back
     shutdown_timeout: 10s   # then how long open requests and event streams may take to end
     role: all               # all | api | worker: which parts this process runs (Process roles)

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defaultCopy } from "@humagen/components";
 import type { Approval } from "@humagen/core";
-import { approvalCarousel } from "@humagen/render-slack";
+import { approvalCarousel } from "@humagen/renderslack";
 import { click, OTHER_USER, SUBJECT, settle, TEAM, USER, type World, world } from "./harness.ts";
 import { HumagenError } from "./humagen.ts";
 

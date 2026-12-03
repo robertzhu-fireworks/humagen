@@ -3438,7 +3438,7 @@ export const defaultCopy = {
     fromMessage: "Answer several calls at once from the message that lists them.",
   },
   /**
-   * Slack's own blocks for what waits on a person (render-slack `native.tsx`):
+   * Slack's own blocks for what waits on a person (renderslack `native.tsx`):
    * an approval as a card, several as a carousel, an alert as a card and a
    * question as a container.
    */
@@ -5894,6 +5894,7 @@ export const defaultCopy = {
     backgroundWork: (kind: string, text: string) => `the ${kind} "${text}"`,
     /** The footer under the composer: the approval mode, the AI notice and the usage ring. */
     footer: "Session details",
+    settings: "Session settings",
     more: "More session controls",
     /** The line under a composer. {name} is the product's name. */
     aiNotice: "{name} is AI and can make mistakes.",

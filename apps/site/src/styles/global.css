@@ -1,16 +1,16 @@
 /*
- * The site wears the console's design system: render-web's tokens, type and
+ * The site wears the console's design system: renderweb's tokens, type and
  * utilities (bg-aui-bg, text-aui-muted, border-aui-border, rounded-aui-lg),
  * imported, not copied. This file adds only what a document page needs and
- * the console keeps in apps/web/src/styles.css.
+ * the console keeps in apps/console/src/styles.css.
  */
 @import "tailwindcss";
-@import "@humagen/render-web/theme.css";
-@import "@humagen/render-web/fonts.css";
+@import "@humagen/renderweb/theme.css";
+@import "@humagen/renderweb/fonts.css";
 
-@source "../../../../packages/render-web/src/ui/button.tsx";
+@source "../../../../packages/renderweb/src/ui/button.tsx";
 
-/* As apps/web/src/styles.css sets them. */
+/* As apps/console/src/styles.css sets them. */
 @theme inline {
   --font-humagen-display: var(--foundation-font-sans);
 }
@@ -485,18 +485,16 @@ a.site-link:hover {
   display: block;
 }
 
-/*
- * The product page is one surface from the opening to the footer: no glow,
- * band or second background behind any part (2026-12-03, "the split is not
- * clean"). Its column is wider than a document page's, so the recorded
- * session can be the subject of its screen; the header and footer share it.
- */
-body:has(.landing)::before {
-  content: none;
+/* The sticky masthead shares each viewport with one complete chapter. */
+html:has(.landing) {
+  --landing-header: calc(3.5rem + 1px);
+  scroll-behavior: auto;
+  scroll-padding-block-start: var(--landing-header);
+  scroll-snap-type: y mandatory;
 }
 
-body:has(.landing) .site-header {
-  border-bottom-color: transparent;
+body:has(.landing)::before {
+  content: none;
 }
 
 body:has(.landing) .site-header .site-frame,
@@ -505,440 +503,168 @@ body:has(.landing) footer .site-frame {
   border-inline: 0;
 }
 
-/*
- * The bar arrives once the title card has gone by: the card is the brand.
- * Focus brings it back at once, and without JavaScript it is always there.
- */
-@media (prefers-reduced-motion: no-preference) {
-  .js body:has(.landing) .site-header {
-    opacity: var(--landing-head, 0);
-  }
-
-  .js body:has(.landing):not([data-head]) .site-header:not(:focus-within) {
-    pointer-events: none;
-  }
-
-  .js body:has(.landing) .site-header:focus-within {
-    opacity: 1;
-  }
+body:has(.landing) footer {
+  scroll-snap-align: end;
 }
 
-/*
- * The opening: the mark's whole act at the centre of the screen (MarkIntro),
- * then a line drawn under it that turns over into the name, as the console's
- * splash had it (#642), then the headline and the one button. Timed from the
- * act's rest (--rest). With less motion asked for, it is all there and still.
- */
-.landing-intro {
+.landing-intro,
+.landing-chapter {
   display: grid;
-  min-height: calc(100svh - 3.5rem);
+  min-block-size: calc(100svh - var(--landing-header));
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.landing-intro {
   place-items: center;
   padding: 2rem 1.25rem;
-  --landing-mark: clamp(6rem, 4rem + 6vw, 8.5rem);
 }
 
-/*
- * The card has a fixed height that holds everything under the mark, so the
- * mark's place never depends on how the text sets: a late font cannot move
- * the act. The card starts lowered by half of what stands under the mark, so
- * the act plays with the mark alone at the centre of the screen.
- */
 .landing-card {
-  --landing-card: calc(var(--landing-mark) * 1.9 + 19.25rem);
-  --landing-shift: calc((var(--landing-card) - var(--landing-mark)) / 2);
-  display: flex;
-  width: 100%;
-  height: var(--landing-card);
-  flex-direction: column;
-  align-items: center;
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
   text-align: center;
 }
 
 .landing-mark .mark-intro {
-  --mark-intro-size: var(--landing-mark);
+  --mark-intro-size: clamp(5rem, 4rem + 5vw, 8rem);
 }
 
-.landing-name {
-  position: relative;
-  width: 4.4em;
-  margin-top: calc(var(--landing-mark) * 0.36);
-  font-size: calc(var(--landing-mark) * 0.54);
-}
-
-.landing-name p {
-  font-weight: 600;
-  line-height: 1;
-}
-
-.landing-rule {
-  position: absolute;
-  inset-inline: 0;
-  top: 50%;
-  height: 2px;
-  margin-top: -1px;
-  border-radius: 999px;
-  background: var(--aui-fg);
-  opacity: 0;
-  pointer-events: none;
-}
-
-.landing-card h1 {
-  max-width: 18ch;
-  margin-top: 2rem;
-  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
-  font-weight: 600;
-  line-height: 1.08;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
-}
-
-.landing-lede {
-  max-width: 44ch;
-  margin-top: 0.9rem;
-  color: var(--aui-muted);
-  font-size: clamp(1rem, 1.4vw, 1.125rem);
-  text-wrap: pretty;
-}
-
-.landing-cta {
-  min-height: 2.75rem;
-  margin-top: 1.5rem;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .landing-card {
-    animation: landing-settle 1100ms cubic-bezier(0.65, 0, 0.35, 1) calc(var(--rest) + 150ms) both;
-  }
-
-  .landing-rule {
-    animation:
-      landing-rule 520ms cubic-bezier(0.65, 0, 0.35, 1) calc(var(--rest) + 200ms) both,
-      landing-edge 620ms cubic-bezier(0.5, 0, 0.2, 1) calc(var(--rest) + 780ms) forwards;
-  }
-
-  .landing-name p {
-    animation: landing-flip 620ms cubic-bezier(0.5, 0, 0.2, 1) calc(var(--rest) + 780ms) both;
-  }
-
-  .landing-card h1 {
-    animation: landing-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--rest) + 1500ms) both;
-  }
-
-  .landing-lede {
-    animation: landing-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--rest) + 1750ms) both;
-  }
-
-  .landing-cta {
-    animation: landing-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--rest) + 2000ms) both;
-  }
-}
-
-/*
- * The act plays once a session (the inline script in index.astro). After
- * that, and as soon as anything takes focus, the opening is its last frame:
- * the still mark, the name and the headline.
- */
 .intro-seen .landing-mark .mark-intro-solid {
   display: none !important;
 }
 
-.intro-seen .landing-mark .mark-intro-flat,
-.intro-seen .landing-card,
-.intro-seen .landing-name p,
-.intro-seen .landing-rule,
-.intro-seen .landing-card h1,
-.intro-seen .landing-lede,
-.intro-seen .landing-cta {
+.intro-seen .landing-mark .mark-intro-flat {
   animation: none !important;
 }
 
-/* The card starts lowered so the mark is alone at the centre, then settles. */
-@keyframes landing-settle {
-  from {
-    translate: 0 var(--landing-shift);
-  }
-}
-
-/* The line is drawn from its middle out. */
-@keyframes landing-rule {
-  from {
-    opacity: 1;
-    scale: 0 1;
-  }
-  to {
-    opacity: 1;
-    scale: 1 1;
-  }
-}
-
-/* It turns over about its own length, away from the viewer, and is edge on to nothing. */
-@keyframes landing-edge {
-  from {
-    opacity: 1;
-    transform: perspective(40rem) rotateX(0deg);
-  }
-  to {
-    opacity: 0;
-    transform: perspective(40rem) rotateX(90deg);
-  }
-}
-
-/* The name turns up about the same line, from edge on to face on. */
-@keyframes landing-flip {
-  0% {
-    opacity: 0;
-    transform: perspective(40rem) rotateX(-90deg);
-  }
-  1% {
-    opacity: 1;
-    transform: perspective(40rem) rotateX(-89deg);
-  }
-  100% {
-    opacity: 1;
-    transform: perspective(40rem) rotateX(0deg);
-  }
-}
-
-@keyframes landing-rise {
-  from {
-    opacity: 0;
-    translate: 0 6px;
-  }
-}
-
-/*
- * The flow: the recorded session pinned under the bar as the subject of the
- * screen, the four chapters beside it. The session moves to each chapter's
- * moment as the reader scrolls (the page's script). Without JavaScript the
- * chapters are a plain list and the film shows its last frame.
- */
-.landing-stage {
-  display: grid;
-  width: min(100% - 2.5rem, 90rem);
-  margin-inline: auto;
-  gap: 1.25rem;
-  padding-block: 1.5rem 4rem;
-}
-
-.landing-steps {
-  display: grid;
-  gap: 1.25rem;
-}
-
-/* A chapter is marked on its rule; its text keeps full contrast, never dimmed. */
-.landing-step {
-  padding-left: 1rem;
-  border-left: 2px solid var(--aui-border);
-}
-
-.landing-number {
-  display: block;
-  color: var(--aui-muted);
-  font: 0.8125rem var(--font-aui-mono);
-}
-
-.landing-step h3 {
-  margin-top: 0.15rem;
-  font-size: 1.25rem;
+.landing-card h1,
+.landing-copy h2 {
+  font-size: clamp(2rem, 1.45rem + 2.4vw, 4rem);
   font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
 }
 
-.landing-step p {
-  margin-top: 0.3rem;
+.landing-card h1 {
+  max-width: 19ch;
+}
+
+.landing-lede,
+.landing-copy p {
+  max-width: 43ch;
   color: var(--aui-muted);
+  font-size: clamp(1rem, 0.9rem + 0.35vw, 1.1875rem);
   text-wrap: pretty;
 }
 
-.landing-links {
+.landing-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 1rem;
+  align-items: center;
+  gap: 0 1.25rem;
 }
 
-.landing-links a {
+.landing-card .landing-actions {
+  justify-content: center;
+}
+
+.landing-actions a {
   display: inline-flex;
   min-height: 2.75rem;
   align-items: center;
+  gap: 0.375rem;
 }
 
-.landing-film figcaption {
-  margin-top: 0.5rem;
-  color: var(--aui-muted);
-  font-size: 0.875rem;
+.landing-chapter {
+  border-block-start: 1px solid var(--aui-border);
+  align-items: center;
+  padding: clamp(1.25rem, 2.8svh, 2.5rem) 1.25rem;
 }
 
-.landing-screen {
+.landing-chapter-inner {
+  display: grid;
+  width: min(100%, 84rem);
+  margin-inline: auto;
+  gap: 1rem;
+}
+
+.landing-copy {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.landing-figure {
+  display: grid;
+  min-width: 0;
+  align-content: center;
+  justify-items: start;
+  gap: 0.75rem;
+}
+
+.landing-frame {
+  display: block;
+  max-width: 100%;
   overflow: hidden;
-  aspect-ratio: 3 / 4;
   border: 1px solid var(--aui-border);
   border-radius: var(--radius-aui-lg);
   background: var(--aui-bg);
-  box-shadow: var(--aui-shadow-md);
 }
 
-.landing-screen video,
-.landing-screen img {
-  display: none;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transform-origin: 50% 50%;
-}
-
-.landing-screen img {
+.landing-frame img {
   display: block;
+  max-inline-size: 100%;
+  height: auto;
 }
 
-/* The film in the reader's theme and at the reader's width. */
-.js .landing-screen .theme-light.film-phone {
-  display: block;
+.landing-figure figcaption {
+  max-width: 65ch;
+  color: var(--aui-muted);
+  font-size: 0.875rem;
+  text-wrap: pretty;
+}
+
+@media (max-width: 47.99rem) and (max-height: 46rem) {
+  .landing-frame img {
+    max-block-size: max(14rem, calc(100svh - 22rem));
+    inline-size: auto;
+    object-fit: contain;
+  }
 }
 
 @media (min-width: 48rem) {
-  .landing-stage {
-    width: min(100% - 5rem, 90rem);
-    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
-    align-items: center;
-    gap: 3rem;
+  .landing-chapter {
+    padding-inline: clamp(2rem, 4vw, 4rem);
   }
 
-  .landing-screen {
-    aspect-ratio: 16 / 10;
+  .landing-chapter-inner {
+    grid-template:
+      "copy evidence" 1fr
+      "link evidence" 1fr
+      / minmax(12rem, 2fr) minmax(0, 5fr);
+    gap: 1rem clamp(2rem, 4vw, 3.5rem);
   }
 
-  .landing-film {
-    justify-self: end;
-    width: min(100%, calc((100svh - 3.5rem - 5.5rem) * 1.6));
+  .landing-copy {
+    grid-area: copy;
+    align-self: end;
   }
 
-  .js .landing-screen .theme-light.film-phone {
-    display: none;
+  .landing-figure {
+    grid-area: evidence;
   }
 
-  .js .landing-screen .theme-light.film-wide {
-    display: block;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root.js:not([data-theme="light"]) .landing-screen .theme-light {
-    display: none;
+  .landing-chapter-links {
+    grid-area: link;
+    align-self: start;
   }
 
-  :root.js:not([data-theme="light"]) .landing-screen .theme-dark.film-phone {
-    display: block;
-  }
-}
-
-@media (prefers-color-scheme: dark) and (min-width: 48rem) {
-  :root.js:not([data-theme="light"]) .landing-screen .theme-dark.film-phone {
-    display: none;
-  }
-
-  :root.js:not([data-theme="light"]) .landing-screen .theme-dark.film-wide {
-    display: block;
-  }
-}
-
-.js[data-theme="dark"] .landing-screen .theme-light {
-  display: none;
-}
-
-.js[data-theme="dark"] .landing-screen .theme-dark.film-phone {
-  display: block;
-}
-
-@media (min-width: 48rem) {
-  .js[data-theme="dark"] .landing-screen .theme-dark.film-phone {
-    display: none;
-  }
-
-  .js[data-theme="dark"] .landing-screen .theme-dark.film-wide {
-    display: block;
-  }
-}
-
-/*
- * With JavaScript and motion allowed, the flow is pinned and walked by the
- * scroll, and the chapter in view is marked. With less motion asked for it
- * stays a plain list beside the film's last frame.
- */
-@media (prefers-reduced-motion: no-preference) {
-  .js .landing-flow {
-    height: 420vh;
-  }
-
-  .js .landing-stage {
-    position: sticky;
-    top: 3.5rem;
-    height: calc(100svh - 3.5rem);
-    align-content: start;
-    padding-block: 1.5rem;
-  }
-
-  .js .landing-step:not([data-current]) h3 {
-    color: var(--aui-muted);
-  }
-
-  .js .landing-step[data-current] {
-    border-left-color: var(--aui-fg);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) and (min-width: 48rem) {
-  .js .landing-stage {
-    align-content: center;
-  }
-}
-
-/* On a phone the film leads, and one chapter stands under it at a time, in one place. */
-@media (prefers-reduced-motion: no-preference) and (max-width: 47.99rem) {
-  .js .landing-stage {
-    grid-template-rows: minmax(0, max-content) auto;
-  }
-
-  .js .landing-film {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto;
-    order: -1;
-  }
-
-  /* Give the first row its full-width aspect ratio when there is room.
-   * The stage can shrink that row before any chapter link leaves the screen. */
-  .js .landing-film::before {
-    grid-area: 1 / 1;
-    aspect-ratio: 3 / 4;
-    content: "";
-  }
-
-  .js .landing-screen {
-    grid-area: 1 / 1;
-    max-width: 100%;
-    height: 100%;
-    justify-self: center;
-  }
-
-  .js .landing-steps {
-    grid-template-areas: "step";
-  }
-
-  .js .landing-step {
-    grid-area: step;
-    border-left: 0;
-    padding-left: 0;
-  }
-
-  .js .landing-step:not([data-current]) {
-    visibility: hidden;
-  }
-
-  .js .landing-step h3 {
-    font-size: 1.125rem;
-  }
-
-  .js .landing-step p {
-    font-size: 0.9375rem;
+  .landing-copy h2 {
+    font-size: clamp(1.75rem, 1.15rem + 2.1vw, 3.375rem);
+    text-wrap: initial;
   }
 }

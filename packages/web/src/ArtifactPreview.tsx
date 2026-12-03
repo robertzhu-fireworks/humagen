@@ -8,7 +8,7 @@ import {
   ExternalLinkIcon,
   phaseLabel,
   XIcon,
-} from "@humagen/render-web";
+} from "@humagen/renderweb";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 function Body({ file }: { file: FileProps }) {

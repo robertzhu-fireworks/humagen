@@ -33,7 +33,7 @@ import {
   ItemStopsContext,
   ShimmerVerb,
   useNow,
-} from "@humagen/render-web";
+} from "@humagen/renderweb";
 import {
   createContext,
   type MouseEvent,

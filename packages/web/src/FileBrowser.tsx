@@ -1,10 +1,10 @@
-import { ChevronDownIcon, FileIcon, FolderIcon } from "@humagen/render-web";
-import { Button } from "@humagen/render-web/ui/button";
+import { ChevronDownIcon, FileIcon, FolderIcon } from "@humagen/renderweb";
+import { Button } from "@humagen/renderweb/ui/button";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@humagen/render-web/ui/collapsible";
+} from "@humagen/renderweb/ui/collapsible";
 import { type ReactNode, useState } from "react";
 import { Inspector } from "./Inspector.tsx";
 

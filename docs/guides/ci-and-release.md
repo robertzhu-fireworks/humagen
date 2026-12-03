@@ -105,7 +105,7 @@ after it check out the tag, so what they build carries that commit's
 changelog and version. The Go module needs no publishing; the tag is the
 version `go get` resolves.
 
-The binaries carry the web console: the job builds `apps/web/dist`, copies it
+The binaries carry the web console: the job builds `apps/console/dist`, copies it
 to `internal/console/dist` and builds with `-tags embedconsole` (`make
 release-build` locally). They do not carry the Slack app, which runs under
 Node from `apps/slack`; the image has it.
@@ -119,4 +119,3 @@ The image and chart jobs re-run safely: `imagetools create` points the tags at
 the same digest, and `helm push` of the same version replaces it. The binaries
 job uploads with `--clobber`. If a job fails after the tag exists, re-run that
 job from the run's page.
-

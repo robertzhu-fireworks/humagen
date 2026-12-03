@@ -37,13 +37,8 @@ export function llmsTxt(): string {
   out.push(`- [${help.label}](${help.href}): questions and bug reports`, "");
 
   out.push(`## ${journey.heading}`, "");
-  for (const chapter of [
-    journey.session,
-    journey.agents,
-    journey.review,
-    journey.deploy,
-  ] as const) {
-    out.push(`### ${chapter.title}`, chapter.body, "");
+  for (const chapter of journey.chapters) {
+    out.push(`### ${chapter.title}`, chapter.body, "", chapter.caption, "");
     out.push(
       chapter.links.map((l) => `[${l.label}](${new URL(l.href, site.url).href})`).join(" · "),
       "",

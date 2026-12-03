@@ -377,7 +377,7 @@ inferred expertise, each with Correct and Remove.
 | Semantic extraction, entity resolution, provenance, corpus filter on traversal | saige `rag/knowledge/graph` (group is the workspace; corpus membership is a new node and edge property) |
 | Corpus tool builder and agent grant `knowledge.corpora` | humagen `internal/platform`, spec field in `pkg/spec` |
 | Retrieval evals | humagen `pkg/evals` |
-| API `/api/corpora` and the console pages | humagen `api/openapi.yaml`, `apps/web` |
+| API `/api/corpora` and the console pages | humagen `api/openapi.yaml`, `apps/console` |
 
 ## Order
 

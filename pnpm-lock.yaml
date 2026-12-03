@@ -33,124 +33,7 @@ importers:
         specifier: ^5.0.3
         version: 5.0.5(@types/node@26.6.5)(happy-dom@21.0.3)(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
-  apps/site:
-    dependencies:
-      '@humagen/render-web':
-        specifier: workspace:*
-        version: link:../../packages/render-web
-      '@humagen/web':
-        specifier: workspace:*
-        version: link:../../packages/web
-      astro:
-        specifier: 7.4.2
-        version: 7.4.2(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
-      react:
-        specifier: ^19.3.0
-        version: 19.3.1
-      react-dom:
-        specifier: ^19.3.0
-        version: 19.3.1(react@19.3.1)
-    devDependencies:
-      '@fontsource/ibm-plex-mono':
-        specifier: ^5.3.0
-        version: 5.3.0
-      '@fontsource/ibm-plex-sans':
-        specifier: ^5.3.0
-        version: 5.3.0
-      '@resvg/resvg-js':
-        specifier: ^2.6.2
-        version: 2.6.2
-      '@tailwindcss/vite':
-        specifier: ^4.3.3
-        version: 4.3.3(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      '@types/node':
-        specifier: ^26.6.4
-        version: 26.6.5
-      '@types/react':
-        specifier: ^19.3.0
-        version: 19.3.0
-      '@types/react-dom':
-        specifier: ^19.3.0
-        version: 19.3.0(@types/react@19.3.0)
-      satori:
-        specifier: ^0.63.2
-        version: 0.63.2
-      tailwindcss:
-        specifier: ^4.3.3
-        version: 4.3.3
-
-  apps/slack:
-    dependencies:
-      '@humagen/adapter':
-        specifier: workspace:*
-        version: link:../../packages/adapter
-      '@humagen/components':
-        specifier: workspace:*
-        version: link:../../packages/components
-      '@humagen/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@humagen/render-slack':
-        specifier: workspace:*
-        version: link:../../packages/render-slack
-      react:
-        specifier: ^19.3.0
-        version: 19.3.1
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
-    devDependencies:
-      '@biomejs/biome':
-        specifier: 2.2.4
-        version: 2.2.4
-      '@humagen/render-web':
-        specifier: workspace:*
-        version: link:../../packages/render-web
-      '@types/node':
-        specifier: ^26.6.4
-        version: 26.6.5
-      '@types/react':
-        specifier: ^19.3.0
-        version: 19.3.0
-      '@types/react-dom':
-        specifier: ^19.3.0
-        version: 19.3.0(@types/react@19.3.0)
-      react-dom:
-        specifier: ^19.3.0
-        version: 19.3.1(react@19.3.1)
-      typescript:
-        specifier: ^6.0.0
-        version: 6.0.3
-
-  apps/slack-sandbox:
-    dependencies:
-      '@humagen/components':
-        specifier: workspace:*
-        version: link:../../packages/components
-      '@humagen/core':
-        specifier: workspace:*
-        version: link:../../packages/core
-      '@humagen/primitives':
-        specifier: workspace:*
-        version: link:../../packages/primitives
-      '@humagen/render-slack':
-        specifier: workspace:*
-        version: link:../../packages/render-slack
-      '@humagen/slack-host':
-        specifier: workspace:*
-        version: link:../../packages/slack-host
-      react:
-        specifier: ^19.3.0
-        version: 19.3.1
-    devDependencies:
-      '@types/node':
-        specifier: ^26.6.4
-        version: 26.6.5
-      tsx:
-        specifier: ^4.23.15
-        version: 4.23.15
-
-  apps/web:
+  apps/console:
     dependencies:
       '@humagen/adapter':
         specifier: workspace:*
@@ -164,9 +47,9 @@ importers:
       '@humagen/primitives':
         specifier: workspace:*
         version: link:../../packages/primitives
-      '@humagen/render-web':
+      '@humagen/renderweb':
         specifier: workspace:*
-        version: link:../../packages/render-web
+        version: link:../../packages/renderweb
       '@humagen/web':
         specifier: workspace:*
         version: link:../../packages/web
@@ -226,6 +109,123 @@ importers:
         specifier: ^8.3.3
         version: 8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 
+  apps/site:
+    dependencies:
+      '@humagen/renderweb':
+        specifier: workspace:*
+        version: link:../../packages/renderweb
+      '@humagen/web':
+        specifier: workspace:*
+        version: link:../../packages/web
+      astro:
+        specifier: 7.4.2
+        version: 7.4.2(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+      react:
+        specifier: ^19.3.0
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.0
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@fontsource/ibm-plex-mono':
+        specifier: ^5.3.0
+        version: 5.3.0
+      '@fontsource/ibm-plex-sans':
+        specifier: ^5.3.0
+        version: 5.3.0
+      '@resvg/resvg-js':
+        specifier: ^2.6.2
+        version: 2.6.2
+      '@tailwindcss/vite':
+        specifier: ^4.3.3
+        version: 4.3.3(vite@8.3.4(@types/node@26.6.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@types/node':
+        specifier: ^26.6.4
+        version: 26.6.5
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      satori:
+        specifier: ^0.63.2
+        version: 0.63.2
+      tailwindcss:
+        specifier: ^4.3.3
+        version: 4.3.3
+
+  apps/slack:
+    dependencies:
+      '@humagen/adapter':
+        specifier: workspace:*
+        version: link:../../packages/adapter
+      '@humagen/components':
+        specifier: workspace:*
+        version: link:../../packages/components
+      '@humagen/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@humagen/renderslack':
+        specifier: workspace:*
+        version: link:../../packages/renderslack
+      react:
+        specifier: ^19.3.0
+        version: 19.3.1
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 2.2.4
+        version: 2.2.4
+      '@humagen/renderweb':
+        specifier: workspace:*
+        version: link:../../packages/renderweb
+      '@types/node':
+        specifier: ^26.6.4
+        version: 26.6.5
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.0)
+      react-dom:
+        specifier: ^19.3.0
+        version: 19.3.1(react@19.3.1)
+      typescript:
+        specifier: ^6.0.0
+        version: 6.0.3
+
+  apps/slacksandbox:
+    dependencies:
+      '@humagen/components':
+        specifier: workspace:*
+        version: link:../../packages/components
+      '@humagen/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@humagen/primitives':
+        specifier: workspace:*
+        version: link:../../packages/primitives
+      '@humagen/renderslack':
+        specifier: workspace:*
+        version: link:../../packages/renderslack
+      '@humagen/slackhost':
+        specifier: workspace:*
+        version: link:../../packages/slackhost
+      react:
+        specifier: ^19.3.0
+        version: 19.3.1
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.4
+        version: 26.6.5
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+
   examples/ui/basic:
     dependencies:
       '@humagen/components':
@@ -234,12 +234,12 @@ importers:
       '@humagen/core':
         specifier: workspace:*
         version: link:../../../packages/core
-      '@humagen/render-slack':
+      '@humagen/renderslack':
         specifier: workspace:*
-        version: link:../../../packages/render-slack
-      '@humagen/render-web':
+        version: link:../../../packages/renderslack
+      '@humagen/renderweb':
         specifier: workspace:*
-        version: link:../../../packages/render-web
+        version: link:../../../packages/renderweb
       react:
         specifier: ^19.3.0
         version: 19.3.1
@@ -298,7 +298,7 @@ importers:
         specifier: ^19
         version: 19.3.1
 
-  packages/render-slack:
+  packages/renderslack:
     dependencies:
       '@humagen/components':
         specifier: workspace:*
@@ -320,7 +320,7 @@ importers:
         specifier: ^0.33.1
         version: 0.33.1(@types/react@19.3.0)
 
-  packages/render-web:
+  packages/renderweb:
     dependencies:
       '@fontsource-variable/ibm-plex-sans':
         specifier: ^5.3.0
@@ -365,7 +365,7 @@ importers:
         specifier: ^3.4.0
         version: 3.7.0
 
-  packages/slack-host:
+  packages/slackhost:
     dependencies:
       '@humagen/components':
         specifier: workspace:*
@@ -373,9 +373,9 @@ importers:
       '@humagen/core':
         specifier: workspace:*
         version: link:../core
-      '@humagen/render-slack':
+      '@humagen/renderslack':
         specifier: workspace:*
-        version: link:../render-slack
+        version: link:../renderslack
       react:
         specifier: ^19
         version: 19.3.1
@@ -391,9 +391,9 @@ importers:
       '@humagen/primitives':
         specifier: workspace:*
         version: link:../primitives
-      '@humagen/render-web':
+      '@humagen/renderweb':
         specifier: workspace:*
-        version: link:../render-web
+        version: link:../renderweb
       bot-avatars:
         specifier: 0.2.2
         version: 0.2.2(react@19.3.1)

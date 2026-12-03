@@ -4,9 +4,9 @@ A Socket Mode Slack app that answers through Humagen. It is a client of
 Humagen's HTTP API and holds no rendering of its own: a run's events go
 through [`@humagen/adapter`](../../packages/adapter), the same adapter the
 console uses, into one shared UI turn, and that turn is rendered by
-`@humagen/render-slack`. A run reads the same in Slack and in the console.
+`@humagen/renderslack`. A run reads the same in Slack and in the console.
 
-It is the experience of Humagen's Slack sandbox (`apps/slack-sandbox` in
+It is the experience of Humagen's Slack sandbox (`apps/slacksandbox` in
 Humagen), driven by real runs instead of fixtures. For how it relates to the Go
 webhook connector, see [Slack](../../docs/reference/slack.md#two-ways-to-answer-in-slack).
 

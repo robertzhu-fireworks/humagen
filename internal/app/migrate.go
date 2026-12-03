@@ -20,6 +20,7 @@ import (
 
 const migrateUsage = `usage: humagen migrate sessions -state postgres [-tenant NAME] [-server-tenant NAME] [-apply]
        humagen migrate journal -state postgres [-tenant NAME] [-unmatched leave|replace] [-apply]
+       humagen migrate working-blobs -tenant NAME -storage KIND [storage flags] [-apply]
 
 Each migration runs once, after the release that needs it. It reads the
 stores -state names (postgres reads $HUMAGEN_POSTGRES_URL) and writes
@@ -65,7 +66,11 @@ journal   rewrites each journaled request to the request as it was asked,
           index holds it in none. Apply it once every server runs this
           release. It reads one tenant at a time, a page at a time, and
           writes every record of an entry together, at the version it read.
-          It prints counts and record keys, never the text of an entry.`
+          It prints counts and record keys, never the text of an entry.
+
+working-blobs  previews or removes unreferenced Drive content. Applying it
+               requires every process sharing the database and blob store
+               to be stopped until the sweep finishes.`
 
 // migrateCmd runs humagen migrate.
 func migrateCmd(args []string, out io.Writer) error {
@@ -78,6 +83,8 @@ func migrateCmd(args []string, out io.Writer) error {
 		return migrateSessions(context.Background(), args[1:], out, os.Getenv)
 	case "journal":
 		return migrateJournal(context.Background(), args[1:], out, os.Getenv)
+	case "working-blobs":
+		return migrateWorkingBlobs(context.Background(), args[1:], out, os.Getenv)
 	}
 	fmt.Fprintln(out, migrateUsage)
 	return fmt.Errorf("unknown migration %q", args[0])

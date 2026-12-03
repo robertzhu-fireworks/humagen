@@ -1,5 +1,5 @@
-import { CheckIcon, FolderIcon } from "@humagen/render-web";
-import { Button } from "@humagen/render-web/ui/button";
+import { CheckIcon, FolderIcon } from "@humagen/renderweb";
+import { Button } from "@humagen/renderweb/ui/button";
 import { type ReactNode, useState } from "react";
 import { Inspector } from "./Inspector.tsx";
 

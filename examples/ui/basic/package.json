@@ -1,6 +1,6 @@
 {
-  "name": "@humagen/example-basic",
-  "version": "0.252.0",
+  "name": "@humagen/examplebasic",
+  "version": "0.252.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,8 +9,8 @@
   "dependencies": {
     "@humagen/components": "workspace:*",
     "@humagen/core": "workspace:*",
-    "@humagen/render-slack": "workspace:*",
-    "@humagen/render-web": "workspace:*",
+    "@humagen/renderslack": "workspace:*",
+    "@humagen/renderweb": "workspace:*",
     "react": "^19.3.0"
   }
 }

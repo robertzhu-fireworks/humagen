@@ -48,7 +48,7 @@
   },
   "overrides": [
     {
-      "includes": ["apps/web/**"],
+      "includes": ["apps/console/**"],
       "linter": {
         "rules": {
           "a11y": "warn",

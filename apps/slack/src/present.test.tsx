@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Turn } from "@humagen/core";
 import { doneTurn, streamingTurn, waitingTurn } from "@humagen/core/fixtures";
-import { STATUS_TEXT_CHARS } from "@humagen/render-slack";
+import { STATUS_TEXT_CHARS } from "@humagen/renderslack";
 import { CHANNEL, FakeSlack, TEAM, USER } from "./harness.ts";
 import { Presenter, STATUS_LINE_EVERY_MS } from "./present.tsx";
 

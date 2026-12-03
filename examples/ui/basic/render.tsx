@@ -1,7 +1,7 @@
 import { TurnView } from "@humagen/components";
 import { replay } from "@humagen/core";
-import { renderToSlack } from "@humagen/render-slack";
-import { WebSurface } from "@humagen/render-web";
+import { renderToSlack } from "@humagen/renderslack";
+import { WebSurface } from "@humagen/renderweb";
 
 // One stream of events from any runtime...
 const turn = replay([

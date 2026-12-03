@@ -1,73 +1,181 @@
-# Screenshots of the web console. Start `make dev` and `make web`, then run `teasr run`.
-
+# Start make dev-live and make web, then make showcase-frames for the four
+# recorded conversations. Run teasr run from the repository root.
 [output]
-dir = "./showcase"
-
-[[output.formats]]
-output_type = "png"
+dir = "./apps/site/src/assets/demo"
+formats = [{ output_type = "png" }]
 
 [[scenes]]
 type = "web"
-name = "home"
-uri = "http://127.0.0.1:5173/"
-viewport = { width = 1440, height = 900 }
-
-[[scenes.interactions]]
-type = "wait"
-duration = 1500
-
-[[scenes.interactions]]
-type = "snapshot"
+name = "request-light-wide"
+uri = "http://127.0.0.1:4174/request-light-wide"
+viewport = { width = 800, height = 500 }
+color_scheme = "light"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
 
 [[scenes]]
 type = "web"
-name = "runs"
-uri = "http://127.0.0.1:5173/?view=runs"
-viewport = { width = 1440, height = 900 }
-
-[[scenes.interactions]]
-type = "wait"
-duration = 1500
-
-[[scenes.interactions]]
-type = "snapshot"
+name = "request-light-phone"
+uri = "http://127.0.0.1:4174/request-light-phone"
+viewport = { width = 350, height = 430 }
+color_scheme = "light"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
 
 [[scenes]]
 type = "web"
-name = "agents"
-uri = "http://127.0.0.1:5173/?view=agents"
-viewport = { width = 1440, height = 900 }
-
-[[scenes.interactions]]
-type = "wait"
-duration = 1500
-
-[[scenes.interactions]]
-type = "snapshot"
+name = "request-dark-wide"
+uri = "http://127.0.0.1:4174/request-dark-wide"
+viewport = { width = 800, height = 500 }
+color_scheme = "dark"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
 
 [[scenes]]
 type = "web"
-name = "analytics"
-uri = "http://127.0.0.1:5173/?view=analytics"
-viewport = { width = 1440, height = 900 }
-
-[[scenes.interactions]]
-type = "wait"
-duration = 1500
-
-[[scenes.interactions]]
-type = "snapshot"
+name = "request-dark-phone"
+uri = "http://127.0.0.1:4174/request-dark-phone"
+viewport = { width = 350, height = 430 }
+color_scheme = "dark"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
 
 [[scenes]]
 type = "web"
-name = "primitives"
-uri = "http://127.0.0.1:5173/gallery.html"
-viewport = { width = 1280, height = 900 }
-full_page = true
+name = "parallel-light-wide"
+uri = "http://127.0.0.1:4174/parallel-light-wide"
+viewport = { width = 800, height = 500 }
+color_scheme = "light"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
 
-[[scenes.interactions]]
-type = "wait"
-duration = 1500
+[[scenes]]
+type = "web"
+name = "parallel-light-phone"
+uri = "http://127.0.0.1:4174/parallel-light-phone"
+viewport = { width = 350, height = 430 }
+color_scheme = "light"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
 
-[[scenes.interactions]]
-type = "snapshot"
+[[scenes]]
+type = "web"
+name = "parallel-dark-wide"
+uri = "http://127.0.0.1:4174/parallel-dark-wide"
+viewport = { width = 800, height = 500 }
+color_scheme = "dark"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "parallel-dark-phone"
+uri = "http://127.0.0.1:4174/parallel-dark-phone"
+viewport = { width = 350, height = 430 }
+color_scheme = "dark"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "approval-light-wide"
+uri = "http://127.0.0.1:4174/approval-light-wide"
+viewport = { width = 800, height = 500 }
+color_scheme = "light"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "approval-light-phone"
+uri = "http://127.0.0.1:4174/approval-light-phone"
+viewport = { width = 350, height = 430 }
+color_scheme = "light"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "approval-dark-wide"
+uri = "http://127.0.0.1:4174/approval-dark-wide"
+viewport = { width = 800, height = 500 }
+color_scheme = "dark"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "approval-dark-phone"
+uri = "http://127.0.0.1:4174/approval-dark-phone"
+viewport = { width = 350, height = 430 }
+color_scheme = "dark"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "record-light-wide"
+uri = "http://127.0.0.1:4174/record-light-wide"
+viewport = { width = 800, height = 500 }
+color_scheme = "light"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "record-light-phone"
+uri = "http://127.0.0.1:4174/record-light-phone"
+viewport = { width = 350, height = 430 }
+color_scheme = "light"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "record-dark-wide"
+uri = "http://127.0.0.1:4174/record-dark-wide"
+viewport = { width = 800, height = 500 }
+color_scheme = "dark"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "record-dark-phone"
+uri = "http://127.0.0.1:4174/record-dark-phone"
+viewport = { width = 350, height = 430 }
+color_scheme = "dark"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "agents-light"
+uri = "http://127.0.0.1:4174/agents-light"
+viewport = { width = 1280, height = 800 }
+color_scheme = "light"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "agents-dark"
+uri = "http://127.0.0.1:4174/agents-dark"
+viewport = { width = 1280, height = 800 }
+color_scheme = "dark"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "usage-light"
+uri = "http://127.0.0.1:4174/usage-light"
+viewport = { width = 1280, height = 800 }
+color_scheme = "light"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "usage-dark"
+uri = "http://127.0.0.1:4174/usage-dark"
+viewport = { width = 1280, height = 800 }
+color_scheme = "dark"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "policies-light"
+uri = "http://127.0.0.1:4174/policies-light"
+viewport = { width = 1280, height = 800 }
+color_scheme = "light"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]
+
+[[scenes]]
+type = "web"
+name = "policies-dark"
+uri = "http://127.0.0.1:4174/policies-dark"
+viewport = { width = 1280, height = 800 }
+color_scheme = "dark"
+interactions = [{ type = "wait", duration = 200 }, { type = "snapshot" }]

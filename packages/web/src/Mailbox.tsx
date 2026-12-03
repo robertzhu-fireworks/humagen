@@ -40,7 +40,7 @@ import {
   WebSurface,
   XCircleIcon,
   XIcon,
-} from "@humagen/render-web";
+} from "@humagen/renderweb";
 import {
   type ComponentType,
   type KeyboardEvent,

@@ -63,7 +63,7 @@ export type SystemAlertPartProps = {
 /**
  * An alert in a message: the incident, then Acknowledge, Snooze and Open
  * Rule, or its record once resolved. Slack draws an open one as its own card
- * block (render-slack `native.tsx`).
+ * block (renderslack `native.tsx`).
  */
 export const SystemAlertPart = overridable("SystemAlertPart", SystemAlertPartBase);
 

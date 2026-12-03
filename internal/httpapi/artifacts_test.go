@@ -183,7 +183,7 @@ func TestArtifactsAreServedSafely(t *testing.T) {
 
 // What the storage page does, through the API: preview an image, delete a
 // version, show a workspace over its limit, and page with See more. These are
-// the server's half; the console's half is in apps/web/src/storage.test.tsx.
+// the server's half; the console's half is in apps/console/src/storage.test.tsx.
 // Neither has been checked in a browser.
 func TestStoragePageFlows(t *testing.T) {
 	f := newFixture(t)

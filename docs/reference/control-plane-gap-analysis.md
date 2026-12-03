@@ -9,19 +9,19 @@ repository root.
 
 | Spec item | Evidence |
 |---|---|
-| Centered conversation title; project left; Context, People, Settings right; title on its own row on a phone | `apps/web/src/ui.tsx` (`Page` conversation layout), `apps/web/src/ConversationShell.tsx`, `apps/web/src/styles.css` |
-| Conversations grouped by project with the agents that took part | `apps/web/src/Sidebar.tsx` |
-| Activity replaces execution history, opens from conversation settings, shows handoffs, subagents and tools, and has its own route | `apps/web/src/Activity.tsx`, `apps/web/src/route.ts` |
+| Centered conversation title; project left; Context, People, Settings right; title on its own row on a phone | `apps/console/src/ui.tsx` (`Page` conversation layout), `apps/console/src/ConversationShell.tsx`, `apps/console/src/styles.css` |
+| Conversations grouped by project with the agents that took part | `apps/console/src/Sidebar.tsx` |
+| Activity replaces execution history, opens from conversation settings, shows handoffs, subagents and tools, and has its own route | `apps/console/src/Activity.tsx`, `apps/console/src/route.ts` |
 | Clarifications separate from approvals | `packages/components/src/components.tsx` (`ClarificationCard`, `ApprovalCard`) |
-| Versioned deliverables with previews, presentation and revision requests | `apps/web/src/Deliverables.tsx`, `apps/web/src/artifactPreview.ts` |
-| Context provenance: origin and real import time, honestly labelled Indexed | `apps/web/src/ConversationShell.tsx` |
+| Versioned deliverables with previews, presentation and revision requests | `apps/console/src/Deliverables.tsx`, `apps/console/src/artifactPreview.ts` |
+| Context provenance: origin and real import time, honestly labelled Indexed | `apps/console/src/ConversationShell.tsx` |
 | Project tree with kinds and sub-projects; instructions, notes, agents, skills, knowledge and experts inherited down | `pkg/projects`, `internal/platform/projects.go` |
-| Tighten-only limits, usage ledger, admission, budgets | `pkg/policy`, `pkg/usage`, `apps/web/src/Billing.tsx` |
-| Memory approval queue with provenance and forget | `pkg/memory`, `apps/web/src/AgentDetail.tsx` |
+| Tighten-only limits, usage ledger, admission, budgets | `pkg/policy`, `pkg/usage`, `apps/console/src/Billing.tsx` |
+| Memory approval queue with provenance and forget | `pkg/memory`, `apps/console/src/AgentDetail.tsx` |
 | Slack channel bound to a project channel, two-way, Slack users mapped to people | `pkg/projects/channels.go`, `pkg/clients` |
 | One way external systems wrap in: one surface per scheme, tenant from the client record, every run through `Invoke` | `internal/platform/connectors.go` |
-| Create-agent form; personal credentials | `apps/web/src/AgentDetail.tsx`, `internal/platform/credentials.go` |
-| Monitor and alert rules | `apps/web/src/Monitor.tsx`, `pkg/alerts` |
+| Create-agent form; personal credentials | `apps/console/src/AgentDetail.tsx`, `internal/platform/credentials.go` |
+| Monitor and alert rules | `apps/console/src/Monitor.tsx`, `pkg/alerts` |
 
 ## Partial
 

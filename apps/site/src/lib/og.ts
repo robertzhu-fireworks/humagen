@@ -1,6 +1,6 @@
 // Social preview images, drawn at build time from the site's own pieces: the
 // Humagen mark, each page's card copy in content/site.ts, the console's light
-// tokens read from render-web's theme.css and the self-hosted IBM Plex files.
+// tokens read from renderweb's theme.css and the self-hosted IBM Plex files.
 // Nothing is hand-drawn, so a card cannot drift from the copy or the theme.
 // Satori lays the card out to SVG, resvg rasterizes it to PNG.
 import { createHash } from "node:crypto";
@@ -37,7 +37,7 @@ const fonts = [
 ];
 
 // The light theme's tokens, as theme.css declares them first (its :root).
-const theme = readFileSync(require.resolve("@humagen/render-web/theme.css"), "utf8");
+const theme = readFileSync(require.resolve("@humagen/renderweb/theme.css"), "utf8");
 const token = (name: string): string => {
   const m = theme.match(new RegExp(`--${name}:\\s*([^;]+);`));
   if (!m) throw new Error(`theme.css has no --${name}`);

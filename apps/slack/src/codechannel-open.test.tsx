@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defaultCopy } from "@humagen/components";
+import { validateBlocks } from "@humagen/renderslack";
 import type { AppOptions } from "./app.tsx";
 import {
   CodeChannels,
@@ -29,7 +30,6 @@ import {
 } from "./harness.ts";
 import { words } from "./host.ts";
 import { runId } from "./keys.ts";
-import { validateBlocks } from "./validate.ts";
 
 const TS = "1700000000.000100";
 const KEY = `slack-${TEAM}-${CHANNEL}-1700000000-000100`;

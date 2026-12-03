@@ -255,7 +255,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm exec turbo run build --filter=@humagen/console
           rm -rf internal/console/dist
-          cp -R apps/web/dist internal/console/dist
+          cp -R apps/console/dist internal/console/dist
 
       - name: Build the binaries
         run: |
