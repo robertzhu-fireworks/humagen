@@ -256,7 +256,7 @@ func (a rootArea) write(_ context.Context, clean, content string) error {
 	return nil
 }
 
-func (a rootArea) remove(clean string) error { return a.root.Remove(clean) }
+func (a rootArea) remove(_ context.Context, clean string) error { return a.root.Remove(clean) }
 
 // textTypes are what a text file is called by its extension. The bytes decide
 // whether a file is text at all; the name only says which kind of text.
@@ -319,6 +319,15 @@ func kindOf(mime, name string) artifacts.Kind {
 // PutFile writes a file into a conversation's sandbox, under the same bounds
 // an agent's own writes are held to.
 func (p *Platform) PutFile(tenant, thread, name, content string) error {
+	if p.sharedWorkingFiles() {
+		ctx := context.Background()
+		area, err := p.workingTreeArea(ctx, tenant, thread)
+		if err != nil {
+			return err
+		}
+		_, err = writeSandbox(ctx, area, name, content)
+		return err
+	}
 	p.workspaceMu.Lock()
 	defer p.workspaceMu.Unlock()
 	root, err := p.openSandbox(tenant, thread)
@@ -352,6 +361,13 @@ type Publication struct {
 
 // Publish copies a file out of a conversation's sandbox into storage.
 func (p *Platform) Publish(ctx context.Context, pub Publication) (artifacts.Artifact, error) {
+	if p.sharedWorkingFiles() {
+		area, err := p.workingTreeArea(ctx, pub.Tenant, pub.Thread)
+		if err != nil {
+			return artifacts.Artifact{}, err
+		}
+		return p.publishFrom(ctx, area, pub)
+	}
 	p.workspaceMu.Lock()
 	defer p.workspaceMu.Unlock()
 	root, err := p.openSandbox(pub.Tenant, pub.Thread)
@@ -844,6 +860,14 @@ func (p *Platform) fileTool(name string, req runtime.Request, action func(event.
 			}
 			return thread, run.Project, workArea{ws: inst.Files()}, nil
 		}
+		if p.sharedWorkingFiles() {
+			value, ok := p.workingRuns.Load(workingRunKey{req.Tenant, req.RunID, req.Attempt})
+			if !ok {
+				return "", "", nil, fmt.Errorf("%w: the run's working files are unavailable", ErrSandbox)
+			}
+			area, err := value.(*workingRunArea).files()
+			return thread, run.Project, area, err
+		}
 		p.workspaceMu.Lock()
 		root, err := p.openSandbox(req.Tenant, thread)
 		if err != nil {
@@ -913,7 +937,7 @@ func (p *Platform) fileTool(name string, req runtime.Request, action func(event.
 				}
 				// An isolated run's writes are recorded when its instance is
 				// copied back; unisolated, they land in the conversation now.
-				if _, isolated := area.(workArea); !isolated {
+				if _, isolated := area.(workArea); !isolated && !p.sharedWorkingFiles() {
 					_ = p.Runs.RecordSandbox(req.Tenant, req.RunID, false, []runs.SandboxFile{{Path: f.Path, Size: f.Size, Revision: fileRevision([]byte(content))}}, nil)
 				}
 				return fmt.Sprintf("Wrote %s (%d bytes).", f.Path, f.Size), nil

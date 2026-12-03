@@ -1,0 +1,143 @@
+package platform_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/internal/wire"
+	"github.com/urmzd/humagen/pkg/blob"
+	"github.com/urmzd/humagen/pkg/runs"
+	"github.com/urmzd/humagen/pkg/state"
+	"github.com/urmzd/humagen/pkg/threads"
+	"github.com/urmzd/saige/agent/agenttest"
+	saigetypes "github.com/urmzd/saige/agent/types"
+	"github.com/urmzd/saige/flow/turn/native"
+)
+
+type holdWorkingAnswer struct {
+	*agenttest.ScriptedProvider
+	calls   atomic.Int32
+	written chan struct{}
+	finish  chan struct{}
+}
+
+func (m *holdWorkingAnswer) Stream(ctx context.Context, req saigetypes.Request) (<-chan saigetypes.Delta, error) {
+	if m.calls.Add(1) == 2 {
+		close(m.written)
+		select {
+		case <-m.finish:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	return m.ScriptedProvider.Stream(ctx, req)
+}
+
+func createWorkingWriter(t *testing.T, p *platform.Platform) {
+	t.Helper()
+	_, err := p.Agents.Create(t.Context(), tenant, wire.AgentSpec{
+		Name: "files-writer", Model: "scripted", Provider: "files-test", SystemPrompt: "Keep notes.",
+		Tools: []string{platform.ToolFileWrite},
+	}, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func startWorkingWriter(t *testing.T, p *platform.Platform) platform.Posted {
+	t.Helper()
+	posted, err := p.StartThread(t.Context(), operator, platform.ThreadInput{
+		Visibility: threads.Private, Title: "Working files", Default: "files-writer", Text: "@files-writer Write a file",
+	})
+	if err != nil || len(posted.Runs) != 1 {
+		t.Fatalf("start working turn = %+v, %v", posted, err)
+	}
+	return posted
+}
+
+func TestSharedWorkingFilesAreVisibleOnAnotherReplicaAfterRecordedOutcome(t *testing.T) {
+	shared, blobs := state.NewMemory(), blob.NewMemory()
+	model := &holdWorkingAnswer{
+		ScriptedProvider: &agenttest.ScriptedProvider{Responses: [][]saigetypes.Delta{
+			agenttest.ToolCallResponse("write", platform.ToolFileWrite, map[string]any{"path": "note.md", "content": "kept across hosts"}),
+			agenttest.TextResponse("Wrote the note."),
+		}}, written: make(chan struct{}), finish: make(chan struct{}),
+	}
+	var finish sync.Once
+	t.Cleanup(func() { finish.Do(func() { close(model.finish) }) })
+	cfg := platform.Config{Backends: platform.Backends{State: shared, Shared: shared}, Blobs: blobs,
+		AgentOptions: []native.Option{native.WithProvider("files-test", func(native.Spec) (saigetypes.Provider, error) { return model, nil })},
+	}
+	writer := startWith(t, cfg)
+	createWorkingWriter(t, writer)
+	posted := startWorkingWriter(t, writer)
+	select {
+	case <-model.written:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the turn did not reach its post-write model call")
+	}
+	cfg.Workspace = t.TempDir()
+	reader, err := platform.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = reader.Close() })
+	if _, err := reader.WorkspaceFile(t.Context(), operator, posted.Thread.ID, "note.md"); !errors.Is(err, platform.ErrSandbox) {
+		t.Fatalf("second replica: unrecorded file read returned %v", err)
+	}
+	finish.Do(func() { close(model.finish) })
+	completed := await(t, writer, posted.Runs[0].ID, runs.Completed)
+	if completed.Sandbox == nil || len(completed.Sandbox.Files) != 1 || completed.Sandbox.Files[0].Path != "note.md" {
+		t.Fatalf("recorded working files = %+v", completed.Sandbox)
+	}
+	file, err := reader.WorkspaceFile(t.Context(), operator, posted.Thread.ID, "note.md")
+	if err != nil || file.Content != "kept across hosts" {
+		t.Fatalf("second replica read = %+v, %v", file, err)
+	}
+}
+
+type workingStageOnceFault struct {
+	state.Store
+	failed atomic.Bool
+}
+
+func (s *workingStageOnceFault) Write(ctx context.Context, ns string, ops ...state.Op) error {
+	for _, op := range ops {
+		if ns == "drive.trees" && strings.Contains(op.Key, "#stage/") && op.Value != nil && s.failed.CompareAndSwap(false, true) {
+			return errors.New("staging was interrupted")
+		}
+	}
+	return s.Store.Write(ctx, ns, ops...)
+}
+
+func TestSharedWorkingFilesRetriesAStageErrorAndPublishesOnlyTheRetry(t *testing.T) {
+	shared := &workingStageOnceFault{Store: state.NewMemory()}
+	model := &agenttest.ScriptedProvider{Responses: [][]saigetypes.Delta{
+		agenttest.ToolCallResponse("write-lost", platform.ToolFileWrite, map[string]any{"path": "lost.md", "content": "lost attempt"}),
+		agenttest.TextResponse("Drafted a file."),
+		agenttest.ToolCallResponse("write-winner", platform.ToolFileWrite, map[string]any{"path": "winner.md", "content": "successful attempt"}),
+		agenttest.TextResponse("Finished."),
+	}}
+	p := startWith(t, platform.Config{Backends: platform.Backends{State: shared, Shared: shared}, Blobs: blob.NewMemory(),
+		AgentOptions: []native.Option{native.WithProvider("files-test", func(native.Spec) (saigetypes.Provider, error) { return model, nil })},
+	})
+	createWorkingWriter(t, p)
+	posted := startWorkingWriter(t, p)
+	await(t, p, posted.Runs[0].ID, runs.Completed)
+	if !shared.failed.Load() || len(model.Requests()) != 4 {
+		t.Fatalf("stage fault = %t, model calls = %d", shared.failed.Load(), len(model.Requests()))
+	}
+	if _, err := p.WorkspaceFile(t.Context(), operator, posted.Thread.ID, "lost.md"); !errors.Is(err, platform.ErrSandbox) {
+		t.Fatalf("the unrecorded attempt's file leaked: %v", err)
+	}
+	file, err := p.WorkspaceFile(t.Context(), operator, posted.Thread.ID, "winner.md")
+	if err != nil || file.Content != "successful attempt" {
+		t.Fatalf("published winner = %+v, %v", file, err)
+	}
+}

@@ -595,6 +595,7 @@ type change struct {
 	discard        []string
 	restored       int64
 	importingFiles bool
+	workingOps     func(Version) []state.Op
 }
 
 // result is what a change wrote.
@@ -675,6 +676,9 @@ func (s *Store) mutate(ctx context.Context, tenant string, tree Tree, fn func(t 
 			if !slices.Contains(next.Open, p.ID) {
 				next.Open = append(next.Open, p.ID)
 			}
+		}
+		if c.workingOps != nil {
+			ops = append(ops, c.workingOps(v)...)
 		}
 		if len(next.Open) > MaxProposals {
 			return fmt.Errorf("%w: a tree holds at most %d open proposals", ErrTooLarge, MaxProposals)
@@ -1164,6 +1168,15 @@ func (s *Store) Drop(ctx context.Context, tenant string, tree Tree, origin strin
 		h, rev, err := s.head(ctx, tenant, tree)
 		if err != nil {
 			return err
+		}
+		if tree.Kind == FilesKind {
+			pins, _, err := s.st.List(ctx, nsTrees, tenant, state.Query{Prefix: workingPinPrefix(tree), Limit: 1})
+			if err != nil {
+				return err
+			}
+			if len(pins) != 0 {
+				return fmt.Errorf("%w: working files are pinned by a run", ErrConflict)
+			}
 		}
 		open := h.Open
 		if !h.Indexed {

@@ -77,7 +77,10 @@ func (s *Sandbox) merged(isolated bool, files []SandboxFile, conflicts []string)
 		if len(out.Conflicts) >= MaxSandboxConflicts {
 			break
 		}
-		out.Conflicts = append(out.Conflicts, clipSandbox(c))
+		c = clipSandbox(c)
+		if !slices.Contains(out.Conflicts, c) {
+			out.Conflicts = append(out.Conflicts, c)
+		}
 	}
 	return out
 }

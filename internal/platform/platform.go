@@ -569,6 +569,8 @@ type Platform struct {
 	// clientSync is what this replica last read of the clients' change
 	// count (client_sync.go).
 	clientSync clientSyncState
+	// workingRuns holds the temporary host working copy of each active attempt.
+	workingRuns sync.Map
 	// admitting holds runs between admission and their record, by run id.
 	admitting         sync.Map
 	publicationGuards []ConversationPublicationGuard
@@ -814,6 +816,10 @@ func New(cfg Config) (*Platform, error) {
 		return nil, err
 	}
 	opts := []runtime.Option{}
+	if p.sharedWorkingFiles() {
+		exec = p.withWorkingFiles(exec)
+		opts = append(opts, runtime.WithActivityCommit(p.publishWorkingActivity))
+	}
 	// A run's ledger row and its accepted event commit together when both
 	// are on the database the outbox writes to.
 	if o := cfg.Backends.Outbox; o != nil && p.broker == cfg.Backends.Bus && p.ledger == cfg.Backends.Ledger {

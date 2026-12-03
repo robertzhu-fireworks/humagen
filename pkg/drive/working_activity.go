@@ -1,0 +1,218 @@
+package drive
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+
+	"github.com/urmzd/humagen/pkg/state"
+)
+
+// WorkingActivity names a recorded turn segment and the attempt whose files
+// it produced. A retry uses the same key and a different attempt.
+type WorkingActivity struct {
+	Tenant, Thread, Key string
+	Attempt             int
+}
+
+// WorkingOutcome is the result of publishing one recorded activity. A
+// refused change retains its content hash for an authorized reader.
+type WorkingOutcome struct {
+	Version int64           `json:"version"`
+	Applied []Change        `json:"applied,omitempty"`
+	Refused []RefusedChange `json:"refused,omitempty"`
+}
+
+type RefusedChange struct {
+	Change Change `json:"change"`
+	Reason string `json:"reason"`
+}
+
+func workingPinPrefix(tree Tree) string { return tree.Key() + "#pin/" }
+
+func (a WorkingActivity) valid() error {
+	if a.Tenant == "" || a.Key == "" || a.Attempt < 1 {
+		return fmt.Errorf("%w: a working activity needs a tenant, key and attempt", ErrInvalid)
+	}
+	return Files(a.Thread).Valid()
+}
+
+func (a WorkingActivity) keys() (pin, stage, result string) {
+	tree := Files(a.Thread)
+	id := hashOf([]byte(a.Key))
+	return workingPinPrefix(tree) + id, tree.Key() + "#stage/" + id + "/" + strconv.Itoa(a.Attempt), tree.Key() + "#published/" + id
+}
+
+// InstallWorkingActivity installs the durable base the first attempt pinned.
+// It can outlive the version history while an activity can still retry.
+func (s *Store) InstallWorkingActivity(ctx context.Context, a WorkingActivity, target Target) error {
+	if err := a.valid(); err != nil {
+		return err
+	}
+	tree := Files(a.Thread)
+	pin, _, published := a.keys()
+	var installed Installed
+	err := state.Retry(func() error {
+		if err := s.workingRecord(ctx, a.Tenant, pin, &installed); !errors.Is(err, state.ErrNotFound) {
+			return err
+		}
+		if _, err := s.st.Lookup(ctx, nsTrees, a.Tenant, published); !errors.Is(err, state.ErrNotFound) {
+			if err == nil {
+				return fmt.Errorf("%w: working activity already published", ErrInvalid)
+			}
+			return err
+		}
+		h, rev, err := s.head(ctx, a.Tenant, tree)
+		if err != nil {
+			return err
+		}
+		v, err := s.version(ctx, a.Tenant, h, h.Version)
+		if err != nil {
+			return err
+		}
+		installed = Installed{Tenant: a.Tenant, Mount: Mount{Tree: tree, Dir: tree.Mount()}, Version: v.N, Entries: v.Entries}
+		raw, _ := json.Marshal(installed)
+		if rev == state.Missing {
+			h.Indexed, h.Gen = true, rand.Text()
+		}
+		head, _ := json.Marshal(h)
+		if err := s.mark(ctx, a.Tenant, tree); err != nil {
+			return err
+		}
+		return s.st.Write(ctx, nsTrees,
+			state.Create(a.Tenant, published, []byte("{}")), state.Delete(a.Tenant, published),
+			state.Create(a.Tenant, pin, raw), state.PutAt(a.Tenant, headKey(tree), head, rev))
+	})
+	if err != nil {
+		return err
+	}
+	return s.install(ctx, installed, target, nil)
+}
+
+// StageWorkingActivity captures a successful attempt's changes while its
+// working copy is still available. Stage errors must fail the model activity
+// before it records an outcome. An empty change set is still staged.
+func (s *Store) StageWorkingActivity(ctx context.Context, a WorkingActivity, target Target) error {
+	if err := a.valid(); err != nil {
+		return err
+	}
+	pin, stage, _ := a.keys()
+	rec, err := s.st.Lookup(ctx, nsTrees, a.Tenant, pin)
+	if err != nil {
+		return err
+	}
+	var installed Installed
+	if err := json.Unmarshal(rec.Value, &installed); err != nil {
+		return err
+	}
+	changes, err := Diff(installed, target)
+	if err != nil {
+		return err
+	}
+	if len(changes) > 0 {
+		changes, err = s.upload(ctx, a.Tenant, installed.Mount.Tree, changes)
+		if err != nil {
+			return err
+		}
+	}
+	raw, _ := json.Marshal(changes)
+	return state.Retry(func() error {
+		latest, err := s.st.Lookup(ctx, nsTrees, a.Tenant, pin)
+		if err != nil {
+			return err
+		}
+		return s.st.Write(ctx, nsTrees, state.PutAt(a.Tenant, pin, latest.Value, latest.Version), state.Put(a.Tenant, stage, raw))
+	})
+}
+
+// PublishWorkingActivity publishes only the attempt named in a recorded
+// runtime outcome. The manifest and its receipt commit together; replay
+// returns the same receipt even if the file head has since moved.
+func (s *Store) PublishWorkingActivity(ctx context.Context, a WorkingActivity) (WorkingOutcome, error) {
+	if err := a.valid(); err != nil {
+		return WorkingOutcome{}, err
+	}
+	tree := Files(a.Thread)
+	pin, stage, published := a.keys()
+	var out WorkingOutcome
+	mutated, err := s.mutate(ctx, a.Tenant, tree, func(t treeState) (change, error) {
+		if err := s.workingRecord(ctx, a.Tenant, published, &out); !errors.Is(err, state.ErrNotFound) {
+			return change{}, err
+		}
+		var installed Installed
+		if err := s.workingRecord(ctx, a.Tenant, pin, &installed); err != nil {
+			return change{}, fmt.Errorf("drive: missing working activity base: %w", err)
+		}
+		var changes []Change
+		if err := s.workingRecord(ctx, a.Tenant, stage, &changes); err != nil {
+			return change{}, fmt.Errorf("drive: missing staged working files: %w", err)
+		}
+		entries, applied, refused := rebaseWorkingFiles(tree, installed.Entries, t.cur, changes)
+		out = WorkingOutcome{Applied: applied, Refused: refused}
+		return change{entries: entries, meta: Version{Origin: "working files"}, workingOps: func(v Version) []state.Op {
+			out.Version = v.N
+			raw, _ := json.Marshal(out)
+			return []state.Op{state.Create(a.Tenant, published, raw), state.Delete(a.Tenant, stage), state.Delete(a.Tenant, pin)}
+		}}, nil
+	})
+	if err != nil {
+		return WorkingOutcome{}, err
+	}
+	if mutated.wrote {
+		s.notify(Event{Tenant: a.Tenant, Tree: tree, Version: mutated.version.N, Origin: "working files"})
+	}
+	return out, nil
+}
+
+func (s *Store) workingRecord(ctx context.Context, tenant, key string, out any) error {
+	raw, err := s.st.Get(ctx, nsTrees, tenant, key)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(raw, out)
+}
+
+func rebaseWorkingFiles(tree Tree, base []Entry, current Version, changes []Change) ([]Entry, []Change, []RefusedChange) {
+	var applicable []Change
+	var refused []RefusedChange
+	for _, c := range changes {
+		was, _ := (Version{Entries: base}).Lookup(c.Path)
+		now, _ := current.Lookup(c.Path)
+		if was != now {
+			refused = append(refused, RefusedChange{Change: c, Reason: "the file changed after the run opened it"})
+			continue
+		}
+		applicable = append(applicable, c)
+	}
+	entries := applyChanges(current.Entries, applicable)
+	if validateManifest(tree, entries) == nil {
+		return entries, applicable, refused
+	}
+	// Rebase disjoint changes even if unrelated concurrent writes made a
+	// path or the full manifest exceed its bounds. Deletions free capacity.
+	entries = current.Entries
+	slices.SortStableFunc(applicable, func(a, b Change) int {
+		if a.Delete == b.Delete {
+			return 0
+		}
+		if a.Delete {
+			return -1
+		}
+		return 1
+	})
+	var applied []Change
+	for _, c := range applicable {
+		next := applyChanges(entries, []Change{c})
+		if err := validateManifest(tree, next); err != nil {
+			refused = append(refused, RefusedChange{Change: c, Reason: err.Error()})
+			continue
+		}
+		entries = next
+		applied = append(applied, c)
+	}
+	return entries, applied, refused
+}
