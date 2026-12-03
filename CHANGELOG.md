@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.252.2 (2026-12-03)
+
+### Bug Fixes
+
+- **sandbox**: start stdio tools in the run instance (#705) ([d7292fa](https://github.com/urmzd/humagen/commit/d7292fab388ca38694c3c9bd5275197cd0406f13))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.252.1...v0.252.2)
+
+
 ## 0.252.1 (2026-12-03)
 
 [Full Changelog](https://github.com/urmzd/humagen/compare/v0.252.0...v0.252.1)
