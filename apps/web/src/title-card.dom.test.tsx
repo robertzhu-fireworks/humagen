@@ -101,8 +101,11 @@ test("signed out, a deployment's own logo brands the card, and Humagen's mark is
 
 test("sign-out shows its card without waiting on the intro and keeps focus if it loads late", async () => {
   window.history.replaceState(null, "", "/");
-  const chunk = Promise.withResolvers<void>();
-  TitleIntro.preload = () => chunk.promise.then(realIntroPreload);
+  let finish = () => {};
+  const chunk = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  TitleIntro.preload = () => chunk.then(realIntroPreload);
   net = stubFetch({
     "GET /api/me": () => nobody,
     "GET /api/branding": () => servedBranding("Humagen"),
@@ -118,7 +121,7 @@ test("sign-out shows its card without waiting on the intro and keeps focus if it
   signIn.focus();
 
   await act(async () => {
-    chunk.resolve();
+    finish();
     await TitleIntro.preload();
   });
   assert.ok(TitleIntro.loaded());
