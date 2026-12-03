@@ -1,5 +1,6 @@
 // Package drive keeps versioned file trees: a person's memory, a project's
-// memory, an agent's memory in a project, and one conversation's memory.
+// memory, an agent's memory in a project, and a conversation's memory and
+// working files.
 //
 // A file is two records: its place and its content. The place is a manifest
 // entry, a path and the SHA-256 of the content, kept with the tree's version
@@ -74,6 +75,11 @@ const (
 	MaxVersions  = 200
 	MaxProposals = 100
 	MaxPage      = 100
+	// Working files retain the bounds of the host-local scratch directory.
+	MaxWorkingFiles     = 200
+	MaxWorkingFileBytes = 2 << 20
+	MaxWorkingBytes     = 20 << 20
+	MaxWorkingPathBytes = 240
 	// MaxSearchTrees bounds how many trees one search reads.
 	MaxSearchTrees = 50
 	// maxQuery bounds a search query, in bytes.
@@ -95,6 +101,8 @@ const (
 	// ConversationKind is one conversation's memory: what everyone answering
 	// in that conversation is sent, read by whoever reads the conversation.
 	ConversationKind Kind = "conversation"
+	// FilesKind is a conversation's working files, separate from its memory.
+	FilesKind Kind = "files"
 )
 
 // Tree names a tree. Project "" is the workspace, the root project.
@@ -103,7 +111,7 @@ type Tree struct {
 	Person  string `json:"person,omitempty"`
 	Project string `json:"project,omitempty"`
 	Agent   string `json:"agent,omitempty"`
-	// Thread is the conversation a ConversationKind tree belongs to.
+	// Thread is the conversation this memory or files tree belongs to.
 	Thread string `json:"thread,omitempty"`
 }
 
@@ -119,6 +127,9 @@ func Agent(project, agent string) Tree { return Tree{Kind: AgentKind, Project: p
 // Conversation is one conversation's tree.
 func Conversation(thread string) Tree { return Tree{Kind: ConversationKind, Thread: thread} }
 
+// Files is a conversation's working tree.
+func Files(thread string) Tree { return Tree{Kind: FilesKind, Thread: thread} }
+
 // Valid reports whether the tree names exactly one owner.
 func (t Tree) Valid() error {
 	ok := false
@@ -129,7 +140,7 @@ func (t Tree) Valid() error {
 		ok = t.Person == "" && t.Agent == "" && t.Thread == ""
 	case AgentKind:
 		ok = t.Person == "" && t.Agent != "" && t.Thread == ""
-	case ConversationKind:
+	case ConversationKind, FilesKind:
 		ok = t.Thread != "" && t.Person == "" && t.Project == "" && t.Agent == ""
 	}
 	for _, s := range []string{t.Person, t.Project, t.Agent, t.Thread} {
@@ -155,6 +166,8 @@ func (t Tree) Key() string {
 		return "agent/" + url.PathEscape(t.Project) + "/" + url.PathEscape(t.Agent)
 	case ConversationKind:
 		return "thread/" + url.PathEscape(t.Thread)
+	case FilesKind:
+		return "work/" + url.PathEscape(t.Thread)
 	}
 	return "project/" + url.PathEscape(t.Project)
 }
@@ -171,7 +184,8 @@ const ConversationMount = "@conversation"
 // Mount is where the tree is installed in a run's files: /me/memory for a
 // person, /project/memory/<agent> for an agent,
 // /project/memory/@conversation for a conversation, and
-// /project/memory/@project for the project's shared tree.
+// /project/memory/@project for the project's shared tree. Working files mount
+// at /work.
 func (t Tree) Mount() string {
 	switch t.Kind {
 	case PersonKind:
@@ -180,15 +194,18 @@ func (t Tree) Mount() string {
 		return "project/memory/" + t.Agent
 	case ConversationKind:
 		return "project/memory/" + ConversationMount
+	case FilesKind:
+		return "work"
 	}
 	return "project/memory/" + ProjectMount
 }
 
 // Entry is one file in a version.
 type Entry struct {
-	Path string `json:"path"`
-	Hash string `json:"hash"`
-	Size int64  `json:"size"`
+	Path       string `json:"path"`
+	Hash       string `json:"hash"`
+	Size       int64  `json:"size"`
+	Executable bool   `json:"executable,omitempty"`
 }
 
 // Version is a whole manifest and how it came to be.
@@ -222,11 +239,12 @@ func (v Version) Lookup(p string) (Entry, bool) {
 // Change is one file written or deleted. Data is the content to write; Hash
 // and Size are computed from it by the store.
 type Change struct {
-	Path   string `json:"path"`
-	Hash   string `json:"hash,omitempty"`
-	Size   int64  `json:"size,omitempty"`
-	Delete bool   `json:"delete,omitempty"`
-	Data   []byte `json:"-"`
+	Path       string `json:"path"`
+	Hash       string `json:"hash,omitempty"`
+	Size       int64  `json:"size,omitempty"`
+	Executable bool   `json:"executable,omitempty"`
+	Delete     bool   `json:"delete,omitempty"`
+	Data       []byte `json:"-"`
 }
 
 // Proposal is a change to a tree that waits for someone with Approve.
@@ -289,4 +307,18 @@ func CleanPath(p string) (string, error) {
 		}
 	}
 	return path.Clean(p), nil
+}
+
+func (t Tree) fileBounds() (count, bytes int) {
+	if t.Kind == FilesKind {
+		return MaxWorkingFiles, MaxWorkingFileBytes
+	}
+	return MaxEntries, MaxFileBytes
+}
+
+func (t Tree) cleanFilePath(p string) (string, error) {
+	if t.Kind == FilesKind && len(p) > MaxWorkingPathBytes {
+		return "", fmt.Errorf("%w: path exceeds %d bytes", ErrInvalid, MaxWorkingPathBytes)
+	}
+	return CleanPath(p)
 }

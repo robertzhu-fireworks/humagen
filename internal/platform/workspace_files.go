@@ -14,6 +14,7 @@ import (
 
 	"github.com/urmzd/humagen/pkg/artifacts"
 	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
 	drun "github.com/urmzd/saige/durable/run"
@@ -202,7 +203,7 @@ func (p *Platform) workspaceSnapshot(ctx context.Context, tenant, id string) ([]
 			return err
 		}
 		visited++
-		if visited > MaxSandboxFiles*240 {
+		if visited > MaxSandboxFiles*drive.MaxWorkingPathBytes {
 			return fmt.Errorf("workspace file scan exceeded its directory bound")
 		}
 		if !entry.Type().IsRegular() {
@@ -213,7 +214,7 @@ func (p *Platform) workspaceSnapshot(ctx context.Context, tenant, id string) ([]
 			return err
 		}
 		total += info.Size()
-		if len(files) >= MaxSandboxFiles || info.Size() > MaxFileBytes || total > MaxSandboxBytes || len(name) > 240 {
+		if len(files) >= MaxSandboxFiles || info.Size() > MaxFileBytes || total > MaxSandboxBytes || len(name) > drive.MaxWorkingPathBytes {
 			return fmt.Errorf("workspace files exceed the file, path or byte bound")
 		}
 		files = append(files, sandboxFile{Path: name, Size: info.Size()})

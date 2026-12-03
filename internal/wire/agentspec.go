@@ -74,13 +74,12 @@ const SkillFileRead = "skill_file_read"
 const MaxFallbacks = 4
 
 // Conditions a spec's FallbackOn may name: the classes of model error that
-// move a call on to the next fallback model. Whatever is named, an error no
-// other model can fix (a cancelled run, an invalid request or configuration,
-// an exhausted budget) never falls through.
+// move a call on to the next fallback model. Cancellation, invalid requests,
+// unavailable media, and budget errors stop the default error rule.
 const (
-	// FallbackOnAny falls through on every error but those. It cannot be
-	// combined with another condition, and it is what an empty FallbackOn
-	// means.
+	// FallbackOnAny is the default fallback rule, which includes local model
+	// configuration errors. It stands alone and is the rule for an empty
+	// FallbackOn.
 	FallbackOnAny = "any"
 	// FallbackOnUnavailable is an outage: a 5xx, an overloaded provider.
 	FallbackOnUnavailable = "unavailable"
@@ -139,12 +138,11 @@ type AgentSpec struct {
 	Access       Access       `json:"access,omitzero"`
 	// Fallbacks are the models tried, in order, when a model call to the
 	// primary (Provider and Model) fails with an error another model could
-	// fix: an outage, a rate limit, a refused credential. A request the
-	// provider rejected as invalid, a cancelled run, or an exhausted budget
-	// does not fall through. Each is built with the agent, so a fallback
-	// this deployment cannot construct fails the build like the primary
-	// would. Empty means the primary alone, which is what every revision
-	// written before fallbacks existed means too.
+	// fix, such as an outage, a rate limit, a refused credential, or a local
+	// model configuration rejection before output. If a provider rejects
+	// its configuration during construction, FallbackOn decides whether to
+	// advance. Other construction errors fail the build. Empty means the
+	// primary alone, as in revisions written before fallbacks existed.
 	Fallbacks []ModelRef `json:"fallbacks,omitempty"`
 	// FallbackOn is when a call moves on to the next fallback: the error
 	// classes, from FallbackConditions, that fall through. Empty means
