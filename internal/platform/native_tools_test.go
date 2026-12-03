@@ -108,7 +108,7 @@ func TestNativeWebSearchReplacesTheWebSearchToolOnlyWhereAllowedAndSupported(t *
 		{name: "skill loading keeps the function", kind: platform.KindAnthropic, model: "claude-sonnet-5-5", allow: []string{spec.NativeWebSearch},
 			grant: append(slices.Clone(both), platform.ToolUseSkill), offered: both},
 		{name: "agent calls keep the function", kind: platform.KindAnthropic, model: "claude-sonnet-5-5", allow: []string{spec.NativeWebSearch},
-			grant: both, spawn: []string{"helper"}, offered: both},
+			grant: both, spawn: []string{"native-helper"}, offered: both},
 		{name: "not granted gets neither", kind: platform.KindAnthropic, model: "claude-sonnet-5-5", allow: []string{spec.NativeWebSearch}, grant: []string{platform.ToolWebFetch},
 			offered: []string{platform.ToolWebFetch}, notOffers: []string{platform.ToolWebSearch}},
 	} {
@@ -126,7 +126,7 @@ func TestNativeWebSearchReplacesTheWebSearchToolOnlyWhereAllowedAndSupported(t *
 			}
 			agent := wire.AgentSpec{Name: "researcher", Provider: "m", Model: c.model, SystemPrompt: "Research.", Tools: c.grant}
 			if len(c.spawn) > 0 {
-				if _, err := p.Agents.Create(ctx, tenant, wire.AgentSpec{Name: "helper", Provider: "m", Model: c.model, SystemPrompt: "Help."}, "ada"); err != nil {
+				if _, err := p.Agents.Create(ctx, tenant, wire.AgentSpec{Name: c.spawn[0], Provider: "m", Model: c.model, SystemPrompt: "Help."}, "ada"); err != nil {
 					t.Fatal(err)
 				}
 				agent.Access.Spawn = c.spawn
