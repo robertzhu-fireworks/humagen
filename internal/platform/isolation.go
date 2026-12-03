@@ -65,6 +65,42 @@ func (p *Platform) runInstances(_ context.Context, req runtime.Request) *isolati
 	if !p.cfg.Sandbox.Isolated() {
 		return isolation.Unisolated(ir)
 	}
+	return p.holdClaim(req, p.isolatedRun(req, ir))
+}
+
+// holdClaim keeps run as req's claim until it is released, where the
+// operations catalog finds it (claimOf). saige puts the claim on the turn's
+// context, but the catalog expands tool groups on the context the turn was
+// bound with (bindOperationContext), which is taken before the claim exists.
+// Without this, a stdio tool server expanded for the run is not started in
+// the run's instance, and so is not given the run's egress.
+func (p *Platform) holdClaim(req runtime.Request, run *isolation.Run) *isolation.Run {
+	if req.RunID == "" {
+		return run
+	}
+	key := operationExecutionKey{req.Tenant, req.RunID, req.Attempt}
+	p.runClaims.Store(key, run)
+	_ = run.OnRelease(context.Background(), func(context.Context) error {
+		p.runClaims.CompareAndDelete(key, run)
+		return nil
+	})
+	return run
+}
+
+// claimOf returns ctx with req's claim on it, if ctx carries none and req's
+// turn holds one.
+func (p *Platform) claimOf(ctx context.Context, req runtime.Request) context.Context {
+	if _, ok := isolation.RunFrom(ctx); ok {
+		return ctx
+	}
+	if run, ok := p.runClaims.Load(operationExecutionKey{req.Tenant, req.RunID, req.Attempt}); ok {
+		return isolation.WithRun(ctx, run.(*isolation.Run))
+	}
+	return ctx
+}
+
+// isolatedRun is req's claim on an instance of the deployment's sandbox.
+func (p *Platform) isolatedRun(req runtime.Request, ir isolation.Request) *isolation.Run {
 	var files isolation.Files
 	var imageErr error
 	if req.RunID != "" {

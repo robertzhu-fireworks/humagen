@@ -50,6 +50,11 @@ type imageLeaser struct {
 var _ isolation.Leaser = (*imageLeaser)(nil)
 
 func newImageLeaser(d isolate.Driver, cfg poolleaser.Config) (*imageLeaser, error) {
+	// Keep the deployment's connector image when a session overrides the
+	// workload image. Docker's empty connector default follows the workload.
+	if cfg.ConnectorsImage == "" {
+		cfg.ConnectorsImage = cfg.Image
+	}
 	base, err := poolleaser.New(d, cfg)
 	if err != nil {
 		return nil, err

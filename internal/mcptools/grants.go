@@ -364,8 +364,9 @@ func (g *Grants) runSession(ctx context.Context, run *isolation.Run, p toolprovi
 	}
 	g.mu.Unlock()
 
-	// The server lives as long as the run's instance, not the expansion.
-	h, err := g.dialFor(context.WithoutCancel(ctx), p, who)
+	// Keep the lease and MCP handshake cancellable. isolation.Start detaches
+	// the server process itself, so it lives as long as the run's instance.
+	h, err := g.dialFor(ctx, p, who)
 	if err != nil {
 		return nil, false, err
 	}
