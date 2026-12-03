@@ -15,6 +15,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/urmzd/saige/agent/agenttest"
 	"github.com/urmzd/saige/agent/provider/anthropic"
 	"github.com/urmzd/saige/agent/provider/workload/workloadtest"
 	saigetypes "github.com/urmzd/saige/agent/types"
@@ -51,6 +52,27 @@ func TestModelProviderPreservesConfigurationErrors(t *testing.T) {
 	p, err := build(native.Spec{Name: "agent", Model: "gemini-embedding-001"})
 	if p != nil || !errors.Is(err, native.ErrInvalid) || !errors.Is(err, saigetypes.ErrInvalidModelConfig) {
 		t.Fatalf("provider = %v, error = %v, want a classified model configuration error", p, err)
+	}
+
+	rev := native.Revision{
+		Name:    "agent",
+		Version: "1.0.0",
+		Spec: native.Spec{
+			Name:     "agent",
+			Provider: "google",
+			Model:    "gemini-embedding-001",
+			Fallbacks: []native.ModelRef{
+				{Provider: native.ProviderOffline, Model: "scripted"},
+			},
+		},
+	}
+	runner, err := native.New(rev, native.WithProvider("google", build), native.WithScript(agenttest.TextResponse("backup")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := runner.Run(t.Context(), native.Turn{Text: "hello"}, nil)
+	if err != nil || result.Text != "backup" {
+		t.Fatalf("fallback response = %q, error = %v, want the backup to answer", result.Text, err)
 	}
 }
 
