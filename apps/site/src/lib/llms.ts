@@ -11,8 +11,12 @@ export function llmsTxt(): string {
 
   out.push("## Pages", "");
   out.push(`- [${pages.home.title}](${url(pages.home.path)}): ${pages.home.description}`);
-  out.push(`- [Deployment guides](${deployment.href}): local, Compose, Kubernetes and cloud options`);
-  out.push(`- [Private Google Cloud VM](${deployment.privateVmHref}): a single VM with Tailscale and Vertex AI`);
+  out.push(
+    `- [Deployment guides](${deployment.href}): local, Compose, Kubernetes and cloud options`,
+  );
+  out.push(
+    `- [Private Google Cloud VM](${deployment.privateVmHref}): a single VM with Tailscale and Vertex AI`,
+  );
   out.push(`- [${pages.terms.title}](${url(pages.terms.path)}): ${pages.terms.description}`);
   out.push(`- [Releases](${site.releases}): dated release history`);
   out.push(`- [Source on GitHub](${site.repo}): code, docs and issues, ${site.license}`);

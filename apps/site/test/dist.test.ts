@@ -85,7 +85,9 @@ test("the old deployment URL forwards to the private VM guide", () => {
   const redirect = readFileSync(join(dist, "deploy/index.html"), "utf8");
   assert.ok(redirect.includes(`<link rel="canonical" href="${deployment.privateVmHref}">`));
   assert.ok(redirect.includes(`http-equiv="refresh" content="0;url=${deployment.privateVmHref}"`));
-  assert.ok(!readFileSync(join(dist, "sitemap.xml"), "utf8").includes(`<loc>${site.url}/deploy</loc>`));
+  assert.ok(
+    !readFileSync(join(dist, "sitemap.xml"), "utf8").includes(`<loc>${site.url}/deploy</loc>`),
+  );
 });
 
 /** Text as Astro writes it into HTML. */
