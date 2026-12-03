@@ -12,26 +12,8 @@ export function slackClient(token: string | undefined): SlackClient {
   return hostClient(token, { log: (line) => console.warn(`  ${line}`) });
 }
 
-/** blocks.validate is public: no token. Form-encoded, per the docs. */
-export async function validateBlocks(blocks: unknown[], view?: object) {
-  const form = new URLSearchParams(
-    view ? { view: JSON.stringify(view) } : { blocks: JSON.stringify(blocks) },
-  );
-  for (let attempt = 0; ; attempt++) {
-    const res = await fetch("https://slack.com/api/blocks.validate", {
-      method: "POST",
-      body: form,
-    });
-    const body = (await res.json()) as {
-      ok: boolean;
-      error?: string;
-      errors?: { message: string; pointer: string }[];
-    };
-    if (body.error !== "ratelimited" || attempt >= 5) return body;
-    const wait = Number(res.headers.get("retry-after") ?? "2");
-    await new Promise((r) => setTimeout(r, wait * 1000));
-  }
-}
+/** blocks.validate, shared with the Slack app's tests: paced, deduplicated, retried. */
+export { validateBlocks } from "@humagen/renderslack";
 
 export interface SandboxEnv {
   botToken: string;

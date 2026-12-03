@@ -412,10 +412,14 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
 
+  # Slack's own check of every Block Kit payload the tests render
+  # (blocks.validate). Slack rate-limits it, so the validator in
+  # packages/renderslack/src/validate.ts waits and retries: a rate limit makes
+  # this slower, never red. A payload Slack rejects fails it.
   slack-blocks:
-    name: Slack Block Kit (allowed to fail)
+    name: Slack Block Kit
     runs-on: ubuntu-latest
-    continue-on-error: true
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

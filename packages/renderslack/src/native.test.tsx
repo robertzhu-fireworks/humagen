@@ -25,6 +25,7 @@ import {
   questionContainer,
   renderToSlack,
   toMrkdwn,
+  validateBlocks,
 } from "./index";
 
 /** An approval as the platform raises one: no Edit or Always Allow, which it does not offer yet. */
@@ -708,18 +709,9 @@ describe("answer feedback", () => {
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env;
 
 describe.runIf(env?.SLACK_VALIDATE === "1")("Slack's own check", () => {
-  const validate = async (blocks: Block[], view?: object) => {
-    const body = new URLSearchParams(
-      view ? { view: JSON.stringify({ ...view, blocks }) } : { blocks: JSON.stringify(blocks) },
-    );
-    // blocks.validate needs no token, only the network; it asks callers to slow down at times.
-    for (let attempt = 0; ; attempt++) {
-      const res = await fetch("https://slack.com/api/blocks.validate", { method: "POST", body });
-      const out = (await res.json()) as { ok: boolean; error?: string; errors?: unknown };
-      if (out.error !== "ratelimited" || attempt >= 5) return out;
-      await new Promise((r) => setTimeout(r, Number(res.headers.get("retry-after") ?? "2") * 1000));
-    }
-  };
+  // Slack's own check, paced and retried on rate limits (./validate).
+  const validate = (blocks: Block[], view?: object) =>
+    validateBlocks(blocks, view ? { ...view, blocks } : undefined);
   const cases: [string, NativeBlocks][] = [
     ["approval card", approvalCard(rollback, ctx)],
     ["approval card with more", approvalCard(fx.pendingApproval, ctx)],
