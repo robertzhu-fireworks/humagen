@@ -167,16 +167,42 @@ func TestReviewProvenanceReadsExecutedTypedEvidence(t *testing.T) {
 	reviewAppend(t, p, run, 4, at, encode(saigetypes.ToolExecDelta{ToolCallID: "nested", Inner: saigetypes.ToolExecEndDelta{
 		ToolCallID: "nested-step", Name: "test", Result: "approved.go", Arguments: executed,
 	}}))
+	failed := claim
+	failed.ToolCallID, failed.Error = "interrupted", "tool cancelled"
+	reviewAppend(t, p, run, 5, at, encode(failed))
+	omitted := claim
+	omitted.ToolCallID, omitted.Arguments = "size-only", &saigetypes.ToolExecArguments{Bytes: 8000, FromExecution: true}
+	reviewAppend(t, p, run, 6, at, encode(omitted))
+	noID := claim
+	noID.ToolCallID = ""
+	malformed := reviewAppend(t, p, run, 7, at, encode(noID))
 	text := reviewReport(t,
 		presentation.ReviewEvidence{Step: "real", Source: "approved.go"},
 		presentation.ReviewEvidence{Step: "real", Source: "requested.go"},
 		presentation.ReviewEvidence{Step: "unproven", Source: "approved.go"},
 		presentation.ReviewEvidence{Step: "nested-step", Source: "approved.go"},
+		presentation.ReviewEvidence{Step: "interrupted", Source: "approved.go"},
+		presentation.ReviewEvidence{Step: "size-only"},
+		presentation.ReviewEvidence{Step: malformed.ID, Source: "approved.go"},
 		presentation.ReviewEvidence{Step: "later", Source: "approved.go"},
 	)
-	reviewAppend(t, p, run, 5, at, event.Completed{Text: text})
+	final, err := saigejournal.EncodeMessage(saigetypes.InternalMsg(saigetypes.StatusPart{
+		Phase: saigetypes.RunCompleted, Attempt: 1,
+	}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const closed = 2 * runtime.DefaultStride
+	reviewAppend(t, p, run, closed-1, at, final)
+	if err := p.reviewRecorded(run.Tenant, run.ID, 0); err == nil {
+		t.Fatal("dual closing status certified completion before the legacy event")
+	}
+	reviewAppend(t, p, run, closed, at, final)
+	if err := p.reviewRecorded(run.Tenant, run.ID, closed); err != nil {
+		t.Fatalf("message-only terminal was not recognized: %v", err)
+	}
 	claim.ToolCallID = "later"
-	reviewAppend(t, p, run, 6, at, encode(claim))
+	reviewAppend(t, p, run, closed+1, at, encode(claim))
 	out := evidenceOf(t, p.reviewText(t.Context(), run, text, &who, time.Time{}))
 	if out[0].Step != "real" {
 		t.Fatalf("approved arguments lost: %+v", out)
