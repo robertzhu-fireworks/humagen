@@ -5,13 +5,12 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pages, site } from "../src/content/site.ts";
+import { deployment, pages, site } from "../src/content/site.ts";
 import { terms, termsDate } from "../src/content/terms.ts";
 
 const dist = new URL("../dist", import.meta.url).pathname;
 const built = [
   { file: "index.html", page: pages.home, ld: "SoftwareApplication" },
-  { file: "deploy/index.html", page: pages.deploy, ld: "TechArticle" },
   { file: "terms/index.html", page: pages.terms },
   { file: "404.html" },
 ];
@@ -78,10 +77,16 @@ for (const b of built) {
       for (const banned of ["aggregateRating", "review", "offers"]) {
         assert.ok(!(banned in data), `${b.file} JSON-LD claims ${banned}`);
       }
-      if (ld === "TechArticle") assert.equal(data.headline, page.title);
     });
   }
 }
+
+test("the old deployment URL forwards to the private VM guide", () => {
+  const redirect = readFileSync(join(dist, "deploy/index.html"), "utf8");
+  assert.ok(redirect.includes(`<link rel="canonical" href="${deployment.privateVmHref}">`));
+  assert.ok(redirect.includes(`http-equiv="refresh" content="0;url=${deployment.privateVmHref}"`));
+  assert.ok(!readFileSync(join(dist, "sitemap.xml"), "utf8").includes(`<loc>${site.url}/deploy</loc>`));
+});
 
 /** Text as Astro writes it into HTML. */
 const escaped = (text: string) =>

@@ -1,11 +1,11 @@
 // Checks the site's content: no em dashes anywhere in the copy (AGENTS.md),
-// and llms.txt carries every page and every guide step.
+// and llms.txt links to the published pages and guides.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { pages, site, steps } from "./content/site.ts";
+import { deployment, pages, site } from "./content/site.ts";
 import { terms, termsDate, termsFile } from "./content/terms.ts";
 import { llmsTxt } from "./lib/llms.ts";
 
@@ -28,10 +28,11 @@ test("no em dashes in the site's sources", () => {
   }
 });
 
-test("llms.txt names every page and every step", () => {
+test("llms.txt names every page and points to the published deployment guides", () => {
   const txt = llmsTxt();
   for (const p of Object.values(pages)) assert.ok(txt.includes(p.title), p.title);
-  for (const s of steps) assert.ok(txt.includes(s.title), s.title);
+  assert.ok(txt.includes(deployment.href));
+  assert.ok(txt.includes(deployment.privateVmHref));
 });
 
 test("every page has its own title and description", () => {

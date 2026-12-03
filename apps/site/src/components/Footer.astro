@@ -9,9 +9,8 @@ import { mark } from "../lib/console";
       <span class="humagen-display font-semibold">{site.name}</span>
     </div>
     <ul class="flex flex-wrap gap-x-5 gap-y-2">
-      <li><a href={pages.deploy.path}>Deploy guide</a></li>
-      <li><a href={docs.href}>Documentation</a></li>
-      <li><a href={site.repo}>Source on GitHub</a></li>
+      <li><a href={docs.href}>{docs.label}</a></li>
+      <li><a href={site.repo}>GitHub</a></li>
       <li><a href={doc("docs/reference/spec.md")}>Spec reference</a></li>
       <li><a href={`${site.repo}/issues`}>Report an issue</a></li>
       <li><a href={pages.terms.path}>Terms</a></li>

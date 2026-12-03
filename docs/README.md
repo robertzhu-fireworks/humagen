@@ -2,6 +2,8 @@
 
 A **project** groups people, agents and their shared work. A **session** holds a conversation. A **run** records one agent’s work on a request, including its status and result.
 
+For self-hosting, [compare deployment options](guides/deploy.md).
+
 ## Render your first review
 
 Start with a small example you can run locally. It turns three sample findings into a GitHub review with a severity, a suggested fix and evidence for each finding. You need Git and Go at the version listed in [go.mod](https://github.com/urmzd/humagen/blob/main/go.mod).

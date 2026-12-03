@@ -21,7 +21,10 @@ nav = [
     { "Install" = "guides/install.md" },
     { "How it fits together" = "guides/how-it-works.md" },
     { "Develop" = "guides/develop.md" },
-    { "Deployment" = "guides/deploy.md" },
+    { "Deployment" = [
+      { "Overview" = "guides/deploy.md" },
+      { "Private Google Cloud VM" = "guides/deploy-gcp-vm.md" },
+    ] },
     { "Build a distribution" = "guides/distribution.md" },
     { "Architecture" = "architecture/overview.md" },
   ] },
