@@ -216,9 +216,8 @@ func (s *Server) trace(w http.ResponseWriter, r *http.Request, who auth.Principa
 	ok(w, http.StatusOK, map[string]any{"runs": s.P.ShownRunsAs(who, tree), "spans": orEmpty(s.P.ShownSpans(who, spans))})
 }
 
-// runEvents returns one run's events as they were published, oldest first, for
-// showing a run that is no longer streaming. It is the same shape the event
-// stream sends.
+// runEvents returns one run's retained events, oldest first, using the
+// public event shape the live stream uses.
 func (s *Server) runEvents(w http.ResponseWriter, r *http.Request, who auth.Principal) {
 	run, err := s.P.Runs.Get(who.Tenant, r.PathValue("id"))
 	if err != nil {
@@ -230,15 +229,7 @@ func (s *Server) runEvents(w http.ResponseWriter, r *http.Request, who auth.Prin
 		s.problem(w, err)
 		return
 	}
-	events := make([]platform.APIEvent, 0, len(held))
-	for _, e := range held {
-		if !s.P.CitationEventVisible(who, e) {
-			continue
-		}
-		if v, shown := s.P.ShownAPI(who, e); shown {
-			events = append(events, v)
-		}
-	}
+	events := s.P.ShownAPIHistory(who, held, true)
 	ok(w, http.StatusOK, map[string]any{"events": shownEvents(s.P.Names(who.Tenant), events), "complete": complete(held)})
 }
 
@@ -278,7 +269,7 @@ func (s *Server) manifest(w http.ResponseWriter, r *http.Request, who auth.Princ
 	out := make([]entry, 0, len(tree))
 	seer := s.P.Seer(who)
 	for _, run := range tree {
-		e := entry{Run: s.P.ShownRunAs(who, run), State: states[run.Status], DurationMs: run.UpdatedAt.Sub(run.CreatedAt).Milliseconds(), Events: []platform.APIEvent{}}
+		e := entry{Run: s.P.ShownRunAs(who, run), State: states[run.Status], DurationMs: run.UpdatedAt.Sub(run.CreatedAt).Milliseconds()}
 		if run.Stopping {
 			e.State = "stopping"
 		}
@@ -300,15 +291,7 @@ func (s *Server) manifest(w http.ResponseWriter, r *http.Request, who auth.Princ
 			return
 		}
 		e.Complete = complete(held)
-		for _, ev := range held {
-			if !s.P.CitationEventVisible(who, ev) {
-				continue
-			}
-			if v, shown := s.P.ShownAPI(who, ev); shown {
-				e.Events = append(e.Events, v)
-			}
-		}
-		e.Events = shownEvents(s.P.Names(who.Tenant), e.Events)
+		e.Events = shownEvents(s.P.Names(who.Tenant), s.P.ShownAPIHistory(who, held, false))
 		out = append(out, e)
 	}
 	s.Log.Info("httpapi: run exported", "tenant", who.Tenant, "run", r.PathValue("id"), "runs", len(out), "by", who.Subject)

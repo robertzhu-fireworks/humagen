@@ -854,9 +854,12 @@ func (p *Platform) fileTool(name string, req runtime.Request, action func(event.
 			thread = run.ID
 		}
 		if claim, ok := isolation.RunFrom(ctx); ok && claim.Isolated() {
-			inst, err := claim.Instance(ctx)
+			inst, files, unlock, err := p.workingInstance(ctx, req, claim)
 			if err != nil {
-				return "", "", nil, fmt.Errorf("%w: the run's sandbox could not start: %v", ErrSandbox, err)
+				return "", "", nil, fmt.Errorf("%w: the run's sandbox could not start: %w", ErrSandbox, err)
+			}
+			if files != nil {
+				return thread, run.Project, checkpointWorkingArea{files: files, inst: inst, unlock: unlock, now: p.now}, nil
 			}
 			return thread, run.Project, workArea{ws: inst.Files()}, nil
 		}

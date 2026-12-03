@@ -13,6 +13,7 @@ import (
 	"github.com/urmzd/saige/sandbox/isolate"
 
 	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/runs"
 )
 
@@ -156,12 +157,21 @@ func (p *Platform) RunPersonCommand(ctx context.Context, who auth.Principal, id 
 	defer leave()
 
 	files := &runFiles{p: p, tenant: who.Tenant, of: id}
+	var source isolation.Files = files
+	var durable *personWorkingFiles
+	if p.sharedWorkingFiles() {
+		if _, err := p.workingTreeArea(ctx, who.Tenant, id); err != nil {
+			return PersonCommandResult{}, fmt.Errorf("workspace files: open the conversation's files: %w", err)
+		}
+		durable = &personWorkingFiles{store: p.Drive, tenant: who.Tenant, thread: id}
+		source = durable
+	}
 	// A person's command runs in the image the session's runs do.
 	image, err := p.imageOf(who.Tenant, id)
 	if err != nil {
 		return PersonCommandResult{}, err
 	}
-	claim := isolation.NewRun(p.cfg.Sandbox.Leaser, isolation.Request{Tenant: who.Tenant, Egress: []string{}, Image: image}, files)
+	claim := isolation.NewRun(p.cfg.Sandbox.Leaser, isolation.Request{Tenant: who.Tenant, Egress: []string{}, Image: image}, source)
 	released := false
 	release := func() error {
 		if released {
@@ -220,6 +230,13 @@ func (p *Platform) RunPersonCommand(ctx context.Context, who auth.Principal, id 
 	files.mu.Lock()
 	wrote, refused := files.wrote, files.refused
 	files.mu.Unlock()
+	if durable != nil {
+		wrote, refused = workingOutcomeReport(durable.outcome)
+		if saveErr != nil {
+			p.log.Warn("platform: a person's command could not save its working files", "thread", id, "error", saveErr)
+			refused = append(refused, "The command ran, but its working files could not be saved.")
+		}
+	}
 	if len(wrote) > maxPersonCommandFiles {
 		res.More, wrote = len(wrote)-maxPersonCommandFiles, wrote[:maxPersonCommandFiles]
 	}
@@ -231,4 +248,23 @@ func (p *Platform) RunPersonCommand(ctx context.Context, who auth.Principal, id 
 	p.log.Info("platform: a person ran a command in the sandbox", "tenant", who.Tenant, "subject", who.Subject, "thread", id,
 		"exit", res.ExitCode, "timed_out", res.TimedOut, "duration_ms", res.DurationMS, "files", len(res.Files))
 	return res, nil
+}
+
+type personWorkingFiles struct {
+	store          *drive.Store
+	tenant, thread string
+	copy           drive.WorkingCopy
+	outcome        drive.WorkingOutcome
+}
+
+func (f *personWorkingFiles) Load(ctx context.Context, inst isolation.Instance) error {
+	copy, err := f.store.InstallWorkingCopy(ctx, f.tenant, f.thread, isolatedWorkingTarget{ctx: ctx, inst: inst})
+	f.copy = copy
+	return err
+}
+
+func (f *personWorkingFiles) Save(ctx context.Context, inst isolation.Instance) error {
+	out, err := f.store.SaveWorkingCopy(ctx, f.copy, isolatedWorkingTarget{ctx: ctx, inst: inst})
+	f.outcome = out
+	return err
 }
