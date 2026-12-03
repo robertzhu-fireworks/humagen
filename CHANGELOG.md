@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.248.0 (2026-12-03)
+
+### Features
+
+- **journal**: record typed ingress in the dual journal (#688) ([9dddbb4](https://github.com/urmzd/humagen/commit/9dddbb4a5eb2a1bd606bf0a3af37b7f7341e66bb))
+- **files**: restore isolated attempt checkpoints (#692) ([f596183](https://github.com/urmzd/humagen/commit/f596183cf0da634e32cd6f985789c90161ce7812))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.247.0...v0.248.0)
+
+
 ## 0.246.0 (2026-12-03)
 
 ### Features
