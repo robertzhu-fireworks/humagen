@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.253.0 (2026-12-03)
+
+### Features
+
+- **release**: bundle Slack and publish arm64 images (#707) ([0d54891](https://github.com/urmzd/humagen/commit/0d54891143af857169f40ace767ac6b5708cb7b2))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.252.2...v0.253.0)
+
+
 ## 0.252.2 (2026-12-03)
 
 ### Bug Fixes
