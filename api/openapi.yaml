@@ -6923,6 +6923,57 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         "413": {$ref: "#/components/responses/TooLarge"}
         "500": {$ref: "#/components/responses/ServerError"}
+  /api/threads/{id}/files/history:
+    get:
+      operationId: listWorkspaceFileHistory
+      tags: [threads]
+      summary: List earlier versions of a working file
+      x-permission: runs:read
+      parameters:
+        - {$ref: "#/components/parameters/ThreadID"}
+        - name: path
+          in: query
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 240}
+        - name: before
+          in: query
+          schema: {type: integer, minimum: 0}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 0, maximum: 100}
+      responses:
+        "200":
+          description: Retained versions that changed the file, newest first.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/WorkspaceFileHistory"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /api/threads/{id}/files/restore:
+    post:
+      operationId: restoreWorkspaceFile
+      tags: [threads]
+      summary: Restore an earlier version of one working file
+      x-permission: runs:write
+      parameters:
+        - {$ref: "#/components/parameters/ThreadID"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/WorkspaceFileRestore"}
+      responses:
+        "204":
+          description: The selected file revision is current.
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
   /api/threads/{id}/files/content:
     get:
       operationId: readWorkspaceFile
@@ -12904,6 +12955,37 @@ components:
         writable: {type: boolean}
         reason: {type: string}
         retention_days: {type: integer, const: 7}
+        file_history: {type: boolean, description: "The caller can read and restore this private conversation’s file history."}
+    WorkspaceFileRevision:
+      type: object
+      required: [hash, executable]
+      properties:
+        hash:
+          type: string
+          pattern: "^([0-9a-f]{64})?$"
+          description: Content SHA-256. Empty means the path has no file.
+        executable: {type: boolean}
+    WorkspaceFileVersion:
+      type: object
+      required: [version, at]
+      properties:
+        version: {type: integer, minimum: 1}
+        at: {type: string, format: date-time}
+        revision: {$ref: "#/components/schemas/WorkspaceFileRevision", description: Absent when the file was deleted.}
+    WorkspaceFileHistory:
+      type: object
+      required: [current, versions]
+      properties:
+        current: {$ref: "#/components/schemas/WorkspaceFileRevision"}
+        versions: {type: array, maxItems: 100, items: {$ref: "#/components/schemas/WorkspaceFileVersion"}}
+    WorkspaceFileRestore:
+      type: object
+      required: [path, version, source, current]
+      properties:
+        path: {type: string, minLength: 1, maxLength: 240}
+        version: {type: integer, minimum: 1}
+        source: {$ref: "#/components/schemas/WorkspaceFileRevision"}
+        current: {$ref: "#/components/schemas/WorkspaceFileRevision"}
     WorkspaceFileWrite:
       type: object
       required: [path, content, revision]

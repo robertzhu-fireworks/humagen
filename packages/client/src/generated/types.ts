@@ -247,6 +247,32 @@ export interface WorkspaceFileList {
   writable: boolean;
   reason?: string;
   retention_days: 7;
+  /** The caller can read and restore this private conversation’s file history. */
+  file_history?: boolean;
+}
+
+export interface WorkspaceFileRevision {
+  /** Content SHA-256. Empty means the path has no file. */
+  hash: string;
+  executable: boolean;
+}
+
+export interface WorkspaceFileVersion {
+  version: number;
+  at: string;
+  revision?: WorkspaceFileRevision;
+}
+
+export interface WorkspaceFileHistory {
+  current: WorkspaceFileRevision;
+  versions: WorkspaceFileVersion[];
+}
+
+export interface WorkspaceFileRestore {
+  path: string;
+  version: number;
+  source: WorkspaceFileRevision;
+  current: WorkspaceFileRevision;
 }
 
 export interface WorkspaceFileWrite {
