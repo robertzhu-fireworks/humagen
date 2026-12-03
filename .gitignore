@@ -48,11 +48,11 @@ deploy/compose/.env
 .humagen/
 .warp/
 
-# Tilt: the staged image context and your own values
+# The development Tilt extension's state, and your own kind values
 .tilt/
 .humagen-dev/
 .env.dev
-deploy/tilt/values.local.yaml
+deploy/kind/values.local.yaml
 
 # Zensical documentation output and build cache
 /site/

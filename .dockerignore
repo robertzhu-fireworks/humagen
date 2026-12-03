@@ -20,10 +20,9 @@ deploy/helm/check.sh
 *.log
 .env
 **/.env
-# The Tilt image is built from its own context (.tilt/image).
+# The development Tilt extension is not part of the image.
 deploy/tilt
 .tilt
-Tiltfile
 dev.Tiltfile
 .humagen-dev
 .env.dev

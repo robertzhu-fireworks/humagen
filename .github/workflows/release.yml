@@ -153,6 +153,9 @@ jobs:
           username: oauth2accesstoken
           password: ${{ steps.auth.outputs.access_token }}
 
+      # linux/arm64 as well as linux/amd64. Only the runtime stage runs under
+      # emulation; the console, the Slack bundle and the binary are cross-built.
+      - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
 
       # A tag is written once, so a running pod's tag keeps its digest. The
@@ -192,6 +195,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: |
             ${{ env.REGISTRY }}/humagen:${{ env.TAG }}
@@ -202,10 +206,22 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # The same image, by digest, at the public ghcr.io/urmzd/humagen that
-      # the Helm chart and Compose pull by default. Tagged with the version
-      # without its v (the chart's appVersion), the tag itself, and latest.
-      # Nothing is rebuilt, so every registry serves the same digest.
+      - name: Check which platforms the registry image offers
+        id: platforms
+        run: |
+          set -euo pipefail
+          manifest=$(docker buildx imagetools inspect --raw "$REGISTRY/humagen:$TAG")
+          complete=$(jq -r '
+            any(.manifests[]?; .platform.os == "linux" and .platform.architecture == "amd64") and
+            any(.manifests[]?; .platform.os == "linux" and .platform.architecture == "arm64")
+          ' <<<"$manifest")
+          echo "complete=$complete" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+      # Publish the registry digest when it supports both architectures.
+      # A deployment's fallback can already have published an amd64 image.
+      # In that case preserve its immutable tags and build both platforms
+      # for the public registry.
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -213,6 +229,7 @@ jobs:
           password: ${{ github.token }}
 
       - name: Copy to GHCR
+        if: steps.platforms.outputs.complete == 'true'
         run: |
           set -euo pipefail
           docker buildx imagetools create \
@@ -221,8 +238,25 @@ jobs:
             -t "$PUBLIC_IMAGE:latest" \
             "$REGISTRY/humagen:$TAG"
 
-  # Binaries for Linux and macOS that carry the web console, attached to the
-  # GitHub release with SHA256SUMS. install.sh downloads them; the names hold
+      - name: Publish both architectures to GHCR after a fallback build
+        if: steps.platforms.outputs.complete == 'false'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.PUBLIC_IMAGE }}:${{ env.TAG }}
+            ${{ env.PUBLIC_IMAGE }}:${{ steps.platforms.outputs.version }}
+            ${{ env.PUBLIC_IMAGE }}:latest
+          build-args: |
+            VERSION=${{ env.TAG }}
+            COMMIT=${{ env.SHA }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Binaries for Linux and macOS that carry the web console and the Slack app,
+  # attached to the GitHub release with SHA256SUMS. install.sh downloads them; the names hold
   # no version, so releases/latest/download/<name> always resolves.
   binaries:
     name: Binaries
@@ -250,12 +284,14 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - name: Build the console
+      - name: Build the console and the Slack app bundle
         run: |
           pnpm install --frozen-lockfile
-          pnpm exec turbo run build --filter=@humagen/console
-          rm -rf internal/console/dist
+          pnpm exec turbo run build --filter=@humagen/console --filter=@humagen/slack
+          rm -rf internal/console/dist internal/slackapp/dist
           cp -R apps/console/dist internal/console/dist
+          mkdir -p internal/slackapp/dist
+          cp apps/slack/dist/main.mjs internal/slackapp/dist/
 
       - name: Build the binaries
         run: |
@@ -267,7 +303,7 @@ jobs:
             os=${target%/*} arch=${target#*/}
             out="build/humagen_${os}_${arch}"
             mkdir -p "$out"
-            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -tags embedconsole \
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -tags "embedconsole embedslack" \
               -ldflags="-s -w -X main.version=$TAG -X main.commit=$sha -X main.date=$date" \
               -o "$out/humagen" ./cmd/humagen
             cp LICENSE README.md "$out/"

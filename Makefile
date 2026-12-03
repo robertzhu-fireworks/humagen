@@ -1,4 +1,4 @@
-.PHONY: all init build release-build test integration lint fmt check start dev dev-live dev-signin web tilt screens showcase showcase-frames up down chart-check image client client-check spec-lint oag-install slack-manifest slack-diff slack-push distribution
+.PHONY: all init build release-build kind test integration lint fmt check start dev dev-live dev-signin web tilt screens showcase showcase-frames up down chart-check image client client-check spec-lint oag-install slack-manifest slack-diff slack-push distribution
 
 BIN := humagen
 
@@ -26,15 +26,17 @@ init:
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/$(BIN) ./cmd/$(BIN)
 
-# A binary that carries the web console (internal/console), as releases ship it:
-# no checkout and no -web directory needed. VERSION and COMMIT name the build;
-# GOOS and GOARCH cross-compile.
+# A binary that carries the web console (internal/console) and the Slack app
+# bundled into one file (internal/slackapp), as releases ship it: no checkout,
+# no -web directory and no node_modules needed. VERSION and COMMIT name the
+# build; GOOS and GOARCH cross-compile.
 VERSION ?= dev
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 release-build:
-	pnpm --filter @humagen/console build
+	pnpm --filter @humagen/console --filter @humagen/slack build
 	rm -rf internal/console/dist && cp -R apps/console/dist internal/console/dist
-	CGO_ENABLED=0 go build -trimpath -tags embedconsole \
+	rm -rf internal/slackapp/dist && mkdir -p internal/slackapp/dist && cp apps/slack/dist/main.mjs internal/slackapp/dist/
+	CGO_ENABLED=0 go build -trimpath -tags "embedconsole embedslack" \
 	  -ldflags="-s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
 	  -o bin/$(BIN) ./cmd/$(BIN)
 
@@ -112,6 +114,26 @@ showcase-frames:
 IMAGE ?= humagen:local
 image:
 	docker build -t $(IMAGE) .
+
+# humagen on a local Kubernetes cluster through its Helm chart, from this
+# checkout: builds the image, loads it into a kind cluster (created when
+# missing), installs the chart with deploy/kind/values.yaml (development
+# sign-in on the pod's loopback, memory stores) and forwards
+# http://127.0.0.1:8080. Needs Docker, kind, helm and kubectl. Your own
+# overrides go in deploy/kind/values.local.yaml, which git ignores.
+KIND_CLUSTER ?= humagen
+kind: image
+	kind get clusters | grep -qx '$(KIND_CLUSTER)' || kind create cluster --name '$(KIND_CLUSTER)'
+	@set -eu; \
+	  image_id=$$(docker image inspect --format '{{.Id}}' '$(IMAGE)'); \
+	  tag=local-$${image_id#sha256:}; \
+	  docker tag '$(IMAGE)' "humagen:$$tag"; \
+	  kind load docker-image "humagen:$$tag" --name '$(KIND_CLUSTER)'; \
+	  helm upgrade --install humagen deploy/helm/humagen --kube-context 'kind-$(KIND_CLUSTER)' \
+	    -f deploy/kind/values.yaml $(if $(wildcard deploy/kind/values.local.yaml),-f deploy/kind/values.local.yaml) \
+	    --set-string image.repository=humagen --set-string image.tag="$$tag" \
+	    --wait --timeout 5m
+	kubectl --context 'kind-$(KIND_CLUSTER)' port-forward deploy/humagen 8080:8080
 
 # humagen, Postgres and the profiles in deploy/compose/.env (COMPOSE_PROFILES), built
 # from this checkout. Copy deploy/compose/.env.example to .env first.
