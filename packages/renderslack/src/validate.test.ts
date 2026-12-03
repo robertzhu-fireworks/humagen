@@ -93,6 +93,18 @@ describe("createValidator", () => {
     const res = await validate([]);
     expect(res.ok).toBe(false);
     expect(res.error).toMatch(/^unchecked: .*ratelimited/);
+    expect(c.t).toBe(60_000);
+  });
+
+  it("stops at its deadline when Slack asks for a longer wait", async () => {
+    const c = clock();
+    const fetch = async () => answer({}, 429, 120);
+    const validate = createValidator({ ...c, deadlineMs: 1000, fetch });
+    expect(await validate([])).toEqual({
+      ok: false,
+      error: "unchecked: Slack did not answer within 1s (HTTP 429)",
+    });
+    expect(c.t).toBe(1000);
   });
 
   it("holds every later call behind a rate limit", async () => {

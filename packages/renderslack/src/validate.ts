@@ -14,8 +14,8 @@
  * - gives up on a network error after a few tries, and then answers every
  *   later payload at once: Slack cannot be reached (offline, a blocked host).
  *
- * So a rate limit makes the run slower, never red. A payload Slack rejects is
- * returned at once, with Slack's errors.
+ * A payload Slack rejects is returned at once, with Slack's errors. A payload
+ * Slack could not check by the deadline is reported separately.
  */
 
 export interface Validation {
@@ -58,8 +58,9 @@ export function createValidator(options: ValidatorOptions = {}): Validator {
     for (let attempt = 0; ; attempt++) {
       if (unreachable) return { ok: false, error: `unchecked: ${unreachable}` };
       const wait = notBefore - now();
-      if (wait > 0) await sleep(wait);
-      if (now() > deadline) {
+      if (wait > 0) await sleep(Math.min(wait, Math.max(0, deadline - now())));
+      const remaining = deadline - now();
+      if (remaining <= 0) {
         return {
           ok: false,
           error: `unchecked: Slack did not answer within ${deadlineMs / 1000}s (${last})`,
@@ -67,7 +68,11 @@ export function createValidator(options: ValidatorOptions = {}): Validator {
       }
       let retryAfter: number | undefined;
       try {
-        const res = await doFetch(ENDPOINT, { method: "POST", body: new URLSearchParams(form) });
+        const res = await doFetch(ENDPOINT, {
+          method: "POST",
+          body: new URLSearchParams(form),
+          signal: AbortSignal.timeout(Math.ceil(remaining)),
+        });
         const header = Number(res.headers.get("retry-after"));
         if (res.status === 429 || res.status >= 500) {
           last = `HTTP ${res.status}`;

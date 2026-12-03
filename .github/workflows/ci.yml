@@ -413,9 +413,8 @@ jobs:
           if-no-files-found: ignore
 
   # Slack's own check of every Block Kit payload the tests render
-  # (blocks.validate). Slack rate-limits it, so the validator in
-  # packages/renderslack/src/validate.ts waits and retries: a rate limit makes
-  # this slower, never red. A payload Slack rejects fails it.
+  # (blocks.validate). The validator retries rate limits before failing
+  # when Slack rejects a payload or cannot finish checking it.
   slack-blocks:
     name: Slack Block Kit
     runs-on: ubuntu-latest
