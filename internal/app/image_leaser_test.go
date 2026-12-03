@@ -71,26 +71,21 @@ func testImageLeaser(t *testing.T, pool isolate.PoolConfig) *imageLeaser {
 	return l
 }
 
-// settled is the leaser's instances once they have stopped changing. Live
-// is what the driver has started and not closed, which counts an instance
-// even when no pool the leaser still holds knows of it.
-func settled(l *imageLeaser) isolate.PoolStats {
+// waitForImagePool waits for asynchronous starts and closes to reach want.
+// Live counts instances the driver started and has not closed, including
+// instances belonging to pools the leaser has already removed.
+func waitForImagePool(t *testing.T, l *imageLeaser, want isolate.PoolStats) {
+	t.Helper()
 	d, _ := drivers.Load(l)
-	read := func() isolate.PoolStats {
-		s := l.Stats()
-		s.Live = int(d.(*countingDriver).started.Load())
-		return s
-	}
 	var s isolate.PoolStats
-	for range 100 {
-		time.Sleep(50 * time.Millisecond)
-		n := read()
-		if n == s {
-			return n
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		s = l.Stats()
+		s.Live = int(d.(*countingDriver).started.Load())
+		if s == want {
+			return
 		}
-		s = n
 	}
-	return s
+	t.Fatalf("image pool: got %+v, want %+v", s, want)
 }
 
 // An image leased and released leaves nothing behind: no idle instance and
@@ -112,29 +107,21 @@ func TestOnlyAnImageToldToBeKeptWarmStaysStarted(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if s := settled(l); s != (isolate.PoolStats{}) {
-		t.Fatalf("after 60 images were leased and released: %+v, want nothing kept", s)
-	}
+	waitForImagePool(t, l, isolate.PoolStats{})
 
 	warm := []isolation.Request{{Image: "ghcr.io/acme/a@sha256:1"}, {Image: "ghcr.io/acme/b@sha256:2"}, {Image: "ghcr.io/acme/c@sha256:3"}}
 	l.KeepWarm(warm)
-	if s := settled(l); s.Warm != 3 || s.Live != 3 || s.Specs != 3 {
-		t.Fatalf("with three images kept warm: %+v", s)
-	}
+	waitForImagePool(t, l, isolate.PoolStats{Live: 3, Warm: 3, Specs: 3})
 	// A lease of one is a warm instance, and another is started in its place.
 	inst, err := l.Lease(ctx, isolation.Request{Tenant: "acme", Run: "r", Image: warm[0].Image})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := settled(l); s.Warm != 3 || s.Leased != 1 || s.Live != 4 {
-		t.Errorf("with a kept image leased: %+v, want 3 warm and 1 leased", s)
-	}
+	waitForImagePool(t, l, isolate.PoolStats{Live: 4, Warm: 3, Leased: 1, Specs: 3})
 	// Told to keep one: the other two are let go, and so is the lease's
 	// image, whose lease lives until it is released.
 	l.KeepWarm(warm[2:])
-	if s := settled(l); s.Warm != 1 || s.Leased != 1 || s.Specs != 1 || s.Live != 2 {
-		t.Errorf("told to keep one: %+v, want 1 warm, and the lease still out", s)
-	}
+	waitForImagePool(t, l, isolate.PoolStats{Live: 2, Warm: 1, Leased: 1, Specs: 1})
 	if st, err := inst.Exec(ctx, isolation.Command{Argv: []string{"true"}}, isolation.Stdio{}); err != nil || st.Code != 0 {
 		t.Errorf("a lease of an image no longer kept warm: %v, exit %d", err, st.Code)
 	}
@@ -142,9 +129,7 @@ func TestOnlyAnImageToldToBeKeptWarmStaysStarted(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.KeepWarm(nil)
-	if s := settled(l); s != (isolate.PoolStats{}) {
-		t.Errorf("told to keep none: %+v, want nothing kept", s)
-	}
+	waitForImagePool(t, l, isolate.PoolStats{})
 }
 
 // The deployment's own image is the deployment pool's, as it was: leased
@@ -158,8 +143,10 @@ func TestTheDeploymentsImageStaysInItsPool(t *testing.T) {
 	if err := inst.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if s, base := settled(l), l.Leaser.Stats(); s.Warm != 1 || s.Specs != 1 || s.Live != 1 || base != s {
-		t.Errorf("after a lease of the deployment's image: %+v (its pool: %+v), want one kept warm there", s, base)
+	want := isolate.PoolStats{Live: 1, Warm: 1, Specs: 1}
+	waitForImagePool(t, l, want)
+	if base := l.Leaser.Stats(); base != want {
+		t.Errorf("deployment image pool: got %+v, want %+v", base, want)
 	}
 }
 
@@ -255,9 +242,7 @@ func TestAWorkspaceHoldsWarmInstancesOnlyOfItsWarmImages(t *testing.T) {
 		for _, id := range ids {
 			ready(id)
 		}
-		if s := settled(l); s != (isolate.PoolStats{}) {
-			t.Fatalf("round %d, %d images checked and none marked warm: %+v, want nothing started", round, images.Limit, s)
-		}
+		waitForImagePool(t, l, isolate.PoolStats{})
 		if round == 2 {
 			break
 		}
@@ -274,16 +259,12 @@ func TestAWorkspaceHoldsWarmInstancesOnlyOfItsWarmImages(t *testing.T) {
 			t.Fatalf("marking image %d of %d warm: %v; a workspace keeps at most %d", i+1, len(ids), err, images.MaxWarm)
 		}
 	}
-	if s := settled(l); s.Warm != images.MaxWarm || s.Live != images.MaxWarm {
-		t.Fatalf("with every image the workspace may mark warm: %+v, want %d warm", s, images.MaxWarm)
-	}
+	waitForImagePool(t, l, isolate.PoolStats{Live: images.MaxWarm, Warm: images.MaxWarm, Specs: images.MaxWarm})
 	if _, err := p.ChangeImage(ctx, admin, ids[0], platform.ImageChange{Warm: &off}); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.RemoveImage(ctx, admin, ids[1]); err != nil {
 		t.Fatal(err)
 	}
-	if s := settled(l); s.Warm != 1 || s.Live != 1 || s.Specs != 1 {
-		t.Fatalf("with one unmarked and one removed: %+v, want 1 warm", s)
-	}
+	waitForImagePool(t, l, isolate.PoolStats{Live: 1, Warm: 1, Specs: 1})
 }
