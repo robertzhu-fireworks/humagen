@@ -1095,13 +1095,13 @@ export interface Note {
   at: string;
 }
 
-/** A memory tree. Project "" is the workspace. */
+/** A versioned memory or working-files tree. Project "" is the workspace. */
 export interface DriveTree {
-  kind: "person" | "project" | "agent" | "conversation";
+  kind: "person" | "project" | "agent" | "conversation" | "files";
   person?: string;
   project?: string;
   agent?: string;
-  /** The conversation a conversation's tree belongs to. */
+  /** The conversation a memory or working-files tree belongs to. */
   thread?: string;
 }
 
@@ -1110,12 +1110,16 @@ export interface DriveEntry {
   /** The SHA-256 of the content, in hex. */
   hash: string;
   size: number;
+  /** Whether a working file can be executed. */
+  executable?: boolean;
 }
 
 export interface DriveChange {
   path: string;
   hash?: string;
   size?: number;
+  /** Whether a working file can be executed. */
+  executable?: boolean;
   delete?: boolean;
 }
 
