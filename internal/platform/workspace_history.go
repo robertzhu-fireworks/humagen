@@ -1,0 +1,98 @@
+package platform
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/drive"
+	"github.com/urmzd/humagen/pkg/threads"
+)
+
+type WorkspaceFileVersion struct {
+	Version  int64                  `json:"version"`
+	At       time.Time              `json:"at"`
+	Revision *drive.WorkingRevision `json:"revision,omitempty"`
+}
+
+type WorkspaceFileHistory struct {
+	Current  drive.WorkingRevision  `json:"current"`
+	Versions []WorkspaceFileVersion `json:"versions"`
+}
+
+func (p *Platform) WorkspaceHistory(ctx context.Context, who auth.Principal, id, name string, before int64, limit int) (WorkspaceFileHistory, error) {
+	if !who.Can(auth.RunsRead) {
+		return WorkspaceFileHistory{}, auth.ErrForbidden
+	}
+	mu := p.moves.of(who.Tenant, id)
+	mu.RLock()
+	defer mu.RUnlock()
+	if _, err := p.workspaceThread(who, id); err != nil {
+		return WorkspaceFileHistory{}, err
+	}
+	if !p.sharedWorkingFiles() {
+		return WorkspaceFileHistory{}, threads.ErrNotFound
+	}
+	file, err := cleanPath(name)
+	if err != nil {
+		return WorkspaceFileHistory{}, err
+	}
+	area, err := p.workingTreeArea(ctx, who.Tenant, id)
+	if err != nil {
+		return WorkspaceFileHistory{}, err
+	}
+	versions, err := area.store.FileHistory(ctx, who.Tenant, drive.System, area.head.Tree, file, before, limit)
+	if err != nil {
+		return WorkspaceFileHistory{}, err
+	}
+	entry, _ := area.head.Lookup(file)
+	out := WorkspaceFileHistory{Current: entry.WorkingRevision(), Versions: make([]WorkspaceFileVersion, 0, len(versions))}
+	for _, v := range versions {
+		version := WorkspaceFileVersion{Version: v.N, At: v.At}
+		if e, ok := v.Lookup(file); ok {
+			revision := e.WorkingRevision()
+			version.Revision = &revision
+		}
+		out.Versions = append(out.Versions, version)
+	}
+	return out, nil
+}
+
+func (p *Platform) RestoreWorkspaceFile(ctx context.Context, who auth.Principal, id string, in drive.WorkingRestore) error {
+	mu := p.moves.of(who.Tenant, id)
+	mu.Lock()
+	defer mu.Unlock()
+	p.admission.Lock()
+	defer p.admission.Unlock()
+	th, err := p.workspaceThread(who, id)
+	if err != nil {
+		return err
+	}
+	if !p.sharedWorkingFiles() {
+		return threads.ErrNotFound
+	}
+	if err := p.workspaceMayWrite(ctx, who, th); err != nil {
+		return err
+	}
+	name, err := cleanPath(in.Path)
+	if err != nil {
+		return err
+	}
+	in.Path = name
+	if _, err := p.workingTreeArea(ctx, who.Tenant, id); err != nil {
+		return err
+	}
+	_, err = p.Drive.RestoreWorkingFile(ctx, who.Tenant, drive.System, id, in, who.Subject, p.now())
+	switch {
+	case errors.Is(err, drive.ErrConflict):
+		return fmt.Errorf("%w: %v", ErrWorkspaceConflict, err)
+	case errors.Is(err, drive.ErrInvalid), errors.Is(err, drive.ErrTooLarge):
+		return fmt.Errorf("%w: %v", ErrSandbox, err)
+	case errors.Is(err, drive.ErrNotFound):
+		return fmt.Errorf("%w: this file version has expired", threads.ErrNotFound)
+	default:
+		return err
+	}
+}

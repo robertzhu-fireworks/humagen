@@ -77,6 +77,51 @@ const editor = () =>
 const save = () =>
   fireEvent.click(screen.getAllByRole("button", { name: /^Save/ })[0] as HTMLElement);
 
+test("file history restores an earlier version without discarding a draft", async () => {
+  let current = { ...file };
+  const old = { ...file, revision: "old", content: "const value = 0;\n" };
+  const source = { hash: old.revision, executable: true };
+  setup({
+    [`GET ${base}`]: () => ({
+      files: [{ path: current.path, size: current.content.length, revision: current.revision }],
+      writable: true,
+      versioned: true,
+      retention_days: 7,
+    }),
+    [`GET ${base}/content`]: () => current,
+    [`GET ${base}/history`]: (_body, query) => {
+      assert.equal(query.get("path"), file.path);
+      return {
+        current: { hash: current.revision, executable: current.revision === old.revision },
+        versions: [{ version: 1, revision: source, at: "2026-12-03T12:00:00Z" }],
+      };
+    },
+    [`POST ${base}/restore`]: (body) => {
+      assert.deepEqual(body, {
+        path: file.path,
+        version: 1,
+        source,
+        current: { hash: file.revision, executable: false },
+      });
+      current = old;
+      return new Response(null, { status: 204 });
+    },
+  });
+  render(<Harness />);
+  fireEvent.click(await screen.findByRole("button", { name: words.history }));
+  fireEvent.click(screen.getByRole("button", { name: words.findVersions }));
+  const restore = (await screen.findByRole("button", {
+    name: `${words.restoreVersion} ${words.versionAt(1)}`,
+  })) as HTMLButtonElement;
+  fireEvent.change(await editor(), { target: { value: "Draft" } });
+  assert.equal(restore.disabled, true);
+  fireEvent.change(await editor(), { target: { value: file.content } });
+  assert.equal(restore.disabled, false);
+  fireEvent.click(restore);
+  await screen.findByText(words.restoredVersion);
+  await waitFor(async () => assert.equal((await editor()).value, old.content));
+});
+
 test("a desktop file picker is modal above Details and restores focus without closing its parent", async () => {
   const matchMedia = window.matchMedia;
   const showModal = HTMLDialogElement.prototype.showModal;

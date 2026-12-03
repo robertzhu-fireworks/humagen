@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/pkg/state"
 )
 
 // exerciseWorkspaceFileContract verifies successful changes against the public
@@ -103,4 +106,49 @@ func TestWorkspaceFileRoutesSavePublishAndConfine(t *testing.T) {
 	if res, out := f.do(t, nil, "PUT", "/api/threads/"+id+"/files/content", actor, string(body)); res.StatusCode != http.StatusOK {
 		t.Fatalf("escaped file: %d %v", res.StatusCode, out)
 	}
+}
+
+func exerciseWorkspaceFileHistory(t *testing.T, spec *apiSpec, seen map[string]bool) {
+	t.Helper()
+	shared := state.NewMemory()
+	f := newFixtureWith(t, platform.Config{Backends: platform.Backends{State: shared, Shared: shared}})
+	c := &contract{t: t, f: f, spec: spec, seen: seen}
+	actor := f.person(t, "acme", "history-author", "File author", "humagen-admins")
+	other := f.person(t, "other", "outsider", "Outsider", "humagen-admins")
+	thread := c.call(actor, "POST", "/api/threads", "/api/threads", `{"text":"Versioned files","visibility":"private","post_only":true}`, http.StatusCreated)
+	id := obj(thread.field("thread"))["id"].(string)
+	base := "/api/threads/" + id + "/files"
+	const content = "/api/threads/{id}/files/content"
+	const history = "/api/threads/{id}/files/history"
+	const restore = "/api/threads/{id}/files/restore"
+	first := c.call(actor, "PUT", content, base+"/content", `{"path":"note.md","content":"first","revision":""}`, http.StatusOK)
+	second := c.call(actor, "PUT", content, base+"/content", fmt.Sprintf(`{"path":"note.md","content":"second","revision":%q}`, first.str("revision")), http.StatusOK)
+	c.call(actor, "DELETE", content, base+"/content?path=note.md&revision="+second.str("revision"), "", http.StatusNoContent)
+	held := c.call(actor, "GET", history, base+"/history?path=note.md", "", http.StatusOK)
+	if versions := sliceOf(held.field("versions")); len(versions) != 3 || obj(versions[0])["revision"] != nil {
+		t.Fatalf("history of a deleted file = %s", held.raw)
+	}
+	page := c.call(actor, "GET", history, base+"/history?path=note.md&before=3&limit=1", "", http.StatusOK)
+	if versions := sliceOf(page.field("versions")); len(versions) != 1 {
+		t.Fatalf("history pagination = %s", page.raw)
+	}
+	c.call(actor, "GET", history, base+"/history?path=../note.md", "", http.StatusBadRequest)
+	c.call(other, "GET", history, base+"/history?path=note.md", "", http.StatusNotFound)
+	input := fmt.Sprintf(`{"path":"note.md","version":1,"source":{"hash":%q,"executable":false},"current":{"hash":"","executable":false}}`, first.str("revision"))
+	c.call(other, "POST", restore, base+"/restore", input, http.StatusNotFound)
+	c.call(actor, "POST", restore, base+"/restore", strings.Replace(input, `"version":1`, `"version":0`, 1), http.StatusBadRequest)
+	c.call(actor, "POST", restore, base+"/restore", input, http.StatusNoContent)
+	c.call(actor, "POST", restore, base+"/restore", input, http.StatusConflict)
+	got := c.call(actor, "GET", content, base+"/content?path=note.md", "", http.StatusOK)
+	if got.str("content") != "first" {
+		t.Fatalf("restored file = %s", got.raw)
+	}
+	after := c.call(actor, "GET", history, base+"/history?path=note.md", "", http.StatusOK)
+	if versions := sliceOf(after.field("versions")); len(versions) != 4 {
+		t.Fatalf("restore must create a new version: %s", after.raw)
+	}
+}
+
+func TestWorkspaceHistoryRestoresDeletedVersionsAndConfinesReaders(t *testing.T) {
+	exerciseWorkspaceFileHistory(t, loadSpec(t), map[string]bool{})
 }

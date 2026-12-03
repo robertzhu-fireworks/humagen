@@ -23,6 +23,7 @@ import { ApiError, api } from "./api.ts";
 import { FileBody, NativePreview, type Previewed } from "./Deliverables.tsx";
 import { recordFileDelete, recordFileSave } from "./fileActivity.ts";
 import type { ConversationView } from "./route.ts";
+import { WorkspaceFileHistory } from "./WorkspaceFileHistory.tsx";
 import {
   documentType,
   MAX_WORKSPACE_FILE_BYTES,
@@ -31,6 +32,7 @@ import {
   validWorkspacePath,
   type WorkspaceFileContent,
   type WorkspaceFileList,
+  type WorkspaceFileRestore,
   workspaceFiles,
   workspaceFileUrl,
 } from "./workspace-files.ts";
@@ -144,6 +146,7 @@ export function WorkspaceFiles({
   const [filter, setFilter] = useState("");
   const [newPath, setNewPath] = useState("");
   const [creating, setCreating] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingPath, setLoadingPath] = useState("");
   const [busy, setBusy] = useState("");
@@ -448,6 +451,34 @@ export function WorkspaceFiles({
       if (live.current) setBusy("");
     }
   };
+  const restoreFile = async (file: WorkspaceFileRestore) => {
+    const pending = drafts.current[file.path];
+    if (pending && changed(pending)) throw new Error(words.restoreDraft);
+    if (!writable || busy) throw new Error(words.readOnly);
+    setBusy("restore");
+    try {
+      await workspaceFiles.restore(thread, file);
+      if (!live.current) return;
+      setTabs((previous) => {
+        const open = previous[file.path];
+        if (open && changed(open)) return previous;
+        const next = { ...previous };
+        delete next[file.path];
+        return next;
+      });
+      setDocuments((previous) => {
+        const next = { ...previous };
+        delete next[file.path];
+        return next;
+      });
+      choose(file.path);
+      setReadAttempt((count) => count + 1);
+      setNote(words.restoredVersion);
+      await refresh();
+    } finally {
+      if (live.current) setBusy("");
+    }
+  };
   const paths = [
     ...new Set([...(listing?.files.map((file) => file.path) ?? []), ...Object.keys(tabs)]),
   ]
@@ -488,6 +519,16 @@ export function WorkspaceFiles({
           <RefreshIcon size={15} />
           {words.refresh}
         </Button>
+        {listing?.versioned && (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={showHistory}
+            onClick={() => setShowHistory((value) => !value)}
+          >
+            {words.history}
+          </Button>
+        )}
         <input
           ref={upload}
           type="file"
@@ -497,6 +538,14 @@ export function WorkspaceFiles({
           onChange={(event) => void importFile(event.currentTarget.files?.[0])}
         />
       </div>
+      {listing?.versioned && showHistory && (
+        <WorkspaceFileHistory
+          thread={thread}
+          initialPath={path}
+          canRestore={(name) => writable && !busy && (!tabs[name] || !changed(tabs[name]))}
+          onRestore={restoreFile}
+        />
+      )}
       {creating && (
         <form
           className="flex flex-wrap items-end gap-2 rounded-aui border border-aui-border p-3"
