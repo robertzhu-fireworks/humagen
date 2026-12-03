@@ -111,7 +111,7 @@ export const points = {
   },
   govern: {
     title: "Set rules and track usage",
-    body: "Set what agents can read, write or publish. See which runs needed help, which failed and what they cost.",
+    body: "Set what agents can read, write or publish. Review run failures, requests for help and recorded spend.",
   },
   operate: {
     title: "Check agent health",
