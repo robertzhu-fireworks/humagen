@@ -1,9 +1,10 @@
 ---
 import Icon from "../components/Icon.astro";
-import { actions, hero, journey, pages, screens, site } from "../content/site";
+import { actions, hero, journey, pages, site } from "../content/site";
 import Base from "../layouts/Base.astro";
-import { markIntro, markIntroRest, primaryButton } from "../lib/console";
+import { markIntro, primaryButton } from "../lib/console";
 import { ogImage } from "../lib/og";
+import type { ImageMetadata } from "astro";
 
 const jsonLd = {
   "@context": "https://schema.org",
@@ -17,246 +18,92 @@ const jsonLd = {
   image: (await ogImage("home")).url,
   sameAs: site.repo,
 };
-const chapters = [journey.session, journey.agents, journey.review, journey.deploy];
-// The recorded session: one run, filmed in each theme at desktop and phone
-// width. They are built assets, so each name carries a hash of its content:
-// the site's media is cached as immutable (.github/workflows/site.yml).
-const media = import.meta.glob<string>("../assets/demo/*", {
-  query: "?url",
+
+const captures = import.meta.glob<ImageMetadata>("../assets/demo/*-{wide,phone}.png", {
   import: "default",
   eager: true,
 });
-const asset = (file: string) => {
-  const found = media[`../assets/demo/${file}`];
-  if (!found) throw new Error(`no film named ${file}`);
-  return found;
+const frame = (chapter: string, theme: string, size: string) => {
+  const image = captures[`../assets/demo/${chapter}-${theme}-${size}.png`];
+  if (!image) throw new Error(`Missing ${chapter} capture (${theme}, ${size})`);
+  return image;
 };
-const films = (["light", "dark"] as const).flatMap((theme) =>
-  (["wide", "phone"] as const).map((size) => {
-    const name = size === "wide" ? `demo-${theme}` : `demo-${theme}-phone`;
-    return { theme, size, src: asset(`${name}.mp4`), poster: asset(`${name}.jpg`) };
-  }),
-);
-const [still] = films;
+
+const chapters = journey.chapters.map((chapter) => ({
+  ...chapter,
+  light: { wide: frame(chapter.id, "light", "wide"), phone: frame(chapter.id, "light", "phone") },
+  dark: { wide: frame(chapter.id, "dark", "wide"), phone: frame(chapter.id, "dark", "phone") },
+}));
 ---
+
 <Base page={pages.home} jsonLd={jsonLd}>
   <script is:inline slot="head">
-    // The friendly intro plays once a session. A later visit, or a return
-    // from another page, opens on the still mark, the name and the headline.
-    // This runs before the first paint, so the act never starts and stops.
     try {
       if (sessionStorage.getItem("humagen:intro")) document.documentElement.classList.add("intro-seen");
       else sessionStorage.setItem("humagen:intro", "1");
     } catch {}
     addEventListener("pagehide", () => document.documentElement.classList.add("intro-seen"));
   </script>
-  <div class="landing" style={`--rest: ${markIntroRest}ms`}>
+  <div class="landing">
     <section class="landing-intro" aria-labelledby="hero-title">
       <div class="landing-card">
-        <div class="landing-mark" set:html={markIntro()} />
-        <div class="landing-name">
-          <p class="humagen-display" aria-hidden="true">{site.name}</p>
-          <span class="landing-rule" aria-hidden="true"></span>
-        </div>
+        <div class="landing-mark" aria-hidden="true" set:html={markIntro()} />
         <h1 id="hero-title" class="humagen-display">{hero.title}</h1>
         <p class="landing-lede">{hero.lede}</p>
-        <a class={`${primaryButton} landing-cta`} href={site.repo}>
-          {actions.github}
-          <Icon name="external" />
-        </a>
+        <div class="landing-actions">
+          <a class={primaryButton} href="#request">See a Run</a>
+          <a class="site-link" href={site.repo}>
+            {actions.github}
+            <Icon name="external" />
+          </a>
+        </div>
       </div>
     </section>
 
-    <section class="landing-flow" aria-labelledby="journey-title">
-      <div class="landing-stage">
-        <h2 id="journey-title" class="sr-only">{journey.heading}</h2>
-        <ol class="landing-steps" role="list">
-          {
-            chapters.map((chapter, i) => (
-              <li class="landing-step">
-                <span class="landing-number" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-                <h3 class="humagen-display">{chapter.title}</h3>
-                <p>{chapter.body}</p>
-                <p class="landing-links">
-                  {chapter.links.map((link) => (
-                    <a class="site-link" href={link.href}>{link.label}</a>
-                  ))}
-                </p>
-              </li>
-            ))
-          }
-        </ol>
-        <figure class="landing-film">
-          <div class="landing-screen">
-            {
-              films.map((film) => (
-                <video
-                  class={`theme-${film.theme} film-${film.size}`}
-                  data-src={film.src}
-                  data-poster={film.poster}
-                  width={film.size === "wide" ? 1600 : 780}
-                  height={film.size === "wide" ? 1000 : 1040}
-                  muted
-                  playsinline
-                  preload="none"
-                  tabindex="-1"
-                  aria-label={screens.demo.label}
+    {
+      chapters.map(({ id, title, body, links, light, dark, alt, caption }) => (
+        <section class="landing-chapter" id={id} aria-labelledby={`${id}-title`}>
+          <div class="landing-chapter-inner">
+            <div class="landing-copy">
+              <h2 id={`${id}-title`} class="humagen-display">{title}</h2>
+              <p>{body}</p>
+            </div>
+            <figure class="landing-figure">
+              <picture class="landing-frame">
+                <source
+                  media="(min-width: 48rem) and (prefers-color-scheme: dark)"
+                  srcset={dark.wide.src}
+                  width={dark.wide.width}
+                  height={dark.wide.height}
                 />
-              ))
-            }
-            <noscript>
-              <img src={still.poster} width="1600" height="1000" alt={screens.demo.label} />
-            </noscript>
+                <source
+                  media="(min-width: 48rem)"
+                  srcset={light.wide.src}
+                  width={light.wide.width}
+                  height={light.wide.height}
+                />
+                <source
+                  media="(prefers-color-scheme: dark)"
+                  srcset={dark.phone.src}
+                  width={dark.phone.width}
+                  height={dark.phone.height}
+                />
+                <img
+                  src={light.phone.src}
+                  width={light.phone.width}
+                  height={light.phone.height}
+                  alt={alt}
+                  decoding="async"
+                />
+              </picture>
+              <figcaption>{caption}</figcaption>
+            </figure>
+            <div class="landing-actions landing-chapter-links">
+              {links.map(({ label, href }) => <a class="site-link" href={href}>{label}</a>)}
+            </div>
           </div>
-          <figcaption>{screens.demo.caption}</figcaption>
-        </figure>
-      </div>
-    </section>
+        </section>
+      ))
+    }
   </div>
-  <script>
-    // Everything that moves with the scroll: the bar, which arrives once the
-    // title card has gone by; the chapter in view; and the recorded session,
-    // which moves to that chapter's moment. The act and the name's reveal are
-    // CSS. With less motion asked for, none of this runs: the chapters are a
-    // plain list beside the film's last frame.
-    const html = document.documentElement;
-    const body = document.body;
-    const intro = document.querySelector<HTMLElement>(".landing-intro");
-    const flow = document.querySelector<HTMLElement>(".landing-flow");
-    const film = document.querySelector<HTMLElement>(".landing-film");
-    const screen = document.querySelector<HTMLElement>(".landing-screen");
-    const steps = [...document.querySelectorAll<HTMLElement>(".landing-step")];
-    const videos = [...(screen?.querySelectorAll("video") ?? [])];
-    const wide = matchMedia("(min-width: 48rem)");
-    const still = matchMedia("(prefers-reduced-motion: reduce)");
-    const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-    const span = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
-    const mix = (a: number, b: number, t: number) => a + (b - a) * t;
-    const ease = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
-
-    // Focus ends the act at once, so whatever takes it is already in place.
-    addEventListener("focusin", () => html.classList.add("intro-seen"), { once: true });
-
-    // Where the framing looks on the desktop film at each point of the flow:
-    // the request being typed, the agents at work, Lead's answer, the whole screen.
-    const keys = [
-      [0, 0.6, 0.47, 0.6],
-      [0.9, 0.6, 0.47, 0.6],
-      [1.2, 0.62, 0.3, 0.72],
-      [1.9, 0.62, 0.45, 0.8],
-      [2.2, 0.62, 0.62, 0.8],
-      [2.9, 0.62, 0.64, 0.8],
-      [3.3, 0.5, 0.5, 1],
-    ];
-    const framing = (s: number) => {
-      for (let k = 1; k < keys.length; k++) {
-        const [t0, x0, y0, w0] = keys[k - 1];
-        const [t1, x1, y1, w1] = keys[k];
-        if (s <= t1) {
-          const u = ease(span(s, t0, t1));
-          return [mix(x0, x1, u), mix(y0, y1, u), mix(w0, w1, u)];
-        }
-      }
-      return [0.5, 0.5, 1];
-    };
-
-    // The film and its poster are read only once the flow is near, and only
-    // the one on show: a phone that never scrolls reads neither.
-    let near = false;
-    const shown = () => videos.find((v) => v.offsetParent !== null);
-    const load = () => {
-      const video = near ? shown() : undefined;
-      if (!video) return;
-      if (!video.getAttribute("poster") && video.dataset.poster) video.poster = video.dataset.poster;
-      if (!still.matches && !video.getAttribute("src") && video.dataset.src) {
-        video.preload = "auto";
-        video.src = video.dataset.src;
-      }
-    };
-
-    let queued = false;
-    const update = () => {
-      queued = false;
-      if (!intro || !flow || !film) return;
-      const moving = !still.matches;
-      const h = intro.offsetHeight;
-      const head = moving ? clamp((scrollY - h * 0.55) / (h * 0.25)) : 1;
-      body.style.setProperty("--landing-head", String(head));
-      body.toggleAttribute("data-head", head > 0);
-      if (!moving) {
-        for (const step of steps) {
-          step.removeAttribute("data-current");
-          step.inert = false;
-        }
-        film.style.opacity = "";
-        for (const v of videos) {
-          v.style.transform = "";
-          if (v.hasAttribute("src")) {
-            v.removeAttribute("src");
-            v.preload = "none";
-            v.load();
-          }
-        }
-        return;
-      }
-      const fr = flow.getBoundingClientRect();
-      const s = clamp((56 - fr.top) / (fr.height - innerHeight)) * 4;
-      // Fade the film before it leaves its pin. The chapter stays readable
-      // when someone stops scrolling while the film is fading away.
-      film.style.opacity = String(1 - span(s, 3.8, 4));
-      const current = Math.min(3, Math.floor(clamp(s, 0, 3.999)));
-      steps.forEach((step, i) => {
-        step.toggleAttribute("data-current", i === current);
-        // On a phone only the current chapter is shown; the others can be
-        // neither tapped nor reached with Tab.
-        step.inert = !wide.matches && i !== current;
-      });
-      const video = shown();
-      if (!video) return;
-      if (wide.matches) {
-        const [cx, cy, cw] = framing(s);
-        const x = clamp(cx, cw / 2, 1 - cw / 2);
-        const y = clamp(cy, cw / 2, 1 - cw / 2);
-        video.style.transform = `scale(${1 / cw}) translate(${(0.5 - x) * 100}%, ${(0.5 - y) * 100}%)`;
-      } else video.style.transform = "";
-      if (video.getAttribute("src") && Number.isFinite(video.duration)) {
-        const t = Math.max(0, video.duration * clamp(s / 3) - 0.05);
-        if (!video.seeking && Math.abs(video.currentTime - t) > 1 / 30) video.currentTime = t;
-      }
-    };
-    const queue = () => {
-      if (!queued) {
-        queued = true;
-        requestAnimationFrame(update);
-      }
-    };
-    const resize = () => {
-      for (const v of videos) if (v.offsetParent === null) v.pause();
-      load();
-      queue();
-    };
-    if (flow) {
-      new IntersectionObserver(
-        (entries, observer) => {
-          if (!entries.some((e) => e.isIntersecting)) return;
-          near = true;
-          observer.disconnect();
-          load();
-          queue();
-        },
-        { rootMargin: "0px 0px -15% 0px" },
-      ).observe(flow);
-    }
-    addEventListener("scroll", queue, { passive: true });
-    addEventListener("resize", resize);
-    wide.addEventListener("change", resize);
-    still.addEventListener("change", resize);
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", resize);
-    for (const v of videos) {
-      v.addEventListener("loadedmetadata", queue);
-      // A scroll may land while a previous seek is still in flight.
-      v.addEventListener("seeked", queue);
-    }
-    resize();
-  </script>
 </Base>

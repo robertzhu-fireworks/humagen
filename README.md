@@ -17,11 +17,11 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="showcase/demo-dark.gif">
-    <img src="showcase/demo-light.gif" alt="Lead asks researcher to identify a rollout blocker and writer to draft the handoff, then combines their work." width="80%">
+    <source media="(prefers-color-scheme: dark)" srcset="apps/site/src/assets/demo/parallel-dark-wide.png">
+    <img src="apps/site/src/assets/demo/parallel-light-wide.png" alt="Two agents working on a release handoff in Humagen" width="80%">
   </picture>
 </p>
-<p align="center"><em>Three agents prepare a rollout handoff using a local model. The recording shortens idle pauses.</em></p>
+<p align="center"><em>Two agents work on the same release handoff. See the other recorded workloads at <a href="https://withhumagen.com/#request">withhumagen.com</a>.</em></p>
 
 ## Features
 
@@ -69,16 +69,16 @@ On a terminal, the first start asks a few questions (name, model providers, MCP 
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="showcase/agents-dark.png">
-    <img src="showcase/agents-light.png" alt="The Agents page: each agent with its health, runs, success rate and median time over 24 hours" width="30%">
+    <source media="(prefers-color-scheme: dark)" srcset="apps/site/src/assets/demo/agents-dark.png">
+    <img src="apps/site/src/assets/demo/agents-light.png" alt="The Agents page: each agent with its health, runs, success rate and median time over 24 hours" width="30%">
   </picture> &nbsp;
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="showcase/usage-dark.png">
-    <img src="showcase/usage-light.png" alt="The Usage page: runs, how many finished without help, failures, spend and tokens" width="30%">
+    <source media="(prefers-color-scheme: dark)" srcset="apps/site/src/assets/demo/usage-dark.png">
+    <img src="apps/site/src/assets/demo/usage-light.png" alt="The Usage page: runs, how many finished without help, failures, spend and tokens" width="30%">
   </picture> &nbsp;
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="showcase/policies-dark.png">
-    <img src="showcase/policies-light.png" alt="The action policy: whether agents may read context, write files, publish, send messages or call other agents" width="30%">
+    <source media="(prefers-color-scheme: dark)" srcset="apps/site/src/assets/demo/policies-dark.png">
+    <img src="apps/site/src/assets/demo/policies-light.png" alt="The action policy: whether agents may read context, write files, publish, send messages or call other agents" width="30%">
   </picture>
 </p>
 <p align="center"><em>Agents &middot; Usage &middot; Policies</em></p>
@@ -199,7 +199,26 @@ make tilt
 | Regenerate the TypeScript client | `make client` |
 | Client typecheck and tests | `make client-check` |
 | Lint the API spec | `make spec-lint` |
-| Record the README and website demo | `make dev-live`, then `make showcase` (real models; needs Chrome and ffmpeg) |
+| Regenerate the README and site captures | [Record the four chapter frames](#record-the-chapter-frames), then run `teasr run` |
+
+### Record the chapter frames
+
+Start `make dev-live` with a model provider and run `make web`. Use the
+[examples](examples/) to run a request, a parallel task, a task that pauses
+for approval, and a task with a saved result. Use public or example input
+files so the captures can be published. Leave the approval waiting.
+
+Pass the four resulting conversation IDs to the capture host:
+
+```sh
+SHOWCASE_SESSIONS='{"request":"s_…","parallel":"s_…","approval":"th-…","record":"th-…"}' make showcase-frames
+```
+
+With the host still running, run `teasr run` with teasr 0.24 or later.
+It writes the two themes and sizes for each chapter and the current Agents,
+Usage and Policies screens in `apps/site/src/assets/demo/`. The site and
+README share those images. Set `CHROMIUM` if the capture host should run an
+installed Chromium in place of Chrome.
 
 ## Documentation
 
