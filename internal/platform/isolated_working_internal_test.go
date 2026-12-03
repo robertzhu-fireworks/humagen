@@ -196,7 +196,7 @@ func TestRemoteWorkingCheckpointSurvivesConfirmedDeathUnderGVisor(t *testing.T) 
 		return nil
 	}}
 	shared := state.NewMemory()
-	p, err := New(Config{Workspace: t.TempDir(), Backends: Backends{State: shared, Shared: shared}, Blobs: blob.NewMemory(),
+	p, err := New(Config{Workspace: t.TempDir(), Backends: Backends{State: shared, Shared: shared}, Blobs: blob.NewMemory(), IsolatedWorkingFiles: true,
 		Sandbox:      isolation.Sandbox{Leaser: leaser, Name: "docker/runsc"},
 		AgentOptions: []native.Option{native.WithProvider("files-test", func(native.Spec) (saigetypes.Provider, error) { return model, nil })},
 	})

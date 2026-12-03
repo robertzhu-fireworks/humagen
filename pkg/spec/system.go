@@ -622,6 +622,9 @@ type Execution struct {
 	Concurrency int    `json:"concurrency,omitempty"`
 	MaxDepth    int    `json:"max_depth,omitempty"`
 	MaxFanOut   int    `json:"max_fan_out,omitempty"`
+	// IsolatedWorkingFiles enables durable file checkpoints in compatible
+	// isolated images when the platform has shared state and blobs.
+	IsolatedWorkingFiles bool `json:"isolated_working_files,omitempty"`
 	// RetiredBuiltin is what execution.builtin held: the model the
 	// platform's agents once ran on. It is no longer read. A config that
 	// still has it loads with a note (Parse), and it is never written.

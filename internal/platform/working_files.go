@@ -23,7 +23,7 @@ import (
 
 func (p *Platform) sharedWorkingFiles() bool {
 	_, localBlobs := p.cfg.Blobs.(*blob.Disk)
-	return p.cfg.Backends.Shared != nil && !localBlobs
+	return p.cfg.Backends.Shared != nil && !localBlobs && (!p.cfg.Sandbox.Isolated() || p.cfg.IsolatedWorkingFiles)
 }
 
 func (p *Platform) importScratch(ctx context.Context, tenant, thread string) error {

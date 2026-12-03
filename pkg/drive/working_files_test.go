@@ -94,6 +94,37 @@ func TestWorkingCopyCannotPublishIntoAReplacedTree(t *testing.T) {
 	}
 }
 
+func TestWorkingCopyFromEmptyTreeRebasesOverTheFirstWrite(t *testing.T) {
+	statetest.Processes(t, func(t *testing.T, a, b state.Store) {
+		ctx := t.Context()
+		one, two := openOn(t, a), openOn(t, b)
+		tree := drive.Files("room")
+		root, err := os.OpenRoot(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = root.Close() }()
+		target := drive.RootTarget(root)
+		copy, err := one.InstallWorkingCopy(ctx, "acme", "room", target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := target.WriteFile("work/command", []byte("from command")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := two.Commit(ctx, "acme", drive.System, tree, drive.CommitInput{Base: 0, Changes: []drive.Change{put("other", "from another writer")}}); err != nil {
+			t.Fatal(err)
+		}
+		out, err := one.SaveWorkingCopy(ctx, copy, target)
+		if err != nil || len(out.Applied) != 1 || len(out.Refused) != 0 {
+			t.Fatalf("working copy outcome = %+v, %v", out, err)
+		}
+		if got := read(t, one, "acme", drive.System, tree, 0, "other"); got != "from another writer" {
+			t.Fatalf("other writer's file = %q", got)
+		}
+	})
+}
+
 func TestWorkingFilesHaveTheirOwnBounds(t *testing.T) {
 	ctx := context.Background()
 	d, err := drive.Open(state.NewMemory(), blob.NewMemory(), drive.WithScreen(func(drive.Tree, string, []byte) error {

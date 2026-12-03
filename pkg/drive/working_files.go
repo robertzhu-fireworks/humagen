@@ -2,6 +2,7 @@ package drive
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -53,19 +54,40 @@ type WorkingCopy struct {
 	generation string
 }
 
+// InstallWorkingCopy loads the current files and establishes the generation
+// for an empty conversation before other processes can write its first file.
 func (s *Store) InstallWorkingCopy(ctx context.Context, tenant, thread string, target Target) (WorkingCopy, error) {
 	tree := Files(thread)
-	h, _, err := s.head(ctx, tenant, tree)
-	if err != nil {
+	if err := tree.Valid(); err != nil {
 		return WorkingCopy{}, err
 	}
-	v, err := s.version(ctx, tenant, h, h.Version)
-	if err != nil {
+	var copy WorkingCopy
+	if err := state.Retry(func() error {
+		h, rev, err := s.head(ctx, tenant, tree)
+		if err != nil {
+			return err
+		}
+		v, err := s.version(ctx, tenant, h, h.Version)
+		if err != nil {
+			return err
+		}
+		if rev == state.Missing {
+			h.Indexed, h.Gen, h.Touched = true, rand.Text(), s.now().UTC()
+			if err := s.mark(ctx, tenant, tree); err != nil {
+				return err
+			}
+			raw, _ := json.Marshal(h)
+			if err := s.st.Write(ctx, nsTrees, state.Create(tenant, headKey(tree), raw)); err != nil {
+				return err
+			}
+		}
+		copy = WorkingCopy{
+			base:       Installed{Tenant: tenant, Mount: Mount{Tree: tree, Dir: tree.Mount()}, Version: v.N, Entries: v.Entries},
+			generation: h.Gen,
+		}
+		return nil
+	}); err != nil {
 		return WorkingCopy{}, err
-	}
-	copy := WorkingCopy{
-		base:       Installed{Tenant: tenant, Mount: Mount{Tree: tree, Dir: tree.Mount()}, Version: v.N, Entries: v.Entries},
-		generation: h.Gen,
 	}
 	return copy, s.install(ctx, copy.base, target, nil)
 }

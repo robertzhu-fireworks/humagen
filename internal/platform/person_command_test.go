@@ -27,7 +27,11 @@ func commandThread(t *testing.T, p *platform.Platform) threads.Thread {
 
 func TestAPersonsCommandRunsInAnInstanceOfItsOwnAndKeepsItsFiles(t *testing.T) {
 	leaser := &isolationtest.Leaser{Dir: t.TempDir()}
-	p := startWith(t, platform.Config{Sandbox: isolation.Sandbox{Leaser: leaser, Name: "test"}, SandboxContained: true})
+	shared := state.NewMemory()
+	p := startWith(t, platform.Config{
+		Backends: platform.Backends{State: shared, Shared: shared},
+		Sandbox:  isolation.Sandbox{Leaser: leaser, Name: "test"}, SandboxContained: true,
+	})
 	th := commandThread(t, p)
 	if err := p.PutFile(tenant, th.ID, "notes.md", "first"); err != nil {
 		t.Fatal(err)
@@ -78,8 +82,8 @@ func TestAPersonsCommandSavesSharedIsolatedFiles(t *testing.T) {
 	leaser := &isolationtest.Leaser{Dir: t.TempDir()}
 	shared := state.NewMemory()
 	p := startWith(t, platform.Config{
-		Backends: platform.Backends{State: shared, Shared: shared},
-		Sandbox:  isolation.Sandbox{Leaser: leaser, Name: "test"}, SandboxContained: true,
+		Backends: platform.Backends{State: shared, Shared: shared}, IsolatedWorkingFiles: true,
+		Sandbox: isolation.Sandbox{Leaser: leaser, Name: "test"}, SandboxContained: true,
 	})
 	th := commandThread(t, p)
 	if err := p.PutFile(tenant, th.ID, "notes.md", "first"); err != nil {
