@@ -11,6 +11,7 @@
 # Read from the environment (the Tiltfile sets them):
 #   HUMAGEN_DEV_BIN          the binary just built
 #   HUMAGEN_DEV_ROOT         the humagen checkout the console runs from
+#   HUMAGEN_DEV_CONSOLE      the console package in that checkout
 #   HUMAGEN_DEV_GO_DIR       the Go module the binary is built from
 #   HUMAGEN_DEV_SPECS        spec files and directories, one per line
 #   HUMAGEN_DEV_CREDENTIALS  environment variables the project needs, space separated
@@ -37,7 +38,7 @@ row pnpm "$(first_line pnpm --version)"
 row docker "$(first_line docker version --format '{{.Server.Version}}')"
 row tilt "$(first_line tilt version)"
 row humagen "$(first_line "$HUMAGEN_DEV_BIN" version)"
-console_version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$HUMAGEN_DEV_ROOT/apps/console/package.json" 2>/dev/null | head -n1)
+console_version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$HUMAGEN_DEV_CONSOLE/package.json" 2>/dev/null | head -n1)
 row console "${console_version:-unknown} ($HUMAGEN_DEV_ROOT)"
 
 # A project built on humagen pins it in go.mod; its console comes from the
