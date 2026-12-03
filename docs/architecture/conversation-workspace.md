@@ -336,17 +336,22 @@ People and agents use the same bounded conversation scratch directory. Create
 files, import UTF-8 code or patches, and keep Markdown scratchpads there. The
 editor provides line numbers, indentation, find, wrapping, selected-code
 feedback and a visible Save command with Ctrl/Command+S. Drafts stay in the mounted conversation when its
-drawer closes. Closing or reloading the page can lose unsaved drafts. Scratch
-files are host-local and expire after seven untouched days; publish a deliverable
-for a retained, versioned result.
+drawer closes. Closing or reloading the page can lose unsaved drafts. Working
+files expire after seven untouched days. Publish a deliverable for retention
+as an artifact.
 
 A save names the content hash it read. A stale hash returns a conflict and
 preserves the browser draft. File mutations require permission to write runs
 and to post in the current conversation. Publication additionally requires
 permission to write artifacts. Archived and read-only conversations refuse
-writes. Active or waiting runs temporarily prevent human mutations; admission
-and copyback guards prevent overwrites. Reads and writes check the current
-conversation audience and tenant before opening its directory.
+writes. Active or waiting runs temporarily prevent human mutations. Reads and
+writes check the current conversation audience and tenant.
+
+On deployments with versioned working files, the person who started a
+private conversation can open **File History**. It shows retained revisions,
+including versions before a file was deleted. A restore copies one revision
+into a new version and preserves its executable mode. A newer edit to the
+same path returns a conflict. Sharing includes the current files only.
 
 The Changes view compares an unsaved edit with its saved base, or renders an
 imported unified `.diff` or `.patch` with file summaries and old/new line

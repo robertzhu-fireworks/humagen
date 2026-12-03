@@ -79,6 +79,7 @@ func Fold(run string, events []event.Envelope, ratings []feedback.Record) Record
 	slices.SortStableFunc(evs, func(a, b event.Envelope) int {
 		return cmp.Or(a.Time.Compare(b.Time), cmp.Compare(a.Seq, b.Seq))
 	})
+	evs = observations(evs)
 
 	var (
 		tally   event.Tally

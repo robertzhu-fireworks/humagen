@@ -2149,7 +2149,16 @@ func (p *Platform) UpdateThread(ctx context.Context, who auth.Principal, id stri
 			return threads.Thread{}, ErrStaysInChannel
 		}
 	}
+	var publicationVersion int
 	if th.Visibility == threads.Private && in.Visibility == threads.Shared {
+		finish, err := p.holdWorkingPublication(who.Tenant, th)
+		if err != nil {
+			return threads.Thread{}, err
+		}
+		defer finish()
+		if p.sharedWorkingFiles() {
+			publicationVersion = th.Version
+		}
 		preview, err := p.previewPlacement(ctx, who, th, project, channel)
 		if err != nil {
 			return threads.Thread{}, err
@@ -2182,6 +2191,9 @@ func (p *Platform) UpdateThread(ctx context.Context, who auth.Principal, id stri
 	}
 	if th, err = p.recordOf(who.Tenant, id, p.claimant(who, th.Project)); err != nil {
 		return threads.Thread{}, err
+	}
+	if publicationVersion != 0 && th.Version != publicationVersion {
+		return threads.Thread{}, fmt.Errorf("%w: the conversation changed during publication", threads.ErrVersion)
 	}
 	return p.guardedThreadWrite(who.Tenant, snapshot, project, channel, func() (threads.Thread, error) {
 		return p.Threads.UpdateMovingAs(who.Tenant, id, th.Version, who.Subject, p.now(), func(t *threads.Thread) error {
@@ -2436,7 +2448,18 @@ func (p *Platform) share(ctx context.Context, who auth.Principal, id string, in 
 		}
 		add = append(add, threads.Participant{Kind: threads.Person, Name: subject})
 	}
+	var publicationVersion int
 	if moves || th.Visibility == threads.Private {
+		if th.Visibility == threads.Private {
+			finish, err := p.holdWorkingPublication(who.Tenant, th)
+			if err != nil {
+				return Shared{}, err
+			}
+			defer finish()
+			if p.sharedWorkingFiles() {
+				publicationVersion = th.Version
+			}
+		}
 		preview, err := p.previewPlacement(ctx, who, th, project, channel)
 		if err != nil {
 			return Shared{}, err
@@ -2451,6 +2474,9 @@ func (p *Platform) share(ctx context.Context, who auth.Principal, id string, in 
 
 	if th, err = p.recordOf(who.Tenant, id, p.claimant(who, th.Project)); err != nil {
 		return Shared{}, err
+	}
+	if publicationVersion != 0 && th.Version != publicationVersion {
+		return Shared{}, fmt.Errorf("%w: the conversation changed during publication", threads.ErrVersion)
 	}
 	def := th.Default
 	if project != th.Project && def != "" && def != Open && p.tagRefusal(who.Tenant, project, def) != "" {
