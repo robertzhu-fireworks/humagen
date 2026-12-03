@@ -44,10 +44,11 @@ func TestRunAnswerReadsLegacyAndSaigeAttempts(t *testing.T) {
 	add("root", 4, event.Text{Text: "Duplicate dual text. "})
 	add("root", 5, delta("Complete. "))
 	add("root", 6, message(saigetypes.VisibilityExternal, "Complete. "))
-	add("root", 7, message(saigetypes.VisibilityInternal, "Hidden record. "))
-	add("root", 8, message(saigetypes.VisibilityExternal, "Hidden child. ", "child"))
-	add("root", 9, delta("Hidden child delta. ", "child"))
-	add("root", 10, delta("Streaming."))
+	add("root", 7, delta("Stream"))
+	add("root", 8, message(saigetypes.VisibilityInternal, "Hidden record. "))
+	add("root", 9, message(saigetypes.VisibilityExternal, "Hidden child. ", "child"))
+	add("root", 10, delta("Hidden child delta. ", "child"))
+	add("root", 11, delta("ing."))
 	add("other", 1, delta("Another run."))
 
 	if got, err := j.RunAnswer("acme", "root"); err != nil || got != "Earlier. Complete. Streaming." {

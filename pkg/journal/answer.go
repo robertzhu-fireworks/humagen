@@ -64,14 +64,11 @@ func appendAttemptAnswer(answer *strings.Builder, events []event.Envelope) error
 	for _, e := range events {
 		switch b := e.Data.(type) {
 		case event.Message:
-			if len(b.Parent) != 0 || b.Role != string(saigetypes.RoleAssistant) {
+			if len(b.Parent) != 0 || b.Internal() || b.Role != string(saigetypes.RoleAssistant) {
 				continue
 			}
 			// The complete assistant message replaces its streamed fragments.
 			live.Reset()
-			if b.Internal() {
-				continue
-			}
 			m, err := saigejournal.DecodeMessage(b)
 			if err != nil {
 				return fmt.Errorf("journal: answer for %q at sequence %d: %w", e.Run, e.Seq, err)
