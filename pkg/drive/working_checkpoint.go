@@ -2,6 +2,7 @@ package drive
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -16,7 +17,7 @@ func (a WorkingActivity) checkpointKey() string {
 // CheckpointWorkingActivity replaces the saved checkpoint in this attempt.
 // The tree head does not move. A later attempt starts from its pinned base.
 func (s *Store) CheckpointWorkingActivity(ctx context.Context, a WorkingActivity, target Target) error {
-	return s.saveWorkingSnapshot(ctx, a, a.checkpointKey(), target)
+	return s.saveWorkingSnapshot(ctx, a, a.checkpointKey(), target, false)
 }
 
 // RestoreWorkingCheckpoint installs this attempt's last complete checkpoint
@@ -57,6 +58,28 @@ func (s *Store) StageWorkingCheckpoint(ctx context.Context, a WorkingActivity) e
 		if err != nil {
 			return fmt.Errorf("drive: no checkpoint available for the lost instance: %w", err)
 		}
-		return s.st.Write(ctx, nsTrees, state.PutAt(a.Tenant, pin, held.Value, held.Version), state.Put(a.Tenant, stage, checkpoint))
+		raw, err := json.Marshal(stagedCheckpoint{Changes: checkpoint})
+		if err != nil {
+			return err
+		}
+		return s.st.Write(ctx, nsTrees, state.PutAt(a.Tenant, pin, held.Value, held.Version), state.Put(a.Tenant, stage, raw))
 	})
+}
+
+type stagedCheckpoint struct {
+	Changes json.RawMessage `json:"checkpoint"`
+}
+
+func decodeStagedChanges(data []byte) ([]Change, bool, error) {
+	fromCheckpoint := len(data) > 0 && data[0] == '{'
+	if fromCheckpoint {
+		var checkpoint stagedCheckpoint
+		if err := json.Unmarshal(data, &checkpoint); err != nil {
+			return nil, false, err
+		}
+		data = checkpoint.Changes
+	}
+	var changes []Change
+	err := json.Unmarshal(data, &changes)
+	return changes, fromCheckpoint, err
 }

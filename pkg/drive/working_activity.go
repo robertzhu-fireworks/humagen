@@ -22,9 +22,10 @@ type WorkingActivity struct {
 // WorkingOutcome is the result of publishing one recorded activity. A
 // refused change retains its content hash for an authorized reader.
 type WorkingOutcome struct {
-	Version int64           `json:"version"`
-	Applied []Change        `json:"applied,omitempty"`
-	Refused []RefusedChange `json:"refused,omitempty"`
+	Version    int64           `json:"version"`
+	Applied    []Change        `json:"applied,omitempty"`
+	Refused    []RefusedChange `json:"refused,omitempty"`
+	Checkpoint bool            `json:"checkpoint,omitempty"`
 }
 
 type RefusedChange struct {
@@ -54,8 +55,23 @@ func closedWorkingRunKey(tree Tree, run string) string {
 // InstallWorkingActivity installs the durable base the first attempt pinned.
 // It can outlive the version history while an activity can still retry.
 func (s *Store) InstallWorkingActivity(ctx context.Context, a WorkingActivity, target Target) error {
-	if err := a.valid(); err != nil {
+	installed, err := s.pinWorkingActivity(ctx, a)
+	if err != nil {
 		return err
+	}
+	return s.install(ctx, installed, target, nil)
+}
+
+// PinWorkingActivity keeps the starting version before a lazy lease. A turn
+// that never requests an instance can stage an empty change set.
+func (s *Store) PinWorkingActivity(ctx context.Context, a WorkingActivity) error {
+	_, err := s.pinWorkingActivity(ctx, a)
+	return err
+}
+
+func (s *Store) pinWorkingActivity(ctx context.Context, a WorkingActivity) (Installed, error) {
+	if err := a.valid(); err != nil {
+		return Installed{}, err
 	}
 	tree := Files(a.Thread)
 	pin, _, published := a.keys()
@@ -100,10 +116,7 @@ func (s *Store) InstallWorkingActivity(ctx context.Context, a WorkingActivity, t
 			state.Create(a.Tenant, published, []byte("{}")), state.Delete(a.Tenant, published),
 			state.Create(a.Tenant, pin, raw), state.PutAt(a.Tenant, headKey(tree), head, rev))
 	})
-	if err != nil {
-		return err
-	}
-	return s.install(ctx, installed, target, nil)
+	return installed, err
 }
 
 // DiscardWorkingRun removes pins and staged changes from a terminal run.
@@ -149,10 +162,24 @@ func (s *Store) DiscardWorkingRun(ctx context.Context, tenant, thread, run strin
 // before it records an outcome. An empty change set is still staged.
 func (s *Store) StageWorkingActivity(ctx context.Context, a WorkingActivity, target Target) error {
 	_, stage, _ := a.keys()
-	return s.saveWorkingSnapshot(ctx, a, stage, target)
+	return s.saveWorkingSnapshot(ctx, a, stage, target, false)
 }
 
-func (s *Store) saveWorkingSnapshot(ctx context.Context, a WorkingActivity, key string, target Target) error {
+// StageRecoveredWorkingActivity captures the final copy after the attempt
+// resumed from durable files in a replacement instance.
+func (s *Store) StageRecoveredWorkingActivity(ctx context.Context, a WorkingActivity, target Target) error {
+	_, stage, _ := a.keys()
+	return s.saveWorkingSnapshot(ctx, a, stage, target, true)
+}
+
+// StageUnchangedWorkingActivity records that the turn never requested a
+// working directory. An existing pin is still required.
+func (s *Store) StageUnchangedWorkingActivity(ctx context.Context, a WorkingActivity) error {
+	_, stage, _ := a.keys()
+	return s.saveWorkingSnapshot(ctx, a, stage, nil, false)
+}
+
+func (s *Store) saveWorkingSnapshot(ctx context.Context, a WorkingActivity, key string, target Target, recovered bool) error {
 	if err := a.valid(); err != nil {
 		return err
 	}
@@ -165,9 +192,12 @@ func (s *Store) saveWorkingSnapshot(ctx context.Context, a WorkingActivity, key 
 	if err := json.Unmarshal(rec.Value, &installed); err != nil {
 		return err
 	}
-	changes, err := Diff(installed, target)
-	if err != nil {
-		return err
+	var changes []Change
+	if target != nil {
+		changes, err = Diff(installed, target)
+		if err != nil {
+			return err
+		}
 	}
 	if len(changes) > 0 {
 		changes, err = s.upload(ctx, a.Tenant, installed.Mount.Tree, changes)
@@ -176,6 +206,12 @@ func (s *Store) saveWorkingSnapshot(ctx context.Context, a WorkingActivity, key 
 		}
 	}
 	raw, _ := json.Marshal(changes)
+	if recovered {
+		raw, err = json.Marshal(stagedCheckpoint{Changes: raw})
+		if err != nil {
+			return err
+		}
+	}
 	return state.Retry(func() error {
 		latest, err := s.st.Lookup(ctx, nsTrees, a.Tenant, pin)
 		if err != nil {
@@ -218,12 +254,12 @@ func (s *Store) PublishWorkingActivity(ctx context.Context, a WorkingActivity) (
 		if err != nil {
 			return change{}, fmt.Errorf("drive: missing staged working files: %w", err)
 		}
-		var changes []Change
-		if err := json.Unmarshal(staged.Value, &changes); err != nil {
+		changes, fromCheckpoint, err := decodeStagedChanges(staged.Value)
+		if err != nil {
 			return change{}, err
 		}
 		entries, applied, refused := rebaseWorkingFiles(tree, installed.Entries, t.cur, changes)
-		out = WorkingOutcome{Applied: applied, Refused: refused}
+		out = WorkingOutcome{Applied: applied, Refused: refused, Checkpoint: fromCheckpoint}
 		return change{entries: entries, meta: Version{Origin: "working files"}, workingOps: func(v Version) []state.Op {
 			out.Version = v.N
 			raw, _ := json.Marshal(out)

@@ -229,6 +229,9 @@ type Config struct {
 	// that run (RFC 0004). The zero value is unisolated: tools run on this
 	// host as they always did, the shell is refused, and New says so.
 	Sandbox isolation.Sandbox
+	// IsolatedWorkingFiles opts isolated workers into the versioned file
+	// transport. It requires a compatible image and shared persistence.
+	IsolatedWorkingFiles bool
 	// SandboxContained says a command in one of Sandbox's instances cannot
 	// reach this host, as with the docker sandbox. Only then may a person
 	// run a command of their own in a conversation's sandbox

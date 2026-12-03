@@ -76,6 +76,9 @@ func TestTheReferenceExamplesLoad(t *testing.T) {
 	if sb, err := Block[DockerSandbox](cfg.System.Spec.Sandbox); err != nil || cfg.System.Spec.Sandbox.Kind != "docker" || sb.Runtime != RuntimeGVisor || sb.Image != DefaultSandboxImage || sb.Max != 64 {
 		t.Fatalf("the example's sandbox = %+v %+v %v", cfg.System.Spec.Sandbox, sb, err)
 	}
+	if cfg.System.Spec.Execution.IsolatedWorkingFiles {
+		t.Fatal("the example should keep the default isolated working file transport")
+	}
 	if g, err := Block[EgressGate](cfg.System.Spec.Egress); err != nil || cfg.System.Spec.Egress.Kind != "gate" || g.Network != "humagen-egress" || g.Address != "10.0.9.2:3128" || g.Listen != "10.0.9.2:3128" {
 		t.Fatalf("the example's egress = %+v %+v %v", cfg.System.Spec.Egress, g, err)
 	}

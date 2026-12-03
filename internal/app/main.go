@@ -533,6 +533,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		Bus:                  broker,
 		Workspace:            *workspaceDir,
 		Sandbox:              sbx,
+		IsolatedWorkingFiles: file.cfg.System.Spec.Execution.IsolatedWorkingFiles,
 		SandboxContained:     sandboxing.contained(),
 		SandboxImages:        sandboxing.images(),
 		Concurrency:          *concurrency,

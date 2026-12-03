@@ -150,6 +150,7 @@ spec:
     concurrency: 4          # a run that calls another agent waits in one place while it runs in another
     max_depth: 4            # 1 to 7: a deeper call would pass the bus's hop limit of 8
     max_fan_out: 16
+    isolated_working_files: false
     # There is no built-in model or offline stand-in. The platform's own agents
     # (writer, analyst, builder, reviewers) ship with a chain, anthropic then
     # openai then google, and run on the first one a declared or
@@ -244,6 +245,13 @@ credentials. See [Email notifications](../guides/email-notifications.md) for qui
 retry behavior and consent records.
 
 ### Sandbox
+
+For isolated deployments with shared state and shared blobs, set
+`execution.isolated_working_files` to enable durable working directories and
+in-flight checkpoints. The default keeps the existing workspace transport.
+Enable this after draining older workers and verifying all allowed workload
+images provide a POSIX shell, Linux procfs, and the file utilities listed in
+the [architecture overview](../architecture/overview.md#status).
 
 Every run's tools execute in an instance of the run's own (RFC 0004): the
 file tools work in its work directory, the `shell` tool runs there, and stdio
