@@ -229,6 +229,9 @@ type Config struct {
 	// that run (RFC 0004). The zero value is unisolated: tools run on this
 	// host as they always did, the shell is refused, and New says so.
 	Sandbox isolation.Sandbox
+	// IsolatedWorkingFiles opts isolated workers into the versioned file
+	// transport. It requires a compatible image and shared persistence.
+	IsolatedWorkingFiles bool
 	// SandboxContained says a command in one of Sandbox's instances cannot
 	// reach this host, as with the docker sandbox. Only then may a person
 	// run a command of their own in a conversation's sandbox
@@ -830,6 +833,8 @@ func New(cfg Config) (*Platform, error) {
 	// the journal entry for a run's request.
 	opts = append([]runtime.Option{
 		runtime.WithRuntime(exec),
+		runtime.WithEvents(turn.EventsDual),
+		runtime.WithIngressMessages(),
 		runtime.WithThreads(sessionstate.NewJournal(p.sharedState())),
 		runtime.WithChildRuns(),
 		runtime.WithMessageID(surfaceMessageID),
@@ -1470,8 +1475,10 @@ func (p *Platform) observe(ctx context.Context, e event.Envelope) {
 		// published. The run's own events say what came of it.
 		return
 	}
-	if err := p.Journal.Append(e, p.originOf(e.Tenant, e.Run)); err != nil {
-		p.log.Error("platform: event could not be kept in the journal", "tenant", e.Tenant, "run", e.Run, "seq", e.Seq, "error", err)
+	p.appendRunJournal(e)
+	if wire.IsJournalMessage(e.Type) {
+		p.observeJournalUsage(ctx, e)
+		return
 	}
 	if event.HasPrefix(e.Type, "run.usage") {
 		p.observeUsage(ctx, e)
@@ -1492,6 +1499,12 @@ func (p *Platform) observe(ctx context.Context, e event.Envelope) {
 	p.observeQuestion(ctx, e)
 	if ended {
 		p.ended(ctx, run)
+	}
+}
+
+func (p *Platform) appendRunJournal(e event.Envelope) {
+	if err := p.Journal.Append(e, p.originOf(e.Tenant, e.Run)); err != nil {
+		p.log.Error("platform: event could not be kept in the journal", "tenant", e.Tenant, "run", e.Run, "seq", e.Seq, "error", err)
 	}
 }
 
@@ -1654,19 +1667,21 @@ func (p *Platform) Run(ctx context.Context) error {
 		p.watch(run.Tenant)
 	}
 	p.watching.begin(func(tenant string) {
-		sub := p.RunSubscription(tenant, "", 0)
-		observed, err := p.broker.Consume(ctx, ObserverGroup, sub)
-		if err != nil {
-			if ctx.Err() == nil {
-				select {
-				case errc <- fmt.Errorf("platform: observe %s: %w", tenant, err):
-				default:
+		for _, group := range []string{ObserverGroup, journalMessageObserverGroup} {
+			sub := p.observerSubscription(group, tenant)
+			observed, err := p.broker.Consume(ctx, group, sub)
+			if err != nil {
+				if ctx.Err() == nil {
+					select {
+					case errc <- fmt.Errorf("platform: %s %s: %w", group, tenant, err):
+					default:
+					}
+					cancel()
 				}
-				cancel()
+				return
 			}
-			return
+			loop(group+" "+tenant, func() error { return p.observeTenant(ctx, group, sub, observed) })
 		}
-		loop("observer "+tenant, func() error { return p.observeTenant(ctx, sub, observed) })
 		loop("egress "+tenant, func() error { return p.deliver.Run(ctx, tenant) })
 	})
 	// A run another replica admitted is not watched here, and when that
@@ -1868,16 +1883,30 @@ func (p *Platform) ingest(ctx context.Context, tag event.Envelope) {
 // one of them.
 const ObserverGroup = "observer"
 
+// Typed records use a separate cursor so a legacy replica cannot acknowledge
+// past records it does not subscribe to during a rolling upgrade.
+const journalMessageObserverGroup = "journal-message-observer"
+
+func (p *Platform) observerSubscription(group, tenant string) bus.Subscription {
+	sub := p.RunSubscription(tenant, "", 0)
+	if group == journalMessageObserverGroup {
+		sub.Types = []string{"run.message"}
+	} else {
+		sub.Types = append(sub.Types, "run.message")
+	}
+	return sub
+}
+
 // observeCommitEvery is how often the observer commits its cursor while
 // events keep arriving. What it folded since the last commit is folded again
 // by a replica that takes over after a crash.
 const observeCommitEvery = 250 * time.Millisecond
 
 // observeTenant folds one tenant's run events into the platform until ctx is
-// done. It reads through the consumer group ObserverGroup: while another
+// done. It reads through a consumer group: while another
 // replica holds the tenant it waits, and after falling behind or losing the
 // lease it rejoins and resumes from the committed cursor.
-func (p *Platform) observeTenant(ctx context.Context, sub bus.Subscription, observed bus.GroupStream) error {
+func (p *Platform) observeTenant(ctx context.Context, group string, sub bus.Subscription, observed bus.GroupStream) error {
 	var handled, committed uint64
 	last := time.Now()
 	commit := func(ctx context.Context) {
@@ -1898,7 +1927,7 @@ func (p *Platform) observeTenant(ctx context.Context, sub bus.Subscription, obse
 		_ = observed.Close()
 		handled, committed = 0, 0
 		var err error
-		observed, err = p.broker.Consume(ctx, ObserverGroup, sub)
+		observed, err = p.broker.Consume(ctx, group, sub)
 		return err
 	}
 	defer func() {
@@ -1929,7 +1958,14 @@ func (p *Platform) observeTenant(ctx context.Context, sub bus.Subscription, obse
 		case err != nil:
 			return err
 		}
-		p.observe(ctx, d.Event)
+		if group == journalMessageObserverGroup {
+			// The compatibility cursor keeps typed records if an older
+			// primary observer skips them. Only the ordered primary folds
+			// usage and terminal records into accounting.
+			p.appendRunJournal(d.Event)
+		} else {
+			p.observe(ctx, d.Event)
+		}
 		handled = d.Pos
 		if time.Since(last) >= observeCommitEvery {
 			commit(ctx)

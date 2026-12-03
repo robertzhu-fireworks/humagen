@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
@@ -10,7 +11,10 @@ import (
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/journal"
 	"github.com/urmzd/humagen/pkg/runs"
+	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/event"
+	saigejournal "github.com/urmzd/saige/flow/journal"
+	"github.com/urmzd/saige/flow/runtime"
 )
 
 // ShownEvent removes historical private placement and input provenance from a
@@ -59,7 +63,9 @@ type APIEvent struct {
 // context is scrubbed from the data. ok is false for an event the API never
 // sends: one outside the run family, or one whose data cannot be shown.
 func (p *Platform) ShownAPI(who auth.Principal, e event.Envelope) (APIEvent, bool) {
-	if event.Family(e.Type) != "run" || e.Tenant != who.Tenant {
+	// Raw message records can carry tool and citation parts that require
+	// the reader-specific projections on the legacy stream.
+	if event.Family(e.Type) != "run" || e.Tenant != who.Tenant || wire.IsJournalMessage(e.Type) {
 		return APIEvent{}, false
 	}
 	e = p.reviewEvent(context.Background(), e, &who)
@@ -88,6 +94,105 @@ func (p *Platform) ShownAPI(who auth.Principal, e event.Envelope) (APIEvent, boo
 		Session: e.Session, ID: e.ID, Source: e.Source, Type: e.Type, Subject: e.Subject, Channel: e.Channel, Time: e.Time, Hops: e.Hops,
 		Tenant: e.Tenant, Run: e.Run, Seq: e.Seq, Agent: e.Agent, Version: e.Version, Digest: e.Digest, Data: raw,
 	}, true
+}
+
+// ShownAPIHistory projects one run's retained events in journal order. A
+// top-level assistant text delta can use the existing public text event
+// shape. In dual histories Saige emits the legacy text one sequence before
+// its typed twin, so keep that original public event and its cursor.
+// spliceLive bounds replay by the legacy observer's visible position or a
+// proven message-only attempt. The client uses the highest replayed sequence
+// to discard overlapping live events, and the two journal observers can lag
+// independently.
+func (p *Platform) ShownAPIHistory(who auth.Principal, events []event.Envelope, spliceLive bool) []APIEvent {
+	out := make([]APIEvent, 0, len(events))
+	var replayThrough uint64
+	for i, e := range events {
+		if e.Tenant != who.Tenant {
+			continue
+		}
+		if spliceLive && e.Type == event.TypeMessage {
+			replayThrough = extendTextReplay(e, replayThrough)
+			continue
+		}
+		typedDelta := e.Type == event.TypeMessageDelta
+		if typedDelta {
+			text := assistantTextDelta(e)
+			if text == "" || i > 0 && legacyTextTwin(events[i-1], e, text) {
+				continue
+			}
+			e.Type, e.Data = event.TypeText, event.Text{Text: text}
+		}
+		if !p.CitationEventVisible(who, e) {
+			continue
+		}
+		if shown, ok := p.ShownAPI(who, e); ok {
+			out = append(out, shown)
+			if !typedDelta {
+				replayThrough = max(replayThrough, e.Seq)
+			}
+		}
+	}
+	if spliceLive {
+		out = slices.DeleteFunc(out, func(e APIEvent) bool { return e.Seq > replayThrough })
+	}
+	return out
+}
+
+// extendTextReplay recognizes an own typed lifecycle opening in the slot
+// occupied by legacy lifecycle events under dual writing. It must follow
+// verified history so it cannot overtake an earlier, lagging legacy attempt.
+func extendTextReplay(e event.Envelope, through uint64) uint64 {
+	if e.Seq < runtime.SeqAccepted {
+		return through
+	}
+	offset := e.Seq - runtime.SeqAccepted
+	if offset%runtime.DefaultStride != 0 {
+		return through
+	}
+	if offset > 0 && through != e.Seq-1 && (offset != runtime.DefaultStride || through != runtime.SeqAccepted) {
+		return through
+	}
+	b, ok := e.Data.(event.Message)
+	if !ok || len(b.Parent) != 0 || !b.Internal() || b.Role != string(saigetypes.RoleSystem) {
+		return through
+	}
+	m, err := saigejournal.DecodeMessage(b)
+	if err != nil {
+		return through
+	}
+	for _, v := range saigetypes.PartsOf(m) {
+		part, ok := v.(saigetypes.StatusPart)
+		if !ok || part.Run != "" || part.Agent != "" || part.Attempt < 0 || uint64(part.Attempt) != offset/runtime.DefaultStride {
+			continue
+		}
+		if offset == 0 && part.Phase == saigetypes.RunAccepted {
+			return max(through, e.Seq)
+		}
+		if offset > 0 && (part.Phase == saigetypes.RunStarted || part.Phase == saigetypes.RunResumed) {
+			return e.Seq + runtime.DefaultStride - 1
+		}
+	}
+	return through
+}
+
+func assistantTextDelta(e event.Envelope) string {
+	b, ok := e.Data.(event.MessageDelta)
+	if !ok || len(b.Parent) != 0 || b.Kind != saigetypes.WirePartDelta || b.V < 1 || b.V > saigetypes.WireVersion {
+		return ""
+	}
+	d, _, err := saigejournal.DecodeDelta(b)
+	if part, ok := d.(saigetypes.PartDelta); err == nil && ok && part.Validate() == nil {
+		return part.Text
+	}
+	return ""
+}
+
+func legacyTextTwin(prior, current event.Envelope, text string) bool {
+	b, ok := prior.Data.(event.Text)
+	return ok && prior.Type == event.TypeText && len(b.Parent) == 0 &&
+		prior.Tenant == current.Tenant && prior.Run == current.Run &&
+		current.Seq > 1 && prior.Seq == current.Seq-1 && saigejournal.Clip(b.Text) == text
 }
 
 // movedContext is what a moved conversation's run hides: its old project,

@@ -31,16 +31,7 @@ import (
 // the turn's run and the request its tools are given.
 func backgroundPlatform(t *testing.T) (*Platform, runs.Run, runtime.Request) {
 	t.Helper()
-	return backgroundPlatformWith(t, nil)
-}
-
-// backgroundPlatformWith is backgroundPlatform under a workspace policy.
-func backgroundPlatformWith(t *testing.T, pol *auth.Policy) (*Platform, runs.Run, runtime.Request) {
-	t.Helper()
-	p, err := New(Config{Workspace: t.TempDir(), Policy: pol, Router: func(string) join.Asker { return join.Words }})
-	if err != nil {
-		t.Fatal(err)
-	}
+	p, run, req := backgroundFixture(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- p.Run(ctx) }()
@@ -50,6 +41,26 @@ func backgroundPlatformWith(t *testing.T, pol *auth.Policy) (*Platform, runs.Run
 			t.Errorf("platform stopped with %v", err)
 		}
 	})
+	return p, awaitEnd(t, p, run.ID), req
+}
+
+// backgroundFixture leaves the worker off so a test can change policy between turns.
+func backgroundFixture(t *testing.T) (*Platform, runs.Run, runtime.Request) {
+	t.Helper()
+	pol, err := auth.ParsePolicy("background-test", `
+role viewer { allow read on * }
+role operator extends viewer { allow write on runs }
+grant operator to subject "ada"
+`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := New(Config{Workspace: t.TempDir(), Policy: pol, Router: func(string) join.Asker { return join.Words }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = p.Close() })
+	ctx := t.Context()
 	if _, err := p.Agents.Create(ctx, "acme", wire.AgentSpec{Name: "lead", Model: "offline", Provider: "offline", SystemPrompt: "Lead."}, "test"); err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +71,6 @@ func backgroundPlatformWith(t *testing.T, pol *auth.Policy) (*Platform, runs.Run
 	if err != nil {
 		t.Fatal(err)
 	}
-	run = awaitEnd(t, p, run.ID)
 	return p, run, runtime.Request{RunID: run.ID, Tenant: "acme", Definition: native.Revision{Spec: native.Spec{Name: "lead"}, Version: wire.VersionOf(1)}}
 }
 
@@ -193,6 +203,67 @@ func TestGoalKeepsTakingTurnsInItsSession(t *testing.T) {
 	got := notices(p, asked.Thread)
 	if len(got) != 1 || !strings.HasPrefix(got[0].Subject, "Goal not met") {
 		t.Fatalf("want one goal notice, got %+v", got)
+	}
+}
+
+func TestBackgroundWorkRequiresCurrentRunsWrite(t *testing.T) {
+	p, run, req := backgroundFixture(t)
+	starts := []struct {
+		tool string
+		args map[string]any
+		turn int
+	}{
+		{ToolGoalStart, map[string]any{"goal": "finish the report"}, 2},
+		{ToolWatchStart, map[string]any{"condition": "the build passes"}, 1},
+		{ToolTaskStart, map[string]any{"ask": "find the failing test"}, 1},
+	}
+	var started []BackgroundView
+	for _, start := range starts {
+		v, err := useBackground(t, p, req, start.tool, start.args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		started = append(started, v)
+	}
+
+	p.cfg.Policy = auth.DefaultPolicy()
+	if err := p.MayPost(p.byPolicy(req.Tenant, "ada"), Place{Project: run.Project, Thread: run.Thread}); err != nil {
+		t.Fatalf("the owner still has project access: %v", err)
+	}
+	for _, start := range starts {
+		if _, err := useBackground(t, p, req, start.tool, start.args); !errors.Is(err, auth.ErrForbidden) {
+			t.Errorf("%s after losing runs:write = %v, want forbidden", start.tool, err)
+		}
+	}
+
+	finished, ok := p.Runs.End(req.Tenant, run.ID, runs.Completed, "Made progress", "", p.now())
+	if !ok {
+		t.Fatal("the first turn did not finish")
+	}
+	if err := p.settleBackgroundRun(t.Context(), finished); err != nil {
+		t.Fatal(err)
+	}
+	p.checkBackground(t.Context())
+
+	for i, v := range started {
+		it, err := p.Background.Get(req.Tenant, v.ID)
+		if err != nil || it.State != background.Failed || it.Running != "" || !strings.Contains(it.Result, string(auth.RunsWrite)) {
+			t.Errorf("%s after losing runs:write = %+v, %v", starts[i].tool, it, err)
+		}
+		var last string
+		if v.Kind == string(background.Goal) {
+			last = run.ID
+		}
+		if it.Runs != starts[i].turn-1 || it.Last != last {
+			t.Errorf("%s changed its run history on denial: %+v", starts[i].tool, it)
+		}
+		next := runtime.RunID(req.Tenant, backgroundTag(v.ID, starts[i].turn))
+		if _, err := p.Runs.Get(req.Tenant, next); !errors.Is(err, runs.ErrNotFound) {
+			t.Errorf("%s after losing runs:write admitted run %s: %v", starts[i].tool, next, err)
+		}
+		if notice, ok := p.Inbox.ByKey(req.Tenant, "background:"+v.ID); !ok || notice.Source.Run != run.ID {
+			t.Errorf("%s permission notice = %+v, found %t", starts[i].tool, notice, ok)
+		}
 	}
 }
 

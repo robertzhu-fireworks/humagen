@@ -7,6 +7,11 @@ import (
 	"github.com/urmzd/saige/flow/event"
 )
 
+// IsJournalMessage reports whether a run event carries a Saige message or delta.
+func IsJournalMessage(t string) bool {
+	return t == event.TypeMessage || t == event.TypeMessageDelta
+}
+
 // IsTerminal reports whether a type reports an attempt ending: completed,
 // failed or stopped. A failure may still be retried; the ledger decides.
 func IsTerminal(t string) bool {
