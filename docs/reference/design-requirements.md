@@ -696,6 +696,14 @@ zero-filled dashboards with one source action when empty; populated views have
 aligned filters, a compact status strip and details after selection. Development
 fixture disclaimers are kept out of product copy.
 
+When hub tabs head the page, the current page's actions sit at the end of the
+tab row, including in the phone bar. The tabs can scroll independently of the
+actions. Search, segmented choices, selects and menus used as boxed filters
+share a 36px height on desktop and keep at least 44px targets on touch devices. Controls use
+the input edge token. Borders with no named color use the divider token, and
+informational status uses its own blue in each theme. `layout.dom.test.tsx`
+covers action placement in the desktop header and phone bar.
+
 Profile, Notifications, Privacy and workspace administration share compact
 `SettingsFormRow` controls. Privacy uses icons and labeled switches with hints,
 a direct Memory link and one aligned save action. Audit uses a shared

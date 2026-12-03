@@ -36,7 +36,7 @@ func (p *Platform) importScratch(ctx context.Context, tenant, thread string) err
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	_, err = p.Drive.ImportWorkingFiles(ctx, tenant, thread, drive.RootTarget(root))
 	return err
 }
@@ -186,7 +186,7 @@ func (p *Platform) sweepWorkingAttempts(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	dir, err := root.Open(".")
 	if err != nil {
 		return

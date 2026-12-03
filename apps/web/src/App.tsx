@@ -452,6 +452,9 @@ function Console({
     });
   const narrow = useNarrow();
   const [phoneBar, setPhoneBar] = useState<HTMLDivElement | null>(null);
+  const [hubActions, setHubActions] = useState<HTMLDivElement | null>(null);
+  const hub = workspaceHub(route);
+  const tabs = hub ? hubTabs(hub, route, can) : [];
   const drawer = open && narrow;
 
   // With no model provider at all, nothing can answer: an administrator's first stop is
@@ -844,11 +847,9 @@ function Console({
           <PageChrome.Provider
             value={{
               bar: narrow ? phoneBar : null,
+              hubActions,
               // A hub with one tab shows no strip; its page keeps its own title.
-              hubLabel:
-                workspaceHub(route) && hubTabs(workspaceHub(route)!, route, can).length > 1
-                  ? hubTabs(workspaceHub(route)!, route, can).find((tab) => tab.active)?.label
-                  : undefined,
+              hubLabel: tabs.length > 1 ? tabs.find((tab) => tab.active)?.label : undefined,
             }}
           >
             {(() => {
@@ -879,12 +880,13 @@ function Console({
                       </a>
                     </Page>
                   )}
-                  {workspaceHub(route) && hubTabs(workspaceHub(route)!, route, can).length > 1 && (
+                  {hub && tabs.length > 1 && (
                     <WorkspaceTabs
-                      label={defaultCopy.navigation[workspaceHub(route)!]}
-                      items={hubTabs(workspaceHub(route)!, route, can)}
+                      label={defaultCopy.navigation[hub]}
+                      items={tabs}
                       current={href(route)}
                       onGo={go}
+                      actionsRef={setHubActions}
                     />
                   )}
                   {((route.page === "library" && route.section === "skills") ||
