@@ -133,18 +133,17 @@ export function ConversationPage({
   children: ReactNode;
 }) {
   const sharing = personal && onProject;
+  const openPeople = (from: Element | null) => {
+    if (projectRef && from instanceof HTMLButtonElement) projectRef.current = from;
+    if (sharing) onProject();
+    else onPanel("people");
+  };
   const people: FoldedControl = {
     id: "people",
     label: sharing ? defaultCopy.threads.share : words.people,
     icon: sharing ? ShareIcon : UsersIcon,
-    onSelect: () => {
-      // Chosen from ⋯ on a phone, focus comes back to ⋯ when the panel closes.
-      const from = document.activeElement;
-      if (projectRef && from instanceof HTMLButtonElement && from !== projectRef.current)
-        projectRef.current = from;
-      if (sharing) onProject();
-      else onPanel("people");
-    },
+    // The menu focuses its own trigger before running this action.
+    onSelect: () => openPeople(document.activeElement),
   };
   return (
     <ArtifactOpenContext.Provider
@@ -192,7 +191,7 @@ export function ConversationPage({
               className={`${headerIcon} ${views ? "max-md:hidden" : ""}`}
               aria-label={people.label}
               title={people.label}
-              onClick={people.onSelect}
+              onClick={(e) => openPeople(e.currentTarget)}
             >
               <people.icon size={18} />
             </button>

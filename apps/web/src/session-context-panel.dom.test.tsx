@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import type { GitHubPull } from "../../../packages/client/src/generated/types.ts";
 import type { Run } from "./adapter.ts";
 import type { TraceNode } from "./api.ts";
+import { ConversationPage } from "./ConversationShell.tsx";
 import { stubFetch } from "./dom.ts";
 import type { PaneTab } from "./pane.ts";
 import type { ConversationView, WorkbenchTabId } from "./route.ts";
@@ -688,6 +689,33 @@ test("on a phone, More Views also lists the header's People, which the header hi
   assert.deepEqual(chosen, ["people"]);
   // The menu closed and gave focus back to its button.
   assert.equal(document.activeElement, screen.getByRole("button", { name: words.more }));
+});
+
+test("People remembers the control that opened it when a pointer click leaves focus elsewhere", async () => {
+  const opener = { current: null as HTMLButtonElement | null };
+  render(
+    <ConversationPage
+      title="Chat"
+      project=""
+      private
+      agents={[]}
+      projectRef={opener}
+      onProject={() => {}}
+      onPanel={() => {}}
+      views={<SessionViews onOpen={() => {}} onClose={() => {}} />}
+    >
+      <button type="button">Another action</button>
+    </ConversationPage>,
+  );
+  screen.getByRole("button", { name: "Another action" }).focus();
+  const direct = screen.getByRole("button", { name: defaultCopy.threads.share });
+  fireEvent.click(direct);
+  assert.ok(opener.current === direct, "focus would return to a different button");
+
+  const more = screen.getByRole("button", { name: words.more });
+  fireEvent.click(more);
+  fireEvent.click(await screen.findByRole("menuitem", { name: defaultCopy.threads.share }));
+  assert.ok(opener.current === more, "focus would not return to More Views");
 });
 
 test("a hidden view is left out of More Views", async () => {

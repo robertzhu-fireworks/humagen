@@ -7,12 +7,13 @@ import type { Me } from "./api.ts";
 import { CARD_LIFT, CARD_MARK } from "./boot.ts";
 import { bootMarkup } from "./bootPage.ts";
 import { brandCopy, servedBranding } from "./branding.ts";
+import { TitleIntro } from "./pages.ts";
 import { Splash } from "./Splash.tsx";
 import { signInProblemLine } from "./signInProblem.ts";
-import { readIntro, SignedOut, TitleCard } from "./TitleCard.tsx";
+import { SignedOut, TitleCard } from "./TitleCard.tsx";
 
 // The signed-out card plays its intro once the code is read, as the console reads it on Sign Out.
-await readIntro();
+await TitleIntro.preload();
 
 const nell = {
   principal: { subject: "mock-nobody", tenant: "default", kind: "user", name: "Nell Nobody" },

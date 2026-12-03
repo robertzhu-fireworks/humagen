@@ -4,6 +4,7 @@ import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import type { Branding } from "./api.ts";
 import { BrandMark } from "./BrandMark.tsx";
 import { CARD_LIFT, CARD_MARK } from "./boot.ts";
+import { servedBranding } from "./branding.ts";
 import { TitleIntro } from "./pages.ts";
 import { syncThemeColor } from "./standalone.ts";
 import { primary } from "./ui.tsx";
@@ -106,12 +107,14 @@ export function CardFrame({
   );
 }
 
-let introRead = false;
-/** Read the intro's code ahead of the signed-out card. */
-export const readIntro = () =>
-  TitleIntro.preload().then(() => {
-    introRead = true;
-  });
+export function preloadSignOutIntro(branding?: Branding | null) {
+  if (
+    !branding?.logo &&
+    !servedBranding().logo &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    void TitleIntro.preload();
+}
 
 /** Signed out. Still after a failed sign-in, with a logo, or before the intro is read. */
 export function SignedOut({
@@ -126,24 +129,22 @@ export function SignedOut({
   markless?: boolean;
 }) {
   const words = defaultCopy.splash;
-  const [still, setStill] = useState(!introRead);
-  useEffect(() => {
-    if (!introRead) void readIntro();
-  }, []);
+  // A late read must not replace the focused link on the still card.
+  const [intro] = useState(TitleIntro.loaded);
   const said = line ?? words.signedOut;
   const way = (
     <a className={primary} href={signIn}>
       {words.signIn}
     </a>
   );
-  if (still || line !== undefined || markless || branding.logo)
+  if (!intro || line !== undefined || markless || branding.logo)
     return (
       <TitleCard branding={branding} line={said} markless={markless}>
         {way}
       </TitleCard>
     );
   return (
-    <TitleIntro branding={branding} line={said} onUnavailable={() => setStill(true)}>
+    <TitleIntro branding={branding} line={said}>
       {way}
     </TitleIntro>
   );
