@@ -26,8 +26,8 @@ development:
 replicaCount: 1
 
 image:
-  # Releases do not publish an image yet: build one from the Dockerfile at the
-  # repository root and push it here.
+  # Every release publishes the image here, tagged with its version. Point
+  # this at your own registry for an image you built from the Dockerfile.
   repository: ghcr.io/urmzd/humagen
   # Empty means the chart's appVersion.
   tag: ""

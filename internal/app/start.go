@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/term"
 
+	"github.com/urmzd/humagen/internal/console"
 	"github.com/urmzd/humagen/internal/legacy"
 )
 
@@ -80,7 +81,8 @@ func start(o Options, args []string, in io.Reader, out io.Writer) error {
 }
 
 // webDir finds a built console: HUMAGEN_WEB_DIR, else apps/web/dist under the
-// working directory or beside the binary.
+// working directory or beside the binary, else the console a release binary
+// carries (internal/console), written to the cache directory.
 func webDir(getenv func(string) string) string {
 	if d := strings.TrimSpace(getenv(envWebDir)); d != "" {
 		return d
@@ -92,7 +94,18 @@ func webDir(getenv func(string) string) string {
 			}
 		}
 	}
-	return ""
+	return embeddedWebDir()
+}
+
+// embeddedWebDir is the console this binary carries, written out, or "" when
+// it carries none or it cannot be written.
+func embeddedWebDir() string {
+	d, err := console.Dir()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "humagen: cannot write the built-in console: %v\n", err)
+		return ""
+	}
+	return d
 }
 
 // searchRoots are where a checkout or an install keeps humagen's other parts.
