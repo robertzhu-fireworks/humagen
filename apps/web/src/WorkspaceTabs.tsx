@@ -57,10 +57,11 @@ function WorkspaceTabRow({ items, current, onGo, actionsRef }: Omit<WorkspaceTab
                 onGo(item.route);
               }
             }}
-            className={tabItem}
+            className={`${tabItem} max-w-full max-md:px-2`}
+            title={item.label}
           >
             {item.icon}
-            {item.label}
+            <span className="min-w-0 truncate">{item.label}</span>
           </a>
         ))}
       </div>
