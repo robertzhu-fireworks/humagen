@@ -289,6 +289,54 @@ func TestWorkingFilesImportIsSharedAndSurvivesRetention(t *testing.T) {
 	})
 }
 
+type pausedWorkingImport struct {
+	state.Store
+	before, resume chan struct{}
+	once           sync.Once
+}
+
+func (s *pausedWorkingImport) Write(ctx context.Context, namespace string, ops ...state.Op) error {
+	for _, op := range ops {
+		if strings.HasSuffix(op.Key, "#imported") {
+			s.once.Do(func() {
+				close(s.before)
+				<-s.resume
+			})
+			break
+		}
+	}
+	return s.Store.Write(ctx, namespace, ops...)
+}
+
+func TestSlowImportCannotRecreateAConcurrentWorkingTreeAfterDrop(t *testing.T) {
+	statetest.Processes(t, func(t *testing.T, a, b state.Store) {
+		ctx := context.Background()
+		paused := &pausedWorkingImport{Store: a, before: make(chan struct{}), resume: make(chan struct{})}
+		one, two := openOn(t, paused), openOn(t, b)
+		first, second := workingSource(t, "first pod"), workingSource(t, "second pod")
+		done := make(chan error, 1)
+		go func() {
+			imported, err := one.ImportWorkingFiles(ctx, "acme", "room", first)
+			if err == nil && imported {
+				err = errors.New("slow import recreated an expired tree")
+			}
+			done <- err
+		}()
+		select {
+		case <-paused.before:
+		case err := <-done:
+			t.Fatalf("first import skipped its write: %v", err)
+		}
+		imported, err := two.ImportWorkingFiles(ctx, "acme", "room", second)
+		dropErr := two.Drop(ctx, "acme", drive.Files("room"), "retention")
+		close(paused.resume)
+		slowErr := <-done
+		if err != nil || !imported || dropErr != nil || slowErr != nil {
+			t.Fatalf("import race: winner %t (%v), drop %v, resumed import %v", imported, err, dropErr, slowErr)
+		}
+	})
+}
+
 func workingSource(t *testing.T, data string) drive.Target {
 	t.Helper()
 	root, err := os.OpenRoot(t.TempDir())

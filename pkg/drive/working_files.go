@@ -50,7 +50,7 @@ func (s *Store) ImportWorkingFiles(ctx context.Context, tenant, thread string, s
 		if imported, err := s.workingFilesImported(ctx, tenant, tree); imported || err != nil {
 			return change{}, err
 		}
-		return change{entries: applyChanges(nil, changes), meta: Version{Origin: "scratch import"}}, nil
+		return change{entries: applyChanges(nil, changes), meta: Version{Origin: "scratch import"}, importingFiles: true}, nil
 	})
 	if err != nil || !r.wrote {
 		return false, err

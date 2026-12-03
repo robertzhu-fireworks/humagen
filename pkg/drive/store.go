@@ -589,11 +589,12 @@ func (t treeState) open(id string) bool { return slices.Contains(t.head.Open, id
 // change is what one change to a tree writes. A nil entries leaves the
 // files as they are.
 type change struct {
-	entries  []Entry
-	meta     Version
-	propose  []Proposal
-	discard  []string
-	restored int64
+	entries        []Entry
+	meta           Version
+	propose        []Proposal
+	discard        []string
+	restored       int64
+	importingFiles bool
 }
 
 // result is what a change wrote.
@@ -648,7 +649,13 @@ func (s *Store) mutate(ctx context.Context, tenant string, tree Tree, fn func(t 
 			raw, _ := json.Marshal(v)
 			ops = append(ops, state.Put(tenant, versionKey(tree, v.N), raw))
 			if tree.Kind == FilesKind && h.Version == 0 {
-				ops = append(ops, state.Put(tenant, workingFilesImportedKey(tree), []byte("true")))
+				marker := state.Put(tenant, workingFilesImportedKey(tree), []byte("true"))
+				if c.importingFiles {
+					// An import that read no head must still lose if another
+					// writer created and then dropped a working tree.
+					marker.If = state.Missing
+				}
+				ops = append(ops, marker)
 			}
 			next.Version, next.Oldest = v.N, max(h.Oldest, 1)
 			for next.Version-next.Oldest+1 > MaxVersions {
