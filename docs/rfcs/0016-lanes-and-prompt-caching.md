@@ -276,8 +276,8 @@ explicit-cache minimum or default lifetime; the table gives Vertex's.
    includes cached tokens. The model is `usage.context.model`, the model of
    the run's latest call.
 
-**Result.** Every run's latest call was `gemini-3-flash-preview`. No
-Anthropic or OpenAI call is in the window.
+**Result.** Every run's latest recorded model was `gemini-3-flash-preview`.
+The run totals do not identify the provider of earlier calls in each run.
 
 | Agent | Runs | Calls | Prompt tokens | Cached | Hit rate |
 |---|--:|--:|--:|--:|--:|
@@ -294,11 +294,11 @@ Anthropic or OpenAI call is in the window.
 | **All** | **127** | **900** | **25,404,694** | **17,094,335** | **67.3%** |
 
 - Runs with one model call: 16, mean hit rate **0%**. Runs with more: 111,
-  mean 35%. So the hits come from the tool loop inside a turn. No hit
-  carries from one turn to the next.
-- The 30-day spend is $6.60. Priced at $0.50 per million input, $0.05
-  cached and $3.00 output, the sum reproduces it to the cent. Caching saved
-  $7.69 of $14.29 (54%).
+  mean 35%. This is consistent with reuse within the tool loop. The
+  multi-call totals cannot distinguish first-call hits from later hits.
+- The 30-day spend is $6.60. Applying the Gemini 3 Flash rates of $0.50
+  per million input tokens, $0.05 cached and $3.00 output reproduces that
+  total and estimates savings of $7.69 of $14.29 (54%).
 - The conversational agents send small prompts. The entry agent's median
   call is 4,983 tokens and the plugins agent's is 1,054. Gemini 3 caches
   nothing below 4,096 tokens.
@@ -393,8 +393,8 @@ for each run): shared tools and system 4,000 tokens; shared notes 1,000;
 personal layers 500; room transcript or lane history 3,000 to 4,000; message
 100; tool results between calls 1,500; output 300 for each call; coordinator
 call 1,500 plus the room. In the lazy model, 20% of messages send one brief.
-"Cold" is today's measured behaviour: hits only inside a turn. "Warm" adds
-hits across turns and lanes, inside the lifetime. Prices: Gemini 3 Flash
+"Cold" assumes hits only inside a turn. "Warm" adds hits across turns and
+lanes, inside the lifetime. Prices: Gemini 3 Flash
 Preview as above; Sonnet 5.5 at $2.00 input, $0.10 read, $2.50 write
 (5 minutes), $10.00 output. USD for 1,000 room messages.
 
@@ -414,8 +414,8 @@ Preview as above; Sonnet 5.5 at $2.00 input, $0.10 read, $2.50 write
 - Running only the owner's lane is flat in k. It costs 1.5 to 1.7 times
   today (the coordinator call and briefs) without cache hits across turns,
   and about the same as today with them.
-- The measured entry agent is at 27%, below the 45% the cold model
-  predicts. The 4,096-token Gemini minimum is the likely cause.
+- The measured entry agent is at 27%, below the 45% in the cold model.
+  The 4,096-token Gemini minimum may contribute to the gap.
 
 ### Recommendations
 
@@ -480,10 +480,11 @@ Each step is one pull request. Lanes stay behind a spec field until step 8.
    lane sessions only. Older shared sessions keep them.
 
 **How to measure.** Run the method above for 7 days before and after each of
-steps 2 to 5, by agent and model. Report first-call and later-call hit rates
-apart, from the new `first_in_turn` label. Steps 2 and 3 pass when the entry
-agent's first-call hit rate is above 0% and its overall rate rises from
-27.3%. Gemini's 4,096-token minimum caps what small prompts can gain.
+steps 2 to 5, by agent and model. Use the new `first_in_turn` label before
+step 2 to establish separate first-call and later-call baselines. Steps 2
+and 3 pass when the entry agent's first-call and overall hit rates improve
+over those baselines. Gemini's 4,096-token minimum caps what small prompts
+can gain.
 
 ## Decisions
 
