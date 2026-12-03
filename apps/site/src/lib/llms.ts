@@ -8,12 +8,11 @@ import {
   docs,
   help,
   hero,
+  journey,
   limits,
   pages,
-  points,
   policySnippet,
   prerequisites,
-  selfHost,
   site,
   sizing,
   steps,
@@ -25,17 +24,7 @@ const fence = (lang: string, text: string) => `\`\`\`${lang}\n${text}\n\`\`\``;
 
 export function llmsTxt(): string {
   const out: string[] = [];
-  out.push(
-    `# ${site.name}`,
-    "",
-    `> ${site.summary}`,
-    "",
-    hero.audience,
-    hero.lede,
-    "",
-    hero.status,
-    "",
-  );
+  out.push(`# ${site.name}`, "", `> ${site.summary}`, "", hero.lede, "", hero.status, "");
 
   out.push("## Pages", "");
   out.push(`- [${pages.home.title}](${url(pages.home.path)}): ${pages.home.description}`);
@@ -47,15 +36,23 @@ export function llmsTxt(): string {
   out.push(`- [Documentation](${docs.href}): guides, architecture and reference`);
   out.push(`- [${help.label}](${help.href}): questions and bug reports`, "");
 
-  out.push("## What it does", "");
-  for (const p of [points.together, points.operate, ...points.grid]) {
-    out.push(`- **${p.title}.** ${p.body}`);
+  out.push(`## ${journey.heading}`, "");
+  for (const chapter of [
+    journey.session,
+    journey.agents,
+    journey.review,
+    journey.deploy,
+  ] as const) {
+    out.push(`### ${chapter.title}`, chapter.body, "");
+    if ("guide" in chapter) out.push(`[${chapter.guide.label}](${chapter.guide.href})`, "");
+    if ("items" in chapter) {
+      for (const item of chapter.items) {
+        const term = "href" in item ? `[${item.label}](${item.href})` : `**${item.label}**`;
+        out.push(`- ${term}: ${item.body}`);
+      }
+      out.push("");
+    }
   }
-  out.push("");
-
-  out.push(`## ${selfHost.heading}`, "", selfHost.intro, "");
-  for (const p of selfHost.points) out.push(`- **${p.title}.** ${p.body}`);
-  out.push("");
 
   out.push("## Deploy guide", "", ...deployIntro.flatMap((p) => [p, ""]));
   out.push("### Prerequisites", "", ...prerequisites.map((p) => `- ${p}`), "", sizing, "");
