@@ -1577,11 +1577,17 @@ func (p *Platform) Subscribe(ctx context.Context, tenant string, f EventFilter) 
 		}
 		sub.Types = slices.Clone(f.Types)
 	}
+	// The broker's internal message subscription is wider than the public
+	// text filter. Recv only projects text published without a legacy twin.
+	text := slices.ContainsFunc(sub.Types, func(t string) bool { return event.HasPrefix(event.TypeText, t) })
+	if text {
+		sub.Types = append(sub.Types, event.TypeMessageDelta)
+	}
 	s, err := p.broker.Subscribe(ctx, sub)
 	if err != nil {
 		return nil, err
 	}
-	return &Stream{inner: s, tenant: tenant, agent: f.Agent}, nil
+	return &Stream{inner: s, tenant: tenant, agent: f.Agent, text: text}, nil
 }
 
 // Stream is one tenant's view of the bus.
@@ -1589,6 +1595,7 @@ type Stream struct {
 	inner  bus.Stream
 	tenant string
 	agent  string
+	text   bool
 }
 
 // Recv returns the next event in the stream's tenant.
@@ -1600,9 +1607,24 @@ func (s *Stream) Recv(ctx context.Context) (event.Envelope, error) {
 		}
 		// Requests addressed to runs are the runtime's traffic, not events
 		// a reader of runs is owed.
-		if e.Tenant == s.tenant && !event.IsControl(e.Channel) && (s.agent == "" || e.Agent == s.agent) {
-			return e, nil
+		if e.Tenant != s.tenant || event.IsControl(e.Channel) || (s.agent != "" && e.Agent != s.agent) {
+			continue
 		}
+		if wire.IsJournalMessage(e.Type) {
+			if !s.text {
+				continue
+			}
+			b, ok := e.Data.(event.MessageDelta)
+			if !ok || b.TextProvenance != event.TextSole || b.LegacyTextSeq != 0 {
+				continue
+			}
+			words := assistantTextDelta(e)
+			if words == "" {
+				continue
+			}
+			e.Type, e.Data = event.TypeText, event.Text{Text: words}
+		}
+		return e, nil
 	}
 }
 
