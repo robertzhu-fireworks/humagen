@@ -303,7 +303,7 @@ spec:
     - spec:
         name: assistant
         provider: gemini
-        model: gemini-3-flash-preview
+        model: gemini-4-hydrogen
         system_prompt: You are a helpful assistant. Answer plainly.`;
 
 const compose = `services:
