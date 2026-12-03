@@ -382,7 +382,14 @@ func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credre
 					return ext, err
 				}
 				b = spec.ModelDefaults(m.Kind, b)
-				ext.Providers[m.Name] = watch.modelProvider(m.Kind, m.Name, b, keys)
+				build := watch.declaredModel(m.Kind, m.Name, b, keys)
+				ext.Providers[m.Name] = build(nil)
+				if len(b.NativeTools) > 0 {
+					if ext.Native == nil {
+						ext.Native = map[string]platform.NativeModel{}
+					}
+					ext.Native[m.Name] = nativeModel(b, build)
+				}
 				ext.Probes[m.Name] = modelProbe(m.Kind, b, keys)
 			default:
 				fn, err := build[native.ProviderFunc](ctx, o, spec.SlotModels, m.Slot)

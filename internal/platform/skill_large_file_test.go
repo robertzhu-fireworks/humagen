@@ -68,7 +68,7 @@ func (m *hasher) ReadsHostFiles() bool { return m.host }
 
 func (m *hasher) Stream(ctx context.Context, req saigetypes.Request) (<-chan saigetypes.Delta, error) {
 	ask := ""
-	for _, msg := range req.Messages {
+	for _, msg := range req.Messages.All() {
 		if u, ok := msg.(saigetypes.UserMessage); ok {
 			for _, part := range u.Parts {
 				if text, ok := part.(saigetypes.TextPart); ok {

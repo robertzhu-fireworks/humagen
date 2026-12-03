@@ -157,10 +157,10 @@ func (m Model) complete(ctx context.Context, system, user string, limit int) (st
 		ctx, cancel = context.WithTimeout(ctx, m.Timeout)
 		defer cancel()
 	}
-	req := saigetypes.Request{Messages: []saigetypes.Message{
+	req := saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{
 		saigetypes.SystemMsg(saigetypes.Text(system)),
 		saigetypes.UserMsg(saigetypes.Text(user)),
-	}}
+	})}
 	if m.MaxOutput > 0 && saigetypes.AcceptsOptions(m.Provider) {
 		n := m.MaxOutput
 		req.Options = &saigetypes.RequestOptions{MaxOutputTokens: &n}

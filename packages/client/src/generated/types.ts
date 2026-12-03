@@ -945,8 +945,24 @@ export interface ModelProvider {
   key_stored?: boolean;
   /** The provider is off and its configuration and key are retained. */
   disabled?: boolean;
+  /** The tools the provider may run itself. Empty allows none. */
+  native_tools?: NativeToolName[];
   added_by?: string;
   added_at?: string;
+}
+
+/** A tool a model's provider may run itself, in place of Humagen's tool of the same name. */
+export type NativeToolName = "web_search";
+
+/** The native tools of one model behind one provider. */
+export interface ModelNativeTools {
+  provider: string;
+  model: string;
+  kind?: string;
+  /** The server tool kinds saige's catalog lists for the model where the adapter can send them. It may name tools Humagen does not run yet. */
+  available: string[];
+  allowed: NativeToolName[];
+  runs: NativeToolName[];
 }
 
 /** One agent's answer to whether it should take a message that names no agent. */
@@ -5374,7 +5390,7 @@ discriminator: dotted segments and a version, such as
 or one type. The set is open: a reader passes over a type it does not
 know (`UnknownEvent`). This list is the catalog this build registers.
  */
-export type EventType = "control.compact.v1" | "control.stop.v1" | "cron.tick.v1" | "github.issue_comment.created.v1" | "github.issues.labeled.v1" | "github.issues.opened.v1" | "github.pull_request.labeled.v1" | "github.pull_request.opened.v1" | "github.pull_request.ready_for_review.v1" | "github.pull_request.review_requested.v1" | "github.pull_request.synchronize.v1" | "github.pull_request_review.submitted.v1" | "github.pull_request_review_comment.created.v1" | "jira.comment.created.v1" | "jira.issue.assigned.v1" | "jira.issue.created.v1" | "message.posted.v1" | "run.accepted.v1" | "run.action.taken.v1" | "run.child.parked.v1" | "run.completed.v1" | "run.context.compacted.v1" | "run.context.loaded.v1" | "run.delta.citation.v1" | "run.delta.text.v1" | "run.delta.thinking.v1" | "run.delta.tool.call.v1" | "run.delta.tool.done.v1" | "run.delta.tool.marker.v1" | "run.failed.v1" | "run.feedback.v1" | "run.parked.v1" | "run.resumed.v1" | "run.started.v1" | "run.stopped.v1" | "run.usage.child.v1" | "run.usage.v1" | "slack.command.invoked.v1" | "slack.session.stopped.v1";
+export type EventType = "control.compact.v1" | "control.stop.v1" | "cron.tick.v1" | "github.issue_comment.created.v1" | "github.issues.labeled.v1" | "github.issues.opened.v1" | "github.pull_request.labeled.v1" | "github.pull_request.opened.v1" | "github.pull_request.ready_for_review.v1" | "github.pull_request.review_requested.v1" | "github.pull_request.synchronize.v1" | "github.pull_request_review.submitted.v1" | "github.pull_request_review_comment.created.v1" | "jira.comment.created.v1" | "jira.issue.assigned.v1" | "jira.issue.created.v1" | "message.posted.v1" | "run.accepted.v1" | "run.action.taken.v1" | "run.child.parked.v1" | "run.completed.v1" | "run.context.compacted.v1" | "run.context.loaded.v1" | "run.delta.citation.v1" | "run.delta.text.v1" | "run.delta.thinking.v1" | "run.delta.tool.call.v1" | "run.delta.tool.done.v1" | "run.delta.tool.marker.v1" | "run.failed.v1" | "run.feedback.v1" | "run.message.delta.v1" | "run.message.v1" | "run.parked.v1" | "run.resumed.v1" | "run.started.v1" | "run.stopped.v1" | "run.usage.child.v1" | "run.usage.v1" | "slack.command.invoked.v1" | "slack.session.stopped.v1";
 
 /** One fragment of the agent's answer, in order. Concatenate fragments. */
 export interface TextPayload {
@@ -5494,6 +5510,23 @@ export interface AcceptedPayload {
 /** The body of `run.started.v1`. */
 export interface StartedPayload {
   attempt?: number;
+}
+
+/** One conversation message or internal run record in Saige's message format. */
+export interface RunMessagePayload {
+  role: "user" | "assistant" | "system";
+  /** External when omitted. */
+  visibility?: "external" | "internal";
+  parts: Record<string, unknown>[];
+  parent?: string[];
+}
+
+/** One fragment of a streamed run message in Saige's delta format. */
+export interface RunMessageDeltaPayload {
+  v: number;
+  kind: string;
+  data?: unknown;
+  parent?: string[];
 }
 
 /** The body of `run.parked.v1`. */
@@ -5648,6 +5681,8 @@ export interface Usage {
   cached_prompt_tokens?: number;
   cache_write_tokens?: number;
   completion_tokens?: number;
+  /** Billable provider-side tool uses by tool kind. */
+  server_tool_uses?: Record<string, number>;
   cost?: Cost;
   other_costs?: Cost[];
   /** Calls whose tokens are counted and that have no price. */
@@ -5686,6 +5721,8 @@ export interface UsageCallPayload {
   cached_prompt_tokens?: number;
   cache_write_tokens?: number;
   completion_tokens?: number;
+  /** Billable provider-side tool uses by tool kind. */
+  server_tool_uses?: Record<string, number>;
   response_cache_hit?: boolean;
   cost?: Cost;
   context_window?: number;
@@ -5914,7 +5951,7 @@ which variant it is. A type not in the mapping is an `UnknownEvent`.
 The API sends run events only (`run.*`); the other types are listed
 so the union is the whole catalog.
  */
-export type RunEvent = CompactRequestedEvent | StopRequestedEvent | CronTickEvent | GitHubIssueCommentCreatedEvent | GitHubIssueLabeledEvent | GitHubIssueOpenedEvent | GitHubPullLabeledEvent | GitHubPullOpenedEvent | GitHubPullReadyForReviewEvent | GitHubReviewRequestedEvent | GitHubPullSynchronizeEvent | GitHubReviewSubmittedEvent | GitHubReviewCommentCreatedEvent | JiraCommentCreatedEvent | JiraIssueAssignedEvent | JiraIssueCreatedEvent | MessagePostedEvent | RunAcceptedEvent | ActionTakenEvent | ChildParkedEvent | RunCompletedEvent | ContextCompactedEvent | ContextLoadedEvent | CitationEvent | TextDeltaEvent | ThinkingDeltaEvent | ToolCallEvent | ToolDoneEvent | ToolMarkerEvent | RunFailedEvent | RunFeedbackEvent | RunParkedEvent | RunResumedEvent | RunStartedEvent | RunStoppedEvent | UsageChildEvent | UsageCallEvent | SlackCommandInvokedEvent | SlackSessionStoppedEvent;
+export type RunEvent = CompactRequestedEvent | StopRequestedEvent | CronTickEvent | GitHubIssueCommentCreatedEvent | GitHubIssueLabeledEvent | GitHubIssueOpenedEvent | GitHubPullLabeledEvent | GitHubPullOpenedEvent | GitHubPullReadyForReviewEvent | GitHubReviewRequestedEvent | GitHubPullSynchronizeEvent | GitHubReviewSubmittedEvent | GitHubReviewCommentCreatedEvent | JiraCommentCreatedEvent | JiraIssueAssignedEvent | JiraIssueCreatedEvent | MessagePostedEvent | RunAcceptedEvent | ActionTakenEvent | ChildParkedEvent | RunCompletedEvent | ContextCompactedEvent | ContextLoadedEvent | CitationEvent | TextDeltaEvent | ThinkingDeltaEvent | ToolCallEvent | ToolDoneEvent | ToolMarkerEvent | RunFailedEvent | RunFeedbackEvent | RunMessageDeltaEvent | RunMessageEvent | RunParkedEvent | RunResumedEvent | RunStartedEvent | RunStoppedEvent | UsageChildEvent | UsageCallEvent | SlackCommandInvokedEvent | SlackSessionStoppedEvent;
 
 /** A request that a run compact its context. The runtime's traffic, never sent on this API. */
 export type CompactRequestedEvent = EventEnvelope & { type: "control.compact.v1"; data: CompactRequestPayload };
@@ -6025,6 +6062,12 @@ export type ToolMarkerEvent = EventEnvelope & { type: "run.delta.tool.marker.v1"
 
 /** An attempt failed. Final only when `terminal` is true. */
 export type RunFailedEvent = EventEnvelope & { type: "run.failed.v1"; data: FailedPayload };
+
+/** A fragment of a streamed run message. */
+export type RunMessageDeltaEvent = EventEnvelope & { type: "run.message.delta.v1"; data: RunMessageDeltaPayload };
+
+/** A conversation message or internal run record. */
+export type RunMessageEvent = EventEnvelope & { type: "run.message.v1"; data: RunMessagePayload };
 
 /** The run is waiting on something. */
 export type RunParkedEvent = EventEnvelope & { type: "run.parked.v1"; data: ParkedPayload };
@@ -7285,6 +7328,7 @@ export interface ListModelProvidersResponseProvidersItem {
   declared: boolean;
   kind?: "anthropic" | "google" | "openai";
   source?: "deployment" | "workspace";
+  native_tools?: NativeToolName[];
 }
 
 export interface ListModelProvidersResponse {
@@ -7299,6 +7343,7 @@ export interface SetModelProviderBody {
   vertex?: ModelProviderVertex;
   key_ref?: string;
   key?: string;
+  native_tools?: NativeToolName[];
 }
 
 export interface SetModelProviderEnabledBody {

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/turn/native"
 
 	"github.com/urmzd/humagen/internal/wire"
@@ -75,6 +76,10 @@ type ModelProvider struct {
 	KeyRef string `json:"key_ref,omitempty"`
 	// KeyStored says a value is kept for it in Secrets.
 	KeyStored bool `json:"key_stored,omitempty"`
+	// NativeTools are the tools the provider may run itself for an agent
+	// granted the tool of the same name (native_tools.go). Empty allows
+	// none.
+	NativeTools []string `json:"native_tools,omitempty"`
 	// Disabled keeps the setup and key out of use until an admin turns it back on.
 	Disabled bool      `json:"disabled,omitempty"`
 	AddedBy  string    `json:"added_by,omitempty"`
@@ -90,6 +95,9 @@ type ModelProviderInput struct {
 	Vertex  *spec.Vertex `json:"vertex,omitempty"`
 	KeyRef  string       `json:"key_ref,omitempty"`
 	Key     string       `json:"key,omitempty"`
+	// NativeTools replaces the tools the provider may run itself. Left
+	// out, a replaced provider keeps its list and a new one allows none.
+	NativeTools *[]string `json:"native_tools,omitempty"`
 }
 
 // KeyFunc reads a provider's key when it is used, so a changed key applies
@@ -102,6 +110,9 @@ type KeyFunc func(ctx context.Context) (string, error)
 type ModelKinds struct {
 	Build func(kind, name string, b spec.ModelBlock, key KeyFunc) native.ProviderFunc
 	Probe func(kind string, b spec.ModelBlock, key KeyFunc) Probe
+	// BuildNative builds a provider as Build does, sending tools as native
+	// tools (native_tools.go). With it nil no workspace provider runs one.
+	BuildNative func(kind, name string, b spec.ModelBlock, key KeyFunc, tools []saigetypes.ServerTool) native.ProviderFunc
 }
 
 // validProviderName is how a provider is named: as a policy is.
@@ -175,6 +186,9 @@ func (p *Platform) runName(tenant, name string) string {
 // resolveProvider builds the provider a workspaceRef names, when a turn runs.
 // It is the runtime's ProviderResolver.
 func (p *Platform) resolveProvider(ref string) (native.ProviderFunc, bool) {
+	if _, _, ok := parseNativeRef(ref); ok {
+		return p.resolveNative(ref)
+	}
 	tenant, name, ok := parseWorkspaceRef(ref)
 	if !ok || p.cfg.ModelKinds.Build == nil {
 		return nil, false
@@ -252,6 +266,17 @@ func (p *Platform) SetModelProvider(ctx context.Context, who auth.Principal, nam
 	}
 	had, replacing := p.workspaceProvider(tenant, name)
 	next := ModelProvider{Name: name, Kind: in.Kind, BaseURL: in.BaseURL, Vertex: in.Vertex, AddedBy: who.Subject, AddedAt: p.now()}
+	switch {
+	case in.NativeTools != nil:
+		if err := spec.CheckNativeTools(*in.NativeTools); err != nil {
+			return ModelProvider{}, fmt.Errorf("%w: %v", ErrModelProvider, err)
+		}
+		if len(*in.NativeTools) > 0 {
+			next.NativeTools = slices.Clone(*in.NativeTools)
+		}
+	case replacing:
+		next.NativeTools = had.NativeTools
+	}
 	if replacing {
 		next.AddedBy, next.AddedAt = had.AddedBy, had.AddedAt
 		if had.Kind == in.Kind && in.Key == "" && in.KeyRef == "" {

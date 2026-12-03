@@ -53,7 +53,8 @@ func (s *RouterStub) Stream(_ context.Context, req saigetypes.Request) (<-chan s
 	s.mu.Lock()
 	s.calls++
 	s.mu.Unlock()
-	system, user := saigetypes.TextOf(req.Messages[0]), saigetypes.TextOf(req.Messages[1])
+	messages := req.Messages.All()
+	system, user := saigetypes.TextOf(messages[0]), saigetypes.TextOf(messages[1])
 	var answer any
 	if strings.Contains(system, "while an agent was still working") {
 		answer = map[string]string{"outcome": s.Outcome, "reason": "The person changed the request."}

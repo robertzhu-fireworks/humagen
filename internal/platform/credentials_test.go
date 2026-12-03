@@ -82,19 +82,20 @@ func (m *toolUser) Stream(ctx context.Context, req saigetypes.Request) (<-chan s
 	for _, t := range req.Tools {
 		names = append(names, t.Name)
 	}
-	text := userText(req.Messages)
+	messages := req.Messages.All()
+	text := userText(messages)
 	m.mu.Lock()
 	if m.failing {
 		m.mu.Unlock()
 		return nil, errors.New("the model is unavailable")
 	}
-	m.sent = append(m.sent, fmt.Sprintf("%+v", req.Messages))
+	m.sent = append(m.sent, fmt.Sprintf("%+v", messages))
 	m.tools = append(m.tools, names)
 	recall, asks, askOf := m.recall, m.asks, m.askOf
 	m.mu.Unlock()
 	reply := agenttest.TextResponse("I have no issue tools.")
 	if len(asks) > 0 && slices.Contains(names, "ask_person") {
-		switch results := toolResults(req.Messages); {
+		switch results := toolResults(messages); {
 		case len(results) == 0 && askOf != "":
 			reply = asked(map[string]any{"question": asks[0], "asked_of": askOf})
 		case len(results) == 0:
@@ -111,9 +112,9 @@ func (m *toolUser) Stream(ctx context.Context, req saigetypes.Request) (<-chan s
 		lines := strings.Split(strings.TrimSpace(text), "\n")
 		_, answer, _ := strings.Cut(lines[len(lines)-1], ": ")
 		reply = agenttest.TextResponse(answer)
-	case hasToolResult(req.Messages) && recall:
+	case hasToolResult(messages) && recall:
 		reply = agenttest.TextResponse(found)
-	case hasToolResult(req.Messages):
+	case hasToolResult(messages):
 		reply = agenttest.TextResponse("Done.")
 	case slices.Contains(names, searchTool):
 		reply = agenttest.ToolCallResponse("call-search", searchTool, map[string]any{"q": "bugs"})

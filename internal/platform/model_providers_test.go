@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -91,7 +92,7 @@ func TestAgentsRunOnlyOnProvidersSomeoneSetUp(t *testing.T) {
 	}
 	choices := p.ModelProviderChoices("acme")
 	if i := slices.IndexFunc(choices, func(c ModelProviderChoice) bool { return c.Name == "team" }); i < 0 ||
-		choices[i] != (ModelProviderChoice{Name: "team", Declared: true, Kind: KindAnthropic, Source: "workspace"}) {
+		!reflect.DeepEqual(choices[i], ModelProviderChoice{Name: "team", Declared: true, Kind: KindAnthropic, Source: "workspace"}) {
 		t.Fatalf("choices = %+v", choices)
 	}
 	for _, c := range choices {

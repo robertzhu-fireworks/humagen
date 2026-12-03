@@ -31,6 +31,10 @@ type Extensions struct {
 	// Probes check a provider of the same name for Health, without a
 	// completion. A provider with none is listed, unchecked.
 	Probes map[string]Probe
+	// Native are the providers of Providers that can run native tools, by
+	// name: what each allows and how to build it with some
+	// (native_tools.go). A provider not here runs none.
+	Native map[string]NativeModel
 	// Catalogs resolve tool names no connector or built-in tool does, in order.
 	Catalogs []runtime.Catalog
 	// ToolProviders are MCP servers recorded at startup, each with the tools
@@ -60,6 +64,7 @@ func (e Extensions) Merge(o Extensions) (Extensions, error) {
 	out := Extensions{
 		Providers:       maps.Clone(e.Providers),
 		Probes:          maps.Clone(e.Probes),
+		Native:          maps.Clone(e.Native),
 		SourceProviders: maps.Clone(e.SourceProviders),
 		Catalogs:        slices.Concat(e.Catalogs, o.Catalogs),
 		ToolStore:       e.ToolStore, Resolver: e.Resolver,
@@ -72,6 +77,15 @@ func (e Extensions) Merge(o Extensions) (Extensions, error) {
 			return Extensions{}, fmt.Errorf("platform: model provider %q is declared twice", name)
 		}
 		out.Providers[name] = fn
+	}
+	if len(o.Native) > 0 && out.Native == nil {
+		out.Native = make(map[string]NativeModel, len(o.Native))
+	}
+	for name, model := range o.Native {
+		if _, dup := out.Native[name]; dup {
+			return Extensions{}, fmt.Errorf("platform: native model provider %q is declared twice", name)
+		}
+		out.Native[name] = model
 	}
 	if out.Probes == nil {
 		out.Probes = map[string]Probe{}

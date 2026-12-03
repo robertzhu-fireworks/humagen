@@ -523,7 +523,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		// administrators add in the console.
 		ConfiguredModelsOnly: true,
 		ShipBuiltins:         true,
-		ModelKinds:           platform.ModelKinds{Build: watch.workspaceModel, Probe: workspaceProbe},
+		ModelKinds:           platform.ModelKinds{Build: watch.workspaceModel, Probe: workspaceProbe, BuildNative: watch.workspaceNativeModel},
 		DeclaredKinds:        declaredKinds(file.cfg),
 		Blobs:                blobs,
 		Embedder:             embedder,

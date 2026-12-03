@@ -32,10 +32,10 @@ type searcher struct {
 
 func (m *searcher) Stream(ctx context.Context, req saigetypes.Request) (<-chan saigetypes.Delta, error) {
 	m.mu.Lock()
-	m.sent = append(m.sent, fmt.Sprintf("%+v", req.Messages))
+	m.sent = append(m.sent, fmt.Sprintf("%+v", req.Messages.All()))
 	m.mu.Unlock()
 	reply := agenttest.TextResponse("No tools.")
-	text := fmt.Sprintf("%+v", req.Messages)
+	text := fmt.Sprintf("%+v", req.Messages.All())
 	switch {
 	case strings.Contains(text, "ToolResultPart") || strings.Contains(text, "call_id") || strings.Contains(text, "open issues"):
 		reply = agenttest.TextResponse("Done.")

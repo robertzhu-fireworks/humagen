@@ -188,6 +188,7 @@ func (s *Server) Handlers() (public, machine http.Handler) {
 	mux.HandleFunc("PATCH /api/model-providers/{name}", s.authed(auth.ClientsWrite, s.patchModelProvider))
 	mux.HandleFunc("DELETE /api/model-providers/{name}", s.authed(auth.ClientsWrite, s.deleteModelProvider))
 	mux.HandleFunc("POST /api/model-providers/{name}/check", s.authed(auth.ClientsWrite, s.checkModelProvider))
+	mux.HandleFunc("GET /api/model-providers/{name}/native-tools", s.authed(auth.AgentsRead, s.modelNativeTools))
 
 	mux.HandleFunc("GET /api/agents/{name}/health", s.authed(auth.AgentsRead, s.seenAgent(s.agentHealth)))
 	mux.HandleFunc("GET /api/agents/{name}/changes", s.authed(auth.AgentsRead, s.seenAgent(s.agentChanges)))
@@ -1828,6 +1829,17 @@ func (s *Server) deleteModelProvider(w http.ResponseWriter, r *http.Request, who
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// modelNativeTools reports the native tools one model behind one provider
+// has, allows and would run.
+func (s *Server) modelNativeTools(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	out, err := s.P.ModelNativeTools(who.Tenant, r.PathValue("name"), r.URL.Query().Get("model"))
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	ok(w, http.StatusOK, out)
 }
 
 func (s *Server) checkModelProvider(w http.ResponseWriter, r *http.Request, who auth.Principal) {
