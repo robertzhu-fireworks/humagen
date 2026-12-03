@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,9 +16,12 @@ import (
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
+	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/address"
 	transport "github.com/urmzd/saige/flow/connectors/github"
 	"github.com/urmzd/saige/flow/event"
+	saigejournal "github.com/urmzd/saige/flow/journal"
+	"github.com/urmzd/saige/flow/runtime"
 	"github.com/urmzd/saige/flow/session"
 )
 
@@ -76,7 +80,7 @@ func (p *Platform) reviewText(ctx context.Context, run runs.Run, text string, wh
 	deniedSessions := map[string]bool{}
 	loadedSessions := map[string][]string{}
 	for _, e := range events {
-		done, ok := e.Data.(event.ToolDone)
+		done, ok := reviewToolDone(e)
 		if !ok || done.Name != "session_read" || done.Error != "" || e.Time.IsZero() || cutoff.IsZero() || e.Time.After(cutoff) || cutoffSeq != 0 && e.Seq > cutoffSeq {
 			continue
 		}
@@ -202,10 +206,10 @@ func (p *Platform) reviewText(ctx context.Context, run runs.Run, text string, wh
 						if e.Time.IsZero() || e.Time.After(cutoff) || candidate.ID == run.ID && cutoffSeq != 0 && e.Seq > cutoffSeq {
 							continue
 						}
-						if done, ok := e.Data.(event.ToolDone); ok && claim.Step != "" && (done.ID == claim.Step || e.ID == claim.Step) && (claim.Source == "" || strings.Contains(done.Result, claim.Source) || strings.Contains(string(done.Arguments), claim.Source)) {
+						if done, ok := reviewToolDone(e); ok && claim.Step != "" && (done.ID == claim.Step || e.ID == claim.Step) && (claim.Source == "" || strings.Contains(done.Result, claim.Source) || strings.Contains(string(done.Arguments), claim.Source)) {
 							verified = true
 						}
-						if done, ok := e.Data.(event.Completed); ok && claim.Step == "" && claim.Session != "" && done.Text != "" && (claim.Source == "" || strings.Contains(done.Text, claim.Source)) {
+						if claim.Step == "" && claim.Session != "" && recordedReviewAnswer(e, candidate, claim.Source) {
 							verified = true
 						}
 					}
@@ -228,6 +232,43 @@ func (p *Platform) reviewText(ctx context.Context, run runs.Run, text string, wh
 		return reviewNeedsCorrection
 	}
 	return string(data)
+}
+
+// reviewToolDone reads a tool result whose executed argument provenance can
+// support a review. A model's draft tool call does not establish what the
+// tool actually ran with after an approval.
+func reviewToolDone(e event.Envelope) (event.ToolDone, bool) {
+	switch b := e.Data.(type) {
+	case event.ToolDone:
+		return b, true
+	case event.MessageDelta:
+		if b.Kind != saigetypes.WireToolExecEnd || len(b.Parent) != 0 {
+			break
+		}
+		delta, _, err := saigejournal.DecodeDelta(b)
+		d, ok := delta.(saigetypes.ToolExecEndDelta)
+		if err != nil || !ok || d.ToolCallID == "" || d.Error != "" || d.Arguments == nil || !d.Arguments.FromExecution {
+			break
+		}
+		args := bytes.TrimSpace(d.Arguments.JSON)
+		if len(args) == 0 || args[0] != '{' || !json.Valid(args) {
+			break
+		}
+		return event.ToolDone{
+			ID: d.ToolCallID, Name: d.Name, Result: d.Result, Arguments: args,
+		}, true
+	}
+	return event.ToolDone{}, false
+}
+
+func recordedReviewAnswer(e event.Envelope, run runs.Run, source string) bool {
+	var text string
+	if b, ok := e.Data.(event.Completed); ok {
+		text = b.Text
+	} else if reviewTerminal(e) == event.TypeCompleted && run.Status == runs.Completed {
+		text = run.Answer
+	}
+	return text != "" && (source == "" || strings.Contains(text, source))
 }
 
 func reviewReadRunIDs(result string) map[string]bool {
@@ -300,14 +341,39 @@ func (p *Platform) reviewEvent(ctx context.Context, e event.Envelope, who *auth.
 func reviewCutoff(events []event.Envelope, cutoff time.Time) (time.Time, uint64) {
 	var cutoffSeq uint64
 	for _, e := range events {
-		if (e.Type == event.TypeCompleted || e.Type == event.TypeStopped) && !e.Time.IsZero() && (cutoff.IsZero() || e.Time.Before(cutoff)) {
+		if reviewTerminal(e) == "" {
+			continue
+		}
+		if !e.Time.IsZero() && (cutoff.IsZero() || e.Time.Before(cutoff)) {
 			cutoff = e.Time
 		}
-		if (e.Type == event.TypeCompleted || e.Type == event.TypeStopped) && (cutoffSeq == 0 || e.Seq < cutoffSeq) {
+		if cutoffSeq == 0 || e.Seq < cutoffSeq {
 			cutoffSeq = e.Seq
 		}
 	}
 	return cutoff, cutoffSeq
+}
+
+// reviewTerminal accepts the legacy final event, or the message-only status
+// in its sequence slot. A dual status is written in the reserved slot just
+// before it, and cannot certify that the legacy observer has caught up.
+func reviewTerminal(e event.Envelope) string {
+	switch b := e.Data.(type) {
+	case event.Completed, event.Stopped:
+		return e.Type
+	case event.Message:
+		if e.Seq == 0 || e.Seq%runtime.DefaultStride != 0 || len(b.Parent) != 0 || b.Role != string(saigetypes.RoleSystem) {
+			return ""
+		}
+		phase, _ := b.Status()
+		switch saigetypes.RunPhase(phase) {
+		case saigetypes.RunCompleted:
+			return event.TypeCompleted
+		case saigetypes.RunStopped:
+			return event.TypeStopped
+		}
+	}
+	return ""
 }
 
 // readHead is the pull request head a run read with github_read_context
@@ -315,7 +381,7 @@ func reviewCutoff(events []event.Envelope, cutoff time.Time) (time.Time, uint64)
 func readHead(events []event.Envelope, cutoff time.Time, cutoffSeq uint64) string {
 	head := ""
 	for _, e := range events {
-		done, ok := e.Data.(event.ToolDone)
+		done, ok := reviewToolDone(e)
 		if !ok || done.Name != "github_read_context" || done.Error != "" || cutoff.IsZero() || e.Time.After(cutoff) || cutoffSeq != 0 && e.Seq > cutoffSeq {
 			continue
 		}
@@ -396,7 +462,7 @@ func (p *Platform) reviewRecorded(tenant, id string, seq uint64) error {
 		return errors.New("review evidence is temporarily unavailable")
 	}
 	for _, e := range events {
-		if (e.Type == event.TypeCompleted || e.Type == event.TypeStopped) && (seq == 0 || e.Seq == seq) {
+		if (seq == 0 || e.Seq == seq) && reviewTerminal(e) != "" {
 			return nil
 		}
 	}

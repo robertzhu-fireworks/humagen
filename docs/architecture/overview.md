@@ -1366,6 +1366,7 @@ routes too long for a table column. Each is followed by its state.
   - Built. The reader keeps older run records readable, including a run that resumes with a newer journal format. It speaks the run's external assistant text and leaves internal records and nested agents out. The platform retains Saige messages and legacy events together. Public event routes use the existing reader-specific projections.
   - The dual journal records the root request as an external user message with typed input parts. Public event routes filter raw message records.
     Drain workers that predate typed ingress before routing new requests to upgraded admission replicas. Those workers can finish a run through the legacy ingress path.
+- GitHub repository guidance and the run trace read internal repository context parts from the Saige journal. Both apply the existing repository and reader checks when displaying a record.
 - Run manifest: one JSON document of a run, every run under it, each pinned definition, every event with its body, and the tree's usage
   - Built, from the journal. Run history and manifests project top-level Saige assistant text deltas into the public text shape, keeping legacy text IDs and sequences where both records were written. A run older than the journal's ring comes back marked incomplete
 - Token counts, context window and cost per run: `usage` on the run (own, rolled-up attached runs, total, context), live while it works and the runtime's record once it ends, recorded once whatever is redelivered

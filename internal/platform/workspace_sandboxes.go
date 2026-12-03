@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/runs"
 )
 
@@ -41,17 +42,18 @@ type SandboxMount struct {
 
 // RunSandbox is one agent run's sandbox, nested in the session's.
 type RunSandbox struct {
-	Run       string             `json:"run"`
-	Agent     string             `json:"agent"`
-	Parent    string             `json:"parent,omitempty"`
-	Depth     int                `json:"depth"`
-	Status    runs.Status        `json:"status"`
-	CreatedAt time.Time          `json:"created_at"`
-	Isolated  bool               `json:"isolated"`
-	Mounts    []SandboxMount     `json:"mounts"`
-	Files     []runs.SandboxFile `json:"files"`
-	More      int                `json:"more,omitempty"`
-	Conflicts []string           `json:"conflicts,omitempty"`
+	Run            string               `json:"run"`
+	Agent          string               `json:"agent"`
+	Parent         string               `json:"parent,omitempty"`
+	Depth          int                  `json:"depth"`
+	Status         runs.Status          `json:"status"`
+	CreatedAt      time.Time            `json:"created_at"`
+	Isolated       bool                 `json:"isolated"`
+	Mounts         []SandboxMount       `json:"mounts"`
+	Files          []runs.SandboxFile   `json:"files"`
+	More           int                  `json:"more,omitempty"`
+	Conflicts      []string             `json:"conflicts,omitempty"`
+	ConflictCopies []drive.ConflictCopy `json:"conflict_copies,omitempty"`
 	// Repos is what became of the session's repositories in this run's
 	// instance: checked out at a commit, or why not (repo_checkout.go).
 	Repos []runs.RepoCheckout `json:"repos,omitempty"`
@@ -129,6 +131,12 @@ func (p *Platform) Sandboxes(ctx context.Context, who auth.Principal, id string)
 			rs.Files = slices.Clone(r.Sandbox.Files)
 			rs.More = r.Sandbox.More
 			rs.Conflicts = slices.Clone(r.Sandbox.Conflicts)
+			if list.FileHistory && len(rs.Conflicts) > 0 && p.Seer(who).Run(r) {
+				rs.ConflictCopies, err = p.Drive.WorkingConflictCopies(ctx, who.Tenant, id, r.ID, runs.MaxSandboxConflicts)
+				if err != nil {
+					p.log.Warn("workspace file conflict copies unavailable", "run", r.ID, "error", err)
+				}
+			}
 		}
 		out.Runs = append(out.Runs, rs)
 	}

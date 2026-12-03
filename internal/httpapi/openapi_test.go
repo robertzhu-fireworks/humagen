@@ -638,6 +638,7 @@ func TestSpecSchemasHaveTheFieldsTheGoTypesMarshal(t *testing.T) {
 		"WorkspaceFile": {typ: platform.WorkspaceFile{}}, "WorkspaceFileContent": {typ: platform.WorkspaceFileContent{}}, "WorkspaceFileList": {typ: platform.WorkspaceFileList{}}, "WorkspaceFileWrite": {typ: platform.WorkspaceFileWrite{}, written: true}, "WorkspaceFilePublish": {typ: platform.WorkspaceFilePublish{}, written: true},
 		"WorkspaceFileRevision": {typ: drive.WorkingRevision{}}, "WorkspaceFileVersion": {typ: platform.WorkspaceFileVersion{}},
 		"WorkspaceFileHistory": {typ: platform.WorkspaceFileHistory{}}, "WorkspaceFileRestore": {typ: drive.WorkingRestore{}, written: true},
+		"WorkspaceConflictCopy": {typ: drive.ConflictCopy{}}, "RunSandbox": {typ: platform.RunSandbox{}},
 		"Thread": {typ: threads.Thread{}}, "ThreadParticipant": {typ: threads.Participant{}}, "ThreadMention": {typ: threads.Mention{}},
 		"ThreadImport": {typ: threads.Import{}}, "ThreadImportTurn": {typ: threads.ImportTurn{}}, "ThreadImportOmitted": {typ: threads.ImportOmitted{}}, "ThreadImportCut": {typ: threads.ImportCut{}},
 		"ThreadAnswerRef": {typ: threads.AnswerRef{}}, "ThreadFollowup": {typ: threads.Followup{}}, "ThreadMessage": {typ: threads.Message{}}, "ThreadTurn": {typ: platform.ThreadTurn{}}, "ThreadAnnouncement": {typ: threads.Announcement{}}, "ThreadAsk": {typ: platform.Ask{}},
@@ -2957,6 +2958,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 
 	workspaceID := exerciseWorkspaceFileContract(t, c, auditAdmin, globex)
 	exerciseWorkspaceFileHistory(t, c.spec, c.seen, false)
+	exerciseWorkspaceRefusedCopy(t, c.spec, c.seen)
 	exerciseSandboxCommandContract(t, c)
 	exerciseBangCommandContract(t, c)
 	padID := exerciseScratchpadContract(t, c, auditAdmin, globex, workspaceID)
@@ -3011,6 +3013,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		"/api/threads/{id}/files/restore":                     {"id": workspaceID},
 		"/api/threads/{id}/files/publish":                     {"id": workspaceID},
 		"/api/threads/{id}/files/raw":                         {"id": workspaceID},
+		"/api/threads/{id}/files/conflict":                    {"id": workspaceID},
 		"/api/threads/{id}/sandboxes":                         {"id": workspaceID},
 		"/api/threads/{id}/sandboxes/commands":                {"id": workspaceID},
 		"/api/threads/{id}/memory":                            {"id": workspaceID},

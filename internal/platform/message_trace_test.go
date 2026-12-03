@@ -10,6 +10,7 @@ import (
 	"github.com/urmzd/saige/agent/agenttest"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/event"
+	saigejournal "github.com/urmzd/saige/flow/journal"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/wire"
@@ -75,6 +76,19 @@ func parkedDeploy(t *testing.T) (*platform.Platform, platform.SessionView, runs.
 
 func TestAMessagesTraceShowsTheRootAndWhatTheAgentItCalledDid(t *testing.T) {
 	p, v, ops := tracedDeploy(t)
+	run := sessionRun(t, v)
+	record := saigetypes.InternalMsg(saigetypes.RepositoryContextPart{
+		Repository: "github.com/acme/repo", Files: []saigetypes.RepositoryContext{{Path: "AGENTS.md"}},
+	})
+	body, err := saigejournal.EncodeMessage(record, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Journal.Append(event.Envelope{
+		ID: "typed-guidance", Type: body.Type(), Tenant: tenant, Run: run.ID, Seq: 999, Time: run.CreatedAt, Data: body,
+	}, run.Origin); err != nil {
+		t.Fatal(err)
+	}
 	tr, err := p.MessageTrace(t.Context(), operator, v.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -87,6 +101,10 @@ func TestAMessagesTraceShowsTheRootAndWhatTheAgentItCalledDid(t *testing.T) {
 	root := tr.Nodes[0]
 	if root.Agent != platform.BuiltinEntry || root.Run != sessionRun(t, v).ID || root.Pick != nil || root.Answer != "ops shipped the fix." {
 		t.Fatalf("the root node = %+v (pick %+v)", root, root.Pick)
+	}
+	if guidance := root.RepositoryContext; guidance == nil || guidance.Repository != "github.com/acme/repo" ||
+		len(guidance.Files) != 1 || guidance.Files[0].Path != "AGENTS.md" {
+		t.Fatalf("the root's typed repository context = %+v", guidance)
 	}
 	if len(root.Tools) != 1 || root.Tools[0].Name != platform.ToolAgent || root.Tools[0].ID != "htu_"+root.Run+"_1" || root.Tools[0].Output != "Shipped." {
 		t.Fatalf("the root's calls = %+v", root.Tools)

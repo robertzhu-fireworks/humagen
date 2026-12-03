@@ -221,7 +221,13 @@ export interface RunSandbox {
   files: SandboxFile[];
   more?: number;
   conflicts?: string[];
+  conflict_copies?: WorkspaceConflictCopy[];
   repos?: RunRepoCheckout[];
+}
+
+export interface WorkspaceConflictCopy {
+  id: string;
+  path: string;
 }
 
 export interface ConversationSandboxes {
