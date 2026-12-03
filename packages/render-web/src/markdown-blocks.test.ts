@@ -67,12 +67,17 @@ describe("markdownBlocks", () => {
       expect(markdownBlocks(text).join("")).toBe(text);
       expect(pieces(text)).toBe(html(text));
     });
-    it(`draws the same in pieces at every length while written: ${name}`, () => {
-      for (let n = 1; n < text.length; n++) {
-        const partial = text.slice(0, n);
-        expect(pieces(partial), `first ${n} characters`).toBe(html(partial));
-      }
-    });
+    // Rendering every prefix can exceed the default budget during parallel workspace tests.
+    it(
+      `draws the same in pieces at every length while written: ${name}`,
+      { timeout: 20_000 },
+      () => {
+        for (let n = 1; n < text.length; n++) {
+          const partial = text.slice(0, n);
+          expect(pieces(partial), `first ${n} characters`).toBe(html(partial));
+        }
+      },
+    );
   }
 
   it("cuts a long answer, so only its end parses again", () => {

@@ -39,7 +39,7 @@ import { PersonalPreferences } from "./PersonalPreferences.tsx";
 import type { PrefsRead } from "./preferences.ts";
 import { RouterSettings } from "./RouterSettings.tsx";
 import { href, type Route, type SettingsSection } from "./route.ts";
-import { SettingsFormRow } from "./SettingsFormRow.tsx";
+import { SettingsFormRow, settingHint, settingName } from "./SettingsFormRow.tsx";
 import { Avatar, linked, workspaceSettingsRoute } from "./settingsLinks.tsx";
 import {
   agentOptions,
@@ -47,7 +47,6 @@ import {
   card,
   dropPointerFocus,
   field,
-  Label,
   Problem,
   pageLede,
   pageTitle,
@@ -208,10 +207,8 @@ export function Settings({
               <section className={`${card} flex flex-wrap items-center gap-4`}>
                 <Avatar name={shown} prefs={prefs} size={72} />
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <p className="text-aui-sm text-aui-fg">Profile picture</p>
-                  <p className="text-aui-xs text-aui-muted">
-                    A PNG, JPEG or WebP image up to 512 KB.
-                  </p>
+                  <p className={settingName}>Profile picture</p>
+                  <p className={settingHint}>A PNG, JPEG or WebP image up to 512 KB.</p>
                   <div className="flex flex-wrap gap-2">
                     <input
                       ref={file}
@@ -258,17 +255,19 @@ export function Settings({
                     savePrefs({ display_name: name });
                   }}
                 >
-                  <Label
-                    text="Display name"
-                    hint={`Leave empty to use the name from sign-in${who.name ? `: ${who.name}` : ""}.`}
-                  >
+                  {/* Named as every setting here is, not as a field in a form. */}
+                  <label className="flex flex-col gap-2">
+                    <span className={settingName}>Display name</span>
                     <input
                       className={field}
                       value={name}
                       maxLength={80}
                       onChange={(e) => setDraft(e.target.value)}
                     />
-                  </Label>
+                    <span className={settingHint}>
+                      Leave empty to use the name from sign-in{who.name ? `: ${who.name}` : ""}.
+                    </span>
+                  </label>
                   <div className="flex justify-end">
                     <button
                       type="submit"
@@ -285,7 +284,8 @@ export function Settings({
                 </section>
               )}
               {read && prefs.personal && (
-                <section className={card}>
+                // The row keeps its own padding, so the card adds none above or below it.
+                <section className={`${card} py-0`}>
                   <SettingsFormRow
                     id="suggest-skills"
                     label={defaultCopy.personalPreferences.suggestSkills}
@@ -315,7 +315,7 @@ export function Settings({
               {!read && <section className={card}>{notRead}</section>}
               {read && (
                 <section className={`${card} flex flex-wrap items-center justify-between gap-3`}>
-                  <span className="text-aui-sm text-aui-fg">Theme</span>
+                  <span className={settingName}>Theme</span>
                   <Segmented
                     label="Theme"
                     value={prefs.theme}

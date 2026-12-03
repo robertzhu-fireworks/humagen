@@ -9,12 +9,28 @@ import {
   TerminalIcon,
   ZapIcon,
 } from "@humagen/render-web";
-import { type ComponentType, useEffect, useRef, useState } from "react";
+import { type ComponentType, createContext, useContext, useEffect, useRef, useState } from "react";
 import { ApiError, call } from "./api.ts";
 import { menuRow, Popover } from "./ui.tsx";
 import { workspaceFiles } from "./workspace-files.ts";
 
 const words = defaultCopy.sessionPanel;
+
+/**
+ * A header control that folds into ⋯ on a phone, where the header keeps its
+ * title and two controls (docs/reference/ui-review.md, Page actions). The
+ * header still draws it on a wider screen.
+ */
+export interface FoldedControl {
+  id: string;
+  label: string;
+  /** Drawn at the header's size there, and at the menu's in ⋯. */
+  icon: ComponentType<{ size?: number }>;
+  onSelect: () => void;
+}
+
+/** The header's controls that ⋯ also lists on a phone. */
+export const PhoneFolded = createContext<readonly FoldedControl[]>([]);
 
 /**
  * A view of the session a person can open from its header: the panel
@@ -77,6 +93,7 @@ export function SessionViews({
   hidden?: readonly SessionView[];
 }) {
   const shows = (v: SessionView) => !hidden.includes(v);
+  const folded = useContext(PhoneFolded);
   // A control that cannot open says why when pressed, as a touch screen has no hover.
   const [said, setSaid] = useState<string>();
   useEffect(() => {
@@ -178,6 +195,22 @@ export function SessionViews({
                 </button>
               );
             })}
+            {folded.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                role="menuitem"
+                data-folded-control={f.id}
+                className={`${menuRow()} md:hidden`}
+                onClick={() => {
+                  close();
+                  f.onSelect();
+                }}
+              >
+                <f.icon size={16} />
+                <span className="min-w-0 flex-1">{f.label}</span>
+              </button>
+            ))}
           </div>
         )}
       </Popover>

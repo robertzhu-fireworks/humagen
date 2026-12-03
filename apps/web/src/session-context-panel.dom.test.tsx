@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { defaultCopy } from "@humagen/components";
+import { UsersIcon } from "@humagen/render-web";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { GitHubPull } from "../../../packages/client/src/generated/types.ts";
 import type { Run } from "./adapter.ts";
 import type { TraceNode } from "./api.ts";
+import { ConversationPage } from "./ConversationShell.tsx";
 import { stubFetch } from "./dom.ts";
 import type { PaneTab } from "./pane.ts";
 import type { ConversationView, WorkbenchTabId } from "./route.ts";
@@ -17,7 +19,7 @@ import {
   PanelChanges,
   PULLS_SHOWN,
 } from "./SessionSections.tsx";
-import { type SessionView, SessionViews } from "./SessionViews.tsx";
+import { PhoneFolded, type SessionView, SessionViews } from "./SessionViews.tsx";
 import {
   checkoutOf,
   contextUse,
@@ -667,6 +669,55 @@ test("More Views holds Artifacts and Background Tasks; steps, search and side ch
   assert.deepEqual(opened, ["background"]);
 });
 
+test("on a phone, More Views also lists the header's People, which the header hides there", async () => {
+  const chosen: string[] = [];
+  render(
+    <PhoneFolded.Provider
+      value={[
+        { id: "people", label: "People", icon: UsersIcon, onSelect: () => chosen.push("people") },
+      ]}
+    >
+      <SessionViews progress={{ open: 0, working: false }} onOpen={() => {}} onClose={() => {}} />
+    </PhoneFolded.Provider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: words.more }));
+  const menu = await screen.findByRole("menu", { name: words.more });
+  const people = within(menu).getByRole("menuitem", { name: "People" });
+  // Shown on a phone only: a wider header draws People itself.
+  assert.match(people.className, /\bmd:hidden\b/);
+  fireEvent.click(people);
+  assert.deepEqual(chosen, ["people"]);
+  // The menu closed and gave focus back to its button.
+  assert.equal(document.activeElement, screen.getByRole("button", { name: words.more }));
+});
+
+test("People remembers the control that opened it when a pointer click leaves focus elsewhere", async () => {
+  const opener = { current: null as HTMLButtonElement | null };
+  render(
+    <ConversationPage
+      title="Chat"
+      project=""
+      private
+      agents={[]}
+      projectRef={opener}
+      onProject={() => {}}
+      onPanel={() => {}}
+      views={<SessionViews onOpen={() => {}} onClose={() => {}} />}
+    >
+      <button type="button">Another action</button>
+    </ConversationPage>,
+  );
+  screen.getByRole("button", { name: "Another action" }).focus();
+  const direct = screen.getByRole("button", { name: defaultCopy.threads.share });
+  fireEvent.click(direct);
+  assert.ok(opener.current === direct, "focus would return to a different button");
+
+  const more = screen.getByRole("button", { name: words.more });
+  fireEvent.click(more);
+  fireEvent.click(await screen.findByRole("menuitem", { name: defaultCopy.threads.share }));
+  assert.ok(opener.current === more, "focus would not return to More Views");
+});
+
 test("a hidden view is left out of More Views", async () => {
   views(undefined, ["artifacts"]);
   fireEvent.click(screen.getByRole("button", { name: words.more }));
@@ -714,6 +765,8 @@ test("the title is the session's menu, and Rename edits it in place", async () =
   );
   const trigger = sessionMenu();
   assert.match(trigger.textContent ?? "", /^Before/);
+  // The title is the menu's button, with no arrow beside it.
+  assert.equal(trigger.querySelector("svg"), null);
   fireEvent.click(trigger);
   fireEvent.click(await screen.findByRole("menuitem", { name: "Rename" }));
   const field = await screen.findByRole("textbox", { name: "Session name" });

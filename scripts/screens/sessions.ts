@@ -295,8 +295,10 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         // The session's settings under +: the menu opens with its rows, and the draft stays.
         await page.getByRole("button", { name: defaultCopy.chat.plus, exact: true }).click();
         const menu = page.getByRole("dialog", { name: defaultCopy.chat.menu, exact: true });
-        for (const id of ["project", "agents", "repos", "image"])
+        for (const id of ["project", "agents", "repos"])
           await menu.locator(`[data-pane-row="${id}"]`).waitFor();
+        // Runs here are not sandboxed, so there is no image to choose and no row for it.
+        assert.equal(await menu.locator('[data-pane-row="image"]').count(), 0);
         assert.equal(
           await composer(page).inputValue(),
           "Keep this unsent draft while choosing context.",
