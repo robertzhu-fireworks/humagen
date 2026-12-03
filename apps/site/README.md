@@ -74,10 +74,10 @@ Start a fresh `make dev-live`, then run `SHOWCASE_PARTS=films make showcase` fro
 
 ### Follow the design
 
-- **Tokens and utilities** come from `@humagen/render-web/theme.css` through Tailwind. Use the console's classes, for example `bg-aui-bg`, `text-aui-muted` and `rounded-aui-lg`. Dark mode follows the system preference or `data-theme`.
-- **Type** comes from `@humagen/render-web/fonts.css`: IBM Plex Sans for text and IBM Plex Mono for code, both under the SIL Open Font License 1.1 (`public/licenses/`).
+- **Tokens and utilities** come from `@humagen/renderweb/theme.css` through Tailwind. Use the console's classes, for example `bg-aui-bg`, `text-aui-muted` and `rounded-aui-lg`. Dark mode follows the system preference or `data-theme`.
+- **Type** comes from `@humagen/renderweb/fonts.css`: IBM Plex Sans for text and IBM Plex Mono for code, both under the SIL Open Font License 1.1 (`public/licenses/`).
 - **Icons, the mark, agent initials and buttons** render to static markup at build time through `src/lib/console.ts`. React runs only during the build.
-- **Favicons** in `public/` are copies of `apps/web/public`. A test fails if they drift.
+- **Favicons** in `public/` are copies of `apps/console/public`. A test fails if they drift.
 - **The opening is the friendly intro** (owner, 2026-12-02: "I actually like the eyes"; "little humans that fly in, look at each other, spin clockwise (further apart) and then land into the formation"; "the boxes turn the opposite way (for their empty face) ... which then becomes flatten as the shadows fade"; "draw a line and then flip it revealing the text"; no flare). It is MarkIntro's whole act at the centre of the screen, then the line that turns over into the name (the reveal #642 gave the console's splash), then the headline and the one button. Timed from `markIntroRest`. Nothing crosses the text, and with less motion asked for the page opens still.
 - **The flow.** The recorded session is pinned under the bar as the subject of its screen, with the four chapters beside it (under it on a phone, one at a time). It moves to each chapter's moment with the scroll, and fades before it leaves its pin so it never passes under the bar. Link model, skill and tool names to their documentation.
 - **No band behind a section.** No glow, gradient or second background behind the opening or any chapter. The glow behind the opening ended in a visible seam, and the owner called that split not clean (2026-12-03).

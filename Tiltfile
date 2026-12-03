@@ -31,8 +31,8 @@ local_resource(
 # The console. pnpm install is a no-op when nothing changed.
 local_resource(
     'console',
-    cmd='pnpm install --frozen-lockfile && pnpm --filter @humagen/console build && rm -rf %s/web && mkdir -p %s && cp -R apps/web/dist %s/web' % (image_dir, image_dir, image_dir),
-    deps=['apps/web/src', 'apps/web/public', 'apps/web/index.html', 'apps/web/vite.config.ts', 'apps/web/package.json', 'packages', 'pnpm-lock.yaml'],
+    cmd='pnpm install --frozen-lockfile && pnpm --filter @humagen/console build && rm -rf %s/web && mkdir -p %s && cp -R apps/console/dist %s/web' % (image_dir, image_dir, image_dir),
+    deps=['apps/console/src', 'apps/console/public', 'apps/console/index.html', 'apps/console/vite.config.ts', 'apps/console/package.json', 'packages', 'pnpm-lock.yaml'],
     ignore=['**/node_modules', '**/dist', '**/.turbo', 'packages/*/src/generated/README.md'],
     labels=['build'],
 )

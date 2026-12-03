@@ -2,8 +2,8 @@
 // install with no checkout and no -web directory: a release binary or
 // `go install` built with the embedconsole tag.
 //
-// A plain build embeds nothing, so a checkout keeps serving apps/web/dist and
-// development is unchanged. A release build copies apps/web/dist to
+// A plain build embeds nothing, so a checkout keeps serving apps/console/dist and
+// development is unchanged. A release build copies apps/console/dist to
 // internal/console/dist and builds with -tags embedconsole (see `make release-build`).
 package console
 

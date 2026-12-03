@@ -14,9 +14,9 @@ import {
   ShieldIcon,
   UsersIcon,
   WrenchIcon,
-} from "@humagen/render-web/icons";
-import { cn } from "@humagen/render-web/lib/utils";
-import { buttonVariants } from "@humagen/render-web/ui/button";
+} from "@humagen/renderweb/icons";
+import { cn } from "@humagen/renderweb/lib/utils";
+import { buttonVariants } from "@humagen/renderweb/ui/button";
 import { agentInitials } from "@humagen/web/AgentOrb";
 import { HumagenMark } from "@humagen/web/HumagenMark";
 import { MarkIntro, markIntroRest } from "@humagen/web/MarkIntro";
@@ -67,5 +67,5 @@ export { agentInitials };
 /** The console's neutral primary action. */
 export const primaryButton = cn(buttonVariants({ size: "lg" }), "site-btn");
 
-/** The console's everyday button (`button` in apps/web/src/ui.tsx). */
+/** The console's everyday button (`button` in apps/console/src/ui.tsx). */
 export const outlineButton = cn(buttonVariants({ variant: "outline", size: "lg" }), "site-btn");

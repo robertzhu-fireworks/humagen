@@ -275,7 +275,7 @@ Under `tailscale` or `iap` sign-in the app's subject is `slack-app:<team id>`, s
 (see [security](../architecture/security.md#identity-aware-proxy-google-signs-people-in)).
 
 **How the cards are drawn.** In a message, the app uses Slack's own blocks
-(`packages/render-slack/src/native.tsx`):
+(`packages/renderslack/src/native.tsx`):
 
 | What waits | Block | Buttons |
 |------------|-------|---------|
@@ -810,7 +810,7 @@ The [Slack app](https://github.com/urmzd/humagen/blob/main/apps/slack/README.md)
 also shows one line above the reply box while a run works, as other Slack
 agents do: "Checking recent deploys", "Testing Plaud alerts". It is the title
 of the step running now, else the plan's title, else "Thinking"
-(`lifecycle` in `packages/render-slack/src/lifecycle.ts`), on one line of at
+(`lifecycle` in `packages/renderslack/src/lifecycle.ts`), on one line of at
 most 50 characters, cut with an ellipsis. Slack documents no length of its
 own for it.
 

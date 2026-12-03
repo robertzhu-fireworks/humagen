@@ -19,7 +19,7 @@ import {
   Spinner,
   WebSurface,
   XIcon,
-} from "@humagen/render-web";
+} from "@humagen/renderweb";
 import {
   type ReactNode,
   useContext,

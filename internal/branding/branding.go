@@ -380,7 +380,7 @@ func (s *Set) darkIcons() bool {
 }
 
 // bootPlain hides Humagen's mark on the page the console shows before its
-// script has run (apps/web/src/boot.ts), for a deployment with a logo of its
+// script has run (apps/console/src/boot.ts), for a deployment with a logo of its
 // own: the page stays empty until the console draws its own logo.
 const bootPlain = `<style id="humagen-boot-plain">#boot .mark-intro{visibility:hidden}</style>`
 

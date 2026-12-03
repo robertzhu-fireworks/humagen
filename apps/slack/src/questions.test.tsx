@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defaultCopy } from "@humagen/components";
-import { type decodeReplyModal, REPLY_MODAL } from "@humagen/render-slack";
+import { type decodeReplyModal, REPLY_MODAL, validateBlocks } from "@humagen/renderslack";
 import type { AppOptions } from "./app.tsx";
 import { parseBranding } from "./branding.ts";
 import {
@@ -25,7 +25,6 @@ import {
 import { ENTRY, words } from "./host.ts";
 import { HumagenError } from "./humagen.ts";
 import { promptIn, recordedOf, settleCard, settledElsewhere } from "./questions.tsx";
-import { validateBlocks } from "./validate.ts";
 
 const TS = "1700000000.000100";
 const CLIENT = "app";

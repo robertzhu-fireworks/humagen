@@ -61,7 +61,7 @@ import {
   replyModal,
   type SerializeResult,
   suggestedPrompts,
-} from "@humagen/render-slack";
+} from "@humagen/renderslack";
 import { BUILDER, choose, mayRoute, namesAgent, type Routing, tagLeading } from "./agents.ts";
 import { type Branding, brandedCopy, brandedWords, DEFAULT_BRANDING } from "./branding.ts";
 import { bridgePolicy, subscribed } from "./bridge.ts";
@@ -112,7 +112,7 @@ import { type Envelope, type SlackApi, SlackError } from "./slack.ts";
  *
  * It holds no rendering of its own. A run's events go through
  * `@humagen/adapter` into one shared UI turn, and that turn goes through
- * `@humagen/render-slack`. It holds no record of its own either: which
+ * `@humagen/renderslack`. It holds no record of its own either: which
  * conversation a thread is, and whether a message was already answered, are
  * asked of humagen. What it keeps in memory is listed in the README, with
  * what a restart costs.
@@ -293,7 +293,7 @@ class Recent<V> extends Map<string, V> {
  * Slack a reached limit is something to read: it is raised in the console.
  */
 // humagen: MessagePartView's budget part needs a raise control that takes an amount (not only
-// fixed `raiseTo` buttons) and an Acknowledge button, and render-slack must drop an empty actions
+// fixed `raiseTo` buttons) and an Acknowledge button, and renderslack must drop an empty actions
 // block. Until then a limit is read-only here.
 /**
  * Text a person asked with, made safe to repeat as the app. The app posts it

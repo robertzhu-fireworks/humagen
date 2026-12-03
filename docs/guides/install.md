@@ -37,7 +37,7 @@ picks the directory. On Windows, use the image or WSL.
 memory and asks a few questions the first time (name, model providers, MCP
 tools). Set `HUMAGEN_POSTGRES_URL` to keep state across restarts. The console
 comes from inside the binary: it is written once to your cache directory and
-served from there. A built console in a checkout (`apps/web/dist`) or
+served from there. A built console in a checkout (`apps/console/dist`) or
 `HUMAGEN_WEB_DIR` wins over it.
 
 To build from source instead, see the

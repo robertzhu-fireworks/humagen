@@ -7,7 +7,7 @@ import {
   PaperclipIcon,
   XIcon,
   ZapIcon,
-} from "@humagen/render-web";
+} from "@humagen/renderweb";
 import {
   type FormEvent,
   type KeyboardEvent,
@@ -30,7 +30,7 @@ const MAX_HEIGHT = 200;
 
 /**
  * Web prompt bar. Slack has a native composer, so this is web only; its
- * suggestions map to Slack's setSuggestedPrompts (see render-slack).
+ * suggestions map to Slack's setSuggestedPrompts (see renderslack).
  *
  * Enter sends, Shift+Enter adds a line. While a turn runs, Send becomes Stop
  * (Escape also stops). While the agent waits on a decision, the input stays

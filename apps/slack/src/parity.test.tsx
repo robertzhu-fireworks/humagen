@@ -29,8 +29,8 @@ import {
   timeline,
 } from "@humagen/core";
 import * as fx from "@humagen/core/fixtures";
-import { decodeSlackAction, homeView, renderToSlack } from "@humagen/render-slack";
-import { WebSurface } from "@humagen/render-web";
+import { decodeSlackAction, homeView, renderToSlack } from "@humagen/renderslack";
+import { WebSurface } from "@humagen/renderweb";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { forSlack } from "./app.tsx";
@@ -847,7 +847,7 @@ test("Home's What's new is made as the console makes it, and What's new and Your
     build: false,
     href,
   });
-  // The console's Home makes What's new with the same call, from the same reads (apps/web/src/App.tsx).
+  // The console's Home makes What's new with the same call, from the same reads (apps/console/src/App.tsx).
   const titles = new Map(projects.map((p) => [p.name, p.title || p.name]));
   assert.deepEqual(
     model.updates,

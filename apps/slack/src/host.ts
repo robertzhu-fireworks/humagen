@@ -1,12 +1,12 @@
 /**
  * What a Slack host needs that humagen does not export yet. The entry ids and
  * the wording below are copied from humagen's Slack sandbox
- * (`apps/slack-sandbox/src/manifest.ts` and `serve.tsx`), where they are
+ * (`apps/slacksandbox/src/manifest.ts` and `serve.tsx`), where they are
  * private to that app. They belong in a humagen package: until they move, this
  * file is the copy, and it holds nothing else.
  *
  * humagen: export ENTRY (with the manifest), the ask form as askForm() in
- * @humagen/render-slack (like feedbackModal), and these words in copy.ts as
+ * @humagen/renderslack (like feedbackModal), and these words in copy.ts as
  * copy.ask.{title,label,send,cancel} and copy.notInChannel.
  */
 

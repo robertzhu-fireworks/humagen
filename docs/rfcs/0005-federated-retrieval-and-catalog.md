@@ -15,7 +15,7 @@ Nothing was run for this list.
 | 2 | Catalog core: `pkg/catalog`, `catalog_search`, `GET /api/catalog`, publish and withdraw | Built | #154, #156; `pkg/catalog/catalog.go`, `internal/platform/catalog.go` |
 | 3 | BigQuery and Snowflake connectors | Built | #155, #197; `pkg/catalog/bigquery`, `pkg/catalog/snowflake` |
 | 4 | GCS and S3, then OneDrive | Built | #197, #284; `pkg/catalog/objectstorage`. A `collect` capability constant: not confirmed, `pkg/catalog/connector.go` declares `catalog` and `live` only |
-| 5 | Console: a Catalog view | Built | #202; `Catalog` mounted in `apps/web/src/App.tsx`. Grouping of New Source connectors by capability: not confirmed |
+| 5 | Console: a Catalog view | Built | #202; `Catalog` mounted in `apps/console/src/App.tsx`. Grouping of New Source connectors by capability: not confirmed |
 | 6 | Opt-in indexing of agent-written files | Not built | No code found on main |
 
 ## Goal

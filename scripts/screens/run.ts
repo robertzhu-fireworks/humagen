@@ -8,7 +8,7 @@
  * as screens-native and as anthropic, which the platform's agents name first,
  * the example agents on it and state in memory, adds a little
  * more through the API (announcements, a failed run whose alert waits in the
- * inbox, a schedule), and serves the built console from apps/web/dist. Run it
+ * inbox, a schedule), and serves the built console from apps/console/dist. Run it
  * with `make screens`, which builds both first.
  *
  * Settings, all optional: HUMAGEN_BIN (the humagen binary), HUMAGEN_WEB (the built
@@ -66,7 +66,7 @@ import { workspaceScreens } from "./workspace.ts";
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
 const bin = resolve(process.env.HUMAGEN_BIN ?? join(repo, "bin/humagen"));
-const web = resolve(process.env.HUMAGEN_WEB ?? join(repo, "apps/web/dist"));
+const web = resolve(process.env.HUMAGEN_WEB ?? join(repo, "apps/console/dist"));
 const out = screenOutput(repo, process.env.SCREENS_OUT);
 const showcaseOnly = process.env.SCREENS_SHOWCASE_ONLY === "1";
 const showcase = process.env.SCREENS_SHOWCASE === "1" || showcaseOnly;
@@ -2114,7 +2114,7 @@ async function exportShowcase(browser: Browser, base: string): Promise<void> {
   const vite = spawn(
     process.execPath,
     [
-      join(repo, "apps/web/node_modules/vite/bin/vite.js"),
+      join(repo, "apps/console/node_modules/vite/bin/vite.js"),
       "--host",
       "127.0.0.1",
       "--port",
@@ -2122,7 +2122,7 @@ async function exportShowcase(browser: Browser, base: string): Promise<void> {
       "--strictPort",
     ],
     {
-      cwd: join(repo, "apps/web"),
+      cwd: join(repo, "apps/console"),
       env: { ...process.env, HUMAGEN_API: base },
       stdio: ["ignore", "pipe", "pipe"],
     },

@@ -1,3 +1,4 @@
+import { validateBlocks } from "@humagen/renderslack";
 import "./react.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -19,7 +20,6 @@ import {
 } from "./harness.ts";
 import type { ActAs, ClientRecord } from "./humagen.ts";
 import { Presenter } from "./present.tsx";
-import { validateBlocks } from "./validate.ts";
 
 const TS = "1700000000.000100";
 const CLIENT = "c_slack";

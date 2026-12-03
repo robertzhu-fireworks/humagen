@@ -6,7 +6,7 @@ import {
   Spinner,
   useDisclosure,
   useVerbSequence,
-} from "@humagen/render-web";
+} from "@humagen/renderweb";
 import { useEffect, useId, useRef, useState } from "react";
 
 function formatSeconds(s: number) {

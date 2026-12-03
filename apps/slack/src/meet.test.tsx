@@ -2,7 +2,7 @@ import "./react.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Home } from "@humagen/components";
-import { homeView } from "@humagen/render-slack";
+import { homeView } from "@humagen/renderslack";
 import { homeModel } from "./home.ts";
 
 const reads = {

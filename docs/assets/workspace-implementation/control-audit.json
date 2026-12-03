@@ -6,11 +6,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -21,11 +21,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -36,11 +36,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -51,11 +51,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -66,11 +66,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -81,9 +81,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -94,11 +94,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -117,11 +117,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -132,11 +132,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -147,11 +147,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -162,11 +162,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -177,11 +177,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -192,11 +192,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -207,11 +207,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -222,11 +222,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -237,11 +237,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -252,11 +252,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -267,11 +267,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -282,11 +282,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -297,11 +297,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -312,11 +312,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -327,11 +327,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -342,11 +342,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Navigation, conversation panels, composer and saved deliverable selection",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -357,8 +357,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Conversation Activity route: filter and tools state",
     "files": [
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -369,8 +369,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Conversation Activity route: filter and tools state",
     "files": [
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -381,8 +381,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Conversation Activity route: filter and tools state",
     "files": [
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -393,8 +393,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Conversation Activity route: filter and tools state",
     "files": [
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -405,8 +405,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Conversation Activity route: filter and tools state",
     "files": [
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -417,8 +417,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Conversation Activity route: filter and tools state",
     "files": [
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -429,8 +429,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Conversation Activity route: filter and tools state",
     "files": [
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -441,8 +441,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Conversation Activity route: filter and tools state",
     "files": [
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -453,8 +453,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Conversation Activity route: filter and tools state",
     "files": [
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -465,8 +465,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Conversation Activity route: filter and tools state",
     "files": [
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -485,8 +485,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Connected resource discovery, explicit resource selection, scope and indexed/live/hybrid configuration",
     "files": [
-      "apps/web/src/SourceLifecycle.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/SourceLifecycle.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -497,8 +497,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Connected resource discovery, explicit resource selection, scope and indexed/live/hybrid configuration",
     "files": [
-      "apps/web/src/SourceLifecycle.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/SourceLifecycle.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -509,8 +509,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Connected resource discovery, explicit resource selection, scope and indexed/live/hybrid configuration",
     "files": [
-      "apps/web/src/SourceLifecycle.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/SourceLifecycle.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -521,8 +521,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Connected resource discovery, explicit resource selection, scope and indexed/live/hybrid configuration",
     "files": [
-      "apps/web/src/SourceLifecycle.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/SourceLifecycle.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -533,8 +533,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Connected resource discovery, explicit resource selection, scope and indexed/live/hybrid configuration",
     "files": [
-      "apps/web/src/SourceLifecycle.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/SourceLifecycle.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -545,8 +545,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Connected resource discovery, explicit resource selection, scope and indexed/live/hybrid configuration",
     "files": [
-      "apps/web/src/SourceLifecycle.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/SourceLifecycle.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -557,8 +557,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Connected resource discovery, explicit resource selection, scope and indexed/live/hybrid configuration",
     "files": [
-      "apps/web/src/SourceLifecycle.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/SourceLifecycle.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -569,8 +569,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Connected resource discovery, explicit resource selection, scope and indexed/live/hybrid configuration",
     "files": [
-      "apps/web/src/SourceLifecycle.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/SourceLifecycle.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -589,9 +589,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -602,9 +602,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -615,9 +615,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -628,9 +628,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/skills",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -641,9 +641,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/memory",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -654,9 +654,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -667,9 +667,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agents",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -680,9 +680,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agent-network",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -693,9 +693,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/context",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -706,9 +706,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/policies",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -719,9 +719,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/usage",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -732,9 +732,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/audit",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -745,9 +745,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/you",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -758,9 +758,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Read-confined recorded handoff list and selected contract; actual Activity and policy links",
     "files": [
-      "apps/web/src/AgentNetwork.tsx",
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/ActionPolicies.tsx"
+      "apps/console/src/AgentNetwork.tsx",
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/ActionPolicies.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -771,9 +771,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Read-confined recorded handoff list and selected contract; actual Activity and policy links",
     "files": [
-      "apps/web/src/AgentNetwork.tsx",
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/ActionPolicies.tsx"
+      "apps/console/src/AgentNetwork.tsx",
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/ActionPolicies.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -784,9 +784,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Read-confined recorded handoff list and selected contract; actual Activity and policy links",
     "files": [
-      "apps/web/src/AgentNetwork.tsx",
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/ActionPolicies.tsx"
+      "apps/console/src/AgentNetwork.tsx",
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/ActionPolicies.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -797,9 +797,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Read-confined recorded handoff list and selected contract; actual Activity and policy links",
     "files": [
-      "apps/web/src/AgentNetwork.tsx",
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/ActionPolicies.tsx"
+      "apps/console/src/AgentNetwork.tsx",
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/ActionPolicies.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -810,9 +810,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Read-confined recorded handoff list and selected contract; actual Activity and policy links",
     "files": [
-      "apps/web/src/AgentNetwork.tsx",
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/ActionPolicies.tsx"
+      "apps/console/src/AgentNetwork.tsx",
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/ActionPolicies.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -823,9 +823,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Read-confined recorded handoff list and selected contract; actual Activity and policy links",
     "files": [
-      "apps/web/src/AgentNetwork.tsx",
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/ActionPolicies.tsx"
+      "apps/console/src/AgentNetwork.tsx",
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/ActionPolicies.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -836,9 +836,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Read-confined recorded handoff list and selected contract; actual Activity and policy links",
     "files": [
-      "apps/web/src/AgentNetwork.tsx",
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/ActionPolicies.tsx"
+      "apps/console/src/AgentNetwork.tsx",
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/ActionPolicies.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -849,9 +849,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Read-confined recorded handoff list and selected contract; actual Activity and policy links",
     "files": [
-      "apps/web/src/AgentNetwork.tsx",
-      "apps/web/src/Activity.tsx",
-      "apps/web/src/ActionPolicies.tsx"
+      "apps/console/src/AgentNetwork.tsx",
+      "apps/console/src/Activity.tsx",
+      "apps/console/src/ActionPolicies.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -870,10 +870,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Recorded roster status, controls, assignments, recorded run navigation",
     "files": [
-      "apps/web/src/AgentDetail.tsx",
-      "apps/web/src/AgentOperations.tsx",
-      "apps/web/src/AgentControls.tsx",
-      "apps/web/src/Assignments.tsx"
+      "apps/console/src/AgentDetail.tsx",
+      "apps/console/src/AgentOperations.tsx",
+      "apps/console/src/AgentControls.tsx",
+      "apps/console/src/Assignments.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -884,10 +884,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Recorded roster status, controls, assignments, recorded run navigation",
     "files": [
-      "apps/web/src/AgentDetail.tsx",
-      "apps/web/src/AgentOperations.tsx",
-      "apps/web/src/AgentControls.tsx",
-      "apps/web/src/Assignments.tsx"
+      "apps/console/src/AgentDetail.tsx",
+      "apps/console/src/AgentOperations.tsx",
+      "apps/console/src/AgentControls.tsx",
+      "apps/console/src/Assignments.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -898,10 +898,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Recorded roster status, controls, assignments, recorded run navigation",
     "files": [
-      "apps/web/src/AgentDetail.tsx",
-      "apps/web/src/AgentOperations.tsx",
-      "apps/web/src/AgentControls.tsx",
-      "apps/web/src/Assignments.tsx"
+      "apps/console/src/AgentDetail.tsx",
+      "apps/console/src/AgentOperations.tsx",
+      "apps/console/src/AgentControls.tsx",
+      "apps/console/src/Assignments.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -912,10 +912,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Recorded roster status, controls, assignments, recorded run navigation",
     "files": [
-      "apps/web/src/AgentDetail.tsx",
-      "apps/web/src/AgentOperations.tsx",
-      "apps/web/src/AgentControls.tsx",
-      "apps/web/src/Assignments.tsx"
+      "apps/console/src/AgentDetail.tsx",
+      "apps/console/src/AgentOperations.tsx",
+      "apps/console/src/AgentControls.tsx",
+      "apps/console/src/Assignments.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -926,10 +926,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual bounded recorded last-run link and Activity, not prototype sample history.",
     "files": [
-      "apps/web/src/AgentDetail.tsx",
-      "apps/web/src/AgentOperations.tsx",
-      "apps/web/src/AgentControls.tsx",
-      "apps/web/src/Assignments.tsx"
+      "apps/console/src/AgentDetail.tsx",
+      "apps/console/src/AgentOperations.tsx",
+      "apps/console/src/AgentControls.tsx",
+      "apps/console/src/Assignments.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -940,10 +940,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Recorded roster status, controls, assignments, recorded run navigation",
     "files": [
-      "apps/web/src/AgentDetail.tsx",
-      "apps/web/src/AgentOperations.tsx",
-      "apps/web/src/AgentControls.tsx",
-      "apps/web/src/Assignments.tsx"
+      "apps/console/src/AgentDetail.tsx",
+      "apps/console/src/AgentOperations.tsx",
+      "apps/console/src/AgentControls.tsx",
+      "apps/console/src/Assignments.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -954,10 +954,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Recorded roster status, controls, assignments, recorded run navigation",
     "files": [
-      "apps/web/src/AgentDetail.tsx",
-      "apps/web/src/AgentOperations.tsx",
-      "apps/web/src/AgentControls.tsx",
-      "apps/web/src/Assignments.tsx"
+      "apps/console/src/AgentDetail.tsx",
+      "apps/console/src/AgentOperations.tsx",
+      "apps/console/src/AgentControls.tsx",
+      "apps/console/src/Assignments.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -976,9 +976,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -989,9 +989,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1002,9 +1002,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1015,9 +1015,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/skills",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1028,9 +1028,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/memory",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1041,9 +1041,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1054,9 +1054,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agents",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1067,9 +1067,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agent-network",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1080,9 +1080,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/context",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1093,9 +1093,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/policies",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1106,9 +1106,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/usage",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1119,9 +1119,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/audit",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1132,9 +1132,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/you",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1145,7 +1145,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Bounded server filters, expanded records, confined links and formula-safe CSV",
     "files": [
-      "apps/web/src/Audit.tsx"
+      "apps/console/src/Audit.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1156,7 +1156,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Bounded server filters, expanded records, confined links and formula-safe CSV",
     "files": [
-      "apps/web/src/Audit.tsx"
+      "apps/console/src/Audit.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1167,7 +1167,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Bounded server filters, expanded records, confined links and formula-safe CSV",
     "files": [
-      "apps/web/src/Audit.tsx"
+      "apps/console/src/Audit.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1178,7 +1178,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Bounded server filters, expanded records, confined links and formula-safe CSV",
     "files": [
-      "apps/web/src/Audit.tsx"
+      "apps/console/src/Audit.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1189,7 +1189,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Bounded server filters, expanded records, confined links and formula-safe CSV",
     "files": [
-      "apps/web/src/Audit.tsx"
+      "apps/console/src/Audit.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1208,8 +1208,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual retained source configuration, status, copy time and snapshot/refresh actions",
     "files": [
-      "apps/web/src/ConversationShell.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/ConversationShell.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1220,8 +1220,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual retained source configuration, status, copy time and snapshot/refresh actions",
     "files": [
-      "apps/web/src/ConversationShell.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/ConversationShell.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1232,8 +1232,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual retained source configuration, status, copy time and snapshot/refresh actions",
     "files": [
-      "apps/web/src/ConversationShell.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/ConversationShell.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1244,8 +1244,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual retained source configuration, status, copy time and snapshot/refresh actions",
     "files": [
-      "apps/web/src/ConversationShell.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/ConversationShell.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1256,8 +1256,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual retained source configuration, status, copy time and snapshot/refresh actions",
     "files": [
-      "apps/web/src/ConversationShell.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/ConversationShell.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1276,8 +1276,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1288,8 +1288,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1300,8 +1300,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1312,8 +1312,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1324,8 +1324,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1336,8 +1336,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1348,8 +1348,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1360,8 +1360,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1372,8 +1372,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1384,8 +1384,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1396,8 +1396,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1408,8 +1408,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation; the setup adds one inactive starter assignment. Additional standing assignments are managed after activation; multiple atomic starter assignments are not implemented.",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1420,8 +1420,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1432,8 +1432,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1444,8 +1444,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1456,8 +1456,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1468,8 +1468,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1480,8 +1480,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1492,8 +1492,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1504,8 +1504,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1516,8 +1516,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Role/context/grants/policy/budget, one inactive starter assignment, durable correction, native dry run and activation",
     "files": [
-      "apps/web/src/AgentSetup.tsx",
-      "apps/web/src/agentTemplates.ts"
+      "apps/console/src/AgentSetup.tsx",
+      "apps/console/src/agentTemplates.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1720,9 +1720,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1733,9 +1733,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1746,9 +1746,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1759,9 +1759,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1772,9 +1772,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1785,9 +1785,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1798,9 +1798,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1811,9 +1811,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1824,9 +1824,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1837,9 +1837,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1850,9 +1850,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1863,9 +1863,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1876,9 +1876,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1889,9 +1889,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1902,9 +1902,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1915,9 +1915,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1928,9 +1928,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1941,9 +1941,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Saved message or completed-run fork point, source selection and reviewed Bring Back",
     "files": [
-      "apps/web/src/ForkConversation.tsx",
-      "apps/web/src/ConversationForkPanels.tsx",
-      "apps/web/src/Room.tsx"
+      "apps/console/src/ForkConversation.tsx",
+      "apps/console/src/ConversationForkPanels.tsx",
+      "apps/console/src/Room.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1962,7 +1962,7 @@
     "status": "native_component_checks_passed",
     "implementation": "File-defined templates, parent/context choices, optional read-only archive and durable fork completion",
     "files": [
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1973,7 +1973,7 @@
     "status": "native_component_checks_passed",
     "implementation": "File-defined templates, parent/context choices, optional read-only archive and durable fork completion",
     "files": [
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1984,7 +1984,7 @@
     "status": "native_component_checks_passed",
     "implementation": "File-defined templates, parent/context choices, optional read-only archive and durable fork completion",
     "files": [
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -1995,7 +1995,7 @@
     "status": "native_component_checks_passed",
     "implementation": "File-defined templates, parent/context choices, optional read-only archive and durable fork completion",
     "files": [
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2006,7 +2006,7 @@
     "status": "native_component_checks_passed",
     "implementation": "File-defined templates, parent/context choices, optional read-only archive and durable fork completion",
     "files": [
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2017,7 +2017,7 @@
     "status": "native_component_checks_passed",
     "implementation": "File-defined templates, parent/context choices, optional read-only archive and durable fork completion",
     "files": [
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2028,7 +2028,7 @@
     "status": "native_component_checks_passed",
     "implementation": "File-defined templates, parent/context choices, optional read-only archive and durable fork completion",
     "files": [
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2039,7 +2039,7 @@
     "status": "native_component_checks_passed",
     "implementation": "File-defined templates, parent/context choices, optional read-only archive and durable fork completion",
     "files": [
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2066,9 +2066,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/projects",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2079,9 +2079,9 @@
     "status": "native_route_checks_passed",
     "implementation": "initiative overview",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2092,9 +2092,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2105,9 +2105,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2118,9 +2118,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2131,9 +2131,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/skills",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2144,9 +2144,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/memory",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2157,9 +2157,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2170,9 +2170,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agents",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2183,9 +2183,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agent-network",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2196,9 +2196,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/context",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2209,9 +2209,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/integrations",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2222,9 +2222,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/policies",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2235,9 +2235,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/usage",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2248,9 +2248,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/audit",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2261,9 +2261,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/you",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2274,9 +2274,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/projects",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2287,8 +2287,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Real child project/read-confined needs and decision/risk notes, fork and settings links",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/ProjectRollup.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/ProjectRollup.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2299,8 +2299,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Real child project/read-confined needs and decision/risk notes, fork and settings links",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/ProjectRollup.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/ProjectRollup.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2311,8 +2311,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Real child project/read-confined needs and decision/risk notes, fork and settings links",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/ProjectRollup.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/ProjectRollup.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2323,8 +2323,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Real project counts/needs and approved decision/risk notes. Milestone percentages are not inferred from sample data.",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/ProjectRollup.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/ProjectRollup.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2335,8 +2335,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Real project counts/needs and approved decision/risk notes. Milestone percentages are not inferred from sample data.",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/ProjectRollup.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/ProjectRollup.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2347,8 +2347,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Real project counts/needs and approved decision/risk notes. Milestone percentages are not inferred from sample data.",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/ProjectRollup.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/ProjectRollup.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2359,8 +2359,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Real child project/read-confined needs and decision/risk notes, fork and settings links",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/ProjectRollup.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/ProjectRollup.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2371,8 +2371,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Real child project/read-confined needs and decision/risk notes, fork and settings links",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/ProjectRollup.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/ProjectRollup.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2383,8 +2383,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Real child project/read-confined needs and decision/risk notes, fork and settings links",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/ProjectRollup.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/ProjectRollup.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2395,8 +2395,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Real child project/read-confined needs and decision/risk notes, fork and settings links",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/ProjectRollup.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/ProjectRollup.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2415,9 +2415,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/projects",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2428,9 +2428,9 @@
     "status": "native_route_checks_passed",
     "implementation": "initiative overview",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2441,9 +2441,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2454,9 +2454,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2467,9 +2467,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2480,9 +2480,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/skills",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2493,9 +2493,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/memory",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2506,9 +2506,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2519,9 +2519,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agents",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2532,9 +2532,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agent-network",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2545,9 +2545,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/context",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2558,9 +2558,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/integrations",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2571,9 +2571,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/policies",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2584,9 +2584,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/usage",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2597,9 +2597,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/audit",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2610,9 +2610,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/you",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2623,8 +2623,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Canonical six-tab integration record, connected source resources/settings and durable link rules",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2635,8 +2635,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Canonical six-tab integration record, connected source resources/settings and durable link rules",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2647,8 +2647,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Canonical six-tab integration record, connected source resources/settings and durable link rules",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2659,8 +2659,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Canonical six-tab integration record, connected source resources/settings and durable link rules",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2671,11 +2671,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Persisted verified source suggestions; Link/Ignore use displayed version, Turn Into Rule opens a separate unsaved Suggest draft",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "evidence": [
-      "apps/web/src/integrations.dom.test.tsx",
+      "apps/console/src/integrations.dom.test.tsx",
       "internal/platform/source_suggestions.go"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
@@ -2687,11 +2687,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Persisted verified source suggestions; Link/Ignore use displayed version, Turn Into Rule opens a separate unsaved Suggest draft",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "evidence": [
-      "apps/web/src/integrations.dom.test.tsx",
+      "apps/console/src/integrations.dom.test.tsx",
       "internal/platform/source_suggestions.go"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
@@ -2703,11 +2703,11 @@
     "status": "native_component_checks_passed",
     "implementation": "Persisted verified source suggestions; Link/Ignore use displayed version, Turn Into Rule opens a separate unsaved Suggest draft",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "evidence": [
-      "apps/web/src/integrations.dom.test.tsx",
+      "apps/console/src/integrations.dom.test.tsx",
       "internal/platform/source_suggestions.go"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
@@ -2727,8 +2727,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Persisted bounded link rules and explicit matcher previews",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2739,8 +2739,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Persisted bounded link rules and explicit matcher previews",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2751,8 +2751,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Persisted bounded link rules and explicit matcher previews",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2763,8 +2763,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Persisted bounded link rules and explicit matcher previews",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2775,8 +2775,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Persisted bounded link rules and explicit matcher previews",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2787,8 +2787,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Persisted bounded link rules and explicit matcher previews",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2799,8 +2799,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Persisted bounded link rules and explicit matcher previews",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2811,8 +2811,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Persisted bounded link rules and explicit matcher previews",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2823,8 +2823,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Persisted bounded link rules and explicit matcher previews",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2835,8 +2835,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Persisted bounded link rules and explicit matcher previews",
     "files": [
-      "apps/web/src/Integrations.tsx",
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/Integrations.tsx",
+      "apps/console/src/Integrations.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2855,10 +2855,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2869,10 +2869,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2883,10 +2883,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2897,10 +2897,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2911,10 +2911,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2925,10 +2925,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2939,10 +2939,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2953,10 +2953,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2967,9 +2967,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2980,9 +2980,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -2993,10 +2993,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3007,10 +3007,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3021,10 +3021,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3035,10 +3035,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3049,10 +3049,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3063,10 +3063,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3077,10 +3077,10 @@
     "status": "native_component_checks_passed",
     "implementation": "An authored deliverable link, like the adjacent launch-plan file. Actual native file production, immutable preview, source retention and targeted revision implement this interaction; no synthetic dependency graph is inferred.",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3091,10 +3091,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3105,10 +3105,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3119,10 +3119,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3133,10 +3133,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3147,10 +3147,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3161,10 +3161,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3175,10 +3175,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3189,10 +3189,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Outcome-first conversation, native decisions, quiet work, shared action footer, redirected draft and file preview",
     "files": [
-      "apps/web/src/Chat.tsx",
-      "apps/web/src/Room.tsx",
+      "apps/console/src/Chat.tsx",
+      "apps/console/src/Room.tsx",
       "packages/web/src/AgentMessage.tsx",
-      "apps/web/src/Deliverables.tsx"
+      "apps/console/src/Deliverables.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3211,9 +3211,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3224,9 +3224,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3237,9 +3237,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3250,9 +3250,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/skills",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3263,9 +3263,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/memory",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3276,9 +3276,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3289,9 +3289,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agents",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3302,9 +3302,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agent-network",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3315,9 +3315,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/context",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3328,9 +3328,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/policies",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3341,9 +3341,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/usage",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3354,9 +3354,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/audit",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3367,9 +3367,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/you",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3380,7 +3380,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Scope/search/add/edit/kind/expiry, source links, Keep/Discard/Forget and destination-reviewed promotion",
     "files": [
-      "apps/web/src/MemoryLibrary.tsx"
+      "apps/console/src/MemoryLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3391,7 +3391,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Scope/search/add/edit/kind/expiry, source links, Keep/Discard/Forget and destination-reviewed promotion",
     "files": [
-      "apps/web/src/MemoryLibrary.tsx"
+      "apps/console/src/MemoryLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3402,7 +3402,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Scope/search/add/edit/kind/expiry, source links, Keep/Discard/Forget and destination-reviewed promotion",
     "files": [
-      "apps/web/src/MemoryLibrary.tsx"
+      "apps/console/src/MemoryLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3413,7 +3413,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Scope/search/add/edit/kind/expiry, source links, Keep/Discard/Forget and destination-reviewed promotion",
     "files": [
-      "apps/web/src/MemoryLibrary.tsx"
+      "apps/console/src/MemoryLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3424,7 +3424,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Scope/search/add/edit/kind/expiry, source links, Keep/Discard/Forget and destination-reviewed promotion",
     "files": [
-      "apps/web/src/MemoryLibrary.tsx"
+      "apps/console/src/MemoryLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3435,7 +3435,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Scope/search/add/edit/kind/expiry, source links, Keep/Discard/Forget and destination-reviewed promotion",
     "files": [
-      "apps/web/src/MemoryLibrary.tsx"
+      "apps/console/src/MemoryLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3446,7 +3446,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Scope/search/add/edit/kind/expiry, source links, Keep/Discard/Forget and destination-reviewed promotion",
     "files": [
-      "apps/web/src/MemoryLibrary.tsx"
+      "apps/console/src/MemoryLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3457,7 +3457,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Scope/search/add/edit/kind/expiry, source links, Keep/Discard/Forget and destination-reviewed promotion",
     "files": [
-      "apps/web/src/MemoryLibrary.tsx"
+      "apps/console/src/MemoryLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3476,7 +3476,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Placement preview, explicit audience acceptance and reviewed-summary publication when raw history is private",
     "files": [
-      "apps/web/src/Share.tsx"
+      "apps/console/src/Share.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3487,7 +3487,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Placement preview, explicit audience acceptance and reviewed-summary publication when raw history is private",
     "files": [
-      "apps/web/src/Share.tsx"
+      "apps/console/src/Share.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3498,7 +3498,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Placement preview, explicit audience acceptance and reviewed-summary publication when raw history is private",
     "files": [
-      "apps/web/src/Share.tsx"
+      "apps/console/src/Share.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3509,7 +3509,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Placement preview, explicit audience acceptance and reviewed-summary publication when raw history is private",
     "files": [
-      "apps/web/src/Share.tsx"
+      "apps/console/src/Share.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3520,7 +3520,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Placement preview, explicit audience acceptance and reviewed-summary publication when raw history is private",
     "files": [
-      "apps/web/src/Share.tsx"
+      "apps/console/src/Share.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3531,7 +3531,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Placement preview, explicit audience acceptance and reviewed-summary publication when raw history is private",
     "files": [
-      "apps/web/src/Share.tsx"
+      "apps/console/src/Share.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3542,7 +3542,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Placement preview, explicit audience acceptance and reviewed-summary publication when raw history is private",
     "files": [
-      "apps/web/src/Share.tsx"
+      "apps/console/src/Share.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3553,7 +3553,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Placement preview, explicit audience acceptance and reviewed-summary publication when raw history is private",
     "files": [
-      "apps/web/src/Share.tsx"
+      "apps/console/src/Share.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3572,9 +3572,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3585,9 +3585,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3598,9 +3598,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3611,9 +3611,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3624,9 +3624,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agents",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3637,9 +3637,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/context",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3650,9 +3650,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/policies",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3663,9 +3663,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/usage",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3676,9 +3676,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/audit",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3689,9 +3689,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual roster/filter, workspace pause and durable new-agent setup",
     "files": [
-      "apps/web/src/Agents.tsx",
-      "apps/web/src/AgentOperations.tsx",
-      "apps/web/src/AgentControls.tsx"
+      "apps/console/src/Agents.tsx",
+      "apps/console/src/AgentOperations.tsx",
+      "apps/console/src/AgentControls.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3702,9 +3702,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual roster/filter, workspace pause and durable new-agent setup",
     "files": [
-      "apps/web/src/Agents.tsx",
-      "apps/web/src/AgentOperations.tsx",
-      "apps/web/src/AgentControls.tsx"
+      "apps/console/src/Agents.tsx",
+      "apps/console/src/AgentOperations.tsx",
+      "apps/console/src/AgentControls.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3715,9 +3715,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual roster/filter, workspace pause and durable new-agent setup",
     "files": [
-      "apps/web/src/Agents.tsx",
-      "apps/web/src/AgentOperations.tsx",
-      "apps/web/src/AgentControls.tsx"
+      "apps/console/src/Agents.tsx",
+      "apps/console/src/AgentOperations.tsx",
+      "apps/console/src/AgentControls.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3728,9 +3728,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual roster/filter, workspace pause and durable new-agent setup",
     "files": [
-      "apps/web/src/Agents.tsx",
-      "apps/web/src/AgentOperations.tsx",
-      "apps/web/src/AgentControls.tsx"
+      "apps/console/src/Agents.tsx",
+      "apps/console/src/AgentOperations.tsx",
+      "apps/console/src/AgentControls.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3741,9 +3741,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual roster/filter, workspace pause and durable new-agent setup",
     "files": [
-      "apps/web/src/Agents.tsx",
-      "apps/web/src/AgentOperations.tsx",
-      "apps/web/src/AgentControls.tsx"
+      "apps/console/src/Agents.tsx",
+      "apps/console/src/AgentOperations.tsx",
+      "apps/console/src/AgentControls.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3754,9 +3754,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual roster/filter, workspace pause and durable new-agent setup",
     "files": [
-      "apps/web/src/Agents.tsx",
-      "apps/web/src/AgentOperations.tsx",
-      "apps/web/src/AgentControls.tsx"
+      "apps/console/src/Agents.tsx",
+      "apps/console/src/AgentOperations.tsx",
+      "apps/console/src/AgentControls.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3767,9 +3767,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual roster/filter, workspace pause and durable new-agent setup",
     "files": [
-      "apps/web/src/Agents.tsx",
-      "apps/web/src/AgentOperations.tsx",
-      "apps/web/src/AgentControls.tsx"
+      "apps/console/src/Agents.tsx",
+      "apps/console/src/AgentOperations.tsx",
+      "apps/console/src/AgentControls.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3788,9 +3788,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3801,9 +3801,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3814,9 +3814,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3827,9 +3827,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3840,9 +3840,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agents",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3853,9 +3853,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/context",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3866,9 +3866,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/policies",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3879,9 +3879,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/usage",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3892,9 +3892,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/audit",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3905,8 +3905,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual source health/cause, retry, resource/snapshot/sync settings and source detail links",
     "files": [
-      "apps/web/src/ContextHealth.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/ContextHealth.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3917,8 +3917,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual source health/cause, retry, resource/snapshot/sync settings and source detail links",
     "files": [
-      "apps/web/src/ContextHealth.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/ContextHealth.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3929,8 +3929,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual source health/cause, retry, resource/snapshot/sync settings and source detail links",
     "files": [
-      "apps/web/src/ContextHealth.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/ContextHealth.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3941,8 +3941,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Actual source health/cause, retry, resource/snapshot/sync settings and source detail links",
     "files": [
-      "apps/web/src/ContextHealth.tsx",
-      "apps/web/src/SourceLifecycle.tsx"
+      "apps/console/src/ContextHealth.tsx",
+      "apps/console/src/SourceLifecycle.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3961,9 +3961,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3974,9 +3974,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -3987,9 +3987,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4000,9 +4000,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/skills",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4013,9 +4013,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/memory",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4026,9 +4026,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4039,9 +4039,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agents",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4052,9 +4052,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agent-network",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4065,9 +4065,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/context",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4078,9 +4078,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/policies",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4091,9 +4091,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/usage",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4104,9 +4104,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/audit",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4117,9 +4117,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/you",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4130,10 +4130,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Scope-authorized persisted action policies with effective inherited restrictions, provenance and locked Never rules",
     "files": [
-      "apps/web/src/ActionPolicies.tsx"
+      "apps/console/src/ActionPolicies.tsx"
     ],
     "evidence": [
-      "apps/web/src/operations.dom.test.tsx",
+      "apps/console/src/operations.dom.test.tsx",
       "internal/platform/action_policy_view.go"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
@@ -4145,7 +4145,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Scope-specific persisted rules; effective inherited restrictions and provenance supplied by Operations follow-up",
     "files": [
-      "apps/web/src/ActionPolicies.tsx"
+      "apps/console/src/ActionPolicies.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4164,9 +4164,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/projects",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4177,9 +4177,9 @@
     "status": "native_route_checks_passed",
     "implementation": "initiative overview",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4190,9 +4190,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4203,9 +4203,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4216,9 +4216,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4229,9 +4229,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/skills",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4242,9 +4242,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/memory",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4255,9 +4255,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4268,9 +4268,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agents",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4281,9 +4281,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agent-network",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4294,9 +4294,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/context",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4307,9 +4307,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/integrations",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4320,9 +4320,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/policies",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4333,9 +4333,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/usage",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4346,9 +4346,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/audit",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4359,9 +4359,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/you",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4372,9 +4372,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4385,9 +4385,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4398,9 +4398,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4411,9 +4411,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4424,9 +4424,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4437,9 +4437,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4450,9 +4450,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4463,9 +4463,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4476,9 +4476,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4489,9 +4489,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4502,9 +4502,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4515,9 +4515,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4528,9 +4528,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4541,9 +4541,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4554,9 +4554,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4567,9 +4567,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4580,9 +4580,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4593,9 +4593,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Project hierarchy/filter/search, templates/fork/parent, bounded global discovery and existing move/archive actions",
     "files": [
-      "apps/web/src/Projects.tsx",
-      "apps/web/src/QuickSwitcher.tsx",
-      "apps/web/src/ForkProject.tsx"
+      "apps/console/src/Projects.tsx",
+      "apps/console/src/QuickSwitcher.tsx",
+      "apps/console/src/ForkProject.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4614,9 +4614,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4627,9 +4627,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4640,9 +4640,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4653,9 +4653,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/skills",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4666,9 +4666,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/memory",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4679,9 +4679,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4692,9 +4692,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agents",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4705,9 +4705,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agent-network",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4718,9 +4718,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/context",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4731,9 +4731,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/policies",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4744,9 +4744,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/usage",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4757,9 +4757,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/audit",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4770,9 +4770,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/you",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4783,7 +4783,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Immutable draft/version editing, native forced-approval test, tested publication and explicit scope promotion",
     "files": [
-      "apps/web/src/SkillsLibrary.tsx"
+      "apps/console/src/SkillsLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4794,7 +4794,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Immutable draft/version editing, native forced-approval test, tested publication and explicit scope promotion",
     "files": [
-      "apps/web/src/SkillsLibrary.tsx"
+      "apps/console/src/SkillsLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4805,7 +4805,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Immutable draft/version editing, native forced-approval test, tested publication and explicit scope promotion",
     "files": [
-      "apps/web/src/SkillsLibrary.tsx"
+      "apps/console/src/SkillsLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4816,7 +4816,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Immutable draft/version editing, native forced-approval test, tested publication and explicit scope promotion",
     "files": [
-      "apps/web/src/SkillsLibrary.tsx"
+      "apps/console/src/SkillsLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4827,7 +4827,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Immutable draft/version editing, native forced-approval test, tested publication and explicit scope promotion",
     "files": [
-      "apps/web/src/SkillsLibrary.tsx"
+      "apps/console/src/SkillsLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4838,7 +4838,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Immutable draft/version editing, native forced-approval test, tested publication and explicit scope promotion",
     "files": [
-      "apps/web/src/SkillsLibrary.tsx"
+      "apps/console/src/SkillsLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4849,7 +4849,7 @@
     "status": "native_component_checks_passed",
     "implementation": "Immutable draft/version editing, native forced-approval test, tested publication and explicit scope promotion",
     "files": [
-      "apps/web/src/SkillsLibrary.tsx"
+      "apps/console/src/SkillsLibrary.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4868,10 +4868,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Native inbox approvals, canonical Humagen links, versioned installation event/action allow-lists and persisted Slack channel direction",
     "files": [
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/Integrations.tsx"
     ],
     "evidence": [
-      "apps/web/src/integrations.dom.test.tsx",
+      "apps/console/src/integrations.dom.test.tsx",
       "internal/platform/bridge_delivery_test.go"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
@@ -4883,10 +4883,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Native inbox approvals, canonical Humagen links, versioned installation event/action allow-lists and persisted Slack channel direction",
     "files": [
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/Integrations.tsx"
     ],
     "evidence": [
-      "apps/web/src/integrations.dom.test.tsx",
+      "apps/console/src/integrations.dom.test.tsx",
       "internal/platform/bridge_delivery_test.go"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
@@ -4898,10 +4898,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Native inbox approvals, canonical Humagen links, versioned installation event/action allow-lists and persisted Slack channel direction",
     "files": [
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/Integrations.tsx"
     ],
     "evidence": [
-      "apps/web/src/integrations.dom.test.tsx",
+      "apps/console/src/integrations.dom.test.tsx",
       "internal/platform/bridge_delivery_test.go"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
@@ -4913,10 +4913,10 @@
     "status": "native_component_checks_passed",
     "implementation": "Native inbox approvals, canonical Humagen links, versioned installation event/action allow-lists and persisted Slack channel direction",
     "files": [
-      "apps/web/src/Integrations.tsx"
+      "apps/console/src/Integrations.tsx"
     ],
     "evidence": [
-      "apps/web/src/integrations.dom.test.tsx",
+      "apps/console/src/integrations.dom.test.tsx",
       "internal/platform/bridge_delivery_test.go"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
@@ -4936,9 +4936,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4949,9 +4949,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4962,9 +4962,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4975,9 +4975,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/skills",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -4988,9 +4988,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/memory",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5001,9 +5001,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5014,9 +5014,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agents",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5027,9 +5027,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agent-network",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5040,9 +5040,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/context",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5053,9 +5053,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/policies",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5066,9 +5066,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/usage",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5079,9 +5079,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/audit",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5092,9 +5092,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/you",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5105,8 +5105,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Exact 7/14/30-day server intervals, chart/table selection and actual run/agent drilldown",
     "files": [
-      "apps/web/src/Usage.tsx",
-      "apps/web/src/Analytics.tsx"
+      "apps/console/src/Usage.tsx",
+      "apps/console/src/Analytics.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5117,8 +5117,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Exact 7/14/30-day server intervals, chart/table selection and actual run/agent drilldown",
     "files": [
-      "apps/web/src/Usage.tsx",
-      "apps/web/src/Analytics.tsx"
+      "apps/console/src/Usage.tsx",
+      "apps/console/src/Analytics.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5129,8 +5129,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Exact 7/14/30-day server intervals, chart/table selection and actual run/agent drilldown",
     "files": [
-      "apps/web/src/Usage.tsx",
-      "apps/web/src/Analytics.tsx"
+      "apps/console/src/Usage.tsx",
+      "apps/console/src/Analytics.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5141,8 +5141,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Exact 7/14/30-day server intervals, chart/table selection and actual run/agent drilldown",
     "files": [
-      "apps/web/src/Usage.tsx",
-      "apps/web/src/Analytics.tsx"
+      "apps/console/src/Usage.tsx",
+      "apps/console/src/Analytics.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5153,8 +5153,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Exact 7/14/30-day server intervals, chart/table selection and actual run/agent drilldown",
     "files": [
-      "apps/web/src/Usage.tsx",
-      "apps/web/src/Analytics.tsx"
+      "apps/console/src/Usage.tsx",
+      "apps/console/src/Analytics.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5165,8 +5165,8 @@
     "status": "native_component_checks_passed",
     "implementation": "Exact 7/14/30-day server intervals, chart/table selection and actual run/agent drilldown",
     "files": [
-      "apps/web/src/Usage.tsx",
-      "apps/web/src/Analytics.tsx"
+      "apps/console/src/Usage.tsx",
+      "apps/console/src/Analytics.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5185,9 +5185,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5198,9 +5198,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5211,9 +5211,9 @@
     "status": "native_route_checks_passed",
     "implementation": "project inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5224,9 +5224,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/skills",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5237,9 +5237,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/library/memory",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5250,9 +5250,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/inbox",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5263,9 +5263,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agents",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5276,9 +5276,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/agent-network",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5289,9 +5289,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/context",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5302,9 +5302,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/policies",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5315,9 +5315,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/usage",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5328,9 +5328,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/operations/audit",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5341,9 +5341,9 @@
     "status": "native_route_checks_passed",
     "implementation": "/you",
     "files": [
-      "apps/web/src/App.tsx",
-      "apps/web/src/Sidebar.tsx",
-      "apps/web/src/route.ts"
+      "apps/console/src/App.tsx",
+      "apps/console/src/Sidebar.tsx",
+      "apps/console/src/route.ts"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5354,9 +5354,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5367,9 +5367,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5380,9 +5380,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5393,9 +5393,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5406,9 +5406,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5419,9 +5419,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5432,9 +5432,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5445,12 +5445,12 @@
     "status": "native_component_checks_passed",
     "implementation": "Explicit opt-in email preferences, configured tenant/subject recipient mapping, durable current-consent reconciliation and bounded native SMTP/TLS delivery",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "evidence": [
-      "apps/web/src/email-preferences.dom.test.tsx",
+      "apps/console/src/email-preferences.dom.test.tsx",
       "pkg/notifications/email_test.go",
       "internal/platform/email_notifications_test.go"
     ],
@@ -5463,9 +5463,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5476,9 +5476,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5489,9 +5489,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5502,9 +5502,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5515,9 +5515,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5528,9 +5528,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5541,9 +5541,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5554,9 +5554,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5567,9 +5567,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5580,9 +5580,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5593,9 +5593,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5606,9 +5606,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5619,9 +5619,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },
@@ -5632,9 +5632,9 @@
     "status": "native_component_checks_passed",
     "implementation": "Profile/briefing, native notification settings, quiet hours, private memory policy, personal agents and credentials",
     "files": [
-      "apps/web/src/PersonalPreferences.tsx",
-      "apps/web/src/PersonalAgents.tsx",
-      "apps/web/src/Connections.tsx"
+      "apps/console/src/PersonalPreferences.tsx",
+      "apps/console/src/PersonalAgents.tsx",
+      "apps/console/src/Connections.tsx"
     ],
     "acceptance": "docs/plans/2026-10-workspace-final-acceptance.md"
   },

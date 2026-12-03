@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ApprovalBatch, defaultCopy } from "@humagen/components";
 import type { Approval } from "@humagen/core";
-import { approvalCarousel } from "@humagen/render-slack";
-import { WebSurface } from "@humagen/render-web";
+import { approvalCarousel } from "@humagen/renderslack";
+import { WebSurface } from "@humagen/renderweb";
 import { renderToStaticMarkup } from "react-dom/server";
 
 // A batch's list approves several calls at once: it holds only calls it shows

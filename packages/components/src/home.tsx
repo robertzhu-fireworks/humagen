@@ -54,7 +54,7 @@ const escapeLabel = (text: string) => text.replace(/[[\]\\]/g, (ch) => `\\${ch}`
  * link to the console. An announcement or a project links its title on the
  * web; on Slack an Open button beside it does. Publish it on Slack with
  * `renderToSlack(..., { placement: "home" })` or `homeView` from
- * `@humagen/render-slack`.
+ * `@humagen/renderslack`.
  */
 export function Home({ home, copy = defaultCopy }: { home: HomeModel; copy?: Copy }) {
   const slack = useSurface().surface === "slack";
