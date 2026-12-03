@@ -13,7 +13,7 @@ export const site = {
   releases: "https://github.com/urmzd/humagen/releases",
   tagline: "The control plane for your team's agents.",
   summary:
-    "Humagen is a self-hosted workspace where your team's people and agents work together, on any model, in your cloud, under your rules.",
+    "Humagen is a self-hosted workspace for teams running agents across models. Choose the tools and approvals, then inspect the record of each run.",
 };
 
 /** A link into the repository's docs on GitHub. */
@@ -29,10 +29,10 @@ export const pages = {
     path: "/",
     title: "Humagen: the control plane for your team's agents",
     description:
-      "Humagen is the self-hosted control plane for your team's agents: many agents on any model, working beside your people, in your cloud, under your rules.",
+      "For teams that run agents across models. Set what each agent can use and inspect every run.",
     card: {
       title: "The control plane for your team's agents",
-      line: "Many agents on any model, working beside your people, in your cloud, under your rules.",
+      line: "A self-hosted workspace to run, govern, and review your team’s agents.",
     },
   },
   deploy: {
@@ -65,105 +65,74 @@ export const help = { label: "Ask on GitHub", href: `${site.repo}/issues` };
 export const actions = {
   deploy: "Deploy Your Own",
   github: "View on GitHub",
-  guide: "Deploy guide",
+  guide: "Read the Deploy Guide",
 };
 
 export const hero = {
-  title: "The control plane for your team's agents",
-  audience: "For teams running several agents across more than one model.",
-  lede: "Give your team one workspace to run agents, set approvals and review what happened.",
+  title: "One workspace for your team’s agents",
+  lede: "For teams that run agents across models. Set what each agent can use and inspect every run.",
   status: "Open source under Apache 2.0.",
   releases: "Releases on Nov 30, Dec 1 and Dec 2, 2026",
 };
 
-/**
- * Real console screens, recorded from a local preview on real models by
- * `make showcase` (scripts/screens/showcase-live.ts). Each has a light and a
- * dark take; the page shows the one that matches the reader's theme.
- */
 export const screens = {
   demo: {
     label:
-      "Lead asks researcher to identify a rollout blocker and writer to draft the handoff. Both agents reply before lead combines their work.",
-    caption: "Three agents prepare a rollout handoff. Recorded with a local model.",
+      "A recording of a sample release handoff. Lead asks Researcher to find the blocker and Writer to draft the handoff, then combines their replies.",
+    caption: "A release handoff in Humagen, recorded with a local model.",
+    play: "Watch the handoff",
+    waiting: "Loading recording",
+    failed: "The recording could not load. Try again.",
   },
-  answer: {
-    alt: "A completed thread showing the blocker, the draft handoff and lead's final answer.",
-    caption: "Each agent answers under its own name in the same thread.",
+};
+
+export const journey = {
+  heading: "From a request to a handoff",
+  session: {
+    title: "Start a session",
+    body: "A session keeps the request and the agents’ replies together. In this run, a person asks Lead to prepare a release handoff.",
+    request: "Draft a release handoff from two notes.",
+    proof: "Request in this session",
+    guide: { label: "Projects and sessions", href: `${docs.href}architecture/projects/` },
   },
   agents: {
-    alt: "The Agents page: each agent with its health, runs, success rate and median time over 24 hours.",
-    caption: "Each agent's health, runs, success and median time.",
+    title: "Bring the right agents into the session",
+    body: "Mention an agent by name. In the recording, Lead brings in Researcher to find the blocker and Writer to draft the handoff.",
+    items: [
+      {
+        label: "Model",
+        body: "The model an agent uses to answer and act.",
+        href: `${docs.href}reference/spec/#platform`,
+      },
+      {
+        label: "Skills",
+        body: "Instructions the agent can use for a repeatable task.",
+        href: `${docs.href}architecture/library-personal/`,
+      },
+      {
+        label: "MCP tools",
+        body: "Connections an agent can use to fetch information or take actions.",
+        href: `${docs.href}reference/connections/`,
+      },
+    ],
   },
-  usage: {
-    alt: "The Usage page: work by day, runs, how many finished without help, failures, spend in US dollars and tokens.",
-    caption: "Runs, help needed, failures and spend, from the runs themselves.",
+  review: {
+    title: "Review the run",
+    body: "Open the session to see who contributed. Use approval policies to pause actions that need a person’s decision.",
+    proof: "Lead’s handoff",
+    items: [
+      { label: "Blocker", body: "Maintainer approval is pending." },
+      { label: "Next step", body: "After approval, merge to main and trigger deployment." },
+    ],
+    guide: {
+      label: "Action policies",
+      href: `${docs.href}architecture/agent-operations/#controls-and-action-policy`,
+    },
   },
-};
-
-export type Point = { icon: string; title: string; body: string };
-
-/** Capabilities shown on the site and in llms.txt. */
-export const points = {
-  together: {
-    title: "Work together in one thread",
-    body: "Tag an `@agent` to start work. Agents can use different models, delegate tasks and pause for approval.",
+  deploy: {
+    title: "Run Humagen on your infrastructure",
+    body: "Choose the models and tools your workspace can use. Run Humagen with Postgres on a machine or cluster you control.",
   },
-  govern: {
-    title: "Set rules and track usage",
-    body: "Set what agents can read, write or publish. Review run failures, requests for help and recorded spend.",
-  },
-  operate: {
-    title: "Check agent health",
-    body: "See agent health and recent runs. Each run keeps the agent definition it started with.",
-  },
-  grid: [
-    {
-      icon: "server",
-      title: "Self-hosted",
-      body: "One process and Postgres, on a laptop, a VM or Kubernetes. Your data stays in your cloud. The code is open source.",
-    },
-    {
-      icon: "layers",
-      title: "Any model, per agent",
-      body: "Anthropic, Google Gemini directly or through Vertex AI, or any OpenAI-compatible server, such as Ollama or vLLM. Change an agent's model without moving the workspace.",
-    },
-    {
-      icon: "shield",
-      title: "Rules you set",
-      body: "A policy file grants roles per project. Nothing is allowed until it is granted. Limits are checked before a run starts, and spend is counted per run.",
-    },
-    {
-      icon: "scroll",
-      title: "A record of every run",
-      body: "Run traces, the journal and alerts show who asked, which agent answered, what it called and what it cost.",
-    },
-    {
-      icon: "message",
-      title: "Where people work",
-      body: "The web console, a Slack app in channels and threads, and GitHub comments. Each one shows the same events.",
-    },
-    {
-      icon: "database",
-      title: "Answers from your knowledge",
-      body: "Knowledge sources per project, with hybrid search over vectors and keywords. Search returns only what the person asking may read.",
-    },
-    {
-      icon: "history",
-      title: "Runs that survive a crash",
-      body: "Runs are durable and replay after a crash. The ledger decides when a run is over.",
-    },
-    {
-      icon: "wrench",
-      title: "Tools that act as you",
-      body: "MCP tools run in the sandbox you choose, with each person's own credential, never a shared one.",
-    },
-  ] satisfies Point[],
-};
-
-export const selfHost = {
-  heading: "Deploy Humagen",
-  intro: "Run it on infrastructure your team controls.",
 };
 
 // ---------------------------------------------------------------------------
@@ -278,7 +247,7 @@ spec:
     - spec:
         name: assistant
         provider: gemini
-        model: gemini-3-flash-preview
+        model: gemini-4-hydrogen
         system_prompt: You are a helpful assistant. Answer plainly.`;
 
 const compose = `services:

@@ -1,16 +1,8 @@
 ---
-import agentsDark from "../assets/console/agents-dark.png";
-import agentsLight from "../assets/console/agents-light.png";
-import answerDark from "../assets/console/answer-dark.png";
-import answerLight from "../assets/console/answer-light.png";
-import usageDark from "../assets/console/usage-dark.png";
-import usageLight from "../assets/console/usage-light.png";
 import Icon from "../components/Icon.astro";
-import Shot from "../components/Shot.astro";
-import { actions, hero, pages, points, screens, selfHost, site } from "../content/site";
+import { actions, hero, journey, pages, screens, site } from "../content/site";
 import Base from "../layouts/Base.astro";
 import { markIntro, primaryButton } from "../lib/console";
-import { inline } from "../lib/inline";
 import { ogImage } from "../lib/og";
 
 const jsonLd = {
@@ -25,167 +17,177 @@ const jsonLd = {
   image: (await ogImage("home")).url,
   sameAs: site.repo,
 };
-const shot = "glass site-shot m-0";
-const side = "(min-width: 64rem) 36rem, calc(100vw - 2.5rem)";
-const caption = "px-1 pt-3 text-aui-xs text-aui-muted";
-const section = "border-t border-aui-border px-5 py-14 md:px-10 md:py-20";
-const feature = `${section} grid items-start gap-6 lg:grid-cols-[1fr_1.35fr] lg:gap-12`;
-const h2 = "humagen-display text-aui-xl font-semibold text-aui-fg";
-const body = "site-text text-aui-base text-aui-muted";
+const { session, agents, review, deploy } = journey;
 ---
 <Base page={pages.home} jsonLd={jsonLd}>
-  <div class="site-frame">
-    <section
-      aria-labelledby="hero-title"
-      data-reveal-group
-      class="flex flex-col items-center gap-4 overflow-x-clip px-5 pt-10 pb-12 text-center md:px-10 md:pt-12 md:pb-16"
-    >
-      <!-- The mark lands once, above the headline. The headline does not wait for it. -->
-      <div class="mb-2 [--mark-intro-size:4rem] md:[--mark-intro-size:5.5rem]" set:html={markIntro()} />
-      <h1
-        id="hero-title"
-        data-reveal
-        class="humagen-display max-w-[16ch] text-balance text-[length:var(--foundation-hero-size)] leading-[1.08] font-semibold text-aui-fg"
-      >
-        {hero.title}
-      </h1>
-      <p class="max-w-[58ch] text-balance text-aui-lg text-aui-fg">{hero.audience}</p>
-      <p class="max-w-[58ch] text-balance text-aui-base text-aui-muted">{hero.lede}</p>
-      <div data-reveal class="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 pt-2">
-        <a class={primaryButton} href={pages.deploy.path}>{actions.deploy}</a>
-        <a class="site-link inline-flex min-h-9 items-center gap-1.5 text-aui-base text-aui-fg" href={site.repo}>
-          {actions.github}
-          <Icon name="external" />
-        </a>
-      </div>
-      <p class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-aui-xs text-aui-muted">
-        <span>{hero.status}</span>
-        <a class="site-link" href={site.releases}>{hero.releases}</a>
-      </p>
-      <figure class="m-0 w-full pt-2 text-left">
-        <div class={`${shot} site-demo shadow-aui-md`}>
-          {
-            (["light", "dark"] as const).map((t) => (
-              <video
-                class={`theme-${t}`}
-                data-demo
-                width="1600"
-                height="1000"
-                muted
-                controls
-                loop
-                playsinline
-                preload="none"
-                poster={`/demo/demo-${t}.jpg`}
-                style={`--demo-poster: url("/demo/demo-${t}.jpg")`}
-                aria-label={screens.demo.label}
-              >
-                <source src={`/demo/demo-${t}.mp4`} type="video/mp4" />
-              </video>
-            ))
-          }
+  <div class="landing">
+    <section class="landing-intro" aria-labelledby="hero-title">
+      <div class="landing-frame">
+        <div class="landing-lead">
+          <div class="[--mark-intro-size:3rem] md:[--mark-intro-size:4rem]" set:html={markIntro()} />
+          <h1 id="hero-title" class="humagen-display">{hero.title}</h1>
+          <p class="text-aui-muted">{hero.lede}</p>
+          <div class="landing-actions">
+            <a class={primaryButton} href={site.repo}>
+              {actions.github}
+              <Icon name="external" />
+            </a>
+          </div>
         </div>
-        <figcaption class={caption}>{screens.demo.caption}</figcaption>
-      </figure>
-    </section>
-
-    <section
-      aria-labelledby="together-title"
-      data-reveal-group
-      class={feature}
-    >
-      <div data-reveal class="flex flex-col gap-3">
-        <h2 id="together-title" class={h2}>{points.together.title}</h2>
-        <p class={body} set:html={inline(points.together.body)} />
+        <figure class="landing-recording">
+          <div class="site-shot site-demo landing-film">
+            {
+              (["light", "dark"] as const).map((theme) => (
+                <video
+                  class={`theme-${theme}`}
+                  id={`handoff-${theme}`}
+                  tabindex="0"
+                  width="1600"
+                  height="1000"
+                  muted
+                  controls
+                  playsinline
+                  preload="none"
+                  poster={`/demo/demo-${theme}.jpg`}
+                  style={`--demo-poster: url("/demo/demo-${theme}.jpg")`}
+                  aria-label={screens.demo.label}
+                  src={`/demo/demo-${theme}.mp4`}
+                />
+              ))
+            }
+            <div class="landing-playback">
+              <button
+                class="landing-play"
+                type="button"
+                aria-controls="handoff-light handoff-dark"
+                data-waiting={screens.demo.waiting}
+                data-failed={screens.demo.failed}
+                hidden
+              >
+                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="currentColor">
+                  <path d="M6 3.5v13l10-6.5z" />
+                </svg>
+                {screens.demo.play}
+              </button>
+              <p role="status" class="landing-play-status"></p>
+            </div>
+          </div>
+          <figcaption class="landing-caption">{screens.demo.caption}</figcaption>
+        </figure>
       </div>
-      <figure data-reveal class="m-0">
-        <Shot light={answerLight} dark={answerDark} alt={screens.answer.alt} sizes={side} />
-        <figcaption class={caption}>{screens.answer.caption}</figcaption>
-      </figure>
     </section>
 
-    <section
-      aria-labelledby="operate-title"
-      data-reveal-group
-      class={feature}
-    >
-      <div data-reveal class="flex flex-col gap-3">
-        <h2 id="operate-title" class={h2}>{points.operate.title}</h2>
-        <p class={body} set:html={inline(points.operate.body)} />
+    <section class="landing-frame landing-journey" aria-labelledby="journey-title">
+      <h2 id="journey-title" class="humagen-display">{journey.heading}</h2>
+      <ol class="landing-steps" role="list">
+        <li class="landing-step">
+          <div>
+            <span class="landing-number" aria-hidden="true">01</span>
+            <h3>{session.title}</h3>
+            <p>{session.body}</p>
+            <a class="site-link" href={session.guide.href}>{session.guide.label}</a>
+          </div>
+          <figure class="landing-notes">
+            <figcaption>{session.proof}</figcaption>
+            <blockquote>{session.request}</blockquote>
+          </figure>
+        </li>
+        <li class="landing-step">
+          <div>
+            <span class="landing-number" aria-hidden="true">02</span>
+            <h3>{agents.title}</h3>
+            <p>{agents.body}</p>
+          </div>
+          <dl class="landing-parts">
+            {
+              agents.items.map((item) => (
+                <div>
+                  <dt><a class="site-link" href={item.href}>{item.label}</a></dt>
+                  <dd>{item.body}</dd>
+                </div>
+              ))
+            }
+          </dl>
+        </li>
+        <li class="landing-step">
+          <div>
+            <span class="landing-number" aria-hidden="true">03</span>
+            <h3>{review.title}</h3>
+            <p>{review.body}</p>
+            <a class="site-link" href={review.guide.href}>{review.guide.label}</a>
+          </div>
+          <figure class="landing-result">
+            <figcaption>{review.proof}</figcaption>
+            <dl class="landing-parts">
+              {review.items.map(({ label, body }) => (
+                <div><dt>{label}</dt><dd>{body}</dd></div>
+              ))}
+            </dl>
+          </figure>
+        </li>
+      </ol>
+    </section>
+
+    <section class="landing-frame landing-deploy" id="self-host" aria-labelledby="deploy-title">
+      <div>
+        <h2 id="deploy-title" class="humagen-display">{deploy.title}</h2>
+        <p>{deploy.body}</p>
       </div>
-      <figure data-reveal class="m-0">
-        <Shot light={agentsLight} dark={agentsDark} alt={screens.agents.alt} sizes={side} />
-        <figcaption class={caption}>{screens.agents.caption}</figcaption>
-      </figure>
-    </section>
-
-    <section
-      aria-labelledby="govern-title"
-      data-reveal-group
-      class={feature}
-    >
-      <div data-reveal class="flex flex-col gap-3">
-        <h2 id="govern-title" class={h2}>{points.govern.title}</h2>
-        <p class={body} set:html={inline(points.govern.body)} />
+      <div class="landing-deploy-links">
+        <a class="site-link inline-flex min-h-11 items-center gap-2" href={pages.deploy.path}>
+          {actions.deploy}
+          <Icon name="chevron" />
+        </a>
+        <p>{hero.status} <a class="site-link" href={site.releases}>{hero.releases}</a></p>
       </div>
-      <figure data-reveal class="m-0">
-        <Shot light={usageLight} dark={usageDark} alt={screens.usage.alt} sizes={side} />
-        <figcaption class={caption}>{screens.usage.caption}</figcaption>
-      </figure>
     </section>
-
-    <section
-      id="self-host"
-      aria-labelledby="selfhost-title"
-      data-reveal-group
-      class={`${section} flex flex-wrap items-start justify-between gap-x-12 gap-y-4`}
-    >
-      <div data-reveal class="flex flex-col gap-3">
-        <h2 id="selfhost-title" class={h2}>{selfHost.heading}</h2>
-        <p class={body}>{selfHost.intro}</p>
-      </div>
-      <a data-reveal class="site-link inline-flex min-h-11 items-center gap-2 text-aui-base text-aui-fg" href={pages.deploy.path}>
-        {actions.guide}
-        <Icon name="chevron" />
-      </a>
-    </section>
-
   </div>
   <script>
-    // The hero recording plays in the reader's theme, and only with motion
-    // allowed; otherwise it rests on its last frame with controls to play it.
-    const videos = [...document.querySelectorAll<HTMLVideoElement>("video[data-demo]")];
-    const still = matchMedia("(prefers-reduced-motion: reduce)");
-    const dark = matchMedia("(prefers-color-scheme: dark)");
-    let inView = false;
-    const started = new WeakSet<HTMLVideoElement>();
-    const show = () => {
-      for (const v of videos) {
-        const visible = v.offsetParent !== null;
-        if (!visible) {
-          v.pause();
-          continue;
+    const film = document.querySelector(".landing-film");
+    const play = film?.querySelector<HTMLButtonElement>(".landing-play");
+    const status = film?.querySelector(".landing-play-status");
+    if (film && play && status) {
+      const videos = [...film.querySelectorAll("video")];
+      const started = new WeakSet<HTMLVideoElement>();
+      const active = () => videos.find((video) => video.offsetParent !== null);
+
+      const show = () => {
+        const visible = active();
+        for (const video of videos) {
+          video.controls = video === visible && started.has(video);
+          video.tabIndex = video.controls ? 0 : -1;
+          if (video !== visible) video.pause();
         }
-        if (still.matches) {
-          v.pause();
-          continue;
+        play.hidden = !visible || started.has(visible);
+      };
+
+      play.addEventListener("click", async () => {
+        const video = active();
+        if (!video || play.hasAttribute("aria-busy")) return;
+        play.setAttribute("aria-busy", "true");
+        status.textContent = play.dataset.waiting ?? "";
+        try {
+          if (video.error) video.load();
+          await video.play();
+          if (video !== active()) {
+            video.pause();
+            status.textContent = "";
+            return;
+          }
+          started.add(video);
+          video.controls = true;
+          video.tabIndex = 0;
+          if (document.activeElement === play) video.focus({ preventScroll: true });
+          play.hidden = true;
+          status.textContent = "";
+        } catch {
+          status.textContent = video === active() ? play.dataset.failed ?? "" : "";
+        } finally {
+          play.removeAttribute("aria-busy");
         }
-        if (!inView) continue;
-        if (!started.has(v)) {
-          started.add(v);
-          v.play().catch(() => {});
-        }
-      }
-    };
-    const frame = document.querySelector(".site-demo");
-    if (frame) {
-      new IntersectionObserver(([entry]) => {
-        inView = entry.isIntersecting;
-        show();
-      }).observe(frame);
+      });
+      matchMedia("(prefers-color-scheme: dark)").addEventListener("change", show);
+      show();
     }
-    show();
-    still.addEventListener("change", show);
-    dark.addEventListener("change", show);
   </script>
 </Base>

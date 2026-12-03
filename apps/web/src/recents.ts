@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, call, type ThreadSummary } from "./api.ts";
 import { sessionCenter, sessionThread } from "./sessionCenter.ts";
+import { startedPage } from "./started.ts";
 import { within } from "./timeout.ts";
 
 export type Standing = "" | "running" | "failed";
@@ -159,6 +160,15 @@ export function useRecents(
 
 const roots = new Map<string, string>();
 
+function knownRoot(id: string): string | undefined {
+  const found = roots.get(id);
+  if (found) return found;
+  const parent = startedPage(id)?.thread.session?.parent;
+  if (parent === undefined || parent.startsWith("s_")) return undefined;
+  roots.set(id, id);
+  return id;
+}
+
 /** The root of a session: the one a person started, which Recents lists. */
 async function rootOf(id: string): Promise<string> {
   let at = id;
@@ -189,7 +199,8 @@ export function useRecentsRow(
   listed: boolean,
   reading = false,
 ): string | null {
-  const direct = !open || listed || reading || !open.startsWith("s_") || roots.has(open);
+  const known = open ? knownRoot(open) : undefined;
+  const direct = !open || listed || reading || !open.startsWith("s_") || known !== undefined;
   const [found, setFound] = useState<{ of: string; root: string } | null>(null);
   useEffect(() => {
     if (direct || !open) return;
@@ -206,7 +217,7 @@ export function useRecentsRow(
   }, [open, direct]);
   if (!open) return null;
   if (listed) return open;
-  if (roots.has(open)) return roots.get(open) ?? open;
+  if (known !== undefined) return known;
   if (!open.startsWith("s_")) return open;
   return found?.of === open ? found.root : null;
 }

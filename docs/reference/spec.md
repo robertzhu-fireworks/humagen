@@ -834,7 +834,7 @@ spec:
         name: lead
         provider: anthropic     # a model, never a nickname: the chain is the agent's own
         model: claude-sonnet-5-5
-        fallbacks: [{provider: openai, model: gpt-5.1}]
+        fallbacks: [{provider: openai, model: gpt-6.2-sol}]
         system_prompt: You coordinate work.
         access: {spawn: [helper]}
         tools: [use_skill]
@@ -966,6 +966,12 @@ models:
 | `service_account` | anthropic: `svac_...`; openai | openai only | anthropic: the rule's target |
 | `workspace` | anthropic | no, `wrkspc_...` or `default` | the rule decides |
 | `identity_provider` | openai | yes | |
+
+A refused exchange reports its cause to `fallback_on`: `auth` when the
+provider or the metadata server refuses the identity, `rate_limit` for a 429,
+and `unavailable` for a timeout, a 5xx or an unreachable metadata server. A
+policy with `fallback_on: [unavailable, rate_limit]` moves on to its next
+model for the last two, and stops on `auth`.
 
 - `gcp` asks the metadata server for an ID token with the `audience` and
   `format=full`, so the token carries the service account's `email`. On GKE
