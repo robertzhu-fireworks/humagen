@@ -15,8 +15,8 @@ import (
 // WorkingActivity names a recorded turn segment and the attempt whose files
 // it produced. A retry uses the same key and a different attempt.
 type WorkingActivity struct {
-	Tenant, Thread, Key string
-	Attempt             int
+	Tenant, Thread, Run, Key string
+	Attempt                  int
 }
 
 // WorkingOutcome is the result of publishing one recorded activity. A
@@ -35,16 +35,20 @@ type RefusedChange struct {
 func workingPinPrefix(tree Tree) string { return tree.Key() + "#pin/" }
 
 func (a WorkingActivity) valid() error {
-	if a.Tenant == "" || a.Key == "" || a.Attempt < 1 {
-		return fmt.Errorf("%w: a working activity needs a tenant, key and attempt", ErrInvalid)
+	if a.Tenant == "" || a.Run == "" || a.Key == "" || a.Attempt < 1 {
+		return fmt.Errorf("%w: a working activity needs a tenant, run, key and attempt", ErrInvalid)
 	}
 	return Files(a.Thread).Valid()
 }
 
 func (a WorkingActivity) keys() (pin, stage, result string) {
 	tree := Files(a.Thread)
-	id := hashOf([]byte(a.Key))
+	id := hashOf([]byte(a.Run)) + "/" + hashOf([]byte(a.Key))
 	return workingPinPrefix(tree) + id, tree.Key() + "#stage/" + id + "/" + strconv.Itoa(a.Attempt), tree.Key() + "#published/" + id
+}
+
+func closedWorkingRunKey(tree Tree, run string) string {
+	return tree.Key() + "#finished/" + hashOf([]byte(run))
 }
 
 // InstallWorkingActivity installs the durable base the first attempt pinned.
@@ -55,8 +59,15 @@ func (s *Store) InstallWorkingActivity(ctx context.Context, a WorkingActivity, t
 	}
 	tree := Files(a.Thread)
 	pin, _, published := a.keys()
+	closed := closedWorkingRunKey(tree, a.Run)
 	var installed Installed
 	err := state.Retry(func() error {
+		if _, err := s.st.Lookup(ctx, nsTrees, a.Tenant, closed); !errors.Is(err, state.ErrNotFound) {
+			if err == nil {
+				return fmt.Errorf("%w: the run's working activity ended", ErrInvalid)
+			}
+			return err
+		}
 		if err := s.workingRecord(ctx, a.Tenant, pin, &installed); !errors.Is(err, state.ErrNotFound) {
 			return err
 		}
@@ -79,11 +90,13 @@ func (s *Store) InstallWorkingActivity(ctx context.Context, a WorkingActivity, t
 		if rev == state.Missing {
 			h.Indexed, h.Gen = true, rand.Text()
 		}
+		h.Touched = s.now().UTC()
 		head, _ := json.Marshal(h)
 		if err := s.mark(ctx, a.Tenant, tree); err != nil {
 			return err
 		}
 		return s.st.Write(ctx, nsTrees,
+			state.Create(a.Tenant, closed, []byte("{}")), state.Delete(a.Tenant, closed),
 			state.Create(a.Tenant, published, []byte("{}")), state.Delete(a.Tenant, published),
 			state.Create(a.Tenant, pin, raw), state.PutAt(a.Tenant, headKey(tree), head, rev))
 	})
@@ -91,6 +104,44 @@ func (s *Store) InstallWorkingActivity(ctx context.Context, a WorkingActivity, t
 		return err
 	}
 	return s.install(ctx, installed, target, nil)
+}
+
+// DiscardWorkingRun removes pins and staged changes from a terminal run.
+// The caller must check the durable run ledger before calling. Receipts still
+// retain the outcome and refused copies of activities that were published.
+func (s *Store) DiscardWorkingRun(ctx context.Context, tenant, thread, run string) error {
+	tree := Files(thread)
+	if err := tree.Valid(); err != nil {
+		return err
+	}
+	if tenant == "" || run == "" {
+		return fmt.Errorf("%w: discarding working files needs a tenant and run", ErrInvalid)
+	}
+	if err := s.st.Write(ctx, nsTrees, state.Put(tenant, closedWorkingRunKey(tree, run), []byte("true"))); err != nil {
+		return err
+	}
+	id := hashOf([]byte(run)) + "/"
+	for _, prefix := range []string{workingPinPrefix(tree) + id, tree.Key() + "#stage/" + id} {
+		for {
+			records, next, err := s.st.List(ctx, nsTrees, tenant, state.Query{Prefix: prefix, Limit: MaxPage})
+			if err != nil {
+				return err
+			}
+			ops := make([]state.Op, 0, len(records))
+			for _, rec := range records {
+				ops = append(ops, state.Delete(tenant, rec.Key))
+			}
+			if len(ops) > 0 {
+				if err := s.st.Write(ctx, nsTrees, ops...); err != nil {
+					return err
+				}
+			}
+			if next == "" {
+				break
+			}
+		}
+	}
+	return nil
 }
 
 // StageWorkingActivity captures a successful attempt's changes while its

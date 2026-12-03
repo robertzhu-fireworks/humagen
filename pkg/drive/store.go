@@ -88,6 +88,8 @@ type headRecord struct {
 	Tree    Tree  `json:"tree"`
 	Version int64 `json:"version"`
 	Oldest  int64 `json:"oldest"`
+	// Touched is the last access to a conversation's working files.
+	Touched time.Time `json:"touched_at,omitzero"`
 	// Gen names this life of the tree: a tree dropped and written again
 	// starts its versions at 1 under a new one, so a cached version is
 	// never taken for another life's. A head written before generations
@@ -687,6 +689,9 @@ func (s *Store) mutate(ctx context.Context, tenant string, tree Tree, fn func(t 
 			out.version = cur
 			return nil
 		}
+		if tree.Kind == FilesKind {
+			next.Touched = s.now().UTC()
+		}
 		raw, _ := json.Marshal(next)
 		if rev == state.Missing {
 			// The directory lists the tree before its head exists, so a
@@ -1159,6 +1164,10 @@ func (s *Store) Delist(ctx context.Context, tenant string, tree Tree) error {
 // other trees may share it. The tree stays listed, as an empty tree. Origin
 // is reported to watchers.
 func (s *Store) Drop(ctx context.Context, tenant string, tree Tree, origin string) error {
+	return s.drop(ctx, tenant, tree, origin, time.Time{})
+}
+
+func (s *Store) drop(ctx context.Context, tenant string, tree Tree, origin string, before time.Time) error {
 	if err := tree.Valid(); err != nil {
 		return err
 	}
@@ -1169,12 +1178,18 @@ func (s *Store) Drop(ctx context.Context, tenant string, tree Tree, origin strin
 		if err != nil {
 			return err
 		}
+		if !before.IsZero() && (rev == state.Missing || !h.Touched.Before(before)) {
+			return nil
+		}
 		if tree.Kind == FilesKind {
 			pins, _, err := s.st.List(ctx, nsTrees, tenant, state.Query{Prefix: workingPinPrefix(tree), Limit: 1})
 			if err != nil {
 				return err
 			}
 			if len(pins) != 0 {
+				if !before.IsZero() {
+					return nil
+				}
 				return fmt.Errorf("%w: working files are pinned by a run", ErrConflict)
 			}
 		}

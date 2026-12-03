@@ -6,7 +6,9 @@ import (
 	"os"
 	"reflect"
 	"testing"
+	"time"
 
+	"github.com/urmzd/humagen/pkg/blob"
 	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/state/statetest"
@@ -26,7 +28,7 @@ func TestWorkingActivityUsesPinnedBaseAndPublishesOnlyRecordedAttempt(t *testing
 			}
 		}
 		write("plan.md", "original")
-		activity := drive.WorkingActivity{Tenant: "acme", Thread: "room", Key: "run:agent#1", Attempt: 1}
+		activity := drive.WorkingActivity{Tenant: "acme", Thread: "room", Run: "run", Key: "run:agent#1", Attempt: 1}
 		first := workingTarget(t)
 		if err := one.InstallWorkingActivity(ctx, activity, first); err != nil {
 			t.Fatal(err)
@@ -99,4 +101,44 @@ func workingTarget(t *testing.T) drive.Target {
 	}
 	t.Cleanup(func() { _ = root.Close() })
 	return drive.RootTarget(root)
+}
+
+func TestTerminalRunReleasesAbandonedWorkingFilesForExpiry(t *testing.T) {
+	ctx := t.Context()
+	now := at
+	d, err := drive.Open(state.NewMemory(), blob.NewMemory(), drive.WithClock(func() time.Time { return now }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree := drive.Files("room")
+	if _, err := d.Commit(ctx, "acme", drive.System, tree, drive.CommitInput{Base: 0, Changes: []drive.Change{put("file", "old")}}); err != nil {
+		t.Fatal(err)
+	}
+	activity := drive.WorkingActivity{Tenant: "acme", Thread: "room", Run: "stopped", Key: "stopped:agent", Attempt: 1}
+	target := workingTarget(t)
+	if err := d.InstallWorkingActivity(ctx, activity, target); err != nil {
+		t.Fatal(err)
+	}
+	if err := target.WriteFile("work/rejected", []byte("stopped")); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.StageWorkingActivity(ctx, activity, target); err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(8 * 24 * time.Hour)
+	v, err := d.OpenWorkingFiles(ctx, "acme", "room", now.Add(-7*24*time.Hour))
+	if err != nil || len(v.Entries) != 1 || v.Entries[0].Path != "file" {
+		t.Fatalf("file disappeared while an attempt needed its base: %+v, %v", v, err)
+	}
+	if err := d.DiscardWorkingRun(ctx, "acme", "room", "stopped"); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.InstallWorkingActivity(ctx, activity, workingTarget(t)); !errors.Is(err, drive.ErrInvalid) {
+		t.Fatalf("terminal run opened another working copy: %v", err)
+	}
+	now = now.Add(8 * 24 * time.Hour)
+	v, err = d.OpenWorkingFiles(ctx, "acme", "room", now.Add(-7*24*time.Hour))
+	if err != nil || len(v.Entries) != 0 {
+		t.Fatalf("files after expiry = %+v, %v", v, err)
+	}
 }

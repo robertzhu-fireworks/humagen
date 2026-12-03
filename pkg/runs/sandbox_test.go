@@ -74,3 +74,32 @@ func TestRecordSandboxMergesBoundsAndWritesThrough(t *testing.T) {
 		}
 	})
 }
+
+func TestRecordSandboxActivityDeduplicatesOverflowAfterRestart(t *testing.T) {
+	statetest.Each(t, func(t *testing.T, open func(*testing.T) state.Store) {
+		st := open(t)
+		x, err := Open(st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		record(t, x, "acme", "r1", "lead", "api", 0, nil)
+		files := make([]SandboxFile, MaxSandboxFiles+1)
+		for i := range files {
+			files[i] = SandboxFile{Path: fmt.Sprintf("file-%d", i), Size: 1}
+		}
+		if err := x.RecordSandboxActivity("acme", "r1", "activity", false, files, []string{"conflict"}); err != nil {
+			t.Fatal(err)
+		}
+		y, err := Open(st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := y.RecordSandboxActivity("acme", "r1", "activity", false, files, []string{"conflict"}); err != nil {
+			t.Fatal(err)
+		}
+		got, err := y.Get("acme", "r1")
+		if err != nil || got.Sandbox == nil || got.Sandbox.More != 1 || len(got.Sandbox.Conflicts) != 1 {
+			t.Fatalf("sandbox after replay = %+v, %v", got.Sandbox, err)
+		}
+	})
+}
