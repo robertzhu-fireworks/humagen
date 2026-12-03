@@ -28,6 +28,7 @@ import (
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/ready"
 	"github.com/urmzd/humagen/internal/release"
+	"github.com/urmzd/humagen/internal/webui"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/alerts"
 	"github.com/urmzd/humagen/pkg/blob"
@@ -345,6 +346,11 @@ func serve(o Options, args []string, d serveDefaults) error {
 	brand, err := branding.Load(file.cfg)
 	if err != nil {
 		return err
+	}
+	// A release binary carries the console: serve it when neither -web nor
+	// the file names one, so a binary on a host needs no other files.
+	if serves && *webDir == "" && !given(fs, "web") && webui.Embedded() {
+		*webDir = embeddedWebDir()
 	}
 	// Said once every flag is known: a console -web or the file names is
 	// served, and one turned off was turned off on purpose.

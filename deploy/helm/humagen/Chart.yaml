@@ -2,11 +2,15 @@ apiVersion: v2
 name: humagen
 description: The Humagen agent platform, one process serving the API, sign-in, the event stream and the web console.
 type: application
-# The chart's own version. Bump it when a template or values.yaml changes.
+# The chart's own version in the repository. Bump it when a template or
+# values.yaml changes. A release packages the chart with the release's
+# version as both version and appVersion and pushes it to
+# oci://ghcr.io/urmzd/charts/humagen, so a published chart pulls the image of
+# its own release.
 version: 0.4.0
-# The default image tag: the first release under the new name, the oldest
-# that reads the spec this chart writes (api_version humagen/v1). Release
-# tooling does not bump it; any later image reads that spec too. Raise it
+# The default image tag for the chart used from a checkout: the first release
+# under the new name, the oldest that reads the spec this chart writes
+# (api_version humagen/v1). Any later image reads that spec too. Raise it
 # when the chart needs something a newer image adds.
 appVersion: "0.21.0"
 home: https://github.com/urmzd/humagen

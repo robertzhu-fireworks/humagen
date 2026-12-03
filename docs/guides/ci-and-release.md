@@ -38,8 +38,10 @@ push to main
   -> tested: a successful CI run on this exact tree?
        yes -> release
        no  -> ci (the whole CI, again) -> release
-  -> release: urmzd/sr tags the version
-  -> image: build once, push to Artifact Registry
+  -> release: urmzd/sr tags the version and writes the GitHub release
+  -> image: build once, push to Artifact Registry, copy to ghcr.io/urmzd/humagen
+       -> chart: package deploy/helm/humagen at the version, push to oci://ghcr.io/urmzd/charts
+  -> binaries: build the console and the binaries, attach them to the release
 ```
 
 **The rule: a tree is never tagged before CI has passed on that tree.**
@@ -86,3 +88,35 @@ The deploy in urmzd/infra (`gcp-humagen.yml`, the Images job) builds
 `humagen:<humagen_ref>` only when that tag is missing. Set `humagen_ref` to
 a release tag, or to a release commit's full SHA, and the deploy uses the
 pushed image. Any other ref is built from source there, as before.
+
+## What a release publishes
+
+| Job | Publishes | Where |
+|-----|-----------|-------|
+| Release | Tag `vX.Y.Z`, floating `vX`, changelog, GitHub release | This repository |
+| Image | The image, built once | Artifact Registry (private, for the GKE deploy) |
+| Image | The same digest, tagged `X.Y.Z`, `vX.Y.Z`, `latest` | `ghcr.io/urmzd/humagen` (public) |
+| Chart | The chart, `version` and `appVersion` both `X.Y.Z` | `oci://ghcr.io/urmzd/charts/humagen` |
+| Binaries | `humagen_{linux,darwin}_{amd64,arm64}.tar.gz`, `install.sh`, `SHA256SUMS` | The GitHub release |
+
+sr writes the version into the `package.json` files and the changelog and
+makes the release commit. It does not build or upload anything here: the jobs
+after it check out the tag, so what they build carries that commit's
+changelog and version. The Go module needs no publishing; the tag is the
+version `go get` resolves.
+
+The binaries carry the web console: the job builds `apps/web/dist`, copies it
+to `internal/webui/dist` and builds with `-tags embedweb` (`make
+release-build` locally). They do not carry the Slack app, which runs under
+Node from `apps/slack`; the image has it.
+
+GHCR jobs sign in with the workflow's own token (`packages: write`), so no
+secret is stored. A package GitHub creates on its first push is private: make
+`humagen` and `charts/humagen` public once, in each package's settings, and
+link them to this repository. Until then pulls need a token.
+
+The image and chart jobs re-run safely: `imagetools create` points the tags at
+the same digest, and `helm push` of the same version replaces it. The binaries
+job uploads with `--clobber`. If a job fails after the tag exists, re-run that
+job from the run's page.
+
