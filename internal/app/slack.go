@@ -194,12 +194,19 @@ func mintSlackCredentials(mode string, authn *httpapi.Authn, apps []*slackApp) e
 	return nil
 }
 
-// slackDir finds the Slack app: HUMAGEN_SLACK_APP_DIR, else apps/slack (its
-// sources) or slack (sources or a bundle) under the working directory or
-// beside the binary, else the bundle a release binary carries
-// (internal/slackapp), written to the cache directory.
+// slackDir uses an explicitly configured app first, then the release
+// binary's own bundle. Development builds look for the app's sources under
+// the working directory or beside the binary.
 func slackDir(getenv func(string) string) string {
 	if d := strings.TrimSpace(getenv("HUMAGEN_SLACK_APP_DIR")); d != "" {
+		return d
+	}
+	if slackapp.Embedded() {
+		d, err := slackapp.Dir()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "humagen: cannot write the built-in Slack app: %v\n", err)
+			return ""
+		}
 		return d
 	}
 	for _, r := range searchRoots() {
@@ -207,24 +214,16 @@ func slackDir(getenv func(string) string) string {
 			if _, err := os.Stat(filepath.Join(c, "src", "main.ts")); err == nil {
 				return c
 			}
-			if isBundle(c) {
-				return c
-			}
 		}
 	}
-	d, err := slackapp.Dir()
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "humagen: cannot write the built-in Slack app: %v\n", err)
-		return ""
-	}
-	return d
+	return ""
 }
 
 // isBundle reports whether dir holds the Slack app bundled into one file,
 // which runs with Node.js alone.
 func isBundle(dir string) bool {
 	st, err := os.Stat(filepath.Join(dir, slackapp.Bundle))
-	return err == nil && !st.IsDir()
+	return err == nil && st.Mode().IsRegular()
 }
 
 // slackPassEnv are the variables of this process the Slack app is given when
