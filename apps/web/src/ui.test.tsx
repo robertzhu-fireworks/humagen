@@ -1914,7 +1914,9 @@ test("SessionGauge: the bottom edge follows the binding limit, and without one i
 
 test("every custom property the console reads is one it defines", () => {
   const dir = new URL("./", import.meta.url);
-  const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+  const css = ["./styles.css", "../../../packages/render-web/src/foundation.css"]
+    .map((file) => readFileSync(new URL(file, dir), "utf8"))
+    .join("\n");
   const sources = readdirSync(dir).filter((f) => /\.(tsx|ts)$/.test(f) && !f.includes(".test."));
   const code = sources.map((f) => readFileSync(new URL(f, dir), "utf8")).join("\n");
   // Defined in the stylesheet, or set inline on an element as a custom property.

@@ -17,7 +17,6 @@ import {
   site,
   sizing,
   steps,
-  why,
 } from "../content/site.ts";
 import { terms, termsDate } from "../content/terms.ts";
 
@@ -26,12 +25,23 @@ const fence = (lang: string, text: string) => `\`\`\`${lang}\n${text}\n\`\`\``;
 
 export function llmsTxt(): string {
   const out: string[] = [];
-  out.push(`# ${site.name}`, "", `> ${site.summary}`, "", hero.lede, "", hero.status, "");
+  out.push(
+    `# ${site.name}`,
+    "",
+    `> ${site.summary}`,
+    "",
+    hero.audience,
+    hero.lede,
+    "",
+    hero.status,
+    "",
+  );
 
   out.push("## Pages", "");
   out.push(`- [${pages.home.title}](${url(pages.home.path)}): ${pages.home.description}`);
   out.push(`- [${pages.deploy.title}](${url(pages.deploy.path)}): ${pages.deploy.description}`);
   out.push(`- [${pages.terms.title}](${url(pages.terms.path)}): ${pages.terms.description}`);
+  out.push(`- [Releases](${site.releases}): dated release history`);
   out.push(`- [Source on GitHub](${site.repo}): code, docs and issues, ${site.license}`);
   out.push(`- [Spec reference](${doc("docs/reference/spec.md")}): every setting`);
   out.push(`- [Documentation](${docs.href}): guides, architecture and reference`);
@@ -41,11 +51,6 @@ export function llmsTxt(): string {
   for (const p of [points.together, points.operate, ...points.grid]) {
     out.push(`- **${p.title}.** ${p.body}`);
   }
-  out.push("");
-
-  out.push(`## ${why.heading}`, "", ...why.intro.flatMap((p) => [p, ""]));
-  out.push(`| ${why.columns.join(" | ")} |`, `|${why.columns.map(() => "---").join("|")}|`);
-  for (const r of why.rows) out.push(`| ${r.join(" | ")} |`);
   out.push("");
 
   out.push(`## ${selfHost.heading}`, "", selfHost.intro, "");

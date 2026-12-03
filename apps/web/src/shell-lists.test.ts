@@ -14,7 +14,7 @@ test("a session's page reads none of the workspace's lists: only what it shows",
 
 test("each list is read on the pages that show it", () => {
   assert.deepEqual(lists("/agents"), ["analytics"]);
-  assert.deepEqual(lists("/automations"), ["schedules"]);
+  assert.deepEqual(lists("/automations"), []); // Automations reads its own schedules on demand.
   assert.deepEqual(lists("/knowledge"), ["sources"]);
 });
 

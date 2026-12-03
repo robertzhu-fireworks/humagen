@@ -8,21 +8,9 @@ import usageLight from "../assets/console/usage-light.png";
 import Agent from "../components/Agent.astro";
 import Icon from "../components/Icon.astro";
 import Shot from "../components/Shot.astro";
-import {
-  actions,
-  closing,
-  docs,
-  hero,
-  pages,
-  points,
-  roster,
-  screens,
-  selfHost,
-  site,
-  why,
-} from "../content/site";
+import { actions, hero, pages, points, roster, screens, selfHost, site } from "../content/site";
 import Base from "../layouts/Base.astro";
-import { type IconName, markIntro, outlineButton, primaryButton } from "../lib/console";
+import { markIntro, outlineButton, primaryButton } from "../lib/console";
 import { inline } from "../lib/inline";
 import { ogImage } from "../lib/og";
 
@@ -50,18 +38,19 @@ const body = "site-text text-aui-base text-aui-muted";
     <section
       aria-labelledby="hero-title"
       data-reveal-group
-      class="flex flex-col items-center gap-5 overflow-x-clip px-5 pt-12 pb-14 text-center md:px-10 md:pt-16 md:pb-20"
+      class="flex flex-col items-center gap-4 overflow-x-clip px-5 pt-10 pb-12 text-center md:px-10 md:pt-12 md:pb-16"
     >
       <!-- The mark lands once, above the headline. The headline does not wait for it. -->
       <div class="mb-2 [--mark-intro-size:4rem] md:[--mark-intro-size:5.5rem]" set:html={markIntro()} />
       <h1
         id="hero-title"
         data-reveal
-        class="humagen-display max-w-[16ch] text-balance text-[2.25rem] leading-[1.08] font-semibold tracking-[-0.025em] text-aui-fg sm:text-[3rem] lg:text-[4.25rem]"
+        class="humagen-display max-w-[16ch] text-balance text-[length:var(--foundation-hero-size)] leading-[1.08] font-semibold text-aui-fg"
       >
         {hero.title}
       </h1>
-      <p data-reveal class="max-w-[58ch] text-balance text-aui-lg text-aui-muted">{hero.lede}</p>
+      <p class="max-w-[58ch] text-balance text-aui-lg text-aui-fg">{hero.audience}</p>
+      <p class="max-w-[58ch] text-balance text-aui-base text-aui-muted">{hero.lede}</p>
       <div data-reveal class="flex flex-wrap items-center justify-center gap-x-5 gap-y-3 pt-2">
         <a class={primaryButton} href={pages.deploy.path}>{actions.deploy}</a>
         <a class="site-link inline-flex min-h-9 items-center gap-1.5 text-aui-base text-aui-fg" href={site.repo}>
@@ -69,9 +58,12 @@ const body = "site-text text-aui-base text-aui-muted";
           <Icon name="external" />
         </a>
       </div>
-      <p data-reveal class="text-aui-xs text-aui-muted">{hero.status}</p>
-      <figure data-reveal class="m-0 w-full pt-8 text-left">
-        <div class={`${shot} shadow-aui-md`}>
+      <p class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-aui-xs text-aui-muted">
+        <span>{hero.status}</span>
+        <a class="site-link" href={site.releases}>{hero.releases}</a>
+      </p>
+      <figure class="m-0 w-full pt-2 text-left">
+        <div class={`${shot} site-demo shadow-aui-md`}>
           {
             (["light", "dark"] as const).map((t) => (
               <video
@@ -80,10 +72,12 @@ const body = "site-text text-aui-base text-aui-muted";
                 width="1600"
                 height="1000"
                 muted
+                controls
                 loop
                 playsinline
                 preload="none"
                 poster={`/demo/demo-${t}.jpg`}
+                style={`--demo-poster: url("/demo/demo-${t}.jpg")`}
                 aria-label={screens.demo.label}
               >
                 <source src={`/demo/demo-${t}.mp4`} type="video/mp4" />
@@ -156,66 +150,6 @@ const body = "site-text text-aui-base text-aui-muted";
       </figure>
     </section>
 
-    <section aria-labelledby="grid-title" data-reveal-group class={section}>
-      <h2 id="grid-title" data-reveal class={h2}>What it does</h2>
-      <ul
-        data-reveal
-        class="mt-8 grid gap-px overflow-hidden rounded-aui-lg border border-aui-border bg-aui-border sm:grid-cols-2 lg:grid-cols-4"
-      >
-        {
-          points.grid.map((p) => (
-            <li class="site-cell flex flex-col gap-1.5 bg-aui-bg p-5">
-              <span class="flex items-center gap-2 text-aui-base font-medium text-aui-fg">
-                <Icon name={p.icon as IconName} class="text-aui-muted" />
-                {p.title}
-              </span>
-              <span class="site-text text-aui-sm text-aui-muted" set:html={inline(p.body)} />
-            </li>
-          ))
-        }
-      </ul>
-    </section>
-
-    <section
-      aria-labelledby="why-title"
-      data-reveal-group
-      class={`${section} grid gap-8 lg:grid-cols-[1fr_1.3fr] lg:gap-12`}
-    >
-      <div data-reveal class="flex flex-col gap-3">
-        <h2 id="why-title" class={h2}>{why.heading}</h2>
-        {why.intro.map((p) => <p class={body}>{p}</p>)}
-      </div>
-      <div
-        data-reveal
-        class="glass overflow-x-auto rounded-aui-lg"
-        role="region"
-        aria-labelledby="why-table-title"
-        tabindex="0"
-      >
-        <table class="w-full border-collapse text-left text-aui-sm">
-          <caption id="why-table-title" class="sr-only">{why.caption}</caption>
-          <thead>
-            <tr class="border-b border-aui-border text-aui-xs text-aui-muted">
-              <th scope="col" class="px-3.5 py-2.5 font-medium"><span class="sr-only">Aspect</span></th>
-              <th scope="col" class="px-3.5 py-2.5 font-medium">{why.columns[1]}</th>
-              <th scope="col" class="px-3.5 py-2.5 font-medium">{why.columns[2]}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {
-              why.rows.map(([aspect, ours, theirs]) => (
-                <tr class="border-aui-border align-top not-last:border-b">
-                  <th scope="row" class="px-3.5 py-3 font-medium text-aui-fg">{aspect}</th>
-                  <td class="px-3.5 py-3 text-aui-fg">{ours}</td>
-                  <td class="px-3.5 py-3 text-aui-muted">{theirs}</td>
-                </tr>
-              ))
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
-
     <section id="self-host" aria-labelledby="selfhost-title" data-reveal-group class={section}>
       <div data-reveal class="flex flex-col gap-3">
         <h2 id="selfhost-title" class={h2}>{selfHost.heading}</h2>
@@ -239,21 +173,6 @@ const body = "site-text text-aui-base text-aui-muted";
       </div>
     </section>
 
-    <section aria-labelledby="closing-title" data-reveal-group class={`${section} text-center`}>
-      <div data-reveal>
-        <h2 id="closing-title" class="humagen-display mx-auto max-w-[22ch] text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.02em] text-aui-fg md:text-[2.5rem]">
-          {closing.heading}
-        </h2>
-        <p class={`${body} mx-auto mt-4 max-w-[56ch]`}>{closing.body}</p>
-        <div class="mt-7 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
-          <a class={outlineButton} href={site.repo}>
-            {actions.github}
-            <Icon name="external" />
-          </a>
-          <a class="site-link inline-flex min-h-9 items-center text-aui-base text-aui-fg" href={docs.href}>Read the docs</a>
-        </div>
-      </div>
-    </section>
   </div>
   <script>
     // The hero recording plays in the reader's theme, and only with motion
@@ -261,6 +180,8 @@ const body = "site-text text-aui-base text-aui-muted";
     const videos = [...document.querySelectorAll<HTMLVideoElement>("video[data-demo]")];
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     const dark = matchMedia("(prefers-color-scheme: dark)");
+    let inView = false;
+    const started = new WeakSet<HTMLVideoElement>();
     const show = () => {
       for (const v of videos) {
         const visible = v.offsetParent !== null;
@@ -268,17 +189,24 @@ const body = "site-text text-aui-base text-aui-muted";
           v.pause();
           continue;
         }
-        v.controls = still.matches;
         if (still.matches) {
           v.pause();
           continue;
         }
-        v.preload = "auto";
-        v.play().catch(() => {
-          v.controls = true;
-        });
+        if (!inView) continue;
+        if (!started.has(v)) {
+          started.add(v);
+          v.play().catch(() => {});
+        }
       }
     };
+    const frame = document.querySelector(".site-demo");
+    if (frame) {
+      new IntersectionObserver(([entry]) => {
+        inView = entry.isIntersecting;
+        show();
+      }).observe(frame);
+    }
     show();
     still.addEventListener("change", show);
     dark.addEventListener("change", show);

@@ -20,10 +20,10 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="showcase/demo-dark.png">
-    <img src="showcase/demo-light.png" alt="The withhumagen.com home page: the headline The control plane for your team's agents, the Deploy Your Own button and the console below it" width="80%">
+    <img src="showcase/demo-light.png" alt="The Humagen homepage with the deployment links and a recorded console session below the headline" width="80%">
   </picture>
 </p>
-<p align="center"><em>The live site in Chrome at 1280 × 800, light and dark. Unedited.</em></p>
+<p align="center"><em>The homepage preview in Chrome at 1280 × 800, light and dark.</em></p>
 
 ## Features
 
@@ -78,7 +78,7 @@ Run `make showcase` from the repository root. It records real console screens an
 - **Type** comes from `@humagen/render-web/fonts.css`: IBM Plex Sans for text and IBM Plex Mono for code, both under the SIL Open Font License 1.1 (`public/licenses/`).
 - **Icons, the mark, agent initials and buttons** render to static markup at build time through `src/lib/console.ts`. React runs only during the build.
 - **Favicons** in `public/` are copies of `apps/web/public`. A test fails if they drift.
-- **One primary button per page,** in the accent. Everything else is an outline button or a text link.
+- **One filled primary button per page.** Use the console’s neutral primary colors. Use outline buttons or text links for secondary actions.
 - **Copy** follows `packages/components/src/copy.ts`: Title Case buttons, sentence case elsewhere.
 
 ## Development

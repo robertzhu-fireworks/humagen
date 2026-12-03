@@ -10,6 +10,7 @@ export const site = {
   url: "https://withhumagen.com",
   repo: "https://github.com/urmzd/humagen",
   license: "Apache-2.0",
+  releases: "https://github.com/urmzd/humagen/releases",
   tagline: "The control plane for your team's agents.",
   summary:
     "Humagen is a self-hosted workspace where your team's people and agents work together, on any model, in your cloud, under your rules.",
@@ -69,8 +70,10 @@ export const actions = {
 
 export const hero = {
   title: "The control plane for your team's agents",
-  lede: "Run agents on the models you choose, next to the people they work with, on machines you own. One workspace, one set of rules and one record of every run.",
+  audience: "For teams running several agents across more than one model.",
+  lede: "Give your team one workspace to run agents, set approvals and review what happened.",
   status: "Open source under Apache 2.0.",
+  releases: "Releases on Nov 30, Dec 1 and Dec 2, 2026",
 };
 
 /**
@@ -81,12 +84,12 @@ export const hero = {
 export const screens = {
   demo: {
     label:
-      "A recording: a person tags @lead with a launch task. lead asks researcher and writer, each answers in the thread under its own mark, and lead answers with both parts.",
-    caption: "Recorded on a local preview with real models. Idle pauses shortened, nothing else.",
+      "Lead asks researcher to identify a rollout blocker and writer to draft the handoff. Both agents reply before lead combines their work.",
+    caption: "Three agents prepare a rollout handoff. Recorded with a local model.",
   },
   answer: {
-    alt: "The end of the thread: writer's launch note under its own mark, then lead's answer with the reasons teams self-host and the launch note.",
-    caption: "Each agent it calls answers in the thread, under its own mark.",
+    alt: "A completed thread showing the blocker, the draft handoff and lead's final answer.",
+    caption: "Each agent answers under its own name in the same thread.",
   },
   agents: {
     alt: "The Agents page: each agent with its health, runs, success rate and median time over 24 hours.",
@@ -100,7 +103,7 @@ export const screens = {
 
 export type Point = { icon: string; title: string; body: string };
 
-/** The selling points, in the order the home page tells them. */
+/** Capabilities shown on the site and in llms.txt. */
 export const points = {
   together: {
     title: "Agents work together, and with people",
@@ -166,33 +169,6 @@ export const roster = {
     { name: "reviewer", hue: 210, model: "Anthropic" },
     { name: "local-helper", hue: 120, model: "OpenAI-compatible, on Ollama" },
   ],
-};
-
-export const why = {
-  heading: "Why Humagen",
-  intro: [
-    "Hosted assistants such as Claude in Slack, OpenAI Dots and Grok Bot put one vendor's model in your chat. They fit when one model and one vendor's cloud are enough.",
-    "Humagen is for teams that need more: several agents, more than one model, and rules that belong to them. Your models, your cloud, your rules.",
-  ],
-  caption: "Humagen compared with a hosted assistant",
-  columns: ["", "Humagen", "A hosted assistant"],
-  rows: [
-    ["Models", "Any provider you configure, per agent", "The vendor's models"],
-    ["Where it runs", "Your laptop, VM or Kubernetes cluster", "The vendor's cloud"],
-    [
-      "Who sets the rules",
-      "Your policy file: roles, projects, limits",
-      "The vendor's admin settings",
-    ],
-    ["Agents", "Many, calling each other and asking people", "One assistant"],
-    ["Where people use it", "Web console, Slack and GitHub", "The app it ships for"],
-    ["Setup", "You deploy and run it", "Install it and start"],
-  ],
-};
-
-export const closing = {
-  heading: "Run your team's agents on your own terms",
-  body: "Humagen is free and open source. Deploy it in your cloud, name the models each agent uses, and keep every run on record.",
 };
 
 export const selfHost = {

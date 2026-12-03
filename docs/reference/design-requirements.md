@@ -932,6 +932,11 @@ approval, disabled early approval, restoration, refusal and the combined menu.
   `TestTheProductsOwnSenderIsShownByItsBrandedName`, `TestFontFilesAreServedAndNamedInTheStylesheet`
   (`internal/platform`) and `apps/web/src/branding.test.ts`.
 
+The site and console use IBM Plex and the interface values in
+`packages/render-web/src/foundation.css`. The stylesheet defines type, spacing,
+border width and control sizes for the Humagen and O4VE public interfaces.
+O4VE keeps a checked-in copy for its static build.
+
 ### DES-024: Agent calls read as messages
 
 - A call from one agent to another (subagent, handoff or delegation, all
@@ -1553,6 +1558,13 @@ in one global list beside the automations.
 - Acceptance: the sidebar links Automations to `/automations`; the page shows
   schedules and no tablist; a session that asked for a watch lists it under
   Background in its Details with Stop, and another session does not.
+
+The Automations page shows a skeleton until schedules load. A schedule has one
+switch for its enabled state, with a status pill for readers. Run Now stays a
+separate action. Empty Upcoming and Recent runs sections stay hidden.
+`Automations.tsx` and `Schedules.tsx` implement these states. The UI pass
+captures the list, loading, empty, enabled, paused and failed updates at 1440
+and 390 in both themes.
 
 ### DES-087: A flat composer: one footer line, and waiting messages in the conversation
 
