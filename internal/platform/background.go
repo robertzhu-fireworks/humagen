@@ -252,6 +252,9 @@ func (p *Platform) startBackground(req runtime.Request, sp background.Spec) (str
 	if wire.Meta(run.Tag())[metaBackground] != "" {
 		return "", fmt.Errorf("%w: background work does not start more background work", auth.ErrForbidden)
 	}
+	if !who.Can(auth.RunsWrite) {
+		return "", fmt.Errorf("%w: starting background work needs %s", auth.ErrForbidden, auth.RunsWrite)
+	}
 	if th.Project == "" {
 		return "", fmt.Errorf("%w: this conversation is in no project, so its runs have nowhere to go", background.ErrInvalid)
 	}
@@ -494,6 +497,16 @@ func backgroundTag(id string, n int) string { return id + "-" + strconv.Itoa(n) 
 // startBackgroundRun starts a task's next run: of its agent, for its person,
 // in the conversation its runs are in.
 func (p *Platform) startBackgroundRun(ctx context.Context, tenant string, it background.Item, now time.Time) {
+	who := p.byPolicy(tenant, it.Owner)
+	if !who.Can(auth.RunsWrite) {
+		why := fmt.Sprintf("Starting another run needs %s in the workspace policy.", auth.RunsWrite)
+		ended, err := p.Background.BlockDue(tenant, it.ID, why, now)
+		if err == nil {
+			p.log.Warn("platform: the owner of a background task may no longer start runs", "tenant", tenant, "task", it.ID, "kind", it.Kind, "permission", auth.RunsWrite)
+		}
+		_ = p.backgroundEnded(tenant, ended, err)
+		return
+	}
 	n := it.Runs + 1
 	runID := runtime.RunID(tenant, backgroundTag(it.ID, n))
 	it, err := p.Background.Begin(tenant, it.ID, runID, now)
@@ -505,7 +518,6 @@ func (p *Platform) startBackgroundRun(ctx context.Context, tenant string, it bac
 		ended, err := p.Background.Abandon(tenant, it.ID, runID, p.now())
 		_ = p.backgroundEnded(tenant, ended, err)
 	}
-	who := p.byPolicy(tenant, it.Owner)
 	if err := p.MayPost(who, Place{Project: it.Project}); err != nil {
 		fail("the person may no longer work in the project", err)
 		return
