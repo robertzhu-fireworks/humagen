@@ -1100,11 +1100,7 @@ body {
 }
 .humagen-composer-bar { flex-wrap: wrap; }
 .humagen-composer-input { min-width: 0; }
-/*
- * On the narrowest phones the words take the row's first line and the
- * controls the line under it, so the box never shrinks to a letter now that
- * the approval mode is in the bar (DES-096).
- */
+/* Narrowest phones: the words get their own line (DES-096). */
 @container composer (max-width: 21rem) {
   .humagen-composer-row { flex-wrap: wrap; }
   .humagen-composer-row > .humagen-composer-input { order: -1; flex-basis: 100%; }

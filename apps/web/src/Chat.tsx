@@ -887,7 +887,6 @@ export function Chat({
         }
         hold={(text, files) => commandHold(text, files, commandsRefused)}
         hasMessages={!!threadId && path.length > 0}
-        // The approval mode is in the bar, before Send, wherever the composer is.
         inputEnd={approvalControl}
         footer={onLanding ? undefined : <ComposerFooter />}
         // An agent the project picked does not offer is not kept for it.
