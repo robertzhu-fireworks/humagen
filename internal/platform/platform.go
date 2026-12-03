@@ -1469,6 +1469,7 @@ func (p *Platform) observe(ctx context.Context, e event.Envelope) {
 		p.log.Error("platform: event could not be kept in the journal", "tenant", e.Tenant, "run", e.Run, "seq", e.Seq, "error", err)
 	}
 	if wire.IsJournalMessage(e.Type) {
+		p.observeJournalUsage(ctx, e)
 		return
 	}
 	if event.HasPrefix(e.Type, "run.usage") {
