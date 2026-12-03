@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -395,6 +396,7 @@ func TestRunHistoryProjectsOnlySaigeAssistantText(t *testing.T) {
 		event.MessageDelta{V: saigetypes.WireVersion, Kind: saigetypes.WirePartDelta, Data: json.RawMessage(`{"index":0,"text":"invalid","args":"unredacted"}`)},
 		unknown,
 		full,
+		event.Completed{Text: "done"},
 	}
 	for i, body := range bodies {
 		seq := i + 1
@@ -410,8 +412,9 @@ func TestRunHistoryProjectsOnlySaigeAssistantText(t *testing.T) {
 		t.Fatalf("replay = %d, complete = %v", res.StatusCode, replay["complete"])
 	}
 	events := replay["events"].([]any)
-	wantSeqs := []int{1, 2, 3, 5, 6}
-	wantText := []string{"", "old text", long, "typed text", "typed text"}
+	wantSeqs := []int{1, 2, 3, 5, 6, 13}
+	wantTypes := []string{event.TypeAccepted, event.TypeText, event.TypeText, event.TypeText, event.TypeText, event.TypeCompleted}
+	wantText := []string{"", "old text", long, "typed text", "typed text", "done"}
 	if len(events) != len(wantSeqs) {
 		t.Fatalf("event count = %d, want %d", len(events), len(wantSeqs))
 	}
@@ -422,7 +425,7 @@ func TestRunHistoryProjectsOnlySaigeAssistantText(t *testing.T) {
 			t.Errorf("event %d lost its envelope identity", i)
 		}
 		data := e["data"].(map[string]any)
-		if i == 0 && (e["type"] != event.TypeAccepted || len(data) != 0) || i > 0 && (e["type"] != event.TypeText || len(data) != 1 || data["text"] != wantText[i]) {
+		if e["type"] != wantTypes[i] || i == 0 && len(data) != 0 || i > 0 && (len(data) != 1 || data["text"] != wantText[i]) {
 			t.Errorf("event %d has type %v and unexpected data", i, e["type"])
 		}
 	}
@@ -439,6 +442,95 @@ func TestRunHistoryProjectsOnlySaigeAssistantText(t *testing.T) {
 			t.Errorf("other tenant reading %s = %d", route, res.StatusCode)
 		}
 	}
+}
+
+func TestRunHistorySplicesLiveWithoutSkippingLegacy(t *testing.T) {
+	f := newFixture(t)
+	acme := f.machine(t, "acme", everything...)
+	at := time.Now().UTC()
+	const opened = runtime.SeqAccepted + runtime.DefaultStride
+	const resumed = opened + runtime.DefaultStride
+	makeRun := func(name string) func(uint64, event.Body) {
+		t.Helper()
+		tag := wire.NewEvent(wire.Raise{ID: name, Tenant: "acme", Agent: "helper", Origin: runs.OriginAPI, At: at})
+		id := runtime.RunID(tag.Tenant, tag.ID)
+		if err := f.p.Runs.Record(id, tag, 1); err != nil {
+			t.Fatal(err)
+		}
+		return func(seq uint64, body event.Body) {
+			t.Helper()
+			e := event.Envelope{ID: fmt.Sprintf("%s:%d", id, seq), Source: "fiber://run/" + id, Type: body.Type(), Channel: tag.Channel,
+				Tenant: tag.Tenant, Agent: "helper", Run: id, Seq: seq, Time: at.Add(time.Duration(seq)), Data: body}
+			if err := f.p.Journal.Append(e, runs.OriginAPI); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	status := func(body event.Body) event.Message {
+		t.Helper()
+		m, ok, err := saigejournal.Record(body)
+		if err != nil || !ok {
+			t.Fatalf("status for %T = %v, %v", body, ok, err)
+		}
+		record, err := saigejournal.EncodeMessage(m, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return record
+	}
+	textDelta := func(text string) event.MessageDelta {
+		t.Helper()
+		body, err := saigejournal.EncodeDelta(saigetypes.PartDelta{Text: text})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return body
+	}
+	assertHistory := func(name, route string, want ...uint64) {
+		t.Helper()
+		path := "/api/runs/" + runtime.RunID("acme", name) + "/" + route
+		res, result := f.do(t, nil, "GET", path, acme, "")
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("%s = %d", path, res.StatusCode)
+		}
+		if route == "manifest" {
+			result = result["runs"].([]any)[0].(map[string]any)
+		}
+		var got []uint64
+		for _, raw := range result["events"].([]any) {
+			got = append(got, uint64(raw.(map[string]any)["seq"].(float64)))
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("%s sequences = %v, want %v", path, got, want)
+		}
+	}
+
+	write := makeRun("lagged-history")
+	write(runtime.SeqAccepted, event.Accepted{})
+	write(opened, event.Started{Attempt: 1})
+	write(opened+1, status(event.Started{Attempt: 1}))
+	write(opened+2, event.Text{Text: "older text"})
+	write(opened+3, textDelta("older text"))
+	write(opened+7, textDelta("legacy observer has fallen behind"))
+	write(resumed, status(event.Resumed{Attempt: 2}))
+	write(resumed+1, textDelta("message-only continuation"))
+	assertHistory("lagged-history", "events", 1, opened, opened+2)
+	assertHistory("lagged-history", "manifest", 1, opened, opened+2, opened+7, resumed+1)
+
+	// Once the earlier attempt's legacy observer has reached its close,
+	// the typed-only continuation cannot overtake a buffered legacy frame.
+	write(opened+4, event.ToolCall{ID: "tool", Name: "example", Phase: event.PhaseRequested})
+	write(opened+6, event.Text{Text: "legacy observer has fallen behind"})
+	write(resumed-1, event.Parked{Attempt: 1})
+	assertHistory("lagged-history", "events", 1, opened, opened+2, opened+4, opened+6, resumed-1, resumed+1)
+
+	write = makeRun("message-only-history")
+	write(runtime.SeqAccepted, status(event.Accepted{}))
+	write(opened, status(event.Started{Attempt: 1}))
+	write(opened+1, textDelta("first typed attempt"))
+	write(resumed, status(event.Resumed{Attempt: 2}))
+	write(resumed+1, textDelta("second typed attempt"))
+	assertHistory("message-only-history", "events", opened+1, resumed+1)
 }
 
 func TestNativePDFExportReadsTheExactConfinedVersion(t *testing.T) {

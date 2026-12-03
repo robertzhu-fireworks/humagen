@@ -81,7 +81,7 @@ func TestMovedHistoryDoesNotRevealPrivatePlacementMetadata(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		history := p.ShownAPIHistory(reader, []event.Envelope{{Tenant: tenant, Run: id, Type: delta.Type(), Data: delta}})
+		history := p.ShownAPIHistory(reader, []event.Envelope{{Tenant: tenant, Run: id, Type: delta.Type(), Data: delta}}, false)
 		if len(history) != 1 || history[0].Type != event.TypeText || string(history[0].Data) != `{"text":"reply from [Private context] in [Private context]"}` {
 			t.Fatalf("typed text projected from the moved conversation = %+v", history)
 		}

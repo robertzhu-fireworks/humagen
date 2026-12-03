@@ -229,7 +229,7 @@ func (s *Server) runEvents(w http.ResponseWriter, r *http.Request, who auth.Prin
 		s.problem(w, err)
 		return
 	}
-	events := s.P.ShownAPIHistory(who, held)
+	events := s.P.ShownAPIHistory(who, held, true)
 	ok(w, http.StatusOK, map[string]any{"events": shownEvents(s.P.Names(who.Tenant), events), "complete": complete(held)})
 }
 
@@ -291,7 +291,7 @@ func (s *Server) manifest(w http.ResponseWriter, r *http.Request, who auth.Princ
 			return
 		}
 		e.Complete = complete(held)
-		e.Events = shownEvents(s.P.Names(who.Tenant), s.P.ShownAPIHistory(who, held))
+		e.Events = shownEvents(s.P.Names(who.Tenant), s.P.ShownAPIHistory(who, held, false))
 		out = append(out, e)
 	}
 	s.Log.Info("httpapi: run exported", "tenant", who.Tenant, "run", r.PathValue("id"), "runs", len(out), "by", who.Subject)
