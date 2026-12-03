@@ -255,7 +255,11 @@ const [still] = films;
     wide.addEventListener("change", resize);
     still.addEventListener("change", resize);
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", resize);
-    for (const v of videos) v.addEventListener("loadedmetadata", queue);
+    for (const v of videos) {
+      v.addEventListener("loadedmetadata", queue);
+      // A scroll may land while a previous seek is still in flight.
+      v.addEventListener("seeked", queue);
+    }
     resize();
   </script>
 </Base>
