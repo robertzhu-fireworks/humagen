@@ -117,8 +117,12 @@ func (p *Platform) ShownAPIHistory(who auth.Principal, events []event.Envelope, 
 		}
 		typedDelta := e.Type == event.TypeMessageDelta
 		if typedDelta {
+			b, _ := e.Data.(event.MessageDelta)
+			if b.TextProvenance == event.TextTwin || b.LegacyTextSeq != 0 {
+				continue
+			}
 			text := assistantTextDelta(e)
-			if text == "" || i > 0 && legacyTextTwin(events[i-1], e, text) {
+			if text == "" || b.TextProvenance != event.TextSole && i > 0 && legacyTextTwin(events[i-1], e, text) {
 				continue
 			}
 			e.Type, e.Data = event.TypeText, event.Text{Text: text}
