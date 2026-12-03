@@ -5,7 +5,9 @@ import type {
   Scratchpad,
   ScratchpadList,
   WorkspaceFileContent,
+  WorkspaceFileHistory,
   WorkspaceFileList,
+  WorkspaceFileRestore,
   WorkspaceFileWrite,
 } from "../../../packages/client/src/generated/types.ts";
 import { ApiError } from "./api.ts";
@@ -18,7 +20,9 @@ export type {
   Scratchpad,
   ScratchpadList,
   WorkspaceFileContent,
+  WorkspaceFileHistory,
   WorkspaceFileList,
+  WorkspaceFileRestore,
   WorkspaceFileWrite,
 };
 export const MAX_WORKSPACE_FILE_BYTES = 2 * 1024 * 1024;
@@ -78,6 +82,13 @@ export const workspaceFiles = {
       `/api/artifacts?${new URLSearchParams({ thread, limit: "100" })}`,
     ),
   list: (thread: string) => request<WorkspaceFileList>("GET", at(thread)),
+  history: (thread: string, path: string, before: number, limit: number) =>
+    request<WorkspaceFileHistory>(
+      "GET",
+      `${at(thread)}/history?${new URLSearchParams({ path, before: String(before), limit: String(limit) })}`,
+    ),
+  restore: (thread: string, file: WorkspaceFileRestore) =>
+    request<void>("POST", `${at(thread)}/restore`, file),
   read: (thread: string, path: string) =>
     request<WorkspaceFileContent>("GET", `${at(thread)}/content?${new URLSearchParams({ path })}`),
   write: (thread: string, file: WorkspaceFileWrite) =>

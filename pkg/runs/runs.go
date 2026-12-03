@@ -409,6 +409,9 @@ type Run struct {
 	// (StartReview). It is kept on the run's record, so every process and
 	// every later read sees it.
 	reviewStarted bool
+	// sandboxActivities deduplicates publication projections of durable parts
+	// of a run, including creations beyond the visible sandbox file cap.
+	sandboxActivities []string
 	// tally sums the usage reported while the run works. final is set once
 	// the runtime's own figure has replaced it.
 	tally *event.Tally

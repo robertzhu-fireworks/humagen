@@ -6,6 +6,7 @@ import (
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/drive"
 )
 
 func (s *Server) workspaceFileRoutes(mux *http.ServeMux) {
@@ -15,6 +16,8 @@ func (s *Server) workspaceFileRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/threads/{id}/files", s.authed(auth.RunsRead, s.seenThread(s.workspaceFiles)))
 	mux.HandleFunc("GET /api/threads/{id}/files/content", s.authed(auth.RunsRead, s.seenThread(s.workspaceFile)))
 	mux.HandleFunc("GET /api/threads/{id}/files/raw", s.authed(auth.RunsRead, s.seenThread(s.workspaceFileBytes)))
+	mux.HandleFunc("GET /api/threads/{id}/files/history", s.authed(auth.RunsRead, s.seenThread(s.workspaceHistory)))
+	mux.HandleFunc("POST /api/threads/{id}/files/restore", s.authed(auth.RunsWrite, s.seenThread(s.restoreWorkspaceFile)))
 	mux.HandleFunc("PUT /api/threads/{id}/files/content", s.authed(auth.RunsWrite, s.seenThread(s.writeWorkspaceFile)))
 	mux.HandleFunc("DELETE /api/threads/{id}/files/content", s.authed(auth.RunsWrite, s.seenThread(s.deleteWorkspaceFile)))
 	mux.HandleFunc("POST /api/threads/{id}/files/publish", s.authed(auth.ArtifactsWrite, s.seenThread(s.publishWorkspaceFile)))
@@ -73,6 +76,36 @@ func (s *Server) workspaceFile(w http.ResponseWriter, r *http.Request, who auth.
 		return
 	}
 	ok(w, http.StatusOK, out)
+}
+
+func (s *Server) workspaceHistory(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	before, okBefore := queryInt(r, "before")
+	limit, okLimit := queryInt(r, "limit")
+	if !okBefore || !okLimit || before < 0 || limit < 0 || limit > drive.MaxPage {
+		fail(w, http.StatusBadRequest, "before is a version and limit is at most 100")
+		return
+	}
+	out, err := s.P.WorkspaceHistory(r.Context(), who, r.PathValue("id"), r.URL.Query().Get("path"), before, int(limit))
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	ok(w, http.StatusOK, out)
+}
+
+func (s *Server) restoreWorkspaceFile(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	if !s.workspaceFileThread(w, r, who) {
+		return
+	}
+	var in drive.WorkingRestore
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := s.P.RestoreWorkspaceFile(r.Context(), who, r.PathValue("id"), in); err != nil {
+		s.problem(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // workspaceFileBytes serves a working file as it is kept, text or not, under

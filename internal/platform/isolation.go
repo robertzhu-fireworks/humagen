@@ -68,8 +68,12 @@ func (p *Platform) runInstances(_ context.Context, req runtime.Request) *isolati
 	var files isolation.Files
 	var imageErr error
 	if req.RunID != "" {
+		var workspaceFiles isolation.Files = &runFiles{p: p, tenant: req.Tenant, run: req.RunID}
+		if durable := p.isolatedFiles(req); durable != nil {
+			workspaceFiles = durable
+		}
 		files = isolation.AllFiles(
-			&runFiles{p: p, tenant: req.Tenant, run: req.RunID},
+			workspaceFiles,
 			&runMemory{p: p, tenant: req.Tenant, run: req.RunID},
 			&runRepos{p: p, tenant: req.Tenant, run: req.RunID},
 		)
@@ -243,7 +247,7 @@ func (f *runFiles) Save(ctx context.Context, inst isolation.Instance) error {
 				errs, refused = append(errs, err), append(refused, err.Error())
 				continue
 			}
-			if dst.remove(name) == nil {
+			if dst.remove(ctx, name) == nil {
 				wrote = append(wrote, runs.SandboxFile{Path: name, Removed: true})
 			}
 		}
@@ -331,18 +335,24 @@ func (p *Platform) shellTool(req runtime.Request, action func(event.Action) erro
 			if !ok || !claim.Isolated() {
 				return "", fmt.Errorf("%w: the shell runs only in an isolated sandbox, and this deployment runs tools on its own host", ErrUnisolated)
 			}
-			inst, err := claim.Instance(ctx)
+			inst, files, unlock, err := p.workingInstance(ctx, req, claim)
 			if err != nil {
-				return "", fmt.Errorf("%w: the run's sandbox could not start: %v", ErrSandbox, err)
+				return "", fmt.Errorf("%w: the run's sandbox could not start: %w", ErrSandbox, err)
 			}
+			defer unlock()
 			out := &tail{max: MaxShellOutput}
 			st, err := inst.Exec(ctx, isolation.Command{Argv: []string{"sh", "-c", command}, Timeout: ShellTimeout, In: isolation.Workload},
 				isolation.Stdio{Stdout: out, Stderr: out})
 			if err != nil {
-				return "", fmt.Errorf("%w: the command did not run: %v", ErrSandbox, err)
+				return "", fmt.Errorf("%w: the command did not finish: %w", ErrSandbox, err)
 			}
 			if action != nil {
 				_ = action(event.Action{Name: ToolShell, Summary: fmt.Sprintf("Ran a command in the sandbox (exit %d)", st.Code)})
+			}
+			if files != nil {
+				if err := files.checkpoint(ctx, inst, false, p.now()); err != nil {
+					return "", fmt.Errorf("%w: the command exited %d but checkpointing failed: %w", ErrSandbox, st.Code, err)
+				}
 			}
 			return fmt.Sprintf("exit %d\n%s", st.Code, out.String()), nil
 		},

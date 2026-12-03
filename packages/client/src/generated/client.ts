@@ -326,8 +326,10 @@ import type {
   VoiceSpeechInput,
   VoiceTranscript,
   WorkspaceFileContent,
+  WorkspaceFileHistory,
   WorkspaceFileList,
   WorkspaceFilePublish,
+  WorkspaceFileRestore,
   WorkspaceFileWrite,
   WorkspaceImage,
   WorkspaceImages,
@@ -6128,6 +6130,56 @@ to that machine only, wherever the message is read.
     let path = "/api/threads/{id}/files";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     return this.rawRequest<WorkspaceFileList>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** List earlier versions of a working file */
+  async listWorkspaceFileHistory(id: string, path: string, before?: number, limit?: number, options?: RequestOptions): Promise<WorkspaceFileHistory> {
+    let _requestPath = "/api/threads/{id}/files/history";
+    _requestPath = _requestPath.replace("{id}", encodeURIComponent(String(id)));
+    const _q = new URLSearchParams();
+    if (path !== undefined && path !== null) _q.set("path", String(path));
+    if (before !== undefined && before !== null) _q.set("before", String(before));
+    if (limit !== undefined && limit !== null) _q.set("limit", String(limit));
+    const _qs = _q.toString();
+    if (_qs) _requestPath += `?${_qs}`;
+    return this.request<WorkspaceFileHistory>("GET", _requestPath, {
+      ...options,
+    });
+  }
+
+  async listWorkspaceFileHistoryRaw(id: string, path: string, before?: number, limit?: number, options?: RequestOptions): Promise<ApiResponse<WorkspaceFileHistory>> {
+    let _requestPath = "/api/threads/{id}/files/history";
+    _requestPath = _requestPath.replace("{id}", encodeURIComponent(String(id)));
+    const _q = new URLSearchParams();
+    if (path !== undefined && path !== null) _q.set("path", String(path));
+    if (before !== undefined && before !== null) _q.set("before", String(before));
+    if (limit !== undefined && limit !== null) _q.set("limit", String(limit));
+    const _qs = _q.toString();
+    if (_qs) _requestPath += `?${_qs}`;
+    return this.rawRequest<WorkspaceFileHistory>("GET", _requestPath, {
+      ...options,
+    });
+  }
+
+  /** Restore an earlier version of one working file */
+  async restoreWorkspaceFile(id: string, body: WorkspaceFileRestore, options?: RequestOptions): Promise<void> {
+    let path = "/api/threads/{id}/files/restore";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    await this.request<void>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async restoreWorkspaceFileRaw(id: string, body: WorkspaceFileRestore, options?: RequestOptions): Promise<ApiResponse<void>> {
+    let path = "/api/threads/{id}/files/restore";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<void>("POST", path, {
+      body,
+      contentType: "application/json",
       ...options,
     });
   }

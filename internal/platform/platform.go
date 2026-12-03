@@ -230,6 +230,9 @@ type Config struct {
 	// that run (RFC 0004). The zero value is unisolated: tools run on this
 	// host as they always did, the shell is refused, and New says so.
 	Sandbox isolation.Sandbox
+	// IsolatedWorkingFiles opts isolated workers into the versioned file
+	// transport. It requires a compatible image and shared persistence.
+	IsolatedWorkingFiles bool
 	// SandboxContained says a command in one of Sandbox's instances cannot
 	// reach this host, as with the docker sandbox. Only then may a person
 	// run a command of their own in a conversation's sandbox
@@ -570,6 +573,8 @@ type Platform struct {
 	// clientSync is what this replica last read of the clients' change
 	// count (client_sync.go).
 	clientSync clientSyncState
+	// workingRuns holds the temporary host working copy of each active attempt.
+	workingRuns sync.Map
 	// admitting holds runs between admission and their record, by run id.
 	admitting         sync.Map
 	publicationGuards []ConversationPublicationGuard
@@ -815,6 +820,10 @@ func New(cfg Config) (*Platform, error) {
 		return nil, err
 	}
 	opts := []runtime.Option{}
+	if p.sharedWorkingFiles() {
+		exec = p.withWorkingFiles(exec)
+		opts = append(opts, runtime.WithActivityCommit(p.publishWorkingActivity))
+	}
 	// A run's ledger row and its accepted event commit together when both
 	// are on the database the outbox writes to.
 	if o := cfg.Backends.Outbox; o != nil && p.broker == cfg.Backends.Bus && p.ledger == cfg.Backends.Ledger {
@@ -826,6 +835,7 @@ func New(cfg Config) (*Platform, error) {
 	opts = append([]runtime.Option{
 		runtime.WithRuntime(exec),
 		runtime.WithEvents(turn.EventsDual),
+		runtime.WithIngressMessages(),
 		runtime.WithThreads(sessionstate.NewJournal(p.sharedState())),
 		runtime.WithChildRuns(),
 		runtime.WithMessageID(surfaceMessageID),
@@ -1720,6 +1730,7 @@ func (p *Platform) Run(ctx context.Context) error {
 		defer tick.Stop()
 		for {
 			p.sweepSandboxes()
+			p.sweepWorkingAttempts(ctx)
 			select {
 			case <-ctx.Done():
 				return nil
