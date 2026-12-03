@@ -227,20 +227,29 @@ func (s *Store) Install(ctx context.Context, tenant string, who Actor, m Mount, 
 		return Installed{}, err
 	}
 	m.Dir = dir
-	var working workingFileWriter
-	if m.Tree.Kind == FilesKind {
-		var ok bool
-		working, ok = t.(workingFileWriter)
-		if !ok {
-			return Installed{}, fmt.Errorf("%w: working files need a target with executable modes", ErrInvalid)
-		}
-	}
 	v, err := s.Head(ctx, tenant, who, m.Tree)
 	if err != nil {
 		return Installed{}, err
 	}
+	in := Installed{Tenant: tenant, Mount: m, Version: v.N, Entries: v.Entries}
+	if err := s.install(ctx, in, t, cache); err != nil {
+		return Installed{}, err
+	}
+	return in, nil
+}
+
+func (s *Store) install(ctx context.Context, in Installed, t Target, cache HostCache) error {
+	dir := in.Mount.Dir
+	var working workingFileWriter
+	if in.Mount.Tree.Kind == FilesKind {
+		var ok bool
+		working, ok = t.(workingFileWriter)
+		if !ok {
+			return fmt.Errorf("%w: working files need a target with executable modes", ErrInvalid)
+		}
+	}
 	want := map[string]bool{}
-	for _, e := range v.Entries {
+	for _, e := range in.Entries {
 		want[path.Join(dir, e.Path)] = true
 	}
 	var stale []string
@@ -250,24 +259,25 @@ func (s *Store) Install(ctx context.Context, tenant string, who Actor, m Mount, 
 		}
 		return nil
 	}); err != nil {
-		return Installed{}, fmt.Errorf("drive: install: %w", err)
+		return fmt.Errorf("drive: install: %w", err)
 	}
 	for _, name := range stale {
 		if err := t.Remove(name); err != nil {
-			return Installed{}, fmt.Errorf("drive: install: %w", err)
+			return fmt.Errorf("drive: install: %w", err)
 		}
 	}
-	for _, e := range v.Entries {
+	for _, e := range in.Entries {
 		b, ok := []byte(nil), false
+		var err error
 		if cache != nil {
-			b, ok = cache.Get(tenant, e.Hash)
+			b, ok = cache.Get(in.Tenant, e.Hash)
 		}
 		if !ok {
-			if b, err = s.Content(ctx, tenant, e.Hash); err != nil {
-				return Installed{}, err
+			if b, err = s.Content(ctx, in.Tenant, e.Hash); err != nil {
+				return err
 			}
 			if cache != nil {
-				cache.Put(tenant, e.Hash, b)
+				cache.Put(in.Tenant, e.Hash, b)
 			}
 		}
 		name := path.Join(dir, e.Path)
@@ -277,10 +287,10 @@ func (s *Store) Install(ctx context.Context, tenant string, who Actor, m Mount, 
 			err = t.WriteFile(name, b)
 		}
 		if err != nil {
-			return Installed{}, fmt.Errorf("drive: install %s: %w", e.Path, err)
+			return fmt.Errorf("drive: install %s: %w", e.Path, err)
 		}
 	}
-	return Installed{Tenant: tenant, Mount: m, Version: v.N, Entries: v.Entries}, nil
+	return nil
 }
 
 // Diff reads what a run changed under an installed mount: files written,
