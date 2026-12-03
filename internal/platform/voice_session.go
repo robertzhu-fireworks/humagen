@@ -11,7 +11,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/urmzd/saige/flow/attachment"
-	"github.com/urmzd/saige/flow/event"
 
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/policy"
@@ -210,17 +209,8 @@ func (p *Platform) answerSoFar(tenant string, run runs.Run) (string, bool, error
 	if p.Journal == nil {
 		return "", false, nil
 	}
-	evs, err := p.Journal.Events(tenant, []string{run.ID})
-	if err != nil {
-		return "", false, err
-	}
-	var b strings.Builder
-	for _, e := range evs {
-		if t, ok := e.Data.(event.Text); ok {
-			b.WriteString(t.Text)
-		}
-	}
-	return b.String(), false, nil
+	answer, err := p.Journal.RunAnswer(tenant, run.ID)
+	return answer, false, err
 }
 
 // voiceUsage is where each session's voice usage is kept: one record a
