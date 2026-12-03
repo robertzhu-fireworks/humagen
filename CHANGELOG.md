@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.246.1 (2026-12-03)
+
+### Bug Fixes
+
+- **platform**: check background owners can start runs (#682) ([02f7e8f](https://github.com/urmzd/humagen/commit/02f7e8f8184713445871389924582543fd267081))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.246.0...v0.246.1)
+
+
 ## 0.246.0 (2026-12-03)
 
 ### Features
