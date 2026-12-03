@@ -11,7 +11,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -96,7 +95,7 @@ func digest(src fs.FS) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		io.WriteString(h, n)
+		h.Write([]byte(n))
 		h.Write([]byte{0})
 		h.Write(b)
 		h.Write([]byte{0})
