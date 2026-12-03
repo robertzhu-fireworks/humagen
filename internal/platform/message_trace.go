@@ -520,6 +520,14 @@ func (t *tracer) activity(n *TraceNode, r runs.Run) {
 	questions := map[string]*TraceQuestion{}
 	var posed []*TraceQuestion
 	for _, e := range held {
+		if wire.IsJournalMessage(e.Type) {
+			guidance, found, err := wire.RepositoryContextOf(e)
+			if err != nil || !found {
+				continue
+			}
+			// Project only the specific record understood by the current API.
+			e.Type, e.Data = event.TypeContextLoaded, guidance
+		}
 		if !t.p.CitationEventVisible(t.who, e) {
 			continue
 		}

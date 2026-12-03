@@ -43,11 +43,17 @@ func (p *Platform) githubRepositoryGuidance(c clients.Client, v github.View) *ev
 	}
 	for i := len(events) - 1; i >= 0; i-- {
 		e := events[i]
-		if e.Tenant != c.Tenant || e.Run != run.ID || e.Type != event.TypeContextLoaded {
+		if e.Tenant != c.Tenant || e.Run != run.ID {
 			continue
 		}
-		body, ok := e.Data.(event.ContextLoaded)
-		if !ok || !strings.EqualFold(body.Repository, "github.com/"+repo) {
+		body, found, err := wire.RepositoryContextOf(e)
+		if err != nil {
+			return nil
+		}
+		if !found {
+			continue
+		}
+		if !strings.EqualFold(body.Repository, "github.com/"+repo) {
 			return nil
 		}
 		return &body
