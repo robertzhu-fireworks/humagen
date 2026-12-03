@@ -29,6 +29,21 @@ func (p *Platform) workspaceHistoryAllowed(who auth.Principal, th threads.Thread
 	return p.sharedWorkingFiles() && th.Visibility == threads.Private && th.CreatedBy != "" && th.CreatedBy == who.Subject
 }
 
+func (p *Platform) holdWorkingPublication(tenant string, th threads.Thread) (func(), error) {
+	if !p.sharedWorkingFiles() {
+		return func() {}, nil
+	}
+	finish, err := p.Drive.BeginWorkingPublication(tenant, th.ID, th.Version)
+	if err != nil {
+		return nil, err
+	}
+	return func() {
+		if err := finish(); err != nil {
+			p.log.Error("working file publication fence could not be released", "thread", th.ID, "error", err)
+		}
+	}, nil
+}
+
 func (p *Platform) WorkspaceHistory(ctx context.Context, who auth.Principal, id, name string, before int64, limit int) (WorkspaceFileHistory, error) {
 	if !who.Can(auth.RunsRead) {
 		return WorkspaceFileHistory{}, auth.ErrForbidden
@@ -69,11 +84,19 @@ func (p *Platform) WorkspaceHistory(ctx context.Context, who auth.Principal, id,
 }
 
 func (p *Platform) RestoreWorkspaceFile(ctx context.Context, who auth.Principal, id string, in drive.WorkingRestore) error {
+	if !p.sharedWorkingFiles() || !threads.ValidID(id) {
+		return threads.ErrNotFound
+	}
 	mu := p.moves.of(who.Tenant, id)
 	mu.Lock()
 	defer mu.Unlock()
 	p.admission.Lock()
 	defer p.admission.Unlock()
+	publication, err := p.Drive.WorkingPublicationVersion(ctx, who.Tenant, id)
+	if err != nil {
+		return err
+	}
+	in.Publication = publication
 	th, err := p.workspaceThread(who, id)
 	if err != nil {
 		return err
@@ -83,6 +106,15 @@ func (p *Platform) RestoreWorkspaceFile(ctx context.Context, who auth.Principal,
 	}
 	if err := p.workspaceMayWrite(ctx, who, th); err != nil {
 		return err
+	}
+	stale, err := p.Drive.StaleWorkingPublication(ctx, who.Tenant, id, th.Version)
+	if err != nil {
+		return err
+	}
+	if stale {
+		if in.Publication, err = p.recoverWorkingPublication(ctx, who, th); err != nil {
+			return err
+		}
 	}
 	name, err := cleanPath(in.Path)
 	if err != nil {
@@ -103,4 +135,31 @@ func (p *Platform) RestoreWorkspaceFile(ctx context.Context, who auth.Principal,
 	default:
 		return err
 	}
+}
+
+// recoverWorkingPublication invalidates stale writers before releasing their
+// fences, including a paused replica that later comes back to finish sharing.
+func (p *Platform) recoverWorkingPublication(ctx context.Context, who auth.Principal, th threads.Thread) (int64, error) {
+	advanced, err := p.Threads.FenceWorkingPublication(who.Tenant, th.ID, th.Version, p.now())
+	if err != nil {
+		return 0, err
+	}
+	if err := p.Drive.ClearFencedWorkingPublications(who.Tenant, th.ID, advanced.Version); err != nil {
+		return 0, err
+	}
+	version, err := p.Drive.WorkingPublicationVersion(ctx, who.Tenant, th.ID)
+	if err != nil {
+		return 0, err
+	}
+	current, err := p.workspaceThread(who, th.ID)
+	if err != nil {
+		return 0, err
+	}
+	if !p.workspaceHistoryAllowed(who, current) {
+		return 0, threads.ErrNotFound
+	}
+	if err := p.workspaceMayWrite(ctx, who, current); err != nil {
+		return 0, err
+	}
+	return version, nil
 }

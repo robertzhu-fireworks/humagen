@@ -2,13 +2,17 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/state"
+	"github.com/urmzd/humagen/pkg/threads"
 )
 
 // exerciseWorkspaceFileContract verifies successful changes against the public
@@ -108,10 +112,12 @@ func TestWorkspaceFileRoutesSavePublishAndConfine(t *testing.T) {
 	}
 }
 
-func exerciseWorkspaceFileHistory(t *testing.T, spec *apiSpec, seen map[string]bool) {
+func exerciseWorkspaceFileHistory(t *testing.T, spec *apiSpec, seen map[string]bool, update bool) {
 	t.Helper()
 	shared := state.NewMemory()
-	f := newFixtureWith(t, platform.Config{Backends: platform.Backends{State: shared, Shared: shared}})
+	var offset atomic.Int64
+	now := func() time.Time { return time.Now().Add(time.Duration(offset.Load())) }
+	f := newFixtureWith(t, platform.Config{Now: now, Backends: platform.Backends{State: shared, Shared: shared}})
 	c := &contract{t: t, f: f, spec: spec, seen: seen}
 	actor := f.person(t, "acme", "history-author", "File author", "humagen-admins")
 	other := f.person(t, "other", "outsider", "Outsider", "humagen-admins")
@@ -137,7 +143,26 @@ func exerciseWorkspaceFileHistory(t *testing.T, spec *apiSpec, seen map[string]b
 	input := fmt.Sprintf(`{"path":"note.md","version":1,"source":{"hash":%q,"executable":false},"current":{"hash":"","executable":false}}`, first.str("revision"))
 	c.call(other, "POST", restore, base+"/restore", input, http.StatusNotFound)
 	c.call(actor, "POST", restore, base+"/restore", strings.Replace(input, `"version":1`, `"version":0`, 1), http.StatusBadRequest)
+	th, err := f.p.Threads.Get("acme", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finish, err := f.p.Drive.BeginWorkingPublication("acme", id, th.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.call(actor, "POST", restore, base+"/restore", input, http.StatusConflict)
+	// Simulate a lost publisher. Recovery first makes its stale thread
+	// write impossible, then clears its file-restore fence.
+	offset.Add(int64(6 * time.Minute))
 	c.call(actor, "POST", restore, base+"/restore", input, http.StatusNoContent)
+	_, err = f.p.Threads.Share("acme", id, th.Version, th.Project, th.Channel, th.Default, th.Agents, th.Mode, nil, nil, th.CreatedBy, now())
+	if !errors.Is(err, threads.ErrVersion) {
+		t.Fatalf("interrupted publisher can still change the audience: %v", err)
+	}
+	if err := finish(); err != nil {
+		t.Fatal(err)
+	}
 	c.call(actor, "POST", restore, base+"/restore", input, http.StatusConflict)
 	got := c.call(actor, "GET", content, base+"/content?path=note.md", "", http.StatusOK)
 	if got.str("content") != "first" {
@@ -150,7 +175,16 @@ func exerciseWorkspaceFileHistory(t *testing.T, spec *apiSpec, seen map[string]b
 	// A publication with empty current files does not publish any of the
 	// retired versions to people who gained access to the conversation.
 	c.call(actor, "DELETE", content, base+"/content?path=note.md&revision="+first.str("revision"), "", http.StatusNoContent)
-	c.call(actor, "POST", "/api/threads/{id}/share", "/api/threads/"+id+"/share", `{}`, http.StatusOK)
+	if update {
+		current, err := f.p.Threads.Get("acme", id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := fmt.Sprintf(`{"title":%q,"version":%d,"visibility":"shared"}`, current.Title, current.Version)
+		c.call(actor, "PUT", "/api/threads/{id}", "/api/threads/"+id, body, http.StatusOK)
+	} else {
+		c.call(actor, "POST", "/api/threads/{id}/share", "/api/threads/"+id+"/share", `{}`, http.StatusOK)
+	}
 	reader := f.person(t, "acme", "history-reader", "Reader", "humagen-admins")
 	list := c.call(reader, "GET", "/api/threads/{id}/files", base, "", http.StatusOK)
 	if list.field("file_history") != nil {
@@ -163,5 +197,7 @@ func exerciseWorkspaceFileHistory(t *testing.T, spec *apiSpec, seen map[string]b
 }
 
 func TestWorkspaceHistoryRestoresDeletedVersionsAndConfinesReaders(t *testing.T) {
-	exerciseWorkspaceFileHistory(t, loadSpec(t), map[string]bool{})
+	spec := loadSpec(t)
+	t.Run("share", func(t *testing.T) { exerciseWorkspaceFileHistory(t, spec, map[string]bool{}, false) })
+	t.Run("update", func(t *testing.T) { exerciseWorkspaceFileHistory(t, spec, map[string]bool{}, true) })
 }

@@ -49,3 +49,61 @@ func TestWorkingRestorePreservesModeAndRefusesStaleContent(t *testing.T) {
 		t.Fatalf("stale observed mode = %v", err)
 	}
 }
+
+func TestWorkingPublicationFencesConcurrentAndStaleRestore(t *testing.T) {
+	shared := state.NewMemory()
+	restore, publish := openOn(t, shared), openOn(t, shared)
+	ctx := t.Context()
+	tree := drive.Files("shared-room")
+	original, err := restore.Commit(ctx, "acme", drive.System, tree, drive.CommitInput{
+		Base: drive.Head, Changes: []drive.Change{put("note.md", "retired content")},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := restore.Commit(ctx, "acme", drive.System, tree, drive.CommitInput{
+		Base: drive.Head, Changes: []drive.Change{{Path: "note.md", Delete: true}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	rev, _ := original.Lookup("note.md")
+	in := drive.WorkingRestore{Path: rev.Path, Version: original.N, Source: rev.WorkingRevision()}
+	old, err := restore.WorkingPublicationVersion(ctx, "acme", tree.Thread)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endFirst, err := publish.BeginWorkingPublication("acme", tree.Thread, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endSecond, err := publish.BeginWorkingPublication("acme", tree.Thread, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := endFirst(); err != nil {
+		t.Fatal(err)
+	}
+	in.Publication, err = restore.WorkingPublicationVersion(ctx, "acme", tree.Thread)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := restore.RestoreWorkingFile(ctx, "acme", drive.System, tree.Thread, in, "", time.Now()); !errors.Is(err, drive.ErrConflict) {
+		t.Fatalf("restore while second publish holds the fence = %v", err)
+	}
+	if err := endSecond(); err != nil {
+		t.Fatal(err)
+	}
+	in.Publication = old
+	if _, err := restore.RestoreWorkingFile(ctx, "acme", drive.System, tree.Thread, in, "", time.Now()); !errors.Is(err, drive.ErrConflict) {
+		t.Fatalf("a restore authorized before publication = %v", err)
+	}
+	// A new authorization after a rejected publication may still restore
+	// in the private conversation.
+	in.Publication, err = restore.WorkingPublicationVersion(ctx, "acme", tree.Thread)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := restore.RestoreWorkingFile(ctx, "acme", drive.System, tree.Thread, in, "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+}

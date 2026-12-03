@@ -3,8 +3,12 @@ package drive
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
+
+	"github.com/urmzd/humagen/pkg/state"
 )
 
 // WorkingRevision identifies the content and executable mode of a working
@@ -27,6 +31,8 @@ type WorkingRestore struct {
 	Version int64           `json:"version"`
 	Source  WorkingRevision `json:"source"`
 	Current WorkingRevision `json:"current"`
+	// Publication is read by the host before authorizing this restore.
+	Publication int64 `json:"-"`
 }
 
 func (r WorkingRevision) hasHash() bool {
@@ -48,6 +54,10 @@ func (s *Store) RestoreWorkingFile(ctx context.Context, tenant string, who Actor
 		return Version{}, fmt.Errorf("%w: provide a path, a source version and its revisions", ErrInvalid)
 	}
 	r, err := s.mutate(ctx, tenant, tree, func(t treeState) (change, error) {
+		fence, err := s.workingRestoreFence(ctx, tenant, tree, in.Publication)
+		if err != nil {
+			return change{}, err
+		}
 		current, _ := t.cur.Lookup(file)
 		if current.WorkingRevision() != in.Current {
 			return change{}, fmt.Errorf("%w: %s changed", ErrConflict, file)
@@ -64,9 +74,11 @@ func (s *Store) RestoreWorkingFile(ctx context.Context, tenant string, who Actor
 			return change{}, fmt.Errorf("%w: the source version of %s changed", ErrConflict, file)
 		}
 		entries := applyChanges(t.cur.Entries, []Change{{Path: file, Hash: source.Hash, Size: source.Size, Executable: source.Executable}})
-		return change{entries: entries, restored: in.Version, meta: Version{
-			By: by, At: at, Message: fmt.Sprintf("restore %s from version %d", file, in.Version), Origin: "restore",
-		}}, nil
+		return change{
+			entries: entries, restored: in.Version,
+			meta:       Version{By: by, At: at, Message: fmt.Sprintf("restore %s from version %d", file, in.Version), Origin: "restore"},
+			workingOps: func(Version) []state.Op { return fence },
+		}, nil
 	})
 	if err != nil {
 		return Version{}, err
@@ -75,4 +87,31 @@ func (s *Store) RestoreWorkingFile(ctx context.Context, tenant string, who Actor
 		s.notify(Event{Tenant: tenant, Tree: tree, Version: r.version.N, Origin: "restore"})
 	}
 	return r.version, nil
+}
+
+// workingRestoreFence checks that no publisher is active and makes that
+// check part of the same state write as the restored manifest.
+func (s *Store) workingRestoreFence(ctx context.Context, tenant string, tree Tree, version int64) ([]state.Op, error) {
+	key := workingPublicationKey(tree)
+	rec, err := s.st.Lookup(ctx, nsTrees, tenant, key)
+	if errors.Is(err, state.ErrNotFound) {
+		if version != 0 {
+			return nil, fmt.Errorf("%w: the conversation audience changed", ErrConflict)
+		}
+		return []state.Op{state.Create(tenant, key, []byte("[]")), state.Delete(tenant, key)}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if rec.Version != version {
+		return nil, fmt.Errorf("%w: the conversation audience changed", ErrConflict)
+	}
+	var active []workingPublisher
+	if err := json.Unmarshal(rec.Value, &active); err != nil {
+		return nil, err
+	}
+	if len(active) > 0 {
+		return nil, fmt.Errorf("%w: conversation publication is in progress", ErrConflict)
+	}
+	return []state.Op{state.PutAt(tenant, key, rec.Value, rec.Version)}, nil
 }

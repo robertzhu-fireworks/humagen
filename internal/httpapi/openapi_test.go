@@ -2956,7 +2956,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	c.call(acme, "GET", "/api/agent-network", "/api/agent-network", "", http.StatusOK)
 
 	workspaceID := exerciseWorkspaceFileContract(t, c, auditAdmin, globex)
-	exerciseWorkspaceFileHistory(t, c.spec, c.seen)
+	exerciseWorkspaceFileHistory(t, c.spec, c.seen, false)
 	exerciseSandboxCommandContract(t, c)
 	exerciseBangCommandContract(t, c)
 	padID := exerciseScratchpadContract(t, c, auditAdmin, globex, workspaceID)
