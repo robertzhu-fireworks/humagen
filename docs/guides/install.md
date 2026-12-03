@@ -42,12 +42,13 @@ served from there. A built console in a checkout (`apps/console/dist`) or
 
 To build from source instead, see the
 [README](https://github.com/urmzd/humagen#installation). A plain
-`go install` or `make build` binary carries no console; `make release-build`
-builds one that does.
+`go install` or `make build` binary carries neither the console nor the Slack
+app; `make release-build` builds one that carries both.
 
-The Slack app is the one part not in the binary: it runs under Node from
-`apps/slack`. Use a checkout or the image for a workspace that turns on
-`surfaces.slack`.
+The Slack app is in the binary too, bundled into one JavaScript file. When a
+workspace turns on `surfaces.slack`, the server writes it to your cache
+directory and runs it, so the only other thing it needs is Node.js 22 or newer
+on `PATH`.
 
 ### Agents need a model
 

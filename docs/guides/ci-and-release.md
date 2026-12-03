@@ -105,10 +105,12 @@ after it check out the tag, so what they build carries that commit's
 changelog and version. The Go module needs no publishing; the tag is the
 version `go get` resolves.
 
-The binaries carry the web console: the job builds `apps/console/dist`, copies it
-to `internal/console/dist` and builds with `-tags embedconsole` (`make
-release-build` locally). They do not carry the Slack app, which runs under
-Node from `apps/slack`; the image has it.
+The binaries carry the web console and the Slack app. The job builds
+`apps/console/dist` and `apps/slack/dist/main.mjs` (the Slack app bundled into
+one file by esbuild, so it runs with Node.js alone), copies them to
+`internal/console/dist` and `internal/slackapp/dist`, and builds with
+`-tags "embedconsole embedslack"` (`make release-build` locally). The image
+runs the same bundle.
 
 GHCR jobs sign in with the workflow's own token (`packages: write`), so no
 secret is stored. A package GitHub creates on its first push is private: make

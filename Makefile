@@ -26,15 +26,17 @@ init:
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/$(BIN) ./cmd/$(BIN)
 
-# A binary that carries the web console (internal/console), as releases ship it:
-# no checkout and no -web directory needed. VERSION and COMMIT name the build;
-# GOOS and GOARCH cross-compile.
+# A binary that carries the web console (internal/console) and the Slack app
+# bundled into one file (internal/slackapp), as releases ship it: no checkout,
+# no -web directory and no node_modules needed. VERSION and COMMIT name the
+# build; GOOS and GOARCH cross-compile.
 VERSION ?= dev
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 release-build:
-	pnpm --filter @humagen/console build
+	pnpm --filter @humagen/console --filter @humagen/slack build
 	rm -rf internal/console/dist && cp -R apps/console/dist internal/console/dist
-	CGO_ENABLED=0 go build -trimpath -tags embedconsole \
+	rm -rf internal/slackapp/dist && mkdir -p internal/slackapp/dist && cp apps/slack/dist/main.mjs internal/slackapp/dist/
+	CGO_ENABLED=0 go build -trimpath -tags "embedconsole embedslack" \
 	  -ldflags="-s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(shell date -u +%Y-%m-%dT%H:%M:%SZ)" \
 	  -o bin/$(BIN) ./cmd/$(BIN)
 

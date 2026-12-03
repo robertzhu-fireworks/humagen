@@ -26,6 +26,7 @@ import (
 	"github.com/urmzd/humagen/internal/httpapi"
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/internal/slackapp"
 	"github.com/urmzd/humagen/internal/slackmanifest"
 )
 
@@ -193,8 +194,10 @@ func mintSlackCredentials(mode string, authn *httpapi.Authn, apps []*slackApp) e
 	return nil
 }
 
-// slackDir finds apps/slack: HUMAGEN_SLACK_APP_DIR, else under the working
-// directory or beside the binary.
+// slackDir finds the Slack app: HUMAGEN_SLACK_APP_DIR, else apps/slack (its
+// sources) or slack (sources or a bundle) under the working directory or
+// beside the binary, else the bundle a release binary carries
+// (internal/slackapp), written to the cache directory.
 func slackDir(getenv func(string) string) string {
 	if d := strings.TrimSpace(getenv("HUMAGEN_SLACK_APP_DIR")); d != "" {
 		return d
@@ -204,9 +207,24 @@ func slackDir(getenv func(string) string) string {
 			if _, err := os.Stat(filepath.Join(c, "src", "main.ts")); err == nil {
 				return c
 			}
+			if isBundle(c) {
+				return c
+			}
 		}
 	}
-	return ""
+	d, err := slackapp.Dir()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "humagen: cannot write the built-in Slack app: %v\n", err)
+		return ""
+	}
+	return d
+}
+
+// isBundle reports whether dir holds the Slack app bundled into one file,
+// which runs with Node.js alone.
+func isBundle(dir string) bool {
+	st, err := os.Stat(filepath.Join(dir, slackapp.Bundle))
+	return err == nil && !st.IsDir()
 }
 
 // slackPassEnv are the variables of this process the Slack app is given when
@@ -317,19 +335,25 @@ func runLeased(ctx context.Context, lease leader.Elector, held *atomic.Int32, lo
 
 // run keeps the Slack app running until ctx ends, restarting it with a
 // growing pause when it exits. It returns an error only when the app cannot
-// be started at all: no apps/slack, no Node.js, no dependencies, or a token
+// be started at all: no Slack app, no Node.js, no dependencies, or a token
 // that cannot be read. The caller logs it and leaves the surface off; the
 // server it is a client of keeps running.
 func (s *slackApp) run(ctx context.Context, url, publicURL string, log *slog.Logger) error {
 	if s.dir == "" {
-		return errors.New("apps/slack not found; set HUMAGEN_SLACK_APP_DIR or run from a checkout")
+		return errors.New("the Slack app was not found; use a release binary, run from a checkout, or set HUMAGEN_SLACK_APP_DIR")
 	}
 	node, err := exec.LookPath("node")
 	if err != nil {
 		return errors.New("the Slack app needs Node.js on PATH")
 	}
-	if _, err := os.Stat(filepath.Join(s.dir, "node_modules")); err != nil {
-		return fmt.Errorf("the Slack app's dependencies are not installed; run pnpm install at the repository root")
+	// A bundle runs as it is; sources run through tsx and need their
+	// dependencies.
+	args := []string{slackapp.Bundle}
+	if !isBundle(s.dir) {
+		if _, err := os.Stat(filepath.Join(s.dir, "node_modules")); err != nil {
+			return fmt.Errorf("the Slack app's dependencies are not installed; run pnpm install at the repository root")
+		}
+		args = []string{"--import", "tsx", "src/main.ts"}
 	}
 	pause := time.Second
 	for ctx.Err() == nil {
@@ -337,7 +361,7 @@ func (s *slackApp) run(ctx context.Context, url, publicURL string, log *slog.Log
 		if err != nil {
 			return err
 		}
-		cmd := exec.CommandContext(ctx, node, "--import", "tsx", "src/main.ts")
+		cmd := exec.CommandContext(ctx, node, args...)
 		cmd.Dir, cmd.Env = s.dir, env
 		cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 		cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
