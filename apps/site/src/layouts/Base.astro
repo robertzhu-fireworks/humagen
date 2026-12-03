@@ -41,6 +41,7 @@ const og = await ogImageFor(page);
     <meta name="twitter:image" content={og.url} />
     <meta name="twitter:image:alt" content={og.alt} />
     <script is:inline>document.documentElement.classList.add("js");</script>
+    <slot name="head" />
     {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
   </head>
   <body class="min-h-dvh">

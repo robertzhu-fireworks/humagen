@@ -509,16 +509,18 @@ body:has(.landing) footer .site-frame {
  * The bar arrives once the title card has gone by: the card is the brand.
  * Focus brings it back at once, and without JavaScript it is always there.
  */
-.js body:has(.landing) .site-header {
-  opacity: var(--landing-head, 0);
-}
+@media (prefers-reduced-motion: no-preference) {
+  .js body:has(.landing) .site-header {
+    opacity: var(--landing-head, 0);
+  }
 
-.js body:has(.landing):not([data-head]) .site-header:not(:focus-within) {
-  pointer-events: none;
-}
+  .js body:has(.landing):not([data-head]) .site-header:not(:focus-within) {
+    pointer-events: none;
+  }
 
-.js body:has(.landing) .site-header:focus-within {
-  opacity: 1;
+  .js body:has(.landing) .site-header:focus-within {
+    opacity: 1;
+  }
 }
 
 /*
@@ -535,8 +537,17 @@ body:has(.landing) footer .site-frame {
   --landing-mark: clamp(6rem, 4rem + 6vw, 8.5rem);
 }
 
+/*
+ * The card has a fixed height that holds everything under the mark, so the
+ * mark's place never depends on how the text sets: a late font cannot move
+ * the act. The card starts lowered by half of what stands under the mark, so
+ * the act plays with the mark alone at the centre of the screen.
+ */
 .landing-card {
+  --landing-card: calc(var(--landing-mark) * 1.9 + 19.25rem);
+  --landing-shift: calc((var(--landing-card) - var(--landing-mark)) / 2);
   display: flex;
+  height: var(--landing-card);
   flex-direction: column;
   align-items: center;
   text-align: center;
@@ -620,10 +631,29 @@ body:has(.landing) footer .site-frame {
   }
 }
 
+/*
+ * The act plays once a session (the inline script in index.astro). After
+ * that, and as soon as anything takes focus, the opening is its last frame:
+ * the still mark, the name and the headline.
+ */
+.intro-seen .landing-mark .mark-intro-solid {
+  display: none !important;
+}
+
+.intro-seen .landing-mark .mark-intro-flat,
+.intro-seen .landing-card,
+.intro-seen .landing-name p,
+.intro-seen .landing-rule,
+.intro-seen .landing-card h1,
+.intro-seen .landing-lede,
+.intro-seen .landing-cta {
+  animation: none !important;
+}
+
 /* The card starts lowered so the mark is alone at the centre, then settles. */
 @keyframes landing-settle {
   from {
-    translate: 0 var(--landing-shift, 0);
+    translate: 0 var(--landing-shift);
   }
 }
 
@@ -690,7 +720,13 @@ body:has(.landing) footer .site-frame {
 
 .landing-steps {
   display: grid;
-  gap: 1.5rem;
+  gap: 1.25rem;
+}
+
+/* A chapter is marked on its rule; its text keeps full contrast, never dimmed. */
+.landing-step {
+  padding-left: 1rem;
+  border-left: 2px solid var(--aui-border);
 }
 
 .landing-number {
@@ -740,12 +776,17 @@ body:has(.landing) footer .site-frame {
   box-shadow: var(--aui-shadow-md);
 }
 
-.landing-screen video {
+.landing-screen video,
+.landing-screen img {
   display: none;
   width: 100%;
   height: 100%;
   object-fit: cover;
   transform-origin: 50% 50%;
+}
+
+.landing-screen img {
+  display: block;
 }
 
 /* The film in the reader's theme and at the reader's width. */
@@ -817,27 +858,41 @@ body:has(.landing) footer .site-frame {
   }
 }
 
-/* With JavaScript the flow is pinned and walked by the scroll. */
-.js .landing-flow {
-  height: 420vh;
+/*
+ * With JavaScript and motion allowed, the flow is pinned and walked by the
+ * scroll, and the chapter in view is marked. With less motion asked for it
+ * stays a plain list beside the film's last frame.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .js .landing-flow {
+    height: 420vh;
+  }
+
+  .js .landing-stage {
+    position: sticky;
+    top: 3.5rem;
+    height: calc(100svh - 3.5rem);
+    align-content: start;
+    padding-block: 1.5rem;
+  }
+
+  .js .landing-step:not([data-current]) h3 {
+    color: var(--aui-muted);
+  }
+
+  .js .landing-step[data-current] {
+    border-left-color: var(--aui-fg);
+  }
 }
 
-.js .landing-stage {
-  position: sticky;
-  top: 3.5rem;
-  height: calc(100svh - 3.5rem);
-  align-content: start;
-  padding-block: 1.5rem;
-}
-
-@media (min-width: 48rem) {
+@media (prefers-reduced-motion: no-preference) and (min-width: 48rem) {
   .js .landing-stage {
     align-content: center;
   }
 }
 
 /* On a phone the film leads, and one chapter stands under it at a time, in one place. */
-@media (max-width: 47.99rem) {
+@media (prefers-reduced-motion: no-preference) and (max-width: 47.99rem) {
   .js .landing-film {
     order: -1;
   }
@@ -848,6 +903,12 @@ body:has(.landing) footer .site-frame {
 
   .js .landing-step {
     grid-area: step;
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .js .landing-step:not([data-current]) {
+    visibility: hidden;
   }
 
   .js .landing-step h3 {

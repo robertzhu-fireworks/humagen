@@ -18,16 +18,37 @@ const jsonLd = {
   sameAs: site.repo,
 };
 const chapters = [journey.session, journey.agents, journey.review, journey.deploy];
-// The recorded session: one run, filmed in each theme at desktop and phone width.
+// The recorded session: one run, filmed in each theme at desktop and phone
+// width. They are built assets, so each name carries a hash of its content:
+// the site's media is cached as immutable (.github/workflows/site.yml).
+const media = import.meta.glob<string>("../assets/demo/*", {
+  query: "?url",
+  import: "default",
+  eager: true,
+});
+const asset = (file: string) => {
+  const found = media[`../assets/demo/${file}`];
+  if (!found) throw new Error(`no film named ${file}`);
+  return found;
+};
 const films = (["light", "dark"] as const).flatMap((theme) =>
-  (["wide", "phone"] as const).map((size) => ({
-    theme,
-    size,
-    name: size === "wide" ? `demo-${theme}` : `demo-${theme}-phone`,
-  })),
+  (["wide", "phone"] as const).map((size) => {
+    const name = size === "wide" ? `demo-${theme}` : `demo-${theme}-phone`;
+    return { theme, size, src: asset(`${name}.mp4`), poster: asset(`${name}.jpg`) };
+  }),
 );
+const [still] = films;
 ---
 <Base page={pages.home} jsonLd={jsonLd}>
+  <script is:inline slot="head">
+    // The friendly intro plays once a session. A later visit, or a return
+    // from another page, opens on the still mark, the name and the headline.
+    // This runs before the first paint, so the act never starts and stops.
+    try {
+      if (sessionStorage.getItem("humagen:intro")) document.documentElement.classList.add("intro-seen");
+      else sessionStorage.setItem("humagen:intro", "1");
+    } catch {}
+  </script>
   <div class="landing" style={`--rest: ${markIntroRest}ms`}>
     <section class="landing-intro" aria-labelledby="hero-title">
       <div class="landing-card">
@@ -43,15 +64,6 @@ const films = (["light", "dark"] as const).flatMap((theme) =>
           <Icon name="external" />
         </a>
       </div>
-      <script is:inline>
-        // The act plays with the mark alone at the centre of the screen: the
-        // card starts lowered by half of what stands under the mark.
-        (() => {
-          const card = document.currentScript.previousElementSibling;
-          const mark = card.querySelector(".mark-intro");
-          card.style.setProperty("--landing-shift", `${(card.offsetHeight - mark.offsetHeight) / 2}px`);
-        })();
-      </script>
     </section>
 
     <section class="landing-flow" aria-labelledby="journey-title">
@@ -79,8 +91,8 @@ const films = (["light", "dark"] as const).flatMap((theme) =>
               films.map((film) => (
                 <video
                   class={`theme-${film.theme} film-${film.size}`}
-                  data-src={`/demo/${film.name}.mp4`}
-                  poster={`/demo/${film.name}.jpg`}
+                  data-src={film.src}
+                  data-poster={film.poster}
                   width={film.size === "wide" ? 1600 : 780}
                   height={film.size === "wide" ? 1000 : 1040}
                   muted
@@ -91,6 +103,9 @@ const films = (["light", "dark"] as const).flatMap((theme) =>
                 />
               ))
             }
+            <noscript>
+              <img src={still.poster} width="1600" height="1000" alt={screens.demo.label} />
+            </noscript>
           </div>
           <figcaption>{screens.demo.caption}</figcaption>
         </figure>
@@ -101,10 +116,11 @@ const films = (["light", "dark"] as const).flatMap((theme) =>
     // Everything that moves with the scroll: the bar, which arrives once the
     // title card has gone by; the chapter in view; and the recorded session,
     // which moves to that chapter's moment. The act and the name's reveal are
-    // CSS and need none of this.
-    const root = document.body;
+    // CSS. With less motion asked for, none of this runs: the chapters are a
+    // plain list beside the film's last frame.
+    const html = document.documentElement;
+    const body = document.body;
     const intro = document.querySelector<HTMLElement>(".landing-intro");
-    const card = document.querySelector<HTMLElement>(".landing-card");
     const flow = document.querySelector<HTMLElement>(".landing-flow");
     const stage = document.querySelector<HTMLElement>(".landing-stage");
     const screen = document.querySelector<HTMLElement>(".landing-screen");
@@ -116,6 +132,10 @@ const films = (["light", "dark"] as const).flatMap((theme) =>
     const span = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
     const mix = (a: number, b: number, t: number) => a + (b - a) * t;
     const ease = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
+
+    // Focus ends the act at once, so whatever takes it is already in place.
+    addEventListener("focusin", () => html.classList.add("intro-seen"), { once: true });
+
     // Where the framing looks on the desktop film at each point of the flow:
     // the request being typed, the agents at work, Lead's answer, the whole screen.
     const keys = [
@@ -138,50 +158,64 @@ const films = (["light", "dark"] as const).flatMap((theme) =>
       }
       return [0.5, 0.5, 1];
     };
+
+    // The film and its poster are read only once the flow is near, and only
+    // the one on show: a phone that never scrolls reads neither.
+    let near = false;
     const shown = () => videos.find((v) => v.offsetParent !== null);
     const load = () => {
-      for (const v of videos) {
-        if (v === shown() && !v.getAttribute("src") && v.dataset.src) {
-          v.preload = "auto";
-          v.src = v.dataset.src;
-        }
+      const video = near ? shown() : undefined;
+      if (!video) return;
+      if (!video.getAttribute("poster") && video.dataset.poster) video.poster = video.dataset.poster;
+      if (!still.matches && !video.getAttribute("src") && video.dataset.src) {
+        video.preload = "auto";
+        video.src = video.dataset.src;
       }
     };
+
     let queued = false;
     const update = () => {
       queued = false;
-      if (!intro || !flow || !card) return;
+      if (!intro || !flow || !stage) return;
+      const moving = !still.matches;
       const h = intro.offsetHeight;
-      const head = clamp((scrollY - h * 0.55) / (h * 0.25));
-      root.style.setProperty("--landing-head", String(head));
-      root.toggleAttribute("data-head", head > 0);
+      const head = moving ? clamp((scrollY - h * 0.55) / (h * 0.25)) : 1;
+      body.style.setProperty("--landing-head", String(head));
+      body.toggleAttribute("data-head", head > 0);
+      if (!moving) {
+        for (const step of steps) {
+          step.removeAttribute("data-current");
+          step.inert = false;
+        }
+        stage.style.opacity = "";
+        for (const v of videos) v.style.transform = "";
+        return;
+      }
       const fr = flow.getBoundingClientRect();
-      // The film is read once the flow is near, not with the opening.
-      if (fr.top < innerHeight * 1.5) load();
       const s = clamp((56 - fr.top) / (fr.height - innerHeight)) * 4;
-      // The film ends as the flow does: it fades before it leaves its pin,
-      // so it never passes under the bar.
-      if (stage) stage.style.opacity = String(1 - span(s, 3.8, 4));
-      // On a phone one chapter stands under the film at a time; on a wider
-      // screen all four do, and the one in view is full strength.
-      const at = clamp(s, 0.5, 3.5);
+      // The film ends as the flow does: it fades before it leaves its pin, so
+      // it never passes under the bar, and what is faded cannot take focus.
+      const fade = 1 - span(s, 3.8, 4);
+      stage.style.opacity = String(fade);
+      stage.inert = fade < 0.05;
+      const current = Math.min(3, Math.floor(clamp(s, 0, 3.999)));
       steps.forEach((step, i) => {
-        const d = Math.abs(at - (i + 0.5));
-        step.style.opacity = wide.matches
-          ? String(0.38 + 0.62 * ease(clamp((0.5 - d) * 4)))
-          : String(clamp((0.5 - d) / 0.12));
+        step.toggleAttribute("data-current", i === current);
+        // On a phone only the current chapter is shown; the others can be
+        // neither tapped nor reached with Tab.
+        step.inert = !wide.matches && i !== current;
       });
       const video = shown();
       if (!video) return;
-      if (wide.matches && !still.matches) {
+      if (wide.matches) {
         const [cx, cy, cw] = framing(s);
         const x = clamp(cx, cw / 2, 1 - cw / 2);
         const y = clamp(cy, cw / 2, 1 - cw / 2);
         video.style.transform = `scale(${1 / cw}) translate(${(0.5 - x) * 100}%, ${(0.5 - y) * 100}%)`;
       } else video.style.transform = "";
-      if (Number.isFinite(video.duration)) {
-        const t = video.duration * clamp(s / 3) - 0.05;
-        if (!video.seeking && Math.abs(video.currentTime - t) > 1 / 30) video.currentTime = Math.max(0, t);
+      if (video.getAttribute("src") && Number.isFinite(video.duration)) {
+        const t = Math.max(0, video.duration * clamp(s / 3) - 0.05);
+        if (!video.seeking && Math.abs(video.currentTime - t) > 1 / 30) video.currentTime = t;
       }
     };
     const queue = () => {
@@ -191,16 +225,26 @@ const films = (["light", "dark"] as const).flatMap((theme) =>
       }
     };
     const resize = () => {
-      if (card) {
-        const mark = card.querySelector<HTMLElement>(".mark-intro");
-        card.style.setProperty("--landing-shift", `${(card.offsetHeight - (mark?.offsetHeight ?? 0)) / 2}px`);
-      }
       for (const v of videos) if (v.offsetParent === null) v.pause();
+      load();
       queue();
     };
+    if (flow) {
+      new IntersectionObserver(
+        (entries, observer) => {
+          if (!entries.some((e) => e.isIntersecting)) return;
+          near = true;
+          observer.disconnect();
+          load();
+          queue();
+        },
+        { rootMargin: "0px 0px -15% 0px" },
+      ).observe(flow);
+    }
     addEventListener("scroll", queue, { passive: true });
     addEventListener("resize", resize);
     wide.addEventListener("change", resize);
+    still.addEventListener("change", resize);
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", resize);
     for (const v of videos) v.addEventListener("loadedmetadata", queue);
     resize();

@@ -7,8 +7,10 @@
  *
  * Writes, for each of light and dark:
  *   showcase/demo-<scheme>.gif           the README hero (1200 wide)
- *   apps/site/public/demo/demo-<scheme>.mp4 and .jpg   the website's film and its poster
- *   apps/site/public/demo/demo-<scheme>-phone.mp4 and .jpg   the same at phone width
+ *   apps/site/src/assets/demo/demo-<scheme>.mp4 and .jpg   the website's film and its poster
+ *   apps/site/src/assets/demo/demo-<scheme>-phone.mp4 and .jpg   the same at phone width
+ *   (the site's build gives each a name with its content hash, since its
+ *   media is cached as immutable)
  *   apps/site/src/assets/console/answer-<scheme>.png   the answer the demo ends on
  *   showcase/<page>-<scheme>.png and the site's copy   agents, usage, policies
  *
@@ -41,7 +43,7 @@ const base = process.env.HUMAGEN_URL ?? "http://127.0.0.1:8080";
 const repo = new URL("../../", import.meta.url).pathname;
 const showcase = join(repo, "showcase");
 const siteAssets = join(repo, "apps/site/src/assets/console");
-const sitePublic = join(repo, "apps/site/public/demo");
+const siteFilms = join(repo, "apps/site/src/assets/demo");
 const viewport = { width: 1280, height: 800 };
 const MAX_GAP = 0.9;
 const parts = (process.env.SHOWCASE_PARTS ?? "films,stills").split(",");
@@ -258,8 +260,8 @@ function encode(spec: Spec, dir: string, frames: Frame[]) {
   });
   lines.push(`file '${frames.at(-1)?.name}'`);
   writeFileSync(join(dir, "concat.txt"), `${lines.join("\n")}\n`);
-  mkdirSync(sitePublic, { recursive: true });
-  const mp4 = join(sitePublic, `demo-${spec.key}.mp4`);
+  mkdirSync(siteFilms, { recursive: true });
+  const mp4 = join(siteFilms, `demo-${spec.key}.mp4`);
   const width = spec.viewport.width * (spec.viewport === viewport ? 1.25 : 2);
   ffmpeg(
     ...["-f", "concat", "-safe", "0", "-i", join(dir, "concat.txt")],
@@ -277,7 +279,7 @@ function encode(spec: Spec, dir: string, frames: Frame[]) {
   ffmpeg(
     ...["-sseof", "-0.1", "-i", mp4],
     ...["-frames:v", "1", "-update", "1", "-q:v", "3"],
-    join(sitePublic, `demo-${spec.key}.jpg`),
+    join(siteFilms, `demo-${spec.key}.jpg`),
   );
 }
 
