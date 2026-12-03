@@ -100,6 +100,33 @@ func (s *State) Delete(ctx context.Context, tenant, key string) error {
 	return nil
 }
 
+// WalkObjects implements ObjectWalker. A page holds only a small number of
+// records because the state backend returns bytes along with metadata.
+func (s *State) WalkObjects(ctx context.Context, tenant, prefix, after string, visit func(Info) bool) error {
+	if err := checkWalkPrefix(tenant, prefix); err != nil {
+		return err
+	}
+	for {
+		rows, cursor, err := s.st.List(ctx, stateNamespace, tenant, state.Query{Prefix: prefix, After: after, Limit: 16})
+		if err != nil {
+			return fmt.Errorf("blob: walk state objects: %w", err)
+		}
+		for _, row := range rows {
+			if len(row.Value) < 8 {
+				return fmt.Errorf("blob: record %q is damaged", row.Key)
+			}
+			info := Info{Key: row.Key, Size: int64(len(row.Value) - 8), At: time.Unix(0, int64(binary.BigEndian.Uint64(row.Value[:8]))).UTC()}
+			if !visit(info) {
+				return nil
+			}
+		}
+		if cursor == "" {
+			return nil
+		}
+		after = cursor
+	}
+}
+
 // List implements Store.
 func (s *State) List(ctx context.Context, tenant, prefix string) ([]Info, error) {
 	if err := check(tenant, "x"); err != nil {

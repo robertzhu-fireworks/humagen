@@ -12,8 +12,19 @@ import (
 )
 
 func TestOfflineBlobRetentionPreservesEveryReference(t *testing.T) {
+	t.Run("blob store", func(t *testing.T) {
+		checkOfflineBlobReferences(t, state.NewMemory(), blob.NewMemory())
+	})
+	t.Run("embedded in state", func(t *testing.T) {
+		st := state.NewMemory()
+		checkOfflineBlobReferences(t, st, blob.NewState(st))
+	})
+}
+
+func checkOfflineBlobReferences(t *testing.T, st state.Store, objects blob.Store) {
+	t.Helper()
 	ctx := t.Context()
-	st, objects := state.NewMemory(), blob.NewMemory()
+	walker := objects.(blob.ObjectWalker)
 	const tenant = "one"
 	tree := Files("thread")
 	put := func(label string) Change {
@@ -60,7 +71,7 @@ func TestOfflineBlobRetentionPreservesEveryReference(t *testing.T) {
 
 	// Move the cutoff forward to treat the fixture as old.
 	before := time.Now().Add(time.Hour)
-	preview, err := retainBlobBatch(ctx, st, objects, objects, tenant, "", 20, before, false)
+	preview, err := retainBlobBatch(ctx, st, objects, walker, tenant, "", 20, before, false)
 	if err != nil || preview.Candidates != 10 || preview.Unreferenced != 2 || preview.Deleted != 0 {
 		t.Fatalf("preview: %+v, %v", preview, err)
 	}
@@ -71,7 +82,7 @@ func TestOfflineBlobRetentionPreservesEveryReference(t *testing.T) {
 	}
 	deleted := 0
 	for after := ""; ; {
-		result, err := retainBlobBatch(ctx, st, objects, objects, tenant, after, 3, before, true)
+		result, err := retainBlobBatch(ctx, st, objects, walker, tenant, after, 3, before, true)
 		if err != nil || result.Candidates > 3 {
 			t.Fatalf("page: %+v, %v", result, err)
 		}

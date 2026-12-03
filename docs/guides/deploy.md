@@ -534,9 +534,10 @@ humagen migrate working-blobs -tenant default -storage gcs \
 The preview prints object and byte counts. It walks one tenant's old Drive
 objects and reads the tenant's retained versions, proposals, pinned bases,
 checkpoints, stages and refused copies before considering any deletion.
-Use the printed `-after` cursor for the next batch. Disk deployments must pass
-the server's actual `-storage-dir`. S3 deployments use the server's
-`-s3-*` flags and credentials.
+Use the printed `-after` cursor for the next batch. The default Postgres
+deployment stores Drive blobs alongside manifests, so it needs no blob flags.
+If the server uses an explicit `-storage-dir`, pass that same path. S3
+deployments use the server's `-s3-*` flags and credentials.
 
 To remove the listed candidates, stop and drain every process that shares
 the database and blob store, including older replicas and workers. Rerun the

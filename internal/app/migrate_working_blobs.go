@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/urmzd/humagen/pkg/blob"
 	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/state"
 )
@@ -30,13 +31,9 @@ func migrateWorkingBlobs(ctx context.Context, args []string, out io.Writer, gete
 		return fmt.Errorf("migrate working-blobs: specify a tenant and a limit from 1 to %d", state.MaxList)
 	}
 	switch *storage.kind {
-	case "disk":
-		if *storage.dir == "" {
-			return fmt.Errorf("migrate working-blobs: specify the server's -storage-dir")
-		}
-	case "gcs", "s3":
+	case "disk", "gcs", "s3", "memory":
 	default:
-		return fmt.Errorf("migrate working-blobs: choose the server's disk, gcs, or s3 storage")
+		return fmt.Errorf("migrate working-blobs: unsupported storage kind %q", *storage.kind)
 	}
 	pool, err := openPostgresPool(ctx, getenv, nil)
 	if err != nil {
@@ -50,6 +47,11 @@ func migrateWorkingBlobs(ctx context.Context, args []string, out io.Writer, gete
 	objects, err := openBlobs(ctx, Options{}, loaded{}, storage, getenv)
 	if err != nil {
 		return err
+	}
+	if _, inMemory := objects.(*blob.Memory); objects == nil || inMemory {
+		// A default Postgres deployment stores Drive bytes alongside the
+		// manifests. Its artifact disk doesn't hold these objects.
+		objects = blob.NewState(st)
 	}
 	if closer, ok := objects.(io.Closer); ok {
 		defer closer.Close()
