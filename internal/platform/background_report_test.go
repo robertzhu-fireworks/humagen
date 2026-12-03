@@ -16,15 +16,7 @@ import (
 // app may post and read for her.
 func slackPlatform(t *testing.T) (*Platform, runs.Run, runtime.Request) {
 	t.Helper()
-	pol, err := auth.ParsePolicy("test", `
-role viewer { allow read on * }
-role operator extends viewer { allow write on runs }
-grant operator to subject "ada"
-`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return backgroundPlatformWith(t, pol)
+	return backgroundPlatform(t)
 }
 
 // slackReporting adds to a background platform the Slack client "app", which
