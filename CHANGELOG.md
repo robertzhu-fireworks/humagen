@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.252.0 (2026-12-03)
+
+### Features
+
+- **release**: publish binaries, a public image and an OCI chart (#701) ([045706e](https://github.com/urmzd/humagen/commit/045706e38ece08fd7f2871723ab99abc4a26789e))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.251.0...v0.252.0)
+
+
 ## 0.249.0 (2026-12-03)
 
 ### Features
