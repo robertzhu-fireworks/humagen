@@ -1475,10 +1475,9 @@ func (p *Platform) observe(ctx context.Context, e event.Envelope) {
 		// published. The run's own events say what came of it.
 		return
 	}
-	if err := p.Journal.Append(e, p.originOf(e.Tenant, e.Run)); err != nil {
-		p.log.Error("platform: event could not be kept in the journal", "tenant", e.Tenant, "run", e.Run, "seq", e.Seq, "error", err)
-	}
+	p.appendRunJournal(e)
 	if wire.IsJournalMessage(e.Type) {
+		p.observeJournalUsage(ctx, e)
 		return
 	}
 	if event.HasPrefix(e.Type, "run.usage") {
@@ -1500,6 +1499,12 @@ func (p *Platform) observe(ctx context.Context, e event.Envelope) {
 	p.observeQuestion(ctx, e)
 	if ended {
 		p.ended(ctx, run)
+	}
+}
+
+func (p *Platform) appendRunJournal(e event.Envelope) {
+	if err := p.Journal.Append(e, p.originOf(e.Tenant, e.Run)); err != nil {
+		p.log.Error("platform: event could not be kept in the journal", "tenant", e.Tenant, "run", e.Run, "seq", e.Seq, "error", err)
 	}
 }
 
@@ -1663,10 +1668,7 @@ func (p *Platform) Run(ctx context.Context) error {
 	}
 	p.watching.begin(func(tenant string) {
 		for _, group := range []string{ObserverGroup, journalMessageObserverGroup} {
-			sub := p.RunSubscription(tenant, "", 0)
-			if group == journalMessageObserverGroup {
-				sub.Types = []string{"run.message"}
-			}
+			sub := p.observerSubscription(group, tenant)
 			observed, err := p.broker.Consume(ctx, group, sub)
 			if err != nil {
 				if ctx.Err() == nil {
@@ -1885,6 +1887,16 @@ const ObserverGroup = "observer"
 // past records it does not subscribe to during a rolling upgrade.
 const journalMessageObserverGroup = "journal-message-observer"
 
+func (p *Platform) observerSubscription(group, tenant string) bus.Subscription {
+	sub := p.RunSubscription(tenant, "", 0)
+	if group == journalMessageObserverGroup {
+		sub.Types = []string{"run.message"}
+	} else {
+		sub.Types = append(sub.Types, "run.message")
+	}
+	return sub
+}
+
 // observeCommitEvery is how often the observer commits its cursor while
 // events keep arriving. What it folded since the last commit is folded again
 // by a replica that takes over after a crash.
@@ -1946,7 +1958,14 @@ func (p *Platform) observeTenant(ctx context.Context, group string, sub bus.Subs
 		case err != nil:
 			return err
 		}
-		p.observe(ctx, d.Event)
+		if group == journalMessageObserverGroup {
+			// The compatibility cursor keeps typed records if an older
+			// primary observer skips them. Only the ordered primary folds
+			// usage and terminal records into accounting.
+			p.appendRunJournal(d.Event)
+		} else {
+			p.observe(ctx, d.Event)
+		}
 		handled = d.Pos
 		if time.Since(last) >= observeCommitEvery {
 			commit(ctx)
