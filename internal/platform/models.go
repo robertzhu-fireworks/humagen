@@ -280,6 +280,9 @@ type ModelProviderChoice struct {
 	Kind string `json:"kind,omitempty"`
 	// Source is "deployment" or "workspace" for a declared provider.
 	Source string `json:"source,omitempty"`
+	// NativeTools are the tools the provider may run itself
+	// (native_tools.go). Empty allows none.
+	NativeTools []string `json:"native_tools,omitempty"`
 }
 
 func (p *Platform) ModelProviderChoices(tenant string) []ModelProviderChoice {
@@ -296,6 +299,9 @@ func (p *Platform) ModelProviderChoices(tenant string) []ModelProviderChoice {
 			c.Declared, c.Source, c.Kind = true, "deployment", p.cfg.DeclaredKinds[name]
 		} else if m, ok := p.workspaceProvider(tenant, name); ok && !m.Disabled {
 			c.Declared, c.Source, c.Kind = true, "workspace", m.Kind
+		}
+		if c.Declared {
+			c.NativeTools = p.allowedNativeTools(tenant, name)
 		}
 		out = append(out, c)
 		if len(out) >= 100 {

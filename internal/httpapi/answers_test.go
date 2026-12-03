@@ -21,7 +21,7 @@ type twoWriter struct{}
 
 func (twoWriter) Stream(ctx context.Context, req saigetypes.Request) (<-chan saigetypes.Delta, error) {
 	reply := agenttest.TextResponse("Done.")
-	if !strings.Contains(fmt.Sprintf("%+v", req.Messages), "ToolResultPart") {
+	if !strings.Contains(fmt.Sprintf("%+v", req.Messages.All()), "ToolResultPart") {
 		renumber := agenttest.Reindexer()
 		reply = nil
 		for _, call := range [][]saigetypes.Delta{

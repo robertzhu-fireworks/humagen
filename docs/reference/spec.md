@@ -779,7 +779,7 @@ spec:
   models:                   # each a slot: anthropic | openai | google | groq
     - name: anthropic       # what an agent names as its provider
       kind: anthropic
-      anthropic: {key: {ref: env:ANTHROPIC_API_KEY}, max_output_tokens: 32000}   # at most this much output from one model call. Left out: the model's own limit. workload_identity in place of key: see Workload identity
+      anthropic: {key: {ref: env:ANTHROPIC_API_KEY}, max_output_tokens: 32000, native_tools: [web_search]}   # at most this much output from one model call. Left out: the model's own limit. native_tools: what the provider may run itself. Left out: none. workload_identity in place of key: see Workload identity
     - name: gemini
       kind: google          # Gemini; vertex: {project: P, location: us-central1} for Vertex AI
       google: {key: {ref: env:GOOGLE_API_KEY}}
@@ -928,6 +928,38 @@ so one call may pass the budget by up to this much output.
 
 A provider a workspace's administrators set up in the console has no such
 field: it runs as a block that leaves it out.
+
+### Native tools
+
+`native_tools` on a model's block lists the tools its provider may run
+itself, inside its own model call, in place of Humagen's tool of the same
+name. Left out, it is empty: every tool runs in Humagen. The one native tool
+now is `web_search`.
+
+A turn uses the native tool only when all of these hold:
+
+1. The agent is granted the tool (`tools: [web_search]`). An agent without the grant gets no search of either kind.
+2. Every model the turn may call, its own and each fallback, runs on a block that lists the tool.
+3. saige's model catalog says each model supports the tool and lists USD prices for the model and its search fee. The provider's adapter can send the tool.
+4. Nothing would hold a call for a person. A native search runs inside the model call, so it cannot wait. The turn keeps Humagen's tool when the agent asks approval for `web_search`, when the operations policy asks before reads or forbids them, and when the run carries, or could gain, a person's private context: grounding sources, a tool that reads with a person's account, a tool group, `use_skill`, a corpus tool, or calls to other agents, including those started by mentions.
+
+Otherwise the turn keeps Humagen's own `web_search`, which searches from
+the server. A native search leaves no tool call and no source in the
+conversation yet: saige's flow does not publish the citations a provider
+returns. A native search is capped at 5 searches per model call where the
+provider takes a cap. Each Anthropic search costs $0.01. The fee counts
+against the run budget and the workspace and agent spending limits.
+
+| Kind | Native `web_search` |
+|------|---------------------|
+| `anthropic` | Anthropic's web search tool |
+| `google` | Humagen’s tool runs. The current adapter does not request native search invocations. |
+| `openai`, `groq` | none: the adapter cannot send it, so Humagen's tool runs |
+
+A provider a workspace's administrators set up takes the same list as
+`native_tools` (`PUT /api/model-providers/{name}`).
+`GET /api/model-providers/{name}/native-tools?model=M` reports which native
+tools the model has, which the provider allows, and which a turn would use.
 
 ### Workload identity
 

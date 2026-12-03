@@ -254,10 +254,10 @@ func (m modelTitler) Title(ctx context.Context, in TitleInput) (string, error) {
 	if strings.TrimSpace(in.Answer) != "" {
 		fmt.Fprintf(&b, "\n\nThe first answer:\n<answer>\n%s\n</answer>", in.Answer)
 	}
-	req := saigetypes.Request{Messages: []saigetypes.Message{
+	req := saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{
 		saigetypes.SystemMsg(saigetypes.Text(titleInstruction)),
 		saigetypes.UserMsg(saigetypes.Text(b.String())),
-	}}
+	})}
 	var errs []error
 	for _, model := range m.models {
 		if ctx.Err() != nil {

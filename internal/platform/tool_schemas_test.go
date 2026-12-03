@@ -289,7 +289,7 @@ func googleDeclarations(t *testing.T, defs []saigetypes.ToolDef) map[string]map[
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := p.Stream(t.Context(), saigetypes.Request{Messages: []saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})}, Tools: defs})
+	out, err := p.Stream(t.Context(), saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})}), Tools: defs})
 	if err == nil {
 		for range out {
 		}

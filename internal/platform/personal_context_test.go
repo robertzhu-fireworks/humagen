@@ -186,7 +186,7 @@ type sentTo struct {
 
 func (s *sentTo) Stream(ctx context.Context, req saigetypes.Request) (<-chan saigetypes.Delta, error) {
 	s.log.mu.Lock()
-	s.log.sent = append(s.log.sent, fmt.Sprintf("%+v", req.Messages))
+	s.log.sent = append(s.log.sent, fmt.Sprintf("%+v", req.Messages.All()))
 	s.log.mu.Unlock()
 	return s.Provider.Stream(ctx, req)
 }

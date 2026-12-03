@@ -47,7 +47,7 @@ type fileModel struct {
 func (m *fileModel) Stream(_ context.Context, req saigetypes.Request) (<-chan saigetypes.Delta, error) {
 	var text string
 	var result *saigetypes.ToolResultPart
-	for _, msg := range req.Messages {
+	for _, msg := range req.Messages.All() {
 		var parts []any
 		switch msg := msg.(type) {
 		case saigetypes.UserMessage:

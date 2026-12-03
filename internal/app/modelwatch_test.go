@@ -51,7 +51,7 @@ func failures(t *testing.T, w *modelWatch) map[string]float64 {
 
 func streamText(t *testing.T, p saigetypes.Provider) (string, error) {
 	t.Helper()
-	ch, err := p.Stream(t.Context(), saigetypes.Request{Messages: []saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})}})
+	ch, err := p.Stream(t.Context(), saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})})})
 	if err != nil {
 		return "", err
 	}
@@ -133,7 +133,7 @@ func TestARefusedWorkloadIdentityExchangeIsReported(t *testing.T) {
 	}
 	b := spec.ModelBlock{BaseURL: srv.URL, WorkloadIdentity: wi}
 	noKey := func(context.Context) (string, error) { return "", nil }
-	p, err := modelProviderKey("anthropic", "claude", b, noKey, id, w)(native.Spec{Name: "a", Model: "claude-sonnet-5-5"})
+	p, err := modelProviderKey("anthropic", "claude", b, noKey, id, w, nil)(native.Spec{Name: "a", Model: "claude-sonnet-5-5"})
 	if err != nil {
 		t.Fatal(err)
 	}

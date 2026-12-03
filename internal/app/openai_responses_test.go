@@ -87,7 +87,7 @@ func (t toFake) RoundTrip(r *http.Request) (*http.Response, error) {
 func askWithAToolErr(t *testing.T, p saigetypes.Provider) error {
 	t.Helper()
 	out, err := p.Stream(t.Context(), saigetypes.Request{
-		Messages: []saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})},
+		Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})}),
 		Tools:    []saigetypes.ToolDef{{Name: "write", Parameters: saigetypes.ParameterSchema{Type: "object"}}},
 	})
 	if err != nil {

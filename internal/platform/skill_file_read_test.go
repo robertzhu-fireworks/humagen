@@ -73,7 +73,8 @@ type skillReader struct {
 
 func (m *skillReader) Stream(_ context.Context, req saigetypes.Request) (<-chan saigetypes.Delta, error) {
 	text, at := "", -1
-	for i, msg := range req.Messages {
+	messages := req.Messages.All()
+	for i, msg := range messages {
 		u, ok := msg.(saigetypes.UserMessage)
 		if !ok {
 			continue
@@ -86,7 +87,7 @@ func (m *skillReader) Stream(_ context.Context, req saigetypes.Request) (<-chan 
 	}
 	var asked []saigetypes.ToolCallPart
 	results := map[string]saigetypes.ToolResultPart{}
-	for _, msg := range req.Messages[at+1:] {
+	for _, msg := range messages[at+1:] {
 		switch msg := msg.(type) {
 		case saigetypes.AssistantMessage:
 			for _, part := range msg.Parts {
