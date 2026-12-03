@@ -492,7 +492,10 @@ type Platform struct {
 	Threads  *threads.Store
 	Policies *policy.Store
 	// CallPolicies is what each agent says about being called.
-	operationContexts          sync.Map
+	operationContexts sync.Map
+	// runClaims is each turn's claim on its isolated instance, by
+	// operationExecutionKey, from runInstances until the claim is released.
+	runClaims                  sync.Map
 	agentTestGates             sync.Map
 	assignmentSources          sync.Map
 	assignmentSourceCursor     sync.Map
