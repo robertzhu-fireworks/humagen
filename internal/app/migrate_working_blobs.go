@@ -54,7 +54,7 @@ func migrateWorkingBlobs(ctx context.Context, args []string, out io.Writer, gete
 		objects = blob.NewState(st)
 	}
 	if closer, ok := objects.(io.Closer); ok {
-		defer closer.Close()
+		defer func() { _ = closer.Close() }()
 	}
 	report, err := drive.RetainBlobsOffline(ctx, st, objects, *tenant, *after, *limit, *apply)
 	fmt.Fprintf(out, "Inspected %d old objects, found %d unreferenced (%d bytes), deleted %d.\n", report.Candidates, report.Unreferenced, report.Bytes, report.Deleted)
