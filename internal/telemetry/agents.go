@@ -35,12 +35,12 @@ func (a *Agents) NativeOptions() []native.Option {
 	if a == nil {
 		return nil
 	}
-	return []native.Option{native.WithAgentOptions(agentotel.WithTracing(agentotel.Config{
+	return []native.Option{native.WithTracing(agentotel.Config{
 		TracerProvider: agentScope{a.provider},
 		MeterProvider:  metricnoop.NewMeterProvider(),
 		ServiceName:    "humagen/saige",
 		Redactor:       func(string) string { return "agent operation failed" },
-	}))}
+	})}
 }
 
 var opaqueRunID = regexp.MustCompile(`^r[0-9a-f]{32}$`)
