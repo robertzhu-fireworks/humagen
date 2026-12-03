@@ -66,27 +66,9 @@ func openStateBackends(ctx context.Context, f stateFlags, getenv func(string) st
 	default:
 		return platform.Backends{}, nil, nil, fmt.Errorf("state: -state=%q is not memory or postgres", *f.kind)
 	}
-	url := strings.TrimSpace(getenv(postgresURLEnv))
-	if url == "" {
-		return platform.Backends{}, nil, nil, fmt.Errorf("state: -state=postgres needs $%s", postgresURLEnv)
-	}
-	cfg, err := pgxpool.ParseConfig(url)
+	pool, err := openPostgresPool(ctx, getenv, f.metrics.Tracer(state.TableName))
 	if err != nil {
-		// The error could quote the URL, password and all.
-		return platform.Backends{}, nil, nil, fmt.Errorf("state: $%s is not a Postgres URL", postgresURLEnv)
-	}
-	// The stores, the run queue and the bus share this pool, so its tracer
-	// counts every statement the process sends.
-	if tracer := f.metrics.Tracer(state.TableName); tracer != nil {
-		cfg.ConnConfig.Tracer = tracer
-	}
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		return platform.Backends{}, nil, nil, fmt.Errorf("state: postgres: %w", err)
-	}
-	if err := pool.Ping(ctx); err != nil {
-		pool.Close()
-		return platform.Backends{}, nil, nil, fmt.Errorf("state: postgres: %w", err)
+		return platform.Backends{}, nil, nil, err
 	}
 	f.metrics.Pool(pool)
 	b, release, err := platform.OpenPostgres(ctx, pool, providerNames...)
@@ -94,13 +76,39 @@ func openStateBackends(ctx context.Context, f stateFlags, getenv func(string) st
 		pool.Close()
 		return platform.Backends{}, nil, nil, fmt.Errorf("state: postgres: %w", err)
 	}
-	log.Info("state is kept in postgres", "host", cfg.ConnConfig.Host, "database", cfg.ConnConfig.Database)
+	log.Info("state is kept in postgres", "host", pool.Config().ConnConfig.Host, "database", pool.Config().ConnConfig.Database)
 	return b, func() {
 		if err := release(); err != nil {
 			log.Warn("state: postgres: release", "error", err)
 		}
 		pool.Close()
 	}, pool, nil
+}
+
+func openPostgresPool(ctx context.Context, getenv func(string) string, tracer pgx.QueryTracer) (*pgxpool.Pool, error) {
+	url := strings.TrimSpace(getenv(postgresURLEnv))
+	if url == "" {
+		return nil, fmt.Errorf("state: -state=postgres needs $%s", postgresURLEnv)
+	}
+	cfg, err := pgxpool.ParseConfig(url)
+	if err != nil {
+		// The error could quote the URL, password and all.
+		return nil, fmt.Errorf("state: $%s is not a Postgres URL", postgresURLEnv)
+	}
+	// The stores, the run queue and the bus share this pool, so its tracer
+	// counts every statement the process sends.
+	if tracer != nil {
+		cfg.ConnConfig.Tracer = tracer
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("state: postgres: %w", err)
+	}
+	if err := pool.Ping(ctx); err != nil {
+		pool.Close()
+		return nil, fmt.Errorf("state: postgres: %w", err)
+	}
+	return pool, nil
 }
 
 // openLeader returns the elector for the work done once per deployment: on
