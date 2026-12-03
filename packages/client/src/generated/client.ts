@@ -21,6 +21,7 @@ import type {
   AgentSlackApp,
   AgentSpec,
   AgentTemplateCatalog,
+  AguiRunEvent,
   Alert,
   AlertCount,
   AlertRule,
@@ -45,6 +46,7 @@ import type {
   BrowserAction,
   BrowserAvailability,
   BrowserView,
+  CallA2aBody,
   CallPolicy,
   CallPolicyInput,
   CatalogConnector,
@@ -2023,6 +2025,21 @@ replaced is no longer served. Anything else is the same 404.
     });
   }
 
+  /** The public Agent2Agent 1.0 Agent Card, when the deployment enables it. */
+  async getA2aAgentCard(options?: RequestOptions): Promise<unknown> {
+    const path = "/.well-known/agent-card.json";
+    return this.request<unknown>("GET", path, {
+      ...options,
+    });
+  }
+
+  async getA2aAgentCardRaw(options?: RequestOptions): Promise<ApiResponse<unknown>> {
+    const path = "/.well-known/agent-card.json";
+    return this.rawRequest<unknown>("GET", path, {
+      ...options,
+    });
+  }
+
   /** Whether this process should be sent traffic. It is ready once it has finished starting, while its database and event bus answer, and until it starts draining to stop. A failed check is named, never explained; the reason is in the server's log. */
   async getReadiness(options?: RequestOptions): Promise<Readiness> {
     const path = "/readyz";
@@ -2224,6 +2241,42 @@ sign-in card. Anything else gets the reason in plain text, not JSON.
     const path = "/api/me";
     return this.rawRequest<Me>("GET", path, {
       ...options,
+    });
+  }
+
+  /** Agent2Agent 1.0 JSON-RPC for the deployment's explicitly configured
+OIDC machine, agent and project. Supports SendMessage, GetTask and
+CancelTask. Method results and method errors use JSON-RPC envelopes.
+ */
+  async callA2a(a2aVersion: "1.0", body: CallA2aBody, options?: RequestOptions): Promise<unknown> {
+    const path = "/api/a2a";
+    const _hdr: Record<string, string> = {};
+    for (const [k, v] of Object.entries({ "A2A-Version": a2aVersion })) {
+      if (v !== undefined && v !== null) _hdr[k] = String(v);
+    }
+    return this.request<unknown>("POST", path, {
+      body,
+      contentType: "application/json",
+      signal: options?.signal,
+      headers: { ..._hdr, ...options?.headers },
+      retry: options?.retry,
+      timeout: options?.timeout,
+    });
+  }
+
+  async callA2aRaw(a2aVersion: "1.0", body: CallA2aBody, options?: RequestOptions): Promise<ApiResponse<unknown>> {
+    const path = "/api/a2a";
+    const _hdr: Record<string, string> = {};
+    for (const [k, v] of Object.entries({ "A2A-Version": a2aVersion })) {
+      if (v !== undefined && v !== null) _hdr[k] = String(v);
+    }
+    return this.rawRequest<unknown>("POST", path, {
+      body,
+      contentType: "application/json",
+      signal: options?.signal,
+      headers: { ..._hdr, ...options?.headers },
+      retry: options?.retry,
+      timeout: options?.timeout,
     });
   }
 
@@ -4499,6 +4552,22 @@ no longer holds the run's first event.
     return this.rawRequest<ListRunEventsResponse>("GET", path, {
       ...options,
     });
+  }
+
+  /** The SSE stream starts with RUN_STARTED, then emits humagen.run.status
+snapshots and the visible final assistant text before RUN_FINISHED or
+RUN_ERROR. It observes one run, including one already finished. A
+connection closes after two minutes and can be reopened for a fresh
+snapshot. This observer does not start, answer, or cancel runs.
+ */
+  async *observeRunAgui(id: string, options?: SSEOptions): AsyncGenerator<SSEEvent<AguiRunEvent>> {
+    let path = "/api/runs/{id}/ag-ui";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    let url = `${this.baseUrl}${path}`;
+    yield* streamSse<AguiRunEvent>(url, {
+      method: "GET",
+      headers: { ...this.headers, ...options?.headers },
+    }, options, this.requestInterceptor, this.fetchFn);
   }
 
   /** Export everything recorded about a run and the runs under it */

@@ -42,10 +42,12 @@ const (
 type Permission string
 
 const (
-	AgentsRead     Permission = "agents:read"
-	AgentsWrite    Permission = "agents:write"
-	RunsRead       Permission = "runs:read"
-	RunsWrite      Permission = "runs:write"
+	AgentsRead  Permission = "agents:read"
+	AgentsWrite Permission = "agents:write"
+	RunsRead    Permission = "runs:read"
+	RunsWrite   Permission = "runs:write"
+	// A2AUse permits using an explicitly bound Agent2Agent endpoint.
+	A2AUse         Permission = "a2a:use"
 	SchedulesRead  Permission = "schedules:read"
 	SchedulesWrite Permission = "schedules:write"
 	AlertsRead     Permission = "alerts:read"
@@ -95,7 +97,7 @@ const (
 // Permissions lists every permission, for validating configured scopes.
 func Permissions() []Permission {
 	return []Permission{
-		AgentsRead, AgentsWrite, RunsRead, RunsWrite, SchedulesRead, SchedulesWrite,
+		AgentsRead, AgentsWrite, RunsRead, RunsWrite, A2AUse, SchedulesRead, SchedulesWrite,
 		AlertsRead, AlertsWrite, KnowledgeRead, KnowledgeWrite, KnowledgeImport, EvalsRead, EvalsWrite,
 		BillingRead, BillingWrite, ArtifactsRead, ArtifactsWrite,
 		ClientsRead, ClientsWrite, ProjectsRead, ProjectsWrite, ProjectsGovern,

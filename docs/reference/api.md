@@ -90,6 +90,35 @@ a JSON Schema 2020-12 validator with no dependencies of its own, which is the
 schema dialect of OpenAPI 3.1 and 3.2. The spec is read with `go.yaml.in/yaml/v4`,
 which was already in the module graph.
 
+### Observe a run with AG-UI
+
+`GET /api/runs/{id}/ag-ui` returns an [AG-UI](https://docs.ag-ui.com/) SSE
+stream for an existing run. Use normal Humagen authentication with
+`runs:read`. The run must be visible to the caller, and the server checks
+access again as it observes changes.
+
+The stream emits `RUN_STARTED`, then `CUSTOM` events named
+`humagen.run.status` with a `value.status` such as `running` or `parked`.
+These are snapshots of the run's current state. A completed run emits its
+visible answer through `TEXT_MESSAGE_START`, `TEXT_MESSAGE_CONTENT`, and
+`TEXT_MESSAGE_END`, followed by `RUN_FINISHED`. A failed or stopped run
+emits `RUN_ERROR`, with visible partial text first for a stopped run.
+Tool payloads, model reasoning, and approval details stay in the native
+run surfaces. Use `GET /api/events?run={id}` for live native deltas.
+
+The stream also works after a run has ended. An observer that is still
+waiting after two minutes receives `observation_timeout` and can open a new
+stream to get a fresh snapshot. Closing the stream leaves the run alone.
+
+### Exchange tasks using A2A
+
+Deployments can publish an Agent Card at `/.well-known/agent-card.json`
+and bind `POST /api/a2a` to one project, agent, and OIDC machine. The API
+accepts independent text tasks through A2A 1.0 JSON-RPC. See [Agent2Agent
+ingress](spec.md#agent2agent-ingress) for the supported operations and an
+example request. To send an approved task from a Humagen agent, configure an
+[Agent2Agent peer](spec.md#agent2agent-peers).
+
 ## Commands
 
 | Task | Command |

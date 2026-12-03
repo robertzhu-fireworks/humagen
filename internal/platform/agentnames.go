@@ -16,6 +16,7 @@ import (
 	"github.com/urmzd/humagen/pkg/callpolicy"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/knowledge"
+	"github.com/urmzd/humagen/pkg/orchestration"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
@@ -406,11 +407,18 @@ func revisionShown(rev wire.Revision, shown func(string) bool) wire.Revision {
 		a, isCall := strings.CutPrefix(t, tagTool)
 		return isCall && !shown(a)
 	})
-	if len(spawn) == len(rev.Spec.Access.Spawn) && len(approvals) == len(rev.Spec.Approvals) {
+	workflows := slices.DeleteFunc(slices.Clone(rev.Spec.Workflows), func(w orchestration.Workflow) bool { return !workflowVisible(w, shown) })
+	if len(spawn) == len(rev.Spec.Access.Spawn) && len(approvals) == len(rev.Spec.Approvals) && len(workflows) == len(rev.Spec.Workflows) {
 		return rev
 	}
+	hideWorkflowTool := len(workflows) == 0 && len(rev.Spec.Workflows) > 0
 	rev = rev.Clone()
-	rev.Spec.Access.Spawn, rev.Spec.Approvals = spawn, approvals
+	rev.Spec.Access.Spawn, rev.Spec.Approvals, rev.Spec.Workflows = spawn, approvals, workflows
+	if hideWorkflowTool {
+		// A workflow grant is meaningful only together with its definitions.
+		rev.Spec.Tools = removeWorkflowTool(rev.Spec.Tools)
+		rev.Spec.Approvals = removeWorkflowTool(rev.Spec.Approvals)
+	}
 	if len(rev.Spec.Access.Spawn) == 0 {
 		rev.Spec.Access.Spawn = nil
 	}
@@ -421,6 +429,17 @@ func revisionShown(rev wire.Revision, shown func(string) bool) wire.Revision {
 	}
 	rev.Hash = rev.Spec.Hash()
 	return rev
+}
+
+func workflowVisible(w orchestration.Workflow, shown func(string) bool) bool {
+	if w.Swarm != nil {
+		return !slices.ContainsFunc(w.Swarm.Members, func(agent string) bool { return !shown(agent) })
+	}
+	return !slices.ContainsFunc(w.Graph, func(n orchestration.Node) bool { return !shown(n.Agent) })
+}
+
+func removeWorkflowTool(names []string) []string {
+	return slices.DeleteFunc(names, func(name string) bool { return name == orchestration.ToolName })
 }
 
 // Revisions is Revision of each.
@@ -504,6 +523,22 @@ func (p *Platform) SpecWrittenBy(ctx context.Context, who auth.Principal, old *w
 	spec = spec.Clone()
 	spec.Access.Spawn = append(spec.Access.Spawn, hidden...)
 	kept := false
+	for _, w := range old.Spec.Workflows {
+		if workflowVisible(w, seer.Agent) {
+			continue
+		}
+		if slices.ContainsFunc(spec.Workflows, func(candidate orchestration.Workflow) bool { return candidate.Name == w.Name }) {
+			return wire.AgentSpec{}, fmt.Errorf("%w: workflow name is unavailable", wire.ErrInvalidAgent)
+		}
+		spec.Workflows = append(spec.Workflows, w)
+		if !slices.Contains(spec.Tools, orchestration.ToolName) {
+			spec.Tools = append(spec.Tools, orchestration.ToolName)
+		}
+		if slices.Contains(old.Spec.Approvals, orchestration.ToolName) && !slices.Contains(spec.Approvals, orchestration.ToolName) {
+			spec.Approvals = append(spec.Approvals, orchestration.ToolName)
+			kept = true
+		}
+	}
 	for _, t := range old.Spec.Approvals {
 		if a, isCall := strings.CutPrefix(t, tagTool); isCall && slices.Contains(hidden, a) && !slices.Contains(spec.Approvals, t) {
 			spec.Approvals = append(spec.Approvals, t)

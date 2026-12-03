@@ -134,6 +134,11 @@ func RevisionOf(rec definition.Record, rev int) (Revision, error) {
 	if loadable := d.Metadata["humagen_skills_loadable"]; loadable != "" {
 		spec.Skills = &Skills{Loadable: strings.Split(loadable, ",")}
 	}
+	if workflows := d.Metadata["humagen_workflows"]; workflows != "" {
+		if err := json.Unmarshal([]byte(workflows), &spec.Workflows); err != nil {
+			return Revision{}, fmt.Errorf("%w: %s@%s: invalid humagen_workflows: %v", ErrInvalidAgent, rec.Name, rec.Version, err)
+		}
+	}
 	if d.Model != nil {
 		spec.Provider, spec.Model, _ = strings.Cut(d.Model.Use, "/")
 		for _, f := range d.Model.Fallback {
@@ -156,7 +161,11 @@ func RevisionOf(rec definition.Record, rev int) (Revision, error) {
 	for _, k := range p.Knowledge {
 		spec.Sources = append(spec.Sources, Source{Name: k.Name, URI: k.URI, Options: k.Options})
 	}
-	r := Revision{Spec: spec.Normalize(), Rev: rev, Hash: rec.Digest, CreatedAt: rec.CreatedAt, CreatedBy: rec.CreatedBy, Customized: rec.CreatedBy != "platform"}
+	spec = spec.Normalize()
+	if err := validWorkflows(spec); err != nil {
+		return Revision{}, err
+	}
+	r := Revision{Spec: spec, Rev: rev, Hash: rec.Digest, CreatedAt: rec.CreatedAt, CreatedBy: rec.CreatedBy, Customized: rec.CreatedBy != "platform"}
 	if spec.Package != nil {
 		r.Package = &AgentPackage{Name: spec.Package.Name, Version: spec.Package.Version, Latest: spec.Package.Version}
 	}

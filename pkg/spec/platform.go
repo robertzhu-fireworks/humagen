@@ -1166,6 +1166,9 @@ func (p Platform) check(kinds Kinds) error {
 			if err := a.Spec.ValidateOutput(); err != nil {
 				return fmt.Errorf("%s: agents[%d].spec.output: %w", where, i, err)
 			}
+			if err := a.Spec.ValidateWorkflows(); err != nil {
+				return fmt.Errorf("%s: agents[%d].spec.workflows: %w", where, i, err)
+			}
 		}
 	}
 	if s := sp.Surfaces.Slack; s != nil && s.Enabled {

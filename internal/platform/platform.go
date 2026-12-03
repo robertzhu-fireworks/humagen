@@ -27,6 +27,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/urmzd/humagen/internal/a2apeer"
+	"github.com/urmzd/humagen/pkg/credref"
+	"github.com/urmzd/humagen/pkg/spec"
 	"github.com/urmzd/humagen/pkg/toolprovider"
 	"github.com/urmzd/saige/durable"
 	"github.com/urmzd/saige/durable/ledger"
@@ -53,6 +56,7 @@ import (
 	"github.com/urmzd/saige/sandbox/workspace"
 
 	"github.com/urmzd/humagen/internal/legacy"
+	"github.com/urmzd/humagen/internal/telemetry"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/internal/wire/sessionstate"
 	"github.com/urmzd/humagen/pkg/accounts"
@@ -117,6 +121,8 @@ var ErrForbidden = errors.New("platform: forbidden")
 // Config is what a running platform needs. Nothing here reads the environment,
 // so a test can build a second platform in the same process.
 type Config struct {
+	A2APeers       map[string]spec.A2APeer
+	A2ACredentials credref.Resolver
 	// PublicURL is the configured canonical console URL for trusted backlinks.
 	// It is not an input accepted from an agent or webhook.
 	PublicURL string
@@ -315,6 +321,7 @@ type Config struct {
 	// AgentOptions are passed to every agent the sandbox builds. A test
 	// uses them to script a model.
 	AgentOptions []native.Option
+	AgentTracing *telemetry.Agents
 	// Runtime, when set, runs every turn in place of the native one, inside
 	// the same playscape sandbox. It brings its own models and tools: the
 	// native options above do not reach it. Nil runs the native turn.
@@ -413,6 +420,7 @@ type Platform struct {
 	// (images.go).
 	imageChecks imageChecks
 
+	a2a                    *a2apeer.Client
 	cfg                    Config
 	log                    *slog.Logger
 	unreadSkills           unreadSkills
@@ -649,6 +657,10 @@ type Platform struct {
 
 // New assembles a platform. Nothing runs until Run is called.
 func New(cfg Config) (*Platform, error) {
+	if err := spec.CheckA2APeers(cfg.A2APeers); err != nil {
+		return nil, fmt.Errorf("platform: %w", err)
+	}
+	cfg.A2APeers = maps.Clone(cfg.A2APeers)
 	if cfg.EntryAgent == "" {
 		cfg.EntryAgent = BuiltinEntry
 	}
@@ -701,6 +713,9 @@ func New(cfg Config) (*Platform, error) {
 		sinks:  connector.NewRegistry(),
 		ledger: cfg.Backends.Ledger,
 		queue:  cfg.Backends.Queue,
+	}
+	if len(cfg.A2APeers) != 0 {
+		p.a2a = a2apeer.New(cfg.Backends.State)
 	}
 	if p.Agents == nil {
 		p.Agents = wire.NewMemoryAgentsAccepting(acceptProviderName, append(providers(), cfg.Ext.ProviderNames()...)...)
@@ -824,6 +839,7 @@ func New(cfg Config) (*Platform, error) {
 		exec = p.withWorkingFiles(exec)
 		opts = append(opts, runtime.WithActivityCommit(p.publishWorkingActivity))
 	}
+	exec = p.cfg.AgentTracing.Wrap(exec)
 	// A run's ledger row and its accepted event commit together when both
 	// are on the database the outbox writes to.
 	if o := cfg.Backends.Outbox; o != nil && p.broker == cfg.Backends.Bus && p.ledger == cfg.Backends.Ledger {
@@ -912,7 +928,7 @@ func (p *Platform) executor(groups runtime.ToolGroupSource) (turn.Runtime, error
 		// A run waiting on an attached run of the same agent holds one of
 		// that agent's nodes, so there are as many as there are places.
 		runtime.WithReplicas(p.slots()),
-		runtime.WithAgentOptions(slices.Concat(p.nativeOptions(), p.cfg.AgentOptions, []native.Option{native.WithAttachments(resolve.New(p.files))})...),
+		runtime.WithAgentOptions(slices.Concat(p.nativeOptions(), p.cfg.AgentOptions, p.cfg.AgentTracing.NativeOptions(), []native.Option{native.WithAttachments(resolve.New(p.files))})...),
 		runtime.WithSandboxLogger(p.log),
 	)
 	if err != nil {

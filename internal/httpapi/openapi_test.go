@@ -1091,6 +1091,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		},
 	})
 	c := &contract{t: t, f: f, spec: loadSpec(t), seen: map[string]bool{}}
+	exerciseA2AContract(t, c)
 	exerciseEvaluationPolicyContract(t, c)
 	exerciseConnectionContract(t, c)
 	exerciseConnectionHealthContract(t, c)
@@ -1489,6 +1490,9 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	c.call(acme, "GET", "/api/runs/{id}/tree", "/api/runs/"+id+"/tree", "", http.StatusOK)
 	c.call(acme, "GET", "/api/runs/{id}/trace", "/api/runs/"+id+"/trace", "", http.StatusOK)
 	c.call(acme, "GET", "/api/runs/{id}/events", "/api/runs/"+id+"/events", "", http.StatusOK)
+	if result := c.call(acme, "GET", "/api/runs/{id}/ag-ui", "/api/runs/"+id+"/ag-ui", "", http.StatusOK); result.header.Get("Content-Type") != "text/event-stream" {
+		t.Errorf("AG-UI observation did not return an event stream: %v", result.header)
+	}
 	c.call(acme, "GET", "/api/runs/{id}/manifest", "/api/runs/"+id+"/manifest", "", http.StatusOK)
 	c.call(acme, "GET", "/api/threads/{id}", "/api/threads/"+first.str("thread"), "", http.StatusOK)
 	c.call(acme, "PUT", "/api/threads/{id}/approval", "/api/threads/"+first.str("thread")+"/approval", `{"mode":"maybe"}`, http.StatusBadRequest)

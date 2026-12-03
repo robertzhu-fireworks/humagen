@@ -108,18 +108,29 @@ func (p *Platform) waitForCall(ctx context.Context, parent runtime.Request, req 
 	var release sync.Once
 	defer release.Do(func() { p.waiting.Add(-1) })
 
-	child, err := p.call(ctx, parent.Tenant, parent.RunID, req, true, nil)
+	child, err := p.launchAttachedCall(ctx, parent, req, tool, report)
 	if err != nil {
 		return "", err
 	}
+	return p.awaitAttachedCall(ctx, parent, child, func() { release.Do(func() { p.waiting.Add(-1) }) })
+}
+
+func (p *Platform) launchAttachedCall(ctx context.Context, parent runtime.Request, req call.Request, tool string, report func(event.Action) error) (runs.Run, error) {
+	child, err := p.call(ctx, parent.Tenant, parent.RunID, req, true, nil)
+	if err != nil {
+		return runs.Run{}, err
+	}
 	tell(ctx, report, tool, child, "Helper started")
-	target := req.Agent
 	// A question the run asks a person is shown on the caller's stream too,
 	// as lifecycle.child.parked: the caller is waiting on it as well.
 	if err := runtime.WatchChildQuestions(ctx, child.ID); err != nil {
 		p.log.Warn("platform: an attached run's questions will not show on its caller", "run", child.ID, "caller", parent.RunID, "error", err)
 	}
+	return child, nil
+}
 
+func (p *Platform) awaitAttachedCall(ctx context.Context, parent runtime.Request, child runs.Run, release func()) (string, error) {
+	target := child.Agent
 	tick := time.NewTicker(20 * time.Millisecond)
 	defer tick.Stop()
 	for {
@@ -128,7 +139,7 @@ func (p *Platform) waitForCall(ctx context.Context, parent runtime.Request, req 
 			return "", err
 		}
 		if run.Status.Terminal() {
-			release.Do(func() { p.waiting.Add(-1) })
+			release()
 			// What it spent is the caller's spending too, however it ended.
 			p.rollUp(ctx, child.ID)
 		}

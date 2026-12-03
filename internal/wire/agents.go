@@ -323,6 +323,14 @@ func RecordOf(spec AgentSpec, rev int) (definition.Record, error) {
 		loadable, _ := json.Marshal(strings.Join(skills.Loadable, ","))
 		metadata = append(metadata, "  humagen_skills_loadable: "+string(loadable))
 	}
+	if len(spec.Workflows) > 0 {
+		workflowJSON, err := json.Marshal(spec.Workflows)
+		if err != nil {
+			return definition.Record{}, err
+		}
+		value, _ := json.Marshal(string(workflowJSON))
+		metadata = append(metadata, "  humagen_workflows: "+string(value))
+	}
 	if len(metadata) > 0 {
 		rec.Content = strings.Replace(rec.Content, "---\n", "---\nmetadata:\n"+strings.Join(metadata, "\n")+"\n", 1)
 	}

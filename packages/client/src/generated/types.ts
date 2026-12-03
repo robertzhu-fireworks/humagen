@@ -644,7 +644,7 @@ export interface Refusal {
   resets_at?: string;
 }
 
-export type Permission = "agents:read" | "agents:write" | "runs:read" | "runs:write" | "schedules:read" | "schedules:write" | "alerts:read" | "alerts:write" | "knowledge:read" | "knowledge:write" | "knowledge:import" | "evals:read" | "evals:write" | "billing:read" | "billing:write" | "artifacts:read" | "artifacts:write" | "clients:read" | "clients:write" | "projects:read" | "projects:write" | "projects:govern" | "people:read" | "speech:write";
+export type Permission = "agents:read" | "agents:write" | "runs:read" | "runs:write" | "a2a:use" | "schedules:read" | "schedules:write" | "alerts:read" | "alerts:write" | "knowledge:read" | "knowledge:write" | "knowledge:import" | "evals:read" | "evals:write" | "billing:read" | "billing:write" | "artifacts:read" | "artifacts:write" | "clients:read" | "clients:write" | "projects:read" | "projects:write" | "projects:govern" | "people:read" | "speech:write";
 
 /** An authenticated caller. The tenant is the workspace everything they touch is confined to. */
 export interface Principal {
@@ -881,6 +881,34 @@ anyone in the workspace approve, except the person who asked.
   output?: AgentOutput;
   skills?: AgentSkills;
   review?: AgentReview;
+  /** Operator-authored workflows pinned to this revision and invoked by the run_workflow tool. */
+  workflows?: AgentWorkflow[];
+}
+
+/** Define one of graph or swarm. All participants require spawn grants and must admit the caller. */
+export interface AgentWorkflow {
+  name: string;
+  graph?: AgentWorkflowNode[];
+  swarm?: AgentWorkflowSwarm;
+}
+
+export interface AgentWorkflowNode {
+  id: string;
+  agent: string;
+  brief: string;
+  after?: string[];
+  when?: AgentWorkflowCondition;
+}
+
+export interface AgentWorkflowCondition {
+  node: string;
+  equals: string;
+}
+
+export interface AgentWorkflowSwarm {
+  members: string[];
+  entry: string;
+  max_steps: number;
 }
 
 /** How the agent's pull request reviews decide. The host chooses the
@@ -1424,6 +1452,19 @@ export type CredentialKind = "reference" | "value";
 export interface ToolCredentialInput {
   ref?: string;
   value?: string;
+}
+
+export interface AguiRunEvent {
+  type: "RUN_STARTED" | "RUN_FINISHED" | "RUN_ERROR" | "CUSTOM" | "TEXT_MESSAGE_START" | "TEXT_MESSAGE_CONTENT" | "TEXT_MESSAGE_END";
+  threadId?: string;
+  runId?: string;
+  messageId?: string;
+  role: "assistant";
+  delta?: string;
+  message?: string;
+  code?: string;
+  name: "humagen.run.status";
+  value?: AguiRunEventValue;
 }
 
 /** Where a run stands. `completed`, `failed` and `stopped` are final. */
@@ -7091,6 +7132,10 @@ export interface AgentSetupPlanAssignment {
   source?: string;
 }
 
+export interface AguiRunEventValue {
+  status: RunStatus;
+}
+
 export interface PreparedCallInputMessagesItem {
   role: "user" | "assistant";
   text: string;
@@ -7346,6 +7391,13 @@ export interface ListReadAuditResponseRecordsItem {
 
 export interface ListReadAuditResponse {
   records: ListReadAuditResponseRecordsItem[];
+}
+
+export interface CallA2aBody {
+  jsonrpc: "2.0";
+  id: string | number;
+  method: string;
+  params: unknown;
 }
 
 export interface GetAgentHuesResponse {
