@@ -285,13 +285,14 @@ const transportMarkOpen = "<!-- humagen-review"
 // postedTail is what follows the host's mark in a review the transport's
 // review sink posted: the session footer, when there is one, then the two
 // markers the sink adds (its run marker and its payload digest), exactly
-// as it writes them.
+// as it writes them, or as saige's SubmitReview writes them for a review a
+// run submitted (submit_review).
 var postedTail = regexp.MustCompile("^(" + regexp.QuoteMeta(sessionFooterOpen) + "[^\n]*" + regexp.QuoteMeta(sessionFooterClose) + ")?" +
-	"\n\n<!-- humagen-review:[0-9a-f]{64} -->\n\n<!-- humagen-review-payload:[0-9a-f]{64} -->$")
+	"\n\n<!-- humagen-review:[0-9a-f]{64} -->\n\n<!-- humagen-review-(payload|submitted):[0-9a-f]{64} -->$")
 
 // ReviewAgent is the agent named by the mark WithAgentMark put at the end of
-// a review the review sink posted: the mark followed by nothing but the
-// session footer and the sink's two markers. A mark anywhere else, or in a
+// a review the review sink posted or a run submitted: the mark followed by
+// nothing but the session footer and the host's markers. A mark anywhere else, or in a
 // review posted another way, names nobody, and a body without one is "".
 func ReviewAgent(body string) string {
 	i := strings.LastIndex(body, agentMarkOpen)
@@ -442,6 +443,23 @@ func ReviewEvent(report ReviewReport, policy ReviewPolicy, facts ReviewFacts) st
 		return "APPROVE"
 	}
 	return "COMMENT"
+}
+
+// ApproveBlocked says why an approving verdict cannot stand, in words the
+// agent reads and acts on: a finding at or above what the policy blocks on.
+// It is "" for any other verdict and for a clean one; an approval the facts
+// do not allow (checks, a draft, approve never) posts as a comment instead
+// (ReviewEvent), since the agent cannot change those.
+func ApproveBlocked(report ReviewReport, policy ReviewPolicy) string {
+	if report.Verdict != "approve" {
+		return ""
+	}
+	for i, f := range report.Findings {
+		if policy.blocks(f) {
+			return fmt.Sprintf("finding %d (%q) is %s, at or above what this agent's review policy blocks on, so the change is not clean; submit again with verdict request_changes, or comment", i+1, f.Title, severityLabel[f.Severity])
+		}
+	}
+	return ""
 }
 
 // onDiff reports whether the transport would post comment on a line of the

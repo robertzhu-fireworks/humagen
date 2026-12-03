@@ -147,12 +147,15 @@ func hookedEvent(t *testing.T, c hookedCase) (string, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	done := reviewAppend(t, p, run, 1, at.Add(30*time.Second), event.Completed{Text: string(text)})
-	done.Channel = target.String()
+	_ = text
+	// What changes before the review posts: it is decided when it posts.
 	if c.before != nil {
 		c.before(t, p)
 	}
-	if err := peer.Deliver(t.Context(), target, done); err != nil {
+	if _, err := submitAsTheModel(t, p, peer, run, report); err != nil {
+		return "", err
+	}
+	if err := deliverAnswer(t, p, peer, run, target, at.Add(30*time.Second)); err != nil {
 		return "", err
 	}
 	reviews := api.SubmittedReviews()

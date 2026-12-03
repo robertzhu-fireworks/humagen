@@ -611,6 +611,9 @@ func (p *Platform) dial(c clients.Client, secrets resolved) (*seat, error) {
 		cfg.ReviewText = func(v ghtransport.View) (string, error) { return p.reviewView(c, v) }
 		cfg.RepositoryGuidance = func(v ghtransport.View) *event.ContextLoaded { return p.githubRepositoryGuidance(c, v) }
 		cfg.AsksReview = func(v ghtransport.View) (bool, error) { return p.asksReview(c, v) }
+		// DeliveredReview is left unset: a submitted review is posted by
+		// the submit_review executor alone (submit_review.go), and the sink
+		// posts no review at delivery.
 		cfg.ReviewPolicy = func(ctx context.Context, v ghtransport.View) (github.ReviewGrant, error) {
 			return p.reviewGrant(ctx, c, v)
 		}
