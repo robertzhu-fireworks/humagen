@@ -485,7 +485,12 @@ a.site-link:hover {
   display: block;
 }
 
-/* The product page uses one surface from opening scene to deployment. */
+/*
+ * The product page is one surface from the opening to the footer: no glow,
+ * band or second background behind any part (2026-12-03, "the split is not
+ * clean"). Its column is wider than a document page's, so the recorded
+ * session can be the subject of its screen; the header and footer share it.
+ */
 body:has(.landing)::before {
   content: none;
 }
@@ -496,226 +501,360 @@ body:has(.landing) .site-header {
 
 body:has(.landing) .site-header .site-frame,
 body:has(.landing) footer .site-frame {
+  max-width: 95rem;
   border-inline: 0;
 }
 
-/* The same edge as the header and footer: 1.25rem on a phone, 2.5rem from tablet. */
-.landing-frame {
-  width: min(100% - 2.5rem, 63rem);
-  margin-inline: auto;
+/*
+ * The bar arrives once the title card has gone by: the card is the brand.
+ * Focus brings it back at once, and without JavaScript it is always there.
+ */
+.js body:has(.landing) .site-header {
+  opacity: var(--landing-head, 0);
 }
 
-@media (min-width: 48rem) {
-  .landing-frame {
-    width: min(100% - 5rem, 63rem);
-  }
+.js body:has(.landing):not([data-head]) .site-header:not(:focus-within) {
+  pointer-events: none;
 }
 
-/* No glow or band behind the opening: it ended in a visible seam (2026-12-03). */
+.js body:has(.landing) .site-header:focus-within {
+  opacity: 1;
+}
+
+/*
+ * The opening: the mark's whole act at the centre of the screen (MarkIntro),
+ * then a line drawn under it that turns over into the name, as the console's
+ * splash had it (#642), then the headline and the one button. Timed from the
+ * act's rest (--rest). With less motion asked for, it is all there and still.
+ */
 .landing-intro {
-  padding-top: clamp(2.25rem, 5vw, 4.5rem);
+  display: grid;
+  min-height: calc(100svh - 3.5rem);
+  place-items: center;
+  padding: 2rem 1.25rem;
+  --landing-mark: clamp(6rem, 4rem + 6vw, 8.5rem);
 }
 
-.landing-lead {
-  display: grid;
-  justify-items: center;
-  gap: 1rem;
+.landing-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
 }
 
-.landing-lead h1 {
-  max-width: 20ch;
-  font-size: var(--foundation-hero-size);
+.landing-mark .mark-intro {
+  --mark-intro-size: var(--landing-mark);
+}
+
+.landing-name {
+  position: relative;
+  margin-top: calc(var(--landing-mark) * 0.36);
+}
+
+.landing-name p {
+  font-size: calc(var(--landing-mark) * 0.54);
   font-weight: 600;
-  line-height: 1.03;
-  letter-spacing: -.035em;
+  line-height: 1;
+}
+
+.landing-rule {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 999px;
+  background: var(--aui-fg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.landing-card h1 {
+  max-width: 18ch;
+  margin-top: 2rem;
+  font-size: clamp(1.75rem, 3.2vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
   text-wrap: balance;
 }
 
-.landing-lead p {
-  max-width: 49ch;
-  font-size: clamp(1rem, 2.1vw, 1.175rem);
+.landing-lede {
+  max-width: 44ch;
+  margin-top: 0.9rem;
+  color: var(--aui-muted);
+  font-size: clamp(1rem, 1.4vw, 1.125rem);
   text-wrap: pretty;
 }
 
-.landing-actions {
+.landing-cta {
+  min-height: 2.75rem;
+  margin-top: 1.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-card {
+    animation: landing-settle 1100ms cubic-bezier(0.65, 0, 0.35, 1) calc(var(--rest) + 150ms) both;
+  }
+
+  .landing-rule {
+    animation:
+      landing-rule 520ms cubic-bezier(0.65, 0, 0.35, 1) calc(var(--rest) + 200ms) both,
+      landing-edge 620ms cubic-bezier(0.5, 0, 0.2, 1) calc(var(--rest) + 780ms) forwards;
+  }
+
+  .landing-name p {
+    animation: landing-flip 620ms cubic-bezier(0.5, 0, 0.2, 1) calc(var(--rest) + 780ms) both;
+  }
+
+  .landing-card h1 {
+    animation: landing-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--rest) + 1500ms) both;
+  }
+
+  .landing-lede {
+    animation: landing-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--rest) + 1750ms) both;
+  }
+
+  .landing-cta {
+    animation: landing-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--rest) + 2000ms) both;
+  }
+}
+
+/* The card starts lowered so the mark is alone at the centre, then settles. */
+@keyframes landing-settle {
+  from {
+    translate: 0 var(--landing-shift, 0);
+  }
+}
+
+/* The line is drawn from its middle out. */
+@keyframes landing-rule {
+  from {
+    opacity: 1;
+    scale: 0 1;
+  }
+  to {
+    opacity: 1;
+    scale: 1 1;
+  }
+}
+
+/* It turns over about its own length, away from the viewer, and is edge on to nothing. */
+@keyframes landing-edge {
+  from {
+    opacity: 1;
+    transform: perspective(40rem) rotateX(0deg);
+  }
+  to {
+    opacity: 0;
+    transform: perspective(40rem) rotateX(90deg);
+  }
+}
+
+/* The name turns up about the same line, from edge on to face on. */
+@keyframes landing-flip {
+  0% {
+    opacity: 0;
+    transform: perspective(40rem) rotateX(-90deg);
+  }
+  1% {
+    opacity: 1;
+    transform: perspective(40rem) rotateX(-89deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(40rem) rotateX(0deg);
+  }
+}
+
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/*
+ * The flow: the recorded session pinned under the bar as the subject of the
+ * screen, the four chapters beside it. The session moves to each chapter's
+ * moment as the reader scrolls (the page's script). Without JavaScript the
+ * chapters are a plain list and the film shows its last frame.
+ */
+.landing-stage {
+  display: grid;
+  width: min(100% - 2.5rem, 90rem);
+  margin-inline: auto;
+  gap: 1.25rem;
+  padding-block: 1.5rem 4rem;
+}
+
+.landing-steps {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.landing-number {
+  display: block;
+  color: var(--aui-muted);
+  font: 0.8125rem var(--font-aui-mono);
+}
+
+.landing-step h3 {
+  margin-top: 0.15rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.landing-step p {
+  margin-top: 0.3rem;
+  color: var(--aui-muted);
+  text-wrap: pretty;
+}
+
+.landing-links {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: .5rem 1.25rem;
-  margin-top: .15rem;
+  gap: 0 1rem;
 }
 
-.landing-actions .site-btn {
+.landing-links a {
+  display: inline-flex;
   min-height: 2.75rem;
+  align-items: center;
 }
 
-.landing-recording {
-  max-width: 54rem;
-  margin: clamp(1.4rem, 3.2vw, 2.6rem) auto 0;
+.landing-film figcaption {
+  margin-top: 0.5rem;
+  color: var(--aui-muted);
+  font-size: 0.875rem;
 }
 
-.landing-film.site-shot {
-  position: relative;
-  padding: 0;
+.landing-screen {
   overflow: hidden;
+  aspect-ratio: 3 / 4;
   border: 1px solid var(--aui-border);
   border-radius: var(--radius-aui-lg);
   background: var(--aui-bg);
   box-shadow: var(--aui-shadow-md);
 }
 
-.landing-film video {
-  border: 0;
-  border-radius: 0;
+.landing-screen video {
+  display: none;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform-origin: 50% 50%;
 }
 
-.landing-playback {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  display: grid;
-  justify-items: center;
-  width: max-content;
-  max-width: calc(100% - 2rem);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
+/* The film in the reader's theme and at the reader's width. */
+.landing-screen .theme-light.film-phone {
+  display: block;
 }
 
-.landing-play,
-.landing-play-status:not(:empty) {
-  background: var(--aui-bg);
-  color: var(--aui-fg);
-  border: 1px solid var(--aui-border);
-  border-radius: var(--radius-aui-lg);
-  box-shadow: var(--aui-shadow-sm);
+@media (min-width: 48rem) {
+  .landing-stage {
+    width: min(100% - 5rem, 90rem);
+    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 3rem;
+  }
+
+  .landing-screen {
+    aspect-ratio: 16 / 10;
+  }
+
+  .landing-film {
+    justify-self: end;
+    width: min(100%, calc((100svh - 3.5rem - 5.5rem) * 1.6));
+  }
+
+  .landing-screen .theme-light.film-phone {
+    display: none;
+  }
+
+  .landing-screen .theme-light.film-wide {
+    display: block;
+  }
 }
 
-.landing-play {
-  display: inline-flex;
-  min-height: 2.75rem;
-  align-items: center;
-  gap: .4rem;
-  padding-inline: .85rem;
-  font-size: .875rem;
-  font-weight: 500;
-  cursor: pointer;
-  pointer-events: auto;
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .landing-screen .theme-light {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]) .landing-screen .theme-dark.film-phone {
+    display: block;
+  }
 }
 
-.landing-play[hidden] {
+@media (prefers-color-scheme: dark) and (min-width: 48rem) {
+  :root:not([data-theme="light"]) .landing-screen .theme-dark.film-phone {
+    display: none;
+  }
+
+  :root:not([data-theme="light"]) .landing-screen .theme-dark.film-wide {
+    display: block;
+  }
+}
+
+[data-theme="dark"] .landing-screen .theme-light {
   display: none;
 }
 
-.landing-play-status:not(:empty) {
-  position: absolute;
-  top: calc(100% + .35rem);
-  width: max-content;
-  max-width: 15rem;
-  padding: .35rem .6rem;
-  font-size: .8125rem;
-  text-align: center;
-}
-
-.landing-caption {
-  margin-top: .65rem;
-  color: var(--aui-muted);
-  font-size: .875rem;
-  text-align: center;
-}
-
-.landing-journey {
-  padding-top: clamp(3rem, 7vw, 6rem);
-}
-
-.landing-journey h2,
-.landing-deploy h2 {
-  font-size: clamp(1.9rem, 4vw, 3.1rem);
-  font-weight: 600;
-  line-height: 1.08;
-  text-wrap: balance;
-}
-
-.landing-steps {
-  margin-top: clamp(1.2rem, 3vw, 2rem);
-}
-
-.landing-step {
-  display: grid;
-  align-items: start;
-  gap: 1.3rem;
-  padding-block: clamp(1.75rem, 4vw, 3.25rem);
-  border-top: 1px solid var(--aui-border);
-}
-
-.landing-number {
+[data-theme="dark"] .landing-screen .theme-dark.film-phone {
   display: block;
-  margin-bottom: .45rem;
-  color: var(--aui-muted);
-  font: .875rem var(--font-aui-mono);
 }
 
-.landing-step h3 {
-  font-size: clamp(1.4rem, 3vw, 2rem);
-  font-weight: 600;
-  letter-spacing: -.02em;
-  line-height: 1.15;
+@media (min-width: 48rem) {
+  [data-theme="dark"] .landing-screen .theme-dark.film-phone {
+    display: none;
+  }
+
+  [data-theme="dark"] .landing-screen .theme-dark.film-wide {
+    display: block;
+  }
 }
 
-.landing-step p,
-.landing-deploy p {
-  max-width: 54ch;
-  margin-top: .65rem;
-  color: var(--aui-muted);
+/* With JavaScript the flow is pinned and walked by the scroll. */
+.js .landing-flow {
+  height: 420vh;
 }
 
-.landing-step a,
-.landing-deploy a {
-  display: inline-flex;
-  min-height: 2.75rem;
-  align-items: center;
+.js .landing-stage {
+  position: sticky;
+  top: 3.5rem;
+  height: calc(100svh - 3.5rem);
+  align-content: start;
+  padding-block: 1.5rem;
 }
 
-.landing-notes {
-  padding-left: 1rem;
-  border-left: 2px solid var(--aui-border);
+@media (min-width: 48rem) {
+  .js .landing-stage {
+    align-content: center;
+  }
 }
 
-.landing-notes figcaption,
-.landing-result figcaption {
-  margin-bottom: .45rem;
-  color: var(--aui-muted);
-  font-size: .875rem;
-}
+/* On a phone the film leads, and one chapter stands under it at a time, in one place. */
+@media (max-width: 47.99rem) {
+  .js .landing-film {
+    order: -1;
+  }
 
-.landing-parts > div {
-  display: grid;
-  grid-template-columns: minmax(5rem, 1fr) minmax(0, 2.3fr);
-  align-items: baseline;
-  gap: .5rem;
-}
+  .js .landing-steps {
+    grid-template-areas: "step";
+  }
 
-.landing-parts > div + div {
-  border-top: 1px solid var(--aui-border);
-}
+  .js .landing-step {
+    grid-area: step;
+  }
 
-.landing-parts dd {
-  color: var(--aui-muted);
-}
+  .js .landing-step h3 {
+    font-size: 1.125rem;
+  }
 
-.landing-result .landing-parts > div {
-  padding-block: .75rem;
-}
-
-/* The last section: one column, on the same rhythm as the steps above it. */
-.landing-deploy {
-  padding-block: clamp(1.75rem, 4vw, 3.25rem) clamp(3rem, 7vw, 6rem);
-  border-top: 1px solid var(--aui-border);
-}
-
-@media (min-width: 50rem) {
-  .landing-step {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: 3rem;
+  .js .landing-step p {
+    font-size: 0.9375rem;
   }
 }

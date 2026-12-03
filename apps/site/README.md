@@ -33,7 +33,7 @@
 - **Social previews drawn at build time.** Each page gets a 1200 × 630 card from its copy, the Humagen mark and the console's tokens.
 - **Agent ready.** `/llms.txt` is the same content in plain text, generated from the content module.
 - **The console's design system,** imported rather than copied: tokens, type, icons and buttons.
-- **No client framework.** The opening mark uses CSS. The native player lets visitors start the real release handoff recording. The page follows the same request through a session, delegated work, and its result.
+- **No client framework.** The opening is the console's own MarkIntro act, in CSS. One small script ties the bar, the chapters and the recorded session to the scroll. The page follows one request through a session, delegated work, and its result.
 
 ## Installation
 
@@ -70,7 +70,7 @@ Edit the page's `card` in `src/content/site.ts`. `src/lib/og.ts` draws the card 
 
 ### Refresh the console screens
 
-Start a fresh `make dev-live`, then run `SHOWCASE_PARTS=films make showcase` from the repository root. It records one live session on real models in light and dark at once, so both films and their posters show the same run (`scripts/screens/showcase-live.ts`). `SHOWCASE_PARTS=stills` records the console stills. When the run changes, quote its request and Lead's answer in `src/content/site.ts`.
+Start a fresh `make dev-live`, then run `SHOWCASE_PARTS=films make showcase` from the repository root. It records one live session on real models in light and dark, at desktop (1280 × 800) and phone (390 × 520) width, at once, so every film and poster shows the same run (`scripts/screens/showcase-live.ts`). The films have a keyframe every half second, so the page can move through them as the reader scrolls. `SHOWCASE_PARTS=stills` records the console stills. When the run changes, check that the chapters in `src/content/site.ts` still describe it.
 
 ### Follow the design
 
@@ -78,9 +78,10 @@ Start a fresh `make dev-live`, then run `SHOWCASE_PARTS=films make showcase` fro
 - **Type** comes from `@humagen/render-web/fonts.css`: IBM Plex Sans for text and IBM Plex Mono for code, both under the SIL Open Font License 1.1 (`public/licenses/`).
 - **Icons, the mark, agent initials and buttons** render to static markup at build time through `src/lib/console.ts`. React runs only during the build.
 - **Favicons** in `public/` are copies of `apps/web/public`. A test fails if they drift.
-- **Landing page.** Keep the mark, headline and recording on one surface. Use the same alignment for each chapter and link model, skill and tool names to their documentation.
+- **The opening is the friendly intro** (owner, 2026-12-02: "I actually like the eyes"; "little humans that fly in, look at each other, spin clockwise (further apart) and then land into the formation"; "the boxes turn the opposite way (for their empty face) ... which then becomes flatten as the shadows fade"; "draw a line and then flip it revealing the text"; no flare). It is MarkIntro's whole act at the centre of the screen, then the line that turns over into the name (the reveal #642 gave the console's splash), then the headline and the one button. Timed from `markIntroRest`. Nothing crosses the text, and with less motion asked for the page opens still.
+- **The flow.** The recorded session is pinned under the bar as the subject of its screen, with the four chapters beside it (under it on a phone, one at a time). It moves to each chapter's moment with the scroll, and fades before it leaves its pin so it never passes under the bar. Link model, skill and tool names to their documentation.
 - **No band behind a section.** No glow, gradient or second background behind the opening or any chapter. The glow behind the opening ended in a visible seam, and the owner called that split not clean (2026-12-03).
-- **One column edge.** The header, every section and the footer start on the same line: 1.25rem from the edge on a phone, 2.5rem from tablet width, 63rem wide at most.
+- **One column edge.** The header, every section and the footer start on the same line: 1.25rem from the edge on a phone, 2.5rem from tablet width. The product page's column is 90rem at most, so the session can fill its screen; a document page's is 63rem.
 - **One name per destination.** A text link is sentence case and has no icon. The deploy guide is "Deploy guide" in the header, on the product page and in the footer.
 - **One filled primary button per page.** Use the console’s neutral primary colors. Use outline buttons or text links for secondary actions.
 - **Copy** follows `packages/components/src/copy.ts`: Title Case buttons, sentence case elsewhere.

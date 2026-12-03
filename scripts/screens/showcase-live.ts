@@ -7,18 +7,19 @@
  *
  * Writes, for each of light and dark:
  *   showcase/demo-<scheme>.gif           the README hero (1200 wide)
- *   apps/site/public/demo/demo-<scheme>.mp4 and .jpg   the website hero and its poster
+ *   apps/site/public/demo/demo-<scheme>.mp4 and .jpg   the website's film and its poster
+ *   apps/site/public/demo/demo-<scheme>-phone.mp4 and .jpg   the same at phone width
  *   apps/site/src/assets/console/answer-<scheme>.png   the answer the demo ends on
  *   showcase/<page>-<scheme>.png and the site's copy   agents, usage, policies
  *
- * Records one live session on real models in light and dark at once, so the
- * two films show the same run: the light page types and sends, and the dark
- * page types the same words and is given the light page's session when it
- * sends. Shortens idle stretches longer than MAX_GAP and holds a still of the
+ * Records one live session on real models in light and dark, at desktop and
+ * phone width, at once, so every film shows the same run: the first page
+ * types and sends, and the others type the same words and are given its
+ * session when they send. Shortens idle stretches longer than MAX_GAP and holds a still of the
  * completed session at the end. Needs Chrome and ffmpeg. HUMAGEN_URL
  * defaults to http://127.0.0.1:8080.
  *
- * SHOWCASE_PARTS picks what to make: films (light and dark) and stills, comma
+ * SHOWCASE_PARTS picks what to make: films (both themes, both widths) and stills, comma
  * separated (both by default). The films should start from an empty Recent
  * list, so restart the preview before each run:
  *   SHOWCASE_PARTS=films make showcase       # then restart make dev-live
@@ -72,12 +73,27 @@ const leadAnswer = (page: Page) =>
     .getByRole("button", { name: "Helpful", exact: true })
     .last();
 
-async function open(browser: Browser, scheme: Scheme, dir: string, created: Promise<Created>) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, colorScheme: scheme });
+/** One film of the run: a theme at a size. The first take types and sends. */
+type Spec = { key: string; scheme: Scheme; viewport: { width: number; height: number } };
+const phone = { width: 390, height: 520 };
+const films: Spec[] = [
+  { key: "light", scheme: "light", viewport },
+  { key: "dark", scheme: "dark", viewport },
+  { key: "light-phone", scheme: "light", viewport: phone },
+  { key: "dark-phone", scheme: "dark", viewport: phone },
+];
+
+async function open(browser: Browser, spec: Spec, dir: string, created: Promise<Created> | null) {
+  const { viewport: size, scheme } = spec;
+  const ctx = await browser.newContext({
+    viewport: size,
+    deviceScaleFactor: 2,
+    colorScheme: scheme,
+  });
   const page = await ctx.newPage();
-  if (scheme === "dark") {
-    // The dark page sends the same words; it is given the light page's
-    // session so that no second run starts.
+  if (created) {
+    // This page sends the same words; it is given the first page's session
+    // so that no second run starts.
     await page.route("**/api/sessions", async (route) => {
       if (route.request().method() !== "POST") return route.continue();
       const { status, body } = await created;
@@ -95,7 +111,7 @@ async function open(browser: Browser, scheme: Scheme, dir: string, created: Prom
     const width = png.readUInt32BE(16);
     const height = png.readUInt32BE(20);
     // Chrome can send a frame from before the viewport override took effect.
-    if (width * viewport.height === height * viewport.width) {
+    if (width * size.height === height * size.width) {
       const name = `f${String(frames.length).padStart(5, "0")}.png`;
       writeFileSync(join(dir, name), png);
       frames.push({ name, t: f.metadata.timestamp ?? 0 });
@@ -106,8 +122,8 @@ async function open(browser: Browser, scheme: Scheme, dir: string, created: Prom
   // is given the same size and scale here; otherwise frames come out at 1x
   // and cropped to the window.
   await cdp.send("Emulation.setDeviceMetricsOverride", {
-    width: viewport.width,
-    height: viewport.height,
+    width: size.width,
+    height: size.height,
     deviceScaleFactor: 2,
     mobile: false,
   });
@@ -122,48 +138,53 @@ async function type(page: Page) {
   await box.pressSequentially(prompt, { delay: 22 });
 }
 
-/** Records the light and the dark film of one session. */
-async function record(browser: Browser, dirs: Record<Scheme, string>) {
+/** Records every film of one session: each theme, at desktop and phone width. */
+async function record(browser: Browser, dirs: Record<string, string>) {
   let give: (created: Created) => void = () => {};
   const created = new Promise<Created>((resolve) => {
     give = resolve;
   });
-  const takes = {} as Record<Scheme, Take>;
+  const takes: Record<string, Take> = {};
+  const take = (key: string) => {
+    const found = takes[key];
+    if (!found) throw new Error(`${key}: no take`);
+    return found;
+  };
   try {
-    for (const scheme of schemes)
-      takes[scheme] = await open(browser, scheme, dirs[scheme], created);
-    for (const scheme of schemes) {
-      await takes[scheme].cdp.send("Page.startScreencast", {
+    for (const [i, spec] of films.entries())
+      takes[spec.key] = await open(browser, spec, dirs[spec.key] ?? "", i === 0 ? null : created);
+    for (const spec of films) {
+      await take(spec.key).cdp.send("Page.startScreencast", {
         format: "png",
-        maxWidth: viewport.width * 2,
-        maxHeight: viewport.height * 2,
+        maxWidth: spec.viewport.width * 2,
+        maxHeight: spec.viewport.height * 2,
         everyNthFrame: 1,
       });
     }
-    const { light, dark } = takes;
-    await light.page.waitForTimeout(1200);
-    await Promise.all([type(light.page), type(dark.page)]);
+    const all = Object.values(takes);
+    const first = take("light");
+    await first.page.waitForTimeout(1200);
+    await Promise.all(all.map((other) => type(other.page)));
     const send = (page: Page) =>
       page.getByRole("button", { name: "Send message", exact: true }).click();
     const [response] = await Promise.all([
-      light.page.waitForResponse(
+      first.page.waitForResponse(
         (r) => new URL(r.url()).pathname === "/api/sessions" && r.request().method() === "POST",
       ),
-      send(light.page),
-      send(dark.page),
+      ...all.map((other) => send(other.page)),
     ]);
     const body = await response.text();
     if (!response.ok()) throw new Error(`showcase session creation: HTTP ${response.status()}`);
     give({ status: response.status(), body });
     const { id } = JSON.parse(body);
     // A session can read done between Lead's call and Lead's answer, so wait
-    // for the answer itself on both pages, then for the session to be done.
-    await leadAnswer(light.page).waitFor({ timeout: 180_000 });
-    await leadAnswer(dark.page).waitFor({ timeout: 60_000 });
+    // for the answer itself on every page, then for the session to be done.
+    await leadAnswer(first.page).waitFor({ timeout: 180_000 });
+    for (const other of all) await leadAnswer(other.page).waitFor({ timeout: 60_000 });
     // The films end when the answer is drawn. The composer's meter
     // keeps sending frames after that, which would only lengthen the hold.
     const settled = Date.now() / 1000;
-    await light.page.waitForFunction(
+    await first.page.waitForFunction(
       async (sessionId) => {
         const r = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`);
         if (!r.ok) return false;
@@ -176,22 +197,21 @@ async function record(browser: Browser, dirs: Record<Scheme, string>) {
       id,
       { polling: 250, timeout: 60_000 },
     );
-    await light.page.waitForTimeout(1000);
-    for (const scheme of schemes) {
-      await takes[scheme].cdp.send("Page.stopScreencast");
-      const { frames } = takes[scheme];
-      frames.splice(0, frames.length, ...frames.filter((f) => f.t <= settled));
-      if (!takes[scheme].frames.length)
-        throw new Error(`${scheme}: no full-viewport frames recorded`);
+    await first.page.waitForTimeout(1000);
+    for (const spec of films) {
+      const shot = take(spec.key);
+      await shot.cdp.send("Page.stopScreencast");
+      shot.frames.splice(0, shot.frames.length, ...shot.frames.filter((f) => f.t <= settled));
+      if (!shot.frames.length) throw new Error(`${spec.key}: no full-viewport frames recorded`);
     }
 
     // Open the completed session independently of the live stream. Its
     // persisted answers make the final frame and poster.
-    for (const scheme of schemes) {
+    for (const spec of films) {
       const finished = await browser.newContext({
-        viewport,
+        viewport: spec.viewport,
         deviceScaleFactor: 2,
-        colorScheme: scheme,
+        colorScheme: spec.scheme,
         reducedMotion: "reduce",
       });
       try {
@@ -202,28 +222,35 @@ async function record(browser: Browser, dirs: Record<Scheme, string>) {
         await answer.evaluate(() => document.fonts.ready);
         const jump = answer.locator('[data-layer="thread-jump"]');
         if (await jump.isVisible()) await jump.click();
-        const { dir, frames } = takes[scheme];
+        const { dir, frames } = take(spec.key);
         const raw = join(dir, "answer.png");
         await answer.screenshot({ path: raw, animations: "disabled" });
         frames.push({ name: "answer.png", t: frames.at(-1)?.t ?? 0 });
-        ffmpeg(
-          "-i",
-          raw,
-          "-vf",
-          "scale=1600:-1:flags=lanczos",
-          join(siteAssets, `answer-${scheme}.png`),
-        );
+        if (spec.viewport === viewport) {
+          ffmpeg(
+            "-i",
+            raw,
+            "-vf",
+            "scale=1600:-1:flags=lanczos",
+            join(siteAssets, `answer-${spec.scheme}.png`),
+          );
+        }
       } finally {
         await finished.close();
       }
     }
     return takes;
   } finally {
-    for (const take of Object.values(takes)) await take.ctx.close();
+    for (const other of Object.values(takes)) await other.ctx.close();
   }
 }
 
-function encode(scheme: string, dir: string, frames: Frame[]) {
+/**
+ * A film and its poster for the site. A keyframe every half second lets the
+ * page move through the film as the reader scrolls. The desktop film is also
+ * the README's GIF.
+ */
+function encode(spec: Spec, dir: string, frames: Frame[]) {
   const lines = frames.map((f, i) => {
     const next = frames[i + 1];
     const dur = next ? Math.max(0.02, Math.min(next.t - f.t, MAX_GAP)) : HOLD;
@@ -232,29 +259,25 @@ function encode(scheme: string, dir: string, frames: Frame[]) {
   lines.push(`file '${frames.at(-1)?.name}'`);
   writeFileSync(join(dir, "concat.txt"), `${lines.join("\n")}\n`);
   mkdirSync(sitePublic, { recursive: true });
-  const mp4 = join(sitePublic, `demo-${scheme}.mp4`);
+  const mp4 = join(sitePublic, `demo-${spec.key}.mp4`);
+  const width = spec.viewport.width * (spec.viewport === viewport ? 1.25 : 2);
   ffmpeg(
     ...["-f", "concat", "-safe", "0", "-i", join(dir, "concat.txt")],
-    ...["-vf", "scale=1600:-2:flags=lanczos,fps=30,format=yuv420p"],
-    ...["-c:v", "libx264", "-crf", "20", "-preset", "slow", "-movflags", "+faststart", mp4],
+    ...["-vf", `scale=${width}:-2:flags=lanczos,fps=30,format=yuv420p`],
+    ...["-c:v", "libx264", "-crf", "20", "-preset", "slow", "-g", "15"],
+    ...["-movflags", "+faststart", mp4],
   );
+  if (spec.viewport === viewport) {
+    ffmpeg(
+      ...["-i", mp4, "-vf"],
+      "fps=12,scale=1200:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle",
+      join(showcase, `demo-${spec.scheme}.gif`),
+    );
+  }
   ffmpeg(
-    ...["-i", mp4, "-vf"],
-    "fps=12,scale=1200:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle",
-    join(showcase, `demo-${scheme}.gif`),
-  );
-  ffmpeg(
-    "-sseof",
-    "-0.1",
-    "-i",
-    mp4,
-    "-frames:v",
-    "1",
-    "-update",
-    "1",
-    "-q:v",
-    "3",
-    join(sitePublic, `demo-${scheme}.jpg`),
+    ...["-sseof", "-0.1", "-i", mp4],
+    ...["-frames:v", "1", "-update", "1", "-q:v", "3"],
+    join(sitePublic, `demo-${spec.key}.jpg`),
   );
 }
 
@@ -286,15 +309,17 @@ const browser = await chromium.launch({
 });
 try {
   if (parts.includes("films")) {
-    const dirs = {
-      light: mkdtempSync(join(tmpdir(), "humagen-demo-light-")),
-      dark: mkdtempSync(join(tmpdir(), "humagen-demo-dark-")),
-    };
+    const dirs = Object.fromEntries(
+      films.map((spec) => [spec.key, mkdtempSync(join(tmpdir(), `humagen-demo-${spec.key}-`))]),
+    );
     try {
       const takes = await record(browser, dirs);
-      for (const scheme of schemes) {
-        encode(scheme, dirs[scheme], takes[scheme].frames);
-        console.log(`${scheme}: ${takes[scheme].frames.length} frames`);
+      for (const spec of films) {
+        const shot = takes[spec.key];
+        const dir = dirs[spec.key];
+        if (!shot || !dir) throw new Error(`${spec.key}: not recorded`);
+        encode(spec, dir, shot.frames);
+        console.log(`${spec.key}: ${shot.frames.length} frames`);
       }
     } finally {
       for (const dir of Object.values(dirs)) rmSync(dir, { recursive: true, force: true });

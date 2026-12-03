@@ -76,61 +76,48 @@ export const hero = {
 export const screens = {
   demo: {
     label:
-      "A recording of a sample release handoff. Lead asks Researcher to find the blocker and Writer to draft the handoff, then combines their replies.",
+      "A recording of a release handoff in the Humagen console. Lead asks Researcher to find the blocker and Writer to draft the handoff, then combines their replies.",
     caption: "A release handoff in Humagen, recorded live on Claude.",
-    play: "Watch the handoff",
-    waiting: "Loading recording",
-    failed: "The recording could not load. Try again.",
   },
 };
 
+/** A text link in a chapter: sentence case, to the page that owns the detail. */
+export type Link = { label: string; href: string };
+
+/**
+ * The flow under the opening: four chapters beside the recorded session,
+ * which moves to each chapter's moment as the reader scrolls.
+ */
 export const journey = {
   heading: "From a request to a handoff",
   session: {
     title: "Start a session",
-    body: "A session keeps the request and the agents’ replies together.",
-    request:
-      "Draft a release handoff from two notes: staging passed; maintainer approval is pending.",
-    proof: "Request in this session",
-    guide: { label: "Projects and sessions", href: `${docs.href}architecture/projects/` },
+    body: "A person asks Lead for a release handoff from two notes.",
+    links: [{ label: "Projects and sessions", href: `${docs.href}architecture/projects/` }],
   },
   agents: {
     title: "Bring the right agents into the session",
-    body: "Mention an agent by name. In the recording, Lead brings in Researcher to find the blocker and Writer to draft the handoff.",
-    items: [
-      {
-        label: "Model",
-        body: "The model an agent uses to answer and act.",
-        href: `${docs.href}reference/spec/#platform`,
-      },
-      {
-        label: "Skills",
-        body: "Instructions the agent can use for a repeatable task.",
-        href: `${docs.href}architecture/library-personal/`,
-      },
-      {
-        label: "MCP tools",
-        body: "Connections an agent can use to fetch information or take actions.",
-        href: `${docs.href}reference/connections/`,
-      },
+    body: "Lead asks Researcher for the blocker and Writer for the draft. Each agent has its own model, skills and MCP tools.",
+    links: [
+      { label: "Model", href: `${docs.href}reference/spec/#platform` },
+      { label: "Skills", href: `${docs.href}architecture/library-personal/` },
+      { label: "MCP tools", href: `${docs.href}reference/connections/` },
     ],
   },
   review: {
     title: "Review the run",
-    body: "Open the session to see who contributed. Use approval policies to pause actions that need a person’s decision.",
-    proof: "Lead’s handoff",
-    items: [
-      { label: "Blocker", body: "Maintainer approval is pending." },
-      { label: "Next step", body: "Get the maintainer to approve, then promote the release." },
+    body: "Lead returns the blocker and the next step, and names what the notes leave out. Action policies pause what needs a person.",
+    links: [
+      {
+        label: "Action policies",
+        href: `${docs.href}architecture/agent-operations/#controls-and-action-policy`,
+      },
     ],
-    guide: {
-      label: "Action policies",
-      href: `${docs.href}architecture/agent-operations/#controls-and-action-policy`,
-    },
   },
   deploy: {
     title: "Run Humagen on your infrastructure",
-    body: "Choose the models and tools your workspace can use. Run Humagen with Postgres on a machine or cluster you control.",
+    body: "Choose the models and tools your workspace can use. Run it with Postgres on a machine or cluster you control.",
+    links: [{ label: actions.guide, href: pages.deploy.path }],
   },
 };
 

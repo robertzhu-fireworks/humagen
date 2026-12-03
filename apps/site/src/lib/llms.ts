@@ -44,14 +44,10 @@ export function llmsTxt(): string {
     journey.deploy,
   ] as const) {
     out.push(`### ${chapter.title}`, chapter.body, "");
-    if ("guide" in chapter) out.push(`[${chapter.guide.label}](${chapter.guide.href})`, "");
-    if ("items" in chapter) {
-      for (const item of chapter.items) {
-        const term = "href" in item ? `[${item.label}](${item.href})` : `**${item.label}**`;
-        out.push(`- ${term}: ${item.body}`);
-      }
-      out.push("");
-    }
+    out.push(
+      chapter.links.map((l) => `[${l.label}](${new URL(l.href, site.url).href})`).join(" · "),
+      "",
+    );
   }
 
   out.push("## Deploy guide", "", ...deployIntro.flatMap((p) => [p, ""]));

@@ -2,7 +2,7 @@
 import Icon from "../components/Icon.astro";
 import { actions, hero, journey, pages, screens, site } from "../content/site";
 import Base from "../layouts/Base.astro";
-import { markIntro, primaryButton } from "../lib/console";
+import { markIntro, markIntroRest, primaryButton } from "../lib/console";
 import { ogImage } from "../lib/og";
 
 const jsonLd = {
@@ -17,169 +17,192 @@ const jsonLd = {
   image: (await ogImage("home")).url,
   sameAs: site.repo,
 };
-const { session, agents, review, deploy } = journey;
+const chapters = [journey.session, journey.agents, journey.review, journey.deploy];
+// The recorded session: one run, filmed in each theme at desktop and phone width.
+const films = (["light", "dark"] as const).flatMap((theme) =>
+  (["wide", "phone"] as const).map((size) => ({
+    theme,
+    size,
+    name: size === "wide" ? `demo-${theme}` : `demo-${theme}-phone`,
+  })),
+);
 ---
 <Base page={pages.home} jsonLd={jsonLd}>
-  <div class="landing">
+  <div class="landing" style={`--rest: ${markIntroRest}ms`}>
     <section class="landing-intro" aria-labelledby="hero-title">
-      <div class="landing-frame">
-        <div class="landing-lead">
-          <div class="[--mark-intro-size:3rem] md:[--mark-intro-size:4rem]" set:html={markIntro()} />
-          <h1 id="hero-title" class="humagen-display">{hero.title}</h1>
-          <p class="text-aui-muted">{hero.lede}</p>
-          <div class="landing-actions">
-            <a class={primaryButton} href={site.repo}>
-              {actions.github}
-              <Icon name="external" />
-            </a>
-          </div>
+      <div class="landing-card">
+        <div class="landing-mark" set:html={markIntro()} />
+        <div class="landing-name">
+          <p class="humagen-display" aria-hidden="true">{site.name}</p>
+          <span class="landing-rule" aria-hidden="true"></span>
         </div>
-        <figure class="landing-recording">
-          <div class="site-shot site-demo landing-film">
+        <h1 id="hero-title" class="humagen-display">{hero.title}</h1>
+        <p class="landing-lede">{hero.lede}</p>
+        <a class={`${primaryButton} landing-cta`} href={site.repo}>
+          {actions.github}
+          <Icon name="external" />
+        </a>
+      </div>
+      <script is:inline>
+        // The act plays with the mark alone at the centre of the screen: the
+        // card starts lowered by half of what stands under the mark.
+        (() => {
+          const card = document.currentScript.previousElementSibling;
+          const mark = card.querySelector(".mark-intro");
+          card.style.setProperty("--landing-shift", `${(card.offsetHeight - mark.offsetHeight) / 2}px`);
+        })();
+      </script>
+    </section>
+
+    <section class="landing-flow" aria-labelledby="journey-title">
+      <div class="landing-stage">
+        <h2 id="journey-title" class="sr-only">{journey.heading}</h2>
+        <ol class="landing-steps" role="list">
+          {
+            chapters.map((chapter, i) => (
+              <li class="landing-step">
+                <span class="landing-number" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+                <h3 class="humagen-display">{chapter.title}</h3>
+                <p>{chapter.body}</p>
+                <p class="landing-links">
+                  {chapter.links.map((link) => (
+                    <a class="site-link" href={link.href}>{link.label}</a>
+                  ))}
+                </p>
+              </li>
+            ))
+          }
+        </ol>
+        <figure class="landing-film">
+          <div class="landing-screen">
             {
-              (["light", "dark"] as const).map((theme) => (
+              films.map((film) => (
                 <video
-                  class={`theme-${theme}`}
-                  id={`handoff-${theme}`}
-                  tabindex="0"
-                  width="1600"
-                  height="1000"
+                  class={`theme-${film.theme} film-${film.size}`}
+                  data-src={`/demo/${film.name}.mp4`}
+                  poster={`/demo/${film.name}.jpg`}
+                  width={film.size === "wide" ? 1600 : 780}
+                  height={film.size === "wide" ? 1000 : 1040}
                   muted
-                  controls
                   playsinline
                   preload="none"
-                  poster={`/demo/demo-${theme}.jpg`}
-                  style={`--demo-poster: url("/demo/demo-${theme}.jpg")`}
+                  tabindex="-1"
                   aria-label={screens.demo.label}
-                  src={`/demo/demo-${theme}.mp4`}
                 />
               ))
             }
-            <div class="landing-playback">
-              <button
-                class="landing-play"
-                type="button"
-                aria-controls="handoff-light handoff-dark"
-                data-waiting={screens.demo.waiting}
-                data-failed={screens.demo.failed}
-                hidden
-              >
-                <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="currentColor">
-                  <path d="M6 3.5v13l10-6.5z" />
-                </svg>
-                {screens.demo.play}
-              </button>
-              <p role="status" class="landing-play-status"></p>
-            </div>
           </div>
-          <figcaption class="landing-caption">{screens.demo.caption}</figcaption>
+          <figcaption>{screens.demo.caption}</figcaption>
         </figure>
       </div>
     </section>
-
-    <section class="landing-frame landing-journey" aria-labelledby="journey-title">
-      <h2 id="journey-title" class="humagen-display">{journey.heading}</h2>
-      <ol class="landing-steps" role="list">
-        <li class="landing-step">
-          <div>
-            <span class="landing-number" aria-hidden="true">01</span>
-            <h3>{session.title}</h3>
-            <p>{session.body}</p>
-            <a class="site-link" href={session.guide.href}>{session.guide.label}</a>
-          </div>
-          <figure class="landing-notes">
-            <figcaption>{session.proof}</figcaption>
-            <blockquote>{session.request}</blockquote>
-          </figure>
-        </li>
-        <li class="landing-step">
-          <div>
-            <span class="landing-number" aria-hidden="true">02</span>
-            <h3>{agents.title}</h3>
-            <p>{agents.body}</p>
-          </div>
-          <dl class="landing-parts">
-            {
-              agents.items.map((item) => (
-                <div>
-                  <dt><a class="site-link" href={item.href}>{item.label}</a></dt>
-                  <dd>{item.body}</dd>
-                </div>
-              ))
-            }
-          </dl>
-        </li>
-        <li class="landing-step">
-          <div>
-            <span class="landing-number" aria-hidden="true">03</span>
-            <h3>{review.title}</h3>
-            <p>{review.body}</p>
-            <a class="site-link" href={review.guide.href}>{review.guide.label}</a>
-          </div>
-          <figure class="landing-result">
-            <figcaption>{review.proof}</figcaption>
-            <dl class="landing-parts">
-              {review.items.map(({ label, body }) => (
-                <div><dt>{label}</dt><dd>{body}</dd></div>
-              ))}
-            </dl>
-          </figure>
-        </li>
-      </ol>
-    </section>
-
-    <section class="landing-frame landing-deploy" id="self-host" aria-labelledby="deploy-title">
-      <h2 id="deploy-title" class="humagen-display">{deploy.title}</h2>
-      <p>{deploy.body}</p>
-      <a class="site-link" href={pages.deploy.path}>{actions.guide}</a>
-    </section>
   </div>
   <script>
-    const film = document.querySelector(".landing-film");
-    const play = film?.querySelector<HTMLButtonElement>(".landing-play");
-    const status = film?.querySelector(".landing-play-status");
-    if (film && play && status) {
-      const videos = [...film.querySelectorAll("video")];
-      const started = new WeakSet<HTMLVideoElement>();
-      const active = () => videos.find((video) => video.offsetParent !== null);
-
-      const show = () => {
-        const visible = active();
-        for (const video of videos) {
-          video.controls = video === visible && started.has(video);
-          video.tabIndex = video.controls ? 0 : -1;
-          if (video !== visible) video.pause();
+    // Everything that moves with the scroll: the bar, which arrives once the
+    // title card has gone by; the chapter in view; and the recorded session,
+    // which moves to that chapter's moment. The act and the name's reveal are
+    // CSS and need none of this.
+    const root = document.body;
+    const intro = document.querySelector<HTMLElement>(".landing-intro");
+    const card = document.querySelector<HTMLElement>(".landing-card");
+    const flow = document.querySelector<HTMLElement>(".landing-flow");
+    const stage = document.querySelector<HTMLElement>(".landing-stage");
+    const screen = document.querySelector<HTMLElement>(".landing-screen");
+    const steps = [...document.querySelectorAll<HTMLElement>(".landing-step")];
+    const videos = [...(screen?.querySelectorAll("video") ?? [])];
+    const wide = matchMedia("(min-width: 48rem)");
+    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+    const span = (t: number, a: number, b: number) => clamp((t - a) / (b - a));
+    const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+    const ease = (x: number) => (x < 0.5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2);
+    // Where the framing looks on the desktop film at each point of the flow:
+    // the request being typed, the agents at work, Lead's answer, the whole screen.
+    const keys = [
+      [0, 0.6, 0.47, 0.6],
+      [0.9, 0.6, 0.47, 0.6],
+      [1.2, 0.62, 0.3, 0.72],
+      [1.9, 0.62, 0.45, 0.8],
+      [2.2, 0.62, 0.62, 0.8],
+      [2.9, 0.62, 0.64, 0.8],
+      [3.3, 0.5, 0.5, 1],
+    ];
+    const framing = (s: number) => {
+      for (let k = 1; k < keys.length; k++) {
+        const [t0, x0, y0, w0] = keys[k - 1];
+        const [t1, x1, y1, w1] = keys[k];
+        if (s <= t1) {
+          const u = ease(span(s, t0, t1));
+          return [mix(x0, x1, u), mix(y0, y1, u), mix(w0, w1, u)];
         }
-        play.hidden = !visible || started.has(visible);
-      };
-
-      play.addEventListener("click", async () => {
-        const video = active();
-        if (!video || play.hasAttribute("aria-busy")) return;
-        play.setAttribute("aria-busy", "true");
-        status.textContent = play.dataset.waiting ?? "";
-        try {
-          if (video.error) video.load();
-          await video.play();
-          if (video !== active()) {
-            video.pause();
-            status.textContent = "";
-            return;
-          }
-          started.add(video);
-          video.controls = true;
-          video.tabIndex = 0;
-          if (document.activeElement === play) video.focus({ preventScroll: true });
-          play.hidden = true;
-          status.textContent = "";
-        } catch {
-          status.textContent = video === active() ? play.dataset.failed ?? "" : "";
-        } finally {
-          play.removeAttribute("aria-busy");
+      }
+      return [0.5, 0.5, 1];
+    };
+    const shown = () => videos.find((v) => v.offsetParent !== null);
+    const load = () => {
+      for (const v of videos) {
+        if (v === shown() && !v.getAttribute("src") && v.dataset.src) {
+          v.preload = "auto";
+          v.src = v.dataset.src;
         }
+      }
+    };
+    let queued = false;
+    const update = () => {
+      queued = false;
+      if (!intro || !flow || !card) return;
+      const h = intro.offsetHeight;
+      const head = clamp((scrollY - h * 0.55) / (h * 0.25));
+      root.style.setProperty("--landing-head", String(head));
+      root.toggleAttribute("data-head", head > 0);
+      const fr = flow.getBoundingClientRect();
+      // The film is read once the flow is near, not with the opening.
+      if (fr.top < innerHeight * 1.5) load();
+      const s = clamp((56 - fr.top) / (fr.height - innerHeight)) * 4;
+      // The film ends as the flow does: it fades before it leaves its pin,
+      // so it never passes under the bar.
+      if (stage) stage.style.opacity = String(1 - span(s, 3.8, 4));
+      // On a phone one chapter stands under the film at a time; on a wider
+      // screen all four do, and the one in view is full strength.
+      const at = clamp(s, 0.5, 3.5);
+      steps.forEach((step, i) => {
+        const d = Math.abs(at - (i + 0.5));
+        step.style.opacity = wide.matches
+          ? String(0.38 + 0.62 * ease(clamp((0.5 - d) * 4)))
+          : String(clamp((0.5 - d) / 0.12));
       });
-      matchMedia("(prefers-color-scheme: dark)").addEventListener("change", show);
-      show();
-    }
+      const video = shown();
+      if (!video) return;
+      if (wide.matches && !still.matches) {
+        const [cx, cy, cw] = framing(s);
+        const x = clamp(cx, cw / 2, 1 - cw / 2);
+        const y = clamp(cy, cw / 2, 1 - cw / 2);
+        video.style.transform = `scale(${1 / cw}) translate(${(0.5 - x) * 100}%, ${(0.5 - y) * 100}%)`;
+      } else video.style.transform = "";
+      if (Number.isFinite(video.duration)) {
+        const t = video.duration * clamp(s / 3) - 0.05;
+        if (!video.seeking && Math.abs(video.currentTime - t) > 1 / 30) video.currentTime = Math.max(0, t);
+      }
+    };
+    const queue = () => {
+      if (!queued) {
+        queued = true;
+        requestAnimationFrame(update);
+      }
+    };
+    const resize = () => {
+      if (card) {
+        const mark = card.querySelector<HTMLElement>(".mark-intro");
+        card.style.setProperty("--landing-shift", `${(card.offsetHeight - (mark?.offsetHeight ?? 0)) / 2}px`);
+      }
+      for (const v of videos) if (v.offsetParent === null) v.pause();
+      queue();
+    };
+    addEventListener("scroll", queue, { passive: true });
+    addEventListener("resize", resize);
+    wide.addEventListener("change", resize);
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", resize);
+    for (const v of videos) v.addEventListener("loadedmetadata", queue);
+    resize();
   </script>
 </Base>
