@@ -831,6 +831,7 @@ func New(cfg Config) (*Platform, error) {
 	opts = append([]runtime.Option{
 		runtime.WithRuntime(exec),
 		runtime.WithEvents(turn.EventsDual),
+		runtime.WithIngressMessages(),
 		runtime.WithThreads(sessionstate.NewJournal(p.sharedState())),
 		runtime.WithChildRuns(),
 		runtime.WithMessageID(surfaceMessageID),
