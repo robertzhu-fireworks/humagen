@@ -123,7 +123,7 @@ const [still] = films;
     const body = document.body;
     const intro = document.querySelector<HTMLElement>(".landing-intro");
     const flow = document.querySelector<HTMLElement>(".landing-flow");
-    const stage = document.querySelector<HTMLElement>(".landing-stage");
+    const film = document.querySelector<HTMLElement>(".landing-film");
     const screen = document.querySelector<HTMLElement>(".landing-screen");
     const steps = [...document.querySelectorAll<HTMLElement>(".landing-step")];
     const videos = [...(screen?.querySelectorAll("video") ?? [])];
@@ -177,19 +177,18 @@ const [still] = films;
     let queued = false;
     const update = () => {
       queued = false;
-      if (!intro || !flow || !stage) return;
+      if (!intro || !flow || !film) return;
       const moving = !still.matches;
       const h = intro.offsetHeight;
       const head = moving ? clamp((scrollY - h * 0.55) / (h * 0.25)) : 1;
       body.style.setProperty("--landing-head", String(head));
       body.toggleAttribute("data-head", head > 0);
       if (!moving) {
-        stage.inert = false;
         for (const step of steps) {
           step.removeAttribute("data-current");
           step.inert = false;
         }
-        stage.style.opacity = "";
+        film.style.opacity = "";
         for (const v of videos) {
           v.style.transform = "";
           if (v.hasAttribute("src")) {
@@ -202,11 +201,9 @@ const [still] = films;
       }
       const fr = flow.getBoundingClientRect();
       const s = clamp((56 - fr.top) / (fr.height - innerHeight)) * 4;
-      // The film ends as the flow does: it fades before it leaves its pin, so
-      // it never passes under the bar, and what is faded cannot take focus.
-      const fade = 1 - span(s, 3.8, 4);
-      stage.style.opacity = String(fade);
-      stage.inert = fade < 0.05;
+      // Fade the film before it leaves its pin. The chapter stays readable
+      // when someone stops scrolling while the film is fading away.
+      film.style.opacity = String(1 - span(s, 3.8, 4));
       const current = Math.min(3, Math.floor(clamp(s, 0, 3.999)));
       steps.forEach((step, i) => {
         step.toggleAttribute("data-current", i === current);
