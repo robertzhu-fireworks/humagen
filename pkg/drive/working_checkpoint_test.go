@@ -100,7 +100,7 @@ func (f *checkpointFilesForLease) Load(ctx context.Context, inst isolation.Insta
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	if f.loaded {
 		return f.store.RestoreWorkingCheckpoint(ctx, f.activity, drive.RootTarget(root))
 	}
@@ -113,7 +113,7 @@ func (f *checkpointFilesForLease) Save(ctx context.Context, inst isolation.Insta
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	return f.store.StageWorkingActivity(ctx, f.activity, drive.RootTarget(root))
 }
 

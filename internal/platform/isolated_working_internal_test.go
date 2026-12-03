@@ -209,7 +209,13 @@ func TestRemoteWorkingCheckpointSurvivesConfirmedDeathUnderGVisor(t *testing.T) 
 	workerCtx, stop := context.WithCancel(ctx)
 	done := make(chan error, 1)
 	go func() { done <- p.Run(workerCtx) }()
-	t.Cleanup(func() { stop(); <-done; _ = p.Close() })
+	t.Cleanup(func() {
+		stop()
+		if err := <-done; err != nil {
+			t.Errorf("working checkpoint worker: %v", err)
+		}
+		_ = p.Close()
+	})
 	r, err := p.Converse(ctx, "acme", Turn{ID: "remote-checkpoint", Agent: "files-writer", Text: "Keep a script"})
 	if err != nil {
 		t.Fatal(err)
