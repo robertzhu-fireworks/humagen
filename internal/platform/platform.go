@@ -1433,23 +1433,19 @@ func (p *Platform) settleFromLedger(ctx context.Context, tenant, id string) bool
 		used = &u
 	}
 	if status == runs.Completed {
-		var out runtime.Output
-		if json.Unmarshal(rec.Output, &out) == nil {
-			// Both normal and stopped results come from the ledger. Use
-			// the index's ordinary completion path so both retain the
-			// answer, usage and the details of how the turn ended.
-			var body event.Body = event.Completed{
-				Attempt: out.Attempt, Text: out.Text, Usage: used, Forced: out.Forced, ForcedReason: out.ForcedReason,
-			}
-			if out.Stopped != nil {
-				body = event.Stopped{
-					Attempt: out.Attempt, Text: out.Text, Usage: used, Reason: out.Stopped.Reason, By: out.Stopped.By,
-				}
-			}
-			e := event.Envelope{Tenant: tenant, Run: id, Time: at, Type: body.Type(), Data: body}
-			p.foldRunEvent(ctx, e)
+		var out *runtime.Output
+		if err := json.Unmarshal(rec.Output, &out); err != nil || out == nil {
+			p.log.Warn("platform: a finished run has no readable result yet", "run", id, "error", err)
 			return true
 		}
+		out.Usage = used
+		if run, ended := p.over(func() (runs.Run, bool) {
+			return p.Runs.EndRecordedOutput(tenant, id, *out, at)
+		}); ended {
+			p.log.Info("platform: run ended in the ledger before its final event was seen", "run", id, "status", run.Status)
+			p.ended(ctx, run)
+		}
+		return true
 	}
 	if run, ended := p.over(func() (runs.Run, bool) { return p.Runs.EndRecorded(tenant, id, status, "", rec.Error, used, at) }); ended {
 		p.log.Info("platform: run ended in the ledger before its final event was seen", "run", id, "status", status)

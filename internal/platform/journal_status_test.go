@@ -65,6 +65,13 @@ func TestJournalTerminalUsesRecordedResultAndPreservesOutcome(t *testing.T) {
 			if r, err := p.Runs.Get("t", "r1"); err != nil || r.Status.Terminal() {
 				t.Fatalf("typed status prematurely ended a run: %+v, %v", r, err)
 			}
+			invalid := recorded
+			invalid.Output = json.RawMessage(`null`)
+			ledger.ended["r1"] = invalid
+			p.reconcile(t.Context())
+			if r, err := p.Runs.Get("t", "r1"); err != nil || r.Status.Terminal() {
+				t.Fatalf("unreadable output prematurely ended a run: %+v, %v", r, err)
+			}
 			ledger.ended["r1"] = recorded
 			p.reconcile(t.Context())
 			result, err := p.Runs.Get("t", "r1")

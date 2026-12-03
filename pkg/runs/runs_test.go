@@ -51,6 +51,37 @@ func TestObserveReportsAnEndingOnce(t *testing.T) {
 	}
 }
 
+func TestRecordedCompletionClearsWaitingAfterAnAttachedRunEnds(t *testing.T) {
+	x := NewIndex()
+	root := wire.NewEvent(wire.Raise{ID: "root", Tenant: "acme", Agent: "lead", Origin: OriginAPI, At: t0})
+	child, err := call.New(root, call.Request{Key: "work", Agent: "helper", Text: "go", Mode: call.Subagent},
+		call.State{}, call.Limits{MaxDepth: 2, MaxFanOut: 2}, t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rootID, childID := runtime.RunID("acme", root.ID), runtime.RunID("acme", child.ID)
+	if err := x.Record(rootID, root, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.Record(childID, child, 1); err != nil {
+		t.Fatal(err)
+	}
+	out := runtime.Output{Text: "Answer", Forced: true}
+	if _, ended := x.EndRecordedOutput("acme", rootID, out, t0.Add(time.Second)); ended {
+		t.Fatal("parent ended before its attached run")
+	}
+	if held, err := x.Get("acme", rootID); err != nil || !held.Finishing || !held.Forced || held.Reason == "" {
+		t.Fatalf("parent did not record its held output: %+v, %v", held, err)
+	}
+	if _, ended := x.End("acme", childID, Completed, "", "", t0.Add(2*time.Second)); !ended {
+		t.Fatal("test child did not end")
+	}
+	parent, ended := x.EndRecordedOutput("acme", rootID, out, t0.Add(3*time.Second))
+	if !ended || parent.Status != Completed || parent.Finishing || parent.Reason != "" || !parent.Forced || parent.Answer != out.Text {
+		t.Fatalf("reconciled parent retained a wait or lost its output: %+v", parent)
+	}
+}
+
 func TestOnlyTrustedOriginsNameASchedule(t *testing.T) {
 	x := NewIndex()
 	meta := map[string]string{"cron_schedule": "nightly"}
