@@ -50,6 +50,8 @@ export function WhoAnswersControl({
   postOnly,
   onPostOnly,
   onModeSaved,
+  savingMode,
+  onSavingMode,
   onHandedOff,
   canHandOff,
   canDecide,
@@ -71,13 +73,16 @@ export function WhoAnswersControl({
   onPostOnly: (on: boolean) => void;
   /** Share the saved mode with other controls for this session. */
   onModeSaved?: (mode: WhoAnswersMode) => void;
+  savingMode?: WhoAnswersMode;
+  onSavingMode?: (mode: WhoAnswersMode | undefined) => void;
   /** The session as it reads once handed off. */
   onHandedOff?: (page: ThreadPage) => void;
   /** The reader may hand the session off: whoever started it, or an owner of its project. */
   canHandOff: boolean;
 }) {
   const words = defaultCopy.whoAnswers;
-  const [mode, setMode] = useState<WhoAnswersMode>(who.mode);
+  const [localMode, setMode] = useState<WhoAnswersMode>(who.mode);
+  const mode = savingMode ?? localMode;
   const [chosen, setChosen] = useState(who.chosen);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
@@ -88,25 +93,28 @@ export function WhoAnswersControl({
   const said =
     mode === "agent" ? words.agent(agent) : mode === "decide" ? words.decide : words.named;
   const choose = (next: WhoAnswersMode) => {
+    if (savingMode || busy || (next === mode && chosen)) return;
     setProblem("");
-    if (next === mode && chosen) return;
     // Only a named agent answers: a message posted only would change nothing.
     if (next === "named" && postOnly) onPostOnly(false);
     const was = { mode, chosen };
+    onSavingMode?.(next);
     setMode(next);
     setChosen(true);
-    setWhoAnswers(thread.id, next).then(
-      (t) => {
-        const saved = t.who_answers ?? next;
-        setMode(saved);
-        onModeSaved?.(saved);
-      },
-      (e) => {
-        setMode(was.mode);
-        setChosen(was.chosen);
-        setProblem(e instanceof ApiError && e.status === 403 ? e.message : words.failed);
-      },
-    );
+    setWhoAnswers(thread.id, next)
+      .then(
+        (t) => {
+          const saved = t.who_answers ?? next;
+          setMode(saved);
+          onModeSaved?.(saved);
+        },
+        (e) => {
+          setMode(was.mode);
+          setChosen(was.chosen);
+          setProblem(e instanceof ApiError && e.status === 403 ? e.message : words.failed);
+        },
+      )
+      .finally(() => onSavingMode?.(undefined));
   };
   const handOff = (to: string) => {
     setProblem("");
@@ -169,6 +177,7 @@ export function WhoAnswersControl({
     <div
       role="menu"
       aria-label={words.label}
+      aria-busy={savingMode !== undefined}
       onKeyDown={keys(close, focusSelected)}
       className="flex flex-col"
     >
@@ -184,12 +193,12 @@ export function WhoAnswersControl({
             type="button"
             role="menuitemradio"
             aria-checked={on}
-            aria-disabled={barred || undefined}
+            aria-disabled={barred || !!savingMode || busy || undefined}
             // biome-ignore lint/a11y/noAutofocus: an opened menu takes focus on its current row.
             autoFocus={on}
             data-who-option={o.mode}
             onClick={() => {
-              if (barred) return;
+              if (barred || savingMode || busy) return;
               if (focusSelected) close();
               choose(o.mode);
             }}
@@ -259,7 +268,7 @@ export function WhoAnswersControl({
                   key={a.name}
                   type="button"
                   role="menuitem"
-                  disabled={busy}
+                  disabled={busy || !!savingMode}
                   data-hand-to={a.name}
                   onClick={() => {
                     if (focusSelected) close();

@@ -332,12 +332,17 @@ test("a conversation's composer floats over it with its footer, the usage ring o
   assert.ok(!left.contains(ring), "the ring is on the right");
 });
 
-test("reopening mobile settings keeps the saved approval mode before an event arrives", async () => {
+test("reopening mobile settings keeps pending and saved approval modes", async () => {
   const requested: string[] = [];
+  let releaseAuto = () => {};
+  const autoReply = new Promise<void>((resolve) => {
+    releaseAuto = resolve;
+  });
   room({
-    "PUT /api/threads/th-0123456789abcdef/approval": (body) => {
+    "PUT /api/threads/th-0123456789abcdef/approval": async (body) => {
       const mode = (body as { mode: string }).mode;
       requested.push(mode);
+      if (mode === "auto") await autoReply;
       return {
         ...page.thread,
         approval: mode === "auto" ? { mode: "auto", by: "ana", at } : undefined,
@@ -357,7 +362,7 @@ test("reopening mobile settings keeps the saved approval mode before an event ar
   let menu = await openApproval();
   const auto = within(menu).getByRole("menuitemradio", { name: /^Auto/ });
   fireEvent.click(auto);
-  await screen.findByRole("button", { name: "Approval mode: Auto" });
+  await waitFor(() => assert.deepEqual(requested, ["auto"]));
   fireEvent.keyDown(auto, { key: "Escape" });
   await waitFor(() =>
     assert.equal(screen.queryByRole("dialog", { name: defaultCopy.dock.settings }), null),
@@ -367,7 +372,14 @@ test("reopening mobile settings keeps the saved approval mode before an event ar
     within(menu).getByRole("menuitemradio", { name: /^Auto/ }).getAttribute("aria-checked"),
     "true",
   );
-  fireEvent.click(within(menu).getByRole("menuitemradio", { name: /^Manual/ }));
+  const manual = within(menu).getByRole("menuitemradio", { name: /^Manual/ });
+  assert.equal(manual.getAttribute("aria-disabled"), "true");
+  fireEvent.click(manual);
+  assert.deepEqual(requested, ["auto"]);
+  releaseAuto();
+  await waitFor(() => assert.equal(manual.getAttribute("aria-disabled"), null));
+  await screen.findByRole("button", { name: "Approval mode: Auto" });
+  fireEvent.click(manual);
   await screen.findByRole("button", { name: "Approval mode: Manual" });
   assert.deepEqual(requested, ["auto", "ask"]);
 });

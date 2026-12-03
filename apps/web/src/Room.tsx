@@ -34,7 +34,7 @@ import {
   useQueue,
 } from "@humagen/web";
 import { Fragment, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ApprovalToggle } from "./ApprovalToggle.tsx";
+import { type ApprovalMode, ApprovalToggle } from "./ApprovalToggle.tsx";
 import { AttachedDocument, opensAsDocument } from "./AttachedDocument.tsx";
 import { actedFor, citationOf, type Run, turnOf } from "./adapter.ts";
 import { besideItsTurn, placeAlerts, turnKey } from "./alertPlacement.ts";
@@ -1151,6 +1151,9 @@ export function ThreadRoom({
   }, [id, focus]);
 
   const th = page.thread;
+  const [approvalSaving, setApprovalSaving] = useState<ApprovalMode>();
+  const [routingSaving, setRoutingSaving] =
+    useState<NonNullable<ThreadPage["whoAnswers"]>["mode"]>();
   const approvalSaved = (approval: ThreadPage["thread"]["approval"]) =>
     setPage((p) => (p.thread.id === th.id ? { ...p, thread: { ...p.thread, approval } } : p));
   const place = usePlace(th);
@@ -1554,6 +1557,8 @@ export function ThreadRoom({
                                   thread={th}
                                   me={handle || me}
                                   onApprovalSaved={approvalSaved}
+                                  savingMode={approvalSaving}
+                                  onSavingMode={setApprovalSaving}
                                 />
                               </span>
                             }
@@ -1570,6 +1575,8 @@ export function ThreadRoom({
                                     agents={tags.agents}
                                     postOnly={postOnly}
                                     onPostOnly={setPostOnly}
+                                    savingMode={routingSaving}
+                                    onSavingMode={setRoutingSaving}
                                     onModeSaved={(mode) =>
                                       setPage((p) =>
                                         p.thread.id === th.id && p.whoAnswers
@@ -1611,6 +1618,8 @@ export function ThreadRoom({
                                                   thread={th}
                                                   me={handle || me}
                                                   onApprovalSaved={approvalSaved}
+                                                  savingMode={approvalSaving}
+                                                  onSavingMode={setApprovalSaving}
                                                   inlineClose={close}
                                                 />
                                               }
