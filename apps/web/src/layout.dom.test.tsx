@@ -1,11 +1,47 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { KindFilter } from "./InboxPage.tsx";
 import { FADE_PX, GUTTER_PX } from "./layout.ts";
 import { kinds as mailKinds } from "./mail.ts";
 import { SIDEBAR_KEY, sidebarStartsOpen } from "./sidebarState.ts";
-import { Menu, MoreMenu, Popover, Segmented, Tabs } from "./ui.tsx";
+import { Menu, MoreMenu, Page, PageChrome, Popover, Segmented, Tabs } from "./ui.tsx";
+import { WorkspaceTabs } from "./WorkspaceTabs.tsx";
+
+function HubLayout({ phone, detail }: { phone?: boolean; detail?: boolean }) {
+  const [bar, setBar] = useState<HTMLDivElement | null>(null);
+  const [hubActions, setHubActions] = useState<HTMLDivElement | null>(null);
+  return (
+    <PageChrome.Provider value={{ bar, hubActions, hubLabel: "Directory" }}>
+      {phone && <div data-testid="phone-bar" ref={setBar} />}
+      <WorkspaceTabs
+        label="Agents"
+        items={[{ label: "Directory", route: { page: "agents" } }]}
+        current="/agents"
+        onGo={() => {}}
+        actionsRef={setHubActions}
+      />
+      <Page title={detail ? "One agent" : "Directory"} actions={<button type="button">Add</button>}>
+        Agent details
+      </Page>
+    </PageChrome.Provider>
+  );
+}
+
+test("hub actions stay beside the tabs in the desktop header and phone bar", () => {
+  const { rerender } = render(<HubLayout />);
+  const tabs = () => screen.getByRole("navigation", { name: "Agents" });
+  assert.ok(within(tabs()).getByRole("button", { name: "Add" }));
+
+  rerender(<HubLayout phone />);
+  assert.ok(screen.getByTestId("phone-bar").contains(tabs()));
+  assert.ok(within(tabs()).getByRole("button", { name: "Add" }));
+
+  rerender(<HubLayout phone detail />);
+  assert.equal(within(tabs()).queryByRole("button", { name: "Add" }), null);
+  assert.ok(screen.getByRole("button", { name: "Add" }).closest("header"));
+});
 
 // happy-dom lays nothing out: every box is 0 wide. These tests give the boxes
 // that matter the sizes a 390px phone gives them, through the same properties
