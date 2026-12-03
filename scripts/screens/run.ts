@@ -936,8 +936,10 @@ function chats(ids: Ids, call: ReturnType<typeof api>): Screen[] {
       act: async (page) => {
         await plus(page).click();
         const menu = settingsMenu(page);
-        for (const id of ["attach", "agents", "project", "repos", "image"])
+        for (const id of ["attach", "agents", "project", "repos"])
           await menu.locator(`[data-pane-row="${id}"]`).waitFor();
+        // Runs here are not sandboxed, so there is no image to choose and no row for it.
+        assert.equal(await menu.locator('[data-pane-row="image"]').count(), 0);
         assert.equal(await menu.locator('[data-pane-row="attach"]').count(), 1);
         // Skills are typed with /, never a row here.
         assert.equal(await menu.getByRole("button", { name: /^Skills\b/ }).count(), 0);

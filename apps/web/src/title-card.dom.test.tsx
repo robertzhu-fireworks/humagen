@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { defaultCopy } from "@humagen/components";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App } from "./App.tsx";
 import { BOOT_ID } from "./boot.ts";
 import { servedBranding } from "./branding.ts";
 import { stubFetch } from "./dom.ts";
-import { Splash } from "./pages.ts";
+import { Splash, TitleIntro } from "./pages.ts";
 
 /*
  * The first paint's mark (boot.ts) and the title cards, in a DOM: the mark
@@ -16,11 +16,13 @@ import { Splash } from "./pages.ts";
 
 let net: ReturnType<typeof stubFetch> | undefined;
 const realPreload = Splash.preload;
+const realIntroPreload = TitleIntro.preload;
 afterEach(() => {
   cleanup();
   net?.restore();
   net = undefined;
   Splash.preload = realPreload;
+  TitleIntro.preload = realIntroPreload;
   document.getElementById(BOOT_ID)?.remove();
   for (const m of document.head.querySelectorAll('meta[name^="humagen-logo"]')) m.remove();
 });
@@ -95,6 +97,36 @@ test("signed out, a deployment's own logo brands the card, and Humagen's mark is
   assert.equal(logo?.getAttribute("src"), "/branding/logo");
   assert.ok(logo?.classList.contains("max-h-full"), "the logo does not fill the mark's place");
   assert.equal(document.querySelector("main svg.hm-mark"), null, "Humagen's mark is drawn");
+});
+
+test("sign-out shows its card without waiting on the intro and keeps focus if it loads late", async () => {
+  window.history.replaceState(null, "", "/");
+  let finish = () => {};
+  const chunk = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  TitleIntro.preload = () => chunk.then(realIntroPreload);
+  net = stubFetch({
+    "GET /api/me": () => nobody,
+    "GET /api/branding": () => servedBranding("Humagen"),
+    "POST /auth/logout": () => undefined,
+  });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: defaultCopy.splash.signOut }));
+
+  const signIn = await screen.findByRole("link", { name: defaultCopy.splash.signIn });
+  assert.ok(net.seen.some((request) => request.path === "/auth/logout"));
+  assert.equal(screen.queryByText(defaultCopy.splash.signedInAs("Nell")), null);
+  assert.equal(document.querySelector("main .mark-intro"), null);
+  signIn.focus();
+
+  await act(async () => {
+    finish();
+    await TitleIntro.preload();
+  });
+  assert.ok(TitleIntro.loaded());
+  assert.ok(document.activeElement === signIn, "the focused Sign In link was replaced");
+  assert.equal(document.querySelector("main .mark-intro"), null);
 });
 
 test("the platform not reachable draws the logo it can, and an empty place where it cannot", async () => {

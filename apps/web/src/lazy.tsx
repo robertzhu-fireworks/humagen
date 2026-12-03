@@ -91,6 +91,7 @@ export function sparing(): boolean {
 export type LazyView<P> = ((props: P) => ReactNode) & {
   /** Read the code ahead of use. Never rejects: a failure is met when the view is drawn. */
   preload: () => Promise<void>;
+  loaded: () => boolean;
 };
 
 // Every lazy view's way to forget a failed read, so Retry reads it again.
@@ -187,6 +188,7 @@ export function lazyView<M, P extends object>(
       // Nothing on screen waited on it, so a failure is forgotten and opening the view reads again.
       if (drawn.size === 0) failure = undefined;
     });
+  View.loaded = () => view !== undefined;
   return View;
 }
 
@@ -389,5 +391,6 @@ export function lazyPage<M, P extends object>(
     </LazyFrame>
   )) as LazyView<P & Opened>;
   Framed.preload = View.preload;
+  Framed.loaded = View.loaded;
   return Framed;
 }

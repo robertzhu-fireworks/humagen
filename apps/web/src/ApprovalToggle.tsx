@@ -2,6 +2,7 @@ import { defaultCopy } from "@humagen/components";
 import { CheckIcon, FastForwardIcon, HandIcon } from "@humagen/render-web";
 import { type KeyboardEvent, useEffect, useState } from "react";
 import { ApiError, api, coworking, type Revision, type Thread } from "./api.ts";
+import { floatNote } from "./Composer.tsx";
 import { useConfiguredProviders } from "./ModelChain.tsx";
 import { POLICY } from "./models.ts";
 import { Popover } from "./ui.tsx";
@@ -92,6 +93,7 @@ export function ApprovalToggle({
   const [approval, setApproval] = useState(thread?.approval);
   const [problem, setProblem] = useState("");
   useEffect(() => setApproval(thread?.approval), [thread?.approval]);
+
   // Any approval a session holds is Auto; the server reads an old one as Auto too.
   const mode: ApprovalMode = thread ? (approval ? "auto" : "ask") : pending;
   const someoneElse = approval && thread && approval.by !== me ? nameOf(approval.by) : "";
@@ -225,8 +227,9 @@ export function ApprovalToggle({
         )}
       </Popover>
       {problem && (
-        <span role="alert" className="text-aui-2xs text-aui-bad">
-          {problem}
+        // The bar's note, so the words in the bar keep their width.
+        <span role="alert" className={floatNote}>
+          <span className="text-aui-bad">{problem}</span>
         </span>
       )}
     </span>

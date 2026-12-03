@@ -19,7 +19,7 @@ import { cn } from "@humagen/render-web/lib/utils";
 import { buttonVariants } from "@humagen/render-web/ui/button";
 import { agentInitials } from "@humagen/web/AgentOrb";
 import { HumagenMark } from "@humagen/web/HumagenMark";
-import { MarkIntro } from "@humagen/web/MarkIntro";
+import { MarkIntro, markIntroRest } from "@humagen/web/MarkIntro";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -49,15 +49,18 @@ export function mark(size = 23): string {
 }
 
 /**
- * The mark, landing: four cubes with eyes hover in their places, turn round
- * and go down as the mark, once, in a little over a second. The page has a
- * headline to get to, so it does not play the whole act. It is markup and a
- * stylesheet, so it ships no JavaScript either. With less motion asked for
- * it is the mark.
+ * The mark's whole act, the friendly intro the owner chose on 2026-12-02:
+ * four cubes with eyes fly in, look at each other and blink, go once round
+ * further apart, turn right round on the way down so their blank faces land,
+ * and are the mark as their shadows fade. It is markup and a stylesheet, so it
+ * ships no JavaScript. With less motion asked for it is the mark, still.
  */
 export function markIntro(): string {
-  return renderToStaticMarkup(createElement(MarkIntro, { landing: true }));
+  return renderToStaticMarkup(createElement(MarkIntro));
 }
+
+/** When the act is over and the mark stands, in milliseconds: the name and headline are timed from it. */
+export { markIntroRest };
 
 export { agentInitials };
 

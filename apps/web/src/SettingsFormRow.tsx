@@ -1,6 +1,11 @@
 import { Label } from "@humagen/render-web/ui/label";
 import type { ReactNode } from "react";
 
+/** A setting's name: body text, as every settings page names its settings. */
+export const settingName = "text-aui-base font-medium text-aui-fg";
+/** The line under a setting's name: secondary text. */
+export const settingHint = "text-aui-sm text-aui-muted";
+
 /** Shared reading order for settings: what it changes, then the control. */
 export function SettingsFormRow({
   id,
@@ -24,11 +29,11 @@ export function SettingsFormRow({
       <div className="flex min-w-0 flex-1 items-start gap-3">
         {icon && <span className="mt-1 shrink-0 text-aui-muted">{icon}</span>}
         <div className="min-w-0">
-          <Label htmlFor={id} className="min-h-7 text-sm font-medium">
+          <Label htmlFor={id} className={`min-h-7 ${settingName}`}>
             {label}
           </Label>
           {description && (
-            <p id={`${id}-hint`} className="mt-1 max-w-[60ch] text-sm leading-6 text-aui-muted">
+            <p id={`${id}-hint`} className={`mt-1 max-w-[60ch] ${settingHint}`}>
               {description}
             </p>
           )}

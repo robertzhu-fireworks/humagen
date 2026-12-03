@@ -126,7 +126,7 @@ export type ComposerSeed =
  * It floats where the completion list would, so the bar keeps its size and
  * nothing around it moves.
  */
-const floatNote =
+export const floatNote =
   // Over the bar where it sits at the foot of a page; under it on Home's wide layout, where the greeting is above.
   "absolute right-2 bottom-full left-2 z-(--aui-z-popover) mb-1 rounded-aui border border-aui-border bg-aui-surface px-3 py-2 text-aui-xs text-aui-muted shadow-lg md:[.humagen-home_&]:top-full md:[.humagen-home_&]:bottom-auto md:[.humagen-home_&]:mt-1 md:[.humagen-home_&]:mb-0";
 

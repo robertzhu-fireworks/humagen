@@ -135,6 +135,6 @@ New console pages use these and never hand-roll them:
 - `internal/presentation/github`: pure GitHub Markdown rendering, without API calls.
 - `apps/slack-sandbox`: the real Slack fixture bench.
 - Copy lives in `packages/components/src/copy.ts`. Buttons use Title Case; other copy uses sentence case.
-- Anything waiting on a person must not animate. One exception, made by the owner (DES-094): the default agent's own mark at rest, on Home and on its own pages, makes one small hop about every 7 seconds. Nothing else that waits on a person moves, and reduced motion stops this too.
+- Anything waiting on a person must not animate. Two exceptions, made by the owner: the default agent's own mark at rest, on Home and on its own pages, makes one small hop about every 7 seconds (DES-094), and the no-role and signed-out title cards play the friendly intro once, then stand still (DES-095). Nothing else that waits on a person moves, and reduced motion stops both.
 - Every Slack-facing change must pass `pnpm validate:slack`.
 - Install once at the root with `pnpm install`; all internal dependencies use `workspace:*`.

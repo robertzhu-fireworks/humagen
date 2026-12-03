@@ -24,6 +24,7 @@ import { PersonMark } from "./PersonMark.tsx";
 import { ProjectContextPreview } from "./ProjectContextPreview.tsx";
 import { type ConversationPanel, type ConversationView, href } from "./route.ts";
 import { DetailsNavigation, SessionRelations } from "./SessionDetails.tsx";
+import { type FoldedControl, PhoneFolded } from "./SessionViews.tsx";
 import type { Reference } from "./trace.ts";
 import { AgentMark, Page, Problem, SkeletonRows, Tabs } from "./ui.tsx";
 
@@ -131,6 +132,19 @@ export function ConversationPage({
   onArtifact?: (id: string) => void;
   children: ReactNode;
 }) {
+  const sharing = personal && onProject;
+  const openPeople = (from: Element | null) => {
+    if (projectRef && from instanceof HTMLButtonElement) projectRef.current = from;
+    if (sharing) onProject();
+    else onPanel("people");
+  };
+  const people: FoldedControl = {
+    id: "people",
+    label: sharing ? defaultCopy.threads.share : words.people,
+    icon: sharing ? ShareIcon : UsersIcon,
+    // The menu focuses its own trigger before running this action.
+    onSelect: () => openPeople(document.activeElement),
+  };
   return (
     <ArtifactOpenContext.Provider
       value={onArtifact ? (file) => onArtifact(file.artifactId ?? file.id) : null}
@@ -147,7 +161,7 @@ export function ConversationPage({
           ) : undefined
         }
         actions={
-          <>
+          <PhoneFolded.Provider value={views ? [people] : []}>
             {/* Icons only, in a fixed order: where it started, Details, People, then the ⋯ menu. */}
             {origin}
             {views ?? (
@@ -170,31 +184,19 @@ export function ConversationPage({
               </button>
             )}
             {/* One control for who is in it: Share where it can be shared, else People & Access. Both open the same panel. */}
-            {personal && onProject ? (
-              <button
-                ref={projectRef}
-                type="button"
-                className={headerIcon}
-                aria-label={defaultCopy.threads.share}
-                title={defaultCopy.threads.share}
-                onClick={onProject}
-              >
-                <ShareIcon size={18} />
-              </button>
-            ) : (
-              <button
-                ref={projectRef}
-                type="button"
-                className={headerIcon}
-                aria-label={words.people}
-                title={words.people}
-                onClick={() => onPanel("people")}
-              >
-                <UsersIcon size={18} />
-              </button>
-            )}
+            {/* On a phone it folds into ⋯, so the title keeps its room. */}
+            <button
+              ref={projectRef}
+              type="button"
+              className={`${headerIcon} ${views ? "max-md:hidden" : ""}`}
+              aria-label={people.label}
+              title={people.label}
+              onClick={(e) => openPeople(e.currentTarget)}
+            >
+              <people.icon size={18} />
+            </button>
             {actions}
-          </>
+          </PhoneFolded.Provider>
         }
       >
         {children}
