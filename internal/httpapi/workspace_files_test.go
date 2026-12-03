@@ -147,6 +147,19 @@ func exerciseWorkspaceFileHistory(t *testing.T, spec *apiSpec, seen map[string]b
 	if versions := sliceOf(after.field("versions")); len(versions) != 4 {
 		t.Fatalf("restore must create a new version: %s", after.raw)
 	}
+	// A publication with empty current files does not publish any of the
+	// retired versions to people who gained access to the conversation.
+	c.call(actor, "DELETE", content, base+"/content?path=note.md&revision="+first.str("revision"), "", http.StatusNoContent)
+	c.call(actor, "POST", "/api/threads/{id}/share", "/api/threads/"+id+"/share", `{}`, http.StatusOK)
+	reader := f.person(t, "acme", "history-reader", "Reader", "humagen-admins")
+	list := c.call(reader, "GET", "/api/threads/{id}/files", base, "", http.StatusOK)
+	if list.field("file_history") != nil {
+		t.Fatalf("shared conversation advertises its private file history: %s", list.raw)
+	}
+	for _, who := range []string{reader, actor} {
+		c.call(who, "GET", history, base+"/history?path=note.md", "", http.StatusNotFound)
+		c.call(who, "POST", restore, base+"/restore", input, http.StatusNotFound)
+	}
 }
 
 func TestWorkspaceHistoryRestoresDeletedVersionsAndConfinesReaders(t *testing.T) {

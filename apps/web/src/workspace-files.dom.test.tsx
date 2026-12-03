@@ -85,7 +85,7 @@ test("file history restores an earlier version without discarding a draft", asyn
     [`GET ${base}`]: () => ({
       files: [{ path: current.path, size: current.content.length, revision: current.revision }],
       writable: true,
-      versioned: true,
+      file_history: true,
       retention_days: 7,
     }),
     [`GET ${base}/content`]: () => current,

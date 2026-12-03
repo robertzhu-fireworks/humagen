@@ -519,7 +519,7 @@ export function WorkspaceFiles({
           <RefreshIcon size={15} />
           {words.refresh}
         </Button>
-        {listing?.versioned && (
+        {listing?.file_history && (
           <Button
             variant="ghost"
             size="sm"
@@ -538,7 +538,7 @@ export function WorkspaceFiles({
           onChange={(event) => void importFile(event.currentTarget.files?.[0])}
         />
       </div>
-      {listing?.versioned && showHistory && (
+      {listing?.file_history && showHistory && (
         <WorkspaceFileHistory
           thread={thread}
           initialPath={path}

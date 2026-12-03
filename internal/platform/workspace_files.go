@@ -60,7 +60,7 @@ type WorkspaceFileList struct {
 	Writable      bool            `json:"writable"`
 	Reason        string          `json:"reason,omitempty"`
 	RetentionDays int             `json:"retention_days"`
-	Versioned     bool            `json:"versioned,omitempty"`
+	FileHistory   bool            `json:"file_history,omitempty"`
 }
 
 type WorkspaceFileWrite struct {
@@ -177,7 +177,7 @@ func (p *Platform) WorkspaceFiles(ctx context.Context, who auth.Principal, id st
 	if err != nil {
 		return WorkspaceFileList{}, err
 	}
-	out := WorkspaceFileList{Files: []WorkspaceFile{}, RetentionDays: 7, Versioned: p.sharedWorkingFiles()}
+	out := WorkspaceFileList{Files: []WorkspaceFile{}, RetentionDays: 7, FileHistory: p.workspaceHistoryAllowed(who, th)}
 	if err := p.workspaceMayWrite(ctx, who, th); err != nil {
 		out.Reason = err.Error()
 	} else {

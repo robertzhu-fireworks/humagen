@@ -12955,7 +12955,7 @@ components:
         writable: {type: boolean}
         reason: {type: string}
         retention_days: {type: integer, const: 7}
-        versioned: {type: boolean}
+        file_history: {type: boolean, description: "The caller can read and restore this private conversation’s file history."}
     WorkspaceFileRevision:
       type: object
       required: [hash, executable]

@@ -247,7 +247,8 @@ export interface WorkspaceFileList {
   writable: boolean;
   reason?: string;
   retention_days: 7;
-  versioned?: boolean;
+  /** The caller can read and restore this private conversation’s file history. */
+  file_history?: boolean;
 }
 
 export interface WorkspaceFileRevision {

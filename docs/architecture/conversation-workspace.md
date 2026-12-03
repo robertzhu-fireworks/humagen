@@ -347,10 +347,11 @@ permission to write artifacts. Archived and read-only conversations refuse
 writes. Active or waiting runs temporarily prevent human mutations. Reads and
 writes check the current conversation audience and tenant.
 
-When the deployment uses versioned working files, **File History** shows
-the retained revisions for a path, including versions before a file was
-deleted. A restore copies one revision into a new version and preserves
-its executable mode. A newer edit to the same path returns a conflict.
+On deployments with versioned working files, the person who started a
+private conversation can open **File History**. It shows retained revisions,
+including versions before a file was deleted. A restore copies one revision
+into a new version and preserves its executable mode. A newer edit to the
+same path returns a conflict. Sharing includes the current files only.
 
 The Changes view compares an unsaved edit with its saved base, or renders an
 imported unified `.diff` or `.patch` with file summaries and old/new line

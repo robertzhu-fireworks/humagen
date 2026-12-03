@@ -22,6 +22,13 @@ type WorkspaceFileHistory struct {
 	Versions []WorkspaceFileVersion `json:"versions"`
 }
 
+// workspaceHistoryAllowed keeps retired content within the audience it was
+// written for. Publication consent currently covers only the current files,
+// and private participant changes do not carry a version history preview.
+func (p *Platform) workspaceHistoryAllowed(who auth.Principal, th threads.Thread) bool {
+	return p.sharedWorkingFiles() && th.Visibility == threads.Private && th.CreatedBy != "" && th.CreatedBy == who.Subject
+}
+
 func (p *Platform) WorkspaceHistory(ctx context.Context, who auth.Principal, id, name string, before int64, limit int) (WorkspaceFileHistory, error) {
 	if !who.Can(auth.RunsRead) {
 		return WorkspaceFileHistory{}, auth.ErrForbidden
@@ -29,10 +36,11 @@ func (p *Platform) WorkspaceHistory(ctx context.Context, who auth.Principal, id,
 	mu := p.moves.of(who.Tenant, id)
 	mu.RLock()
 	defer mu.RUnlock()
-	if _, err := p.workspaceThread(who, id); err != nil {
+	th, err := p.workspaceThread(who, id)
+	if err != nil {
 		return WorkspaceFileHistory{}, err
 	}
-	if !p.sharedWorkingFiles() {
+	if !p.workspaceHistoryAllowed(who, th) {
 		return WorkspaceFileHistory{}, threads.ErrNotFound
 	}
 	file, err := cleanPath(name)
@@ -70,7 +78,7 @@ func (p *Platform) RestoreWorkspaceFile(ctx context.Context, who auth.Principal,
 	if err != nil {
 		return err
 	}
-	if !p.sharedWorkingFiles() {
+	if !p.workspaceHistoryAllowed(who, th) {
 		return threads.ErrNotFound
 	}
 	if err := p.workspaceMayWrite(ctx, who, th); err != nil {
