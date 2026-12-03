@@ -65,7 +65,7 @@ export const help = { label: "Ask on GitHub", href: `${site.repo}/issues` };
 export const actions = {
   deploy: "Deploy Your Own",
   github: "View on GitHub",
-  guide: "Read the Deploy Guide",
+  guide: "Deploy guide",
 };
 
 export const hero = {
@@ -106,16 +106,16 @@ export type Point = { icon: string; title: string; body: string };
 /** Capabilities shown on the site and in llms.txt. */
 export const points = {
   together: {
-    title: "Agents work together, and with people",
-    body: "Tag an `@agent`, or let every available agent decide whether to join. Agents call other agents as subagents, handoffs or delegations. A run waits for a person when it needs an approval or an answer.",
+    title: "Work together in one thread",
+    body: "Tag an `@agent` to start work. Agents can use different models, delegate tasks and pause for approval.",
   },
   govern: {
-    title: "Rules you set, and a bill you can read",
-    body: "Action policies decide whether agents may read context, write files, publish, send messages or call other agents, for the workspace, a project or a person. Every run is counted: whether it needed a person, whether it failed, and what it cost.",
+    title: "Set rules and track usage",
+    body: "Set what agents can read, write or publish. See which runs needed help, which failed and what they cost.",
   },
   operate: {
-    title: "Each agent has a history",
-    body: "Agents have revisions, evals, schedules, alerts and analytics. A run keeps the exact definition it started with, and fails rather than run a prompt that changed.",
+    title: "Check agent health",
+    body: "See agent health and recent runs. Each run keeps the agent definition it started with.",
   },
   grid: [
     {
@@ -161,34 +161,9 @@ export const points = {
   ] satisfies Point[],
 };
 
-/** One example roster: three agents on three providers, from the spec reference. */
-export const roster = {
-  caption: "Example: each agent names its own model.",
-  agents: [
-    { name: "assistant", hue: 0, model: "Google Gemini through Vertex AI" },
-    { name: "reviewer", hue: 210, model: "Anthropic" },
-    { name: "local-helper", hue: 120, model: "OpenAI-compatible, on Ollama" },
-  ],
-};
-
 export const selfHost = {
-  heading: "Self-host it, private by default",
-  intro:
-    "The recommended setup is one private VM per team on Google Cloud. Nobody on the internet can reach it, and there is no model key to leak.",
-  points: [
-    {
-      title: "Only on your tailnet",
-      body: "No public IP. Caddy checks each person with Tailscale and passes their login to Humagen. No passwords and no identity provider to run.",
-    },
-    {
-      title: "No API keys",
-      body: "Gemini and embeddings go through Vertex AI with the VM's service account. Calls are billed to your project.",
-    },
-    {
-      title: "Updates without SSH",
-      body: "Terraform describes it and GitHub Actions applies it. The VM picks up each change on its own. About $25 a month for the VM, plus model calls.",
-    },
-  ],
+  heading: "Deploy Humagen",
+  intro: "Run it on infrastructure your team controls.",
 };
 
 // ---------------------------------------------------------------------------

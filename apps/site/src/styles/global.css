@@ -151,7 +151,7 @@ body::before {
   border-radius: var(--radius-aui-lg);
 }
 
-/* Buttons and cards answer a pointer: a lift on hover, a press on click. */
+/* Buttons lift on hover and press on click. */
 .site-btn {
   transition-property: color, background-color, border-color, box-shadow, transform;
   transition-duration: var(--aui-dur-press);
@@ -164,16 +164,6 @@ body::before {
 
 .site-btn:active {
   transform: scale(0.98);
-}
-
-.site-card {
-  transition:
-    border-color var(--aui-dur-row) var(--aui-ease-arrive),
-    background-color var(--aui-dur-row) var(--aui-ease-arrive);
-}
-
-.site-card:hover {
-  border-color: color-mix(in oklab, var(--aui-fg) 22%, transparent);
 }
 
 .site-cell {

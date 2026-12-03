@@ -54,9 +54,6 @@ export function llmsTxt(): string {
   out.push("");
 
   out.push(`## ${selfHost.heading}`, "", selfHost.intro, "");
-  for (const p of selfHost.points) out.push(`- **${p.title}.** ${p.body}`);
-  out.push("");
-
   out.push("## Deploy guide", "", ...deployIntro.flatMap((p) => [p, ""]));
   out.push("### Prerequisites", "", ...prerequisites.map((p) => `- ${p}`), "", sizing, "");
   out.push("### Architecture", "", architecture.caption, "");

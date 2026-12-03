@@ -76,7 +76,7 @@ Run `make showcase` from the repository root. It records real console screens an
 
 - **Tokens and utilities** come from `@humagen/render-web/theme.css` through Tailwind. Use the console's classes, for example `bg-aui-bg`, `text-aui-muted` and `rounded-aui-lg`. Dark mode follows the system preference or `data-theme`.
 - **Type** comes from `@humagen/render-web/fonts.css`: IBM Plex Sans for text and IBM Plex Mono for code, both under the SIL Open Font License 1.1 (`public/licenses/`).
-- **Icons, the mark, agent initials and buttons** render to static markup at build time through `src/lib/console.ts`. React runs only during the build.
+- **Icons, the mark and buttons** render to static markup at build time through `src/lib/console.ts`. React runs only during the build.
 - **Favicons** in `public/` are copies of `apps/web/public`. A test fails if they drift.
 - **One filled primary button per page.** Use the console’s neutral primary colors. Use outline buttons or text links for secondary actions.
 - **Copy** follows `packages/components/src/copy.ts`: Title Case buttons, sentence case elsewhere.
