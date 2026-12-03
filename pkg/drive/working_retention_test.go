@@ -1,6 +1,8 @@
 package drive_test
 
 import (
+	"encoding/json"
+	"errors"
 	"os"
 	"testing"
 	"time"
@@ -40,6 +42,13 @@ func TestWorkingFileRetentionSweepsOtherReplicasAndKeepsPinnedTrees(t *testing.T
 		save("acme", tree)
 	}
 	save("globex", stale)
+	badDirectory, err := json.Marshal(memory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Write(ctx, "drive.dir", state.Put("acme", drive.Files("a-corrupt").Key(), badDirectory)); err != nil {
+		t.Fatal(err)
+	}
 	root, err := os.OpenRoot(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -53,8 +62,8 @@ func TestWorkingFileRetentionSweepsOtherReplicasAndKeepsPinnedTrees(t *testing.T
 	if _, err := writer.OpenWorkingFiles(ctx, "acme", used.Thread, time.Time{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := leader.RetainWorkingFiles(ctx, now.Add(-7*24*time.Hour)); err != nil {
-		t.Fatal(err)
+	if err := leader.RetainWorkingFiles(ctx, now.Add(-7*24*time.Hour)); !errors.Is(err, drive.ErrInvalid) {
+		t.Fatalf("retention did not report the bad directory entry: %v", err)
 	}
 	for _, check := range []struct {
 		tenant string
