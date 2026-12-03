@@ -50,9 +50,22 @@ func TestRunAnswerReadsLegacyAndSaigeAttempts(t *testing.T) {
 	add("root", 10, delta("Hidden child delta. ", "child"))
 	add("root", 11, delta("ing."))
 	add("other", 1, delta("Another run."))
+	add("legacy-tail", 1, event.Text{Text: "Legacy text. "})
+	add("legacy-tail", 2, message(saigetypes.VisibilityInternal, "Hidden record. "))
+	add("legacy-tail", 3, event.Text{Text: "Still streaming."})
+	add("typed-lag", 1, event.Text{Text: "Typed prefix and legacy tail."})
+	add("typed-lag", 2, delta("Typed prefix"))
 
 	if got, err := j.RunAnswer("acme", "root"); err != nil || got != "Earlier. Complete. Streaming." {
 		t.Fatalf("answer = %q, %v", got, err)
+	}
+	for run, want := range map[string]string{
+		"legacy-tail": "Legacy text. Still streaming.",
+		"typed-lag":   "Typed prefix and legacy tail.",
+	} {
+		if got, err := j.RunAnswer("acme", run); err != nil || got != want {
+			t.Fatalf("%s answer = %q, %v, want %q", run, got, err, want)
+		}
 	}
 	if got, err := j.RunAnswer("other-tenant", "root"); err != nil || got != "" {
 		t.Fatalf("another tenant's answer = %q, %v", got, err)

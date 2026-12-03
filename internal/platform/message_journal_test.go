@@ -19,6 +19,18 @@ func TestPlatformKeepsSaigeMessagesForJournalReaders(t *testing.T) {
 	}
 	done := await(t, p, run.ID, runs.Completed)
 
+	within(t, "typed deltas reach the journal", func() bool {
+		events, err := p.Journal.Events(tenant, []string{run.ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range events {
+			if e.Type == event.TypeMessageDelta {
+				return true
+			}
+		}
+		return false
+	})
 	events, err := p.Journal.Events(tenant, []string{run.ID})
 	if err != nil {
 		t.Fatal(err)

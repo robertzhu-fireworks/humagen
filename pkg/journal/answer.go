@@ -2,7 +2,6 @@ package journal
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	saigetypes "github.com/urmzd/saige/agent/types"
@@ -48,21 +47,13 @@ func startsAnswerAttempt(e event.Envelope) bool {
 }
 
 func appendAttemptAnswer(answer *strings.Builder, events []event.Envelope) error {
-	modern := slices.ContainsFunc(events, func(e event.Envelope) bool {
-		return e.Type == event.TypeMessage || e.Type == event.TypeMessageDelta
-	})
-	if !modern {
-		for _, e := range events {
-			if d, ok := e.Data.(event.Text); ok && len(d.Parent) == 0 {
-				answer.WriteString(d.Text)
-			}
-		}
-		return nil
-	}
-
-	var live strings.Builder
+	var legacy, recorded, live strings.Builder
 	for _, e := range events {
 		switch b := e.Data.(type) {
+		case event.Text:
+			if len(b.Parent) == 0 {
+				legacy.WriteString(b.Text)
+			}
 		case event.Message:
 			if len(b.Parent) != 0 || b.Internal() || b.Role != string(saigetypes.RoleAssistant) {
 				continue
@@ -73,7 +64,7 @@ func appendAttemptAnswer(answer *strings.Builder, events []event.Envelope) error
 			if err != nil {
 				return fmt.Errorf("journal: answer for %q at sequence %d: %w", e.Run, e.Seq, err)
 			}
-			answer.WriteString(saigetypes.TextOf(m))
+			recorded.WriteString(saigetypes.TextOf(m))
 		case event.MessageDelta:
 			if len(b.Parent) != 0 || b.Kind != "part.delta" {
 				continue
@@ -87,6 +78,14 @@ func appendAttemptAnswer(answer *strings.Builder, events []event.Envelope) error
 			}
 		}
 	}
-	answer.WriteString(live.String())
+	recorded.WriteString(live.String())
+	// A dual-write attempt may have only internal records in the journal, or
+	// the typed reader may trail the legacy reader by a few text fragments.
+	// Keep the longer legacy prefix until the typed answer catches up.
+	if strings.HasPrefix(legacy.String(), recorded.String()) {
+		answer.WriteString(legacy.String())
+	} else {
+		answer.WriteString(recorded.String())
+	}
 	return nil
 }
