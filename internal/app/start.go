@@ -80,15 +80,19 @@ func start(o Options, args []string, in io.Reader, out io.Writer) error {
 	return serve(o, rest, d)
 }
 
-// webDir finds a built console: HUMAGEN_WEB_DIR, else apps/console/dist under the
-// working directory or beside the binary, else the console a release binary
-// carries (internal/console), written to the cache directory.
+// webDir finds a built console in HUMAGEN_WEB_DIR, a checkout or beside the
+// binary, or extracts the console carried by a release binary to the cache.
 func webDir(getenv func(string) string) string {
 	if d := strings.TrimSpace(getenv(envWebDir)); d != "" {
 		return d
 	}
 	for _, r := range searchRoots() {
-		for _, c := range []string{filepath.Join(r, "apps", "console", "dist"), filepath.Join(r, "console"), filepath.Join(r, "web")} {
+		for _, c := range []string{
+			filepath.Join(r, "apps", "console", "dist"),
+			filepath.Join(r, "apps", "web", "dist"),
+			filepath.Join(r, "console"),
+			filepath.Join(r, "web"),
+		} {
 			if st, err := os.Stat(filepath.Join(c, "index.html")); err == nil && !st.IsDir() {
 				return c
 			}
