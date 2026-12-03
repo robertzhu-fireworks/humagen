@@ -638,6 +638,7 @@ func TestSpecSchemasHaveTheFieldsTheGoTypesMarshal(t *testing.T) {
 		"WorkspaceFile": {typ: platform.WorkspaceFile{}}, "WorkspaceFileContent": {typ: platform.WorkspaceFileContent{}}, "WorkspaceFileList": {typ: platform.WorkspaceFileList{}}, "WorkspaceFileWrite": {typ: platform.WorkspaceFileWrite{}, written: true}, "WorkspaceFilePublish": {typ: platform.WorkspaceFilePublish{}, written: true},
 		"WorkspaceFileRevision": {typ: drive.WorkingRevision{}}, "WorkspaceFileVersion": {typ: platform.WorkspaceFileVersion{}},
 		"WorkspaceFileHistory": {typ: platform.WorkspaceFileHistory{}}, "WorkspaceFileRestore": {typ: drive.WorkingRestore{}, written: true},
+		"WorkspaceConflictCopy": {typ: drive.ConflictCopy{}}, "RunSandbox": {typ: platform.RunSandbox{}},
 		"Thread": {typ: threads.Thread{}}, "ThreadParticipant": {typ: threads.Participant{}}, "ThreadMention": {typ: threads.Mention{}},
 		"ThreadImport": {typ: threads.Import{}}, "ThreadImportTurn": {typ: threads.ImportTurn{}}, "ThreadImportOmitted": {typ: threads.ImportOmitted{}}, "ThreadImportCut": {typ: threads.ImportCut{}},
 		"ThreadAnswerRef": {typ: threads.AnswerRef{}}, "ThreadFollowup": {typ: threads.Followup{}}, "ThreadMessage": {typ: threads.Message{}}, "ThreadTurn": {typ: platform.ThreadTurn{}}, "ThreadAnnouncement": {typ: threads.Announcement{}}, "ThreadAsk": {typ: platform.Ask{}},

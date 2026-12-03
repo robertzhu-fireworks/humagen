@@ -1,0 +1,44 @@
+package platform
+
+import (
+	"context"
+	"errors"
+
+	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/drive"
+	"github.com/urmzd/humagen/pkg/threads"
+)
+
+// WorkspaceConflictBytes reads an uncommitted copy that the durable
+// activity retained. Like file history, it stays in the original audience.
+func (p *Platform) WorkspaceConflictBytes(ctx context.Context, who auth.Principal, thread, runID, id, path string) (WorkspaceFileBytes, error) {
+	if !who.Can(auth.RunsRead) {
+		return WorkspaceFileBytes{}, auth.ErrForbidden
+	}
+	mu := p.moves.of(who.Tenant, thread)
+	mu.RLock()
+	defer mu.RUnlock()
+	th, err := p.workspaceThread(who, thread)
+	if err != nil {
+		return WorkspaceFileBytes{}, err
+	}
+	if !p.workspaceHistoryAllowed(who, th) {
+		return WorkspaceFileBytes{}, threads.ErrNotFound
+	}
+	run, err := p.Runs.Get(who.Tenant, runID)
+	if err != nil || p.RunPlace(who.Tenant, run).Thread != thread || !p.Seer(who).Run(run) {
+		return WorkspaceFileBytes{}, threads.ErrNotFound
+	}
+	file, err := cleanPath(path)
+	if err != nil {
+		return WorkspaceFileBytes{}, err
+	}
+	data, hash, err := p.Drive.ReadWorkingConflict(ctx, who.Tenant, thread, runID, id, file)
+	if errors.Is(err, drive.ErrNotFound) {
+		return WorkspaceFileBytes{}, threads.ErrNotFound
+	}
+	if err != nil {
+		return WorkspaceFileBytes{}, err
+	}
+	return WorkspaceFileBytes{Path: file, Mime: sniff(file, data), Revision: hash, Data: data}, nil
+}

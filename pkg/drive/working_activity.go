@@ -44,7 +44,7 @@ func (a WorkingActivity) valid() error {
 func (a WorkingActivity) keys() (pin, stage, result string) {
 	tree := Files(a.Thread)
 	id := hashOf([]byte(a.Run)) + "/" + hashOf([]byte(a.Key))
-	return workingPinPrefix(tree) + id, tree.Key() + "#stage/" + id + "/" + strconv.Itoa(a.Attempt), tree.Key() + "#published/" + id
+	return workingPinPrefix(tree) + id, tree.Key() + "#stage/" + id + "/" + strconv.Itoa(a.Attempt), workingOutcomePrefix(a.Thread, a.Run) + hashOf([]byte(a.Key))
 }
 
 func closedWorkingRunKey(tree Tree, run string) string {

@@ -6265,12 +6265,17 @@ PDF), which is then served inline with its own type. HTML and SVG are
 never served inline. The `ETag` is the file's revision, its SHA-256.
 A path with no file, and a file past the 2 MiB bound, answer 400, as
 the text read does.
+A run and conflict from its sandbox select a retained refused copy.
+These copies are available to the private conversation's creator and
+always downloaded as attachments.
  */
-  async getWorkspaceFileBytes(id: string, path: string, inline?: "1", options?: RequestOptions): Promise<Blob> {
+  async getWorkspaceFileBytes(id: string, path: string, run?: string, conflict?: string, inline?: "1", options?: RequestOptions): Promise<Blob> {
     let _requestPath = "/api/threads/{id}/files/raw";
     _requestPath = _requestPath.replace("{id}", encodeURIComponent(String(id)));
     const _q = new URLSearchParams();
     if (path !== undefined && path !== null) _q.set("path", String(path));
+    if (run !== undefined && run !== null) _q.set("run", String(run));
+    if (conflict !== undefined && conflict !== null) _q.set("conflict", String(conflict));
     if (inline !== undefined && inline !== null) _q.set("inline", String(inline));
     const _qs = _q.toString();
     if (_qs) _requestPath += `?${_qs}`;
@@ -6279,11 +6284,13 @@ the text read does.
     });
   }
 
-  async getWorkspaceFileBytesRaw(id: string, path: string, inline?: "1", options?: RequestOptions): Promise<ApiResponse<Blob>> {
+  async getWorkspaceFileBytesRaw(id: string, path: string, run?: string, conflict?: string, inline?: "1", options?: RequestOptions): Promise<ApiResponse<Blob>> {
     let _requestPath = "/api/threads/{id}/files/raw";
     _requestPath = _requestPath.replace("{id}", encodeURIComponent(String(id)));
     const _q = new URLSearchParams();
     if (path !== undefined && path !== null) _q.set("path", String(path));
+    if (run !== undefined && run !== null) _q.set("run", String(run));
+    if (conflict !== undefined && conflict !== null) _q.set("conflict", String(conflict));
     if (inline !== undefined && inline !== null) _q.set("inline", String(inline));
     const _qs = _q.toString();
     if (_qs) _requestPath += `?${_qs}`;

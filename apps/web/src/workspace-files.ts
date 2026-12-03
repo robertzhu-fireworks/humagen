@@ -103,6 +103,9 @@ export const workspaceFiles = {
 export const workspaceFileUrl = (thread: string, path: string, inline = false) =>
   `${at(thread)}/raw?${new URLSearchParams(inline ? { path, inline: "1" } : { path })}`;
 
+export const workspaceConflictUrl = (thread: string, run: string, conflict: string, path: string) =>
+  `${at(thread)}/raw?${new URLSearchParams({ path, run, conflict })}`;
+
 const OFFICE = "application/vnd.openxmlformats-officedocument";
 const DOCUMENT_TYPES: Record<string, string> = {
   docx: `${OFFICE}.wordprocessingml.document`,

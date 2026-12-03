@@ -112,6 +112,20 @@ func (s *Server) restoreWorkspaceFile(w http.ResponseWriter, r *http.Request, wh
 // the rules a published file is served by: a download unless an inert type
 // is asked for inline, and never in a form a browser would run.
 func (s *Server) workspaceFileBytes(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	q := r.URL.Query()
+	if q.Has("conflict") {
+		if q.Get("conflict") == "" || q.Get("run") == "" {
+			fail(w, http.StatusBadRequest, "a conflict copy requires both run and conflict")
+			return
+		}
+		file, err := s.P.WorkspaceConflictBytes(r.Context(), who, r.PathValue("id"), q.Get("run"), q.Get("conflict"), q.Get("path"))
+		if err != nil {
+			s.problem(w, err)
+			return
+		}
+		serveBytes(w, path.Base(file.Path), file.Mime, file.Revision, file.Data, false)
+		return
+	}
 	file, err := s.P.WorkspaceFileBytes(r.Context(), who, r.PathValue("id"), r.URL.Query().Get("path"))
 	if err != nil {
 		s.problem(w, err)
