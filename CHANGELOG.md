@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.250.0 (2026-12-03)
+
+### Features
+
+- **journal**: read Saige message records in run signals (#687) ([3ad21ab](https://github.com/urmzd/humagen/commit/3ad21abaf190372160b2f948011e42da77eed0ec))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.249.0...v0.250.0)
+
+
 ## 0.249.0 (2026-12-03)
 
 ### Features
