@@ -12,7 +12,9 @@ import (
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/call"
+	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/runs"
+	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/threads"
 	"github.com/urmzd/saige/flow/isolation"
 	"github.com/urmzd/saige/flow/isolation/isolationtest"
@@ -69,6 +71,31 @@ func TestAPersonsCommandRunsInAnInstanceOfItsOwnAndKeepsItsFiles(t *testing.T) {
 	execs := all[0].Execs()
 	if len(execs) != 1 || execs[0].In != isolation.Workload || len(execs[0].Env) != 0 {
 		t.Errorf("execs = %+v", execs)
+	}
+}
+
+func TestAPersonsCommandSavesSharedIsolatedFiles(t *testing.T) {
+	leaser := &isolationtest.Leaser{Dir: t.TempDir()}
+	shared := state.NewMemory()
+	p := startWith(t, platform.Config{
+		Backends: platform.Backends{State: shared, Shared: shared},
+		Sandbox:  isolation.Sandbox{Leaser: leaser, Name: "test"}, SandboxContained: true,
+	})
+	th := commandThread(t, p)
+	if err := p.PutFile(tenant, th.ID, "notes.md", "first"); err != nil {
+		t.Fatal(err)
+	}
+	res, err := p.RunPersonCommand(t.Context(), operator, th.ID, platform.PersonCommand{Command: "cat notes.md > saved && chmod +x saved"})
+	if err != nil || res.ExitCode != 0 || len(res.Conflicts) != 0 || len(res.Files) != 1 {
+		t.Fatalf("command result = %+v, %v", res, err)
+	}
+	tree := drive.Files(th.ID)
+	text, entry, err := p.Drive.ReadFile(t.Context(), tenant, drive.System, tree, 0, "saved")
+	if err != nil || string(text) != "first" || !entry.Executable {
+		t.Fatalf("shared command file = %q %+v, %v", text, entry, err)
+	}
+	if err := p.Drive.Drop(t.Context(), tenant, tree, "test"); err != nil {
+		t.Fatalf("a standalone command left a pin: %v", err)
 	}
 }
 

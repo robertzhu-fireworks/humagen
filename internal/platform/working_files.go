@@ -23,7 +23,7 @@ import (
 
 func (p *Platform) sharedWorkingFiles() bool {
 	_, localBlobs := p.cfg.Blobs.(*blob.Disk)
-	return p.cfg.Backends.Shared != nil && !p.cfg.Sandbox.Isolated() && !localBlobs
+	return p.cfg.Backends.Shared != nil && !localBlobs
 }
 
 func (p *Platform) importScratch(ctx context.Context, tenant, thread string) error {
@@ -47,8 +47,9 @@ type workingRunKey struct {
 }
 
 type workingRunArea struct {
-	root *os.Root
-	mu   sync.Mutex
+	root     *os.Root
+	mu       sync.Mutex
+	isolated *isolatedWorkingFiles
 }
 
 func (a *workingRunArea) files() (fileArea, error) {
@@ -92,6 +93,25 @@ func (p *Platform) withWorkingFiles(inner turn.Runtime) turn.Runtime {
 		if _, err := p.Drive.OpenWorkingFiles(ctx, ref.Tenant, activity.Thread, p.now().Add(-SandboxRetention)); err != nil {
 			return turn.Result{}, fmt.Errorf("workspace files: open the conversation's files: %w", err)
 		}
+		key := workingRunKey{ref.Tenant, ref.RunID, ref.Attempt}
+		if p.cfg.Sandbox.Isolated() {
+			if err := p.Drive.PinWorkingActivity(ctx, activity); err != nil {
+				return turn.Result{}, fmt.Errorf("workspace files: pin isolated working files: %w", err)
+			}
+			files := newIsolatedWorkingFiles(p.Drive, activity)
+			if _, loaded := p.workingRuns.LoadOrStore(key, &workingRunArea{isolated: files}); loaded {
+				return turn.Result{}, fmt.Errorf("workspace files: attempt %d is already open", ref.Attempt)
+			}
+			defer p.workingRuns.Delete(key)
+			result, err := inner.Turn(ctx, def, in, emit)
+			if err != nil || result.Stopped != nil {
+				return result, err
+			}
+			if err := files.stageResult(ctx); err != nil {
+				return result, fmt.Errorf("workspace files: stage the completed isolated attempt: %w", err)
+			}
+			return result, nil
+		}
 		attempts := filepath.Join(p.dir, "working-attempts")
 		if err := os.MkdirAll(attempts, 0o700); err != nil {
 			return turn.Result{}, err
@@ -121,7 +141,6 @@ func (p *Platform) withWorkingFiles(inner turn.Runtime) turn.Runtime {
 		if err := p.Drive.InstallWorkingActivity(ctx, activity, target); err != nil {
 			return turn.Result{}, fmt.Errorf("workspace files: install the pinned base: %w", err)
 		}
-		key := workingRunKey{ref.Tenant, ref.RunID, ref.Attempt}
 		if _, loaded := p.workingRuns.LoadOrStore(key, area); loaded {
 			return turn.Result{}, fmt.Errorf("workspace files: attempt %d is already open", ref.Attempt)
 		}
@@ -148,6 +167,11 @@ func (p *Platform) publishWorkingActivity(ctx context.Context, ref runtime.TurnA
 	if err != nil {
 		return err
 	}
+	files, conflicts := workingOutcomeReport(out)
+	return p.Runs.RecordSandboxActivity(ref.Tenant, ref.RunID, ref.Key, p.cfg.Sandbox.Isolated(), files, conflicts)
+}
+
+func workingOutcomeReport(out drive.WorkingOutcome) ([]runs.SandboxFile, []string) {
 	files := make([]runs.SandboxFile, 0, len(out.Applied))
 	for _, c := range out.Applied {
 		files = append(files, runs.SandboxFile{Path: c.Path, Revision: c.Hash, Size: c.Size, Removed: c.Delete})
@@ -156,7 +180,10 @@ func (p *Platform) publishWorkingActivity(ctx context.Context, ref runtime.TurnA
 	for _, r := range out.Refused {
 		conflicts = append(conflicts, fmt.Sprintf("%s: %s", r.Change.Path, r.Reason))
 	}
-	return p.Runs.RecordSandboxActivity(ref.Tenant, ref.RunID, ref.Key, false, files, conflicts)
+	if out.Checkpoint {
+		conflicts = append(conflicts, "The instance stopped. Working files recovered from the latest saved state.")
+	}
+	return files, conflicts
 }
 
 func (p *Platform) releaseWorkingFiles(ctx context.Context, run runs.Run) error {

@@ -58,6 +58,42 @@ func TestWorkingFilesPersistAndRebaseAcrossStores(t *testing.T) {
 	})
 }
 
+func TestWorkingCopyCannotPublishIntoAReplacedTree(t *testing.T) {
+	ctx := t.Context()
+	d := openOn(t, state.NewMemory())
+	tree := drive.Files("room")
+	write := func(text string) {
+		t.Helper()
+		if _, err := d.Commit(ctx, "acme", drive.System, tree, drive.CommitInput{Base: drive.Head, Changes: []drive.Change{put("note", text)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("before")
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	target := drive.RootTarget(root)
+	copy, err := d.InstallWorkingCopy(ctx, "acme", "room", target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := target.WriteFile("work/result", []byte("stale")); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Drop(ctx, "acme", tree, "test"); err != nil {
+		t.Fatal(err)
+	}
+	write("after")
+	if _, err := d.SaveWorkingCopy(ctx, copy, target); !errors.Is(err, drive.ErrConflict) {
+		t.Fatalf("save into a replaced working tree = %v", err)
+	}
+	if _, _, err := d.ReadFile(ctx, "acme", drive.System, tree, 0, "result"); !errors.Is(err, drive.ErrNotFound) {
+		t.Fatalf("stale working file became visible: %v", err)
+	}
+}
+
 func TestWorkingFilesHaveTheirOwnBounds(t *testing.T) {
 	ctx := context.Background()
 	d, err := drive.Open(state.NewMemory(), blob.NewMemory(), drive.WithScreen(func(drive.Tree, string, []byte) error {
