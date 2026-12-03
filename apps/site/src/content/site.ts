@@ -84,13 +84,12 @@ export const hero = {
 export const screens = {
   demo: {
     label:
-      "A recording: a person tags @lead with a launch task. lead asks researcher and writer, each answers in the thread under its own mark, and lead answers with both parts.",
-    caption:
-      "Watch one agent delegate to two others and combine their work. Recorded with real models.",
+      "Lead asks researcher to identify a rollout blocker and writer to draft the handoff. Both agents reply before lead combines their work.",
+    caption: "Three agents prepare a rollout handoff. Recorded with a local model.",
   },
   answer: {
-    alt: "The end of the thread: writer's launch note under its own mark, then lead's answer with the reasons teams self-host and the launch note.",
-    caption: "Each agent it calls answers in the thread, under its own mark.",
+    alt: "A completed thread showing the blocker, the draft handoff and lead's final answer.",
+    caption: "Each agent answers under its own name in the same thread.",
   },
   agents: {
     alt: "The Agents page: each agent with its health, runs, success rate and median time over 24 hours.",

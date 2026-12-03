@@ -20,10 +20,10 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="showcase/demo-dark.png">
-    <img src="showcase/demo-light.png" alt="The withhumagen.com home page: the headline The control plane for your team's agents, the Deploy Your Own button and the console below it" width="80%">
+    <img src="showcase/demo-light.png" alt="The Humagen homepage with the deployment links and a recorded console session below the headline" width="80%">
   </picture>
 </p>
-<p align="center"><em>The live site in Chrome at 1280 × 800, light and dark. Unedited.</em></p>
+<p align="center"><em>The homepage preview in Chrome at 1280 × 800, light and dark.</em></p>
 
 ## Features
 
