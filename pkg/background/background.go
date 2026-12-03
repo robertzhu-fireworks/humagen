@@ -469,6 +469,23 @@ func (s *Store) Abandon(tenant, id, run string, now time.Time) (Item, error) {
 	return s.Settle(tenant, id, run, Outcome{Failed: true}, now)
 }
 
+// BlockDue ends a due task that cannot start another run, keeping the count
+// and identity of runs it already took.
+func (s *Store) BlockDue(tenant, id, reason string, now time.Time) (Item, error) {
+	return s.update(tenant, id, func(it *Item) error {
+		if !it.Due(now) || it.Over(now) {
+			return ErrBusy
+		}
+		result, err := clean(clip(reason, MaxResult), MaxResult)
+		if err != nil {
+			return err
+		}
+		it.Result = result
+		it.end(Failed, now)
+		return nil
+	})
+}
+
 // SetThread records the conversation a task's runs are in.
 func (s *Store) SetThread(tenant, id, thread string) error {
 	_, err := s.update(tenant, id, func(it *Item) error {
