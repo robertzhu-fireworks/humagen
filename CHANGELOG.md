@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.243.0 (2026-12-03)
+
+### Features
+
+- **ui**: clarify Humagen adoption and schedule controls (#673) ([260b6a3](https://github.com/urmzd/humagen/commit/260b6a3c5276bd1809fadcf8f456083afec88e8a))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.242.1...v0.243.0)
+
+
 ## 0.242.1 (2026-12-03)
 
 ### Bug Fixes
