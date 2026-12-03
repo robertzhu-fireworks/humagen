@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.247.0 (2026-12-03)
+
+### Features
+
+- **files**: publish shared host working files from recorded turns (#686) ([5391787](https://github.com/urmzd/humagen/commit/53917879865d8b4b74225c64116001216d406a83))
+- **journal**: read Saige messages for spoken run answers (#680) ([7d103da](https://github.com/urmzd/humagen/commit/7d103da806e5d198f2f9e43a9575df139c97174c))
+- **drive**: store conversation working file versions (#681) ([44fa857](https://github.com/urmzd/humagen/commit/44fa8577ee0464182d2d1095578b376e717ac8a5))
+
+### Bug Fixes
+
+- **models**: preserve adapter configuration errors (#684) ([9c57793](https://github.com/urmzd/humagen/commit/9c5779380245d4ed2833df3510aed04a13d2d24f))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.246.2...v0.247.0)
+
+
 ## 0.246.0 (2026-12-03)
 
 ### Features
