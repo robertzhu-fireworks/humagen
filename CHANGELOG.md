@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.244.0 (2026-12-03)
+
+### Features
+
+- **platform**: move the built-in fallback chain to current models (#672) ([3fe722e](https://github.com/urmzd/humagen/commit/3fe722e85e09165cc3714e5dde50d97d75aa2e87))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.243.0...v0.244.0)
+
+
 ## 0.242.1 (2026-12-03)
 
 ### Bug Fixes
