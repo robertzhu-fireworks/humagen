@@ -5,12 +5,17 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/internal/wire"
+	"github.com/urmzd/humagen/pkg/drive"
+	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/threads"
 )
@@ -200,4 +205,110 @@ func TestWorkspaceHistoryRestoresDeletedVersionsAndConfinesReaders(t *testing.T)
 	spec := loadSpec(t)
 	t.Run("share", func(t *testing.T) { exerciseWorkspaceFileHistory(t, spec, map[string]bool{}, false) })
 	t.Run("update", func(t *testing.T) { exerciseWorkspaceFileHistory(t, spec, map[string]bool{}, true) })
+}
+
+func TestWorkspaceRefusedCopyDownloadConfinesReaders(t *testing.T) {
+	exerciseWorkspaceRefusedCopy(t, loadSpec(t), map[string]bool{})
+}
+
+func exerciseWorkspaceRefusedCopy(t *testing.T, spec *apiSpec, seen map[string]bool) {
+	t.Helper()
+	shared := state.NewMemory()
+	f := newFixtureWith(t, platform.Config{Backends: platform.Backends{State: shared, Shared: shared}})
+	c := &contract{t: t, f: f, spec: spec, seen: seen}
+	owner := f.person(t, "acme", "conflict-author", "File author", "humagen-admins")
+	reader := f.person(t, "acme", "conflict-reader", "Reader", "humagen-admins")
+	other := f.person(t, "other", "outsider", "Outsider", "humagen-admins")
+	thread := c.call(owner, "POST", "/api/threads", "/api/threads", `{"text":"Working files","visibility":"private","post_only":true}`, http.StatusCreated)
+	id := obj(thread.field("thread"))["id"].(string)
+	const name, runID = "chart.png", "conflicting-run"
+	ctx := t.Context()
+	store := f.p.Drive
+	tree := drive.Files(id)
+	commit := func(data string) {
+		t.Helper()
+		input := drive.CommitInput{Base: drive.Head, Changes: []drive.Change{{Path: name, Data: []byte(data)}}}
+		if _, err := store.Commit(ctx, "acme", drive.System, tree, input); err != nil {
+			t.Fatal(err)
+		}
+	}
+	commit("base")
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	target := drive.RootTarget(root)
+	activity := drive.WorkingActivity{Tenant: "acme", Thread: id, Run: runID, Key: "activity", Attempt: 1}
+	if err := store.InstallWorkingActivity(ctx, activity, target); err != nil {
+		t.Fatal(err)
+	}
+	commit("current")
+	const refused = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+	if err := target.WriteFile("work/"+name, []byte(refused)); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.StageWorkingActivity(ctx, activity, target); err != nil {
+		t.Fatal(err)
+	}
+	out, err := store.PublishWorkingActivity(ctx, activity)
+	if err != nil || len(out.Refused) != 1 {
+		t.Fatalf("published outcome = %+v, %v", out, err)
+	}
+	tag := wire.NewEvent(wire.Raise{ID: runID, Tenant: "acme", Agent: "helper", Origin: runs.OriginAPI, At: time.Now(), Context: map[string]string{runs.MetaThread: id}})
+	if err := f.p.Runs.Record(runID, tag, 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.p.Runs.RecordSandboxActivity("acme", runID, activity.Key, false, nil, []string{name}); err != nil {
+		t.Fatal(err)
+	}
+	base := "/api/threads/" + id
+	const sandboxes = "/api/threads/{id}/sandboxes"
+	const conflictCopy = "/api/threads/{id}/files/conflict"
+	response := c.call(owner, "GET", sandboxes, base+"/sandboxes", "", http.StatusOK)
+	runRows := sliceOf(response.field("runs"))
+	if len(runRows) != 1 {
+		t.Fatalf("run sandbox missing: %s", response.raw)
+	}
+	copies := sliceOf(obj(runRows[0])["conflict_copies"])
+	if len(copies) != 1 || obj(copies[0])["path"] != name {
+		t.Fatalf("refused copy missing: %s", response.raw)
+	}
+	copyID := obj(copies[0])["id"].(string)
+	link := func(path, run, copy string) string {
+		return base + "/files/conflict?" + (url.Values{"path": {path}, "run": {run}, "conflict": {copy}, "inline": {"1"}}).Encode()
+	}
+	download := link(name, runID, copyID)
+	if got := c.call(owner, "GET", conflictCopy, download, "", http.StatusOK); string(got.raw) != refused ||
+		got.header.Get("ETag") != `"`+out.Refused[0].Change.Hash+`"` ||
+		got.header.Get("Content-Type") != "application/octet-stream" ||
+		!strings.HasPrefix(got.header.Get("Content-Disposition"), "attachment") {
+		t.Fatalf("refused copy returned %q with headers %v", got.raw, got.header)
+	}
+	c.call(owner, "GET", conflictCopy, base+"/files/conflict?path="+name+"&conflict="+copyID, "", http.StatusBadRequest)
+	for _, bad := range []string{link("other.png", runID, copyID), link(name, runID, out.Refused[0].Change.Hash), link(name, "other-run", copyID)} {
+		c.call(owner, "GET", conflictCopy, bad, "", http.StatusNotFound)
+	}
+	for _, who := range []string{reader, other} {
+		c.call(who, "GET", conflictCopy, download, "", http.StatusNotFound)
+	}
+	if got := c.call(owner, "GET", "/api/threads/{id}/files/raw", base+"/files/raw?path="+name, "", http.StatusOK); string(got.raw) != "current" {
+		t.Fatalf("current file = %q", got.raw)
+	}
+	// Change the audience using the thread store: the ordinary share flow
+	// can refuse a synthetic run with no publishable context.
+	th, err := f.p.Threads.Get("acme", id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.p.Threads.Share("acme", id, th.Version, th.Project, th.Channel, th.Default, th.Agents, th.Mode, nil, nil, th.CreatedBy, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, who := range []string{owner, reader} {
+		c.call(who, "GET", conflictCopy, download, "", http.StatusNotFound)
+		r := c.call(who, "GET", sandboxes, base+"/sandboxes", "", http.StatusOK)
+		if strings.Contains(string(r.raw), copyID) {
+			t.Fatalf("refused copy advertised to a shared conversation: %s", r.raw)
+		}
+	}
 }

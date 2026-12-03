@@ -6292,6 +6292,38 @@ the text read does.
     });
   }
 
+  /** A run and conflict from its sandbox select a retained refused copy.
+The private conversation's creator can download the copy as an
+attachment. The ETag is the copy's SHA-256 revision.
+ */
+  async getWorkspaceConflictBytes(id: string, path: string, run: string, conflict: string, options?: RequestOptions): Promise<Blob> {
+    let _requestPath = "/api/threads/{id}/files/conflict";
+    _requestPath = _requestPath.replace("{id}", encodeURIComponent(String(id)));
+    const _q = new URLSearchParams();
+    if (path !== undefined && path !== null) _q.set("path", String(path));
+    if (run !== undefined && run !== null) _q.set("run", String(run));
+    if (conflict !== undefined && conflict !== null) _q.set("conflict", String(conflict));
+    const _qs = _q.toString();
+    if (_qs) _requestPath += `?${_qs}`;
+    return this.request<Blob>("GET", _requestPath, {
+      ...options,
+    });
+  }
+
+  async getWorkspaceConflictBytesRaw(id: string, path: string, run: string, conflict: string, options?: RequestOptions): Promise<ApiResponse<Blob>> {
+    let _requestPath = "/api/threads/{id}/files/conflict";
+    _requestPath = _requestPath.replace("{id}", encodeURIComponent(String(id)));
+    const _q = new URLSearchParams();
+    if (path !== undefined && path !== null) _q.set("path", String(path));
+    if (run !== undefined && run !== null) _q.set("run", String(run));
+    if (conflict !== undefined && conflict !== null) _q.set("conflict", String(conflict));
+    const _qs = _q.toString();
+    if (_qs) _requestPath += `?${_qs}`;
+    return this.rawRequest<Blob>("GET", _requestPath, {
+      ...options,
+    });
+  }
+
   /** Publish an immutable version of a conversation file */
   async publishWorkspaceFile(id: string, body: WorkspaceFilePublish, options?: RequestOptions): Promise<Artifact> {
     let path = "/api/threads/{id}/files/publish";

@@ -554,6 +554,7 @@ export const defaultCopy = {
     removed: "Removed",
     conflicts: "Changes not copied back",
     conflictHint: "Someone changed these files after the run loaded them, so their edit was kept.",
+    downloadRefusedCopy: (path: string) => `Download Run Copy of ${path}`,
     openFile: (path: string) => `Open ${path}`,
     openActivity: "Open in Activity",
     artifactsHint: "Saved, versioned results from this conversation.",

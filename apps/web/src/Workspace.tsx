@@ -44,7 +44,12 @@ import { Scratchpads, usePadDrafts } from "./Scratchpads.tsx";
 import { DetailsNavigation } from "./SessionDetails.tsx";
 import { AgentMark, ago, Popover, SkeletonRows } from "./ui.tsx";
 import { WorkspaceFiles } from "./WorkspaceFiles.tsx";
-import { type ConversationSandboxes, type RunSandbox, workspaceFiles } from "./workspace-files.ts";
+import {
+  type ConversationSandboxes,
+  type RunSandbox,
+  workspaceConflictUrl,
+  workspaceFiles,
+} from "./workspace-files.ts";
 
 const words = defaultCopy.workspace;
 
@@ -110,7 +115,13 @@ export function Sandboxes({
   const run = selected ? value.runs.find((r) => r.run === selected) : undefined;
   if (run)
     return (
-      <RunDetail run={run} onBack={() => onSelect()} onFile={onFile} onActivity={onActivity} />
+      <RunDetail
+        thread={thread}
+        run={run}
+        onBack={() => onSelect()}
+        onFile={onFile}
+        onActivity={onActivity}
+      />
     );
   const { session } = value;
   return (
@@ -169,11 +180,13 @@ export function Sandboxes({
 }
 
 function RunDetail({
+  thread,
   run,
   onBack,
   onFile,
   onActivity,
 }: {
+  thread: string;
   run: RunSandbox;
   onBack: () => void;
   onFile: (path: string) => void;
@@ -260,6 +273,20 @@ function RunDetail({
               </li>
             ))}
           </ul>
+          {(run.conflict_copies?.length ?? 0) > 0 && (
+            <ul className="list-disc ps-5 text-aui-xs">
+              {run.conflict_copies?.map((copy) => (
+                <li key={copy.id} className="break-words">
+                  <a
+                    className="underline"
+                    href={workspaceConflictUrl(thread, run.run, copy.id, copy.path)}
+                  >
+                    {words.downloadRefusedCopy(copy.path)}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
     </div>
