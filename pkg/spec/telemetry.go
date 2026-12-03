@@ -43,7 +43,7 @@ func (t Telemetry) Check() error {
 	if err := t.Server.check("telemetry.server"); err != nil {
 		return err
 	}
-	if err := t.Agents.TraceExport.check("telemetry.agents"); err != nil {
+	if err := t.Agents.check("telemetry.agents"); err != nil {
 		return err
 	}
 	if t.Agents.Endpoint == "" && (t.Agents.RunEvents || t.Agents.RunIDs || len(t.Agents.Tenants) > 0 || len(t.Agents.Names) > 0) {

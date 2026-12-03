@@ -245,7 +245,7 @@ func traceCollector(t *testing.T) (string, <-chan tracePayload) {
 			http.Error(w, "gzip", http.StatusBadRequest)
 			return
 		}
-		defer reader.Close()
+		defer func() { _ = reader.Close() }()
 		raw, err := io.ReadAll(reader)
 		if err != nil {
 			t.Error(err)

@@ -54,9 +54,7 @@ func (p *Pipelines) HTTP(next http.Handler) http.Handler {
 		// Strip the method from a method-qualified pattern.
 		if r.Pattern != "" {
 			route := strings.TrimPrefix(r.Pattern, r.Method+" ")
-			if strings.HasPrefix(route, "GET ") {
-				route = strings.TrimPrefix(route, "GET ") // HEAD matched GET.
-			}
+			route = strings.TrimPrefix(route, "GET ") // HEAD matched GET.
 			span.SetName(method + " " + route)
 			span.SetAttributes(attribute.String("http.route", route))
 		}
