@@ -19,6 +19,7 @@ import (
 	"github.com/urmzd/saige/flow/connector"
 	github "github.com/urmzd/saige/flow/connectors/github"
 	"github.com/urmzd/saige/flow/event"
+	saigejournal "github.com/urmzd/saige/flow/journal"
 	"github.com/urmzd/saige/flow/runtime"
 	"github.com/urmzd/saige/flow/turn/native"
 )
@@ -170,10 +171,19 @@ func TestRepositoryGuidanceStaysWithItsGitHubRun(t *testing.T) {
 		t.Fatalf("a run without guidance returned %+v", got)
 	}
 	guidance := event.ContextLoaded{Repository: "github.com/acme/repo", Ref: strings.Repeat("a", 40)}
-	for _, run := range []runs.Run{root, child, reply} {
+	record, ok, err := saigejournal.Record(guidance)
+	if err != nil || !ok {
+		t.Fatalf("encode guidance record: %v, %v", ok, err)
+	}
+	body, err := saigejournal.EncodeMessage(record, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reviewAppend(t, p, root, 1, at.Add(time.Second), body)
+	for _, run := range []runs.Run{child, reply} {
 		reviewAppend(t, p, run, 1, at.Add(time.Second), guidance)
 	}
-	if got := p.githubRepositoryGuidance(c, view); got == nil || got.Repository != guidance.Repository {
+	if got := p.githubRepositoryGuidance(c, view); got == nil || got.Repository != guidance.Repository || got.Ref != guidance.Ref {
 		t.Fatalf("the original GitHub run returned %+v", got)
 	}
 	for _, other := range []github.View{
