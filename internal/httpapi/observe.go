@@ -165,7 +165,7 @@ func (s *Server) journal(w http.ResponseWriter, r *http.Request, who auth.Princi
 		Origin: q.Get("origin"), Contains: q.Get("q"), Since: since, Until: until, Limit: limit,
 		ProjectEvent: func(e event.Envelope) event.Envelope { return s.P.ShownEvent(who, e) },
 		Visible: func(e event.Envelope) bool {
-			if !s.P.CitationEventVisible(who, e) {
+			if wire.IsJournalMessage(e.Type) || !s.P.CitationEventVisible(who, e) {
 				return false
 			}
 			seer := s.P.Seer(who)
