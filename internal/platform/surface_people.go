@@ -15,7 +15,9 @@ import (
 
 // Whom a GitHub or Slack user acts for.
 //
-// A surface user acts for the person who linked them, in that workspace
+// Only deployments without primary sign-in accept a surface identity as a
+// run principal. A primary deployment retains links as account metadata.
+// In legacy mode a surface user acts for the person who linked them, in that workspace
 // (Accounts): a GitHub user by their numeric user id, which a rename does
 // not change, and a Slack user by their user id in a team. A client's people
 // map (github.people, slack.people) is read only for a user nobody linked,
@@ -98,7 +100,7 @@ func (p *Platform) githubLinked(tenant string, id int64) bool {
 // does not let start runs (runs:write, by subject, since a GitHub event
 // carries no sign-in) is found with nobody. It reads no map.
 func (p *Platform) githubLinkFound(tenant string, id int64) (string, bool) {
-	if id <= 0 {
+	if p.cfg.RequirePrimaryPerson || id <= 0 {
 		return "", false
 	}
 	who, found := p.linkedPerson(tenant, accounts.GitHub, "", strconv.FormatInt(id, 10))
@@ -109,10 +111,28 @@ func (p *Platform) githubLinkFound(tenant string, id int64) (string, bool) {
 	return who, found
 }
 
+// githubAsker checks webhook admission. Repository permissions can admit
+// machine-owned work. A mapping to a Humagen person supplies no permission
+// when the deployment requires primary sign-in.
+func (p *Platform) githubAsker(c clients.Client, kind string, body []byte) (string, bool, string) {
+	if p.cfg.RequirePrimaryPerson && c.GitHub != nil {
+		opts := *c.GitHub
+		opts.People = nil
+		c.GitHub = &opts
+		return c.GitHubAskerResolved(kind, body, nil)
+	}
+	return c.GitHubAskerResolved(kind, body, func(_ string, id int64) (string, bool) {
+		return p.githubLinkFound(c.Tenant, id)
+	})
+}
+
 // githubPerson is the person a GitHub user acts for through client c: the
 // person who linked their user id, else the person the client's people map
 // names their login, else nobody.
 func (p *Platform) githubPerson(c clients.Client, login string, id int64) string {
+	if p.cfg.RequirePrimaryPerson {
+		return ""
+	}
 	mapped := ""
 	if c.GitHub != nil && login != "" {
 		mapped = c.GitHub.People[login]
@@ -164,7 +184,7 @@ func (p *Platform) slackLinked(tenant, team, user, mapped string) (string, bool)
 // reports false unless the client is an enabled Slack client and machine is
 // the credential it names.
 func (p *Platform) actsFor(c clients.Client, machine, user string) (string, bool) {
-	if c.Surface != clients.Slack || !c.Enabled || c.Slack == nil || c.Slack.Machine == "" || machine != c.Slack.Machine {
+	if p.cfg.RequirePrimaryPerson || c.Surface != clients.Slack || !c.Enabled || c.Slack == nil || c.Slack.Machine == "" || machine != c.Slack.Machine {
 		return "", false
 	}
 	mapped, _ := c.ActsFor(machine, user)

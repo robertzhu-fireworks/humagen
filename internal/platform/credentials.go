@@ -233,7 +233,7 @@ func (p *Platform) slackSender(c clients.Client, team, user string) bool {
 // or a map says; the caller checks the team (slackSender).
 func (p *Platform) slackPerson(c clients.Client, id string) string {
 	id = strings.TrimSpace(id)
-	if c.Surface != clients.Slack || id == "" || c.Identity.Team == "" {
+	if p.cfg.RequirePrimaryPerson || c.Surface != clients.Slack || id == "" || c.Identity.Team == "" {
 		return ""
 	}
 	mapped, ok := p.slackMapped(c, id)

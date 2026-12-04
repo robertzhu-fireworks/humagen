@@ -1,8 +1,10 @@
 package httpapi
 
 import (
+	"github.com/urmzd/humagen/pkg/clients"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/people"
@@ -79,5 +81,34 @@ func TestOffboardingInvalidatesAnExistingSession(t *testing.T) {
 	res, _ = f.do(t, c, "GET", "/api/me", "", "")
 	if res.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("disabled session: %d", res.StatusCode)
+	}
+}
+
+func TestMachineCannotUseSlackAccountAsAPrimaryPerson(t *testing.T) {
+	st := state.NewMemory()
+	directory, err := people.Open(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := directory.SignIn(t.Context(), "acme", "https://issuer.test", "fixture-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newFixtureGranting(t, platform.Config{RequirePrimaryPerson: true, Backends: platform.Backends{Shared: st}}, "grant operator to subject \""+id+"\"")
+	f.authn.UsePrimarySignIn(f.p.People)
+	_, err = f.p.Clients.Create("acme", clients.Client{ID: "slack-app", Name: "Slack app", Surface: clients.Slack, Enabled: true, Identity: clients.Identity{Team: "T01ABCDEF"}, Slack: &clients.SlackOptions{Machine: "svc-acme", People: map[string]string{"U0ADA": id}}}, clients.DefaultCaps(), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := f.machine(t, "acme", "humagen:runs:read", "humagen:runs:write")
+	res, me := f.do(t, nil, "GET", "/api/me", token, "")
+	if res.StatusCode != http.StatusOK || me["principal"].(map[string]any)["kind"] != "machine" {
+		t.Fatal("expected an authenticated machine")
+	}
+	for _, field := range []string{"act_as", "asked_by"} {
+		res, _ = f.do(t, nil, "POST", "/api/runs", token, `{"agent":"worker","text":"Read files","`+field+`":{"client":"slack-app","user":"U0ADA"}}`)
+		if res.StatusCode != http.StatusForbidden {
+			t.Fatalf("%s returned %d, want 403", field, res.StatusCode)
+		}
 	}
 }

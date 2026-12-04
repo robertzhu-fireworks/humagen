@@ -785,8 +785,7 @@ func (s *surface) hand(st *seat, w http.ResponseWriter, r *http.Request, body []
 			// review or a pull request from anyone else starts nothing at
 			// all; an issue from them still meets the client's own rules,
 			// which are written to read issues, but asks no agent.
-			linked := func(_ string, id int64) (string, bool) { return s.p.githubLinkFound(current.Tenant, id) }
-			if _, allowed, why := current.GitHubAskerResolved(kind, body, linked); !allowed {
+			if _, allowed, why := s.p.githubAsker(current, kind, body); !allowed {
 				if kind != "issues" {
 					s.logIgnored(r, body, &current, http.StatusOK, why)
 					w.WriteHeader(http.StatusOK)
@@ -821,7 +820,7 @@ func (s *surface) hand(st *seat, w http.ResponseWriter, r *http.Request, body []
 					}
 				}
 				if repo, number, ok := current.MentionOnPullRequest(kind, body); ok {
-					by, _, _ := current.GitHubAskerResolved(kind, body, linked)
+					by, _, _ := s.p.githubAsker(current, kind, body)
 					if err := s.p.resumeAutoReview(current, repo, number, by, clients.GitHubAskerID(kind, body)); err != nil {
 						http.Error(w, "automatic review could not resume", http.StatusServiceUnavailable)
 						return
