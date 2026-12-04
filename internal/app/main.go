@@ -236,6 +236,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 	}
 	requireChatGuard := fs.Bool("require-chat-guard", false, "require a verified data guard decision for every chat request")
 	requireEmbeddingGuard := fs.Bool("require-embedding-guard", false, "require a verified data guard decision for every configured embedding provider")
+	localTailscale := fs.Bool("development-tailscale-sign-in", false, "allow local development sign-in through Tailscale Serve on loopback")
 	authMode := fs.String("auth", authDefault, `who may call: "oidc" (or "okta") for SSO; "tailscale" behind local Tailscale Serve; "iap" behind Google Cloud Identity-Aware Proxy; "mock" for the loopback development identity provider; "dev" for a loopback preview with no sign-in`)
 	tenant := fs.String("tenant", "default", "tenant every caller is confined to, unless -tenant-claim is set")
 	tenantClaim := fs.String("tenant-claim", "", "token claim that carries the caller's tenant")
@@ -334,6 +335,9 @@ func serve(o Options, args []string, d serveDefaults) error {
 	}
 	if err := fs.Parse(append(file.args, args...)); err != nil {
 		return err
+	}
+	if *authMode == "tailscale" && !*localTailscale {
+		return errors.New("Tailscale sign-in requires -development-tailscale-sign-in for local development; configure IAP or OIDC for deployment sign-in")
 	}
 	role, err := processRole(*roleFlag, args, d.role)
 	if err != nil {

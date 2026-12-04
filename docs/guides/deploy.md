@@ -63,7 +63,7 @@ the chart from `oci://ghcr.io/urmzd/charts`), start with [Install](install.md).
   published container port is not loopback. Use `kind: oidc` with `issuer`,
   `client_id`, `audience` and `client_secret: {ref: env:HUMAGEN_OIDC_CLIENT_SECRET}`,
   and register `public_url` plus `/auth/callback` with your identity provider.
-  The exception is `tailscale` in the chart with its Tailscale proxy container
+  For local development, the chart permits `tailscale` with its Tailscale proxy container
   in the same pod: Humagen listens on the pod's loopback and the proxy is the
   only way in (see [Tailscale sign-in](#tailscale-sign-in)). `iap` also
   listens on loopback, behind a proxy in the pod that a load balancer with
@@ -413,6 +413,10 @@ live lease; `targetQueryValue` is the rows per worker, best set to
 `execution.concurrency`. It needs KEDA installed in the cluster.
 
 ### Tailscale sign-in
+
+Use Cloud Identity through IAP or OIDC for deployment sign-in. Tailscale can restrict network access independently.
+For local development, set `development.tailscaleSignIn: true` or pass `-development-tailscale-sign-in` when running the binary directly.
+Existing Tailscale deployments must stage the new primary sign-in before upgrading to this release.
 
 `auth.kind: tailscale` trusts the `Tailscale-User-Login` and
 `Tailscale-User-Name` headers from a loopback caller. In the chart it needs

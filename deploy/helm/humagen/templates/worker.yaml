@@ -54,6 +54,9 @@ spec:
           args:
             - worker
             - -f=/etc/warp/humagen.yaml
+            {{- if (default dict .Values.development).tailscaleSignIn }}
+            - -development-tailscale-sign-in
+            {{- end }}
             {{- $drainArgs | nindent 12 }}
             {{- range ($w.extraArgs | default list) }}
             - {{ . | quote }}

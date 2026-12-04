@@ -62,6 +62,8 @@ refuse --set system.spec.auth.kind=dev
 # proxy container in the pod (ci/tailscale-values.yaml), never behind an
 # Ingress, never under development.loopback, and the proxy only for tailscale.
 refuse --set system.spec.auth.kind=tailscale
+refuse -f "$chart/ci/tailscale-values.yaml" --set development.tailscaleSignIn=false
+refuse -f "$chart/ci/tailscale-values.yaml" --set-string development.tailscaleSignIn=false
 refuse -f "$chart/ci/tailscale-values.yaml" --set ingress.enabled=true
 refuse -f "$chart/ci/tailscale-values.yaml" --set development.loopback=true
 refuse --set tailscale.proxy.enabled=true --set tailscale.proxy.image.repository=x --set tailscale.proxy.image.tag=1
@@ -284,11 +286,16 @@ t = next(d for d in docs if d["kind"] == "ScaledObject")["spec"]["triggers"][0]
 assert t["metadata"]["connectionFromEnv"] == "HUMAGEN_POSTGRES_URL" and "authenticationRef" not in t, "keda connectionFromEnv: trigger"
 svc = next(d for d in docs if d["kind"] == "Service")
 assert all(not k.endswith("worker") for k in svc["spec"]["selector"].values()), "the Service selects workers"
+docs = render("-f", chart + "/ci/scale-values.yaml", "-f", chart + "/ci/tailscale-values.yaml")
+for workload in (d for d in docs if d["kind"] == "Deployment"):
+    args = workload["spec"]["template"]["spec"]["containers"][0]["args"]
+    assert "-development-tailscale-sign-in" in args, "local tailscale: API and worker need the development flag"
 docs = render("-f", chart + "/ci/tailscale-values.yaml")
 dep = next(d for d in docs if d["kind"] == "Deployment")
 names = [c["name"] for c in dep["spec"]["template"]["spec"]["containers"]]
 assert "tailscale-proxy" in names, "tailscale: no proxy container"
 c = dep["spec"]["template"]["spec"]["containers"][0]
+assert "-development-tailscale-sign-in" in c["args"], "local tailscale: missing development opt-in"
 assert "-addr=127.0.0.1:8080" in c["args"], "tailscale: humagen is not on loopback"
 assert c["readinessProbe"]["exec"]["command"][-1] == "http://127.0.0.1:8080/readyz", "tailscale: readiness path"
 svc = next(d for d in docs if d["kind"] == "Service")

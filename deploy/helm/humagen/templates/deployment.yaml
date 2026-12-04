@@ -82,6 +82,9 @@ spec:
           args:
             - serve
             - -f=/etc/warp/humagen.yaml
+            {{- if (default dict .Values.development).tailscaleSignIn }}
+            - -development-tailscale-sign-in
+            {{- end }}
             {{- if $loopback }}
             # Only kubectl port-forward (development) or the Tailscale proxy
             # container (tailscale) reaches the pod's loopback.

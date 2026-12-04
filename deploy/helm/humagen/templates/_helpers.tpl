@@ -64,10 +64,13 @@ development, is omitted the same way. */}}
 {{- $proxy := (($.Values.tailscale | default dict).proxy | default dict).enabled | default false -}}
 {{- if and $loopback (has $kind (list "dev" "mock")) -}}
 {{- else if and (eq $kind "tailscale") $proxy (not $loopback) -}}
+{{- if ne (($.Values.development | default dict).tailscaleSignIn | default false) true -}}
+{{- fail "Tailscale sign-in requires development.tailscaleSignIn=true on a local cluster; use IAP or OIDC for deployment sign-in" -}}
+{{- end -}}
 {{- else if eq $kind "tailscale" -}}
 {{- fail "system.spec.auth.kind=tailscale trusts the identity headers a proxy on the pod's loopback sets: turn on tailscale.proxy, a Tailscale proxy container in the pod, and leave development.loopback off" -}}
 {{- else if has $kind (list "dev" "mock") -}}
-{{- fail (printf "system.spec.auth.kind=%s trusts loopback and cannot serve a pod; use oidc, tailscale with tailscale.proxy, or development.loopback on a local cluster for dev and mock. An empty kind means dev" $kind) -}}
+{{- fail (printf "system.spec.auth.kind=%s trusts loopback and cannot serve a pod; use OIDC or enable development.loopback on a local cluster for dev and mock. An empty kind means dev" $kind) -}}
 {{- end -}}
 {{- if and $proxy (ne $kind "tailscale") -}}
 {{- fail "tailscale.proxy is only for system.spec.auth.kind=tailscale" -}}

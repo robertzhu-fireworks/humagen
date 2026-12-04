@@ -657,3 +657,25 @@ func TestIAPDeploymentKeepsPersonAndVoiceProtectionTogether(t *testing.T) {
 		t.Fatalf("unauthenticated status = %d, permissions = %q", resp.StatusCode, resp.Header.Get("Permissions-Policy"))
 	}
 }
+
+func TestTailscaleSignInRequiresLocalDevelopment(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "local.yaml")
+	system := "api_version: humagen/v1\nkind: System\nspec:\n  auth: {kind: tailscale, tenant: {fixed: acme}}\n  server: {public_url: 'https://humagen.example.ts.net'}\n"
+	if err := os.WriteFile(path, []byte(system), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, from := range [][]string{{"-auth=tailscale"}, {"-f", path}} {
+		for _, role := range []string{"api", "worker", "all"} {
+			args := append([]string{"-role=" + role}, from...)
+			err := serve(Options{}, args, serveDefaults{})
+			if err == nil || !strings.Contains(err.Error(), "requires -development-tailscale-sign-in") {
+				t.Fatalf("%v: %v", args, err)
+			}
+		}
+	}
+	// Development opt-in must preserve the loopback restriction.
+	err := serve(Options{}, []string{"-f", path, "-development-tailscale-sign-in", "-addr=0.0.0.0:8080"}, serveDefaults{})
+	if err == nil || !strings.Contains(err.Error(), "loopback") {
+		t.Fatalf("development on a public address: %v", err)
+	}
+}

@@ -8,7 +8,7 @@ Report vulnerabilities as described in [SECURITY.md](https://github.com/urmzd/hu
 | Caller | How it authenticates | What it gets |
 |--------|----------------------|--------------|
 | A person in a browser | OpenID Connect authorization code flow with PKCE, run by the server. The browser holds an opaque session cookie and never a token. | Roles, from the policy's grants |
-| A person through Tailscale Serve | Serve identity headers from a loopback peer at the configured HTTPS host | Roles, from subject or anyone grants |
+| A local development user through Tailscale Serve | Serve identity headers from a loopback peer at the configured HTTPS host | Roles, from subject or anyone grants |
 | A person in a CLI | An access token as `Authorization: Bearer` | Roles, from the policy's grants |
 | A machine | A client-credentials access token as `Authorization: Bearer` | Exactly the scopes on the token |
 | The Slack app the server starts, under Tailscale or IAP sign-in | A token the server made for it at start, as `Authorization: Bearer`, from a loopback peer on the machine listener only | Exactly the scopes the server gives it |
@@ -544,7 +544,7 @@ See [Okta session cookies](https://developer.okta.com/docs/guides/session-cookie
 
 ## Tailscale: no application sign-in
 
-Run Humagen behind [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve).
+For local development, run Humagen behind [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve).
 Serve authenticates the tailnet user on every request. No OIDC application or
 Humagen session cookie is needed.
 
@@ -559,7 +559,7 @@ grant admin to subject "tailscale:operator@example.com"
 
 ```sh
 export HUMAGEN_AUTHZ_POLICY=/etc/warp/tailnet.authz
-humagen serve -auth=tailscale -addr 127.0.0.1:8080 \
+humagen serve -auth=tailscale -development-tailscale-sign-in -addr 127.0.0.1:8080 \
   -public-url https://humagen.your-tailnet.ts.net -tenant acme \
   -web apps/console/dist
 # In another terminal on the same host:
@@ -976,8 +976,7 @@ that kind.
 - No token revocation check beyond expiry, and no refresh. A session lasts 8
   hours.
 - No rate limiting.
-- No local accounts. Deployments can use Tailscale Serve identity or the
-  loopback development modes without configuring an OIDC application.
+- No local accounts. Hosted deployments use IAP or OIDC for primary sign-in. Local development can use Tailscale Serve identity.
 - The audit trail is the server log, not a store.
 - A call cannot yet narrow the callee's access to the caller's grant.
 - Sign-in has been tested against in-process issuers, not a live Okta org.
