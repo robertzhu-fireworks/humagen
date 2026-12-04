@@ -1,4 +1,4 @@
-package app
+package platform
 
 import (
 	"bytes"
@@ -21,13 +21,13 @@ import (
 	"github.com/urmzd/humagen/pkg/spec"
 )
 
-func newTestWatch() (*modelWatch, *bytes.Buffer) {
+func newTestWatch() (*ModelFactories, *bytes.Buffer) {
 	var logged bytes.Buffer
-	return &modelWatch{log: slog.New(slog.NewJSONHandler(&logged, nil)), metrics: metrics.New()}, &logged
+	return &ModelFactories{log: slog.New(slog.NewJSONHandler(&logged, nil)), metrics: metrics.New()}, &logged
 }
 
 // failures is humagen_model_call_failures_total by "provider/kind".
-func failures(t *testing.T, w *modelWatch) map[string]float64 {
+func failures(t *testing.T, w *ModelFactories) map[string]float64 {
 	t.Helper()
 	families, err := w.metrics.Gatherer().Gather()
 	if err != nil {
@@ -49,7 +49,7 @@ func failures(t *testing.T, w *modelWatch) map[string]float64 {
 	return out
 }
 
-func streamText(t *testing.T, p saigetypes.Provider) (string, error) {
+func watchStreamText(t *testing.T, p saigetypes.Provider) (string, error) {
 	t.Helper()
 	ch, err := p.Stream(t.Context(), saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: "hi"})})})
 	if err != nil {
@@ -84,7 +84,7 @@ func TestAFallbackToTheNextModelIsLoggedAndCounted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text, err := streamText(t, chain)
+	text, err := watchStreamText(t, chain)
 	if err != nil || text != "ok" {
 		t.Fatalf("text = %q, err = %v", text, err)
 	}
@@ -106,13 +106,13 @@ func TestAFallbackToTheNextModelIsLoggedAndCounted(t *testing.T) {
 func TestACanceledModelCallIsNotReported(t *testing.T) {
 	w, logged := newTestWatch()
 	p := w.wrap("claude", &agenttest.ScriptedProvider{Errors: []error{context.Canceled}})
-	if _, err := streamText(t, p); !errors.Is(err, context.Canceled) {
+	if _, err := watchStreamText(t, p); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v", err)
 	}
 	if logged.Len() != 0 || len(failures(t, w)) != 0 {
 		t.Fatalf("a canceled call was reported: %s %v", logged.String(), failures(t, w))
 	}
-	if (*modelWatch)(nil).wrap("x", nil) != nil {
+	if (*ModelFactories)(nil).wrap("x", nil) != nil {
 		t.Fatal("a nil watch changed its provider")
 	}
 }
@@ -137,7 +137,7 @@ func TestARefusedWorkloadIdentityExchangeIsReported(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := streamText(t, p); err == nil {
+	if _, err := watchStreamText(t, p); err == nil {
 		t.Fatal("a refused exchange answered")
 	}
 	got := failures(t, w)

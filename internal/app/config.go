@@ -367,12 +367,12 @@ func checkReplicas(replicas int, broker bus.Bus) error {
 
 // fileExtensions are the Platform documents' models and tools, as the
 // platform takes them.
-func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credref.Resolver, watch *modelWatch) (platform.Extensions, error) {
+func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credref.Resolver, watch *platform.ModelFactories, protected *platform.ProtectedChat) (platform.Extensions, error) {
 	ext := platform.Extensions{Providers: map[string]native.ProviderFunc{}, Probes: map[string]platform.Probe{}}
 	for _, p := range cfg.Platforms {
 		tenant := p.Metadata.Name
 		for _, m := range p.Spec.Models {
-			if _, done := ext.Providers[m.Name]; done {
+			if _, done := ext.Probes[m.Name]; done || ext.Providers[m.Name] != nil {
 				continue // the same model, declared by another workspace
 			}
 			switch m.Kind {
@@ -382,17 +382,21 @@ func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credre
 					return ext, err
 				}
 				b = spec.ModelDefaults(m.Kind, b)
-				build := watch.declaredModel(m.Kind, m.Name, b, keys)
-				ext.Providers[m.Name] = build(nil)
-				if len(b.NativeTools) > 0 {
-					if ext.Native == nil {
-						ext.Native = map[string]platform.NativeModel{}
+				if protected != nil {
+					protected.Declare(m.Kind, m.Name, b, keys)
+				} else {
+					build := watch.DeclaredModel(m.Kind, m.Name, b, keys)
+					ext.Providers[m.Name] = build(nil)
+					if len(b.NativeTools) > 0 {
+						if ext.Native == nil {
+							ext.Native = map[string]platform.NativeModel{}
+						}
+						ext.Native[m.Name] = platform.DeclaredNativeModel(b, build)
 					}
-					ext.Native[m.Name] = nativeModel(b, build)
 				}
 				ext.Probes[m.Name] = modelProbe(m.Kind, b, keys)
 			default:
-				if watch != nil && watch.guardRequired {
+				if protected != nil {
 					return ext, fmt.Errorf("model %q: custom providers lack a guarded transport", m.Name)
 				}
 				fn, err := build[native.ProviderFunc](ctx, o, spec.SlotModels, m.Slot)

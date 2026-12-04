@@ -88,7 +88,7 @@ Add each permitted chat endpoint to `dataGuard.destinations`. Use the final HTTP
 
 The supported text formats are Chat Completions, Responses with storage disabled, Anthropic Messages, and Google streaming generation. The guard rejects unknown formats, media blocks, hosted tools, and requests above the detector limits. Some tool conversations and long histories will stop. The exact public model identifier `claude-sonnet-4-6` has an exception in the request's top-level model field. User content receives the ordinary detector checks.
 
-IAP, OIDC, and Okta require a chat guard. Without a configured guard, these deployments can start, but external chat factories refuse to build. Guarded deployments reject custom model factories and custom turn runtimes.
+IAP, OIDC, and Okta require a chat guard. Without a configured guard, these deployments can start, but external chat factories refuse to build. The protected registry accepts model descriptions and constructs the SDK providers. It rejects custom provider factories, routers and turn runtimes.
 
 The client requires a guard for every configured embedder under IAP, OIDC, or Okta. Other sign-in modes can enable it with the same two variables the chart sets, `HUMAGEN_DATA_GUARD_URL` and `HUMAGEN_DATA_GUARD_TLS`. The protected embedding slot accepts a guard wrapper for the built-in hashing, OpenAI-compatible or Vertex embedder.
 Custom embedding transports require a deployment that permits unguarded access. A separate model identifier forces guarded indexes to be rebuilt.
@@ -100,7 +100,7 @@ python3.12 -m venv /tmp/humagen-guard
 /tmp/humagen-guard/bin/pip install --only-binary=:all: --require-hashes -r deploy/data-guard/requirements.txt
 HUMAGEN_TEST_GUARD_PYTHON=/tmp/humagen-guard/bin/python \
 HUMAGEN_TEST_GUARD_MODEL=/path/to/model \
-go test -race -count=1 ./internal/dataguard ./internal/app -run 'Test(OnlyExplicitGuard|OfflinePrivacyFilter|ChatGuardOnSDKRequests|GuardedFactories)'
+go test -race -count=1 ./internal/dataguard ./internal/platform -run 'Test(OnlyExplicitGuard|OfflinePrivacyFilter|ChatGuardOnSDKRequests|GuardedFactories)'
 ```
 
 The test exercises the provider call, the pinned model, mutual TLS, audit output, and a guard outage. The synthetic recall set covers selected examples. Production claims about missed PII require a representative labeled evaluation. Creator-only cryptography still needs integration. The application and detector currently see raw inputs in memory.

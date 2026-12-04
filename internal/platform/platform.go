@@ -317,6 +317,8 @@ type Config struct {
 	// ModelKinds builds the providers workspaces set up. With Build nil no
 	// workspace provider can run.
 	ModelKinds ModelKinds
+	// ProtectedChat accepts the trusted chat registry for this deployment.
+	ProtectedChat *ProtectedChat
 	// ShipBuiltins gives every workspace the platform's agents, each on the
 	// model chain it ships with (BuiltinChain). The server sets it.
 	ShipBuiltins bool
@@ -675,6 +677,11 @@ func New(cfg Config) (*Platform, error) {
 	}
 	if cfg.Embedder != nil && !cfg.Embedder.Configured() {
 		return nil, errors.New("knowledge.embedder: incomplete deployment guard")
+	}
+	if cfg.RequirePrimaryPerson || cfg.ProtectedChat != nil {
+		if err := cfg.ProtectedChat.configure(&cfg); err != nil {
+			return nil, err
+		}
 	}
 	if cfg.BlockVoiceEgress {
 		cfg.Speech = nil

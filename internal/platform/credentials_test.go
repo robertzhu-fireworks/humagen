@@ -1238,25 +1238,29 @@ func TestWhatAPersonsCredentialReachedIsNotTaughtToASessionsNotes(t *testing.T) 
 }
 
 func TestPrimarySignInRequiresProviderConsentForNewToolCredentials(t *testing.T) {
-	w := newWorld(t, platform.Config{RequirePrimaryPerson: true})
-	id, err := w.p.People.SignIn(t.Context(), tenant, "https://accounts.google.com", "synthetic-subject")
+	serverFixture := mcpfake.New(t)
+	p := startWith(t, platform.Config{RequirePrimaryPerson: true, Ext: platform.Extensions{
+		ToolProviders: []platform.ToolProviderSeed{{Provider: issues(serverFixture, toolprovider.ScopePerson, ""), Accept: serverFixture.Tools(t)}},
+	}})
+	t.Cleanup(func() { _ = p.Close() })
+	id, err := p.People.SignIn(t.Context(), tenant, "https://accounts.google.com", "synthetic-subject")
 	if err != nil {
 		t.Fatal(err)
 	}
 	who := auth.Principal{Subject: id, Tenant: tenant, Kind: auth.User, Roles: []auth.Role{auth.Operator}}
 	for _, in := range []credentials.Input{{Value: "synthetic-secret"}, {Ref: "env:HUMAGEN_PERSON_ANA_ISSUES"}} {
-		if _, err := w.p.ConnectTool(t.Context(), who, "issues", in); !errors.Is(err, platform.ErrForbidden) {
+		if _, err := p.ConnectTool(t.Context(), who, "issues", in); !errors.Is(err, platform.ErrForbidden) {
 			t.Fatalf("manual enrollment = %v", err)
 		}
 	}
-	if _, ok, err := w.p.Credentials.Get(tenant, id, "issues"); err != nil || ok {
+	if _, ok, err := p.Credentials.Get(tenant, id, "issues"); err != nil || ok {
 		t.Fatalf("credential stored: %t, %v", ok, err)
 	}
 	server := personctx.ToolServer{Name: "issues", URL: "https://issues.example.com/mcp", Credential: "env:HUMAGEN_PERSON_ANA_ISSUES"}
-	if _, err := w.p.SetPersonContext(t.Context(), who, personctx.Input{ToolServers: []personctx.ToolServer{server}}); !errors.Is(err, platform.ErrForbidden) {
+	if _, err := p.SetPersonContext(t.Context(), who, personctx.Input{ToolServers: []personctx.ToolServer{server}}); !errors.Is(err, platform.ErrForbidden) {
 		t.Fatalf("manual server enrollment: %v", err)
 	}
-	if _, err := w.p.BeginConnection(t.Context(), who, "drive"); !errors.Is(err, platform.ErrAccountInConsole) {
+	if _, err := p.BeginConnection(t.Context(), who, "drive"); !errors.Is(err, platform.ErrAccountInConsole) {
 		t.Fatalf("agent initiated consent: %v", err)
 	}
 }

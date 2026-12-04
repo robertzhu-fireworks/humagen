@@ -479,17 +479,26 @@ func serve(o Options, args []string, d serveDefaults) error {
 	// Every failed model call is logged and counted, so a turn that falls
 	// back to its next model is seen (modelWatch).
 	var scopePlatform atomic.Pointer[platform.Platform]
-	watch := &modelWatch{scope: func(ctx context.Context) egressscope.Scope { return scopePlatform.Load().ModelEgressScope(ctx) }, log: log, metrics: counted, guardRequired: guardedChat}
-	if guardURL != "" {
-		watch.guard, err = dataguard.NewClient(guardURL, getenv("HUMAGEN_DATA_GUARD_TLS"))
-		if err != nil {
-			return err
+	var watch *platform.ModelFactories
+	var protectedChat *platform.ProtectedChat
+	modelKinds := platform.ModelKinds{Probe: workspaceProbe}
+	if guardedChat {
+		var client *dataguard.Client
+		if guardURL != "" {
+			client, err = dataguard.NewClient(guardURL, getenv("HUMAGEN_DATA_GUARD_TLS"))
+			if err != nil {
+				return err
+			}
 		}
+		protectedChat = platform.NewProtectedChat(client, func(ctx context.Context) egressscope.Scope { return scopePlatform.Load().ModelEgressScope(ctx) }, log, counted)
+	} else {
+		watch = platform.NewUnprotectedModels(log, counted)
+		modelKinds.Build, modelKinds.BuildNative = watch.WorkspaceModel, watch.WorkspaceNativeModel
 	}
 	if guardedChat && (len(o.Ext.Providers) != 0 || len(o.Ext.Native) != 0) {
 		return fmt.Errorf("model: custom providers lack a guarded transport")
 	}
-	fromFile, err := fileExtensions(ctx, o, file.cfg, keys, watch)
+	fromFile, err := fileExtensions(ctx, o, file.cfg, keys, watch, protectedChat)
 	if err != nil {
 		return err
 	}
@@ -573,7 +582,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		// administrators add in the console.
 		ConfiguredModelsOnly: true,
 		ShipBuiltins:         true,
-		ModelKinds:           platform.ModelKinds{Build: watch.workspaceModel, Probe: workspaceProbe, BuildNative: watch.workspaceNativeModel},
+		ModelKinds:           modelKinds,
 		DeclaredKinds:        declaredKinds(file.cfg),
 		Blobs:                blobs,
 		Embedder:             embedder,
@@ -617,6 +626,9 @@ func serve(o Options, args []string, d serveDefaults) error {
 	}
 	if guardedChat && (len(cfg.AgentOptions) != 0 || cfg.Runtime != nil) {
 		return fmt.Errorf("model: custom turn execution lacks a guarded transport")
+	}
+	if protectedChat != nil {
+		cfg.ProtectedChat = protectedChat
 	}
 	cfg.RequireEmbeddingGuard = cfg.RequireEmbeddingGuard || guardedEmbedding
 	cfg.RequirePrimaryPerson = cfg.RequirePrimaryPerson || primarySignIn

@@ -67,7 +67,7 @@ func newFixtureGranting(t *testing.T, cfg platform.Config, grants string) *fixtu
 		}
 	}
 	cfg.Workspace, cfg.Limits = t.TempDir(), call.Limits{MaxDepth: 2, MaxFanOut: 4}
-	if cfg.Router == nil {
+	if cfg.Router == nil && !cfg.RequirePrimaryPerson && cfg.ProtectedChat == nil {
 		cfg.Router = func(string) join.Asker { return join.Words }
 	}
 	p, err := platform.New(cfg)

@@ -1,4 +1,4 @@
-package app
+package platform
 
 import (
 	"context"
@@ -16,6 +16,7 @@ import (
 	"github.com/urmzd/humagen/internal/dataguard"
 	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/pkg/credref"
+	"github.com/urmzd/humagen/pkg/join"
 	"github.com/urmzd/humagen/pkg/spec"
 	"github.com/urmzd/saige/agent/provider/fallback"
 	saigetypes "github.com/urmzd/saige/agent/types"
@@ -23,9 +24,12 @@ import (
 )
 
 func TestGuardedFactoriesRequireGuardBeforeReadingKeys(t *testing.T) {
-	watch := &modelWatch{guardRequired: true}
+	cfg := Config{}
+	if err := (&ProtectedChat{}).configure(&cfg); err != nil {
+		t.Fatal(err)
+	}
 	for _, kind := range []string{"openai", "anthropic", "google", "groq"} {
-		build := watch.workspaceModel(kind, kind, spec.ModelBlock{}, func(context.Context) (string, error) {
+		build := cfg.ModelKinds.Build(kind, kind, spec.ModelBlock{}, func(context.Context) (string, error) {
 			t.Fatal("read a key before guard configuration")
 			return "", nil
 		})
@@ -73,16 +77,25 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	watch := &modelWatch{guardRequired: true, guard: client, scope: egressscope.For}
+	registry := NewProtectedChat(client, egressscope.For, nil, nil)
 	keys := credref.Resolver{LookupEnv: func(string) (string, bool) { return "dummy", true }}
-	for _, tc := range []struct{ kind, model, base string }{
+	models := []struct{ kind, model, base string }{
 		{"openai", "gpt-4o-mini", peer.URL + "/v1"},
 		{"openai", "gpt-6.2-sol", peer.URL + "/v1"},
 		{"anthropic", "claude-sonnet-4-6", peer.URL},
 		{"google", "gemini-2.5-flash", ""},
-	} {
+	}
+	for _, model := range models {
+		registry.Declare(model.kind, model.model, spec.ModelBlock{BaseURL: model.base, Key: &spec.Ref{Ref: "env:TEST"}}, keys)
+	}
+	host, err := New(Config{Workspace: t.TempDir(), RequirePrimaryPerson: true, ProtectedChat: registry})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = host.Close() }()
+	for _, tc := range models {
 		t.Run(tc.kind+"/"+tc.model, func(t *testing.T) {
-			build := watch.modelProvider(tc.kind, tc.kind, spec.ModelBlock{BaseURL: tc.base, Key: &spec.Ref{Ref: "env:TEST"}}, keys)
+			build := host.cfg.Ext.Providers[tc.model]
 			provider, err := build(native.Spec{Name: "test", Model: tc.model})
 			if err != nil {
 				t.Fatal(err)
@@ -111,7 +124,7 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 		})
 	}
 	build := func(base string) saigetypes.Provider {
-		p, err := watch.modelProvider("openai", "openai", spec.ModelBlock{BaseURL: peer.URL + base, Key: &spec.Ref{Ref: "env:TEST"}}, keys)(native.Spec{Name: "routing", Model: "gpt-4o-mini"})
+		p, err := host.cfg.ModelKinds.Build("openai", "openai", spec.ModelBlock{BaseURL: peer.URL + base}, func(context.Context) (string, error) { return "dummy", nil })(native.Spec{Name: "routing", Model: "gpt-4o-mini"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -144,4 +157,30 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 		}
 	}
 
+}
+
+var _ *ProtectedChat = Config{}.ProtectedChat
+
+func TestProtectedChatRejectsRawRegistrations(t *testing.T) {
+	raw := func(native.Spec) (saigetypes.Provider, error) {
+		t.Fatal("unexpected model construction")
+		return nil, nil
+	}
+	for name, cfg := range map[string]Config{
+		"declared":         {Ext: Extensions{Providers: map[string]native.ProviderFunc{"raw": raw}}},
+		"native":           {Ext: Extensions{Native: map[string]NativeModel{"raw": {}}}},
+		"workspace":        {ModelKinds: ModelKinds{Build: (*ModelFactories)(nil).WorkspaceModel}},
+		"workspace native": {ModelKinds: ModelKinds{BuildNative: (*ModelFactories)(nil).WorkspaceNativeModel}},
+		"router":           {Router: func(string) join.Asker { return join.Words }},
+		"turn options":     {AgentOptions: []native.Option{native.WithProvider("raw", raw)}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg.RequirePrimaryPerson = true
+			cfg.Workspace = t.TempDir()
+			if p, err := New(cfg); err == nil {
+				_ = p.Close()
+				t.Fatal("accepted custom model execution")
+			}
+		})
+	}
 }

@@ -31,7 +31,10 @@ on:
       - pkg/knowledge/vectors.go
       - pkg/knowledge/knowledge.go
       - internal/app/providers.go
-      - internal/app/chat_guard_test.go
+      - internal/platform/chat_guard_test.go
+      - internal/platform/chat_factories.go
+      - internal/platform/protected_chat.go
+      - internal/platform/modelwatch.go
       - internal/platform/platform.go
       - pkg/dense/**
       - internal/app/embedder.go
@@ -59,7 +62,10 @@ on:
       - pkg/knowledge/vectors.go
       - pkg/knowledge/knowledge.go
       - internal/app/providers.go
-      - internal/app/chat_guard_test.go
+      - internal/platform/chat_guard_test.go
+      - internal/platform/chat_factories.go
+      - internal/platform/protected_chat.go
+      - internal/platform/modelwatch.go
       - internal/platform/platform.go
       - pkg/dense/**
       - internal/app/embedder.go
@@ -128,8 +134,8 @@ jobs:
           export HUMAGEN_TEST_GUARD_MODEL="$RUNNER_TEMP/guard-model"
           export PYTHONDONTWRITEBYTECODE=1
           "$HUMAGEN_TEST_GUARD_PYTHON" -m unittest discover -s deploy/data-guard
-          go test -race -count=1 ./internal/platform -run 'Test(TurnGuardScopeComesFromStoredPlacement|OffboardingWithholdsModelAccessFromTheRunTree)'
-          go test -race -count=1 ./internal/dataguard ./internal/app -run 'Test(ProtectedStartupRejectsAnInjectedEmbedder|CustomEmbedderOnlyAvailableWithoutGuard|PlatformRejectsIncompleteEmbeddingProtection|PrimaryDeploymentCannotUseAnUnguardedEmbedder|OffboardingDuringGuardInspectionStopsProviderDispatch|OnlyExplicitGuard|OfflinePrivacyFilter|ChatGuardOnSDKRequests|GuardedFactories)'
+          go test -race -count=1 ./internal/platform -run 'Test(TurnGuardScopeComesFromStoredPlacement|OffboardingWithholdsModelAccessFromTheRunTree|ProtectedChat|ChatGuardOnSDKRequests|GuardedFactories)'
+          go test -race -count=1 ./internal/dataguard ./internal/app -run 'Test(ProtectedStartupRejectsAnInjectedEmbedder|CustomEmbedderOnlyAvailableWithoutGuard|PlatformRejectsIncompleteEmbeddingProtection|PrimaryDeploymentCannotUseAnUnguardedEmbedder|OffboardingDuringGuardInspectionStopsProviderDispatch|OnlyExplicitGuard|OfflinePrivacyFilter)'
 
       - name: Archive the tested image
         if: inputs.release_ref != ''

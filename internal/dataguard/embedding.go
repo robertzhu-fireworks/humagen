@@ -77,8 +77,11 @@ func NewClient(endpoint, certificateDir string) (*Client, error) {
 	return &Client{client: client, endpoint: strings.TrimSuffix(u.String(), "/")}, nil
 }
 
+// Configured reports whether the guard has an authenticated transport and endpoint.
+func (c *Client) Configured() bool { return c != nil && c.client != nil && c.endpoint != "" }
+
 // Configured reports whether construction established a target and a guard.
-func (e *Embedding) Configured() bool { return e != nil && e.target != nil && e.guard != nil }
+func (e *Embedding) Configured() bool { return e != nil && e.target != nil && e.guard.Configured() }
 
 func (e *Embedding) Model() string   { return "guard-v2/" + e.target.Model() }
 func (e *Embedding) Dimensions() int { return e.target.Dimensions() }
