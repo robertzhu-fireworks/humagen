@@ -214,6 +214,7 @@ func (p *Platform) openStores(cfg Config) error {
 	if perRequest == nil {
 		perRequest = st
 	}
+	p.vaultRows = perRequest
 	p.surfaceRecords = newSurfaceRecords(perRequest)
 	p.Sessions = sessionstate.New(perRequest)
 	var err error

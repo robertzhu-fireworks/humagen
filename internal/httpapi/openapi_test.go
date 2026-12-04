@@ -616,7 +616,10 @@ func TestSpecSchemasHaveTheFieldsTheGoTypesMarshal(t *testing.T) {
 		written bool
 	}
 	shapes := map[string]shape{
-		"EvalTrace": {typ: evals.Trace{}}, "EvalToolOutcome": {typ: evals.ToolResult{}},
+		"VaultCiphertext": {typ: platform.VaultCiphertext{}},
+		"VaultWrite":      {typ: platform.VaultWrite{}, written: true},
+		"VaultSelector":   {typ: platform.VaultSelector{}, written: true},
+		"EvalTrace":       {typ: evals.Trace{}}, "EvalToolOutcome": {typ: evals.ToolResult{}},
 		"EvalRetrieval": {typ: evals.Retrieval{}}, "EvalContextBlock": {typ: evals.ContextBlock{}}, "EvalProvenance": {typ: evals.Provenance{}},
 		"Upload":          {typ: platform.Upload{}, written: true},
 		"SessionIdentity": {typ: threads.SessionIdentity{}}, "SessionInput": {typ: platform.SessionInput{}, written: true}, "SessionPostInput": {typ: platform.SessionPostInput{}, written: true},
@@ -1091,6 +1094,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		},
 	})
 	c := &contract{t: t, f: f, spec: loadSpec(t), seen: map[string]bool{}}
+	exerciseVault(c)
 	exerciseA2AContract(t, c)
 	exerciseEvaluationPolicyContract(t, c)
 	exerciseConnectionContract(t, c)
@@ -2858,6 +2862,10 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	c.sweep(acme)
 
 	for _, op := range c.spec.ops {
+		// The vault checks the body after primary sign-in in exerciseVault.
+		if strings.HasPrefix(op.path, "/api/me/vault/") {
+			continue
+		}
 		// One that names an object is asked below, of an object made here.
 		// The MCP's body is a JSON-RPC envelope, asked below.
 		if !refusesUnknownFields(op) || len(pathParams(op.path)) > 0 || op.path == "/api/mcp" {

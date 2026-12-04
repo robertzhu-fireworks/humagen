@@ -374,6 +374,7 @@ type Platform struct {
 	// unknownTurns notes, once per conversation, that a turn before one
 	// could not be read (completionPersonData).
 	unknownTurns     sync.Map
+	vaultRows        state.Store
 	surfaceRecords   *surfaceRecords
 	ConnectionAuth   *connectionauth.Manager
 	GitHubInstall    *githubinstall.Manager

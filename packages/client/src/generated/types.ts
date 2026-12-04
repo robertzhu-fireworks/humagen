@@ -1412,6 +1412,22 @@ export interface PersonToolServer {
   oauth?: string;
 }
 
+export interface VaultSelector {
+  category: string;
+  token: string;
+}
+
+export interface VaultCiphertext {
+  version: 1;
+  iv: string;
+  ciphertext: string;
+}
+
+export interface VaultWrite {
+  row: VaultSelector;
+  sealed: VaultCiphertext;
+}
+
 /** What one person brings to the runs that act for them. */
 export interface PersonContext {
   run: RunSettings;

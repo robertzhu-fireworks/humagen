@@ -118,6 +118,11 @@ Deliver the client independently of the deployment operator. An operator who con
 4. Call `sealVaultValue` with the envelope, category, full HMAC token and value. Send only the sealed row to storage.
 5. Use `openVaultValue` for a local reveal. Each reveal requires a fresh passkey assertion.
 
+Use `storeSealedValue` to upload a sealed row. Retry with the same seal after a connection failure.
+Use `readDeviceValue` to fetch that row and open it with the creator's passkey.
+Both endpoints require the person's primary sign-in and the corresponding run permission.
+The API derives the storage owner from that sign-in. A different ciphertext for an existing row returns HTTP 409.
+
 AES-256-GCM authenticates the origin, tenant, person, category and token for each value. Use fewer than 2³² seals per person key.
 The passkey PRF and HKDF-SHA-256 protect the random person key. [WebAuthn PRF extension](https://www.w3.org/TR/webauthn-3/#prf-extension)
 

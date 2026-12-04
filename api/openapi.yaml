@@ -2253,6 +2253,46 @@ paths:
         "409": {$ref: "#/components/responses/Conflict"}
         "500": {$ref: "#/components/responses/ServerError"}
 
+  /api/me/vault/rows:
+    post:
+      operationId: storeVaultRow
+      tags: [credentials]
+      summary: Store a device-encrypted value for the signed-in person
+      x-permission: runs:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/VaultWrite"}
+      responses:
+        "204": {description: Row stored.}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /api/me/vault/lookup:
+    post:
+      operationId: lookupVaultRow
+      tags: [credentials]
+      summary: Read a device-encrypted value for the signed-in person
+      x-permission: runs:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/VaultSelector"}
+      responses:
+        "200":
+          description: The device-sealed value.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/VaultCiphertext"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
   /api/me/context:
     get:
       operationId: getPersonContext
@@ -15042,6 +15082,28 @@ components:
           type: string
         oauth:
           type: string
+    VaultSelector:
+      type: object
+      additionalProperties: false
+      required: [category, token]
+      properties:
+        category: {type: string, pattern: "^[a-z][a-z0-9_-]{0,63}$"}
+        token: {type: string, pattern: "^[0-9a-f]{64}$"}
+    VaultCiphertext:
+      type: object
+      additionalProperties: false
+      required: [version, iv, ciphertext]
+      properties:
+        version: {type: integer, enum: [1]}
+        iv: {type: string, minLength: 16, maxLength: 16}
+        ciphertext: {type: string, minLength: 24, maxLength: 87404}
+    VaultWrite:
+      type: object
+      additionalProperties: false
+      required: [row, sealed]
+      properties:
+        row: {$ref: "#/components/schemas/VaultSelector"}
+        sealed: {$ref: "#/components/schemas/VaultCiphertext"}
     PersonContext:
       description: What one person brings to the runs that act for them.
       type: object

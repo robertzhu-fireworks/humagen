@@ -174,6 +174,8 @@ func (s *Server) Handlers() (public, machine http.Handler) {
 	mux.HandleFunc("DELETE /api/me/credentials/{provider}", s.authed(auth.RunsWrite, s.deleteToolCredential))
 	// What the caller brings to their own runs: reading it needs what
 	// reading runs does, and changing it what starting one does.
+	mux.HandleFunc("POST /api/me/vault/rows", s.authed(auth.RunsWrite, s.vaultRoute(s.storeVaultRow)))
+	mux.HandleFunc("POST /api/me/vault/lookup", s.authed(auth.RunsRead, s.vaultRoute(s.lookupVaultRow)))
 	mux.HandleFunc("GET /api/me/context", s.authed(auth.RunsRead, s.getPersonContext))
 	mux.HandleFunc("POST /api/me/tool-servers/review", s.authed(auth.RunsWrite, s.reviewPersonTools))
 	mux.HandleFunc("POST /api/me/tool-servers/review/{credential_id}", s.authed(auth.RunsWrite, s.reviewPersonTools))

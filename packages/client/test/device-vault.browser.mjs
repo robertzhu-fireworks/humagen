@@ -55,6 +55,10 @@ test("device-bound PRF protects personal vault rows", { timeout: 45_000 }, async
     const otherCredentialId = await enroll("Another person");
     const envelope = await vault.createDeviceEnvelope(owner, credentialId);
     const sealed = await vault.sealVaultValue(owner, envelope, row, bytes);
+    let wire;
+    await vault.storeSealedValue({ storeVaultRow: async data => { wire = JSON.parse(JSON.stringify(data)); } },
+      { ...row, person: owner.person }, { ...sealed, wrappedKey: envelope.wrappedKey });
+    const fromStore = await vault.readDeviceValue({ lookupVaultRow: async () => wire.sealed }, owner, envelope, row);
     const copy = structuredClone(sealed);
     const opened = await vault.openVaultValue(owner, envelope, row, copy);
     const second = await vault.sealVaultValue(owner, envelope, row, bytes);
@@ -76,6 +80,9 @@ test("device-bound PRF protects personal vault rows", { timeout: 45_000 }, async
       },
     };
     return {
+      storedFields: Object.keys(wire).sort().join() === "row,sealed" && Object.keys(wire.row).sort().join() === "category,token" &&
+        Object.keys(wire.sealed).sort().join() === "ciphertext,iv,version",
+      readsStored: new TextDecoder().decode(fromStore) === new TextDecoder().decode(bytes),
       recovers: new TextDecoder().decode(recovered) === new TextDecoder().decode(bytes),
       corruptPaper: await rejected(() => vault.restorePaperRecovery(owner, corruptPaper, otherCredentialId)),
       misplacedPaper: await rejected(() => vault.restorePaperRecovery({ ...owner, tenant: "other" }, paper, otherCredentialId)),

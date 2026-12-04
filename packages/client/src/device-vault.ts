@@ -1,3 +1,5 @@
+import type { ApiClient } from "./generated/client.js";
+
 // Device-only entry point for a trusted client. Keep the wrapped person key on
 // the creator's device. Only SealedValue is intended for deployment storage.
 export interface VaultOwner {
@@ -200,4 +202,26 @@ export async function restorePaperRecovery(owner: VaultOwner, printed: string, e
   } finally {
     record.fill(0);
   }
+}
+
+// Preserve the original seal across retries. Only these five fields go on the wire.
+export async function storeSealedValue(client: Pick<ApiClient, "storeVaultRow">, row: VaultRow, value: SealedValue): Promise<void> {
+  const encode = (bytes: Uint8Array) => btoa(Array.from(bytes, b => String.fromCharCode(b)).join(""));
+  await client.storeVaultRow({
+    row: { category: row.category, token: row.token },
+    sealed: { version: value.version, iv: encode(value.iv), ciphertext: encode(new Uint8Array(value.ciphertext)) },
+  });
+}
+
+export async function readDeviceValue(client: Pick<ApiClient, "lookupVaultRow">, owner: VaultOwner, envelope: DeviceEnvelope, row: VaultRow): Promise<ArrayBuffer> {
+  const selector = { category: row.category, token: row.token };
+  const sealed = await client.lookupVaultRow(selector);
+  if (sealed.version !== 1 || typeof sealed.iv !== "string" || sealed.iv.length !== 16 ||
+      typeof sealed.ciphertext !== "string" || sealed.ciphertext.length > 87404) {
+    throw new Error("Invalid sealed value");
+  }
+  const decode = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  return openVaultValue(owner, envelope, selector, {
+    version: sealed.version, iv: decode(sealed.iv), ciphertext: decode(sealed.ciphertext).buffer,
+  });
 }

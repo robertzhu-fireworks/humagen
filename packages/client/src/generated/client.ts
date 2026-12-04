@@ -318,6 +318,9 @@ import type {
   ToolCredentialInput,
   ToolCredentials,
   UpdatePreferencesBody,
+  VaultCiphertext,
+  VaultSelector,
+  VaultWrite,
   Vitals,
   VoiceCheck,
   VoiceProvider,
@@ -2366,6 +2369,44 @@ address with the caller's bearer token.
     let path = "/api/me/tool-servers/review/{credential_id}";
     path = path.replace("{credential_id}", encodeURIComponent(String(credentialId)));
     return this.rawRequest<PersonToolServer>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Store a device-encrypted value for the signed-in person */
+  async storeVaultRow(body: VaultWrite, options?: RequestOptions): Promise<void> {
+    const path = "/api/me/vault/rows";
+    await this.request<void>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async storeVaultRowRaw(body: VaultWrite, options?: RequestOptions): Promise<ApiResponse<void>> {
+    const path = "/api/me/vault/rows";
+    return this.rawRequest<void>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Read a device-encrypted value for the signed-in person */
+  async lookupVaultRow(body: VaultSelector, options?: RequestOptions): Promise<VaultCiphertext> {
+    const path = "/api/me/vault/lookup";
+    return this.request<VaultCiphertext>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async lookupVaultRowRaw(body: VaultSelector, options?: RequestOptions): Promise<ApiResponse<VaultCiphertext>> {
+    const path = "/api/me/vault/lookup";
+    return this.rawRequest<VaultCiphertext>("POST", path, {
       body,
       contentType: "application/json",
       ...options,
