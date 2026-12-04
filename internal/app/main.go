@@ -37,6 +37,7 @@ import (
 	"github.com/urmzd/humagen/pkg/blob"
 	"github.com/urmzd/humagen/pkg/call"
 	"github.com/urmzd/humagen/pkg/credref"
+	"github.com/urmzd/humagen/pkg/knowledge"
 	"github.com/urmzd/humagen/pkg/metrics"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/rooms"
@@ -453,7 +454,13 @@ func serve(o Options, args []string, d serveDefaults) error {
 	defer closeSandbox()
 	guardURL := getenv("HUMAGEN_DATA_GUARD_URL")
 	guardedEmbedding := *requireEmbeddingGuard || primarySignIn || guardURL != ""
-	embedder, err := openEmbedder(ctx, o, file, getenv, guardedEmbedding)
+	var embedder *dataguard.Embedding
+	var unprotectedEmbedder knowledge.Embedder
+	if guardedEmbedding {
+		embedder, err = openProtectedEmbedder(ctx, file, getenv)
+	} else {
+		unprotectedEmbedder, err = openUnprotectedEmbedder(ctx, o, file, getenv)
+	}
 	if err != nil {
 		return err
 	}
@@ -570,6 +577,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		DeclaredKinds:        declaredKinds(file.cfg),
 		Blobs:                blobs,
 		Embedder:             embedder,
+		UnprotectedEmbedder:  unprotectedEmbedder,
 		Speech:               transcriber,
 		Live:                 live,
 		Connectors:           connectors,
@@ -610,6 +618,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if guardedChat && (len(cfg.AgentOptions) != 0 || cfg.Runtime != nil) {
 		return fmt.Errorf("model: custom turn execution lacks a guarded transport")
 	}
+	cfg.RequireEmbeddingGuard = cfg.RequireEmbeddingGuard || guardedEmbedding
 	cfg.RequirePrimaryPerson = cfg.RequirePrimaryPerson || primarySignIn
 	cfg.BlockVoiceEgress = cfg.BlockVoiceEgress || blockVoice
 	p, err := platform.New(cfg)

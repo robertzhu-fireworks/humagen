@@ -32,6 +32,9 @@ on:
       - pkg/knowledge/knowledge.go
       - internal/app/providers.go
       - internal/app/chat_guard_test.go
+      - internal/platform/platform.go
+      - pkg/dense/**
+      - internal/app/embedder.go
       - internal/app/embedder_test.go
       - internal/app/main.go
       - internal/app/config.go
@@ -57,6 +60,9 @@ on:
       - pkg/knowledge/knowledge.go
       - internal/app/providers.go
       - internal/app/chat_guard_test.go
+      - internal/platform/platform.go
+      - pkg/dense/**
+      - internal/app/embedder.go
       - internal/app/embedder_test.go
       - internal/app/main.go
       - internal/app/config.go
@@ -123,7 +129,7 @@ jobs:
           export PYTHONDONTWRITEBYTECODE=1
           "$HUMAGEN_TEST_GUARD_PYTHON" -m unittest discover -s deploy/data-guard
           go test -race -count=1 ./internal/platform -run 'Test(TurnGuardScopeComesFromStoredPlacement|OffboardingWithholdsModelAccessFromTheRunTree)'
-          go test -race -count=1 ./internal/dataguard ./internal/app -run 'Test(ProtectedStartupRejectsAnInjectedEmbedder|OffboardingDuringGuardInspectionStopsProviderDispatch|OnlyExplicitGuard|OfflinePrivacyFilter|ChatGuardOnSDKRequests|GuardedFactories)'
+          go test -race -count=1 ./internal/dataguard ./internal/app -run 'Test(ProtectedStartupRejectsAnInjectedEmbedder|CustomEmbedderOnlyAvailableWithoutGuard|PlatformRejectsIncompleteEmbeddingProtection|PrimaryDeploymentCannotUseAnUnguardedEmbedder|OffboardingDuringGuardInspectionStopsProviderDispatch|OnlyExplicitGuard|OfflinePrivacyFilter|ChatGuardOnSDKRequests|GuardedFactories)'
 
       - name: Archive the tested image
         if: inputs.release_ref != ''

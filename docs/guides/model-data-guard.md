@@ -90,7 +90,8 @@ The supported text formats are Chat Completions, Responses with storage disabled
 
 IAP, OIDC, and Okta require a chat guard. Without a configured guard, these deployments can start, but external chat factories refuse to build. Guarded deployments reject custom model factories and custom turn runtimes.
 
-The client requires a guard for every configured embedder under IAP, OIDC, or Okta. Other sign-in modes can enable it with the same two variables the chart sets, `HUMAGEN_DATA_GUARD_URL` and `HUMAGEN_DATA_GUARD_TLS`. A separate embedding model identifier forces guarded indexes to be rebuilt.
+The client requires a guard for every configured embedder under IAP, OIDC, or Okta. Other sign-in modes can enable it with the same two variables the chart sets, `HUMAGEN_DATA_GUARD_URL` and `HUMAGEN_DATA_GUARD_TLS`. The protected embedding slot accepts a guard wrapper for the built-in hashing, OpenAI-compatible or Vertex embedder.
+Custom embedding transports require a deployment that permits unguarded access. A separate model identifier forces guarded indexes to be rebuilt.
 
 ## Verify with the actual detector
 

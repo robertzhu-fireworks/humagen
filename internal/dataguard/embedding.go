@@ -26,9 +26,10 @@ type EmbeddingTarget interface {
 	Destination() string
 }
 
-type embedding struct {
+// Embedding binds a target to the deployment guard for every call.
+type Embedding struct {
 	target EmbeddingTarget
-	*Client
+	guard  *Client
 }
 
 // Client authenticates the deployment guard and requires an explicit decision.
@@ -42,7 +43,7 @@ var errUnavailable = errors.New("data guard: no verified decision")
 
 // ProtectEmbedding trusts only the guard CA in the workload's dedicated TLS
 // secret. The guard authenticates the workload certificate in return.
-func ProtectEmbedding(target EmbeddingTarget, endpoint, certificateDir string) (dense.Embedder, error) {
+func ProtectEmbedding(target EmbeddingTarget, endpoint, certificateDir string) (*Embedding, error) {
 	destination := target.Destination()
 	if destination != "local:hashing" {
 		dest, err := url.Parse(destination)
@@ -54,7 +55,7 @@ func ProtectEmbedding(target EmbeddingTarget, endpoint, certificateDir string) (
 	if err != nil {
 		return nil, err
 	}
-	return &embedding{target, client}, nil
+	return &Embedding{target, client}, nil
 }
 
 func NewClient(endpoint, certificateDir string) (*Client, error) {
@@ -76,9 +77,12 @@ func NewClient(endpoint, certificateDir string) (*Client, error) {
 	return &Client{client: client, endpoint: strings.TrimSuffix(u.String(), "/")}, nil
 }
 
-func (e *embedding) Model() string   { return "guard-v2/" + e.target.Model() }
-func (e *embedding) Dimensions() int { return e.target.Dimensions() }
-func (e *embedding) Embed(ctx context.Context, texts []string) ([][]float32, error) {
+// Configured reports whether construction established a target and a guard.
+func (e *Embedding) Configured() bool { return e != nil && e.target != nil && e.guard != nil }
+
+func (e *Embedding) Model() string   { return "guard-v2/" + e.target.Model() }
+func (e *Embedding) Dimensions() int { return e.target.Dimensions() }
+func (e *Embedding) Embed(ctx context.Context, texts []string) ([][]float32, error) {
 	if len(texts) == 0 {
 		return nil, ctx.Err()
 	}
@@ -105,7 +109,7 @@ func (e *embedding) Embed(ctx context.Context, texts []string) ([][]float32, err
 	if err != nil {
 		return nil, errUnavailable
 	}
-	if err := e.decide(ctx, "/v2/check", "allow-v2", raw); err != nil {
+	if err := e.guard.decide(ctx, "/v2/check", "allow-v2", raw); err != nil {
 		if errors.Is(err, errDenied) {
 			return nil, dense.ErrWithheld
 		}

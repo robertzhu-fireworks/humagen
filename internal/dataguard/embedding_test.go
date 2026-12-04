@@ -54,7 +54,7 @@ func TestOnlyExplicitGuardApprovalReachesTheProvider(t *testing.T) {
 		w.WriteHeader(int(status.Load()))
 	}))
 	t.Cleanup(guard.Close)
-	e := embedding{target, &Client{client: guard.Client(), endpoint: guard.URL}}
+	e := Embedding{target, &Client{client: guard.Client(), endpoint: guard.URL}}
 	for _, code := range []int32{204, 200, 403, 500} {
 		status.Store(code)
 		if _, err := e.Embed(ctx, []string{"private fixture"}); err == nil {

@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/urmzd/humagen/internal/a2apeer"
+	"github.com/urmzd/humagen/internal/dataguard"
 	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/spec"
@@ -255,7 +256,10 @@ type Config struct {
 	Blobs blob.Store
 	// Embedder gives knowledge passages vectors for hybrid search, filled in
 	// the background while Run runs. Nil keeps search lexical.
-	Embedder knowledge.Embedder
+	Embedder *dataguard.Embedding
+	// UnprotectedEmbedder is available only when the deployment permits unguarded model access.
+	UnprotectedEmbedder   knowledge.Embedder
+	RequireEmbeddingGuard bool
 	// Speech transcribes voice notes when a message arrives, before the run
 	// it starts (TranscribeVoiceNotes). Nil transcribes nothing.
 	Speech speech.Transcriber
@@ -666,6 +670,12 @@ type Platform struct {
 
 // New assembles a platform. Nothing runs until Run is called.
 func New(cfg Config) (*Platform, error) {
+	if cfg.UnprotectedEmbedder != nil && (cfg.RequirePrimaryPerson || cfg.RequireEmbeddingGuard || cfg.Embedder != nil) {
+		return nil, errors.New("knowledge.embedder: custom platform embedder lacks the deployment guard")
+	}
+	if cfg.Embedder != nil && !cfg.Embedder.Configured() {
+		return nil, errors.New("knowledge.embedder: incomplete deployment guard")
+	}
 	if cfg.BlockVoiceEgress {
 		cfg.Speech = nil
 		cfg.Live = Live{}
@@ -1705,8 +1715,12 @@ func (p *Platform) Run(ctx context.Context) error {
 	if p.cfg.RequirePrimaryPerson {
 		indexCtx = egressscope.WithIndexOwnerCheck(ctx, p.People.RequireActive)
 	}
-	p.Knowledge.UseEmbedder(indexCtx, p.cfg.Embedder, p.log)
-	p.CatalogStore.UseEmbedder(indexCtx, p.cfg.Embedder, p.log)
+	embedder := p.cfg.UnprotectedEmbedder
+	if p.cfg.Embedder != nil {
+		embedder = p.cfg.Embedder
+	}
+	p.Knowledge.UseEmbedder(indexCtx, embedder, p.log)
+	p.CatalogStore.UseEmbedder(indexCtx, embedder, p.log)
 
 	var wg sync.WaitGroup
 	errc := make(chan error, 8)

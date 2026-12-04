@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/urmzd/humagen/internal/dataguard"
 	dense "github.com/urmzd/humagen/pkg/dense"
@@ -11,29 +12,31 @@ import (
 )
 
 // embedderKeyEnv carries an openai embedder's key from the spec's reference
-// to openEmbedder, the way the other secrets in a spec travel.
+// to the embedder builder, the way the other secrets in a spec travel.
 const embedderKeyEnv = "HUMAGEN_EMBEDDER_KEY"
 
-// openEmbedder builds the System spec's knowledge.embedder. None, the
-// default, is nil: search stays lexical.
-func openEmbedder(ctx context.Context, o Options, l loaded, getenv func(string) string, required bool) (knowledge.Embedder, error) {
-	e, err := buildEmbedder(ctx, o, l, getenv)
-	if err != nil || e == nil {
-		return e, err
+// Protected deployments construct only targets whose transport belongs to Humagen.
+func openProtectedEmbedder(ctx context.Context, l loaded, getenv func(string) string) (*dataguard.Embedding, error) {
+	target, err := builtinEmbedder(ctx, l.cfg.System.Spec.Knowledge.Embedder, getenv)
+	if err != nil || target == nil {
+		return nil, err
 	}
-	endpoint := getenv("HUMAGEN_DATA_GUARD_URL")
-	if !required && endpoint == "" {
-		return e, nil
-	}
-	target, ok := e.(dataguard.EmbeddingTarget)
-	if !ok || target.Destination() == "" {
-		return nil, fmt.Errorf("knowledge.embedder: data guard requires a known destination")
-	}
-	return dataguard.ProtectEmbedding(target, endpoint, getenv("HUMAGEN_DATA_GUARD_TLS"))
+	return dataguard.ProtectEmbedding(target, getenv("HUMAGEN_DATA_GUARD_URL"), getenv("HUMAGEN_DATA_GUARD_TLS"))
 }
 
-func buildEmbedder(ctx context.Context, o Options, l loaded, getenv func(string) string) (knowledge.Embedder, error) {
+func openUnprotectedEmbedder(ctx context.Context, o Options, l loaded, getenv func(string) string) (knowledge.Embedder, error) {
 	slot := l.cfg.System.Spec.Knowledge.Embedder
+	if slot.Kind == "" || slices.Contains(spec.Builtin[spec.SlotEmbedder], slot.Kind) {
+		return builtinEmbedder(ctx, slot, getenv)
+	}
+	e, err := build[knowledge.Embedder](ctx, o, spec.SlotEmbedder, slot)
+	if err != nil {
+		return nil, fmt.Errorf("knowledge.embedder: %w", err)
+	}
+	return e, nil
+}
+
+func builtinEmbedder(ctx context.Context, slot spec.Slot, getenv func(string) string) (dataguard.EmbeddingTarget, error) {
 	switch slot.Kind {
 	case "", "none":
 		return nil, nil
@@ -56,10 +59,6 @@ func buildEmbedder(ctx context.Context, o Options, l loaded, getenv func(string)
 		}
 		return dense.NewVertex(ctx, dense.VertexConfig{Project: b.Project, Location: b.Location, Model: b.Model, Dimensions: b.Dimensions})
 	default:
-		e, err := build[knowledge.Embedder](ctx, o, spec.SlotEmbedder, slot)
-		if err != nil {
-			return nil, fmt.Errorf("knowledge.embedder: %w", err)
-		}
-		return e, nil
+		return nil, fmt.Errorf("knowledge.embedder: custom kind %q lacks a guarded transport", slot.Kind)
 	}
 }

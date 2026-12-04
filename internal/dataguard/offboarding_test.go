@@ -72,7 +72,7 @@ func TestOffboardingDuringGuardInspectionStopsProviderDispatch(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					e := embedding{target, guard}
+					e := Embedding{target, guard}
 					_, err = e.Embed(ctx, []string{"Clouds form."})
 					return err
 				}
