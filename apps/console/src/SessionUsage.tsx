@@ -8,14 +8,14 @@ import { AgentMark, composerIconControl } from "./ui.tsx";
 
 /*
  * The quiet row under a conversation's composer: the agent answering (and
- * its model), the approval mode, and a usage ring that opens what the session
- * has used and the limits that hold it. The ring shows the most constraining
+ * its model), the approval mode, and a usage meter that opens what the session
+ * has used and the limits that hold it. The meter shows the most constraining
  * number, the context's fill or a limit's, and takes a color only when that
  * number is near its end.
  */
 
 const words = defaultCopy.dock.usage;
-/** How full a context gets before the ring says so. */
+/** How full a context gets before the meter says so. */
 const CONTEXT_NEAR = 0.8;
 
 export interface LimitRow {
@@ -99,8 +99,8 @@ export function limitsFor(
   return rows.sort((a, b) => b.fraction - a.fraction);
 }
 
-/** The ring's one number: the fullest of the context and every limit, and what it is. */
-export function ringOf(
+/** The meter's one number: the fullest of the context and every limit, and what it is. */
+export function meterReading(
   usage: ThreadUsage | null,
   limits: LimitRow[],
 ): { what: string; fraction: number; near: boolean; over: boolean } | null {
@@ -170,41 +170,6 @@ export function useSessionUsage(
     setAttempt((n) => n + 1);
   }, []);
   return { usage, limits, reload };
-}
-
-function Ring({ fraction, tone }: { fraction: number; tone: "plain" | "near" | "over" }) {
-  const r = 6.5;
-  const around = 2 * Math.PI * r;
-  const filled = Math.max(0, Math.min(1, fraction)) * around;
-  return (
-    <svg aria-hidden width="18" height="18" viewBox="0 0 16 16" className="shrink-0 -rotate-90">
-      <circle
-        cx="8"
-        cy="8"
-        r={r}
-        fill="none"
-        stroke="currentColor"
-        strokeOpacity="0.25"
-        strokeWidth="2"
-      />
-      <circle
-        cx="8"
-        cy="8"
-        r={r}
-        fill="none"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeDasharray={`${filled} ${around}`}
-        className={
-          tone === "over"
-            ? "stroke-aui-bad"
-            : tone === "near"
-              ? "stroke-aui-warn"
-              : "stroke-current"
-        }
-      />
-    </svg>
-  );
 }
 
 function Bar({ fraction, tone }: { fraction: number; tone: "plain" | "near" | "over" }) {
@@ -370,11 +335,11 @@ function LimitsSection({
 }
 
 /**
- * The ring and what it opens. The popover sits over the composer (the
+ * The meter and what it opens. The popover sits over the composer (the
  * popover layer); on a phone it is a sheet along the bottom. Esc, a press
- * outside and Close put it away and give focus back to the ring.
+ * outside and Close put it away and give focus back to the meter.
  */
-export function UsageRing({
+export function SessionUsageButton({
   thread,
   project,
   agents,
@@ -388,23 +353,23 @@ export function UsageRing({
 }) {
   const { usage, limits, reload } = useSessionUsage(thread, version);
   const [open, setOpen] = useState(false);
-  const ring = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
   const rows = limits.state === "ok" ? limitsFor(limits.value, { project, agents }) : [];
-  const shown = ringOf(usage.state === "ok" ? usage.value : null, rows);
+  const shown = meterReading(usage.state === "ok" ? usage.value : null, rows);
   const failed = usage.state === "failed" && limits.state === "failed";
   const close = useCallback((refocus = true) => {
     setOpen(false);
-    if (refocus) ring.current?.focus();
+    if (refocus) trigger.current?.focus();
   }, []);
   const leave = useCallback(() => close(false), [close]);
   const label = shown ? words.ring(shown.what, pct(shown.fraction)) : words.ringIdle;
   return (
     <span className="relative inline-flex">
       <button
-        ref={ring}
+        ref={trigger}
         type="button"
-        data-layer="usage-ring"
+        data-layer="usage-meter"
         data-tone={shown ? toneOf(shown) : "plain"}
         aria-label={label}
         title={shown?.near ? words.near(shown.what) : label}
@@ -412,14 +377,25 @@ export function UsageRing({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => (open ? close() : setOpen(true))}
-        className={`${composerIconControl} ${shown?.over ? "text-aui-bad" : shown?.near ? "text-aui-warn" : "text-aui-muted"}`}
+        className={`${composerIconControl} min-w-11 px-1.5 text-aui-muted`}
       >
-        <Ring fraction={shown?.fraction ?? 0} tone={shown ? toneOf(shown) : "plain"} />
+        <span
+          aria-hidden
+          className="humagen-meter-track block w-9 overflow-hidden ring-1 ring-aui-border [--humagen-meter-h:4px]"
+          data-usage={shown?.over ? "over" : shown?.near ? "warning" : "under"}
+        >
+          {shown && (
+            <span
+              className="humagen-meter-fill"
+              style={{ width: `${Math.max(0, Math.min(100, shown.fraction * 100))}%` }}
+            />
+          )}
+        </span>
       </button>
       {open && (
         <PaneMenu
           sheet
-          anchor={ring}
+          anchor={trigger}
           id={id}
           label={words.title}
           data-layer="usage-popover"
@@ -428,7 +404,7 @@ export function UsageRing({
           className="p-4 sm:right-0 sm:bottom-full sm:mb-2 sm:w-80"
         >
           <div className="flex flex-col gap-3">
-            {/* Esc, a press outside and the ring itself put it away: it has no button of its own. */}
+            {/* Esc, a press outside and the meter itself put it away: it has no button of its own. */}
             <h2 className="text-aui-sm font-medium text-aui-fg">{words.title}</h2>
             {failed ? (
               <p className="flex items-center justify-between gap-3 text-aui-xs text-aui-muted">
@@ -456,7 +432,7 @@ export function UsageRing({
 
 /**
  * The row under the composer: on the left where the session runs and its
- * approval mode, in the middle the AI notice, on the right the usage ring.
+ * approval mode, in the middle the AI notice, on the right the usage meter.
  * It names no agent and no model: a session is not one agent's, each answer
  * names who gave it, and an agent's model is the agent's own. One line; where the composer is too
  * narrow for all three, the notice is a line of its own under the row.

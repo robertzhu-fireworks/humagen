@@ -278,7 +278,11 @@ func (e callExecutor) Turn(ctx context.Context, def turn.Pinned, in turn.Input, 
 			if edge.Mode != call.Handoff {
 				req.Instructions += "\nYou are a helper. Return your result to the calling agent, which owns the user-facing answer. Do not present a second user-facing answer unless asked to draft text. Background results are recorded for later inspection."
 			}
-			req.History = nil
+			// A specialist session keeps its own pinned history. A detached
+			// helper's input remains exactly the prepared brief.
+			if req.Meta[wire.MetaSession] == "" {
+				req.History = nil
+			}
 			for _, m := range prepared.Messages[:len(prepared.Messages)-1] {
 				req.History = append(req.History, native.Message{Role: native.Role(m.Role), Text: m.Text})
 			}

@@ -16,6 +16,7 @@ import (
 	"github.com/urmzd/humagen/pkg/call"
 	"github.com/urmzd/humagen/pkg/callpolicy"
 	"github.com/urmzd/humagen/pkg/runs"
+	"github.com/urmzd/humagen/pkg/threads"
 	"github.com/urmzd/saige/agent/agenttest"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/runtime"
@@ -156,7 +157,7 @@ func stageEntry(t *testing.T, c *cast) *platform.Platform {
 
 // noPick fails when a root shows why its answer was picked as a message, or
 // hands an answer to a child session.
-func noPick(t *testing.T, p *platform.Platform, root string) platform.SessionView {
+func noPick(t *testing.T, p *platform.Platform, root string, specialists ...string) platform.SessionView {
 	t.Helper()
 	v, err := p.ReadSession(t.Context(), admin, root, "", "", false)
 	if err != nil {
@@ -172,8 +173,12 @@ func noPick(t *testing.T, p *platform.Platform, root string) platform.SessionVie
 			}
 		}
 	}
-	if len(v.Children) != 0 {
-		t.Fatalf("an answer opened child sessions: %+v", v.Children)
+	var agents []string
+	for _, child := range v.Children {
+		agents = append(agents, child.Agent)
+	}
+	if !slices.Equal(agents, specialists) {
+		t.Fatalf("specialist sessions = %v, want %v", agents, specialists)
 	}
 	return v
 }
@@ -216,7 +221,9 @@ func TestTheEntryAgentAnswersInOneRunAndCallsASpecialistWithTheAgentTool(t *test
 	c := entryCast([][]saigetypes.Delta{
 		agentCall("ask-ops", "ops", "Explain the deploy failure", "Why did last night's deploy fail?"),
 		say("ops found a missing migration."),
-	}, map[string][][]saigetypes.Delta{"ops": {say("A migration was missing.")}})
+		agentCall("ask-ops-again", "ops", "Check the fix", "Verify the follow-up deployment."),
+		say("ops confirmed the fix."),
+	}, map[string][][]saigetypes.Delta{"ops": {say("A migration was missing."), say("The migration is now deployed.")}})
 	p := stageEntry(t, c)
 	v, err := p.StartSession(t.Context(), admin, platform.SessionInput{Project: "~", Text: "Why did the deploy fail last night?"})
 	if err != nil {
@@ -243,12 +250,34 @@ func TestTheEntryAgentAnswersInOneRunAndCallsASpecialistWithTheAgentTool(t *test
 	if _, err := p.Runs.Get(tenant, runtime.RunID(tenant, "pick-"+answer.TagID)); err == nil {
 		t.Fatal("a pick run was started beside the answer")
 	}
-	view := noPick(t, p, v.ID)
+	view := noPick(t, p, v.ID, "ops")
 	for _, m := range view.Messages {
 		if m.Run != nil && m.Author.Name != platform.BuiltinEntry {
 			t.Fatalf("a called agent's run is a message of the conversation: %+v", m.Author)
 		}
 	}
+	if _, err := p.SetWhoAnswers(admin, v.ID, threads.AnswersDecide); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.PostMessage(t.Context(), admin, v.ID, platform.MessageInput{Text: "Is it fixed now?"}); err != nil {
+		t.Fatal(err)
+	}
+	followup := answers(t, p, v.ID, 2)[1]
+	if followup.Agent != platform.BuiltinEntry {
+		t.Fatalf("the coordinator's follow-up was answered by %s", followup.Agent)
+	}
+	second := called(t, p, followup.ID, "ops", runs.Completed)
+	after := noPick(t, p, v.ID, "ops")
+	if second.Thread != child.Thread || second.Thread != after.Children[0].ID || second.ID == child.ID {
+		t.Fatalf("expected two calls in one specialist session, got %s and %s", child.Thread, second.Thread)
+	}
+	if sent := c.requests("ops"); len(sent) != 2 || !strings.Contains(sent[1], "A migration was missing.") || !strings.Contains(sent[1], "Verify the follow-up deployment.") {
+		t.Fatalf("specialist did not continue its own history: %v", sent)
+	}
+	if sent := c.requests("analyst"); len(sent) != 0 {
+		t.Fatalf("an uncalled agent ran: %v", sent)
+	}
+
 }
 
 // The entry agent makes every call with the agent tool: it is told so, and

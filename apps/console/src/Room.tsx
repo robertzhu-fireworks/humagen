@@ -11,11 +11,9 @@ import {
   ActionsExtraContext,
   BellIcon,
   BringBackIcon,
-  ChevronRightIcon,
   ForkIcon,
   GitHubRefKindsContext,
   githubRefKinds,
-  SettingsIcon,
   WebSurface,
 } from "@humagen/renderweb";
 import {
@@ -34,7 +32,7 @@ import {
   useQueue,
 } from "@humagen/web";
 import { Fragment, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { type ApprovalMode, ApprovalToggle } from "./ApprovalToggle.tsx";
+import { type ApprovalMode, ApprovalToggle, approvalPane } from "./ApprovalToggle.tsx";
 import { AttachedDocument, opensAsDocument } from "./AttachedDocument.tsx";
 import { actedFor, citationOf, type Run, turnOf } from "./adapter.ts";
 import { besideItsTurn, placeAlerts, turnKey } from "./alertPlacement.ts";
@@ -113,7 +111,7 @@ import {
 import { SessionDetailsProvider } from "./SessionDetails.tsx";
 import { sessionFiles, sessionProgress } from "./SessionPanel.tsx";
 import { OriginButton, referenceOfPlace, SessionPlace, usePlace } from "./SessionPlace.tsx";
-import { ComposerFooter, UsageRing } from "./SessionUsage.tsx";
+import { ComposerFooter, SessionUsageButton } from "./SessionUsage.tsx";
 import { type SessionView, SessionViews, useUnavailableViews } from "./SessionViews.tsx";
 import { ShareDialog } from "./Share.tsx";
 import { offersSideThread } from "./SideThread.tsx";
@@ -130,13 +128,11 @@ import {
   answeredAt,
   button,
   Checkpoint,
-  composerIconControl,
   field,
   isWorking,
   Label,
   Mentioned,
   Page,
-  Popover,
   Presence,
   Problem,
   primary,
@@ -146,8 +142,8 @@ import { useVoiceNotes } from "./useVoiceNotes.ts";
 import {
   HandoffEvent,
   postOnlyPick,
+  SessionHandoff,
   unansweredLine,
-  WhoAnswersControl,
   WhoAnswersEvent,
 } from "./WhoAnswers.tsx";
 import { SessionWorkbench } from "./Workbench.tsx";
@@ -255,46 +251,6 @@ export function postedLine(p: ThreadPosted): string {
   return parts.join(" ");
 }
 
-/** A compact entry to the same choices available from the desktop composer. */
-function SessionSettingsPanel({ approval, routing }: { approval: ReactNode; routing: ReactNode }) {
-  const [section, setSection] = useState<"approval" | "routing">();
-  const row =
-    "flex min-h-11 w-full items-center justify-between gap-2 rounded-aui px-2.5 text-left text-aui-sm text-aui-fg hover:bg-aui-hover focus-visible:outline-2 focus-visible:outline-aui-accent";
-  if (section) {
-    return (
-      <>
-        <button type="button" className={row} onClick={() => setSection(undefined)}>
-          <span className="inline-flex items-center gap-2">
-            <ChevronRightIcon size={16} className="rotate-180" aria-hidden />
-            {defaultCopy.dock.settings}
-          </span>
-        </button>
-        {section === "approval" ? approval : routing}
-      </>
-    );
-  }
-  return (
-    <>
-      <button
-        type="button"
-        className={row}
-        onClick={() => setSection("approval")}
-        // biome-ignore lint/a11y/noAutofocus: keyboard focus enters the opened settings.
-        autoFocus
-      >
-        {defaultCopy.approvals.label}
-        <ChevronRightIcon size={16} aria-hidden />
-      </button>
-      {routing && (
-        <button type="button" className={row} onClick={() => setSection("routing")}>
-          {defaultCopy.whoAnswers.label}
-          <ChevronRightIcon size={16} aria-hidden />
-        </button>
-      )}
-    </>
-  );
-}
-
 /**
  * The chat bar of a conversation or a channel: the box, with completion of
  * `@` and `$`, and once a message is posted, what it did. Nothing under it
@@ -309,7 +265,6 @@ function RoomComposer({
   autoFocus,
   seed,
   plus,
-  trailing,
   onDraft,
   onPost,
   runs = [],
@@ -340,7 +295,6 @@ function RoomComposer({
   footer?: ReactNode;
   sessionAgents?: string[];
   /** Text controls in the bar, before Send: the conversation's approval mode. */
-  trailing?: ReactNode;
   /** The conversation it posts in, whose first message, posted where it started, may have said something. */
   thread?: string;
   hasMessages?: boolean;
@@ -479,7 +433,6 @@ function RoomComposer({
         onLiveVoice={
           thread && live !== undefined ? (fallback) => setTalking({ fallback }) : undefined
         }
-        inputEnd={trailing}
         footer={footer}
         note={commands !== undefined && commandHint(draft, commands)}
         hold={(text, files) => commandHold(text, files, commands)}
@@ -1152,8 +1105,6 @@ export function ThreadRoom({
 
   const th = page.thread;
   const [approvalSaving, setApprovalSaving] = useState<ApprovalMode>();
-  const [routingSaving, setRoutingSaving] =
-    useState<NonNullable<ThreadPage["whoAnswers"]>["mode"]>();
   const approvalSaved = (approval: ThreadPage["thread"]["approval"]) =>
     setPage((p) => (p.thread.id === th.id ? { ...p, thread: { ...p.thread, approval } } : p));
   const place = usePlace(th);
@@ -1310,6 +1261,29 @@ export function ThreadRoom({
       : shownView.panel === "workspace"
         ? "files"
         : undefined;
+  const runs = turns.flatMap((turn) => (turn.run ? [turn.run] : []));
+  const usageVersion = `${runs.length}:${runs.filter((run) => isWorking(run.status)).length}`;
+  const composerSettings = [
+    approvalPane(
+      approvalSaving ?? (th.approval ? "auto" : "ask"),
+      <ApprovalToggle
+        inPane
+        thread={th}
+        me={handle || me}
+        onApprovalSaved={approvalSaved}
+        savingMode={approvalSaving}
+        onSavingMode={setApprovalSaving}
+      />,
+    ),
+  ];
+  const hasSessionControls = !!page.whoAnswers && id.startsWith("s_");
+  if (hasSessionControls && page.whoAnswers?.mode !== "named") {
+    composerSettings.push({
+      id: "post-only",
+      label: postOnly ? defaultCopy.whoAnswers.cancelPostOnly : defaultCopy.whoAnswers.postOnly,
+      onSelect: () => setPostOnly(!postOnly),
+    });
+  }
   return (
     <SessionDetailsProvider panel={shownView.panel} onPanel={(panel) => openPanel(panel)}>
       <WorkbenchOpen.Provider value={openWorkbench}>
@@ -1551,105 +1525,28 @@ export function ThreadRoom({
                             thread={id}
                             postOnly={postOnly}
                             onPostOnlySent={() => setPostOnly(false)}
-                            trailing={
-                              <span className="hidden min-[30rem]:contents">
-                                <ApprovalToggle
-                                  thread={th}
-                                  me={handle || me}
-                                  onApprovalSaved={approvalSaved}
-                                  savingMode={approvalSaving}
-                                  onSavingMode={setApprovalSaving}
-                                />
-                              </span>
-                            }
-                            footer={(() => {
-                              // The ring reads again as runs end.
-                              const runs = turns.flatMap((turn) => (turn.run ? [turn.run] : []));
-                              const whoAnswers = (inlineClose?: () => void) =>
-                                page.whoAnswers &&
-                                id.startsWith("s_") && (
-                                  <WhoAnswersControl
-                                    thread={th}
-                                    agent={page.answers.agent}
-                                    who={page.whoAnswers}
-                                    agents={tags.agents}
-                                    postOnly={postOnly}
-                                    onPostOnly={setPostOnly}
-                                    savingMode={routingSaving}
-                                    onSavingMode={setRoutingSaving}
-                                    onModeSaved={(mode) =>
-                                      setPage((p) =>
-                                        p.thread.id === th.id && p.whoAnswers
-                                          ? {
-                                              ...p,
-                                              whoAnswers: { ...p.whoAnswers, mode, chosen: true },
-                                            }
-                                          : p,
-                                      )
-                                    }
-                                    canHandOff={started || owner}
-                                    canDecide={started || owner}
-                                    inlineClose={inlineClose}
-                                    onHandedOff={(next) => {
-                                      setPage(next);
-                                      setTurns((t) => mergeTurns(t, next.turns));
-                                    }}
-                                  />
-                                );
-                              return (
-                                <ComposerFooter
-                                  start={
-                                    <>
-                                      {footerStart}
-                                      <span className="hidden min-[30rem]:contents">
-                                        {whoAnswers()}
+                            footer={
+                              <ComposerFooter
+                                start={
+                                  <>
+                                    {footerStart}
+                                    {postOnly && (
+                                      <span data-session-post-only="">
+                                        {defaultCopy.whoAnswers.postOnlyOn}
                                       </span>
-                                      <div className="flex min-w-0 items-center gap-2 min-[30rem]:hidden">
-                                        <Popover
-                                          label={defaultCopy.dock.settings}
-                                          button={<SettingsIcon size={18} aria-hidden />}
-                                          className={`${composerIconControl} text-aui-muted hover:text-aui-fg`}
-                                          up
-                                        >
-                                          {(close) => (
-                                            <SessionSettingsPanel
-                                              approval={
-                                                <ApprovalToggle
-                                                  thread={th}
-                                                  me={handle || me}
-                                                  onApprovalSaved={approvalSaved}
-                                                  savingMode={approvalSaving}
-                                                  onSavingMode={setApprovalSaving}
-                                                  inlineClose={close}
-                                                />
-                                              }
-                                              routing={
-                                                page.whoAnswers && id.startsWith("s_")
-                                                  ? whoAnswers(close)
-                                                  : null
-                                              }
-                                            />
-                                          )}
-                                        </Popover>
-                                        {postOnly && (
-                                          <span data-session-post-only="">
-                                            {defaultCopy.whoAnswers.postOnlyOn}
-                                          </span>
-                                        )}
-                                      </div>
-                                    </>
-                                  }
-                                  usage={
-                                    <UsageRing
-                                      thread={id}
-                                      project={th.project}
-                                      agents={answering}
-                                      version={`${runs.length}:${runs.filter((r) => isWorking(r.status)).length}`}
-                                    />
-                                  }
-                                />
-                              );
-                            })()}
+                                    )}
+                                  </>
+                                }
+                                usage={
+                                  <SessionUsageButton
+                                    thread={id}
+                                    project={th.project}
+                                    agents={answering}
+                                    version={usageVersion}
+                                  />
+                                }
+                              />
+                            }
                             seed={seed}
                             placeholder={words.message}
                             tags={tags}
@@ -1660,6 +1557,7 @@ export function ThreadRoom({
                                   onLeave={leave}
                                   agents={tags.agents}
                                   {...mentionPicks(draft, tags.agents, setSeed)}
+                                  settings={composerSettings}
                                   onAttach={attach}
                                   onClose={close}
                                 />
@@ -1948,6 +1846,20 @@ export function ThreadRoom({
                   }
                   onOpenWorkspace={(tab) => openPanel("workspace", openPane(shownView, tab))}
                   chosen={th.session}
+                  specialists={page.specialists}
+                  handoff={
+                    hasSessionControls && posts && (started || owner) ? (
+                      <SessionHandoff
+                        thread={th.id}
+                        agent={page.answers.agent}
+                        agents={tags.agents}
+                        onHandedOff={(next) => {
+                          setPage(next);
+                          setTurns((current) => mergeTurns(current, next.turns));
+                        }}
+                      />
+                    ) : undefined
+                  }
                   onAsk={posts ? (text) => setSeed({ text, mode: "prepend" }) : undefined}
                 />
               )}

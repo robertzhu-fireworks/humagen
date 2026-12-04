@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { type ApprovalMode, ApprovalToggle } from "./ApprovalToggle.tsx";
+import { type ApprovalMode, ApprovalToggle, approvalPane } from "./ApprovalToggle.tsx";
 import { type Run, turnOf } from "./adapter.ts";
 import {
   ApiError,
@@ -768,6 +768,7 @@ export function Chat({
   // from a project's page in that project: the composer picks no project.
   // Its approval mode is held until the session starts.
   const [pendingApproval, setPendingApproval] = useState<ApprovalMode>("ask");
+  const [approvalSaving, setApprovalSaving] = useState<{ thread: string; mode: ApprovalMode }>();
   // So are its image and repositories, sent with its first message: the
   // image beside the plus, the repositories as context from the plus menu.
   const [setup, setSetup] = useState<SessionSetup>(DEFAULT_SETUP);
@@ -788,11 +789,41 @@ export function Chat({
     sendNow: (text, _pick, uploads) => queue.sendNow(text, undefined, uploads),
   };
   const onLanding = !threadId && !composerOnly;
-  const approvalControl = threadId ? (
-    <ApprovalToggle thread={room?.thread} disabled={!room?.thread} me={handle || me} />
-  ) : (
-    <ApprovalToggle me={handle || me} pending={pendingApproval} onPending={setPendingApproval} />
-  );
+  const thread = threadId ? room?.thread : undefined;
+  const savingMode = approvalSaving?.thread === threadId ? approvalSaving?.mode : undefined;
+  const approvalSettings =
+    threadId && !thread
+      ? []
+      : [
+          approvalPane(
+            threadId ? (savingMode ?? (thread?.approval ? "auto" : "ask")) : pendingApproval,
+            <ApprovalToggle
+              inPane
+              thread={thread}
+              me={handle || me}
+              pending={pendingApproval}
+              onPending={setPendingApproval}
+              savingMode={savingMode}
+              onSavingMode={(mode) =>
+                threadId &&
+                setApprovalSaving((current) =>
+                  mode
+                    ? { thread: threadId, mode }
+                    : current?.thread === threadId
+                      ? undefined
+                      : current,
+                )
+              }
+              onApprovalSaved={(approval) =>
+                setRoom((current) =>
+                  current && current.thread.id === thread?.id
+                    ? { ...current, thread: { ...current.thread, approval } }
+                    : current,
+                )
+              }
+            />,
+          ),
+        ];
   // Drawn with the page: only sending and mentions wait for the agents.
   const composer = canRun && (agents.length > 0 || !agentsRead || agentsFailed) && (
     <div
@@ -887,7 +918,6 @@ export function Chat({
         }
         hold={(text, files) => commandHold(text, files, commandsRefused)}
         hasMessages={!!threadId && path.length > 0}
-        inputEnd={approvalControl}
         footer={onLanding ? undefined : <ComposerFooter />}
         // An agent the project picked does not offer is not kept for it.
         onAvailable={
@@ -909,6 +939,7 @@ export function Chat({
             ? ({ agents: available }) => ({
                 menu: (close, attach, leave, draft) => (
                   <PlusMenu
+                    settings={approvalSettings}
                     onLeave={leave}
                     agents={available}
                     {...mentionPicks(draft, available, setSeed)}
@@ -920,6 +951,7 @@ export function Chat({
             : ({ agents: available, defaultAgent }) => ({
                 menu: (close, attach, leave) => (
                   <SettingsMenu
+                    settings={approvalSettings}
                     onAttach={attach}
                     onClose={close}
                     onLeave={leave}

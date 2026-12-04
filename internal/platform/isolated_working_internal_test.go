@@ -22,6 +22,7 @@ import (
 	poolleaser "github.com/urmzd/saige/flow/isolation/isolate"
 	"github.com/urmzd/saige/flow/isolation/isolationtest"
 	"github.com/urmzd/saige/flow/turn/native"
+	"github.com/urmzd/saige/sandbox/isolate"
 	"github.com/urmzd/saige/sandbox/isolate/docker"
 )
 
@@ -174,6 +175,17 @@ func TestRemoteWorkingCheckpointSurvivesConfirmedDeathUnderGVisor(t *testing.T) 
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = pool.Close(context.Background()) })
+	// The runtime can be registered on a daemon that cannot enforce sandbox limits.
+	probe, err := pool.Lease(ctx, isolation.Request{Run: "checkpoint-preflight"})
+	if errors.Is(err, isolate.ErrUnsupported) {
+		t.Skipf("Docker cannot provide the required gVisor sandbox: %v", err)
+	}
+	if err != nil {
+		t.Fatalf("lease gVisor sandbox: %v", err)
+	}
+	if err := probe.Close(ctx); err != nil {
+		t.Fatalf("close gVisor sandbox probe: %v", err)
+	}
 	leaser := &trackedWorkingLeaser{Leaser: pool}
 	model := &workingLeaseModel{ScriptedProvider: &agenttest.ScriptedProvider{Responses: [][]saigetypes.Delta{
 		agenttest.ToolCallResponse("write", ToolShell, map[string]any{"command": `printf '#!/bin/sh\nprintf checkpoint' > note.sh && chmod +x note.sh`}),
