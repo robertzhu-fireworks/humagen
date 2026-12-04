@@ -104,6 +104,7 @@ const usage = `usage: humagen start [-f PATH] [flags]     run the platform here;
        humagen config copy-keys           list the console's text branding.copy may replace
        humagen slack manifest [flags]     print the Slack app manifest
        humagen authz disable-person -tenant TENANT PERSON_ID
+       humagen authz sync-google-directory -tenant TENANT -customer CUSTOMER_ID -reader READER_SERVICE_ACCOUNT
        humagen authz check FILE | authz explain [flags] PERMISSION
        humagen version`
 

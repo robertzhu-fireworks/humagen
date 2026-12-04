@@ -333,6 +333,8 @@ func runAuthz(args []string, stdout io.Writer, getenv func(string) string) error
 		return errors.New(usage)
 	}
 	switch args[0] {
+	case "sync-google-directory":
+		return syncGoogleDirectory(args[1:], getenv)
 	case "disable-person":
 		fs := flag.NewFlagSet("authz disable-person", flag.ContinueOnError)
 		tenant := fs.String("tenant", "", "tenant that owns the person")

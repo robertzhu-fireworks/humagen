@@ -1,0 +1,54 @@
+{{- $sync := .Values.googleDirectory | default dict }}
+{{- if $sync.enabled }}
+{{- $account := required "googleDirectory.serviceAccountName is required" $sync.serviceAccountName }}
+{{- if has $account (list "default" (include "humagen.serviceAccountName" .) (include "humagen.dataGuardName" .) (include "humagen.browserFullname" .)) }}
+{{- fail "googleDirectory requires a dedicated service account" }}
+{{- end }}
+{{- if ne (include "humagen.storesKind" .) "postgres" }}
+{{- fail "googleDirectory requires a PostgreSQL deployment" }}
+{{- end }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ printf "%s-dir-sync" (include "humagen.fullname" . | trunc 43 | trimSuffix "-") }}
+  labels:
+    {{- include "humagen.labels" . | nindent 4 }}
+spec:
+  schedule: "* * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 660
+      template:
+        spec:
+          restartPolicy: Never
+          serviceAccountName: {{ $account | quote }}
+          automountServiceAccountToken: false
+          securityContext:
+            {{- toYaml .Values.podSecurityContext | nindent 12 }}
+          {{- with .Values.imagePullSecrets }}
+          imagePullSecrets:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          containers:
+            - name: directory-sync
+              image: {{ include "humagen.image" . | quote }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              securityContext:
+                {{- toYaml .Values.securityContext | nindent 16 }}
+              args:
+                - authz
+                - sync-google-directory
+                - {{ printf "-tenant=%s" (required "googleDirectory.tenant is required" $sync.tenant) | quote }}
+                - {{ printf "-customer=%s" (required "googleDirectory.customerID is required" $sync.customerID) | quote }}
+                - {{ printf "-reader=%s" (required "googleDirectory.reader is required" $sync.reader) | quote }}
+              env:
+                - name: HUMAGEN_POSTGRES_URL
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ required "googleDirectory.postgresSecret is required" $sync.postgresSecret | quote }}
+                      key: HUMAGEN_POSTGRES_URL
+{{- end }}

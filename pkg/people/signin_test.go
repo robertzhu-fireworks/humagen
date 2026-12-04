@@ -82,6 +82,26 @@ func TestOffboardingIsTenantScopedAndMissingStatusFailsClosed(t *testing.T) {
 	}
 }
 
+func TestDirectoryDisablementUpgradesALegacyBinding(t *testing.T) {
+	ctx := t.Context()
+	st := state.NewMemory()
+	dir, err := Open(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const legacy = "person:ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	key := signInKey("issuer", "account")
+	if err := st.Write(ctx, signInNamespace, state.Put("one", key, []byte(`"`+legacy+`"`))); err != nil {
+		t.Fatal(err)
+	}
+	if err := DisableBoundSignIn(ctx, st, "one", "issuer", "account"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dir.SignIn(ctx, "one", "issuer", "account"); !errors.Is(err, ErrDisabled) {
+		t.Fatalf("legacy binding remained usable: %v", err)
+	}
+}
+
 func TestDisabledDirectoryImportsEarlierLifecycleRecords(t *testing.T) {
 	st := state.NewMemory()
 	ctx := t.Context()

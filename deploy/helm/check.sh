@@ -25,6 +25,15 @@ fi
 
 "$helm" lint --strict "$chart" -f "$chart/ci/default-values.yaml"
 
+# The scheduled job's subcommand must exist in the release binary and refuse
+# to start without an explicit tenant, customer and reader.
+"$humagen" help | grep -F 'humagen authz'
+if "$humagen" authz sync-google-directory >"$work/directory-usage" 2>&1; then
+	echo "directory sync accepted an empty configuration" >&2
+	exit 1
+fi
+grep -F 'usage: humagen authz sync-google-directory -tenant' "$work/directory-usage"
+
 for values in "$chart"/ci/*.yaml "$root/deploy/flux/app/values.yaml" "$root/deploy/kind/values.yaml"; do
 	name=$(basename "$(dirname "$values")")-$(basename "$values" .yaml)
 	out="$work/$name.yaml"
@@ -157,6 +166,27 @@ def system(docs):
 def platforms(docs):
     cm = next(d for d in docs if d["kind"] == "ConfigMap")
     return list(yaml.safe_load_all(cm["data"]["humagen.yaml"]))[1:]
+# Directory offboarding runs with its own identity and one database Secret.
+directory = ["--set", "googleDirectory.enabled=true", "--set", "system.spec.stores.kind=postgres",
+             "--set", "googleDirectory.customerID=C123", "--set", "googleDirectory.tenant=acme",
+             "--set", "googleDirectory.reader=reader@example.iam.gserviceaccount.com",
+             "--set", "googleDirectory.serviceAccountName=directory-sync", "--set", "googleDirectory.postgresSecret=sync-db"]
+assert "CronJob" not in kinds(render())
+job = next(d for d in render(*directory) if d["kind"] == "CronJob")
+assert job["spec"]["concurrencyPolicy"] == "Forbid"
+pod = job["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+assert pod["serviceAccountName"] == "directory-sync" and not pod["automountServiceAccountToken"]
+container = pod["containers"][0]
+assert container["args"] == ["authz", "sync-google-directory", "-tenant=acme", "-customer=C123",
+                             "-reader=reader@example.iam.gserviceaccount.com"]
+assert "envFrom" not in container
+assert container["env"] == [{"name": "HUMAGEN_POSTGRES_URL", "valueFrom": {
+    "secretKeyRef": {"name": "sync-db", "key": "HUMAGEN_POSTGRES_URL"}}}]
+for account in ["default", "humagen", "humagen-browser", "humagen-data-guard"]:
+    bad = subprocess.run([helm, "template", "humagen", chart, "-f", chart + "/ci/default-values.yaml",
+                          *directory, "--set", "googleDirectory.serviceAccountName=" + account], capture_output=True, text=True)
+    assert bad.returncode and "dedicated service account" in bad.stderr, bad.stderr
+
 # A guard identity must be unique even when the app uses an existing account.
 guard_name = "humagen-data-guard"
 guard = ["--set", "dataGuard.enabled=true", "--set", "dataGuard.image=local/guard@sha256:" + "a" * 64,

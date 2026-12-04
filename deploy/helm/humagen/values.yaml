@@ -221,6 +221,14 @@ serviceAccount:
   automountToken: false
 
 podAnnotations: {}
+googleDirectory:
+  enabled: false
+  tenant: ""
+  customerID: ""
+  reader: ""
+  # Existing dedicated workload identity and database connection Secret.
+  serviceAccountName: ""
+  postgresSecret: ""
 podLabels: {}
 
 podSecurityContext:
