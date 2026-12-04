@@ -1,5 +1,21 @@
 name: Data guard recall
 on:
+  workflow_call:
+    inputs:
+      release_ref:
+        description: Release tag to verify and archive
+        required: true
+        type: string
+    outputs:
+      archive_id:
+        description: Artifact holding the tested Docker image
+        value: ${{ jobs.recall.outputs.archive_id }}
+      image_id:
+        description: Local image ID observed before testing
+        value: ${{ jobs.recall.outputs.image_id }}
+      revision:
+        description: Commit checked out for the release
+        value: ${{ jobs.recall.outputs.revision }}
   pull_request:
     paths:
       - deploy/data-guard/**
@@ -23,6 +39,7 @@ on:
       - deploy/helm/humagen/templates/data-guard.yaml
       - go.mod
       - .github/workflows/data-guard.yml
+      - .github/workflows/release.yml
   push:
     branches: [main]
     paths:
@@ -47,6 +64,7 @@ on:
       - deploy/helm/humagen/templates/data-guard.yaml
       - go.mod
       - .github/workflows/data-guard.yml
+      - .github/workflows/release.yml
 
 permissions:
   contents: read
@@ -55,27 +73,45 @@ jobs:
   recall:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      archive_id: ${{ steps.upload.outputs.artifact-id }}
+      image_id: ${{ steps.build.outputs.image_id }}
+      revision: ${{ steps.build.outputs.revision }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          ref: ${{ inputs.release_ref || github.sha }}
       - name: Verify project policy and tenant dictionaries
         run: python3 deploy/data-guard/test_policy.py
       - name: Fetch pinned detector artifacts
         run: |
           mkdir -p "$RUNNER_TEMP/guard-model"
           revision=7ffa9a043d54d1be65afb281eddf0ffbe629385b
-          for file in tokenizer.json onnx/model_q4.onnx onnx/model_q4.onnx_data; do
+          for file in README.md tokenizer.json onnx/model_q4.onnx onnx/model_q4.onnx_data; do
             curl --fail --silent --show-error --location --retry 3 \
               "https://huggingface.co/openai/privacy-filter/resolve/$revision/$file" \
               --output "$RUNNER_TEMP/guard-model/${file##*/}"
           done
-      - name: Verify the shipped guard with the pinned model and mutual TLS
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://raw.githubusercontent.com/openai/privacy-filter/f7f00ca7fb869683eb732c010299d901457f19c3/LICENSE" \
+            --output "$RUNNER_TEMP/guard-model/LICENSE"
+          test "$(git hash-object "$RUNNER_TEMP/guard-model/LICENSE")" = 261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64
+      - name: Build the guard for the production node architecture
+        id: build
         run: |
-          docker build -t humagen-data-guard:test deploy/data-guard
-          python3 deploy/data-guard/test_container.py humagen-data-guard:test "$RUNNER_TEMP/guard-model"
+          revision=$(git rev-parse HEAD)
+          docker build --platform linux/amd64 --target bundled --build-context "detector-files=$RUNNER_TEMP/guard-model" \
+            --label "org.opencontainers.image.revision=$revision" -t humagen-data-guard:test deploy/data-guard
+          image_id=$(docker image inspect --format '{{.Id}}' humagen-data-guard:test)
+          echo "image_id=$image_id" >> "$GITHUB_OUTPUT"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - name: Verify the shipped guard with the pinned model and mutual TLS
+        env:
+          IMAGE_ID: ${{ steps.build.outputs.image_id }}
+        run: python3 deploy/data-guard/test_container.py "$IMAGE_ID"
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         with:
           go-version-file: go.mod
       - name: Verify chat and embedding decisions with the SDKs and a local provider
@@ -88,3 +124,20 @@ jobs:
           "$HUMAGEN_TEST_GUARD_PYTHON" -m unittest discover -s deploy/data-guard
           go test -race -count=1 ./internal/platform -run 'Test(TurnGuardScopeComesFromStoredPlacement|OffboardingWithholdsModelAccessFromTheRunTree)'
           go test -race -count=1 ./internal/dataguard ./internal/app -run 'Test(ProtectedStartupRejectsAnInjectedEmbedder|OffboardingDuringGuardInspectionStopsProviderDispatch|OnlyExplicitGuard|OfflinePrivacyFilter|ChatGuardOnSDKRequests|GuardedFactories)'
+
+      - name: Archive the tested image
+        if: inputs.release_ref != ''
+        env:
+          IMAGE_ID: ${{ steps.build.outputs.image_id }}
+        run: docker save "$IMAGE_ID" | gzip -1 > "$RUNNER_TEMP/guard-image.tar.gz"
+        shell: bash
+      - name: Hand the image to the release job
+        if: inputs.release_ref != ''
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: guard-image-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/guard-image.tar.gz
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error

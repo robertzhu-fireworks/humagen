@@ -76,10 +76,11 @@ def run(image, model):
         policy.write_text(json.dumps({"version": 2, "tenants": {"example": {
             "names": {}, "workspace": [], "projects": {"weather": rule}}}}))
         policy.chmod(0o444)
+        model_mount = ["--mount", mount(model, "/model")] if model is not None else []
         guard = docker("run", "-d", "--network", "none", "--read-only", "--cap-drop", "ALL",
                        "--security-opt", "no-new-privileges", "--cpus", "2", "--memory", "4g",
                        "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=32m,mode=1777",
-                       "--mount", mount(model, "/model"), "--mount", mount(root / "server", "/tls"),
+                       *model_mount, "--mount", mount(root / "server", "/tls"),
                        "--mount", mount(policy.parent, "/policy"),
                        "-e", "GUARD_POLICY_FILE=/policy/policy.json", "-e", "GUARD_MODEL_DIR=/model",
                        "-e", "GUARD_DESTINATIONS=" + json.dumps([DESTINATION]), image)
@@ -113,4 +114,4 @@ if __name__ == "__main__":
     if sys.argv[1:] in (["--client"], ["--outage"]):
         probe(sys.argv[1] == "--outage")
     else:
-        run(sys.argv[1], Path(sys.argv[2]).resolve())
+        run(sys.argv[1], Path(sys.argv[2]).resolve() if len(sys.argv) == 3 else None)

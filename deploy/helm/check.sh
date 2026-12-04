@@ -169,6 +169,13 @@ for setting, reason in [("dataGuard.image=local/guard:test", "SHA-256 digest"),
                           *guard, "--set", setting], capture_output=True, text=True)
     assert bad.returncode and reason in bad.stderr, bad.stderr
 assert not any(d["metadata"]["name"] == guard_name for d in render())
+for claim in ["", "privacy-model"]:
+    resources = render(*guard, "--set-string", "dataGuard.modelClaim=" + claim)
+    pod = next(d for d in resources if d["kind"] == "Deployment" and d["metadata"]["name"] == guard_name)["spec"]["template"]["spec"]
+    volumes = [v["persistentVolumeClaim"] for v in pod["volumes"] if v["name"] == "model"]
+    mounts = [m for m in pod["containers"][0]["volumeMounts"] if m["mountPath"] == "/model"]
+    assert volumes == ([{"claimName": claim, "readOnly": True}] if claim else [])
+    assert mounts == ([{"name": "model", "mountPath": "/model", "readOnly": True}] if claim else [])
 guard_docs = render(*guard, "-f", chart + "/ci/scale-values.yaml")
 account = next(d for d in guard_docs if d["kind"] == "ServiceAccount" and d["metadata"]["name"] == guard_name)
 assert account["automountServiceAccountToken"] is False

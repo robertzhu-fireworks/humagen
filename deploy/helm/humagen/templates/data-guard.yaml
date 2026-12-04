@@ -53,7 +53,9 @@ spec:
             periodSeconds: 10
           volumeMounts:
             - {name: policy, mountPath: /policy, readOnly: true}
+            {{- if $g.modelClaim }}
             - {name: model, mountPath: /model, readOnly: true}
+            {{- end }}
             - {name: tls, mountPath: /tls, readOnly: true}
             - {name: tmp, mountPath: /tmp}
       volumes:
@@ -62,10 +64,12 @@ spec:
             secretName: {{ required "dataGuard.policySecret is required" $g.policySecret }}
             defaultMode: 0440
             items: [{key: policy.json, path: policy.json}]
+        {{- if $g.modelClaim }}
         - name: model
           persistentVolumeClaim:
-            claimName: {{ required "dataGuard.modelClaim is required" $g.modelClaim }}
+            claimName: {{ $g.modelClaim | quote }}
             readOnly: true
+        {{- end }}
         - name: tls
           secret:
             secretName: {{ required "dataGuard.serverTLSSecret is required" $g.serverTLSSecret }}
