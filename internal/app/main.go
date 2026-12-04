@@ -24,6 +24,7 @@ import (
 
 	"github.com/urmzd/humagen/internal/branding"
 	"github.com/urmzd/humagen/internal/console"
+	"github.com/urmzd/humagen/internal/dataguard"
 	"github.com/urmzd/humagen/internal/httpapi"
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/internal/platform"
@@ -231,6 +232,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if authDefault == "" {
 		authDefault = "oidc"
 	}
+	requireChatGuard := fs.Bool("require-chat-guard", false, "require a verified data guard decision for every chat request")
 	requireEmbeddingGuard := fs.Bool("require-embedding-guard", false, "require a verified data guard decision for every configured embedding provider")
 	authMode := fs.String("auth", authDefault, `who may call: "oidc" (or "okta") for SSO; "tailscale" behind local Tailscale Serve; "iap" behind Google Cloud Identity-Aware Proxy; "mock" for the loopback development identity provider; "dev" for a loopback preview with no sign-in`)
 	tenant := fs.String("tenant", "default", "tenant every caller is confined to, unless -tenant-claim is set")
@@ -464,7 +466,18 @@ func serve(o Options, args []string, d serveDefaults) error {
 	// cases, options for the rest. Keys are references, read when used.
 	// Every failed model call is logged and counted, so a turn that falls
 	// back to its next model is seen (modelWatch).
-	watch := &modelWatch{log: log, metrics: counted}
+	guardURL := getenv("HUMAGEN_DATA_GUARD_URL")
+	guardedChat := *requireChatGuard || guardURL != "" || *authMode == "iap" || *authMode == "oidc" || *authMode == "okta"
+	watch := &modelWatch{log: log, metrics: counted, guardRequired: guardedChat}
+	if guardURL != "" {
+		watch.guard, err = dataguard.NewClient(guardURL, getenv("HUMAGEN_DATA_GUARD_TLS"))
+		if err != nil {
+			return err
+		}
+	}
+	if guardedChat && (len(o.Ext.Providers) != 0 || len(o.Ext.Native) != 0) {
+		return fmt.Errorf("model: custom providers lack a guarded transport")
+	}
 	fromFile, err := fileExtensions(ctx, o, file.cfg, keys, watch)
 	if err != nil {
 		return err
@@ -583,6 +596,9 @@ func serve(o Options, args []string, d serveDefaults) error {
 		if err := o.Platform(&cfg); err != nil {
 			return err
 		}
+	}
+	if guardedChat && (len(cfg.AgentOptions) != 0 || cfg.Runtime != nil) {
+		return fmt.Errorf("model: custom turn execution lacks a guarded transport")
 	}
 	p, err := platform.New(cfg)
 	if err != nil {

@@ -1,9 +1,13 @@
 package app
 
 import (
+	"cloud.google.com/go/auth/credentials"
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
+	anthropicoption "github.com/anthropics/anthropic-sdk-go/option"
+	openaioption "github.com/openai/openai-go/v3/option"
 	"math"
 	"net/http"
 	"os"
@@ -257,6 +261,16 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFu
 		if s.Model == "" {
 			return nil, fmt.Errorf("%w: agent %q asks for the %s provider with no model", native.ErrInvalid, s.Name, name)
 		}
+		var guarded *http.Client
+		if w != nil && w.guardRequired {
+			if w.guard == nil {
+				return nil, errors.New("model: data guard is not configured")
+			}
+			if len(tools) != 0 {
+				return nil, errors.New("model: hosted tools lack a guarded destination")
+			}
+			guarded = w.guard.ChatHTTPClient()
+		}
 		key, err := keyOf(context.Background())
 		if err != nil {
 			return nil, fmt.Errorf("%w: agent %q asks for the %s provider: %v", native.ErrInvalid, s.Name, name, err)
@@ -265,6 +279,9 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFu
 		switch kind {
 		case "anthropic":
 			var more []anthropic.Option
+			if guarded != nil {
+				more = append(more, anthropic.WithRequestOptions(anthropicoption.WithHTTPClient(guarded)))
+			}
 			if len(tools) > 0 {
 				more = append(more, anthropic.WithServerTools(tools...))
 			}
@@ -279,6 +296,16 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFu
 			p = a
 		case "google":
 			var opts []google.Option
+			if guarded != nil {
+				opts = append(opts, google.WithHTTPClient(guarded))
+				if b.Vertex != nil {
+					creds, err := credentials.DetectDefault(&credentials.DetectOptions{Scopes: []string{"https://www.googleapis.com/auth/cloud-platform"}})
+					if err != nil {
+						return nil, errors.New("model: Vertex requires application default credentials")
+					}
+					opts = append(opts, google.WithCredentials(creds))
+				}
+			}
 			if b.Vertex != nil {
 				opts = append(opts, google.WithVertex(b.Vertex.Project, b.Vertex.Location))
 			}
@@ -296,7 +323,11 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFu
 			if len(tools) > 0 {
 				return nil, fmt.Errorf("%w: agent %q: the %s provider cannot send native tools", native.ErrInvalid, s.Name, name)
 			}
-			p, err = openaiAdapter(openai.Config{APIKey: key, Identity: id, Model: saigetypes.ModelID(s.Model)}, b)
+			var opts []openai.Option
+			if guarded != nil {
+				opts = append(opts, openai.WithRequestOptions(openaioption.WithHTTPClient(guarded)))
+			}
+			p, err = openaiAdapter(openai.Config{APIKey: key, Identity: id, Model: saigetypes.ModelID(s.Model)}, b, opts...)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("%w: agent %q: %w", native.ErrInvalid, s.Name, err)

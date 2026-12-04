@@ -25,11 +25,17 @@ type EmbeddingTarget interface {
 }
 
 type embedding struct {
-	target   EmbeddingTarget
+	target EmbeddingTarget
+	*Client
+}
+
+// Client authenticates the deployment guard and requires an explicit decision.
+type Client struct {
 	client   *http.Client
 	endpoint string
 }
 
+var errDenied = errors.New("data guard: request withheld by policy")
 var errUnavailable = errors.New("data guard: no verified decision")
 
 // ProtectEmbedding trusts only the guard CA in the workload's dedicated TLS
@@ -42,8 +48,16 @@ func ProtectEmbedding(target EmbeddingTarget, endpoint, certificateDir string) (
 			return nil, errors.New("data guard: embedding requires a fixed HTTPS destination")
 		}
 	}
+	client, err := NewClient(endpoint, certificateDir)
+	if err != nil {
+		return nil, err
+	}
+	return &embedding{target, client}, nil
+}
+
+func NewClient(endpoint, certificateDir string) (*Client, error) {
 	u, err := url.Parse(endpoint)
-	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") || certificateDir == "" {
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || (u.Path != "" && u.Path != "/") || certificateDir == "" {
 		return nil, errors.New("data guard: configure an HTTPS origin and client TLS directory")
 	}
 	cert, err := tls.LoadX509KeyPair(certificateDir+"/tls.crt", certificateDir+"/tls.key")
@@ -57,7 +71,7 @@ func ProtectEmbedding(target EmbeddingTarget, endpoint, certificateDir string) (
 	}
 	tr := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots, Certificates: []tls.Certificate{cert}}, MaxConnsPerHost: 4, IdleConnTimeout: time.Minute}
 	client := &http.Client{Transport: tr, Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return &embedding{target: target, client: client, endpoint: strings.TrimSuffix(u.String(), "/") + "/v1/check"}, nil
+	return &Client{client: client, endpoint: strings.TrimSuffix(u.String(), "/")}, nil
 }
 
 func (e *embedding) Model() string   { return "guard-v1/" + e.target.Model() }
@@ -84,24 +98,34 @@ func (e *embedding) Embed(ctx context.Context, texts []string) ([][]float32, err
 	if err != nil {
 		return nil, errUnavailable
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, e.endpoint, bytes.NewReader(raw))
+	if err := e.decide(ctx, "/v1/check", "allow-v1", raw); err != nil {
+		if errors.Is(err, errDenied) {
+			return nil, dense.ErrWithheld
+		}
+		return nil, err
+	}
+	return e.target.Embed(ctx, batch)
+}
+
+func (e *Client) decide(ctx context.Context, path, decision string, raw []byte) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, e.endpoint+path, bytes.NewReader(raw))
 	if err != nil {
-		return nil, errUnavailable
+		return errUnavailable
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := e.client.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return ctx.Err()
 		}
-		return nil, errUnavailable
+		return errUnavailable
 	}
 	_ = resp.Body.Close()
 	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusRequestEntityTooLarge {
-		return nil, dense.ErrWithheld
+		return errDenied
 	}
-	if resp.StatusCode != http.StatusNoContent || resp.Header.Get("Humagen-Guard-Decision") != "allow-v1" {
-		return nil, errUnavailable
+	if resp.StatusCode != http.StatusNoContent || resp.Header.Get("Humagen-Guard-Decision") != decision {
+		return errUnavailable
 	}
-	return e.target.Embed(ctx, batch)
+	return nil
 }

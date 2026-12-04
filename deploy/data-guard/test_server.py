@@ -28,9 +28,9 @@ def make_certs(root):
 
 
 def main():
-    root, model, destination = sys.argv[1:]
+    root, model, *destinations = sys.argv[1:]
     root = Path(root)
-    os.environ.update(GUARD_MODEL_DIR=model, GUARD_DESTINATIONS=json.dumps([destination]), TMPDIR=str(root))
+    os.environ.update(GUARD_MODEL_DIR=model, GUARD_DESTINATIONS=json.dumps(destinations), TMPDIR=str(root))
     make_certs(root)
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.load_cert_chain(root / "server.crt", root / "server.key")

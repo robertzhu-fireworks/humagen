@@ -8,6 +8,7 @@ import (
 	"github.com/urmzd/saige/agent/provider/wrapper"
 	saigetypes "github.com/urmzd/saige/agent/types"
 
+	"github.com/urmzd/humagen/internal/dataguard"
 	"github.com/urmzd/humagen/pkg/metrics"
 )
 
@@ -24,8 +25,10 @@ import (
 // takes no hook, so the members are watchedModel here instead: each failure is
 // reported once its retries are spent, which is when the chain moves on.
 type modelWatch struct {
-	log     *slog.Logger
-	metrics *metrics.Set
+	guardRequired bool
+	guard         *dataguard.Client
+	log           *slog.Logger
+	metrics       *metrics.Set
 }
 
 // wrap returns p reporting its failures as the provider named name. A nil

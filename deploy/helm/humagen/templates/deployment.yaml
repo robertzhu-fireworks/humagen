@@ -101,6 +101,7 @@ spec:
             {{- end }}
             {{- if (default dict .Values.dataGuard).enabled }}
             - -require-embedding-guard
+            - -require-chat-guard
             {{- end }}
           env:
             # The workspace lives under the user cache directory, on the volume.

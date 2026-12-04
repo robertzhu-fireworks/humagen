@@ -60,6 +60,7 @@ spec:
             {{- end }}
             {{- if (default dict .Values.dataGuard).enabled }}
             - -require-embedding-guard
+            - -require-chat-guard
             {{- end }}
           env:
             - name: HOME

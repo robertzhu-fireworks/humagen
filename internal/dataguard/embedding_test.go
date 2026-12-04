@@ -48,7 +48,7 @@ func TestOnlyExplicitGuardApprovalReachesTheProvider(t *testing.T) {
 		w.WriteHeader(int(status.Load()))
 	}))
 	t.Cleanup(guard.Close)
-	e := embedding{target: target, client: guard.Client(), endpoint: guard.URL}
+	e := embedding{target, &Client{client: guard.Client(), endpoint: guard.URL}}
 	for _, code := range []int32{204, 200, 403, 500} {
 		status.Store(code)
 		if _, err := e.Embed(t.Context(), []string{"private fixture"}); err == nil {
@@ -74,8 +74,12 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 		t.Skip("set HUMAGEN_TEST_GUARD_PYTHON and HUMAGEN_TEST_GUARD_MODEL to run the pinned offline model")
 	}
 	target, calls := fakeProvider(t)
+	chatCalls := 0
+	chatPeer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { chatCalls++; w.WriteHeader(200) }))
+	defer chatPeer.Close()
+	chatURL := chatPeer.URL + "/v1/chat/completions"
 	dir := t.TempDir()
-	cmd := exec.CommandContext(t.Context(), python, filepath.Join("..", "..", "deploy", "data-guard", "test_server.py"), dir, model, target.Destination())
+	cmd := exec.CommandContext(t.Context(), python, filepath.Join("..", "..", "deploy", "data-guard", "test_server.py"), dir, model, target.Destination(), chatURL)
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -111,6 +115,46 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 	if calls.Load() != 1 {
 		t.Fatalf("provider calls = %d", calls.Load())
 	}
+	client, err := NewClient(origin, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	httpChat := &http.Client{Transport: chatTransport{client, chatPeer.Client().Transport}}
+	chat := func(endpoint, doc string) error {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, endpoint, strings.NewReader(doc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := httpChat.Do(req)
+		if err == nil {
+			resp.Body.Close()
+		}
+		return err
+	}
+	public := `{"model":"test","messages":[{"role":"user","content":"Clouds form when water vapor cools."}],"stream":true}`
+	for _, doc := range []string{
+		`{"messages":[{"role":"developer","content":"My name is Mira Chen."}]}`,
+		`{"messages":[{"role":"assistant","content":"Contact mira\u0040example.invalid."}]}`,
+		`{"messages":[{"role":"tool","content":"Example 4111 1111 1111 1111."}]}`,
+		`{"messages":[{"role":"user","content":[{"type":"text","text":"4111 "},{"type":"text","text":"1111 "},{"type":"text","text":"1111 "},{"type":"text","text":"1111"}]}]}`,
+		`{"messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":"https://example.invalid/file"}}]}]}`,
+		`{"messages":[],"tools":[{"type":"function","function":{"name":"read","description":"My name is Mira Chen.","parameters":{"type":"object"}}}]}`,
+		`{"messages":[],"messages":[{"role":"user","content":"public"}]}`,
+	} {
+		if err := chat(chatURL, doc); !errors.Is(err, errDenied) {
+			t.Fatalf("private or unsupported chat decision: %v", err)
+		}
+	}
+	if err := chat(chatPeer.URL+"/not-allowed/chat/completions", public); !errors.Is(err, errDenied) {
+		t.Fatal("fallback destination allowed")
+	}
+	if chatCalls != 0 {
+		t.Fatal("sensitive chat reached a provider")
+	}
+	if err := chat(chatURL, public); err != nil || chatCalls != 1 {
+		t.Fatalf("public chat: %v, calls %d", err, chatCalls)
+	}
 	// Stop the guard before exercising the same provider again.
 	if err := os.WriteFile(filepath.Join(dir, "stop"), nil, 0600); err != nil {
 		t.Fatal(err)
@@ -123,6 +167,9 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 		t.Fatal("guard audit must include category counts only")
 	}
 	finished = true
+	if err := chat(chatURL, public); !errors.Is(err, errUnavailable) || chatCalls != 1 {
+		t.Fatal("chat reached a provider during outage")
+	}
 	if _, err := e.Embed(context.Background(), []string{"Clouds form."}); !errors.Is(err, errUnavailable) || calls.Load() != 1 {
 		t.Fatal("guard outage reached the provider")
 	}

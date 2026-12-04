@@ -392,6 +392,9 @@ func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credre
 				}
 				ext.Probes[m.Name] = modelProbe(m.Kind, b, keys)
 			default:
+				if watch != nil && watch.guardRequired {
+					return ext, fmt.Errorf("model %q: custom providers lack a guarded transport", m.Name)
+				}
 				fn, err := build[native.ProviderFunc](ctx, o, spec.SlotModels, m.Slot)
 				if err != nil {
 					return ext, err

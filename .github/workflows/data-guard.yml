@@ -3,11 +3,25 @@ on:
   pull_request:
     paths:
       - deploy/data-guard/**
+      - internal/dataguard/**
+      - internal/app/providers.go
+      - internal/app/chat_guard_test.go
+      - internal/app/main.go
+      - internal/app/config.go
+      - internal/platform/model_providers.go
+      - go.mod
       - .github/workflows/data-guard.yml
   push:
     branches: [main]
     paths:
       - deploy/data-guard/**
+      - internal/dataguard/**
+      - internal/app/providers.go
+      - internal/app/chat_guard_test.go
+      - internal/app/main.go
+      - internal/app/config.go
+      - internal/platform/model_providers.go
+      - go.mod
       - .github/workflows/data-guard.yml
 
 permissions:
@@ -15,8 +29,8 @@ permissions:
 
 jobs:
   recall:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -36,3 +50,15 @@ jobs:
           docker run --rm --network none --read-only --cap-drop ALL \
             -v "$RUNNER_TEMP/guard-model:/model:ro" --entrypoint python \
             humagen-data-guard:test -c 'from detector import Detector; Detector("/model").check_recall("recall.json")'
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Verify chat and embedding decisions with the SDKs and a local provider
+        run: |
+          python3.12 -m venv "$RUNNER_TEMP/guard-python"
+          "$RUNNER_TEMP/guard-python/bin/pip" install --only-binary=:all: --require-hashes -r deploy/data-guard/requirements.txt
+          export HUMAGEN_TEST_GUARD_PYTHON="$RUNNER_TEMP/guard-python/bin/python"
+          export HUMAGEN_TEST_GUARD_MODEL="$RUNNER_TEMP/guard-model"
+          export PYTHONDONTWRITEBYTECODE=1
+          go test -race -count=1 ./internal/dataguard ./internal/app -run 'Test(OnlyExplicitGuard|OfflinePrivacyFilter|ChatGuardOnSDKRequests|GuardedFactories)'

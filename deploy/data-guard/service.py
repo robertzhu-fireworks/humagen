@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 from tempfile import gettempdir
 
+from chat import chat_texts, unique
 from detector import Detector, MAX_BYTES
 
 
@@ -16,14 +17,14 @@ def create_app():
     destinations = frozenset(configured)
 
     def app(env, respond):
-        def finish(status, allowed=False):
+        def finish(status, decision=None):
             headers = [("Content-Length", "0"), ("Cache-Control", "no-store")]
-            if allowed:
-                headers.append(("Humagen-Guard-Decision", "allow-v1"))
+            if decision:
+                headers.append(("Humagen-Guard-Decision", decision))
             respond(status, headers)
             return []
 
-        if env["REQUEST_METHOD"] != "POST" or env["PATH_INFO"] != "/v1/check" or env["QUERY_STRING"]:
+        if env["REQUEST_METHOD"] != "POST" or env["PATH_INFO"] not in ("/v1/chat", "/v1/check") or env["QUERY_STRING"]:
             return finish("404 Not Found")
         if env.get("CONTENT_TYPE") != "application/json" or env.get("HTTP_TRANSFER_ENCODING"):
             return finish("400 Bad Request")
@@ -34,17 +35,19 @@ def create_app():
             raw = env["wsgi.input"].read(length)
             if len(raw) != length:
                 return finish("400 Bad Request")
-            req = json.loads(raw)
-            if not isinstance(req, dict) or set(req) != {"destination", "texts"}:
+            chat = env["PATH_INFO"] == "/v1/chat"
+            req = json.loads(raw, object_pairs_hook=unique)
+            if not isinstance(req, dict) or set(req) != {"destination", "document" if chat else "texts"}:
                 return finish("400 Bad Request")
             dest = req["destination"]
             if not isinstance(dest, str) or dest not in destinations:
                 return finish("403 Forbidden")
-            counts = detector.check(req["texts"])
+            texts = chat_texts(dest, req["document"]) if chat else req["texts"]
+            counts = detector.check(texts)
             print(json.dumps({"destination": dest, "counts": dict(counts)}), flush=True)
             if counts:
                 return finish("403 Forbidden")
-            return finish("204 No Content", allowed=True)
+            return finish("204 No Content", decision="chat-allow-v1" if chat else "allow-v1")
         except (ValueError, TypeError, UnicodeError, RecursionError):
             return finish("400 Bad Request")
         except Exception:
