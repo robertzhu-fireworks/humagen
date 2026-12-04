@@ -384,15 +384,14 @@ func serve(o Options, args []string, d serveDefaults) error {
 		return err
 	}
 	maps.Copy(groupRoles, file.roles)
-	if *authMode == "iap" {
+	primarySignIn := *authMode == "iap" || *authMode == "oidc" || *authMode == "okta"
+	if primarySignIn {
 		explicit := len(file.roles) > 0
 		fs.Visit(func(f *flag.Flag) { explicit = explicit || strings.HasSuffix(f.Name, "-group") })
-		if err := checkIAPPolicy(pol, explicit); err != nil {
+		if err := checkPersonPolicy(pol, explicit); err != nil {
 			return err
 		}
-	}
-	if *authMode == "oidc" || *authMode == "okta" {
-		noteOldGroups(groupRoles, o.notes)
+		groupRoles = nil
 	}
 	ac := authConfig{
 		mode: *authMode, addr: *addr, publicURL: *publicURL,
@@ -635,6 +634,9 @@ func serve(o Options, args []string, d serveDefaults) error {
 	postReleaseNotes(p, file.cfg, release.Running(o.Version.Version), o.Changelog, log)
 	// After the agents, so an agent the file or the seed names keeps its
 	// name and a person whose handle would be it gets a suffix.
+	if primarySignIn && authn != nil {
+		authn.UsePrimarySignIn(p.People)
+	}
 	seeGranted(p, *tenant, ac.claimed(), pol, log)
 	extensions, err := fileRunners(ctx, o, file.cfg)
 	if err != nil {

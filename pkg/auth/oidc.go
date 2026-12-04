@@ -137,6 +137,9 @@ func NewVerifier(ctx context.Context, cfg OIDCConfig) (*Verifier, error) {
 	}, nil
 }
 
+// Issuer identifies the authority used for discovery and token verification.
+func (v *Verifier) Issuer() string { return v.cfg.Issuer }
+
 // Policy is what the verifier assigns roles with: the configured policy plus
 // the GroupRoles grants.
 func (v *Verifier) Policy() *Policy { return v.policy }

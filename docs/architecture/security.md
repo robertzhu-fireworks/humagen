@@ -653,41 +653,17 @@ Humagen checks, on every request:
   a non-loopback listener, a non-HTTPS public URL, a malformed audience, or
   `-tenant-claim` in this mode.
 
-The policy receives the subject `iap:<sub>`, for example
-`iap:accounts.google.com:112233445566778899000`. `sub` is Google's id for the
-account. Google never gives it to another account, so a grant cannot pass to
-whoever later holds the same address, and a renamed address keeps its grants.
-The email is kept apart and is never the subject. IAP's assertion carries no
-display name, so a person's name is empty until they set one in their
-preferences.
+Humagen assigns a random person ID within the tenant on first sign-in.
+IAP and Google OIDC share one binding for the verified Google account.
+Other OIDC issuers have separate bindings. The binding stores the person ID under a digest of the issuer and subject.
+Email changes do not affect the binding. A sign-in alone grants no role.
 
-**Under IAP a grant names only a subject, or anyone.** The server refuses to
-start with a grant to an `email domain`, a `group` or a `claim`. A Slack
-click, a GitHub comment and a background run act for a person with no
-sign-in of theirs, so there the server knows only their subject. A grant
-that matched more, with an allow or a deny in its roles, would decide
-differently there than in the console. Decide who may sign in at all with
-IAP's IAM members (for example `domain:example.com`) and `-iap-domain`. IAP
-signs no groups: the group flags' defaults are not applied, and a group flag
-given on purpose (`-admin-group` and the others) or `auth.groups.roles` is
-refused. Every process role checks this, a worker too.
+IAP and OIDC policies grant roles to person IDs. The server and worker reject grants to raw subjects, groups, claims, domains or everyone.
+Explicit group mappings also prevent startup. For a new deployment:
 
-To grant someone a role:
-
-1. Add them to IAP's members, so they can reach the console.
-2. Have them sign in once and open `/api/me`. Any signed-in person may read
-   it, with no role. Copy `subject`.
-3. Add the grant to the policy file and restart:
-
-```text
-role viewer { allow read on * }
-role admin { allow * on * }
-grant viewer to anyone
-grant admin to subject "iap:accounts.google.com:112233445566778899000"
-```
-
-No role is granted by default. `grant ... to anyone` reaches everyone IAP
-lets in.
+1. Admit the person through the identity provider.
+2. Have the person open `/api/me` and copy their `person:` subject.
+3. Verify the recipient before granting a role to that ID in the policy.
 
 Readiness (`/readyz`) waits for a fresh key set from Google, since nobody can
 sign in without one; liveness (`/healthz`) does not.

@@ -527,6 +527,8 @@ func TestIAPRefusesGrantsBeyondSubjects(t *testing.T) {
 		return pol
 	}
 	for _, grant := range []string{
+		`grant viewer to anyone`,
+		`grant viewer to subject "iap:accounts.google.com:1"`,
 		`grant viewer to email domain "urmzd.com"`,
 		`grant outside to email domain "contractor.example"`,
 		`grant viewer to group "ops"`,
@@ -538,7 +540,7 @@ func TestIAPRefusesGrantsBeyondSubjects(t *testing.T) {
 			t.Errorf("%s: %v", grant, err)
 		}
 	}
-	for _, grant := range []string{`grant viewer to subject "iap:accounts.google.com:1"`, `grant viewer to anyone`} {
+	for _, grant := range []string{`grant viewer to subject "person:ABCDEFGHIJKLMNOPQRSTUVWXYZ"`} {
 		c := base
 		c.policy = policy(grant)
 		_, stop, err := newAuthn(t.Context(), c)
@@ -613,10 +615,10 @@ func TestIAPPolicyIsCheckedForEveryRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := serve(Options{}, append([]string{"-role=worker", "-admin-group=ops"}, args...), serveDefaults{})
-	if err == nil || !strings.Contains(err.Error(), "group mapped to a role") {
+	if err == nil || !strings.Contains(err.Error(), "group role mappings") {
 		t.Errorf("an explicit group flag: %v", err)
 	}
-	if err := checkIAPPolicy(auth.DefaultPolicy(), false); err != nil {
+	if err := checkPersonPolicy(auth.DefaultPolicy(), false); err != nil {
 		t.Errorf("the built-in policy, the group flags' defaults: %v", err)
 	}
 }
