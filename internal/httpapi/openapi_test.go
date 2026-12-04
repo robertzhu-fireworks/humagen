@@ -1094,6 +1094,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	exerciseA2AContract(t, c)
 	exerciseEvaluationPolicyContract(t, c)
 	exerciseConnectionContract(t, c)
+	exerciseNamedCredentialContract(t, c, notesServer)
 	exerciseConnectionHealthContract(t, c)
 	exerciseBackgroundContract(t, c)
 	exerciseBigQueryContract(t, c)

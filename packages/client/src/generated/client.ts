@@ -2351,6 +2351,27 @@ address with the caller's bearer token.
     });
   }
 
+  /** Preview a personal server's tools with a selected credential */
+  async reviewPersonToolsWithCredential(credentialId: string, body: PersonToolServer, options?: RequestOptions): Promise<PersonToolServer> {
+    let path = "/api/me/tool-servers/review/{credential_id}";
+    path = path.replace("{credential_id}", encodeURIComponent(String(credentialId)));
+    return this.request<PersonToolServer>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async reviewPersonToolsWithCredentialRaw(credentialId: string, body: PersonToolServer, options?: RequestOptions): Promise<ApiResponse<PersonToolServer>> {
+    let path = "/api/me/tool-servers/review/{credential_id}";
+    path = path.replace("{credential_id}", encodeURIComponent(String(credentialId)));
+    return this.rawRequest<PersonToolServer>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
   /** The caller's own run settings, the tool servers they added for themselves and the memory volume that is theirs. A person who has written nothing has version 0. A machine has none (403). */
   async getPersonContext(options?: RequestOptions): Promise<PersonContext> {
     const path = "/api/me/context";
@@ -10522,6 +10543,25 @@ owns cannot be changed here and answers 409.
 
   async disconnectConnectionRaw(provider: string, options?: RequestOptions): Promise<ApiResponse<void>> {
     let path = "/api/connections/{provider}";
+    path = path.replace("{provider}", encodeURIComponent(String(provider)));
+    return this.rawRequest<void>("DELETE", path, {
+      ...options,
+    });
+  }
+
+  /** Disconnect one personal credential */
+  async disconnectPersonalCredential(credentialId: string, provider: string, options?: RequestOptions): Promise<void> {
+    let path = "/api/connections/{provider}/credentials/{credential_id}";
+    path = path.replace("{credential_id}", encodeURIComponent(String(credentialId)));
+    path = path.replace("{provider}", encodeURIComponent(String(provider)));
+    await this.request<void>("DELETE", path, {
+      ...options,
+    });
+  }
+
+  async disconnectPersonalCredentialRaw(credentialId: string, provider: string, options?: RequestOptions): Promise<ApiResponse<void>> {
+    let path = "/api/connections/{provider}/credentials/{credential_id}";
+    path = path.replace("{credential_id}", encodeURIComponent(String(credentialId)));
     path = path.replace("{provider}", encodeURIComponent(String(provider)));
     return this.rawRequest<void>("DELETE", path, {
       ...options,

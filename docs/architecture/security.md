@@ -653,41 +653,34 @@ Humagen checks, on every request:
   a non-loopback listener, a non-HTTPS public URL, a malformed audience, or
   `-tenant-claim` in this mode.
 
-The policy receives the subject `iap:<sub>`, for example
-`iap:accounts.google.com:112233445566778899000`. `sub` is Google's id for the
-account. Google never gives it to another account, so a grant cannot pass to
-whoever later holds the same address, and a renamed address keeps its grants.
-The email is kept apart and is never the subject. IAP's assertion carries no
-display name, so a person's name is empty until they set one in their
-preferences.
+Humagen assigns a random person ID within the tenant on first sign-in.
+IAP and Google OIDC share one binding for the verified Google account.
+Other OIDC issuers have separate bindings. The binding stores the person ID under a digest of the issuer and subject.
+Email changes do not affect the binding. A sign-in alone grants no role.
 
-**Under IAP a grant names only a subject, or anyone.** The server refuses to
-start with a grant to an `email domain`, a `group` or a `claim`. A Slack
-click, a GitHub comment and a background run act for a person with no
-sign-in of theirs, so there the server knows only their subject. A grant
-that matched more, with an allow or a deny in its roles, would decide
-differently there than in the console. Decide who may sign in at all with
-IAP's IAM members (for example `domain:example.com`) and `-iap-domain`. IAP
-signs no groups: the group flags' defaults are not applied, and a group flag
-given on purpose (`-admin-group` and the others) or `auth.groups.roles` is
-refused. Every process role checks this, a worker too.
+IAP and OIDC policies grant roles to person IDs. The server and worker reject grants to raw subjects, groups, claims, domains or everyone.
+Explicit group mappings also prevent startup. For a new deployment:
 
-To grant someone a role:
+1. Admit the person through the identity provider.
+2. Have the person open `/api/me` and copy their `person:` subject.
+3. Verify the recipient before granting a role to that ID in the policy.
 
-1. Add them to IAP's members, so they can reach the console.
-2. Have them sign in once and open `/api/me`. Any signed-in person may read
-   it, with no role. Copy `subject`.
-3. Add the grant to the policy file and restart:
+To offboard a person, disable their Cloud Identity account and run the following command against the deployment database:
 
-```text
-role viewer { allow read on * }
-role admin { allow * on * }
-grant viewer to anyone
-grant admin to subject "iap:accounts.google.com:112233445566778899000"
+```sh
+humagen authz disable-person -tenant TENANT PERSON_ID
 ```
 
-No role is granted by default. `grant ... to anyone` reaches everyone IAP
-lets in.
+Humagen checks the stored status when a browser reuses a session and when a worker requests a personal credential.
+Workspace OAuth tokens also depend on the person who granted consent.
+Disabling the binding prevents future use in Humagen. The elected leader checks disabled people at startup and every five minutes.
+For supported OAuth servers, it submits both refresh and access tokens to the issuer's RFC 7009 endpoint.
+Humagen retains the encrypted grant after a network failure and retries after restart.
+The worker reports counts for acknowledged grants, pending retries and grants requiring manual revocation.
+Connectors without a trusted grant-scoped revocation endpoint require provider-side action.
+Verify the affected account and the scope before revoking a native grant.
+Google revocation affects the account's grants across all OAuth clients in its project. [Google's revocation documentation](https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke)
+Requests already sent to a provider can finish. Cloud Identity suspension alone does not yet update Humagen's stored status.
 
 Readiness (`/readyz`) waits for a fresh key set from Google, since nobody can
 sign in without one; liveness (`/healthz`) does not.

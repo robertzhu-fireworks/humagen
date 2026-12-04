@@ -102,6 +102,7 @@ const usage = `usage: humagen start [-f PATH] [flags]     run the platform here;
        humagen config check|print -f PATH check a spec, or print it with every default
        humagen config copy-keys           list the console's text branding.copy may replace
        humagen slack manifest [flags]     print the Slack app manifest
+       humagen authz disable-person -tenant TENANT PERSON_ID
        humagen authz check FILE | authz explain [flags] PERMISSION
        humagen version`
 
@@ -388,15 +389,14 @@ func serve(o Options, args []string, d serveDefaults) error {
 		return err
 	}
 	maps.Copy(groupRoles, file.roles)
-	if *authMode == "iap" {
+	primarySignIn := *authMode == "iap" || *authMode == "oidc" || *authMode == "okta"
+	if primarySignIn {
 		explicit := len(file.roles) > 0
 		fs.Visit(func(f *flag.Flag) { explicit = explicit || strings.HasSuffix(f.Name, "-group") })
-		if err := checkIAPPolicy(pol, explicit); err != nil {
+		if err := checkPersonPolicy(pol, explicit); err != nil {
 			return err
 		}
-	}
-	if *authMode == "oidc" || *authMode == "okta" {
-		noteOldGroups(groupRoles, o.notes)
+		groupRoles = nil
 	}
 	ac := authConfig{
 		mode: *authMode, addr: *addr, publicURL: *publicURL,
@@ -447,12 +447,12 @@ func serve(o Options, args []string, d serveDefaults) error {
 		return err
 	}
 	defer closeSandbox()
-	embedder, err := openEmbedder(ctx, o, file, getenv, *requireEmbeddingGuard || *authMode == "iap" || *authMode == "oidc" || *authMode == "okta")
+	embedder, err := openEmbedder(ctx, o, file, getenv, *requireEmbeddingGuard || primarySignIn)
 	if err != nil {
 		return err
 	}
 	guardURL := getenv("HUMAGEN_DATA_GUARD_URL")
-	guardedChat := *requireChatGuard || guardURL != "" || *authMode == "iap" || *authMode == "oidc" || *authMode == "okta"
+	guardedChat := *requireChatGuard || guardURL != "" || primarySignIn
 	blockVoice := guardedChat || *requireEmbeddingGuard
 	transcriber, live, err := openVoice(ctx, o, file, keys, blockVoice)
 	if err != nil {
@@ -534,16 +534,17 @@ func serve(o Options, args []string, d serveDefaults) error {
 		}
 	}()
 	cfg := platform.Config{
-		A2APeers:       file.cfg.System.Spec.A2APeers,
-		A2ACredentials: keys,
-		AgentTracing:   tracePipelines.Agents,
-		PublicURL:      *publicURL,
-		GitHubLinks:    spec.GitHubLinksPublished(*githubLinks, *authMode, *publicURL),
-		ConnectionAuth: connectionAuth,
-		GitHubInstall:  githubInstall,
-		Email:          emailConfiguration(file.cfg.System, *publicURL, keys),
-		Wording:        brand.Wording,
-		Backends:       backends,
+		RequirePrimaryPerson: primarySignIn,
+		A2APeers:             file.cfg.System.Spec.A2APeers,
+		A2ACredentials:       keys,
+		AgentTracing:         tracePipelines.Agents,
+		PublicURL:            *publicURL,
+		GitHubLinks:          spec.GitHubLinksPublished(*githubLinks, *authMode, *publicURL),
+		ConnectionAuth:       connectionAuth,
+		GitHubInstall:        githubInstall,
+		Email:                emailConfiguration(file.cfg.System, *publicURL, keys),
+		Wording:              brand.Wording,
+		Backends:             backends,
 		// A client may keep its secrets in this process's environment, under
 		// the names the operator gave its tenant.
 		Env:        legacy.LookupEnv,
@@ -599,6 +600,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if guardedChat && (len(cfg.AgentOptions) != 0 || cfg.Runtime != nil) {
 		return fmt.Errorf("model: custom turn execution lacks a guarded transport")
 	}
+	cfg.RequirePrimaryPerson = cfg.RequirePrimaryPerson || primarySignIn
 	cfg.BlockVoiceEgress = cfg.BlockVoiceEgress || blockVoice
 	p, err := platform.New(cfg)
 	if err != nil {
@@ -653,6 +655,9 @@ func serve(o Options, args []string, d serveDefaults) error {
 	postReleaseNotes(p, file.cfg, release.Running(o.Version.Version), o.Changelog, log)
 	// After the agents, so an agent the file or the seed names keeps its
 	// name and a person whose handle would be it gets a suffix.
+	if primarySignIn && authn != nil {
+		authn.UsePrimarySignIn(p.People)
+	}
 	seeGranted(p, *tenant, ac.claimed(), pol, log)
 	extensions, err := fileRunners(ctx, o, file.cfg)
 	if err != nil {

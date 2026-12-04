@@ -63,7 +63,9 @@ func (m *Manager) FinalizeSlack(tenant, actor, team, app string) (string, error)
 	}
 	batch := m.records.Batch()
 	batch.DeleteAt(tenant, oldKey, row.Version)
-	batch.Put(tenant, key, encoded)
+	if err := m.changeAccount(batch, tenant, key, &encoded); err != nil {
+		return "", err
+	}
 	if err = batch.Commit(); err != nil {
 		return "", ErrReconnect
 	}

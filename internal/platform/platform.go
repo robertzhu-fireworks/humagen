@@ -121,8 +121,10 @@ var ErrForbidden = errors.New("platform: forbidden")
 // Config is what a running platform needs. Nothing here reads the environment,
 // so a test can build a second platform in the same process.
 type Config struct {
-	A2APeers       map[string]spec.A2APeer
-	A2ACredentials credref.Resolver
+	// RequirePrimaryPerson checks the durable sign-in before releasing personal credentials.
+	RequirePrimaryPerson bool
+	A2APeers             map[string]spec.A2APeer
+	A2ACredentials       credref.Resolver
 	// PublicURL is the configured canonical console URL for trusted backlinks.
 	// It is not an input accepted from an agent or webhook.
 	PublicURL string
@@ -919,7 +921,7 @@ func (p *Platform) executor(groups runtime.ToolGroupSource) (turn.Runtime, error
 	if p.cfg.Runtime != nil {
 		inner := sandbox.Sandboxed(p.cfg.Runtime, sandbox.Plane{Control: plane, Tools: tools},
 			sandbox.WithReplicas(p.slots()), sandbox.WithLogger(p.log))
-		return callExecutor{inner: inner, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood, reviewed: p.reviewedTurn}, nil
+		return callExecutor{checkPerson: p.checkTurnPerson, inner: inner, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood, reviewed: p.reviewedTurn}, nil
 	}
 	exec, err := runtime.NewSandbox(plane, tools, p.Agents.Resolver(),
 		runtime.WithCatalog(p.operationsCatalog(p.cfg.Ext.catalog(p.registryTools()), groups)),
@@ -945,7 +947,7 @@ func (p *Platform) executor(groups runtime.ToolGroupSource) (turn.Runtime, error
 	if err != nil {
 		return nil, fmt.Errorf("platform: sandbox: %w", err)
 	}
-	return callExecutor{inner: exec, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood, reviewed: p.reviewedTurn}, nil
+	return callExecutor{checkPerson: p.checkTurnPerson, inner: exec, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood, reviewed: p.reviewedTurn}, nil
 }
 
 // Invoke accepts an event for the one agent it names and starts its run. The
@@ -1032,7 +1034,7 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	if err := pinInvokedRepositorySkills(&tag, requestedCommands); err != nil {
 		return runs.Run{}, err
 	}
-	if tag, err = p.pinRunContext(tag, edge, project, within); err != nil {
+	if tag, err = p.pinRunContext(ctx, tag, edge, project, within); err != nil {
 		return runs.Run{}, err
 	}
 	if err := p.admit(tag, edge, project, within, client); err != nil {
@@ -1850,6 +1852,9 @@ func (p *Platform) Run(ctx context.Context) error {
 				}
 			}
 		},
+	}
+	if p.cfg.RequirePrimaryPerson && p.ConnectionAuth != nil {
+		singletons["credential offboarding"] = p.runCredentialOffboarding
 	}
 	for _, t := range p.sinks.Triggers() {
 		// The clock fires schedules: once per deployment. Every other

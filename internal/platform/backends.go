@@ -356,6 +356,9 @@ func (p *Platform) openStores(cfg Config) error {
 	// same way.
 	p.Credentials, err = credentials.Open(perRequest, p.secrets)
 	keep("credentials", err)
+	if err == nil && cfg.RequirePrimaryPerson {
+		p.Credentials.RequirePerson(p.People.RequireActive)
+	}
 	p.Accounts = accounts.Open(perRequest)
 	p.connectionHealth = state.NewTable[connectionObservation](perRequest, "connection_health")
 	p.deliveryFailures = state.NewTable[deliveryFailure](perRequest, "delivery_failures")
@@ -377,6 +380,10 @@ func (p *Platform) openStores(cfg Config) error {
 	p.RepoSettings = reposettings.Open(perRequest)
 	if cfg.ConnectionAuth != nil {
 		connectionConfig := *cfg.ConnectionAuth
+		if cfg.RequirePrimaryPerson {
+			connectionConfig.CheckPerson = p.People.RequireActive
+			connectionConfig.RequireMCPAccounts = true
+		}
 		connectionConfig.OnAuthFailure = p.RecordConnectionAuthFailure
 		connectionConfig.OnAuthRecovered = p.ResolveConnectionAuthFailure
 		if connectionConfig.Log == nil {

@@ -96,16 +96,24 @@ func (p *Platform) resolveSettings(tenant, project string, within []string, pers
 		}
 		below = append(below, own.Run)
 	}
-	return runsettings.Resolve(layers.workspace, below...), nil
+	resolved := runsettings.Resolve(layers.workspace, below...)
+	// A person or ancestor may narrow a project grant. Neither may create one.
+	if project == "" || layers.projects[project].Ceilings.Credentials == nil {
+		resolved.Ceilings.Credentials = nil
+	}
+	return resolved, nil
 }
 
 // pinRunContext writes the run's context into its tag. Whatever the tag
 // said about one is dropped first: only the platform pins a context.
-func (p *Platform) pinRunContext(tag event.Envelope, edge call.Edge, project string, within []string) (event.Envelope, error) {
+func (p *Platform) pinRunContext(ctx context.Context, tag event.Envelope, edge call.Edge, project string, within []string) (event.Envelope, error) {
 	var c runctx.Context
 	if edge.Parent != "" {
 		parent, err := p.callerContext(tag.Tenant, edge.Parent)
 		if err != nil {
+			return tag, err
+		}
+		if err := p.requireRunPerson(ctx, tag.Tenant, parent.Person, wire.Origin(tag), runs.ClientOf(tag)); err != nil {
 			return tag, err
 		}
 		own, err := p.resolveSettings(tag.Tenant, project, within, parent.Person)
@@ -115,6 +123,9 @@ func (p *Platform) pinRunContext(tag event.Envelope, edge call.Edge, project str
 		c = parent.Narrow(own.Ceilings)
 	} else {
 		person := p.operationTagPerson(tag, edge)
+		if err := p.requireRunPerson(ctx, tag.Tenant, person, wire.Origin(tag), runs.ClientOf(tag)); err != nil {
+			return tag, err
+		}
 		var err error
 		if c, err = p.newRunContext(tag.Tenant, project, within, person); err != nil {
 			return tag, err
@@ -129,6 +140,50 @@ func (p *Platform) pinRunContext(tag event.Envelope, edge call.Edge, project str
 		return tag, err
 	}
 	return p.pinPromptLayers(tag, project, c.Person, edge.Parent)
+}
+
+// requireRunPerson applies the same identity rule at admission and when a
+// worker resumes durable work created under an earlier deployment policy.
+func (p *Platform) requireRunPerson(ctx context.Context, tenant, person, origin, client string) error {
+	if !p.cfg.RequirePrimaryPerson || person == "" {
+		return nil
+	}
+	if origin == runs.OriginGitHub || origin == runs.OriginSlack || client != "" {
+		return fmt.Errorf("%w: a connector cannot act for a person under primary sign-in", ErrForbidden)
+	}
+	return p.People.RequireActive(ctx, tenant, person)
+}
+
+func (p *Platform) checkTurnPerson(ctx context.Context, req runtime.Request, tag event.Envelope) error {
+	if !p.cfg.RequirePrimaryPerson {
+		return nil
+	}
+	c, err := requestContext(req)
+	if err != nil {
+		return err
+	}
+	person := c.Person
+	if person == "" {
+		person = personOf(wire.ActorOf(tag))
+	}
+	if req.Lineage.ParentRun != "" {
+		root, err := p.Runs.Get(req.Tenant, req.Lineage.Root)
+		if err != nil {
+			return fmt.Errorf("%w: cannot verify the root run", ErrForbidden)
+		}
+		rootPerson := p.operationPerson(root)
+		if person != "" && person != rootPerson {
+			return fmt.Errorf("%w: the child run cannot change its person", ErrForbidden)
+		}
+		person = rootPerson
+		if err := p.requireRunPerson(ctx, req.Tenant, person, root.Origin, root.Client); err != nil {
+			return err
+		}
+	} else if person == "" && req.RunID != "" {
+		// Older turns can carry the person only in the run ledger.
+		_, person = p.operationPlace(req)
+	}
+	return p.requireRunPerson(ctx, req.Tenant, person, req.Origin, req.Meta[runs.MetaClient])
 }
 
 func (p *Platform) personContext(tenant, person string) (personctx.Context, error) {
@@ -309,6 +364,9 @@ func (p *Platform) SetPersonContext(_ context.Context, who auth.Principal, in pe
 			if err != nil || t.URL != endpoint || t.Credential != "" {
 				return personctx.Context{}, fmt.Errorf("%w: OAuth connection does not match this server", personctx.ErrInvalid)
 			}
+		}
+		if p.cfg.RequirePrimaryPerson && t.Credential != "" {
+			return personctx.Context{}, errCredentialConsent
 		}
 		if t.Credential != "" && !p.refAllowed(who.Tenant, who.Subject, t.Credential) {
 			return personctx.Context{}, fmt.Errorf("%w: MCP %q: %w", personctx.ErrInvalid, t.Name, errPersonRef)

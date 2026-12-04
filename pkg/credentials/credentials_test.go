@@ -10,6 +10,7 @@ import (
 
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/credentials"
+	"github.com/urmzd/humagen/pkg/people"
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/state/statetest"
 )
@@ -260,4 +261,48 @@ func list(t *testing.T, s *credentials.Store, tenant, subject string) []credenti
 		t.Fatal(err)
 	}
 	return got
+}
+
+func TestDisabledPersonLosesReferencesAndValuesAcrossReplicas(t *testing.T) {
+	statetest.Processes(t, func(t *testing.T, a, b state.Store) {
+		dir, err := people.Open(a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		worker, err := people.Open(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := t.Context()
+		id, err := dir.SignIn(ctx, "acme", "issuer", "ada")
+		if err != nil {
+			t.Fatal(err)
+		}
+		secrets, err := clients.OpenSecrets(a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		api := open(t, a, secrets)
+		api.RequirePerson(dir.RequireActive)
+		reader := open(t, b, secrets)
+		reader.RequirePerson(worker.RequireActive)
+		if _, err := api.Put("acme", id, "files", credentials.Input{Ref: "env:FILES"}, at); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := api.Put("acme", id, "mail", credentials.Input{Value: token}, at); err != nil {
+			t.Fatal(err)
+		}
+		if err := people.DisableSignIn(ctx, a, "acme", id); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok, err := reader.Get("acme", id, "files"); ok || !errors.Is(err, people.ErrDisabled) {
+			t.Fatalf("disabled reference: %v", err)
+		}
+		if v, ok, err := reader.Value("acme", id, "mail"); ok || v != "" || !errors.Is(err, people.ErrDisabled) {
+			t.Fatalf("disabled value: %v", err)
+		}
+		if _, err := api.Put("acme", id, "more", credentials.Input{Value: token}, at); !errors.Is(err, people.ErrDisabled) {
+			t.Fatalf("disabled enrollment: %v", err)
+		}
+	})
 }

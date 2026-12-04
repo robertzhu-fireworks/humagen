@@ -127,8 +127,9 @@ func (p *Platform) resolveCallPart(ctx context.Context, tenant string, part call
 // callExecutor adapts explicit helper messages to the turn's history and
 // request. It composes the sandbox; it never owns an agent loop.
 type callExecutor struct {
-	bind  func(context.Context, runtime.Request) func()
-	inner turn.Runtime
+	checkPerson func(context.Context, runtime.Request, event.Envelope) error
+	bind        func(context.Context, runtime.Request) func()
+	inner       turn.Runtime
 	// resolve puts in place what the platform decides about the pinned
 	// definition before the turn reads it: a workspace's model policy for
 	// the one an agent names, the knowledge sources the run's project chain
@@ -223,6 +224,11 @@ func (e callExecutor) Turn(ctx context.Context, def turn.Pinned, in turn.Input, 
 			e.release(req)
 		}
 	}()
+	if e.checkPerson != nil {
+		if err := e.checkPerson(ctx, req, in.Trigger); err != nil {
+			return turn.Result{}, err
+		}
+	}
 	if raw := wire.Meta(in.Trigger)[wire.MetaRepositoryGuidance]; e.repository != nil && raw != "" {
 		repository, err := e.repository(ctx, req.Tenant, def.Name, raw)
 		if err != nil {

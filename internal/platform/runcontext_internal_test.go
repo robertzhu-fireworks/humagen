@@ -114,7 +114,7 @@ func TestARetrySeesThePinnedContext(t *testing.T) {
 	if err := p.SetRunSettings("acme", runsettings.Layer{Preferences: runsettings.Preferences{Model: "anthropic/b"}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	tag, err := p.pinRunContext(retryTag(), callRoot(), "", nil)
+	tag, err := p.pinRunContext(t.Context(), retryTag(), callRoot(), "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

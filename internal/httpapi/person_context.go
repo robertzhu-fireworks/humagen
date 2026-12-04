@@ -38,7 +38,7 @@ func (s *Server) reviewPersonTools(w http.ResponseWriter, r *http.Request, who a
 	if !decode(w, r, &body) {
 		return
 	}
-	tools, err := s.P.DiscoverPersonTools(r.Context(), who, body)
+	tools, err := s.P.ReviewPersonTools(r.Context(), who, body, r.PathValue("credential_id"))
 	if err != nil {
 		s.problem(w, err)
 		return
