@@ -96,10 +96,10 @@ test("the way out or in is at the foot from the first frame, not after the act",
 test("the name arrives with the cubes and lands before the subtitle", () => {
   const html = splash();
   const css = styles(html).join("\n");
-  assert.doesNotMatch(html, /splash-rule|splash-flip|splash-name-mask/);
+  assert.doesNotMatch(html, /splash-rule|splash-flip|splash-name-mask|splash-name-panels/);
   assert.match(
     html,
-    /aria-hidden="true" class="splash-name-panels [^"]*hidden[^"]*motion-safe:grid"/,
+    /aria-hidden="true" class="splash-name-soft [^"]*hidden[^"]*motion-safe:block[^"]*"/,
   );
   const [, duration, start] = css.match(/splash-arrive (\d+)ms [^)]*\) (\d+)ms/) ?? [];
   const [, settleDuration, settleStart] = css.match(/splash-settle (\d+)ms [^)]*\) (\d+)ms/) ?? [];
@@ -135,7 +135,7 @@ test("a card that waits on a person after the intro moves nothing at all", () =>
     assert.equal(styles(html).length, 0, `${name} carries a stylesheet`);
     assert.doesNotMatch(
       html,
-      /class="(?:[^"]*\s)?splash-(?:card|name(?:-flight|-panels)?|soon)(?=[\s"])/,
+      /class="(?:[^"]*\s)?splash-(?:card|name(?:-flight|-soft)?|soon)(?=[\s"])/,
       `${name} has a part that moves`,
     );
   }

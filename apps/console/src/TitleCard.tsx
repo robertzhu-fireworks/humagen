@@ -9,6 +9,9 @@ import { TitleIntro } from "./pages.ts";
 import { syncThemeColor } from "./standalone.ts";
 import { primary } from "./ui.tsx";
 
+const cardName =
+  "text-[calc(var(--splash-mark)*var(--splash-name))] leading-none font-semibold tracking-tight text-aui-fg";
+
 /*
  * The title card: every page in place of the console (no role, signed out,
  * a sign-in that did not finish, the platform not reachable), one layout:
@@ -90,21 +93,15 @@ export function CardFrame({
         <div
           className={`${moving ? "splash-name-flight relative" : ""} mt-[calc(var(--splash-mark)*var(--splash-name-gap))]`}
         >
+          <h1 className={`${moving ? "splash-name" : ""} ${cardName}`}>{branding.name}</h1>
           {moving && (
             <span
               aria-hidden="true"
-              className="splash-name-panels pointer-events-none absolute -inset-x-3 -inset-y-1 hidden grid-cols-4 gap-0.5 motion-safe:grid"
+              className={`splash-name-soft pointer-events-none absolute inset-0 hidden opacity-0 blur-[0.2rem] motion-safe:block ${cardName}`}
             >
-              {[0, 1, 2, 3].map((panel) => (
-                <span key={panel} className="rounded-md bg-aui-fg" />
-              ))}
+              {branding.name}
             </span>
           )}
-          <h1
-            className={`${moving ? "splash-name" : ""} text-[calc(var(--splash-mark)*var(--splash-name))] leading-none font-semibold tracking-tight text-aui-fg`}
-          >
-            {branding.name}
-          </h1>
         </div>
         <p
           className={`${moving ? "splash-soon" : ""} mt-4 min-h-12 max-w-md text-aui-base leading-6 text-balance text-aui-muted`}
