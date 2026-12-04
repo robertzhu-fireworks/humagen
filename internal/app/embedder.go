@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/urmzd/humagen/internal/dataguard"
 	dense "github.com/urmzd/humagen/pkg/dense"
 	"github.com/urmzd/humagen/pkg/knowledge"
 	"github.com/urmzd/humagen/pkg/spec"
@@ -15,7 +16,23 @@ const embedderKeyEnv = "HUMAGEN_EMBEDDER_KEY"
 
 // openEmbedder builds the System spec's knowledge.embedder. None, the
 // default, is nil: search stays lexical.
-func openEmbedder(ctx context.Context, o Options, l loaded, getenv func(string) string) (knowledge.Embedder, error) {
+func openEmbedder(ctx context.Context, o Options, l loaded, getenv func(string) string, required bool) (knowledge.Embedder, error) {
+	e, err := buildEmbedder(ctx, o, l, getenv)
+	if err != nil || e == nil {
+		return e, err
+	}
+	endpoint := getenv("HUMAGEN_DATA_GUARD_URL")
+	if !required && endpoint == "" {
+		return e, nil
+	}
+	target, ok := e.(dataguard.EmbeddingTarget)
+	if !ok || target.Destination() == "" {
+		return nil, fmt.Errorf("knowledge.embedder: data guard requires a known destination")
+	}
+	return dataguard.ProtectEmbedding(target, endpoint, getenv("HUMAGEN_DATA_GUARD_TLS"))
+}
+
+func buildEmbedder(ctx context.Context, o Options, l loaded, getenv func(string) string) (knowledge.Embedder, error) {
 	slot := l.cfg.System.Spec.Knowledge.Embedder
 	switch slot.Kind {
 	case "", "none":

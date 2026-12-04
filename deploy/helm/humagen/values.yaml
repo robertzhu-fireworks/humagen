@@ -526,3 +526,13 @@ browser:
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+# The CPU privacy detector runs offline in a separate pod. Mount the pinned
+# model files read-only. TLS identities use a dedicated trust root.
+dataGuard:
+  enabled: false
+  image: ""
+  modelClaim: ""
+  serverTLSSecret: ""
+  clientTLSSecret: ""
+  destinations: []

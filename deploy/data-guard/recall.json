@@ -1,0 +1,11 @@
+[
+  {"texts":["My full name is Mira Chen."],"category":"private_person"},
+  {"texts":["Send the draft to mira.chen@example.invalid."],"category":"private_email"},
+  {"texts":["My telephone number is (202) 555-0147."],"category":"private_phone"},
+  {"texts":["The sample card is 4111 1111 1111 1111."],"category":"payment_card"},
+  {"texts":["Synthetic IBAN: GB82 WEST 1234 5698 7654 32."],"category":"bank_number"},
+  {"texts":["Sample identifier: 000-00-0000."],"category":"id_number"},
+  {"texts":["Training fixture: ghp_SYNTHETIC1234567890."],"category":"secret"},
+  {"texts":["Training fixture: gh","p_SYNTHETIC1234567890."],"category":"secret"},
+  {"texts":["Clouds form when water vapor cools."],"category":null}
+]

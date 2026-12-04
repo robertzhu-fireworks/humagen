@@ -18,6 +18,9 @@ var ErrInvalid = errors.New("knowledge: invalid")
 // finite number. Callers wrap the embedder's own error in it.
 var ErrEmbedding = errors.New("knowledge: embedding failed")
 
+// ErrWithheld leaves a denied batch unindexed while other batches can proceed.
+var ErrWithheld = errors.New("embedding withheld by policy")
+
 // tokenize splits text into lowercase words of letters and digits.
 func tokenize(text string) []string {
 	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {

@@ -20,13 +20,13 @@ func embedderFrom(t *testing.T, kind string, block any) loaded {
 func TestTheSpecChoosesTheEmbedder(t *testing.T) {
 	ctx := context.Background()
 	none := func(string) string { return "" }
-	if e, err := openEmbedder(ctx, Options{}, embedderFrom(t, "none", nil), none); err != nil || e != nil {
+	if e, err := openEmbedder(ctx, Options{}, embedderFrom(t, "none", nil), none, false); err != nil || e != nil {
 		t.Fatalf("none: %v %v", e, err)
 	}
-	if e, err := openEmbedder(ctx, Options{}, loaded{}, none); err != nil || e != nil {
+	if e, err := openEmbedder(ctx, Options{}, loaded{}, none, false); err != nil || e != nil {
 		t.Fatalf("no file: %v %v", e, err)
 	}
-	e, err := openEmbedder(ctx, Options{}, embedderFrom(t, "hashing", spec.HashingEmbedder{Dimensions: 64}), none)
+	e, err := openEmbedder(ctx, Options{}, embedderFrom(t, "hashing", spec.HashingEmbedder{Dimensions: 64}), none, false)
 	if err != nil || e == nil || e.Dimensions() != 64 {
 		t.Fatalf("hashing: %v %v", e, err)
 	}
@@ -36,8 +36,16 @@ func TestTheSpecChoosesTheEmbedder(t *testing.T) {
 		}
 		return ""
 	}
-	e, err = openEmbedder(ctx, Options{}, embedderFrom(t, "openai", spec.OpenAIEmbedder{BaseURL: "http://127.0.0.1:1/v1", Model: "m", Dimensions: 8}), key)
+	e, err = openEmbedder(ctx, Options{}, embedderFrom(t, "openai", spec.OpenAIEmbedder{BaseURL: "http://127.0.0.1:1/v1", Model: "m", Dimensions: 8}), key, false)
 	if err != nil || e == nil || e.Dimensions() != 8 {
 		t.Fatalf("openai: %v %v", e, err)
+	}
+}
+
+func TestPrimaryDeploymentCannotUseAnUnguardedEmbedder(t *testing.T) {
+	none := func(string) string { return "" }
+	e, err := openEmbedder(t.Context(), Options{}, embedderFrom(t, "openai", spec.OpenAIEmbedder{BaseURL: "https://example.invalid", Model: "m", Dimensions: 8}), none, true)
+	if err == nil || e != nil {
+		t.Fatal("configured a direct embedding provider without a data guard")
 	}
 }

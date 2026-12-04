@@ -67,6 +67,8 @@ func NewHashing(dims int) *Hashing {
 var _ Embedder = (*Hashing)(nil)
 
 // Dimensions is the width chosen at construction.
+func (h *Hashing) Destination() string { return "local:hashing" }
+
 func (h *Hashing) Dimensions() int { return h.dims }
 
 // Model names the algorithm and its width, both of which decide the space.
@@ -220,6 +222,8 @@ func NewHTTP(cfg HTTPConfig) (*HTTP, error) {
 func refuseEmbeddingRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 // Dimensions is the configured width.
+func (h *HTTP) Destination() string { return h.url }
+
 func (h *HTTP) Dimensions() int { return h.cfg.Dimensions }
 
 // Model is the provider's model name. The endpoint is not part of it: the same

@@ -46,8 +46,9 @@ type VertexConfig struct {
 // than it produces returns vectors that are not, and the dense arm compares
 // them by dot product.
 type Vertex struct {
-	cfg   VertexConfig
-	embed func(ctx context.Context, model string, contents []*genai.Content, config *genai.EmbedContentConfig) (*genai.EmbedContentResponse, error)
+	destination string
+	cfg         VertexConfig
+	embed       func(ctx context.Context, model string, contents []*genai.Content, config *genai.EmbedContentConfig) (*genai.EmbedContentResponse, error)
 }
 
 var _ Embedder = (*Vertex)(nil)
@@ -78,10 +79,13 @@ func NewVertex(ctx context.Context, cfg VertexConfig) (*Vertex, error) {
 		}
 		// Keep the ADC transport built by the SDK and bind requests to its configured destination.
 		client.ClientConfig().HTTPClient.CheckRedirect = refuseEmbeddingRedirect
+		v.destination = client.ClientConfig().HTTPOptions.BaseURL
 		v.embed = client.Models.EmbedContent
 	}
 	return v, nil
 }
+
+func (v *Vertex) Destination() string { return v.destination }
 
 func (v *Vertex) Dimensions() int { return v.cfg.Dimensions }
 

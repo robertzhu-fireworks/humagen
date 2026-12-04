@@ -370,3 +370,7 @@ state at tailscale.proxy.stateDir.
     {{- toYaml . | nindent 4 }}
     {{- end }}
 {{- end -}}
+
+{{- define "humagen.dataGuardName" -}}
+{{ printf "%s-data-guard" (include "humagen.fullname" . | trunc 52 | trimSuffix "-") }}
+{{- end -}}

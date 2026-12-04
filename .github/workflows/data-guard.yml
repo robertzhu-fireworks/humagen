@@ -1,0 +1,38 @@
+name: Data guard recall
+on:
+  pull_request:
+    paths:
+      - deploy/data-guard/**
+      - .github/workflows/data-guard.yml
+  push:
+    branches: [main]
+    paths:
+      - deploy/data-guard/**
+      - .github/workflows/data-guard.yml
+
+permissions:
+  contents: read
+
+jobs:
+  recall:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Fetch pinned detector artifacts
+        run: |
+          mkdir -p "$RUNNER_TEMP/guard-model"
+          revision=7ffa9a043d54d1be65afb281eddf0ffbe629385b
+          for file in tokenizer.json onnx/model_q4.onnx onnx/model_q4.onnx_data; do
+            curl --fail --silent --show-error --location --retry 3 \
+              "https://huggingface.co/openai/privacy-filter/resolve/$revision/$file" \
+              --output "$RUNNER_TEMP/guard-model/${file##*/}"
+          done
+      - name: Verify the model hashes and run the offline recall gate
+        run: |
+          docker build -t humagen-data-guard:test deploy/data-guard
+          docker run --rm --network none --read-only --cap-drop ALL \
+            -v "$RUNNER_TEMP/guard-model:/model:ro" --entrypoint python \
+            humagen-data-guard:test -c 'from detector import Detector; Detector("/model").check_recall("recall.json")'

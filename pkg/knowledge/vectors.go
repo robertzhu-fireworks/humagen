@@ -168,6 +168,9 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 				bctx, cancel := context.WithTimeout(ctx, batchTimeout)
 				vectors, err := d.embedder.Embed(bctx, texts)
 				cancel()
+				if errors.Is(err, dense.ErrWithheld) {
+					continue
+				}
 				if err == nil && len(vectors) != len(texts) {
 					err = dense.ErrEmbedding
 				}

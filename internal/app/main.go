@@ -231,6 +231,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if authDefault == "" {
 		authDefault = "oidc"
 	}
+	requireEmbeddingGuard := fs.Bool("require-embedding-guard", false, "require a verified data guard decision for every configured embedding provider")
 	authMode := fs.String("auth", authDefault, `who may call: "oidc" (or "okta") for SSO; "tailscale" behind local Tailscale Serve; "iap" behind Google Cloud Identity-Aware Proxy; "mock" for the loopback development identity provider; "dev" for a loopback preview with no sign-in`)
 	tenant := fs.String("tenant", "default", "tenant every caller is confined to, unless -tenant-claim is set")
 	tenantClaim := fs.String("tenant-claim", "", "token claim that carries the caller's tenant")
@@ -443,7 +444,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		return err
 	}
 	defer closeSandbox()
-	embedder, err := openEmbedder(ctx, o, file, getenv)
+	embedder, err := openEmbedder(ctx, o, file, getenv, *requireEmbeddingGuard || *authMode == "iap" || *authMode == "oidc" || *authMode == "okta")
 	if err != nil {
 		return err
 	}
