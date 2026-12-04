@@ -310,6 +310,9 @@ func (p *Platform) SetPersonContext(_ context.Context, who auth.Principal, in pe
 				return personctx.Context{}, fmt.Errorf("%w: OAuth connection does not match this server", personctx.ErrInvalid)
 			}
 		}
+		if p.cfg.RequirePrimaryPerson && t.Credential != "" {
+			return personctx.Context{}, errCredentialConsent
+		}
 		if t.Credential != "" && !p.refAllowed(who.Tenant, who.Subject, t.Credential) {
 			return personctx.Context{}, fmt.Errorf("%w: MCP %q: %w", personctx.ErrInvalid, t.Name, errPersonRef)
 		}

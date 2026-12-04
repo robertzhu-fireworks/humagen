@@ -97,6 +97,9 @@ func (p *Platform) DiscoverPersonTools(ctx context.Context, who auth.Principal, 
 	if !resolved.Ceilings.AllowsToolServer(server.Host()) {
 		return nil, fmt.Errorf("%w: %s", ErrForbidden, p.toolHostRefusal(resolved.Ceilings.ToolServers))
 	}
+	if p.cfg.RequirePrimaryPerson && server.Credential != "" {
+		return nil, errCredentialConsent
+	}
 	if server.Credential != "" && !p.refAllowed(who.Tenant, who.Subject, server.Credential) {
 		return nil, fmt.Errorf("%w: %w", personctx.ErrInvalid, errPersonRef)
 	}

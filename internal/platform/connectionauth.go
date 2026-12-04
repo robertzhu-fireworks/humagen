@@ -289,6 +289,9 @@ func (p *Platform) connectionAllowed(who auth.Principal, name string) (Connectio
 	return c, nil
 }
 func (p *Platform) BeginConnection(ctx context.Context, who auth.Principal, name string) (connectionauth.Authorization, error) {
+	if p.cfg.RequirePrimaryPerson {
+		return connectionauth.Authorization{}, ErrAccountInConsole
+	}
 	return p.AuthorizeConnection(ctx, who, name, ConnectionAuthorizationInput{})
 }
 func (p *Platform) AuthorizeConnection(ctx context.Context, who auth.Principal, name string, in ConnectionAuthorizationInput) (connectionauth.Authorization, error) {

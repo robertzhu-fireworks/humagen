@@ -58,16 +58,19 @@ type Authn struct {
 }
 
 type session struct {
-	who     auth.Principal
-	expires time.Time
+	credentials map[string]credentialConsent
+	who         auth.Principal
+	expires     time.Time
 }
 
 // login is one sign-in in flight, keyed by its state parameter.
 type login struct {
-	nonce    string
-	verifier string
-	returnTo string
-	expires  time.Time
+	credential *credentialChallenge
+	started    time.Time
+	nonce      string
+	verifier   string
+	returnTo   string
+	expires    time.Time
 }
 
 // NewAuthn returns an authenticator for a verified identity provider.
@@ -238,31 +241,32 @@ func (a *Authn) handleLogin(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusFound)
 		return
 	}
-	state, nonce, verifier := token(), token(), oauth2.GenerateVerifier()
+	http.Redirect(w, r, a.loginURL(w, login{returnTo: safeReturn(r.URL.Query().Get("return_to"))}), http.StatusFound)
+}
+
+// loginURL records the challenge before returning the configured issuer URL.
+func (a *Authn) loginURL(w http.ResponseWriter, l login) string {
+	state := token()
+	l.nonce, l.verifier = token(), oauth2.GenerateVerifier()
+	l.started = a.clock()
+	l.expires = l.started.Add(loginTTL)
 	a.mu.Lock()
 	if a.logins == nil {
 		a.logins = map[string]login{}
 	}
-	now := a.clock()
-	for k, l := range a.logins {
-		if now.After(l.expires) {
+	for k, old := range a.logins {
+		if !l.started.Before(old.expires) {
 			delete(a.logins, k)
 		}
 	}
-	a.logins[state] = login{
-		nonce: nonce, verifier: verifier,
-		returnTo: safeReturn(r.URL.Query().Get("return_to")),
-		expires:  now.Add(loginTTL),
-	}
+	a.logins[state] = l
 	a.mu.Unlock()
-
-	// The state also goes in a cookie, so the callback can tell that the
-	// browser finishing the flow is the browser that started it.
 	a.setCookie(w, "humagen_login", state, loginTTL)
-	http.Redirect(w, r, a.OAuth.AuthCodeURL(state,
-		oauth2.SetAuthURLParam("nonce", nonce),
-		oauth2.S256ChallengeOption(verifier),
-	), http.StatusFound)
+	opts := []oauth2.AuthCodeOption{oauth2.SetAuthURLParam("nonce", l.nonce), oauth2.S256ChallengeOption(l.verifier)}
+	if l.credential != nil {
+		opts = append(opts, oauth2.SetAuthURLParam("max_age", "0"), oauth2.SetAuthURLParam("prompt", "login"))
+	}
+	return a.OAuth.AuthCodeURL(state, opts...)
 }
 
 // handleCallback finishes a sign-in.
@@ -303,6 +307,10 @@ func (a *Authn) handleCallback(w http.ResponseWriter, r *http.Request) {
 		a.signInProblem(w, r, "unverified", "sign-in could not be verified", http.StatusForbidden)
 		return
 	}
+	if l.credential != nil {
+		a.finishCredentialChallenge(w, r, who, l.credential)
+		return
+	}
 	if _, err := a.bindPerson(r.Context(), who); err != nil {
 		http.Error(w, "sign-in could not be recorded", http.StatusServiceUnavailable)
 		return
@@ -326,6 +334,9 @@ func (a *Authn) exchange(ctx context.Context, code string, l login) (auth.Princi
 	raw, _ := tok.Extra("id_token").(string)
 	if raw == "" {
 		return auth.Principal{}, errors.New("httpapi: provider returned no id token")
+	}
+	if l.credential != nil {
+		return a.Verifier.FreshIDToken(ctx, raw, l.nonce, l.started, a.clock())
 	}
 	return a.Verifier.IDToken(ctx, raw, l.nonce)
 }

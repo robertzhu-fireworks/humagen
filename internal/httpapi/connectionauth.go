@@ -61,6 +61,11 @@ func (s *Server) listConnectionPresets(w http.ResponseWriter, r *http.Request, w
 	ok(w, http.StatusOK, out)
 }
 func (s *Server) authorizeConnection(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	primary := s.Authn != nil && s.Authn.primary != nil
+	if primary && (!s.browserCall(r) || who.Kind != auth.User || s.Authn.OAuth == nil || s.Authn.Verifier == nil) {
+		fail(w, http.StatusForbidden, "Adding a credential requires a fresh primary sign-in.")
+		return
+	}
 	var input platform.ConnectionAuthorizationInput
 	if r.ContentLength != 0 {
 		if !decode(w, r, &input) {
@@ -89,11 +94,26 @@ func (s *Server) authorizeConnection(w http.ResponseWriter, r *http.Request, who
 		s.problem(w, err)
 		return
 	}
+	if primary {
+		w.Header().Set("Cache-Control", "no-store")
+		out.URL, err = s.Authn.credentialLoginURL(w, r, out)
+		if err != nil {
+			s.problem(w, err)
+			return
+		}
+	}
 	ok(w, http.StatusOK, out)
 }
 func (s *Server) completeConnection(w http.ResponseWriter, r *http.Request, who auth.Principal) {
 	var body ConnectionCallback
 	if !decode(w, r, &body) {
+		return
+	}
+	if s.Authn != nil && s.Authn.primary != nil && (!s.browserCall(r) || who.Kind != auth.User || !s.Authn.spendCredentialConsent(r, r.PathValue("provider"), body.State)) {
+		if platform.IsAccountLink(r.PathValue("provider")) {
+			s.P.EndAccountLink(who, body.State, "POST /api/connections/{provider}/callback")
+		}
+		fail(w, http.StatusForbidden, "Adding a credential requires a fresh primary sign-in.")
 		return
 	}
 	var err error

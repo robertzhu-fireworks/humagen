@@ -476,6 +476,8 @@ func (p *Platform) personScoped(ctx context.Context, tenant, name string) (toolp
 // not have.
 var ErrProviderNotFound = errors.New("platform: tool provider not found")
 
+var errCredentialConsent = fmt.Errorf("%w: this deployment requires provider consent to add a personal credential", ErrForbidden)
+
 // ConnectTool gives the caller's own credential for a person-scoped provider, in
 // place of the one they had. A person gives it for themselves only: the
 // route takes no subject, and a machine has no credentials of its own.
@@ -494,6 +496,10 @@ func (p *Platform) ConnectTool(ctx context.Context, who auth.Principal, provider
 	}
 	if who.Kind == auth.Machine {
 		return ToolCredential{}, fmt.Errorf("%w: a machine has no credentials of its own; each person connects theirs", ErrForbidden)
+	}
+	// A pasted secret or reference carries no proof of the provider account.
+	if p.cfg.RequirePrimaryPerson {
+		return ToolCredential{}, errCredentialConsent
 	}
 	if err := in.Check(); err != nil {
 		return ToolCredential{}, err
