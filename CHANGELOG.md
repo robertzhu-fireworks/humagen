@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.255.0 (2026-12-04)
+
+### Features
+
+- **slack**: publish the Slack app bundle to npm as humagen-slack (#713) ([96286ba](https://github.com/urmzd/humagen/commit/96286ba27cfb04dd4d2a83cde489791adafea6f0))
+
+### Misc
+
+- **files**: verify durable working files across a restart (#712) ([0247c36](https://github.com/urmzd/humagen/commit/0247c36e36aaeb4baacd1f957a85047f764e04b7))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.254.1...v0.255.0)
+
+
 ## 0.254.1 (2026-12-03)
 
 ### Bug Fixes
