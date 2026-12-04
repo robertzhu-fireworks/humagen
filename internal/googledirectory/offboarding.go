@@ -25,11 +25,11 @@ func NewReader(ctx context.Context, reader string) (*directory.Service, error) {
 		TargetPrincipal: reader, Scopes: []string{directory.AdminDirectoryUserReadonlyScope}, Lifetime: 10 * time.Minute,
 	})
 	if err != nil {
-		return nil, errors.New("Google Directory workload identity unavailable")
+		return nil, errors.New("directory sync: workload identity unavailable")
 	}
 	svc, err := directory.NewService(ctx, option.WithTokenSource(token))
 	if err != nil {
-		return nil, errors.New("Google Directory read-only workload credentials unavailable")
+		return nil, errors.New("directory sync: read-only workload credentials unavailable")
 	}
 	return svc, nil
 }
@@ -38,7 +38,7 @@ func NewReader(ctx context.Context, reader string) (*directory.Service, error) {
 // insufficient to disable a person. Only a positive status affects a binding.
 func Reconcile(ctx context.Context, svc *directory.Service, st state.Store, tenant, customer string) error {
 	if tenant == "" || !ValidCustomer(customer) {
-		return errors.New("Google Directory requires an explicit tenant and customer ID")
+		return errors.New("directory sync: explicit tenant and customer ID required")
 	}
 	for _, deleted := range []string{"false", "true"} {
 		list := svc.Users.List().Customer(customer).ShowDeleted(deleted).MaxResults(500).
@@ -50,7 +50,7 @@ func Reconcile(ctx context.Context, svc *directory.Service, st state.Store, tena
 				}
 				if deleted == "true" {
 					if _, err := time.Parse(time.RFC3339, u.DeletionTime); err != nil {
-						return errors.New("Google Directory returned a deleted account without a deletion timestamp")
+						return errors.New("directory sync: deleted account lacks a deletion timestamp")
 					}
 				} else if !u.Suspended && !u.Archived {
 					continue
@@ -65,9 +65,9 @@ func Reconcile(ctx context.Context, svc *directory.Service, st state.Store, tena
 			// API errors can include personal data in their response body.
 			var apiErr *googleapi.Error
 			if errors.As(err, &apiErr) {
-				return fmt.Errorf("Google Directory list failed with HTTP %d", apiErr.Code)
+				return fmt.Errorf("directory sync: Google returned HTTP %d", apiErr.Code)
 			}
-			return errors.New("Google Directory reconciliation incomplete")
+			return errors.New("directory sync: reconciliation incomplete")
 		}
 	}
 	return nil

@@ -54,7 +54,7 @@ func TestDirectoryPaginationIsolationAndRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = Reconcile(ctx, svc, st, "one", "C123"); err == nil || err.Error() != "Google Directory list failed with HTTP 403" {
+	if err = Reconcile(ctx, svc, st, "one", "C123"); err == nil || err.Error() != "directory sync: Google returned HTTP 403" {
 		t.Fatalf("failed page: %v", err)
 	}
 	if _, err = p.SignIn(ctx, "one", google, "suspended"); !errors.Is(err, people.ErrDisabled) {
