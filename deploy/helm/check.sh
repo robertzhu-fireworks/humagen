@@ -66,7 +66,7 @@ refuse -f "$chart/ci/tailscale-values.yaml" --set development.tailscaleSignIn=fa
 refuse -f "$chart/ci/tailscale-values.yaml" --set-string development.tailscaleSignIn=false
 refuse -f "$chart/ci/tailscale-values.yaml" --set ingress.enabled=true
 refuse -f "$chart/ci/tailscale-values.yaml" --set development.loopback=true
-refuse --set tailscale.proxy.enabled=true --set tailscale.proxy.image.repository=x --set tailscale.proxy.image.tag=1
+refuse --set system.spec.auth.kind=iap --set system.spec.auth.oidc=null
 # development.loopback lets dev sign-in through only on the pod's loopback,
 # never tailscale (no proxy in development), and never behind an Ingress.
 refuse -f "$root/deploy/kind/values.yaml" --set system.spec.auth.kind=tailscale
@@ -286,6 +286,27 @@ t = next(d for d in docs if d["kind"] == "ScaledObject")["spec"]["triggers"][0]
 assert t["metadata"]["connectionFromEnv"] == "HUMAGEN_POSTGRES_URL" and "authenticationRef" not in t, "keda connectionFromEnv: trigger"
 svc = next(d for d in docs if d["kind"] == "Service")
 assert all(not k.endswith("worker") for k in svc["spec"]["selector"].values()), "the Service selects workers"
+# Production uses the proxy only as a network hop. Both processes consume
+# the same typed IAP configuration without opting into development sign-in.
+iap = ["-f", chart + "/ci/scale-values.yaml", "-f", chart + "/ci/tailscale-values.yaml",
+       "--set", "development.tailscaleSignIn=false", "--set", "system.spec.auth.kind=iap",
+       "--set", "system.spec.auth.iap.audience=/projects/123/global/backendServices/456",
+       "--set", "system.spec.auth.iap.domain=withhumagen.com"]
+oidc = render("-f", chart + "/ci/tailscale-values.yaml", "--set", "development.tailscaleSignIn=false",
+              "--set", "system.spec.auth.kind=oidc", "--set-json",
+              'system.spec.auth.oidc={"issuer":"https://idp.example.com","client_id":"humagen","audience":"humagen"}')
+api = next(d for d in oidc if d["kind"] == "Deployment")["spec"]["template"]["spec"]["containers"][0]
+assert system(oidc)["spec"]["auth"]["kind"] == "oidc" and "-addr=127.0.0.1:8080" in api["args"]
+assert "-development-tailscale-sign-in" not in api["args"]
+docs = render(*iap)
+auth = system(docs)["spec"]["auth"]
+assert auth["kind"] == "iap" and auth["iap"]["domain"] == "withhumagen.com"
+assert auth["iap"]["audience"] == "/projects/123/global/backendServices/456"
+for workload in (d for d in docs if d["kind"] == "Deployment"):
+    args = workload["spec"]["template"]["spec"]["containers"][0]["args"]
+    assert "-development-tailscale-sign-in" not in args and "-f=/etc/warp/humagen.yaml" in args
+    if "serve" in args:
+        assert "-addr=127.0.0.1:8080" in args, "the IAP listener must be on loopback"
 docs = render("-f", chart + "/ci/scale-values.yaml", "-f", chart + "/ci/tailscale-values.yaml")
 for workload in (d for d in docs if d["kind"] == "Deployment"):
     args = workload["spec"]["template"]["spec"]["containers"][0]["args"]

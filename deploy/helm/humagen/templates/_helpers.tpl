@@ -72,8 +72,11 @@ development, is omitted the same way. */}}
 {{- else if has $kind (list "dev" "mock") -}}
 {{- fail (printf "system.spec.auth.kind=%s trusts loopback and cannot serve a pod; use OIDC or enable development.loopback on a local cluster for dev and mock. An empty kind means dev" $kind) -}}
 {{- end -}}
-{{- if and $proxy (ne $kind "tailscale") -}}
-{{- fail "tailscale.proxy is only for system.spec.auth.kind=tailscale" -}}
+{{- if and (eq $kind "iap") (not $proxy) -}}
+{{- fail "IAP requires a proxy in the pod to forward signed requests to the loopback listener" -}}
+{{- end -}}
+{{- if and $proxy (not (has $kind (list "tailscale" "iap" "oidc"))) -}}
+{{- fail "the proxy requires IAP, OIDC, or explicit local Tailscale sign-in" -}}
 {{- end -}}
 {{/* The bus follows the stores: on Postgres, events go to a table on the
 same database. A bus kind set in the values wins. */}}
@@ -252,12 +255,12 @@ release, or helm template, takes the chart's name.
 
 {{/*
 "true" when humagen listens on the pod's loopback only: development.loopback,
-or tailscale sign-in behind the proxy container. The kubelet cannot reach
+or the configured proxy container. The kubelet cannot reach
 that listener, so the probes run inside the pod.
 */}}
 {{- define "humagen.loopback" -}}
-{{- $kind := ((.Values.system | default dict).spec | default dict).auth | default dict | dig "kind" "" -}}
-{{- if or (((.Values.development | default dict).loopback) | default false) (eq $kind "tailscale") -}}true{{- end -}}
+{{- $proxy := ((.Values.tailscale | default dict).proxy | default dict).enabled | default false -}}
+{{- if or (((.Values.development | default dict).loopback) | default false) $proxy -}}true{{- end -}}
 {{- end -}}
 
 {{/* The blobs kind the spec selects; humagen's default is disk. */}}

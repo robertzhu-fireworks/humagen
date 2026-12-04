@@ -66,8 +66,8 @@ the chart from `oci://ghcr.io/urmzd/charts`), start with [Install](install.md).
   For local development, the chart permits `tailscale` with its Tailscale proxy container
   in the same pod: Humagen listens on the pod's loopback and the proxy is the
   only way in (see [Tailscale sign-in](#tailscale-sign-in)). `iap` also
-  listens on loopback, behind a proxy in the pod that a load balancer with
-  Identity-Aware Proxy reaches; the chart does not render it yet (see
+  listens on loopback behind the pod proxy. Set the shared System authentication kind to `iap`,
+  configure `auth.iap.audience` and `auth.iap.domain`, and enable the proxy (see
   [security](../architecture/security.md#identity-aware-proxy-google-signs-people-in)).
   See [security](../architecture/security.md).
 - **Stores.** `stores.kind: postgres` with `url: {ref: env:HUMAGEN_POSTGRES_URL}`
