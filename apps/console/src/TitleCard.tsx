@@ -88,8 +88,18 @@ export function CardFrame({
           {mark}
         </span>
         <div
-          className={`${moving ? "splash-name-mask" : ""} mt-[calc(var(--splash-mark)*var(--splash-name-gap))]`}
+          className={`${moving ? "splash-name-flight relative" : ""} mt-[calc(var(--splash-mark)*var(--splash-name-gap))]`}
         >
+          {moving && (
+            <span
+              aria-hidden="true"
+              className="splash-name-panels pointer-events-none absolute -inset-x-3 -inset-y-1 hidden grid-cols-4 gap-0.5 motion-safe:grid"
+            >
+              {[0, 1, 2, 3].map((panel) => (
+                <span key={panel} className="rounded-md bg-aui-fg" />
+              ))}
+            </span>
+          )}
           <h1
             className={`${moving ? "splash-name" : ""} text-[calc(var(--splash-mark)*var(--splash-name))] leading-none font-semibold tracking-tight text-aui-fg`}
           >

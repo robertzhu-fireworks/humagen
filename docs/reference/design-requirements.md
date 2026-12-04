@@ -1320,8 +1320,8 @@ surface look professional throughout, one family on one centre line.
   into the mark as the shadows fade. No optical flare. The mark stays black
   and white. On 2026-12-03 the owner asked for the name to fly in and land
   with the mark, with less space between them. When the last cube lands,
-  the mark lifts and the smaller name flies out beneath it. They settle
-  together before the line appears. Nothing moves after that,
+  the mark lifts and the smaller name flies in on four soft panels. The
+  name settles, the panels fade, and the line appears. Nothing moves after that,
   and nothing at all under reduced motion: the mark stands still. The way
   out or in (Sign Out, Sign In) is at the foot from the first frame, below
   anywhere the cubes fly, so nobody waits for the act. The act and the
