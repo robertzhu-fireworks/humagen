@@ -382,6 +382,7 @@ func (p *Platform) openStores(cfg Config) error {
 		connectionConfig := *cfg.ConnectionAuth
 		if cfg.RequirePrimaryPerson {
 			connectionConfig.CheckPerson = p.People.RequireActive
+			connectionConfig.RequireMCPAccounts = true
 		}
 		connectionConfig.OnAuthFailure = p.RecordConnectionAuthFailure
 		connectionConfig.OnAuthRecovered = p.ResolveConnectionAuthFailure

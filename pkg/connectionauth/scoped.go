@@ -37,7 +37,7 @@ func (m *Manager) BeginFor(ctx context.Context, tenant, actor, owner, provider, 
 
 // BeginRegistered accepts an issuer-bound client only for an explicit custom service.
 func (m *Manager) BeginRegistered(ctx context.Context, tenant, actor, owner, provider, resource string, registration *Registration) (Authorization, error) {
-	return m.beginRegistered(ctx, tenant, actor, owner, provider, resource, registration, "")
+	return m.beginRegistered(ctx, tenant, actor, owner, provider, resource, registration, "", nil)
 }
 
 // BeginBound begins a person's own consent bound to the browser that asked:
@@ -48,10 +48,10 @@ func (m *Manager) BeginBound(ctx context.Context, tenant, person, provider, reso
 	if binding == "" || len(binding) > 512 {
 		return Authorization{}, ErrInvalid
 	}
-	return m.beginRegistered(ctx, tenant, person, person, provider, resource, nil, binding)
+	return m.beginRegistered(ctx, tenant, person, person, provider, resource, nil, binding, nil)
 }
 
-func (m *Manager) beginRegistered(ctx context.Context, tenant, actor, owner, provider, resource string, registration *Registration, binding string) (Authorization, error) {
+func (m *Manager) beginRegistered(ctx context.Context, tenant, actor, owner, provider, resource string, registration *Registration, binding string, label *string) (Authorization, error) {
 	if m == nil {
 		return Authorization{}, ErrUnavailable
 	}
@@ -80,7 +80,11 @@ func (m *Manager) beginRegistered(ctx context.Context, tenant, actor, owner, pro
 			if owner == WorkspaceOwner {
 				accountProvider = "workspace-" + id
 			}
-			if row, err := m.records.Lookup(tenant, recordKey("account", owner, accountProvider)); err == nil {
+			key, err := m.customGrantKey(tenant, owner, accountProvider)
+			if err != nil {
+				return Authorization{}, err
+			}
+			if row, err := m.records.Lookup(tenant, key); err == nil {
 				var held account
 				if m.open(tenant, row.Key, row.Value, &held) != nil || held.Transaction.Resource != resource {
 					return Authorization{}, ErrReconnect
@@ -115,7 +119,7 @@ func (m *Manager) beginRegistered(ctx context.Context, tenant, actor, owner, pro
 	if err = m.limitPending(tenant, owner, provider); err != nil {
 		return Authorization{}, err
 	}
-	return m.begin(ctx, tenant, actor, owner, provider, p, binding)
+	return m.begin(ctx, tenant, actor, owner, provider, p, binding, label)
 }
 
 // Connections lists only the selected owner's encrypted records in one tenant.
@@ -148,12 +152,33 @@ func (m *Manager) Connections(tenant, owner string) ([]Connection, error) {
 	return out, nil
 }
 
+// Custom services can reuse the registered client of an existing grant. The
+// resource digest binds all credentials under a custom provider to one endpoint.
+func (m *Manager) customGrantKey(tenant, owner, provider string) (string, error) {
+	if owner != WorkspaceOwner && strings.HasPrefix(provider, "other-") {
+		entries, _, err := m.credentialIndex(tenant, owner)
+		if err != nil {
+			return "", err
+		}
+		for _, e := range entries {
+			if e.Provider == provider && OtherProvider(e.Resource) == provider {
+				return recordKey("credential", owner, e.ID), nil
+			}
+		}
+	}
+	return recordKey("account", owner, provider), nil
+}
+
 // Resource binds a saved token to its consented endpoint before any HTTP call.
 func (m *Manager) Resource(tenant, owner, provider string) (string, error) {
 	if m == nil {
 		return "", ErrUnavailable
 	}
-	record, err := m.records.Lookup(tenant, recordKey("account", owner, provider))
+	key, err := m.customGrantKey(tenant, owner, provider)
+	if err != nil {
+		return "", err
+	}
+	record, err := m.records.Lookup(tenant, key)
 	if err != nil {
 		return "", ErrReconnect
 	}

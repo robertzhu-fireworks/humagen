@@ -18,17 +18,18 @@ import (
 // ConnectionPreset lists a service and the next available connection action.
 // Availability never implies that credentials have been verified.
 type ConnectionPreset struct {
-	ID                string            `json:"id"`
-	Name              string            `json:"name"`
-	Kind              string            `json:"kind"`
-	Endpoint          string            `json:"endpoint,omitempty"`
-	Available         bool              `json:"available"`
-	ReconnectRequired bool              `json:"reconnect_required,omitempty"`
-	Connected         bool              `json:"connected"`
-	Reason            string            `json:"reason,omitempty"`
-	Scope             string            `json:"scope"`
-	GrantedScopes     *[]string         `json:"granted_scopes,omitempty"`
-	Health            *ConnectionHealth `json:"health,omitempty"`
+	Credentials       []connectionauth.Credential `json:"credentials,omitempty"`
+	ID                string                      `json:"id"`
+	Name              string                      `json:"name"`
+	Kind              string                      `json:"kind"`
+	Endpoint          string                      `json:"endpoint,omitempty"`
+	Available         bool                        `json:"available"`
+	ReconnectRequired bool                        `json:"reconnect_required,omitempty"`
+	Connected         bool                        `json:"connected"`
+	Reason            string                      `json:"reason,omitempty"`
+	Scope             string                      `json:"scope"`
+	GrantedScopes     *[]string                   `json:"granted_scopes,omitempty"`
+	Health            *ConnectionHealth           `json:"health,omitempty"`
 	// Account is the account a person linked through an account_oauth
 	// preset: who they are on GitHub or Slack. It holds no credential.
 	Account *accounts.Account `json:"account,omitempty"`
@@ -228,6 +229,22 @@ func (p *Platform) ConnectionPresets(who auth.Principal) ([]ConnectionPreset, er
 			}
 		}
 	}
+	if who.Kind != auth.Machine && p.ConnectionAuth != nil {
+		credentials, err := p.ConnectionAuth.Credentials(context.Background(), who.Tenant, who.Subject)
+		if err != nil {
+			return nil, err
+		}
+		for _, cred := range credentials {
+			index := slices.IndexFunc(out, func(c ConnectionPreset) bool { return c.ID == cred.Provider && c.Scope == "person" })
+			if index < 0 {
+				index = len(out)
+				allowed := resolved.Ceilings.AllowsToolServer((personctx.ToolServer{URL: cred.Resource}).Host())
+				out = append(out, ConnectionPreset{ID: cred.Provider, Name: "Other MCP", Scope: "person", Kind: "oauth", Endpoint: cred.Resource, Available: allowed})
+			}
+			out[index].Credentials = append(out[index].Credentials, cred)
+			out[index].Connected = true
+		}
+	}
 	for i := range out {
 		if (out[i].Connected || out[i].ReconnectRequired) && out[i].Kind != accountKind {
 			out[i].Health, err = p.lastConnectionHealth(who, out[i].ID, false)
@@ -248,6 +265,7 @@ func (p *Platform) toolHostRefusal(hosts []string) string {
 // ConnectionAuthorizationInput describes consent requested by the person. The
 // scope is explicit; the platform supplies and authorizes the credential owner.
 type ConnectionAuthorizationInput struct {
+	Label        string                       `json:"label,omitempty"`
 	Endpoint     string                       `json:"endpoint,omitempty"`
 	Scope        string                       `json:"scope,omitempty"`
 	Registration *connectionauth.Registration `json:"registration,omitempty"`
@@ -362,11 +380,21 @@ func (p *Platform) AuthorizeConnection(ctx context.Context, who auth.Principal, 
 	if shared {
 		owner = connectionauth.WorkspaceOwner
 	}
+	presetInfo, _ := preset(base)
+	personalMCP := !shared && (base == "other" || strings.HasPrefix(base, "other-") || presetInfo.Kind == "oauth")
+	if in.Label != "" && (!personalMCP || !p.cfg.RequirePrimaryPerson) {
+		return connectionauth.Authorization{}, personctx.ErrInvalid
+	}
 	attempt, err := p.BeginAudit(who, audit.Change{Action: "connection.authorize", Resource: "connection", ID: name, Subject: who.Subject, Route: "POST /api/connections/{provider}/authorize", Rule: string(auth.RunsWrite), After: map[string]string{"scope": in.Scope, "endpoint": resource}})
 	if err != nil {
 		return connectionauth.Authorization{}, err
 	}
-	out, err := p.ConnectionAuth.BeginRegistered(ctx, who.Tenant, who.Subject, owner, base, resource, in.Registration)
+	var out connectionauth.Authorization
+	if personalMCP && p.cfg.RequirePrimaryPerson {
+		out, err = p.ConnectionAuth.BeginCredential(ctx, who.Tenant, who.Subject, base, resource, in.Label, in.Registration)
+	} else {
+		out, err = p.ConnectionAuth.BeginRegistered(ctx, who.Tenant, who.Subject, owner, base, resource, in.Registration)
+	}
 	if completion := attempt.Finish(err); completion != nil {
 		p.LogAuditCompletionFailure(completion)
 	}
@@ -416,8 +444,39 @@ func (p *Platform) CompleteConnection(ctx context.Context, who auth.Principal, n
 	return err
 }
 func (p *Platform) DisconnectConnection(who auth.Principal, name string) error {
+	return p.DisconnectSelectedConnection(context.Background(), who, name, "")
+}
+
+func (p *Platform) DisconnectSelectedConnection(ctx context.Context, who auth.Principal, name, id string) error {
 	if who.Kind == auth.Machine {
 		return ErrForbidden
+	}
+	personal := p.cfg.RequirePrimaryPerson && !strings.HasPrefix(name, "workspace-")
+	if personal || id != "" {
+		credentials, err := p.ConnectionAuth.Credentials(ctx, who.Tenant, who.Subject)
+		if err != nil {
+			return err
+		}
+		matches := slices.DeleteFunc(credentials, func(c connectionauth.Credential) bool {
+			return c.Provider != name || (id != "" && c.ID != id)
+		})
+		switch {
+		case id == "" && len(matches) > 0:
+			return fmt.Errorf("%w: choose a credential to disconnect", connectionauth.ErrInvalid)
+		case id != "" && len(matches) == 0:
+			return connectionauth.ErrInvalid
+		}
+	}
+	if id != "" {
+		attempt, err := p.BeginAudit(who, audit.Change{Action: "connection.disconnect", Resource: "credential", ID: id, Subject: who.Subject, Route: "DELETE /api/connections/{provider}/credentials/{credential_id}", Rule: string(auth.RunsWrite)})
+		if err != nil {
+			return err
+		}
+		err = p.ConnectionAuth.DisconnectCredential(ctx, who.Tenant, who.Subject, name, id)
+		if completion := attempt.Finish(err); completion != nil {
+			p.LogAuditCompletionFailure(completion)
+		}
+		return err
 	}
 	if name == "github" {
 		return p.DisconnectGitHubInstall(context.Background(), who)

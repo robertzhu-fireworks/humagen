@@ -18,6 +18,8 @@ import (
 )
 
 type metadata struct {
+	KeysURL               string   `json:"jwks_uri"`
+	Scopes                []string `json:"scopes_supported"`
 	Issuer                string   `json:"issuer"`
 	AuthorizationEndpoint string   `json:"authorization_endpoint"`
 	TokenEndpoint         string   `json:"token_endpoint"`
@@ -28,7 +30,7 @@ type metadata struct {
 
 func (m *Manager) providerMetadata(ctx context.Context, p Provider) (metadata, error) {
 	if p.AuthorizationURL != "" {
-		return metadata{Issuer: p.Issuer, AuthorizationEndpoint: p.AuthorizationURL, TokenEndpoint: p.TokenURL, Challenges: []string{"S256"}, AuthMethods: []string{"client_secret_post"}}, nil
+		return metadata{KeysURL: p.AccountKeysURL, Scopes: []string{"openid", "email"}, Issuer: p.Issuer, AuthorizationEndpoint: p.AuthorizationURL, TokenEndpoint: p.TokenURL, Challenges: []string{"S256"}, AuthMethods: []string{"client_secret_post"}}, nil
 	}
 	return m.discover(ctx, p)
 }

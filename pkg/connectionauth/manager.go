@@ -41,12 +41,14 @@ var (
 // Provider is trusted deployment configuration, never taken from callback input.
 // A pre-registered client is bound to Issuer; discovery must agree with it.
 type Provider struct {
-	Name         string
-	Resource     string
-	Issuer       string
-	ClientID     string
-	ClientSecret string
-	Scopes       []string
+	// AccountKeysURL pins the signing keys of a native MCP provider.
+	AccountKeysURL string
+	Name           string
+	Resource       string
+	Issuer         string
+	ClientID       string
+	ClientSecret   string
+	Scopes         []string
 	// Native endpoints are fixed deployment configuration. They do not use
 	// MCP discovery or RFC 8707 resource parameters.
 	AuthorizationURL string
@@ -76,6 +78,8 @@ const (
 // Key must have 32 bytes and be kept outside the state database. HTTP, when set,
 // must enforce the deployment's network policy; redirects are always refused.
 type Config struct {
+	// RequireMCPAccounts prevents legacy single-slot MCP credentials from being used as personal grants.
+	RequireMCPAccounts bool
 	// CheckPerson verifies the human who consented, including for workspace-owned OAuth grants.
 	CheckPerson func(context.Context, string, string) error
 	Key         []byte
@@ -102,6 +106,7 @@ type Manager struct {
 }
 
 type transaction struct {
+	AccountProof *consentProof `json:",omitempty"`
 	Grant        string
 	Native       bool
 	Owner        string
@@ -182,6 +187,9 @@ func New(st state.Store, cfg Config) (*Manager, error) {
 		if p.Name == "" || len(p.Name) > 63 || !safeURL(p.Resource) || strings.Contains(p.Name, "/") || (p.ClientID != "" && !safeURL(p.Issuer)) {
 			return nil, fmt.Errorf("%w: invalid provider configuration", ErrInvalid)
 		}
+		if p.AccountKeysURL != "" && !safeURL(p.AccountKeysURL) {
+			return nil, fmt.Errorf("%w: invalid provider signing keys URL", ErrInvalid)
+		}
 		if _, exists := m.providers[p.Name]; exists {
 			return nil, fmt.Errorf("%w: repeated provider", ErrInvalid)
 		}
@@ -251,13 +259,27 @@ func (m *Manager) checkPerson(ctx context.Context, tenant, person string) error 
 func (m *Manager) Begin(ctx context.Context, tenant, person, provider string) (Authorization, error) {
 	return m.BeginFor(ctx, tenant, person, person, provider, "")
 }
-func (m *Manager) begin(ctx context.Context, tenant, person, owner, provider string, p Provider, binding string) (Authorization, error) {
+func (m *Manager) begin(ctx context.Context, tenant, person, owner, provider string, p Provider, binding string, label *string) (Authorization, error) {
 	if err := m.checkPerson(ctx, tenant, person); err != nil {
 		return Authorization{}, err
 	}
 	md, err := m.providerMetadata(ctx, p)
 	if err != nil {
 		return Authorization{}, err
+	}
+	var proof *consentProof
+	if label != nil {
+		if !safeURL(md.KeysURL) || !slices.Contains(md.Scopes, "openid") {
+			return Authorization{}, fmt.Errorf("%w: provider does not support verified account identity", ErrUnavailable)
+		}
+		proof = &consentProof{KeysURL: md.KeysURL, Nonce: rand.Text(), Label: *label}
+		p.Scopes = slices.Clone(p.Scopes)
+		if !slices.Contains(p.Scopes, "openid") {
+			p.Scopes = append(p.Scopes, "openid")
+		}
+		if slices.Contains(md.Scopes, "email") && !slices.Contains(p.Scopes, "email") {
+			p.Scopes = append(p.Scopes, "email")
+		}
 	}
 	clientID, clientSecret := p.ClientID, p.ClientSecret
 	style := oauth2.AuthStyleInParams
@@ -291,7 +313,7 @@ func (m *Manager) begin(ctx context.Context, tenant, person, owner, provider str
 	}
 	nonceText := base64.RawURLEncoding.EncodeToString(nonce)
 	verifier := oauth2.GenerateVerifier()
-	tx := transaction{Grant: nonceText, Native: p.AuthorizationURL != "", Owner: owner, Provider: provider, Person: person, Resource: p.Resource, Issuer: md.Issuer, ClientID: clientID, ClientSecret: clientSecret, TokenURL: md.TokenEndpoint, AuthStyle: style, Verifier: verifier, Expires: m.now().Add(10 * time.Minute), Binding: bindingDigest(binding), Revoke: p.Revoke}
+	tx := transaction{AccountProof: proof, Grant: nonceText, Native: p.AuthorizationURL != "", Owner: owner, Provider: provider, Person: person, Resource: p.Resource, Issuer: md.Issuer, ClientID: clientID, ClientSecret: clientSecret, TokenURL: md.TokenEndpoint, AuthStyle: style, Verifier: verifier, Expires: m.now().Add(10 * time.Minute), Binding: bindingDigest(binding), Revoke: p.Revoke}
 	// The state hash is stored with the encrypted transaction. It is not a key
 	// supplied by the callback and cannot select another person's record.
 	pending := struct {
@@ -330,13 +352,23 @@ func (m *Manager) begin(ctx context.Context, tenant, person, owner, provider str
 	if !tx.Native {
 		options = append(options, oauth2.SetAuthURLParam("resource", p.Resource))
 	}
+	if proof != nil {
+		options = append(options, oauth2.SetAuthURLParam("nonce", proof.Nonce))
+	}
+	if proof != nil && !p.Offline {
+		options = append(options, oauth2.SetAuthURLParam("prompt", "consent select_account"))
+	}
 	if p.Offline {
-		options = append(options, oauth2.AccessTypeOffline, oauth2.SetAuthURLParam("prompt", "consent"))
+		prompt := "consent"
+		if proof != nil {
+			prompt = "consent select_account"
+		}
+		options = append(options, oauth2.AccessTypeOffline, oauth2.SetAuthURLParam("prompt", prompt))
 	}
 	if p.Name == "slack" {
 		options = append(options, oauth2.SetAuthURLParam("scope", strings.Join(p.Scopes, ",")))
 	}
-	if p.Prompt != "" && !p.Offline {
+	if p.Prompt != "" && !p.Offline && proof == nil {
 		options = append(options, oauth2.SetAuthURLParam("prompt", p.Prompt))
 	}
 	return Authorization{Provider: provider, URL: config.AuthCodeURL(nonceText, options...), ExpiresAt: tx.Expires}, nil
@@ -462,6 +494,9 @@ func (m *Manager) CompleteFor(ctx context.Context, tenant, person, owner, provid
 	tx, tok, details, err := m.exchange(ctx, tenant, person, owner, provider, nonce, code, "")
 	if err != nil {
 		return err
+	}
+	if tx.AccountProof != nil {
+		return m.completeCredential(ctx, tenant, tx, tok)
 	}
 	key := recordKey("account", owner, provider)
 	scopes, known := grantedScopes(tok)
@@ -641,6 +676,9 @@ func (m *Manager) exchange(ctx context.Context, tenant, person, owner, provider,
 		return transaction{}, nil, nil, ErrInvalid
 	}
 	tx := pending.Transaction
+	if m.needsAccountProof(tx) && tx.AccountProof == nil {
+		return transaction{}, nil, nil, ErrReconnect
+	}
 	if err := m.checkPerson(ctx, tenant, tx.Person); err != nil {
 		return transaction{}, nil, nil, err
 	}
@@ -699,10 +737,19 @@ func (m *Manager) Status(tenant, person, provider string) (Status, error) {
 // rotation across processes. Contenders wait for the token or lease expiry,
 // bounded by their context and 35 seconds. No plaintext is written to storage.
 func (m *Manager) Token(ctx context.Context, tenant, person, provider string) (string, error) {
+	if m == nil {
+		return "", ErrUnavailable
+	}
+	if !identity(tenant, person) && (person != WorkspaceOwner || !identity(tenant, "workspace")) {
+		return "", ErrInvalid
+	}
+	return m.waitToken(ctx, tenant, person, provider, recordKey("account", person, provider), false)
+}
+func (m *Manager) waitToken(ctx context.Context, tenant, person, provider, key string, attested bool) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 35*time.Second)
 	defer cancel()
 	for {
-		token, err := m.token(ctx, tenant, person, provider)
+		token, err := m.tokenAt(ctx, tenant, person, provider, key, attested)
 		if !errors.Is(err, ErrBusy) {
 			return token, err
 		}
@@ -716,14 +763,7 @@ func (m *Manager) Token(ctx context.Context, tenant, person, provider string) (s
 	}
 }
 
-func (m *Manager) token(ctx context.Context, tenant, person, provider string) (string, error) {
-	if m == nil {
-		return "", ErrUnavailable
-	}
-	if !identity(tenant, person) && (person != WorkspaceOwner || !identity(tenant, "workspace")) {
-		return "", ErrInvalid
-	}
-	key := recordKey("account", person, provider)
+func (m *Manager) tokenAt(ctx context.Context, tenant, person, provider, key string, attested bool) (string, error) {
 	item, err := m.records.Lookup(tenant, key)
 	if err != nil {
 		return "", ErrReconnect
@@ -731,6 +771,9 @@ func (m *Manager) token(ctx context.Context, tenant, person, provider string) (s
 	var a account
 	if err = m.open(tenant, key, item.Value, &a); err != nil {
 		return "", err
+	}
+	if a.Transaction.Provider != provider || a.Transaction.Owner != person || (!attested && m.needsAccountProof(a.Transaction)) {
+		return "", ErrReconnect
 	}
 	if err := m.checkPerson(ctx, tenant, a.Transaction.Person); err != nil {
 		return "", err

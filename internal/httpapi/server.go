@@ -176,6 +176,7 @@ func (s *Server) Handlers() (public, machine http.Handler) {
 	// reading runs does, and changing it what starting one does.
 	mux.HandleFunc("GET /api/me/context", s.authed(auth.RunsRead, s.getPersonContext))
 	mux.HandleFunc("POST /api/me/tool-servers/review", s.authed(auth.RunsWrite, s.reviewPersonTools))
+	mux.HandleFunc("POST /api/me/tool-servers/review/{credential_id}", s.authed(auth.RunsWrite, s.reviewPersonTools))
 	mux.HandleFunc("PUT /api/me/context", s.authed(auth.RunsWrite, s.putPersonContext))
 	mux.HandleFunc("GET /api/agent-hues", s.authed(auth.RunsRead, s.agentHues))
 	// The deployment's status page: each component, checked at most every 30s.
@@ -215,6 +216,7 @@ func (s *Server) Handlers() (public, machine http.Handler) {
 	mux.HandleFunc("POST /api/connections/{provider}/callback", s.authed(auth.RunsWrite, s.completeConnection))
 	mux.HandleFunc("POST /api/connections/consents/end", s.authed(auth.RunsRead, s.endConsent))
 	mux.HandleFunc("DELETE /api/connections/{provider}", s.authed(auth.RunsWrite, s.disconnectConnection))
+	mux.HandleFunc("DELETE /api/connections/{provider}/credentials/{credential_id}", s.authed(auth.RunsWrite, s.disconnectConnection))
 	s.agentSetupRoutes(mux)
 	s.outcomeLearningRoutes(mux)
 	mux.HandleFunc("POST /api/agents", s.authed(auth.AgentsWrite, s.createAgent))

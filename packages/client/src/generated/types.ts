@@ -6959,6 +6959,7 @@ export interface ConnectionDetail {
 }
 
 export interface ConnectionPreset {
+  credentials?: PersonalOAuthCredential[];
   id: string;
   name: string;
   kind: string;
@@ -7000,7 +7001,17 @@ export interface ConnectionRegistration {
   client_secret?: string;
 }
 
+export interface PersonalOAuthCredential {
+  id: string;
+  provider: string;
+  label: string;
+  account: string;
+  resource: string;
+}
+
 export interface ConnectionAuthorizationInput {
+  /** Optional local nickname for a personal MCP credential. */
+  label?: string;
   endpoint?: string;
   scope?: "person" | "workspace";
   registration?: ConnectionRegistration;

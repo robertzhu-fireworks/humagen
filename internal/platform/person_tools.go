@@ -84,6 +84,12 @@ func (t personBearer) RoundTrip(r *http.Request) (*http.Response, error) {
 // DiscoverPersonTools previews a bounded tool list for the authenticated
 // caller. Saving that list is the person's explicit approval.
 func (p *Platform) DiscoverPersonTools(ctx context.Context, who auth.Principal, server personctx.ToolServer) ([]toolprovider.Tool, error) {
+	return p.ReviewPersonTools(ctx, who, server, "")
+}
+
+// ReviewPersonTools reviews a server using the signed-in person's selected
+// credential. This selection applies only to their interactive review.
+func (p *Platform) ReviewPersonTools(ctx context.Context, who auth.Principal, server personctx.ToolServer, credentialID string) ([]toolprovider.Tool, error) {
 	if who.Kind == auth.Machine {
 		return nil, ErrForbidden
 	}
@@ -103,10 +109,14 @@ func (p *Platform) DiscoverPersonTools(ctx context.Context, who auth.Principal, 
 	if server.Credential != "" && !p.refAllowed(who.Tenant, who.Subject, server.Credential) {
 		return nil, fmt.Errorf("%w: %w", personctx.ErrInvalid, errPersonRef)
 	}
-	return p.discoverPersonToolsFor(ctx, who.Tenant, who.Subject, server)
+	return p.discoverPersonalServer(ctx, who.Tenant, who.Subject, server, credentialID)
 }
 
 func (p *Platform) discoverPersonToolsFor(ctx context.Context, tenant, person string, server personctx.ToolServer) ([]toolprovider.Tool, error) {
+	return p.discoverPersonalServer(ctx, tenant, person, server, "")
+}
+
+func (p *Platform) discoverPersonalServer(ctx context.Context, tenant, person string, server personctx.ToolServer, credentialID string) ([]toolprovider.Tool, error) {
 	if p.cfg.RequirePrimaryPerson {
 		if err := p.People.RequireActive(ctx, tenant, person); err != nil {
 			return nil, err
@@ -117,7 +127,18 @@ func (p *Platform) discoverPersonToolsFor(ctx context.Context, tenant, person st
 	// Snapshot consent before resolving the bearer used by discovery.
 	oauthClient := p.personOAuthHTTPClient(tenant, person, server)
 	var secret mcptools.Secret
-	if server.OAuth != "" {
+	if credentialID != "" {
+		if server.Credential != "" || server.OAuth == "" || strings.HasPrefix(server.OAuth, "workspace-") {
+			return nil, personctx.ErrInvalid
+		}
+		value, err := p.ConnectionAuth.CredentialToken(ctx, tenant, person, server.OAuth, server.URL, credentialID)
+		if err != nil {
+			return nil, err
+		}
+		secret = mcptools.NewSecret(value)
+		// Named accounts do not share the legacy provider-wide health record.
+		oauthClient = p.personHTTPClient()
+	} else if server.OAuth != "" {
 		var err error
 		secret, err = p.personalOAuth(ctx, tenant, person, server)
 		if err != nil {

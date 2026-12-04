@@ -2224,6 +2224,34 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "500": {$ref: "#/components/responses/ServerError"}
 
+  /api/me/tool-servers/review/{credential_id}:
+    post:
+      operationId: reviewPersonToolsWithCredential
+      parameters:
+        - name: credential_id
+          in: path
+          required: true
+          schema: {type: string}
+          description: Use this personal OAuth credential for this review.
+      tags: [credentials]
+      summary: Preview a personal server's tools with a selected credential
+      x-permission: runs:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PersonToolServer"}
+      responses:
+        "200":
+          description: The server with its current bounded tool list for approval.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PersonToolServer"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "500": {$ref: "#/components/responses/ServerError"}
+
   /api/me/context:
     get:
       operationId: getPersonContext
@@ -12467,6 +12495,40 @@ paths:
       responses:
         '204':
           description: Successful session operation
+        '401':
+          "$ref": "#/components/responses/Unauthorized"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '500':
+          "$ref": "#/components/responses/ServerError"
+        '503':
+          "$ref": "#/components/responses/Unavailable"
+  "/api/connections/{provider}/credentials/{credential_id}":
+    delete:
+      operationId: disconnectPersonalCredential
+      tags:
+      - sessions
+      summary: Disconnect one personal credential
+      x-permission: runs:write
+      x-destructive: true
+      x-idempotent: true
+      parameters:
+      - name: credential_id
+        in: path
+        required: true
+        schema: {type: string}
+        description: Opaque identifier of the personal credential to disconnect.
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Successful session operation
+        '400': {$ref: "#/components/responses/BadRequest"}
         '401':
           "$ref": "#/components/responses/Unauthorized"
         '403':
@@ -23605,6 +23667,10 @@ components:
       - connected
       - scope
       properties:
+        credentials:
+          type: array
+          items:
+            "$ref": "#/components/schemas/PersonalOAuthCredential"
         id:
           type: string
         name:
@@ -23690,10 +23756,24 @@ components:
           maxLength: 8192
           format: password
           writeOnly: true
+    PersonalOAuthCredential:
+      type: object
+      additionalProperties: false
+      required: [id, provider, label, account, resource]
+      properties:
+        id: {type: string}
+        provider: {type: string}
+        label: {type: string}
+        account: {type: string}
+        resource: {type: string}
     ConnectionAuthorizationInput:
       type: object
       additionalProperties: false
       properties:
+        label:
+          type: string
+          pattern: "^[a-z][a-z0-9-]{0,31}$"
+          description: Optional local nickname for a personal MCP credential.
         endpoint:
           type: string
         scope:

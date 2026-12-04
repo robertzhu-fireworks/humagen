@@ -150,7 +150,7 @@ func (s *Server) disconnectConnection(w http.ResponseWriter, r *http.Request, wh
 		s.problem(w, platform.ErrAccountInConsole)
 		return
 	}
-	if err := s.P.DisconnectConnection(who, r.PathValue("provider")); err != nil {
+	if err := s.P.DisconnectSelectedConnection(r.Context(), who, r.PathValue("provider"), r.PathValue("credential_id")); err != nil {
 		s.problem(w, err)
 		return
 	}
