@@ -302,7 +302,7 @@ test("a shared thread shows people by name and agents by theirs and where it is 
   assert.deepEqual(opened, ["Globex/renewals"]);
 });
 
-test("a conversation's composer floats over it with its footer, the usage ring on the right; the approval mode is in the bar, as on Home", async () => {
+test("a conversation's floating composer keeps usage in the footer and approval in the plus menu", async () => {
   room({
     "GET /api/threads/th-0123456789abcdef/usage": () => ({
       runs: 0,
