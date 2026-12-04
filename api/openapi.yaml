@@ -2250,6 +2250,7 @@ paths:
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/Conflict"}
         "500": {$ref: "#/components/responses/ServerError"}
 
   /api/me/context:
@@ -12528,7 +12529,6 @@ paths:
       responses:
         '204':
           description: Successful session operation
-        '400': {$ref: "#/components/responses/BadRequest"}
         '401':
           "$ref": "#/components/responses/Unauthorized"
         '403':
@@ -12537,8 +12537,6 @@ paths:
           "$ref": "#/components/responses/NotFound"
         '500':
           "$ref": "#/components/responses/ServerError"
-        '503':
-          "$ref": "#/components/responses/Unavailable"
   "/api/catalog/connectors/bigquery/setup":
     get:
       operationId: getBigQuerySetup

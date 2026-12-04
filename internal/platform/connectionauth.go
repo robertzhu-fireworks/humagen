@@ -12,6 +12,7 @@ import (
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/connectionauth"
+	"github.com/urmzd/humagen/pkg/credentials"
 	"github.com/urmzd/humagen/pkg/personctx"
 )
 
@@ -453,18 +454,18 @@ func (p *Platform) DisconnectSelectedConnection(ctx context.Context, who auth.Pr
 	}
 	personal := p.cfg.RequirePrimaryPerson && !strings.HasPrefix(name, "workspace-")
 	if personal || id != "" {
-		credentials, err := p.ConnectionAuth.Credentials(ctx, who.Tenant, who.Subject)
+		owned, err := p.ConnectionAuth.Credentials(ctx, who.Tenant, who.Subject)
 		if err != nil {
 			return err
 		}
-		matches := slices.DeleteFunc(credentials, func(c connectionauth.Credential) bool {
+		matches := slices.DeleteFunc(owned, func(c connectionauth.Credential) bool {
 			return c.Provider != name || (id != "" && c.ID != id)
 		})
 		switch {
 		case id == "" && len(matches) > 0:
 			return fmt.Errorf("%w: choose a credential to disconnect", connectionauth.ErrInvalid)
 		case id != "" && len(matches) == 0:
-			return connectionauth.ErrInvalid
+			return credentials.ErrNotFound
 		}
 	}
 	if id != "" {
