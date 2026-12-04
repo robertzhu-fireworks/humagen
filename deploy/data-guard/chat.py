@@ -28,6 +28,26 @@ def array(value):
     return value
 
 
+class JSONNumber(str):
+    """Keep the original token for inspection without treating it as a wire string."""
+
+
+def read_json(value):
+    return json.loads(value, object_pairs_hook=unique, parse_int=JSONNumber, parse_float=JSONNumber, parse_constant=lambda _: reject())
+
+
+def required_strings(obj, *names):
+    if any(type(obj.get(name)) is not str or not obj[name] for name in names):
+        reject()
+
+
+def function_arguments(obj):
+    required_strings(obj, "name", "arguments")
+    decoded = read_json(obj["arguments"])
+    if decoded is not None and not isinstance(decoded, dict):
+        reject()
+
+
 def cache_policy(obj):
     if "cache_control" in obj and obj["cache_control"] not in (
         {"type": "ephemeral"}, {"type": "ephemeral", "ttl": "5m"}, {"type": "ephemeral", "ttl": "1h"}
@@ -36,23 +56,107 @@ def cache_policy(obj):
 
 
 def blocks(value, fragments):
-    if isinstance(value, str):
+    if type(value) is str:
         fragments.append(value)
         return
     for part in array(value):
-        fields(part, {"type", "text", "cache_control"})
-        if part.get("type") not in ("text", "input_text", "output_text") or not isinstance(part.get("text"), str):
-            reject()
-        fragments.append(part["text"])
-        cache_policy(part)
+        text_block(part, fragments)
 
 
-def messages(value, fragments):
+def text_block(part, fragments):
+    fields(part, {"type", "text", "cache_control"})
+    if part.get("type") not in ("text", "input_text", "output_text") or type(part.get("text")) is not str:
+        reject()
+    fragments.append(part["text"])
+    cache_policy(part)
+
+
+def messages(value, fragments, *, chat=False, responses=False):
     for msg in array(value):
-        fields(msg, {"role", "type", "content", "tool_call_id", "name"})
+        if responses and isinstance(msg, dict):
+            if msg.get("type") == "function_call":
+                fields(msg, {"type", "call_id", "name", "arguments"})
+                required_strings(msg, "call_id")
+                function_arguments(msg)
+                continue
+            if msg.get("type") == "function_call_output":
+                fields(msg, {"type", "call_id", "output"})
+                required_strings(msg, "call_id")
+                if type(msg.get("output")) is not str:
+                    reject()
+                fragments.append(msg["output"])
+                continue
+        allowed = {"role", "type", "content", "tool_call_id", "name"}
+        fields(msg, allowed | {"tool_calls"} if chat else allowed)
         if msg.get("role") not in ("system", "developer", "user", "assistant", "tool") or msg.get("type", "message") != "message":
             reject()
-        blocks(msg.get("content"), fragments)
+        if chat and "tool_calls" in msg:
+            if msg["role"] != "assistant" or not array(msg["tool_calls"]):
+                reject()
+            for call in msg["tool_calls"]:
+                fields(call, {"id", "type", "function"})
+                required_strings(call, "id")
+                if call.get("type") != "function":
+                    reject()
+                fn = call.get("function")
+                fields(fn, {"name", "arguments"})
+                function_arguments(fn)
+            if msg.get("content") is None:
+                continue
+        if chat or responses:
+            blocks(msg.get("content"), fragments)
+        else:
+            anthropic_content(msg.get("content"), msg["role"], fragments)
+
+
+def anthropic_content(value, role, fragments):
+    if type(value) is str:
+        fragments.append(value)
+        return
+    for part in array(value):
+        if isinstance(part, dict) and role == "assistant" and part.get("type") == "tool_use":
+            fields(part, {"type", "id", "name", "input", "cache_control"})
+            required_strings(part, "id", "name")
+            if not isinstance(part.get("input"), dict):
+                reject()
+            cache_policy(part)
+        elif isinstance(part, dict) and role == "user" and part.get("type") == "tool_result":
+            fields(part, {"type", "tool_use_id", "content", "is_error", "cache_control"})
+            required_strings(part, "tool_use_id")
+            if "is_error" in part and not isinstance(part["is_error"], bool):
+                reject()
+            blocks(part.get("content"), fragments)
+            cache_policy(part)
+        else:
+            text_block(part, fragments)
+
+
+def google_content(msg, fragments, *, tools=True):
+    fields(msg, {"role", "parts"})
+    for part in array(msg.get("parts")):
+        if tools and msg.get("role") == "model" and isinstance(part, dict) and "functionCall" in part:
+            fields(part, {"functionCall"})
+            call = part["functionCall"]
+            fields(call, {"name", "args"})
+            required_strings(call, "name")
+            if "args" in call and not isinstance(call["args"], dict):
+                reject()
+        elif tools and msg.get("role") == "user" and isinstance(part, dict) and "functionResponse" in part:
+            fields(part, {"functionResponse"})
+            result = part["functionResponse"]
+            fields(result, {"name", "response"})
+            required_strings(result, "name")
+            response = result.get("response")
+            if not isinstance(response, dict):
+                reject()
+            for key in ("result", "error"):
+                if isinstance(response.get(key), str):
+                    fragments.append(response[key])
+        else:
+            fields(part, {"text"})
+            if type(part.get("text")) is not str:
+                reject()
+            fragments.append(part["text"])
 
 
 def function_schema(fn, schema_field):
@@ -65,7 +169,7 @@ def function_schema(fn, schema_field):
 def chat_texts(destination, document):
     if not isinstance(document, str):
         reject()
-    root = json.loads(document, object_pairs_hook=unique, parse_int=str, parse_float=str, parse_constant=lambda _: reject())
+    root = read_json(document)
     fragments = []
     path = urlsplit(destination).path
     common = {"model", "stream", "temperature", "top_p", "max_tokens"}
@@ -81,7 +185,7 @@ def chat_texts(destination, document):
         if responses and isinstance(root.get("input"), str):
             fragments.append(root["input"])
         else:
-            messages(root.get("input" if responses else "messages"), fragments)
+            messages(root.get("input" if responses else "messages"), fragments, chat=chat, responses=responses)
         if "instructions" in root:
             if not isinstance(root["instructions"], str):
                 reject()
@@ -106,16 +210,10 @@ def chat_texts(destination, document):
             reject()
     elif path.endswith(":streamGenerateContent"):
         fields(root, {"contents", "systemInstruction", "generationConfig", "tools"})
-        content = list(array(root.get("contents")))
+        for msg in array(root.get("contents")):
+            google_content(msg, fragments)
         if "systemInstruction" in root:
-            content.append(root["systemInstruction"])
-        for msg in content:
-            fields(msg, {"role", "parts"})
-            for part in array(msg.get("parts")):
-                fields(part, {"text"})
-                if not isinstance(part.get("text"), str):
-                    reject()
-                fragments.append(part["text"])
+            google_content(root["systemInstruction"], fragments, tools=False)
         fields(root.get("generationConfig", {}), {"temperature", "topP", "topK", "maxOutputTokens"})
         for tool in array(root.get("tools", [])):
             fields(tool, {"functionDeclarations"})
@@ -151,7 +249,7 @@ def chat_texts(destination, document):
             texts.append(value)
             # Tool results can contain a second JSON document as text.
             if value.lstrip().startswith(("{", "[")):
-                collect(json.loads(value, object_pairs_hook=unique, parse_int=str, parse_float=str, parse_constant=lambda _: reject()), depth + 1)
+                collect(read_json(value), depth + 1)
         elif type(value) in (int, float):
             texts.append(str(value))
         if len(texts) > 64:

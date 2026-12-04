@@ -2,7 +2,9 @@ package platform
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -46,6 +48,11 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 	}
 	var calls, restrictedCalls atomic.Int32
 	peer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/sts" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"access_token":"fixture-token","issued_token_type":"urn:ietf:params:oauth:token-type:access_token","token_type":"Bearer","expires_in":3600}`)
+			return
+		}
 		calls.Add(1)
 		if strings.HasPrefix(r.URL.Path, "/restricted/") {
 			restrictedCalls.Add(1)
@@ -58,8 +65,13 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 	http.DefaultTransport = peer.Client().Transport
 	defer func() { http.DefaultTransport = orig }()
 	t.Setenv("GOOGLE_GEMINI_BASE_URL", peer.URL)
+	t.Setenv("GOOGLE_VERTEX_BASE_URL", peer.URL)
+	setChatGuardVertexCredentials(t, peer.URL)
 	dir := t.TempDir()
-	cmd := exec.CommandContext(t.Context(), python, filepath.Join("..", "..", "deploy", "data-guard", "test_server.py"), dir, model, peer.URL+"/restricted/v1/chat/completions", peer.URL+"/v1/chat/completions", peer.URL+"/v1/messages", peer.URL+"/v1/responses", peer.URL+"/v1beta/models/gemini-2.5-flash:streamGenerateContent")
+	const geminiModel = "gemini-2.5-flash"
+	geminiPath := "/v1beta/models/" + geminiModel + ":streamGenerateContent"
+	vertexPath := "/v1beta1/projects/fixture/locations/us-central1/publishers/google/models/" + geminiModel + ":streamGenerateContent"
+	cmd := exec.CommandContext(t.Context(), python, filepath.Join("..", "..", "deploy", "data-guard", "test_server.py"), dir, model, peer.URL+"/restricted/v1/chat/completions", peer.URL+"/v1/chat/completions", peer.URL+"/v1/messages", peer.URL+"/v1/responses", peer.URL+geminiPath, peer.URL+vertexPath)
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -79,47 +91,87 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 	}
 	registry := NewProtectedChat(client, egressscope.For, nil, nil)
 	keys := credref.Resolver{LookupEnv: func(string) (string, bool) { return "dummy", true }}
-	models := []struct{ kind, model, base string }{
-		{"openai", "gpt-4o-mini", peer.URL + "/v1"},
-		{"openai", "gpt-6.2-sol", peer.URL + "/v1"},
-		{"anthropic", "claude-sonnet-4-6", peer.URL},
-		{"google", "gemini-2.5-flash", ""},
+	apiKey := &spec.Ref{Ref: "env:TEST"}
+	models := []struct {
+		name, kind, model string
+		block             spec.ModelBlock
+	}{
+		{"openai-chat", "openai", "gpt-4o-mini", spec.ModelBlock{BaseURL: peer.URL + "/v1", Key: apiKey}},
+		{"openai-responses", "openai", "gpt-6.2-sol", spec.ModelBlock{BaseURL: peer.URL + "/v1", Key: apiKey}},
+		{"groq", "groq", "llama-3.3-70b-versatile", spec.ModelBlock{BaseURL: peer.URL + "/v1", Key: apiKey}},
+		{"anthropic", "anthropic", "claude-sonnet-4-6", spec.ModelBlock{BaseURL: peer.URL, Key: apiKey}},
+		{"gemini", "google", geminiModel, spec.ModelBlock{Key: apiKey}},
+		{"vertex", "google", geminiModel, spec.ModelBlock{Vertex: &spec.Vertex{Project: "fixture", Location: "us-central1"}}},
 	}
 	for _, model := range models {
-		registry.Declare(model.kind, model.model, spec.ModelBlock{BaseURL: model.base, Key: &spec.Ref{Ref: "env:TEST"}}, keys)
+		registry.Declare(model.kind, model.name, model.block, keys)
 	}
 	host, err := New(Config{Workspace: t.TempDir(), RequirePrimaryPerson: true, ProtectedChat: registry})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = host.Close() }()
+	const toolName = "check_weather"
+	tool := saigetypes.ToolDef{Name: toolName, Parameters: saigetypes.ParameterSchema{Type: "object", Properties: map[string]saigetypes.PropertyDef{"day": {Type: "string"}}}}
+	userMessage := saigetypes.UserMsg(saigetypes.Text("The sky is blue."))
+	toolHistory := func(argument string, output saigetypes.ToolOutputPart) saigetypes.ModelMessages {
+		const callID = "weather-call"
+		return saigetypes.ForModel([]saigetypes.Message{
+			userMessage,
+			saigetypes.AssistantMsg(saigetypes.ToolCallPart{ID: callID, Name: toolName, Arguments: map[string]any{"day": argument}}),
+			saigetypes.ToolResults(saigetypes.ToolOK(callID, output)),
+		})
+	}
+	jsonResult, err := saigetypes.JSON(map[string]string{"forecast": "Clear skies."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const private = "mira@example.invalid"
+	privateJSONResult, err := saigetypes.JSON(map[string]string{"contact": private})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checks := []struct {
+		name    string
+		request saigetypes.Request
+		want    int32
+	}{
+		{"plain_text", saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{userMessage})}, 1},
+		{"private_text", saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.Text(private))})}, 0},
+		{"text_tool_result", saigetypes.Request{Messages: toolHistory("today", saigetypes.Text("Clear skies.")), Tools: []saigetypes.ToolDef{tool}}, 1},
+		{"json_tool_result", saigetypes.Request{Messages: toolHistory("today", jsonResult), Tools: []saigetypes.ToolDef{tool}}, 1},
+		{"private_tool_argument", saigetypes.Request{Messages: toolHistory(private, saigetypes.Text("Clear skies.")), Tools: []saigetypes.ToolDef{tool}}, 0},
+		{"private_tool_result", saigetypes.Request{Messages: toolHistory("today", saigetypes.Text(private)), Tools: []saigetypes.ToolDef{tool}}, 0},
+		{"private_json_tool_result", saigetypes.Request{Messages: toolHistory("today", privateJSONResult), Tools: []saigetypes.ToolDef{tool}}, 0},
+	}
 	for _, tc := range models {
-		t.Run(tc.kind+"/"+tc.model, func(t *testing.T) {
-			build := host.cfg.Ext.Providers[tc.model]
+		t.Run(tc.name, func(t *testing.T) {
+			build := host.cfg.Ext.Providers[tc.name]
 			provider, err := build(native.Spec{Name: "test", Model: tc.model})
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, tc := range []struct {
-				text    string
-				allowed bool
-			}{{"The sky is blue.", true}, {"Send to mira@example.invalid.", false}} {
-				before := calls.Load()
-				ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
-				out, _ := provider.Stream(egressscope.Stored(ctx, "test", "weather"), saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: tc.text})})})
-				if out != nil {
-					for range out {
+			for _, check := range checks {
+				t.Run(check.name, func(t *testing.T) {
+					before := calls.Load()
+					auditPath := filepath.Join(dir, "audit")
+					previousAudit, _ := os.ReadFile(auditPath)
+					ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+					defer cancel()
+					out, _ := provider.Stream(egressscope.Stored(ctx, "test", "weather"), check.request)
+					if out != nil {
+						for range out {
+						}
 					}
-				}
-				cancel()
-				want := int32(0)
-				if tc.allowed {
-					want = 1
-				}
-				if got := calls.Load() - before; got != want {
-					audit, _ := os.ReadFile(filepath.Join(dir, "audit"))
-					t.Fatalf("allowed=%t provider calls=%d want %d; category audit %s", tc.allowed, got, want, strings.TrimSpace(string(audit)))
-				}
+					currentAudit, _ := os.ReadFile(auditPath)
+					decision := strings.TrimSpace(strings.TrimPrefix(string(currentAudit), string(previousAudit)))
+					if got := calls.Load() - before; got != check.want || ctx.Err() != nil {
+						t.Fatalf("provider calls=%d want %d; category audit %s", got, check.want, decision)
+					}
+					if check.want == 0 && !strings.Contains(decision, `"private_email"`) {
+						t.Fatalf("expected the detector to flag private email; category audit %s", decision)
+					}
+				})
 			}
 		})
 	}
@@ -157,6 +209,30 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 		}
 	}
 
+}
+
+func setChatGuardVertexCredentials(t *testing.T, origin string) {
+	t.Helper()
+	dir := t.TempDir()
+	token := filepath.Join(dir, "subject-token")
+	if err := os.WriteFile(token, []byte("fixture-subject-token"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	config, err := json.Marshal(map[string]any{
+		"type":               "external_account",
+		"audience":           "//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/fixture/providers/fixture",
+		"subject_token_type": "urn:ietf:params:oauth:token-type:jwt",
+		"token_url":          origin + "/sts",
+		"credential_source":  map[string]string{"file": token},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "adc.json")
+	if err := os.WriteFile(path, config, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOOGLE_APPLICATION_CREDENTIALS", path)
 }
 
 var _ *ProtectedChat = Config{}.ProtectedChat
