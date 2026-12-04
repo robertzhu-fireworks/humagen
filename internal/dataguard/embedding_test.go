@@ -34,7 +34,7 @@ func fakeProvider(t *testing.T, permitted ...string) (*dense.HTTP, *atomic.Int32
 		_, _ = io.WriteString(w, `{"data":[{"index":0,"embedding":[1,0]}]}`)
 	}))
 	t.Cleanup(s.Close)
-	target, err := dense.NewHTTP(dense.HTTPConfig{BaseURL: s.URL, Model: "test", Dimensions: 2, Client: s.Client()})
+	target, err := dense.NewHTTP(dense.HTTPConfig{BaseURL: s.URL, Model: "test", Dimensions: 2, BatchSize: 1, Client: s.Client()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,6 +71,42 @@ func TestOnlyExplicitGuardApprovalReachesTheProvider(t *testing.T) {
 	guard.Close()
 	if _, err := e.Embed(ctx, []string{"private during outage"}); !errors.Is(err, errUnavailable) || calls.Load() != 1 {
 		t.Fatal("guard outage released a request")
+	}
+}
+
+func TestEmbeddingRechecksWholeInputAndStopsAfterGuardOutage(t *testing.T) {
+	ctx := egressscope.Stored(t.Context(), "test", "weather")
+	texts := []string{"Clouds form.", "Wind moves."}
+	target, calls := fakeProvider(t, texts...)
+	var checks atomic.Int32
+	var available atomic.Bool
+	guard := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var batch struct {
+			Texts []string `json:"texts"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&batch); err != nil || !slices.Equal(batch.Texts, texts) {
+			t.Error("guard did not receive the whole input")
+		}
+		checks.Add(1)
+		if calls.Load() != 0 && !available.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Humagen-Guard-Decision", "allow-v2")
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(guard.Close)
+	e := Embedding{target, &Client{client: guard.Client(), endpoint: guard.URL}}
+
+	got, err := e.Embed(ctx, texts)
+	if !errors.Is(err, errUnavailable) || got != nil || checks.Load() != 2 || calls.Load() != 1 {
+		t.Fatalf("vectors %v, error %v, guard checks %d, provider calls %d", got, err, checks.Load(), calls.Load())
+	}
+	// The caller can retry once the guard returns. Both provider calls need a fresh decision.
+	available.Store(true)
+	got, err = e.Embed(ctx, texts)
+	if err != nil || len(got) != 2 || checks.Load() != 4 || calls.Load() != 3 {
+		t.Fatalf("retry vectors %v, error %v, guard checks %d, provider calls %d", got, err, checks.Load(), calls.Load())
 	}
 }
 

@@ -2,8 +2,6 @@
 package dataguard
 
 import (
-	"github.com/urmzd/humagen/internal/egressscope"
-
 	"bytes"
 	"context"
 	"crypto/tls"
@@ -18,15 +16,17 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/pkg/dense"
 )
 
 type EmbeddingTarget interface {
 	dense.Embedder
 	Destination() string
+	EmbedChecked(ctx context.Context, texts []string, check func() error) ([][]float32, error)
 }
 
-// Embedding binds a target to the deployment guard for every call.
+// Embedding binds a target to the deployment guard for every outbound batch.
 type Embedding struct {
 	target EmbeddingTarget
 	guard  *Client
@@ -112,16 +112,23 @@ func (e *Embedding) Embed(ctx context.Context, texts []string) ([][]float32, err
 	if err != nil {
 		return nil, errUnavailable
 	}
-	if err := e.guard.decide(ctx, "/v2/check", "allow-v2", raw); err != nil {
-		if errors.Is(err, errDenied) {
-			return nil, dense.ErrWithheld
+	// Recheck the whole input before each wire batch. A rule can depend on
+	// texts split between requests, and the policy can change between them.
+	return e.target.EmbedChecked(ctx, batch, func() error {
+		if egressscope.For(ctx) != scope {
+			return dense.ErrWithheld
 		}
-		return nil, err
-	}
-	if egressscope.For(ctx) != scope {
-		return nil, dense.ErrWithheld
-	}
-	return e.target.Embed(ctx, batch)
+		if err := e.guard.decide(ctx, "/v2/check", "allow-v2", raw); err != nil {
+			if errors.Is(err, errDenied) {
+				return dense.ErrWithheld
+			}
+			return err
+		}
+		if egressscope.For(ctx) != scope {
+			return dense.ErrWithheld
+		}
+		return nil
+	})
 }
 
 func (e *Client) decide(ctx context.Context, path, decision string, raw []byte) error {
