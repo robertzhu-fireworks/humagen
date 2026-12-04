@@ -7,12 +7,14 @@
 
 <table align="center">
   <tr>
-    <td align="center"><a href="https://docs.withhumagen.com/"><b>Start</b></a><br><sub>Install and run a first session</sub></td>
-    <td align="center"><a href="https://docs.withhumagen.com/guides/"><b>Guides</b></a><br><sub>Slack, GitHub, tools, schedules</sub></td>
-    <td align="center"><a href="https://docs.withhumagen.com/guides/deploy/"><b>Deploy</b></a><br><sub>Compose, Helm, Google Cloud</sub></td>
-    <td align="center"><a href="https://docs.withhumagen.com/ai/"><b>Use with AI</b></a><br><sub>MCP, skills, A2A</sub></td>
-    <td align="center"><a href="https://docs.withhumagen.com/api/"><b>API</b></a><br><sub>Reference, events, client</sub></td>
-    <td align="center"><a href="https://github.com/urmzd/humagen/issues"><b>Report a bug</b></a><br><sub>GitHub issues</sub></td>
+    <td align="center" width="33%"><a href="https://docs.withhumagen.com/"><b>Start</b></a><br><sub>Install and run a first session</sub></td>
+    <td align="center" width="33%"><a href="https://docs.withhumagen.com/guides/"><b>Guides</b></a><br><sub>Slack, GitHub, tools, schedules</sub></td>
+    <td align="center" width="33%"><a href="https://docs.withhumagen.com/guides/deploy/"><b>Deploy</b></a><br><sub>Compose, Helm, Google Cloud</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><a href="https://docs.withhumagen.com/ai/"><b>Use with AI</b></a><br><sub>MCP server, skills, A2A</sub></td>
+    <td align="center" width="33%"><a href="https://docs.withhumagen.com/api/"><b>API</b></a><br><sub>Reference, events, client</sub></td>
+    <td align="center" width="33%"><a href="https://github.com/urmzd/humagen/issues"><b>Report a bug</b></a><br><sub>GitHub issues</sub></td>
   </tr>
 </table>
 
