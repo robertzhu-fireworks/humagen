@@ -1317,9 +1317,12 @@ surface look professional throughout, one family on one centre line.
   card (Splash) and the signed-out card, Humagen's mark arrives once with
   `MarkIntro`'s whole act. The cubes keep their eyes, fly in, look at each
   other and go round clockwise, turn so the blank face lands, and flatten
-  into the mark as the shadows fade. No optical flare; black and white. Then
-  a line is drawn under the mark, from its middle out, and turns over into
-  the name; the card settles and its line rises. Nothing moves after that,
+  into the mark as the shadows fade. No optical flare. The mark stays black
+  and white. On 2026-12-03 the owner asked for the name to fly in and land
+  with the mark, with less space between them. The owner rejected the
+  panels behind the name. When the last cube lands, the mark lifts and the
+  name approaches its plane and comes into focus. The line appears once
+  they settle. Nothing moves after that,
   and nothing at all under reduced motion: the mark stands still. The way
   out or in (Sign Out, Sign In) is at the foot from the first frame, below
   anywhere the cubes fly, so nobody waits for the act. The act and the
@@ -1330,6 +1333,11 @@ surface look professional throughout, one family on one centre line.
   not be read. A sign-in that did not finish says why at once on the
   still card. The unreachable card, a logo of the workspace's own and a mark
   that cannot be drawn stay still.
+- On 2026-12-03 the owner asked to remove the account name from the splash.
+  The no-role card explains how to get access and offers Sign Out. When
+  there is no session, the card says “You’re not signed in.” Sign In
+  opens the identity provider and keeps the requested page as the return
+  destination.
 - A deployment with a logo of its own never shows Humagen's mark: the server
   hides the first paint's mark as it serves the page, and names the logo at
   the addresses that serve it to anyone (`/branding/logo`), so a card drawn
