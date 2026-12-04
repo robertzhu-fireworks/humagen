@@ -25,7 +25,6 @@ import { Reference } from "./cards.tsx";
 import { guidanceOf, RepositoryGuidance, type RunGuidance } from "./RepositoryGuidance.tsx";
 import { AgentCallLane } from "./ResponseActivity.tsx";
 import { OriginMark } from "./refChips.tsx";
-import { href } from "./route.ts";
 import {
   defaultTraceLoader,
   followTraces,
@@ -33,6 +32,7 @@ import {
   type TraceLoader,
   traceEvents,
 } from "./responseSource.ts";
+import { href } from "./route.ts";
 import {
   type PanelOpen,
   Row,

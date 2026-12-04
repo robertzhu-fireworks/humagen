@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { type ApprovalMode, approvalPane, ApprovalToggle } from "./ApprovalToggle.tsx";
+import { type ApprovalMode, ApprovalToggle, approvalPane } from "./ApprovalToggle.tsx";
 import { type Run, turnOf } from "./adapter.ts";
 import {
   ApiError,

@@ -32,7 +32,7 @@ import {
   useQueue,
 } from "@humagen/web";
 import { Fragment, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { type ApprovalMode, approvalPane, ApprovalToggle } from "./ApprovalToggle.tsx";
+import { type ApprovalMode, ApprovalToggle, approvalPane } from "./ApprovalToggle.tsx";
 import { AttachedDocument, opensAsDocument } from "./AttachedDocument.tsx";
 import { actedFor, citationOf, type Run, turnOf } from "./adapter.ts";
 import { besideItsTurn, placeAlerts, turnKey } from "./alertPlacement.ts";
@@ -142,8 +142,8 @@ import { useVoiceNotes } from "./useVoiceNotes.ts";
 import {
   HandoffEvent,
   postOnlyPick,
-  unansweredLine,
   SessionHandoff,
+  unansweredLine,
   WhoAnswersEvent,
 } from "./WhoAnswers.tsx";
 import { SessionWorkbench } from "./Workbench.tsx";
