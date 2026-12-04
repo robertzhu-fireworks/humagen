@@ -4,7 +4,9 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/people"
+	"github.com/urmzd/humagen/pkg/state"
 )
 
 func TestPrimarySignInKeepsIssuersSeparate(t *testing.T) {
@@ -58,5 +60,24 @@ func TestDownstreamCredentialsCannotAuthenticate(t *testing.T) {
 	res, me := f.do(t, nil, "GET", "/api/me", f.machine(t, "acme", "humagen:runs:read"), "")
 	if res.StatusCode != http.StatusOK || me["principal"].(map[string]any)["kind"] != "machine" {
 		t.Fatalf("workspace machine credential: %d", res.StatusCode)
+	}
+}
+
+func TestOffboardingInvalidatesAnExistingSession(t *testing.T) {
+	st := state.NewMemory()
+	f := newFixtureWith(t, platform.Config{Backends: platform.Backends{Shared: st}, RequirePrimaryPerson: true})
+	f.authn.UsePrimarySignIn(f.p.People)
+	c := f.signIn(t)
+	res, me := f.do(t, c, "GET", "/api/me", "", "")
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("sign-in: %d", res.StatusCode)
+	}
+	id := me["principal"].(map[string]any)["subject"].(string)
+	if err := people.DisableSignIn(t.Context(), st, "acme", id); err != nil {
+		t.Fatal(err)
+	}
+	res, _ = f.do(t, c, "GET", "/api/me", "", "")
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("disabled session: %d", res.StatusCode)
 	}
 }

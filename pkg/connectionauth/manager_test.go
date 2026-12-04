@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen/pkg/people"
 	"github.com/urmzd/humagen/pkg/state"
 )
 
@@ -287,5 +288,90 @@ func TestResourceMetadataChallengeIsPublicAndEndpointBound(t *testing.T) {
 	})
 	if _, err := m.Begin(context.Background(), "tenant", "alice", "notes"); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("unsafe challenge=%v", err)
+	}
+}
+
+func TestDisabledPersonCannotUseOrRefreshPersonalOrWorkspaceConsent(t *testing.T) {
+	m, st, calls := setup(t)
+	peopleStore, err := people.Open(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	const tenant = "tenant"
+	person, err := peopleStore.SignIn(ctx, tenant, "verified-issuer", "account")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.cfg.CheckPerson = peopleStore.RequireActive
+	for _, owner := range []string{person, WorkspaceOwner} {
+		a, err := m.BeginFor(ctx, tenant, person, owner, "notes", "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := m.CompleteFor(ctx, tenant, person, owner, a.Provider, nonceOf(t, a), "code"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pending, err := m.Begin(ctx, tenant, person, "notes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := people.DisableSignIn(ctx, st, tenant, person); err != nil {
+		t.Fatal(err)
+	}
+	before := calls.Load()
+	for _, pair := range [][2]string{{person, "notes"}, {WorkspaceOwner, "workspace-notes"}} {
+		if got, err := m.Token(ctx, tenant, pair[0], pair[1]); got != "" || !errors.Is(err, people.ErrDisabled) {
+			t.Fatalf("disabled token: %v", err)
+		}
+	}
+	if err := m.Complete(ctx, tenant, person, "notes", nonceOf(t, pending), "code"); !errors.Is(err, people.ErrDisabled) {
+		t.Fatalf("pending consent: %v", err)
+	}
+	if _, err := m.Begin(ctx, tenant, person, "notes"); !errors.Is(err, people.ErrDisabled) {
+		t.Fatalf("new consent: %v", err)
+	}
+	if calls.Load() != before {
+		t.Fatal("disabled credentials contacted the token endpoint")
+	}
+	if _, err := peopleStore.SignIn(ctx, tenant, "verified-issuer", "account"); !errors.Is(err, people.ErrDisabled) {
+		t.Fatalf("disabled sign-in: %v", err)
+	}
+}
+
+func TestDisableDuringRefreshWithholdsTheRotatedToken(t *testing.T) {
+	m, st, _ := setup(t)
+	directory, err := people.Open(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const tenant = "tenant"
+	ctx := t.Context()
+	id, err := directory.SignIn(ctx, tenant, "issuer", "primary")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.cfg.CheckPerson = directory.RequireActive
+	a, err := m.Begin(ctx, tenant, id, "notes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Complete(ctx, tenant, id, "notes", nonceOf(t, a), "code"); err != nil {
+		t.Fatal(err)
+	}
+	next := m.client.Transport
+	m.client.Transport = transport(func(r *http.Request) (*http.Response, error) {
+		response, err := next.RoundTrip(r)
+		if err == nil {
+			if err := people.DisableSignIn(ctx, st, tenant, id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return response, err
+	})
+	token, err := m.Token(ctx, tenant, id, "notes")
+	if token != "" || !errors.Is(err, people.ErrDisabled) {
+		t.Fatalf("refresh released a token after disable: %v", err)
 	}
 }

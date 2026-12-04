@@ -121,8 +121,10 @@ var ErrForbidden = errors.New("platform: forbidden")
 // Config is what a running platform needs. Nothing here reads the environment,
 // so a test can build a second platform in the same process.
 type Config struct {
-	A2APeers       map[string]spec.A2APeer
-	A2ACredentials credref.Resolver
+	// RequirePrimaryPerson checks the durable sign-in before releasing personal credentials.
+	RequirePrimaryPerson bool
+	A2APeers             map[string]spec.A2APeer
+	A2ACredentials       credref.Resolver
 	// PublicURL is the configured canonical console URL for trusted backlinks.
 	// It is not an input accepted from an agent or webhook.
 	PublicURL string

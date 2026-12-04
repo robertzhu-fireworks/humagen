@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"errors"
 	"strconv"
 	"strings"
@@ -40,6 +41,14 @@ import (
 // A surface user nobody linked and no map names acts for nobody, as an
 // unmapped one always has (default deny).
 
+// activeSubject resolves a mapped person at the time of the action.
+func (p *Platform) activeSubject(tenant, subject string) string {
+	if p.cfg.RequirePrimaryPerson && (subject == "" || p.People == nil || p.People.RequireActive(context.Background(), tenant, subject) != nil) {
+		return ""
+	}
+	return subject
+}
+
 // linkedPerson is the person a surface user is linked to in a workspace,
 // read now: who, and whether a link exists at all. A link that exists and
 // fails a check, or one that cannot be read, is linked with nobody (""):
@@ -69,7 +78,7 @@ func (p *Platform) linkedPerson(tenant, surface, team, id string) (string, bool)
 		p.log.Info("platform: the person a linked account names is not in the workspace, so its user acts for nobody", "tenant", tenant, "surface", surface)
 		return "", true
 	}
-	return held.Subject, true
+	return p.activeSubject(tenant, held.Subject), true
 }
 
 // githubLinked reports whether a GitHub user id is linked to anyone in a
@@ -109,11 +118,11 @@ func (p *Platform) githubPerson(c clients.Client, login string, id int64) string
 		mapped = c.GitHub.People[login]
 	}
 	if id <= 0 {
-		return mapped
+		return p.activeSubject(c.Tenant, mapped)
 	}
 	linked, found := p.githubLinkFound(c.Tenant, id)
 	if !found {
-		return mapped
+		return p.activeSubject(c.Tenant, mapped)
 	}
 	if mapped != "" && mapped != linked {
 		p.log.Warn("platform: a GitHub user's linked account and the client's people map name different people; the link wins",
@@ -162,6 +171,7 @@ func (p *Platform) actsFor(c clients.Client, machine, user string) (string, bool
 	if linked, found := p.slackLinked(c.Tenant, c.Identity.Team, user, mapped); found {
 		return linked, linked != ""
 	}
+	mapped = p.activeSubject(c.Tenant, mapped)
 	return mapped, mapped != ""
 }
 

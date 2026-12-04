@@ -243,7 +243,7 @@ func (p *Platform) slackPerson(c clients.Client, id string) string {
 	if !ok {
 		return ""
 	}
-	return mapped
+	return p.activeSubject(c.Tenant, mapped)
 }
 
 // slackMapped is the one subject the people maps of the enabled Slack

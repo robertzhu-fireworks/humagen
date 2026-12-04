@@ -104,6 +104,11 @@ func (p *Platform) DiscoverPersonTools(ctx context.Context, who auth.Principal, 
 }
 
 func (p *Platform) discoverPersonToolsFor(ctx context.Context, tenant, person string, server personctx.ToolServer) ([]toolprovider.Tool, error) {
+	if p.cfg.RequirePrimaryPerson {
+		if err := p.People.RequireActive(ctx, tenant, person); err != nil {
+			return nil, err
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	// Snapshot consent before resolving the bearer used by discovery.
@@ -349,6 +354,11 @@ func (p *Platform) othersPosted(tenant, thread, person string) (bool, error) {
 }
 
 func (t *personServerTool) checkCurrent(ctx context.Context) error {
+	if t.p.cfg.RequirePrimaryPerson {
+		if err := t.p.People.RequireActive(ctx, t.req.Tenant, t.person); err != nil {
+			return err
+		}
+	}
 	// The conversation may have been shared, or joined, since the tools
 	// were offered.
 	if err := t.p.aloneWith(t.req, t.person); err != nil {

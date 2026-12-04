@@ -665,6 +665,17 @@ Explicit group mappings also prevent startup. For a new deployment:
 2. Have the person open `/api/me` and copy their `person:` subject.
 3. Verify the recipient before granting a role to that ID in the policy.
 
+To offboard a person, disable their Cloud Identity account and run the following command against the deployment database:
+
+```sh
+humagen authz disable-person -tenant TENANT PERSON_ID
+```
+
+Humagen checks the stored status when a browser reuses a session and when a worker requests a personal credential.
+Workspace OAuth tokens also depend on the person who granted consent.
+Disabling the binding prevents future use in Humagen. Revoke issued tokens at their provider to invalidate external copies.
+Requests already sent to a provider can finish. Cloud Identity suspension alone does not yet update Humagen's stored status.
+
 Readiness (`/readyz`) waits for a fresh key set from Google, since nobody can
 sign in without one; liveness (`/healthz`) does not.
 

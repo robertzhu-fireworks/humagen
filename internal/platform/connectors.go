@@ -448,6 +448,9 @@ func slackTeamOf(c clients.Client, tag event.Envelope) bool {
 // client's own connector maps a Slack user to: the roles the workspace's
 // policy grants that subject, and nothing a sign-in would add.
 func (p *Platform) byPolicy(tenant, subject string) auth.Principal {
+	if p.activeSubject(tenant, subject) == "" {
+		return auth.Principal{}
+	}
 	pol := p.cfg.Policy
 	if pol == nil {
 		pol = auth.DefaultPolicy()

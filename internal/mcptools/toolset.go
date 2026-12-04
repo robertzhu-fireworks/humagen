@@ -108,10 +108,11 @@ func grantName(g toolprovider.Grant) string {
 
 // callable is one accepted tool bound to a session and a grant.
 type callable struct {
-	session *Session
-	tool    toolprovider.Tool
-	grant   toolprovider.Grant
-	def     saigetypes.ToolDef
+	checkPerson func(context.Context) error
+	session     *Session
+	tool        toolprovider.Tool
+	grant       toolprovider.Grant
+	def         saigetypes.ToolDef
 }
 
 func newCallable(s *Session, t toolprovider.Tool, grant toolprovider.Grant) (*callable, error) {
@@ -173,6 +174,11 @@ func (c *callable) execute(ctx context.Context, args map[string]any) (saigetypes
 	if !c.grant.Permits(c.tool.Class) {
 		return saigetypes.ToolResult{}, fmt.Errorf("%w: %q is a %s tool and the grant is %s",
 			ErrDenied, c.def.Name, c.tool.Class.Effective(), grantName(c.grant))
+	}
+	if c.checkPerson != nil {
+		if err := c.checkPerson(ctx); err != nil {
+			return saigetypes.ToolResult{}, err
+		}
 	}
 	offered, ok, err := c.session.current(ctx, c.tool.Name)
 	if err != nil {

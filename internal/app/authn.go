@@ -20,6 +20,7 @@ import (
 	"github.com/urmzd/humagen/pkg/auth/mockidp"
 	"github.com/urmzd/humagen/pkg/authz"
 	"github.com/urmzd/humagen/pkg/people"
+	"github.com/urmzd/humagen/pkg/state"
 )
 
 // policyEnv names the file holding the authorization policy. Unset means the
@@ -332,6 +333,27 @@ func runAuthz(args []string, stdout io.Writer, getenv func(string) string) error
 		return errors.New(usage)
 	}
 	switch args[0] {
+	case "disable-person":
+		fs := flag.NewFlagSet("authz disable-person", flag.ContinueOnError)
+		tenant := fs.String("tenant", "", "tenant that owns the person")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		if *tenant == "" || fs.NArg() != 1 || !people.ValidPersonID(fs.Arg(0)) {
+			return errors.New("usage: humagen authz disable-person -tenant TENANT PERSON_ID")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), state.Timeout)
+		defer cancel()
+		pool, err := openPostgresPool(ctx, getenv, nil)
+		if err != nil {
+			return err
+		}
+		defer pool.Close()
+		st, err := state.OpenExistingPostgres(pool)
+		if err != nil {
+			return err
+		}
+		return people.DisableSignIn(ctx, st, *tenant, fs.Arg(0))
 	case "check":
 		if len(args) != 2 {
 			return errors.New(usage)

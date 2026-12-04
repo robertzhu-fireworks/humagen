@@ -76,6 +76,8 @@ const (
 // Key must have 32 bytes and be kept outside the state database. HTTP, when set,
 // must enforce the deployment's network policy; redirects are always refused.
 type Config struct {
+	// CheckPerson verifies the human who consented, including for workspace-owned OAuth grants.
+	CheckPerson func(context.Context, string, string) error
 	Key         []byte
 	RedirectURL string
 	Providers   []Provider
@@ -237,12 +239,22 @@ func (m *Manager) open(tenant, key, encoded string, v any) error {
 	return nil
 }
 
+func (m *Manager) checkPerson(ctx context.Context, tenant, person string) error {
+	if m.cfg.CheckPerson == nil {
+		return nil
+	}
+	return m.cfg.CheckPerson(ctx, tenant, person)
+}
+
 // Begin creates one pending authorization per person/provider. Starting again
 // invalidates its predecessor, bounding state and preventing callback mixups.
 func (m *Manager) Begin(ctx context.Context, tenant, person, provider string) (Authorization, error) {
 	return m.BeginFor(ctx, tenant, person, person, provider, "")
 }
 func (m *Manager) begin(ctx context.Context, tenant, person, owner, provider string, p Provider, binding string) (Authorization, error) {
+	if err := m.checkPerson(ctx, tenant, person); err != nil {
+		return Authorization{}, err
+	}
 	md, err := m.providerMetadata(ctx, p)
 	if err != nil {
 		return Authorization{}, err
@@ -629,6 +641,9 @@ func (m *Manager) exchange(ctx context.Context, tenant, person, owner, provider,
 		return transaction{}, nil, nil, ErrInvalid
 	}
 	tx := pending.Transaction
+	if err := m.checkPerson(ctx, tenant, tx.Person); err != nil {
+		return transaction{}, nil, nil, err
+	}
 	config := m.oauth(tx)
 	options := []oauth2.AuthCodeOption{oauth2.VerifierOption(tx.Verifier)}
 	if !tx.Native {
@@ -644,6 +659,9 @@ func (m *Manager) exchange(ctx context.Context, tenant, person, owner, provider,
 	details, valid := nativeToken(tx, tok)
 	if !valid {
 		return transaction{}, nil, nil, ErrReconnect
+	}
+	if err := m.checkPerson(ctx, tenant, tx.Person); err != nil {
+		return transaction{}, nil, nil, err
 	}
 	tx.Verifier = ""
 	return tx, tok, details, nil
@@ -714,6 +732,9 @@ func (m *Manager) token(ctx context.Context, tenant, person, provider string) (s
 	if err = m.open(tenant, key, item.Value, &a); err != nil {
 		return "", err
 	}
+	if err := m.checkPerson(ctx, tenant, a.Transaction.Person); err != nil {
+		return "", err
+	}
 	if a.Rejected {
 		m.authFailure(ctx, tenant, a.Transaction)
 		return "", ErrReconnect
@@ -779,6 +800,9 @@ func (m *Manager) token(ctx context.Context, tenant, person, provider string) (s
 			m.authFailure(ctx, tenant, a.Transaction)
 		}
 		return "", refreshErr
+	}
+	if err := m.checkPerson(ctx, tenant, a.Transaction.Person); err != nil {
+		return "", err
 	}
 	return a.Token.AccessToken, nil
 }

@@ -1,6 +1,7 @@
 package people
 
 import (
+	"errors"
 	"sync"
 	"testing"
 
@@ -48,5 +49,35 @@ func TestSignInBindsOnePersonAcrossReplicas(t *testing.T) {
 		if err != nil || !ValidPersonID(id) || (id == ids[0]) != tc.same {
 			t.Fatalf("binding for %+v: %s, %v", tc, id, err)
 		}
+	}
+}
+
+func TestOffboardingIsTenantScopedAndMissingStatusFailsClosed(t *testing.T) {
+	ctx := t.Context()
+	st := state.NewMemory()
+	dir, err := Open(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := dir.SignIn(ctx, "one", "issuer", "subject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := DisableSignIn(ctx, st, "two", id); !errors.Is(err, state.ErrNotFound) {
+		t.Fatalf("wrong tenant: %v", err)
+	}
+	if err := dir.RequireActive(ctx, "one", id); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := DisableSignIn(ctx, st, "one", id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.Write(ctx, signInNamespace, state.Delete("one", id)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := dir.SignIn(ctx, "one", "issuer", "subject"); got != "" || !errors.Is(err, state.ErrNotFound) {
+		t.Fatalf("missing status was accepted: %q, %v", got, err)
 	}
 }
