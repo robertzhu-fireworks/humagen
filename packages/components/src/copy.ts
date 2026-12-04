@@ -4030,7 +4030,7 @@ export const defaultCopy = {
       dismiss: "Dismiss",
     },
   },
-  /** A conversation's approval mode, a text control under the composer (DES-057, DES-079). */
+  /** A conversation's approval mode, under the composer's + menu (DES-057, DES-079). */
   approvals: {
     /** The menu's heading, and the control's name for assistive technology. */
     label: "Approval mode",
@@ -4059,8 +4059,8 @@ export const defaultCopy = {
       `${who} set this thread to Manual. A person approves every gated action again.`,
   },
   /**
-   * Who answers a session's messages that tag no agent, as quiet text under
-   * the composer, with a menu of the three modes, a one-message escape and a
+   * Who answers a session's messages that tag no agent, with a menu of the
+   * three modes, a one-message escape and a
    * handoff to another agent (DES-093).
    */
   whoAnswers: {
@@ -4068,7 +4068,7 @@ export const defaultCopy = {
     label: "Who answers",
     /** The question over the menu's rows. */
     question: "Who answers messages that tag no agent?",
-    /** The text under the composer, in each mode. */
+    /** The current value of the Who answers row, in each mode. */
     agent: (agent: string) => `@${agent} answers`,
     decide: "Agents decide",
     named: "Only when named",

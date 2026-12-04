@@ -26,8 +26,8 @@ export { emptySelection, mentionPicks, type Selection } from "./plusSelection.ts
 type Choice = { name: string; description?: string };
 
 /**
- * A conversation's + menu: files, and the agents a message goes to. Skills
- * are the `/` completion in the words, never a pane here.
+ * A conversation's + menu: files, agents to mention, and settings for the
+ * conversation. Skills are the `/` completion in the words.
  */
 export function PlusMenu({
   agents,
@@ -38,6 +38,7 @@ export function PlusMenu({
   onLeave,
   projectFixed,
   finder,
+  settings = [],
 }: {
   /** The agents that may answer where the conversation lives. Null while they load. */
   agents: Choice[] | null;
@@ -50,6 +51,7 @@ export function PlusMenu({
   /** Closes it as focus moves elsewhere, leaving focus where it went. */
   onLeave?: () => void;
   finder?: ReactNode;
+  settings?: PaneMenuRow[];
   /** Why the conversation's project and channel cannot change. */
   projectFixed?: string;
 }) {
@@ -158,7 +160,7 @@ export function PlusMenu({
   ];
   return (
     <ComposerPaneMenu
-      rows={rows}
+      rows={[...rows, ...settings]}
       onClose={onClose}
       onKey={onKey}
       onLeave={onLeave}

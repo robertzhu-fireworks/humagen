@@ -55,10 +55,10 @@ export function WhoAnswersControl({
   onHandedOff,
   canHandOff,
   canDecide,
-  inlineClose,
+  inPane = false,
 }: {
-  /** The mobile settings panel already has a trigger. */
-  inlineClose?: () => void;
+  /** The composer menu provides focus and navigation. */
+  inPane?: boolean;
   /** The reader may let the agents decide, which may start several runs a message: whoever started the session, or an owner of its project. */
   canDecide: boolean;
   thread: { id: string };
@@ -174,12 +174,12 @@ export function WhoAnswersControl({
     e.preventDefault();
     rows[to]?.focus();
   };
-  const menu = (close: () => void, focusSelected: boolean) => (
+  const menu = (close?: () => void) => (
     <div
       role="menu"
       aria-label={words.label}
       aria-busy={savingMode !== undefined}
-      onKeyDown={keys(close, focusSelected)}
+      onKeyDown={close ? keys(close, true) : undefined}
       className="flex flex-col"
     >
       <p aria-hidden className="px-2.5 pt-1 pb-1.5 text-aui-xs text-aui-muted">
@@ -196,11 +196,12 @@ export function WhoAnswersControl({
             aria-checked={on}
             aria-disabled={barred || !!savingMode || busy || undefined}
             // biome-ignore lint/a11y/noAutofocus: an opened menu takes focus on its current row.
-            autoFocus={on}
+            autoFocus={!inPane && on}
+            data-pane-item={inPane ? "choice" : undefined}
             data-who-option={o.mode}
             onClick={() => {
               if (barred || savingMode || busy) return;
-              if (focusSelected) close();
+              close?.();
               choose(o.mode);
             }}
             className={`${row} ${barred ? "cursor-default opacity-60 hover:bg-transparent" : ""}`}
@@ -229,8 +230,9 @@ export function WhoAnswersControl({
             role="menuitemcheckbox"
             aria-checked={postOnly}
             data-who-post-only=""
+            data-pane-item={inPane ? "choice" : undefined}
             onClick={() => {
-              if (focusSelected) close();
+              close?.();
               onPostOnly(!postOnly);
             }}
             className={row}
@@ -271,8 +273,9 @@ export function WhoAnswersControl({
                   role="menuitem"
                   disabled={busy || !!savingMode}
                   data-hand-to={a.name}
+                  data-pane-item={inPane ? "choice" : undefined}
                   onClick={() => {
-                    if (focusSelected) close();
+                    close?.();
                     handOff(a.name);
                   }}
                   className={`${row} items-center`}
@@ -291,11 +294,11 @@ export function WhoAnswersControl({
   );
   return (
     <div
-      className={inlineClose ? "block" : "inline-flex min-w-0 items-center gap-1"}
+      className={inPane ? "block" : "inline-flex min-w-0 items-center gap-1"}
       data-who-answers={mode}
     >
-      {inlineClose ? (
-        menu(inlineClose, false)
+      {inPane ? (
+        menu()
       ) : (
         <Popover
           popup="menu"
@@ -304,7 +307,7 @@ export function WhoAnswersControl({
           className={face}
           button={<span className="truncate">{postOnly ? words.postOnlyOn : said}</span>}
         >
-          {(close) => menu(close, true)}
+          {(close) => menu(close)}
         </Popover>
       )}
       {problem && (
