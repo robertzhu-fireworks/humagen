@@ -1,0 +1,350 @@
+import { defaultCopy } from "@humagen/components";
+import { useEffect, useRef, useState } from "react";
+import type { ProjectView } from "./api.ts";
+import { agentShown } from "./branding.ts";
+import { AgentCell, FilterSelect, follow, StatusPill } from "./cards.tsx";
+import { type Column, DataTable } from "./DataTable.tsx";
+import { age } from "./format.ts";
+import { type ProjectRef, readableProject } from "./projects.ts";
+import { href, type Route, SESSION_PLACES, type SessionPlaceFilter } from "./route.ts";
+import { AlertMark } from "./SessionCenter.tsx";
+import {
+  type AgentSessionSummary,
+  type Alert,
+  holdsAnAlertOnly,
+  isRootSession,
+  openAlert,
+  orderAlerts,
+  sessionCenter,
+  sessionSource,
+} from "./sessionCenter.ts";
+import { sessionSourceLink } from "./sourceLink.ts";
+import { referenceOf } from "./trace.ts";
+import {
+  ago,
+  Empty,
+  LoadMore,
+  Page,
+  Problem,
+  SearchField,
+  Segmented,
+  SkeletonRows,
+  textAction,
+} from "./ui.tsx";
+
+const places = defaultCopy.places;
+
+/** Where a root session started, as the place filter names it. */
+function placeOfSession(s: AgentSessionSummary): SessionPlaceFilter | undefined {
+  const where = sessionSource(s);
+  return where === "Slack"
+    ? "slack"
+    : where === "GitHub"
+      ? "github"
+      : where === "Scheduled"
+        ? "schedule"
+        : where === "Console"
+          ? "console"
+          : s.parent.startsWith("slack://")
+            ? "slack"
+            : s.parent.startsWith("github://")
+              ? "github"
+              : s.parent.startsWith("schedule://")
+                ? "schedule"
+                : undefined;
+}
+
+type SessionState = "working" | "waiting" | "done" | "failed" | "stopped";
+
+/**
+ * Where a session started. A GitHub one links to its issue or pull request,
+ * above the row's own link, so it opens GitHub and not the session.
+ */
+function SessionWhere({ session }: { session: AgentSessionSummary }) {
+  const where = sessionSource(session);
+  const link = sessionSourceLink(session.parent);
+  if (!link?.url) return <>{where}</>;
+  return (
+    <a
+      href={link.url}
+      target="_blank"
+      rel="noreferrer"
+      title={link.label}
+      aria-label={`${where}: ${link.label}`}
+      className="relative z-10 rounded-aui-sm underline underline-offset-4 hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
+    >
+      {where}
+    </a>
+  );
+}
+/** The Sessions table's columns: what it is, who answered, how it stands, where, when. */
+function sessionColumns(
+  alerts: Alert[],
+  projects: ProjectRef[],
+  workspaceName?: string,
+): Column<AgentSessionSummary>[] {
+  return [
+    {
+      name: "Session",
+      cell: (s) => {
+        const attention = orderAlerts(alerts.filter((a) => a.session === s.id && openAlert(a)))[0];
+        return (
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate">{s.title || agentShown(s.agent)}</span>
+            {attention && (
+              <>
+                {/* Read apart from the title: "Deploy failed, Urgent". */}
+                <span className="sr-only">, </span>
+                <AlertMark alert={attention} />
+              </>
+            )}
+          </span>
+        );
+      },
+    },
+    {
+      name: "Agent",
+      hide: "sm",
+      cell: (s) => <AgentCell name={s.agent} shown={agentShown(s.agent)} />,
+    },
+    { name: "Status", cell: (s) => <StatusPill status={s.status} /> },
+    {
+      name: "Project",
+      hide: "md",
+      cell: (s) => readableProject(s.project, projects, workspaceName),
+    },
+    { name: "Where", hide: "lg", cell: (s) => <SessionWhere session={s} /> },
+    {
+      name: "Updated",
+      className: "w-20 sm:w-32 whitespace-nowrap tabular-nums",
+      cell: (s) => {
+        const now = Date.now();
+        const relativeTime = ago(s.updated_at, now);
+        return (
+          <time dateTime={s.updated_at} title={relativeTime}>
+            <span className="hidden sm:inline">{relativeTime}</span>
+            <span className="sm:hidden" aria-hidden="true">
+              {age(s.updated_at, now)}
+            </span>
+            <span className="sr-only sm:hidden">{relativeTime}</span>
+          </time>
+        );
+      },
+    },
+  ];
+}
+
+export function SessionsPage({
+  route,
+  go,
+  projects = [],
+  workspaceName,
+  alerts = [],
+  tick,
+}: {
+  route: Extract<Route, { page: "sessions" }>;
+  go: (route: Route, opts?: { replace?: boolean }) => void;
+  projects?: ProjectView[];
+  workspaceName?: string;
+  alerts?: Alert[];
+  tick: unknown;
+}) {
+  const [sessions, setSessions] = useState<AgentSessionSummary[]>();
+  const [next, setNext] = useState("");
+  const [problem, setProblem] = useState(false);
+  const [moreProblem, setMoreProblem] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const filters = {
+    roots: "true",
+    mine: "true",
+    ...(route.status ? { status: route.status } : {}),
+    ...(route.project ? { project: route.project } : {}),
+    ...(route.agent ? { agent: route.agent } : {}),
+    // An item's sessions are the ones rooted at its address.
+    ...(route.item ? { parent: route.item } : {}),
+  };
+  const key = JSON.stringify(filters);
+  const loadedKey = useRef("");
+  const currentKey = useRef(key);
+  currentKey.current = key;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tick and retry request a fresh read
+  useEffect(() => {
+    let live = true;
+    if (loadedKey.current !== key) {
+      setSessions(undefined);
+      setNext("");
+      setMoreProblem(false);
+    }
+    loadedKey.current = key;
+    setProblem(false);
+    sessionCenter.sessions(JSON.parse(key)).then(
+      (r) => {
+        if (live) {
+          setSessions(r.sessions.filter(isRootSession));
+          setNext(r.next);
+        }
+      },
+      () => {
+        if (live) setProblem(true);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [key, tick, retry]);
+  const more = async () => {
+    setBusy(true);
+    setMoreProblem(false);
+    try {
+      const r = await sessionCenter.sessions({ ...filters, after: next });
+      if (currentKey.current !== key) return;
+      setSessions((old) => [...(old ?? []), ...r.sessions.filter(isRootSession)]);
+      setNext(r.next);
+    } catch {
+      if (currentKey.current === key) setMoreProblem(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  // Newest first. An alert marks its session's row and does not move it; a
+  // session that only holds an alert is in Alerts, not here.
+  const shown = (sessions ?? []).filter(
+    (s) =>
+      !holdsAnAlertOnly(s.conversation) &&
+      (!route.q || `${s.title} ${s.agent}`.toLowerCase().includes(route.q.toLowerCase())) &&
+      (!route.place || placeOfSession(s) === route.place),
+  );
+  shown.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  const filtered = !!(
+    route.status ||
+    route.agent ||
+    route.project ||
+    route.q ||
+    route.place ||
+    route.item
+  );
+  return (
+    <Page title="Sessions">
+      <div className="flex flex-wrap items-center gap-3">
+        <SearchField
+          label="Search sessions"
+          value={route.q ?? ""}
+          // Typing replaces the address, so Back leaves the page rather than each letter.
+          onChange={(q) => go({ ...route, q: q || undefined }, { replace: true })}
+          placeholder="Search by title or agent…"
+          className="max-sm:w-full sm:w-72"
+        />
+        <div className="min-w-0 max-sm:w-full max-sm:[&>fieldset]:w-full">
+          <Segmented<SessionState | "any">
+            label="Session state"
+            value={route.status ?? "any"}
+            options={[
+              { id: "any", label: "Any" },
+              { id: "working", label: "Working" },
+              { id: "waiting", label: "Waiting" },
+              { id: "done", label: "Done" },
+              { id: "failed", label: "Failed" },
+            ]}
+            onChange={(v) => go({ ...route, status: v === "any" ? undefined : v })}
+          />
+        </div>
+        <FilterSelect
+          label={places.label}
+          value={route.place ?? ""}
+          onChange={(v) =>
+            go({
+              ...route,
+              place: (SESSION_PLACES as readonly string[]).includes(v)
+                ? (v as SessionPlaceFilter)
+                : undefined,
+            })
+          }
+          options={[
+            { value: "", label: places.any },
+            ...SESSION_PLACES.map((p) => ({ value: p, label: places[p] })),
+          ]}
+        />
+        {route.item && (
+          <span className="inline-flex items-center gap-2 text-aui-sm">
+            <a
+              href={href({ page: "item", address: route.item })}
+              onClick={(event) =>
+                follow(event, () => {
+                  if (route.item) go({ page: "item", address: route.item });
+                })
+              }
+              className="rounded-aui underline decoration-aui-border underline-offset-2 hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
+            >
+              {places.item(referenceOf(route.item).label)}
+            </a>
+            <button
+              type="button"
+              className={textAction}
+              onClick={() => go({ ...route, item: undefined })}
+            >
+              {places.clearItem}
+            </button>
+          </span>
+        )}
+        {projects.length > 1 && (
+          <div className="sm:ml-auto">
+            <FilterSelect
+              label="Session project"
+              value={route.project ?? ""}
+              onChange={(v) => go({ ...route, project: v || undefined })}
+              options={[
+                { value: "", label: "All projects" },
+                ...projects.map((p) => ({
+                  value: p.name,
+                  label: readableProject(p.name, projects, workspaceName),
+                })),
+              ]}
+            />
+          </div>
+        )}
+      </div>
+      {problem && (
+        <Problem
+          message="Sessions could not be loaded."
+          action={
+            <button type="button" className={textAction} onClick={() => setRetry((n) => n + 1)}>
+              Retry
+            </button>
+          }
+        />
+      )}
+      {!sessions && !problem ? (
+        <SkeletonRows count={4} height="2.75rem" className="mt-6" />
+      ) : shown.length ? (
+        <DataTable
+          label="Sessions"
+          rows={shown}
+          rowKey={(s) => s.id}
+          columns={sessionColumns(alerts, projects, workspaceName)}
+          link={(s) => ({
+            href: href({ page: "conversation", id: s.id }),
+            onOpen: () => go({ page: "conversation", id: s.id }),
+          })}
+        />
+      ) : problem ? null : (
+        <Empty title={filtered ? "No sessions match these filters" : "No sessions yet"}>
+          <button
+            type="button"
+            className={textAction}
+            onClick={() => go(filtered ? { page: "sessions" } : { page: "new" })}
+          >
+            {filtered ? "Clear Filters" : "New Session"}
+          </button>
+        </Empty>
+      )}
+      <output className="sr-only">
+        {sessions && !problem
+          ? `${shown.length} ${shown.length === 1 ? "session" : "sessions"} shown.`
+          : ""}
+      </output>
+      {moreProblem && <Problem message="More sessions could not be loaded. Try Load More again." />}
+      {next && <LoadMore busy={busy} onMore={() => void more()} />}
+    </Page>
+  );
+}

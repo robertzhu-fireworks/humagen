@@ -199,6 +199,11 @@ export const SkillSuggestions = lazyPage(
   (m) => m.SkillSuggestions,
   { frame: "none" },
 );
+export const SessionsPage = lazyPage(
+  () => import("./SessionsPage.tsx"),
+  (m) => m.SessionsPage,
+  { title: () => "Sessions" },
+);
 export const Settings = lazyPage(
   () => import("./Settings.tsx"),
   (m) => m.Settings,
@@ -291,6 +296,9 @@ function viewsOf(route: Route): Preloads {
       return [AgentCreate];
     case "alerts":
       return [AlertsPage];
+    case "sessions":
+    case "history":
+      return [SessionsPage];
     case "automations":
     case "schedules":
       return [Automations];

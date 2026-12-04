@@ -68,6 +68,7 @@ import {
   preloadRoute,
   preloadWhenIdle,
   QuickSwitcher,
+  SessionsPage,
   Settings,
   SettingsFrame,
   SkillsLibrary,
@@ -89,7 +90,7 @@ import {
   useRoute,
 } from "./route.ts";
 import { reflects } from "./runsRead.ts";
-import { HomeStarted, SessionsPage, useSessionAttention } from "./SessionCenter.tsx";
+import { HomeStarted, useSessionAttention } from "./SessionCenter.tsx";
 import { DrawerButton, Sidebar, useEdgeSwipe } from "./Sidebar.tsx";
 import { type ShellList, shellLists } from "./shellLists.ts";
 import { DRAWER_BELOW, SIDEBAR_KEY, sidebarStartsOpen } from "./sidebarState.ts";

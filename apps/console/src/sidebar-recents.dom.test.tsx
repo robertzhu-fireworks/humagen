@@ -282,7 +282,7 @@ test("an agent's session under a listed one is shown as that row, not as a secon
 });
 
 test("Sessions lists newest first; an alert marks its row without moving it; alert-only sessions are left out", async () => {
-  const { SessionsPage } = await import("./SessionCenter.tsx");
+  const { SessionsPage } = await import("./SessionsPage.tsx");
   const rows = [
     session("s_old", "Why did the deploy fail", yesterday),
     session("s_new", "In one line: is MD5 acceptable", newest),
