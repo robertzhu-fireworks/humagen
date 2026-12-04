@@ -47,6 +47,7 @@ import {
   card,
   dropPointerFocus,
   field,
+  Page,
   Problem,
   pageLede,
   pageTitle,
@@ -170,9 +171,19 @@ export function Settings({
         }}
         onNavigate={onNavigate}
       />
-      <div className="aui-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 pt-8 pb-12 md:px-10">
-          <Problem message={problem} />
+      <div
+        className={
+          section === "workspace" ? "contents" : "aui-scroll min-h-0 flex-1 overflow-y-auto"
+        }
+      >
+        <div
+          className={
+            section === "workspace"
+              ? "contents"
+              : "mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 pt-8 pb-12 md:px-10"
+          }
+        >
+          {section !== "workspace" && <Problem message={problem} />}
           {section === "notifications" && (
             <PersonalPreferences section="notifications" onSaved={onPrefs} />
           )}
@@ -332,31 +343,26 @@ export function Settings({
           )}
 
           {section === "workspace" && (
-            <>
-              <header className="pb-2">
-                <h1 className={pageTitle}>Workspace</h1>
-                {/* Not a description of the page: why every control on it is off. */}
-                {!canAdmin && <p className={pageLede}>Only an admin can change these.</p>}
-              </header>
-              <section className="flex items-start gap-3 rounded-aui-lg border border-aui-border bg-aui-surface p-4">
-                <ServerIcon size={20} className="mt-0.5 shrink-0 text-aui-muted" />
-                <div className="min-w-0">
-                  <h2 className="text-aui-sm font-medium">
-                    {defaultCopy.preferences.ownershipTitle}
-                  </h2>
-                  <p className="mt-1 text-aui-xs leading-5 text-aui-muted">
-                    {defaultCopy.preferences.ownershipDescription}
-                  </p>
-                </div>
-              </section>
-              {!workspace ? null : (
+            <Page
+              title={<span className="taste-page-title">Workspace</span>}
+              lede={!canAdmin ? "Only an admin can change these." : undefined}
+              narrow
+            >
+              <Problem message={problem} />
+              {!workspace ? (
+                <SkeletonRows count={3} height="5.25rem" />
+              ) : (
                 <>
-                  <section>
+                  <section
+                    className="taste-workspace-agents"
+                    aria-labelledby="workspace-agent-heading"
+                  >
+                    <h2 id="workspace-agent-heading">Built-in agents</h2>
                     <SettingsFormRow
                       id="workspace-title-agent"
                       label="Title agent"
                       icon={<BotIcon size={18} />}
-                      description="After a conversation's first turn, this agent is asked to name it. It needs a real model: nothing happens on the offline provider."
+                      description="Names a conversation after its first turn. Requires a configured model."
                     >
                       <NativeSelect
                         id="workspace-title-agent"
@@ -380,7 +386,7 @@ export function Settings({
                       id="workspace-memory-agent"
                       label="Memory agent"
                       icon={<BrainIcon size={18} />}
-                      description="After each turn, this agent is asked what the answering agent should remember. What it writes is shown on that agent's Memory tab, where anyone who can edit the agent can remove it."
+                      description="Suggests what to remember after a turn. Editors can remove notes from the answering agent’s Memory tab."
                     >
                       <NativeSelect
                         id="workspace-memory-agent"
@@ -392,6 +398,29 @@ export function Settings({
                         {agentOptions(
                           agents.map((a) => a.spec.name),
                           "None",
+                        ).map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </SettingsFormRow>
+                    <SettingsFormRow
+                      id="workspace-triage-agent"
+                      label={triageWords.setting}
+                      icon={<BellIcon size={18} />}
+                      description="Suggests a cause and next step when an alert opens. It cannot change the alert. With no agent, the rules suggest a next step."
+                    >
+                      <NativeSelect
+                        id="workspace-triage-agent"
+                        aria-describedby="workspace-triage-agent-hint"
+                        value={workspace.triage_agent}
+                        disabled={!canAdmin}
+                        onChange={(event) => saveWorkspace({ triage_agent: event.target.value })}
+                      >
+                        {agentOptions(
+                          agents.map((a) => a.spec.name),
+                          "None (use rules)",
                         ).map((option) => (
                           <option key={option.value} value={option.value}>
                             {option.label}
@@ -413,29 +442,18 @@ export function Settings({
                         onCheckedChange={(on) => saveWorkspace({ memory_auto_approve: on })}
                       />
                     </SettingsFormRow>
-                    <SettingsFormRow
-                      id="workspace-triage-agent"
-                      label={triageWords.setting}
-                      icon={<BellIcon size={18} />}
-                      description={triageWords.settingDescription}
-                    >
-                      <NativeSelect
-                        id="workspace-triage-agent"
-                        aria-describedby="workspace-triage-agent-hint"
-                        value={workspace.triage_agent}
-                        disabled={!canAdmin}
-                        onChange={(event) => saveWorkspace({ triage_agent: event.target.value })}
-                      >
-                        {agentOptions(
-                          agents.map((a) => a.spec.name),
-                          triageWords.none,
-                        ).map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                    </SettingsFormRow>
+                  </section>
+
+                  <section className="flex items-start gap-3 rounded-aui-lg border border-aui-border bg-aui-surface p-4">
+                    <ServerIcon size={20} className="mt-0.5 shrink-0 text-aui-muted" />
+                    <div className="min-w-0">
+                      <h2 className="text-aui-sm font-medium">
+                        {defaultCopy.preferences.ownershipTitle}
+                      </h2>
+                      <p className="mt-1 text-aui-xs leading-5 text-aui-muted">
+                        {defaultCopy.preferences.ownershipDescription}
+                      </p>
+                    </div>
                   </section>
 
                   <section>
@@ -509,7 +527,7 @@ export function Settings({
                   </section>
                 </>
               )}
-            </>
+            </Page>
           )}
 
           {section === "images" && (

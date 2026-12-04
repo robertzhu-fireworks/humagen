@@ -1140,3 +1140,141 @@ body {
     animation: none;
   }
 }
+
+/* Taste Skill trial. Keep depth and emphasis within the console palette. */
+.taste-page-title {
+  display: block;
+  font-size: clamp(2.125rem, 2.8vw, 2.625rem);
+  font-weight: 650;
+  letter-spacing: -.045em;
+  line-height: 1.02;
+}
+
+.taste-session-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  align-items: center;
+  padding: .625rem;
+  border: 1px solid var(--aui-border);
+  border-radius: .75rem;
+  background: var(--aui-surface);
+  box-shadow: var(--humagen-bevel);
+}
+
+.taste-session-filters > * { min-width: 0; }
+.taste-session-search,
+.taste-session-state,
+.taste-session-item { grid-column: 1 / -1; }
+
+.taste-session-state fieldset,
+.taste-session-place > button,
+.taste-session-project > button {
+  width: 100%;
+  min-width: 0;
+}
+
+.taste-session-state fieldset > div,
+.taste-session-state fieldset button { flex: 1; }
+
+@container (width >= 44rem) {
+  .taste-session-filters {
+    grid-template-columns: minmax(9rem, 1fr) max-content minmax(7rem, max-content) minmax(7rem, max-content);
+  }
+  .taste-session-search,
+  .taste-session-state,
+  .taste-session-place,
+  .taste-session-project { grid-column: auto; }
+  .taste-session-item { grid-row: 2; }
+}
+
+.taste-session-filters + [data-slot="table-container"] table { border-spacing: 0 .35rem; }
+
+table[aria-label="Sessions"] tbody td {
+  height: 3.375rem;
+  padding-block: .55rem;
+}
+
+@media (width < 40rem) {
+  table[aria-label="Sessions"] :is(th, td) { padding-inline: .6rem; }
+  table[aria-label="Sessions"] tbody td:last-child { width: 3.75rem; }
+}
+
+.taste-session-empty {
+  display: flex;
+  min-height: 13.5rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  border: 1px dashed var(--aui-border);
+  border-radius: .75rem;
+  background: var(--aui-surface);
+}
+
+.taste-transcript .taste-answer {
+  width: min(100%, 65ch);
+  padding: .875rem 1rem;
+  border-inline-start: 2px solid var(--aui-border);
+  border-radius: .25rem .75rem .75rem .25rem;
+  background-color: var(--aui-surface);
+}
+
+.taste-transcript .humagen-said {
+  border-end-end-radius: .25rem;
+}
+
+.taste-reply .humagen-composer {
+  border-radius: .75rem;
+  background: var(--aui-bg);
+  box-shadow: var(--humagen-bevel), var(--aui-shadow-sm);
+}
+
+.taste-reply .humagen-composer:focus-within {
+  border-color: var(--aui-accent);
+}
+
+.taste-reply .humagen-composer-send:not(:disabled) {
+  background-color: var(--aui-fg);
+  color: var(--aui-bg);
+}
+
+.taste-reply .humagen-composer-send:not(:disabled):hover {
+  opacity: .84;
+}
+
+.taste-workspace-agents {
+  overflow: hidden;
+  border: 1px solid var(--aui-border);
+  border-radius: .75rem;
+  background: var(--aui-surface);
+  box-shadow: var(--humagen-bevel);
+}
+
+.taste-workspace-agents h2 {
+  padding: .7rem 1rem;
+  border-bottom: 1px solid var(--aui-border);
+  font-size: var(--text-aui-sm);
+  font-weight: 600;
+}
+
+.taste-workspace-agents > div {
+  padding: .7rem 1rem;
+}
+
+.taste-workspace-agents label { font-weight: 600; }
+
+@media (width < 40rem) {
+  .taste-workspace-agents > div:has(select) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(8.875rem, 42%);
+    gap: .75rem;
+  }
+  .taste-workspace-agents > div:has(select) > :first-child { gap: .5rem; }
+  .taste-workspace-agents select {
+    padding-inline: .5rem 1.75rem;
+    font-size: var(--text-aui-sm);
+    text-overflow: ellipsis;
+  }
+  .taste-workspace-agents [data-slot="native-select-icon"] { right: .5rem; }
+}

@@ -801,7 +801,7 @@ function AnswerView({
       ref={at}
       id={`turn-${run.id}`}
       data-turn-id={run.id}
-      className={`flex flex-col gap-2 ${focused ? "rounded-aui outline-2 outline-offset-4 outline-aui-accent" : ""}`}
+      className={`taste-answer flex flex-col gap-2 ${focused ? "rounded-aui outline-2 outline-offset-4 outline-aui-accent" : ""}`}
       aria-label={words.answeredBy(agentShown(run.agent))}
     >
       {/* A run from before threads carries what was asked; one that answers a message does not repeat it. */}
@@ -1493,7 +1493,7 @@ export function ThreadRoom({
                 <WebSurface onAction={onAction} className="flex min-h-0 flex-1 flex-col">
                   <ThreadList
                     className="w-full flex-1"
-                    column="mx-auto w-full max-w-4xl px-4"
+                    column="taste-transcript mx-auto w-full max-w-3xl px-4 md:px-8"
                     busy={busy}
                     label="Thread"
                     turns={wave}
@@ -1502,7 +1502,7 @@ export function ThreadRoom({
                     footer={
                       <div
                         ref={dock}
-                        className="mx-auto flex w-full max-w-4xl flex-col gap-2 px-4 pb-3"
+                        className="taste-reply mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3 md:px-8"
                       >
                         <Problem message={problem} />
                         {/* An alert changed anywhere in the transcript is undone here, beside the composer. */}

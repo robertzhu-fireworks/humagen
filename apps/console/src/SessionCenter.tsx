@@ -8,11 +8,11 @@ import {
   FilterSelect,
   ItemCard,
   PriorityPill,
-  StatusDot,
   StatusPill,
   Tag,
 } from "./cards.tsx";
 import { type Column, DataTable } from "./DataTable.tsx";
+import { age } from "./format.ts";
 import { type ProjectRef, readableProject } from "./projects.ts";
 import { href, type Route, SESSION_PLACES, type SessionPlaceFilter } from "./route.ts";
 import {
@@ -31,6 +31,7 @@ import { sessionSourceLink } from "./sourceLink.ts";
 import { referenceOf } from "./trace.ts";
 import {
   ago,
+  button,
   LoadMore,
   Page,
   Problem,
@@ -190,7 +191,7 @@ function sessionColumns(
         const attention = orderAlerts(alerts.filter((a) => a.session === s.id && openAlert(a)))[0];
         return (
           <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate">{s.title || agentShown(s.agent)}</span>
+            <span className="line-clamp-2 text-pretty">{s.title || agentShown(s.agent)}</span>
             {attention && (
               <>
                 {/* Read apart from the title: "Deploy failed, Urgent". */}
@@ -207,7 +208,11 @@ function sessionColumns(
       hide: "sm",
       cell: (s) => <AgentCell name={s.agent} shown={agentShown(s.agent)} />,
     },
-    { name: "Status", cell: (s) => <StatusDot status={s.status} /> },
+    {
+      name: "Status",
+      className: "w-[4.5rem] sm:w-24",
+      cell: (s) => <StatusPill status={s.status} />,
+    },
     {
       name: "Project",
       hide: "md",
@@ -216,7 +221,17 @@ function sessionColumns(
     { name: "Where", hide: "lg", cell: (s) => <SessionWhere session={s} /> },
     {
       name: "Updated",
-      cell: (s) => <time dateTime={s.updated_at}>{ago(s.updated_at)}</time>,
+      className: "w-[3.75rem] tabular-nums sm:w-24",
+      cell: (s) => (
+        <time
+          className="font-mono"
+          dateTime={s.updated_at}
+          title={ago(s.updated_at)}
+          aria-label={ago(s.updated_at)}
+        >
+          {age(s.updated_at)}
+        </time>
+      ),
     },
   ];
 }
@@ -238,8 +253,9 @@ export function SessionsPage({
 }) {
   const [sessions, setSessions] = useState<AgentSessionSummary[]>();
   const [next, setNext] = useState("");
-  const [problem, setProblem] = useState<string>();
+  const [problem, setProblem] = useState<{ message: string; more: boolean }>();
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const filters = {
     roots: "true",
     mine: "true",
@@ -269,22 +285,23 @@ export function SessionsPage({
         }
       },
       (e) => {
-        if (live) setProblem(failure(e));
+        if (live) setProblem({ message: failure(e), more: false });
       },
     );
     return () => {
       live = false;
     };
-  }, [key, tick]);
+  }, [key, tick, attempt]);
   const more = async () => {
     setBusy(true);
+    setProblem(undefined);
     try {
       const r = await sessionCenter.sessions({ ...filters, after: next });
       if (currentKey.current !== key) return;
       setSessions((old) => [...(old ?? []), ...r.sessions.filter(isRootSession)]);
       setNext(r.next);
     } catch (e) {
-      setProblem(failure(e));
+      if (currentKey.current === key) setProblem({ message: failure(e), more: true });
     } finally {
       setBusy(false);
     }
@@ -298,47 +315,55 @@ export function SessionsPage({
       (!route.place || placeOfSession(s) === route.place),
   );
   shown.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  const filtered = Boolean(
+    route.q || route.place || route.status || route.project || route.agent || route.item,
+  );
+  const emptyAction: Route = filtered ? { page: "sessions" } : { page: "new" };
   return (
-    <Page title="Sessions">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+    <Page title={<span className="taste-page-title">Sessions</span>}>
+      <div className="taste-session-filters">
         <SearchField
           label="Search sessions"
           value={route.q ?? ""}
           // Typing replaces the address, so Back leaves the page rather than each letter.
           onChange={(q) => go({ ...route, q: q || undefined }, { replace: true })}
           placeholder="Search by title or agent"
-          className="sm:w-72"
+          className="taste-session-search w-full"
         />
-        <Segmented<SessionState | "any">
-          label="Session state"
-          value={route.status ?? "any"}
-          options={[
-            { id: "any", label: "Any" },
-            { id: "working", label: "Working" },
-            { id: "waiting", label: "Waiting" },
-            { id: "done", label: "Done" },
-            { id: "failed", label: "Failed" },
-          ]}
-          onChange={(v) => go({ ...route, status: v === "any" ? undefined : v })}
-        />
-        <FilterSelect
-          label={places.label}
-          value={route.place ?? ""}
-          onChange={(v) =>
-            go({
-              ...route,
-              place: (SESSION_PLACES as readonly string[]).includes(v)
-                ? (v as SessionPlaceFilter)
-                : undefined,
-            })
-          }
-          options={[
-            { value: "", label: places.any },
-            ...SESSION_PLACES.map((p) => ({ value: p, label: places[p] })),
-          ]}
-        />
+        <div className="taste-session-state">
+          <Segmented<SessionState | "any">
+            label="Session state"
+            value={route.status ?? "any"}
+            options={[
+              { id: "any", label: "Any" },
+              { id: "working", label: "Working" },
+              { id: "waiting", label: "Waiting" },
+              { id: "done", label: "Done" },
+              { id: "failed", label: "Failed" },
+            ]}
+            onChange={(v) => go({ ...route, status: v === "any" ? undefined : v })}
+          />
+        </div>
+        <div className="taste-session-place">
+          <FilterSelect
+            label={places.label}
+            value={route.place ?? ""}
+            onChange={(v) =>
+              go({
+                ...route,
+                place: (SESSION_PLACES as readonly string[]).includes(v)
+                  ? (v as SessionPlaceFilter)
+                  : undefined,
+              })
+            }
+            options={[
+              { value: "", label: places.any },
+              ...SESSION_PLACES.map((p) => ({ value: p, label: places[p] })),
+            ]}
+          />
+        </div>
         {route.item && (
-          <span className="inline-flex items-center gap-2 text-aui-sm">
+          <span className="taste-session-item inline-flex items-center gap-2 text-aui-sm">
             <a
               href={href({ page: "item", address: route.item })}
               onClick={(event) => {
@@ -359,7 +384,7 @@ export function SessionsPage({
           </span>
         )}
         {projects.length > 1 && (
-          <div className="sm:ml-auto">
+          <div className="taste-session-project">
             <FilterSelect
               label="Session project"
               value={route.project ?? ""}
@@ -375,9 +400,22 @@ export function SessionsPage({
           </div>
         )}
       </div>
-      <Problem message={problem ?? null} />
+      {problem ? (
+        <Problem
+          message={problem.message}
+          action={
+            <button
+              type="button"
+              className={button}
+              onClick={problem.more ? more : () => setAttempt((value) => value + 1)}
+            >
+              Retry
+            </button>
+          }
+        />
+      ) : null}
       {!sessions && !problem ? (
-        <SkeletonRows count={4} />
+        <SkeletonRows count={4} height="3.375rem" />
       ) : shown.length ? (
         <DataTable
           label="Sessions"
@@ -390,9 +428,18 @@ export function SessionsPage({
           })}
         />
       ) : (
-        <p className="text-aui-sm text-aui-muted">No sessions match these filters.</p>
+        !problem && (
+          <section className="taste-session-empty">
+            <h2 className="font-medium text-aui-fg">
+              {filtered ? "No sessions match these filters." : "No sessions yet."}
+            </h2>
+            <button type="button" className={button} onClick={() => go(emptyAction)}>
+              {filtered ? "Clear Filters" : "New Session"}
+            </button>
+          </section>
+        )
       )}
-      {next && <LoadMore busy={busy} onMore={() => void more()} />}
+      {next && !problem && <LoadMore busy={busy} onMore={() => void more()} />}
     </Page>
   );
 }

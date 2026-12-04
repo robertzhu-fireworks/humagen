@@ -3,7 +3,7 @@ import { afterEach, test } from "node:test";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Me, Preferences } from "./api.ts";
 import { ClientSettings } from "./Clients.tsx";
-import { stubFetch, underTitle } from "./dom.ts";
+import { stubFetch } from "./dom.ts";
 import { ModeSwitch } from "./ModeSwitch.tsx";
 import type { PrefsRead } from "./preferences.ts";
 import type { SettingsSection } from "./route.ts";
@@ -211,6 +211,12 @@ const everySection: SettingsSection[] = [
   "deletions",
 ];
 
+const headingNotes = () =>
+  Array.from(
+    screen.getByRole("heading", { level: 1 }).closest("header")?.querySelectorAll("p") ?? [],
+    (line) => line.textContent,
+  );
+
 test("a settings page is headed by its title alone, with no line of explanation under it", () => {
   const admin: Me = {
     ...me,
@@ -220,7 +226,7 @@ test("a settings page is headed by its title alone, with no line of explanation 
     net = stubFetch({});
     render(page(saved, "read", section, undefined, { me: admin, canAdmin: true }));
     assert.equal(screen.getAllByRole("heading", { level: 1 }).length, 1, section);
-    assert.deepEqual(underTitle(), [], section);
+    assert.deepEqual(headingNotes(), [], section);
     cleanup();
     net.restore();
   }
@@ -231,7 +237,7 @@ test("someone who cannot change the workspace's settings or limits is told only 
   for (const section of ["workspace", "limits"] as const) {
     net = stubFetch({});
     render(page(saved, "read", section));
-    assert.deepEqual(underTitle(), ["Only an admin can change these."], section);
+    assert.deepEqual(headingNotes(), ["Only an admin can change these."], section);
     cleanup();
     net.restore();
   }
