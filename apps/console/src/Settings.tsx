@@ -345,9 +345,12 @@ export function Settings({
           )}
 
           {section === "workspace" && (
-            <Page title="Workspace" narrow>
+            <Page
+              title="Workspace"
+              narrow
+              lede={canAdmin ? undefined : "Only an admin can change these."}
+            >
               <Problem message={problem} />
-              {!canAdmin && <p className={pageLede}>Only an admin can change these.</p>}
               <section className="flex items-start gap-3 rounded-aui-lg border border-aui-border bg-aui-surface p-4">
                 <ServerIcon size={20} className="mt-0.5 shrink-0 text-aui-muted" />
                 <div className="min-w-0">
