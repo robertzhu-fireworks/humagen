@@ -597,7 +597,8 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
   completion. [Personal work profiles](../rfcs/0018-personal-work-profiles.md)
   proposes scoped preference import and approved environment setup.
 
-Credential offboarding blocks local access immediately and retries supported provider revocations across restarts. [Offboarding procedures](security.md)
+Credential offboarding blocks local access immediately and retries supported provider revocations across restarts.
+Personal MCP reviews check the selected credential before each request and before returning tool definitions. [Offboarding procedures](security.md)
 
 - Agent workflows run configured dependency graphs and bounded swarms through
   the existing attached call path. The definition is pinned to the caller's

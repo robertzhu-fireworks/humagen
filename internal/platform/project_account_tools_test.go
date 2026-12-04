@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -23,6 +24,7 @@ import (
 	"github.com/urmzd/humagen/pkg/catalog/snowflake"
 	"github.com/urmzd/humagen/pkg/connectionauth"
 	"github.com/urmzd/humagen/pkg/credentials"
+	"github.com/urmzd/humagen/pkg/people"
 	"github.com/urmzd/humagen/pkg/personctx"
 	"github.com/urmzd/humagen/pkg/projects"
 	runsettings "github.com/urmzd/humagen/pkg/settings"
@@ -114,6 +116,79 @@ func projectTestMCP(t *testing.T) (*http.Client, <-chan selectedCall, *atomic.In
 	})}, calls, &requests, server
 }
 
+func enrollReviewAccounts(t *testing.T, p *Platform, tenant, owner string, sign func(string, string), labels ...string) {
+	t.Helper()
+	ctx := t.Context()
+	for _, label := range labels {
+		a, err := p.ConnectionAuth.BeginCredential(ctx, tenant, owner, "notion", namedMCP, label, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		u, err := url.Parse(a.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sign(label, u.Query().Get("nonce"))
+		if err := p.ConnectionAuth.Complete(ctx, tenant, owner, "notion", u.Query().Get("state"), "code"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestReviewStopsUsingRevokedCredential(t *testing.T) {
+	for _, action := range []string{"disable", "disconnect"} {
+		t.Run(action, func(t *testing.T) {
+			ctx := t.Context()
+			cfg, sign := projectTestConsent(t)
+			client, _, requests, _ := projectTestMCP(t)
+			shared := state.NewMemory()
+			p, err := New(Config{Workspace: t.TempDir(), RequirePrimaryPerson: true, Backends: Backends{Shared: shared}, ConnectionAuth: cfg, PersonalHTTP: client})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = p.Close() })
+			const tenant = "acme"
+			owner, err := p.People.SignIn(ctx, tenant, "https://primary.example", "alice")
+			if err != nil {
+				t.Fatal(err)
+			}
+			enrollReviewAccounts(t, p, tenant, owner, sign, "work")
+			creds, err := p.ConnectionAuth.Credentials(ctx, tenant, owner)
+			if err != nil || len(creds) != 1 {
+				t.Fatal("expected one enrolled credential", err)
+			}
+			workspace := runsettings.Layer{Ceilings: runsettings.Ceilings{ToolServers: []string{"mcp.notion.com"}}}
+			if err := p.SetRunSettings(tenant, workspace, nil); err != nil {
+				t.Fatal(err)
+			}
+			base := client.Transport
+			var once sync.Once
+			client.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
+				resp, err := base.RoundTrip(r)
+				if err == nil {
+					once.Do(func() {
+						var err error
+						if action == "disable" {
+							err = people.DisableSignIn(ctx, shared, tenant, owner)
+						} else {
+							err = p.ConnectionAuth.DisconnectCredential(ctx, tenant, owner, "notion", creds[0].ID)
+						}
+						if err != nil {
+							t.Error(err)
+						}
+					})
+				}
+				return resp, err
+			})
+			host := personctx.ToolServer{Name: "notes", URL: namedMCP, OAuth: "notion"}
+			tools, err := p.ReviewPersonTools(ctx, person(tenant, owner), host, creds[0].ID)
+			if err == nil || len(tools) != 0 || requests.Load() != 1 {
+				t.Fatalf("review returned %d tools after %d requests, err=%v", len(tools), requests.Load(), err)
+			}
+		})
+	}
+}
+
 func TestRunCallsOnlyItsProjectCredentials(t *testing.T) {
 	cfg, sign := projectTestConsent(t)
 	client, calls, requests, mcpServer := projectTestMCP(t)
@@ -130,20 +205,7 @@ func TestRunCallsOnlyItsProjectCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	who := person(tenant, owner)
-	for _, label := range []string{"work", "home", "excluded"} {
-		a, err := p.ConnectionAuth.BeginCredential(ctx, tenant, owner, "notion", namedMCP, label, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		u, err := url.Parse(a.URL)
-		if err != nil {
-			t.Fatal(err)
-		}
-		sign(label, u.Query().Get("nonce"))
-		if err := p.ConnectionAuth.Complete(ctx, tenant, owner, "notion", u.Query().Get("state"), "code"); err != nil {
-			t.Fatal(err)
-		}
-	}
+	enrollReviewAccounts(t, p, tenant, owner, sign, "work", "home", "excluded")
 	// Older saved contexts can still name a manual reference or the original provider-wide grant.
 	// Neither may be resolved while enumerating or invoking tools on a primary deployment.
 	for _, legacy := range []personctx.ToolServer{

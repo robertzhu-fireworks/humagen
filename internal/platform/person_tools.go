@@ -67,10 +67,16 @@ func (p *Platform) personToolResolver() mcptools.Resolver {
 
 type personBearer struct {
 	secret mcptools.Secret
+	check  func(context.Context) error
 	next   http.RoundTripper
 }
 
 func (t personBearer) RoundTrip(r *http.Request) (*http.Response, error) {
+	if t.check != nil {
+		if err := t.check(r.Context()); err != nil {
+			return nil, err
+		}
+	}
 	r = r.Clone(r.Context())
 	if !t.secret.Empty() {
 		r.Header.Set("Authorization", "Bearer "+t.secret.Reveal())
@@ -132,15 +138,28 @@ func (p *Platform) discoverPersonalServer(ctx context.Context, tenant, person st
 	// Snapshot consent before resolving the bearer used by discovery.
 	oauthClient := p.personOAuthHTTPClient(tenant, person, server)
 	var secret mcptools.Secret
+	var check func(context.Context) error
 	if credentialID != "" {
 		if server.Credential != "" || server.OAuth == "" || strings.HasPrefix(server.OAuth, "workspace-") {
 			return nil, personctx.ErrInvalid
 		}
-		value, err := p.ConnectionAuth.CredentialToken(ctx, tenant, person, server.OAuth, server.URL, credentialID)
+		current := func(ctx context.Context) (string, error) {
+			return p.ConnectionAuth.CredentialToken(ctx, tenant, person, server.OAuth, server.URL, credentialID)
+		}
+		value, err := current(ctx)
 		if err != nil {
 			return nil, err
 		}
 		secret = mcptools.NewSecret(value)
+		// Each request must still have the same grant. A rotated token starts
+		// a fresh review so the response filter covers every bearer sent.
+		check = func(ctx context.Context) error {
+			live, err := current(ctx)
+			if err != nil || live != secret.Reveal() {
+				return connectionauth.ErrReconnect
+			}
+			return nil
+		}
 		// Named accounts do not share the legacy provider-wide health record.
 		oauthClient = p.personHTTPClient()
 	} else if server.OAuth != "" {
@@ -157,7 +176,7 @@ func (p *Platform) discoverPersonalServer(ctx context.Context, tenant, person st
 			return nil, errors.New("personal tool credential could not be resolved")
 		}
 	}
-	client := &http.Client{Transport: personBearer{secret: secret, next: oauthClient.Transport}, Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Transport: personBearer{secret: secret, check: check, next: oauthClient.Transport}, Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "humagen", Version: "1"}, nil).Connect(ctx, &mcp.StreamableClientTransport{Endpoint: server.URL, HTTPClient: client, DisableStandaloneSSE: true, MaxRetries: -1, MaxEventSize: 1 << 20}, nil)
 	if err != nil {
 		return nil, errors.New("your MCP could not be reached")
@@ -184,6 +203,11 @@ func (p *Platform) discoverPersonalServer(ctx context.Context, tenant, person st
 			t.Class = toolprovider.ClassRead
 		}
 		out = append(out, t)
+	}
+	if check != nil {
+		if err := check(ctx); err != nil {
+			return nil, err
+		}
 	}
 	if raw, err := json.Marshal(out); err != nil || (!secret.Empty() && strings.Contains(string(raw), secret.Reveal())) {
 		return nil, errors.New("personal tool list contains credential material")
