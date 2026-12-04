@@ -1,6 +1,8 @@
 package dataguard
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -105,9 +107,23 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, text := range []string{"My name is Mira Chen.", "Send to mira@example.invalid.", "Example 4111 1111 1111 1111."} {
-		if _, err := e.Embed(ctx, []string{text}); !errors.Is(err, dense.ErrWithheld) {
-			t.Fatal("seeded private input was released")
+	raw, err := os.ReadFile(filepath.Join("..", "..", "deploy", "data-guard", "recall.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Category *string  `json:"category"`
+		Texts    []string `json:"texts"`
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	for _, seed := range cases {
+		if seed.Category == nil {
+			continue
+		}
+		if _, err := e.Embed(ctx, seed.Texts); !errors.Is(err, dense.ErrWithheld) {
+			t.Fatalf("embedding recall failed for %s", *seed.Category)
 		}
 	}
 	if _, err := e.Embed(ctx, []string{"Clouds form when water vapor cools."}); err != nil {
@@ -139,6 +155,23 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 		return err
 	}
 	public := `{"model":"test","messages":[{"role":"user","content":"Clouds form when water vapor cools."}],"stream":true}`
+	for _, seed := range cases {
+		if seed.Category == nil {
+			continue
+		}
+		var parts []map[string]string
+		for _, text := range seed.Texts {
+			parts = append(parts, map[string]string{"type": "text", "text": text})
+		}
+		content, err := json.Marshal(parts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc := fmt.Sprintf(`{"messages":[{"role":"user","content":%s}]}`, content)
+		if err := chat(chatURL, doc); !errors.Is(err, errDenied) {
+			t.Fatalf("chat recall failed for %s", *seed.Category)
+		}
+	}
 	for _, doc := range []string{
 		`{"messages":[{"role":"developer","content":"My name is Mira Chen."}]}`,
 		`{"messages":[{"role":"user","content":"The moonbeam is bright."}]}`,
@@ -188,9 +221,44 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 		t.Fatal(err)
 	}
 	audit, err := os.ReadFile(filepath.Join(dir, "audit"))
-	if err != nil || !strings.Contains(string(audit), "private_email") || strings.Contains(string(audit), "mira@") || strings.Contains(string(audit), "Mira") || strings.Contains(string(audit), "4111") || strings.Contains(string(audit), "Clouds form") {
-		t.Fatal("guard audit must include category counts only")
+	if err != nil {
+		t.Fatal(err)
 	}
+	// Audit records may identify only a configured destination and category counts.
+	categories := map[string]bool{"tenant_name": true, "project_term": true}
+	for _, seed := range cases {
+		if seed.Category != nil {
+			categories[*seed.Category] = true
+		}
+	}
+	seen := make(map[string]bool)
+	decoder := json.NewDecoder(bytes.NewReader(audit))
+	decoder.DisallowUnknownFields()
+	for {
+		var record struct {
+			Destination string         `json:"destination"`
+			Counts      map[string]int `json:"counts"`
+		}
+		err := decoder.Decode(&record)
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil || (record.Destination != target.Destination() && record.Destination != chatURL) || record.Counts == nil {
+			t.Fatal("unexpected guard audit record")
+		}
+		for category, count := range record.Counts {
+			if !categories[category] || count < 1 {
+				t.Fatal("unexpected guard audit count")
+			}
+			seen[category] = true
+		}
+	}
+	for category := range categories {
+		if !seen[category] {
+			t.Fatalf("audit missing category %s", category)
+		}
+	}
+
 	finished = true
 	if err := chat(chatURL, public); !errors.Is(err, errUnavailable) || chatCalls != 1 {
 		t.Fatal("chat reached a provider during outage")

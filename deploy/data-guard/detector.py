@@ -88,10 +88,32 @@ class Detector:
 
     def check_recall(self, path):
         cases = json.loads(Path(path).read_text())
+        categories = {*LABELS, *PATTERNS, None}
+        if not isinstance(cases, list):
+            raise ValueError("invalid recall corpus")
+        coverage = Counter()
+        seen = set()
+        split_sensitive = False
         for case in cases:
-            counts = self.check(case["texts"])
-            if case["category"] is None:
+            if not isinstance(case, dict) or set(case) != {"texts", "category"}:
+                raise ValueError("invalid recall case")
+            category, texts = case["category"], case["texts"]
+            if category not in categories or not isinstance(texts, list) or not texts:
+                raise ValueError("invalid recall case")
+            if any(not isinstance(text, str) or not text.strip() for text in texts):
+                raise ValueError("invalid recall text")
+            key = "".join(texts).strip().casefold()
+            if key in seen:
+                raise ValueError("duplicate recall input")
+            seen.add(key)
+            counts = self.check(texts)
+            if category is None:
                 if counts:
                     raise RuntimeError("public control failed")
-            elif not counts[case["category"]]:
-                raise RuntimeError("recall gate failed for " + case["category"])
+            elif not counts[category]:
+                raise RuntimeError("recall gate failed for " + category)
+            elif len(texts) > 1 and all(not self.classify(text)[category] for text in texts):
+                split_sensitive = True
+            coverage[category] += 1
+        if not split_sensitive or any(coverage[category] < 2 for category in categories):
+            raise ValueError("incomplete recall coverage")

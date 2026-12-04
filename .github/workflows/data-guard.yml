@@ -83,5 +83,6 @@ jobs:
           export HUMAGEN_TEST_GUARD_PYTHON="$RUNNER_TEMP/guard-python/bin/python"
           export HUMAGEN_TEST_GUARD_MODEL="$RUNNER_TEMP/guard-model"
           export PYTHONDONTWRITEBYTECODE=1
+          "$HUMAGEN_TEST_GUARD_PYTHON" deploy/data-guard/test_recall.py
           go test -race -count=1 ./internal/platform -run TestTurnGuardScopeComesFromStoredPlacement
           go test -race -count=1 ./internal/dataguard ./internal/app -run 'Test(OnlyExplicitGuard|OfflinePrivacyFilter|ChatGuardOnSDKRequests|GuardedFactories)'
