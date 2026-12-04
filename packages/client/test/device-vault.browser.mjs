@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { chromium } from "playwright-core";
 
-test("device-bound PRF protects personal vault rows", { timeout: 45_000 }, async (t) => {
+test("device-bound PRF protects personal vault rows", { timeout: 75_000 }, async (t) => {
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_PATH,
     chromiumSandbox: true,
@@ -72,7 +72,7 @@ test("device-bound PRF protects personal vault rows", { timeout: 45_000 }, async
     new Uint8Array(tampered.ciphertext)[0] ^= 1;
     // Keep the copied records on this page for the subsequent authenticator checks.
     window.vaultTest = {
-      vault, owner, row, envelope, copy, credentialId,
+      vault, owner, row, envelope, copy, credentialId, enroll, firstRecovery: otherCredentialId,
       recoverAfterLoss: async () => {
         const replacement = await vault.restorePaperRecovery(owner, paper, otherCredentialId);
         const clear = await vault.openVaultValue(owner, replacement, row, copy);
@@ -115,7 +115,73 @@ test("device-bound PRF protects personal vault rows", { timeout: 45_000 }, async
   await session.send("WebAuthn.setResponseOverrideBits", { authenticatorId });
   await session.send("WebAuthn.setCredentialProperties", { authenticatorId, credentialId, backupEligibility: true, backupState: true });
   await assert.rejects(openCopy(), /device-bound passkey/);
+  // Enroll the second recovery passkey on a separate virtual authenticator.
+  const presence = (id, enabled) => session.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId: id, enabled });
+  await presence(authenticatorId, false);
+  const backup = await session.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", ctap2Version: "ctap2_1", transport: "usb",
+      hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true },
+  });
+  await page.evaluate(async () => {
+    const v = window.vaultTest;
+    v.secondRecovery = await v.enroll("Second recovery passkey");
+    v.replacement = await v.enroll("Replacement");
+  });
+  const backupIDs = (await session.send("WebAuthn.getCredentials", backup)).credentials.map(c => c.credentialId);
+  assert.ok(backupIDs.includes(await page.evaluate(() => btoa(String.fromCharCode(...window.vaultTest.secondRecovery)))));
+  // Simulate touching only the authenticator holding the requested credential.
+  let missingAuthenticator;
+  const prompted = [];
+  await page.exposeFunction("selectRecoveryAuthenticator", async (credential) => {
+    prompted.push(credential);
+    const selected = backupIDs.includes(credential) ? backup.authenticatorId : authenticatorId;
+    for (const device of [authenticatorId, backup.authenticatorId]) {
+      await presence(device, device === selected && device !== missingAuthenticator);
+    }
+    return selected === missingAuthenticator;
+  });
+  await page.evaluate(() => {
+    const get = navigator.credentials.get.bind(navigator.credentials);
+    navigator.credentials.get = async options => {
+      const id = options.publicKey.allowCredentials[0].id;
+      const missing = await window.selectRecoveryAuthenticator(btoa(String.fromCharCode(...id)));
+      return missing ? get({ ...options, signal: AbortSignal.timeout(2000) }) : get(options);
+    };
+  });
+  await session.send("WebAuthn.setCredentialProperties", { authenticatorId, credentialId, backupEligibility: false, backupState: false });
+  await page.evaluate(async () => {
+    const v = window.vaultTest;
+    v.pair = await v.vault.createPasskeyPairRecovery(v.owner, v.envelope, v.firstRecovery, v.secondRecovery);
+    v.restorePair = (record = v.pair, owner = v.owner) => v.vault.restorePasskeyPairRecovery(owner, record, v.replacement);
+  });
+  await assert.rejects(page.evaluate(() => {
+    const v = window.vaultTest;
+    return v.vault.createPasskeyPairRecovery(v.owner, v.envelope, v.firstRecovery, v.firstRecovery.slice());
+  }), /distinct recovery passkeys/);
+  await assert.rejects(page.evaluate(() => {
+    const v = window.vaultTest;
+    return v.restorePair({ ...v.pair, second: v.replacement });
+  }));
+  await assert.rejects(page.evaluate(() => {
+    const v = window.vaultTest;
+    return v.restorePair(v.pair, { ...v.owner, tenant: "other-tenant" });
+  }));
   await session.send("WebAuthn.removeCredential", { authenticatorId, credentialId });
   assert.equal(await page.evaluate(() => window.vaultTest.recoverAfterLoss()), true);
+  const recoveredFromPair = await page.evaluate(async () => {
+    const v = window.vaultTest;
+    const recovered = await v.restorePair(structuredClone(v.pair));
+    return new TextDecoder().decode(await v.vault.openVaultValue(v.owner, recovered, v.row, v.copy));
+  });
+  assert.equal(recoveredFromPair, "synthetic@example.invalid");
+
+  const pairIDs = await page.evaluate(() => [window.vaultTest.firstRecovery, window.vaultTest.secondRecovery]
+    .map(id => btoa(String.fromCharCode(...id))));
+  for (const [i, unavailable] of [authenticatorId, backup.authenticatorId].entries()) {
+    prompted.length = 0;
+    missingAuthenticator = unavailable;
+    await assert.rejects(page.evaluate(() => window.vaultTest.restorePair()));
+    assert.deepEqual(prompted, pairIDs.slice(0, i + 1), "missing passkey stopped recovery before rewrapping");
+  }
   assert.deepEqual(extraRequests, []);
 });

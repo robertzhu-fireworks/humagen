@@ -64,7 +64,7 @@ function credentialID(bytes: Uint8Array) {
   return new Uint8Array(bytes);
 }
 
-async function wrappingKey(context: string, credentialId: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>) {
+async function passkeyPRF(credentialId: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>) {
   const credential = await navigator.credentials.get({
     publicKey: {
       challenge: random(32),
@@ -93,6 +93,11 @@ async function wrappingKey(context: string, credentialId: Uint8Array<ArrayBuffer
   if (!(result instanceof ArrayBuffer) || result.byteLength !== 32) {
     throw new Error("Device passkey does not provide a PRF");
   }
+  return result;
+}
+
+async function wrappingKey(context: string, credentialId: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>) {
+  const result = await passkeyPRF(credentialId, salt);
   try {
     const secret = await crypto.subtle.importKey("raw", result, "HKDF", false, ["deriveKey"]);
     const info = encoder.encode(JSON.stringify([context, "wrap"]));
@@ -158,6 +163,67 @@ export async function openVaultValue(owner: VaultOwner, envelope: DeviceEnvelope
   const ciphertext = value.ciphertext.slice(0);
   const key = await unlock(context, envelope, "decrypt");
   return crypto.subtle.decrypt(params, key, ciphertext);
+}
+
+// Keep this recovery record with the creator. It contains no plaintext key.
+export interface PasskeyPairRecovery {
+  version: 1;
+  first: Uint8Array<ArrayBuffer>;
+  second: Uint8Array<ArrayBuffer>;
+  salt: Uint8Array<ArrayBuffer>;
+  iv: Uint8Array<ArrayBuffer>;
+  wrappedKey: ArrayBuffer;
+}
+
+function recoveryCredentials(first: Uint8Array, second: Uint8Array) {
+  const ids = { first: credentialID(first), second: credentialID(second) };
+  if (ids.first.length === ids.second.length && ids.first.every((b, i) => b === ids.second[i])) {
+    throw new Error("Two distinct recovery passkeys required");
+  }
+  return ids;
+}
+
+// Both PRF outputs enter HKDF. The record alone, or either output alone,
+// cannot derive the AES key that wraps the person key.
+async function pairWrappingKey(context: string, ids: ReturnType<typeof recoveryCredentials>, salt: Uint8Array<ArrayBuffer>) {
+  const info = encoder.encode(JSON.stringify([context, "passkey-pair-recovery", Array.from(ids.first), Array.from(ids.second)]));
+  const first = await passkeyPRF(ids.first, salt);
+  try {
+    const material = await crypto.subtle.importKey("raw", first, "HKDF", false, ["deriveKey"]);
+    const second = await passkeyPRF(ids.second, salt);
+    try {
+      return await crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: second, info }, material, aes, false, ["wrapKey", "unwrapKey"]);
+    } finally {
+      new Uint8Array(second).fill(0);
+    }
+  } finally {
+    new Uint8Array(first).fill(0);
+  }
+}
+
+export async function createPasskeyPairRecovery(owner: VaultOwner, envelope: DeviceEnvelope, first: Uint8Array, second: Uint8Array): Promise<PasskeyPairRecovery> {
+  const context = ownerContext(owner);
+  const ids = recoveryCredentials(first, second);
+  const salt = random(32);
+  const iv = random(12);
+  const personKey = await unlock(context, envelope, "decrypt", true);
+  const wrapping = await pairWrappingKey(context, ids, salt);
+  const wrappedKey = await crypto.subtle.wrapKey("raw", personKey, wrapping, gcm(iv, encoder.encode(context)));
+  return { version: 1, ...ids, salt, iv, wrappedKey };
+}
+
+export async function restorePasskeyPairRecovery(owner: VaultOwner, record: PasskeyPairRecovery, replacement: Uint8Array): Promise<DeviceEnvelope> {
+  const context = ownerContext(owner);
+  const id = credentialID(replacement);
+  if (record.version !== 1 || record.salt.length !== 32 || record.iv.length !== 12 || record.wrappedKey.byteLength !== 48) {
+    throw new Error("Invalid passkey recovery record");
+  }
+  const ids = recoveryCredentials(record.first, record.second);
+  const params = gcm(new Uint8Array(record.iv), encoder.encode(context));
+  const wrapped = record.wrappedKey.slice(0);
+  const wrapping = await pairWrappingKey(context, ids, new Uint8Array(record.salt));
+  const personKey = await crypto.subtle.unwrapKey("raw", wrapped, wrapping, params, aes, true, ["encrypt", "decrypt"]);
+  return wrapForDevice(context, id, personKey);
 }
 
 // The printed record is an independent bearer secret. Keep it outside the

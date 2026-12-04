@@ -587,6 +587,8 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
 
 ## Status
 
+The device vault supports recovery with two distinct verified passkeys or a printed recovery key. [Creator device vault](../guides/model-data-guard.md#creator-device-vault)
+
 - The model data guard checks project destinations on each chat and embedding attempt.
   Tenant name lists and the privacy detector block detected personal data.
   The SDK fallback test verifies delivery to the permitted endpoint. [Model data guard](../guides/model-data-guard.md)
