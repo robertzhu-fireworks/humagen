@@ -220,7 +220,7 @@ func newAuthn(ctx context.Context, c authConfig) (authn *httpapi.Authn, stop fun
 			return nil, stop, fmt.Errorf("%w (set HUMAGEN_OIDC_ISSUER, HUMAGEN_OIDC_CLIENT_ID, HUMAGEN_OIDC_CLIENT_SECRET and HUMAGEN_OIDC_AUDIENCE, or use -auth=dev or -auth=mock locally)", err)
 		}
 		authn, err := httpapi.NewAuthn(v, c.getenv("HUMAGEN_OIDC_CLIENT_ID"), c.getenv("HUMAGEN_OIDC_CLIENT_SECRET"), c.publicURL,
-			[]string{"openid", "profile", "email", c.groups})
+			[]string{"openid", "profile", "email"})
 		return authn, stop, err
 
 	case "mock":

@@ -114,6 +114,9 @@ func TestOktaAlias(t *testing.T) {
 	if a.Verifier == nil || a.OAuth.ClientID != "web" || a.OAuth.RedirectURL != "https://humagen.example.com/auth/callback" {
 		t.Fatalf("Okta did not use the OIDC flow: %+v", a)
 	}
+	if !slices.Equal(a.OAuth.Scopes, []string{"openid", "profile", "email"}) {
+		t.Fatalf("primary sign-in requested unexpected scopes: %v", a.OAuth.Scopes)
+	}
 }
 
 func writeFile(t *testing.T, name, content string) string {
