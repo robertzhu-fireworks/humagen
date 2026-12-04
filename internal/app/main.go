@@ -337,7 +337,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		return err
 	}
 	if *authMode == "tailscale" && !*localTailscale {
-		return errors.New("Tailscale sign-in requires -development-tailscale-sign-in for local development; configure IAP or OIDC for deployment sign-in")
+		return errors.New("-auth=tailscale requires -development-tailscale-sign-in for local development; configure IAP or OIDC for deployment sign-in")
 	}
 	role, err := processRole(*roleFlag, args, d.role)
 	if err != nil {
