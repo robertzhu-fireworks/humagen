@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.256.0 (2026-12-04)
+
+### Features
+
+- add evidence-based default agent workflows (#716) ([1f4ace5](https://github.com/urmzd/humagen/commit/1f4ace5f1b71ffa173b6c1a7f3f061fc27abe5f4))
+
+### Bug Fixes
+
+- use linked GitHub identity and clarify Slack alerts (#714) ([05f0852](https://github.com/urmzd/humagen/commit/05f08524119470541679e1836ffa57f15b964b95))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.255.0...v0.256.0)
+
+
 ## 0.255.0 (2026-12-04)
 
 ### Features
