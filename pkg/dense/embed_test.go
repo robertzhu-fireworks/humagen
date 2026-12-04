@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/urmzd/humagen/pkg/dense"
@@ -202,7 +203,7 @@ func TestHTTPEmbedderRefusesResponsesItCannotTrust(t *testing.T) {
 		body   string
 		want   string
 	}{
-		"provider error":   {401, `{"error":{"message":"Incorrect API key provided"}}`, "Incorrect API key provided"},
+		"provider error":   {401, `{"error":{"message":"echoed sk-secret"}}`, "HTTP status 401"},
 		"not json":         {200, `<html>gateway</html>`, "decode"},
 		"too few vectors":  {200, `{"data":[]}`, "0 vectors for 1 inputs"},
 		"wrong width":      {200, `{"data":[{"index":0,"embedding":[1,2,3]}]}`, "returned 3 dimensions"},
@@ -245,3 +246,21 @@ func TestHTTPEmbedderConfigurationIsCheckedUpFront(t *testing.T) {
 
 // End to end through a store, so the HTTP embedder is known to satisfy what a
 // backend asks of an Embedder and a provider outage surfaces as ErrEmbedding.
+
+func TestHTTPEmbeddingStaysAtItsConfiguredDestination(t *testing.T) {
+	var calls atomic.Int32
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { calls.Add(1) }))
+	t.Cleanup(other.Close)
+	first := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL, http.StatusTemporaryRedirect)
+	}))
+	t.Cleanup(first.Close)
+	e, err := dense.NewHTTP(dense.HTTPConfig{BaseURL: first.URL, Model: "model", Dimensions: 2, Client: first.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = e.Embed(t.Context(), []string{"private synthetic@example.invalid"})
+	if err == nil || !strings.Contains(err.Error(), "307") || calls.Load() != 0 {
+		t.Fatalf("redirected calls = %d, error = %v", calls.Load(), err)
+	}
+}

@@ -384,3 +384,18 @@ func list(t *testing.T, s *Store, tenant string, connectors []string, limit int)
 	}
 	return got
 }
+
+func TestCatalogQueryRequiresAnEligibleVector(t *testing.T) {
+	s := NewStore()
+	seed(t, s)
+	e := &counting{Embedder: dense.NewHashing(64)}
+	s.dense = &denseIndex{embedder: e, model: e.Model()}
+	for _, names := range [][]string{{"missing"}, {"warehouse"}} {
+		if _, err := s.Search("acme", names, "synthetic secret canary", 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := e.texts.Load(); got != 0 {
+		t.Fatalf("embedder received %d queries without eligible vectors", got)
+	}
+}
