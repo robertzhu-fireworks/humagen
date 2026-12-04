@@ -3325,6 +3325,8 @@ export type AgentHome = { agent: string } & AgentPlace;
 
 /** What voice a workspace has, and the largest recording taken. */
 export interface VoiceSettings {
+  /** Browser speech recognition is permitted for this deployment. */
+  browser_dictation?: boolean;
   transcribe: boolean;
   speak: boolean;
   provider?: "groq" | "openai";
@@ -3403,6 +3405,7 @@ export interface VoiceKind {
 }
 
 export interface VoiceProviderView {
+  blocked_by_policy?: boolean;
   provider?: VoiceProvider;
   kinds: VoiceKind[];
 }

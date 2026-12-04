@@ -9290,8 +9290,7 @@ end; pass it back as `before`.
 
   /** `transcribe` is whether a recording is turned into words: by the
 workspace's voice provider, else the System spec's speech kind.
-Without either the console's microphone uses the browser's own
-dictation. `speak` is whether voice mode is on, which takes a
+The console can use browser dictation only when `browser_dictation` is true. `speak` is whether voice mode is on, which takes a
 workspace voice provider; `provider` is its kind. `max_bytes` is the
 largest recording `POST /api/voice/transcriptions` takes.
  */
@@ -9532,7 +9531,7 @@ and what each call costs is counted in the usage ledger.
     });
   }
 
-  /** Forgets the provider and any key kept for it. Voice mode stops; the microphone falls back to the deployment's speech kind or the browser's dictation. */
+  /** Forgets the provider and any key kept for it. Any remaining voice capability follows the deployment data policy. */
   async deleteVoiceProvider(options?: RequestOptions): Promise<void> {
     const path = "/api/voice/provider";
     await this.request<void>("DELETE", path, {

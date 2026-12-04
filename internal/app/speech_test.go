@@ -84,3 +84,13 @@ func TestAGroqModelIsOpenAIOnGroq(t *testing.T) {
 		t.Fatalf("probe: %v %q", err, key)
 	}
 }
+
+func TestGuardSkipsVoiceExtensionConstruction(t *testing.T) {
+	var l loaded
+	l.cfg.System.Spec.Speech.Kind = "unknown-speech-extension"
+	l.cfg.System.Spec.Realtime.Kind = "unknown-realtime-extension"
+	tr, live, err := openVoice(t.Context(), Options{}, l, credref.Resolver{}, true)
+	if err != nil || tr != nil || live.On() {
+		t.Fatalf("guarded voice = %v, %v, %v", tr, live, err)
+	}
+}

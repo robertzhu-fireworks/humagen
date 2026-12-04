@@ -10662,8 +10662,7 @@ paths:
       description: |
         `transcribe` is whether a recording is turned into words: by the
         workspace's voice provider, else the System spec's speech kind.
-        Without either the console's microphone uses the browser's own
-        dictation. `speak` is whether voice mode is on, which takes a
+        The console can use browser dictation only when `browser_dictation` is true. `speak` is whether voice mode is on, which takes a
         workspace voice provider; `provider` is its kind. `max_bytes` is the
         largest recording `POST /api/voice/transcriptions` takes.
       x-permission: speech:write
@@ -10976,7 +10975,7 @@ paths:
       operationId: deleteVoiceProvider
       tags: [voice]
       summary: Turn the workspace's voice off
-      description: Forgets the provider and any key kept for it. Voice mode stops; the microphone falls back to the deployment's speech kind or the browser's dictation.
+      description: Forgets the provider and any key kept for it. Any remaining voice capability follows the deployment data policy.
       x-permission: clients:write
       responses:
         "204":
@@ -18072,6 +18071,7 @@ components:
       type: object
       required: [transcribe, speak, max_bytes, live]
       properties:
+        browser_dictation: {type: boolean, description: Browser speech recognition is permitted for this deployment.}
         transcribe: {type: boolean}
         speak: {type: boolean}
         provider: {type: string, enum: [groq, openai]}
@@ -18163,6 +18163,7 @@ components:
       type: object
       required: [kinds]
       properties:
+        blocked_by_policy: {type: boolean}
         provider: {$ref: "#/components/schemas/VoiceProvider"}
         kinds:
           type: array

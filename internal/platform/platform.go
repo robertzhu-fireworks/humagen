@@ -256,6 +256,8 @@ type Config struct {
 	// Speech transcribes voice notes when a message arrives, before the run
 	// it starts (TranscribeVoiceNotes). Nil transcribes nothing.
 	Speech speech.Transcriber
+	// BlockVoiceEgress disables audio and speech providers until the guard supports local recognition.
+	BlockVoiceEgress bool
 	// VoiceBuild builds a workspace's voice provider from its kind. Nil is
 	// speech.New: groq or openai.
 	VoiceBuild VoiceBuild
@@ -660,6 +662,12 @@ type Platform struct {
 
 // New assembles a platform. Nothing runs until Run is called.
 func New(cfg Config) (*Platform, error) {
+	if cfg.BlockVoiceEgress {
+		cfg.Speech = nil
+		cfg.Live = Live{}
+		cfg.VoiceBuild = nil
+	}
+
 	if err := spec.CheckA2APeers(cfg.A2APeers); err != nil {
 		return nil, fmt.Errorf("platform: %w", err)
 	}

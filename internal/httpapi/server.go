@@ -326,7 +326,7 @@ func (s *Server) Handlers() (public, machine http.Handler) {
 	// A cookie authenticates a browser without the page's consent, so a
 	// state-changing request from another origin is refused before it reaches
 	// a handler. Bearer callers are not browsers and are unaffected.
-	public = s.Metrics.HTTP(s.Log, headers(http.NewCrossOriginProtection().Handler(mux)))
+	public = s.Metrics.HTTP(s.Log, headers(http.NewCrossOriginProtection().Handler(mux), s.P.VoiceEgressBlocked()))
 	if s.Authn != nil {
 		machine = s.Authn.machineServer(mux, public)
 	}
@@ -334,9 +334,12 @@ func (s *Server) Handlers() (public, machine http.Handler) {
 }
 
 // headers sets the response headers every route should carry.
-func headers(next http.Handler) http.Handler {
+func headers(next http.Handler, blockVoice bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
+		if blockVoice {
+			h.Set("Permissions-Policy", "microphone=(), on-device-speech-recognition=()")
+		}
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Content-Security-Policy",
