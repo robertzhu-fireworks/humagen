@@ -366,6 +366,8 @@ body:has(.landing) footer {
 }
 
 .landing-intro {
+  position: relative;
+  isolation: isolate;
   place-items: center;
   padding: 2rem 1.25rem;
 }

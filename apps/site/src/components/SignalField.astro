@@ -1,0 +1,38 @@
+<div class="signal-field" data-signal-field="static" aria-hidden="true"></div>
+
+<script>
+  const field = document.querySelector<HTMLElement>("[data-signal-field]");
+
+  if (field && !matchMedia("(forced-colors: active)").matches) {
+    const signal = await import("../lib/mountSignalField.js").catch(() => null);
+    signal?.mountSignalField(field);
+  }
+</script>
+
+<style>
+  .signal-field {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    overflow: clip;
+    pointer-events: none;
+    --signal-accent: var(--aui-accent);
+    mask-image: radial-gradient(ellipse 43% 49% at center, transparent 57%, #000 135%);
+  }
+
+  .signal-field :global(canvas) {
+    display: block;
+  }
+
+  @media (max-width: 47.999rem) {
+    .signal-field {
+      mask-image: radial-gradient(ellipse 91% 47% at center, transparent 62%, #000 128%);
+    }
+  }
+
+  @media (forced-colors: active) {
+    .signal-field {
+      display: none;
+    }
+  }
+</style>
