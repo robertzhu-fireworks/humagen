@@ -1239,9 +1239,12 @@ func TestWhatAPersonsCredentialReachedIsNotTaughtToASessionsNotes(t *testing.T) 
 
 func TestPrimarySignInRequiresProviderConsentForNewToolCredentials(t *testing.T) {
 	serverFixture := mcpfake.New(t)
-	p := startWith(t, platform.Config{RequirePrimaryPerson: true, Ext: platform.Extensions{
+	p, err := platform.New(platform.Config{Workspace: t.TempDir(), RequirePrimaryPerson: true, Ext: platform.Extensions{
 		ToolProviders: []platform.ToolProviderSeed{{Provider: issues(serverFixture, toolprovider.ScopePerson, ""), Accept: serverFixture.Tools(t)}},
 	}})
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { _ = p.Close() })
 	id, err := p.People.SignIn(t.Context(), tenant, "https://accounts.google.com", "synthetic-subject")
 	if err != nil {
