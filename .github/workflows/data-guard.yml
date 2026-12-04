@@ -10,11 +10,13 @@ on:
       - internal/platform/source_tools.go
       - internal/platform/catalog.go
       - internal/platform/runtime_option_test.go
+      - internal/platform/run_owner_egress_test.go
       - pkg/catalog/search.go
       - pkg/knowledge/vectors.go
       - pkg/knowledge/knowledge.go
       - internal/app/providers.go
       - internal/app/chat_guard_test.go
+      - internal/app/embedder_test.go
       - internal/app/main.go
       - internal/app/config.go
       - internal/platform/model_providers.go
@@ -32,11 +34,13 @@ on:
       - internal/platform/source_tools.go
       - internal/platform/catalog.go
       - internal/platform/runtime_option_test.go
+      - internal/platform/run_owner_egress_test.go
       - pkg/catalog/search.go
       - pkg/knowledge/vectors.go
       - pkg/knowledge/knowledge.go
       - internal/app/providers.go
       - internal/app/chat_guard_test.go
+      - internal/app/embedder_test.go
       - internal/app/main.go
       - internal/app/config.go
       - internal/platform/model_providers.go
@@ -84,5 +88,5 @@ jobs:
           export HUMAGEN_TEST_GUARD_MODEL="$RUNNER_TEMP/guard-model"
           export PYTHONDONTWRITEBYTECODE=1
           "$HUMAGEN_TEST_GUARD_PYTHON" deploy/data-guard/test_recall.py
-          go test -race -count=1 ./internal/platform -run TestTurnGuardScopeComesFromStoredPlacement
-          go test -race -count=1 ./internal/dataguard ./internal/app -run 'Test(OnlyExplicitGuard|OfflinePrivacyFilter|ChatGuardOnSDKRequests|GuardedFactories)'
+          go test -race -count=1 ./internal/platform -run 'Test(TurnGuardScopeComesFromStoredPlacement|OffboardingWithholdsModelAccessFromTheRunTree)'
+          go test -race -count=1 ./internal/dataguard ./internal/app -run 'Test(ProtectedStartupRejectsAnInjectedEmbedder|OffboardingDuringGuardInspectionStopsProviderDispatch|OnlyExplicitGuard|OfflinePrivacyFilter|ChatGuardOnSDKRequests|GuardedFactories)'

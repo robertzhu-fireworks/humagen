@@ -93,11 +93,15 @@ func (e *embedding) Embed(ctx context.Context, texts []string) ([][]float32, err
 		}
 		bytesLeft -= len(text)
 	}
+	scope := egressscope.For(ctx)
+	if scope.Tenant == "" {
+		return nil, dense.ErrWithheld
+	}
 	raw, err := json.Marshal(struct {
 		Scope       egressscope.Scope `json:"scope"`
 		Destination string            `json:"destination"`
 		Texts       []string          `json:"texts"`
-	}{egressscope.For(ctx), e.target.Destination(), batch})
+	}{scope, e.target.Destination(), batch})
 	if err != nil {
 		return nil, errUnavailable
 	}
@@ -106,6 +110,9 @@ func (e *embedding) Embed(ctx context.Context, texts []string) ([][]float32, err
 			return nil, dense.ErrWithheld
 		}
 		return nil, err
+	}
+	if egressscope.For(ctx) != scope {
+		return nil, dense.ErrWithheld
 	}
 	return e.target.Embed(ctx, batch)
 }

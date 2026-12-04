@@ -46,16 +46,23 @@ func (t chatTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	}
 	// Keep the wire document as a string: the guard detects duplicate fields
 	// and parses exactly the bytes the vendor will receive, including escapes.
+	scope := t.scope(r.Context())
+	if scope.Tenant == "" || scope.Project == "" {
+		return nil, errDenied
+	}
 	raw, err := json.Marshal(struct {
 		Scope       egressscope.Scope `json:"scope"`
 		Destination string            `json:"destination"`
 		Document    string            `json:"document"`
-	}{t.scope(r.Context()), u.Scheme + "://" + u.Host + u.Path, string(body)})
+	}{scope, u.Scheme + "://" + u.Host + u.Path, string(body)})
 	if err != nil {
 		return nil, errUnavailable
 	}
 	if err := t.guard.decide(r.Context(), "/v2/chat", "chat-allow-v2", raw); err != nil {
 		return nil, err
+	}
+	if t.scope(r.Context()) != scope {
+		return nil, errDenied
 	}
 	send := r.Clone(r.Context())
 	send.Body = io.NopCloser(bytes.NewReader(body))

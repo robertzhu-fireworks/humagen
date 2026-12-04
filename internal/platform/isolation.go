@@ -439,6 +439,19 @@ func (p *Platform) ModelEgressScope(ctx context.Context) egressscope.Scope {
 	if err != nil || r.Tenant != tenant || r.Project == "" {
 		return egressscope.Scope{}
 	}
+	if p.cfg.RequirePrimaryPerson {
+		owner := r
+		if r.Parent != "" {
+			owner, err = p.Runs.Get(tenant, r.Root)
+			if err != nil || owner.Tenant != tenant || owner.Parent != "" || owner.Project != r.Project {
+				return egressscope.Scope{}
+			}
+		}
+		// A delegated run can process its root's data without acquiring its credentials.
+		if p.People.RequireActive(ctx, tenant, personOf(owner.Actor)) != nil {
+			return egressscope.Scope{}
+		}
+	}
 	if r.Thread != "" {
 		thread, err := p.Threads.Get(tenant, r.Thread)
 		// A standalone root run is its own thread and has no thread row.
@@ -451,6 +464,5 @@ func (p *Platform) ModelEgressScope(ctx context.Context) egressscope.Scope {
 }
 
 func (p *Platform) modelQueryContext(ctx context.Context) context.Context {
-	scope := p.ModelEgressScope(ctx)
-	return egressscope.Stored(ctx, scope.Tenant, scope.Project)
+	return egressscope.TrackRun(ctx, p.ModelEgressScope)
 }

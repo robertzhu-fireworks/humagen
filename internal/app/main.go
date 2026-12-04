@@ -447,11 +447,12 @@ func serve(o Options, args []string, d serveDefaults) error {
 		return err
 	}
 	defer closeSandbox()
-	embedder, err := openEmbedder(ctx, o, file, getenv, *requireEmbeddingGuard || primarySignIn)
+	guardURL := getenv("HUMAGEN_DATA_GUARD_URL")
+	guardedEmbedding := *requireEmbeddingGuard || primarySignIn || guardURL != ""
+	embedder, err := openEmbedder(ctx, o, file, getenv, guardedEmbedding)
 	if err != nil {
 		return err
 	}
-	guardURL := getenv("HUMAGEN_DATA_GUARD_URL")
 	guardedChat := *requireChatGuard || guardURL != "" || primarySignIn
 	blockVoice := guardedChat || *requireEmbeddingGuard
 	transcriber, live, err := openVoice(ctx, o, file, keys, blockVoice)
@@ -596,6 +597,11 @@ func serve(o Options, args []string, d serveDefaults) error {
 		if err := o.Platform(&cfg); err != nil {
 			return err
 		}
+	}
+	// A protected embedder is the concrete wrapper constructed above. Extensions
+	// may turn it off, but cannot replace it with a different transport.
+	if guardedEmbedding && cfg.Embedder != nil && cfg.Embedder != embedder {
+		return fmt.Errorf("knowledge.embedder: custom platform embedder lacks the deployment guard")
 	}
 	if guardedChat && (len(cfg.AgentOptions) != 0 || cfg.Runtime != nil) {
 		return fmt.Errorf("model: custom turn execution lacks a guarded transport")

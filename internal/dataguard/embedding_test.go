@@ -39,6 +39,7 @@ func fakeProvider(t *testing.T) (*dense.HTTP, *atomic.Int32) {
 }
 
 func TestOnlyExplicitGuardApprovalReachesTheProvider(t *testing.T) {
+	ctx := egressscope.Stored(t.Context(), "test", "weather")
 	target, calls := fakeProvider(t)
 	var status atomic.Int32
 	guard := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -53,7 +54,7 @@ func TestOnlyExplicitGuardApprovalReachesTheProvider(t *testing.T) {
 	e := embedding{target, &Client{client: guard.Client(), endpoint: guard.URL}}
 	for _, code := range []int32{204, 200, 403, 500} {
 		status.Store(code)
-		if _, err := e.Embed(t.Context(), []string{"private fixture"}); err == nil {
+		if _, err := e.Embed(ctx, []string{"private fixture"}); err == nil {
 			t.Fatalf("accepted status %d", code)
 		}
 	}
@@ -61,11 +62,11 @@ func TestOnlyExplicitGuardApprovalReachesTheProvider(t *testing.T) {
 		t.Fatal("provider was called without guard approval")
 	}
 	status.Store(0)
-	if _, err := e.Embed(t.Context(), []string{"Clouds form."}); err != nil {
+	if _, err := e.Embed(ctx, []string{"Clouds form."}); err != nil {
 		t.Fatal(err)
 	}
 	guard.Close()
-	if _, err := e.Embed(t.Context(), []string{"private during outage"}); !errors.Is(err, errUnavailable) || calls.Load() != 1 {
+	if _, err := e.Embed(ctx, []string{"private during outage"}); !errors.Is(err, errUnavailable) || calls.Load() != 1 {
 		t.Fatal("guard outage released a request")
 	}
 }

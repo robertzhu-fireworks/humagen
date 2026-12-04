@@ -2,8 +2,12 @@ package app
 
 import (
 	"context"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/pkg/dense"
 	"github.com/urmzd/humagen/pkg/spec"
 )
 
@@ -47,5 +51,18 @@ func TestPrimaryDeploymentCannotUseAnUnguardedEmbedder(t *testing.T) {
 	e, err := openEmbedder(t.Context(), Options{}, embedderFrom(t, "openai", spec.OpenAIEmbedder{BaseURL: "https://example.invalid", Model: "m", Dimensions: 8}), none, true)
 	if err == nil || e != nil {
 		t.Fatal("configured a direct embedding provider without a data guard")
+	}
+}
+
+func TestProtectedStartupRejectsAnInjectedEmbedder(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	o := Options{ctx: ctx, Platform: func(c *platform.Config) error {
+		c.Embedder = dense.NewHashing(32)
+		return nil
+	}, running: func(*platform.Platform) { t.Error("unguarded embedder reached the running platform") }}
+	err := serve(o, []string{"-auth=dev", "-addr=127.0.0.1:0", "-require-embedding-guard"}, serveDefaults{})
+	if err == nil || !strings.Contains(err.Error(), "custom platform embedder lacks the deployment guard") {
+		t.Fatalf("startup = %v", err)
 	}
 }
