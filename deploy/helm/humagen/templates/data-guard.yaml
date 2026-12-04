@@ -1,7 +1,7 @@
 {{- if (default dict .Values.dataGuard).enabled }}
 {{- $name := include "humagen.dataGuardName" . }}
 {{- $g := .Values.dataGuard }}
-{{- if not $g.destinations }}{{ fail "dataGuard.destinations must list allowed embedding destinations" }}{{ end }}
+{{- if not $g.destinations }}{{ fail "dataGuard.destinations must list allowed model destinations" }}{{ end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -26,6 +26,7 @@ spec:
           image: {{ required "dataGuard.image is required" $g.image | quote }}
           ports: [{name: mtls, containerPort: 8443}]
           env:
+            - {name: GUARD_POLICY_FILE, value: /policy/policy.json}
             - {name: GUARD_MODEL_DIR, value: /model}
             - name: GUARD_DESTINATIONS
               value: {{ toJson $g.destinations | quote }}
@@ -41,10 +42,16 @@ spec:
               command: ["python", "-c", "import os; os.kill(int(open('/tmp/guard-ready.pid').read()), 0)"]
             periodSeconds: 10
           volumeMounts:
+            - {name: policy, mountPath: /policy, readOnly: true}
             - {name: model, mountPath: /model, readOnly: true}
             - {name: tls, mountPath: /tls, readOnly: true}
             - {name: tmp, mountPath: /tmp}
       volumes:
+        - name: policy
+          secret:
+            secretName: {{ required "dataGuard.policySecret is required" $g.policySecret }}
+            defaultMode: 0440
+            items: [{key: policy.json, path: policy.json}]
         - name: model
           persistentVolumeClaim:
             claimName: {{ required "dataGuard.modelClaim is required" $g.modelClaim }}

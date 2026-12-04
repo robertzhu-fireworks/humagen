@@ -2,6 +2,8 @@
 package dataguard
 
 import (
+	"github.com/urmzd/humagen/internal/egressscope"
+
 	"bytes"
 	"context"
 	"crypto/tls"
@@ -74,7 +76,7 @@ func NewClient(endpoint, certificateDir string) (*Client, error) {
 	return &Client{client: client, endpoint: strings.TrimSuffix(u.String(), "/")}, nil
 }
 
-func (e *embedding) Model() string   { return "guard-v1/" + e.target.Model() }
+func (e *embedding) Model() string   { return "guard-v2/" + e.target.Model() }
 func (e *embedding) Dimensions() int { return e.target.Dimensions() }
 func (e *embedding) Embed(ctx context.Context, texts []string) ([][]float32, error) {
 	if len(texts) == 0 {
@@ -92,13 +94,14 @@ func (e *embedding) Embed(ctx context.Context, texts []string) ([][]float32, err
 		bytesLeft -= len(text)
 	}
 	raw, err := json.Marshal(struct {
-		Destination string   `json:"destination"`
-		Texts       []string `json:"texts"`
-	}{e.target.Destination(), batch})
+		Scope       egressscope.Scope `json:"scope"`
+		Destination string            `json:"destination"`
+		Texts       []string          `json:"texts"`
+	}{egressscope.For(ctx), e.target.Destination(), batch})
 	if err != nil {
 		return nil, errUnavailable
 	}
-	if err := e.decide(ctx, "/v1/check", "allow-v1", raw); err != nil {
+	if err := e.decide(ctx, "/v2/check", "allow-v2", raw); err != nil {
 		if errors.Is(err, errDenied) {
 			return nil, dense.ErrWithheld
 		}

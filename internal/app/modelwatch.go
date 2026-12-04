@@ -9,6 +9,7 @@ import (
 	saigetypes "github.com/urmzd/saige/agent/types"
 
 	"github.com/urmzd/humagen/internal/dataguard"
+	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/pkg/metrics"
 )
 
@@ -25,6 +26,7 @@ import (
 // takes no hook, so the members are watchedModel here instead: each failure is
 // reported once its retries are spent, which is when the chain moves on.
 type modelWatch struct {
+	scope         func(context.Context) egressscope.Scope
 	guardRequired bool
 	guard         *dataguard.Client
 	log           *slog.Logger

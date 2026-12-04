@@ -533,6 +533,7 @@ dataGuard:
   enabled: false
   image: ""
   modelClaim: ""
+  policySecret: ""
   serverTLSSecret: ""
   clientTLSSecret: ""
   destinations: []

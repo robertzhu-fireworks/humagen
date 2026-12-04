@@ -25,6 +25,7 @@ import (
 	"github.com/urmzd/humagen/internal/branding"
 	"github.com/urmzd/humagen/internal/console"
 	"github.com/urmzd/humagen/internal/dataguard"
+	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/internal/httpapi"
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/internal/platform"
@@ -468,7 +469,8 @@ func serve(o Options, args []string, d serveDefaults) error {
 	// back to its next model is seen (modelWatch).
 	guardURL := getenv("HUMAGEN_DATA_GUARD_URL")
 	guardedChat := *requireChatGuard || guardURL != "" || *authMode == "iap" || *authMode == "oidc" || *authMode == "okta"
-	watch := &modelWatch{log: log, metrics: counted, guardRequired: guardedChat}
+	var scopePlatform atomic.Pointer[platform.Platform]
+	watch := &modelWatch{scope: func(ctx context.Context) egressscope.Scope { return scopePlatform.Load().ModelEgressScope(ctx) }, log: log, metrics: counted, guardRequired: guardedChat}
 	if guardURL != "" {
 		watch.guard, err = dataguard.NewClient(guardURL, getenv("HUMAGEN_DATA_GUARD_TLS"))
 		if err != nil {
@@ -604,6 +606,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if err != nil {
 		return err
 	}
+	scopePlatform.Store(p)
 	defer func() { _ = p.Close() }()
 	go egressDecisions.run(ctx, p.AuditEgress)
 	for _, path := range list(*agentSpecs) {

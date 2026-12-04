@@ -4,11 +4,21 @@ on:
     paths:
       - deploy/data-guard/**
       - internal/dataguard/**
+      - internal/egressscope/**
+      - internal/platform/isolation.go
+      - internal/platform/retrieve.go
+      - internal/platform/source_tools.go
+      - internal/platform/catalog.go
+      - internal/platform/runtime_option_test.go
+      - pkg/catalog/search.go
+      - pkg/knowledge/vectors.go
+      - pkg/knowledge/knowledge.go
       - internal/app/providers.go
       - internal/app/chat_guard_test.go
       - internal/app/main.go
       - internal/app/config.go
       - internal/platform/model_providers.go
+      - deploy/helm/humagen/templates/data-guard.yaml
       - go.mod
       - .github/workflows/data-guard.yml
   push:
@@ -16,11 +26,21 @@ on:
     paths:
       - deploy/data-guard/**
       - internal/dataguard/**
+      - internal/egressscope/**
+      - internal/platform/isolation.go
+      - internal/platform/retrieve.go
+      - internal/platform/source_tools.go
+      - internal/platform/catalog.go
+      - internal/platform/runtime_option_test.go
+      - pkg/catalog/search.go
+      - pkg/knowledge/vectors.go
+      - pkg/knowledge/knowledge.go
       - internal/app/providers.go
       - internal/app/chat_guard_test.go
       - internal/app/main.go
       - internal/app/config.go
       - internal/platform/model_providers.go
+      - deploy/helm/humagen/templates/data-guard.yaml
       - go.mod
       - .github/workflows/data-guard.yml
 
@@ -35,6 +55,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - name: Verify project policy and tenant dictionaries
+        run: python3 deploy/data-guard/test_policy.py
       - name: Fetch pinned detector artifacts
         run: |
           mkdir -p "$RUNNER_TEMP/guard-model"
@@ -61,4 +83,5 @@ jobs:
           export HUMAGEN_TEST_GUARD_PYTHON="$RUNNER_TEMP/guard-python/bin/python"
           export HUMAGEN_TEST_GUARD_MODEL="$RUNNER_TEMP/guard-model"
           export PYTHONDONTWRITEBYTECODE=1
+          go test -race -count=1 ./internal/platform -run TestTurnGuardScopeComesFromStoredPlacement
           go test -race -count=1 ./internal/dataguard ./internal/app -run 'Test(OnlyExplicitGuard|OfflinePrivacyFilter|ChatGuardOnSDKRequests|GuardedFactories)'

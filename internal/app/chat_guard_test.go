@@ -14,8 +14,10 @@ import (
 	"time"
 
 	"github.com/urmzd/humagen/internal/dataguard"
+	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/spec"
+	"github.com/urmzd/saige/agent/provider/fallback"
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/turn/native"
 )
@@ -38,9 +40,12 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 	if python == "" || model == "" {
 		t.Skip("requires the pinned offline detector")
 	}
-	var calls atomic.Int32
+	var calls, restrictedCalls atomic.Int32
 	peer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
+		if strings.HasPrefix(r.URL.Path, "/restricted/") {
+			restrictedCalls.Add(1)
+		}
 		// No retry; the test observes delivery, not completion quality.
 		w.WriteHeader(http.StatusBadRequest)
 	}))
@@ -50,7 +55,7 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 	defer func() { http.DefaultTransport = orig }()
 	t.Setenv("GOOGLE_GEMINI_BASE_URL", peer.URL)
 	dir := t.TempDir()
-	cmd := exec.CommandContext(t.Context(), python, filepath.Join("..", "..", "deploy", "data-guard", "test_server.py"), dir, model, peer.URL+"/v1/chat/completions", peer.URL+"/v1/messages", peer.URL+"/v1/responses", peer.URL+"/v1beta/models/gemini-2.5-flash:streamGenerateContent")
+	cmd := exec.CommandContext(t.Context(), python, filepath.Join("..", "..", "deploy", "data-guard", "test_server.py"), dir, model, peer.URL+"/restricted/v1/chat/completions", peer.URL+"/v1/chat/completions", peer.URL+"/v1/messages", peer.URL+"/v1/responses", peer.URL+"/v1beta/models/gemini-2.5-flash:streamGenerateContent")
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +73,7 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	watch := &modelWatch{guardRequired: true, guard: client}
+	watch := &modelWatch{guardRequired: true, guard: client, scope: egressscope.For}
 	keys := credref.Resolver{LookupEnv: func(string) (string, bool) { return "dummy", true }}
 	for _, tc := range []struct{ kind, model, base string }{
 		{"openai", "gpt-4o-mini", peer.URL + "/v1"},
@@ -88,7 +93,7 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 			}{{"The sky is blue.", true}, {"Send to mira@example.invalid.", false}} {
 				before := calls.Load()
 				ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
-				out, _ := provider.Stream(ctx, saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: tc.text})})})
+				out, _ := provider.Stream(egressscope.Stored(ctx, "test", "weather"), saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: tc.text})})})
 				if out != nil {
 					for range out {
 					}
@@ -105,4 +110,36 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 			}
 		})
 	}
+	build := func(base string) saigetypes.Provider {
+		p, err := watch.modelProvider("openai", "openai", spec.ModelBlock{BaseURL: peer.URL + base, Key: &spec.Ref{Ref: "env:TEST"}}, keys)(native.Spec{Name: "routing", Model: "gpt-4o-mini"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	chain, err := fallback.Of(build("/v1"), build("/restricted/v1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		text, project string
+		delivered     int32
+	}{
+		{"The cirrus layer is visible.", "weather", 1},
+		{"The cirrus layer is visible to mira@example.invalid.", "weather", 0},
+		{"The cirrus layer is visible.", "different-project", 0},
+	} {
+		before, restricted := calls.Load(), restrictedCalls.Load()
+		ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+		stream, _ := chain.Stream(egressscope.Stored(ctx, "test", tc.project), saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.TextPart{Text: tc.text})})})
+		if stream != nil {
+			for range stream {
+			}
+		}
+		cancel()
+		if calls.Load()-before != tc.delivered || restrictedCalls.Load()-restricted != tc.delivered {
+			t.Fatalf("fallback reached %d peers, %d restricted; want %d restricted", calls.Load()-before, restrictedCalls.Load()-restricted, tc.delivered)
+		}
+	}
+
 }

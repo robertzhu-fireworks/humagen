@@ -31,6 +31,13 @@ def main():
     root, model, *destinations = sys.argv[1:]
     root = Path(root)
     os.environ.update(GUARD_MODEL_DIR=model, GUARD_DESTINATIONS=json.dumps(destinations), TMPDIR=str(root))
+    path = root / "policy.json"
+    os.environ["GUARD_POLICY_FILE"] = str(path)
+    if not path.exists():
+        path.write_text(json.dumps({"version": 1, "tenants": {"test": {
+            "names": {"moonbeam": ["moonbeam bridge"]}, "workspace": [],
+            "projects": {"weather": {"public": destinations, "restricted": [d for d in destinations if "/restricted/" in d], "terms": ["cirrus layer"]}}
+        }}}))
     make_certs(root)
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     tls.load_cert_chain(root / "server.crt", root / "server.key")

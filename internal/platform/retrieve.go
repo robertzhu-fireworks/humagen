@@ -133,7 +133,10 @@ func (r retriever) Retrieve(ctx context.Context, query string) (out *ragtypes.As
 	if len(names) == 0 {
 		return nil, nil
 	}
-	hits, err := r.store.SearchForScopes(r.tenant, names, query, passagesPerTurn, "", r.expected)
+	if r.p != nil {
+		ctx = r.p.modelQueryContext(ctx)
+	}
+	hits, err := r.store.SearchForScopesContext(ctx, r.tenant, names, query, passagesPerTurn, "", r.expected)
 
 	switch {
 	case errors.Is(err, knowledge.ErrInvalid), errors.Is(err, knowledge.ErrNotFound):

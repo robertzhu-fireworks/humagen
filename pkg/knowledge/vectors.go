@@ -13,6 +13,8 @@ import (
 
 	dense "github.com/urmzd/humagen/pkg/dense"
 	"github.com/urmzd/humagen/pkg/state"
+
+	"github.com/urmzd/humagen/internal/egressscope"
 )
 
 // Embedder turns text into vectors. It is fiber's, so every embedder fiber
@@ -86,11 +88,11 @@ func (d *denseIndex) nudge() {
 
 // query embeds a search query. It returns nil when there is no embedder or
 // the call fails, and search is then lexical.
-func (d *denseIndex) query(text string) ([]float32, string) {
+func (d *denseIndex) query(parent context.Context, text string) ([]float32, string) {
 	if d == nil {
 		return nil, ""
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), queryTimeout)
+	ctx, cancel := context.WithTimeout(parent, queryTimeout)
 	defer cancel()
 	v, err := d.embedder.Embed(ctx, []string{text})
 	if err != nil || len(v) != 1 || len(v[0]) != d.embedder.Dimensions() {
@@ -165,8 +167,17 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 				if err != nil {
 					return err
 				}
+				project := ""
+				if src.Lifecycle != nil {
+					if latest.Lifecycle == nil || !latest.Lifecycle.Equal(src.Lifecycle.SourceConfig) {
+						break
+					}
+					project = src.Lifecycle.Project
+				} else if latest.Lifecycle != nil {
+					break
+				}
 				bctx, cancel := context.WithTimeout(ctx, batchTimeout)
-				vectors, err := d.embedder.Embed(bctx, texts)
+				vectors, err := d.embedder.Embed(egressscope.Stored(bctx, tenant, project), texts)
 				cancel()
 				if errors.Is(err, dense.ErrWithheld) {
 					continue

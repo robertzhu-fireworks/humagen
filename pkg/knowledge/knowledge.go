@@ -17,6 +17,7 @@
 package knowledge
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -31,6 +32,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/pkg/state"
 )
 
@@ -1266,18 +1268,23 @@ func (s *Store) update(tenant, name string, change func(*Source) error) (Source,
 // source through a saved view instead: what that view leaves out, rather than
 // what is left out now.
 func (s *Store) Search(tenant string, names []string, query string, limit int, variant string) ([]Hit, error) {
-	return s.search(tenant, names, query, limit, variant, nil, false)
+	return s.search(context.Background(), tenant, names, query, limit, variant, nil, false)
 }
 
 // SearchForScopes checks every authorized source snapshot it searches.
 // An empty selection searches nothing, never the entire tenant.
 func (s *Store) SearchForScopes(tenant string, names []string, query string, limit int, variant string, expected map[string]*SourceConfig) ([]Hit, error) {
+	return s.SearchForScopesContext(context.Background(), tenant, names, query, limit, variant, expected)
+}
+
+// SearchForScopesContext preserves the requesting run's placement for the query embedder.
+func (s *Store) SearchForScopesContext(ctx context.Context, tenant string, names []string, query string, limit int, variant string, expected map[string]*SourceConfig) ([]Hit, error) {
 	if len(names) == 0 {
 		return []Hit{}, nil
 	}
-	return s.search(tenant, names, query, limit, variant, expected, true)
+	return s.search(ctx, tenant, names, query, limit, variant, expected, true)
 }
-func (s *Store) search(tenant string, names []string, query string, limit int, variant string, expected map[string]*SourceConfig, guard bool) ([]Hit, error) {
+func (s *Store) search(ctx context.Context, tenant string, names []string, query string, limit int, variant string, expected map[string]*SourceConfig, guard bool) ([]Hit, error) {
 	if len(query) > 1000 {
 		return nil, fmt.Errorf("%w: search query is at most 1000 bytes", ErrInvalid)
 	}
@@ -1384,7 +1391,7 @@ func (s *Store) search(tenant string, names []string, query string, limit int, v
 
 	ranked := lexical
 	if hasVector {
-		qv, model := index.query(query)
+		qv, model := index.query(egressscope.Query(ctx, tenant), query)
 		if qv != nil {
 			// The dense arm sees exactly the passages the lexical arm may see.
 			var dense []scored

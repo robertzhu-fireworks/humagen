@@ -587,6 +587,10 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
 
 ## Status
 
+- The model data guard checks project destinations on each chat and embedding attempt.
+  Tenant name lists and the privacy detector block detected personal data.
+  The SDK fallback test verifies delivery to the permitted endpoint. [Model data guard](../guides/model-data-guard.md)
+
 - Built-in skills include `/recover-context`, `/verify-work` and
   `/write-handoff`. The entry agent carries decisions and scope forward.
   Writer, analyst and reviewer instructions require evidence before reporting

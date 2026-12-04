@@ -1,7 +1,6 @@
 package dataguard
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -14,6 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/pkg/dense"
 )
 
@@ -41,7 +41,7 @@ func TestOnlyExplicitGuardApprovalReachesTheProvider(t *testing.T) {
 	var status atomic.Int32
 	guard := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if status.Load() == 0 {
-			w.Header().Set("Humagen-Guard-Decision", "allow-v1")
+			w.Header().Set("Humagen-Guard-Decision", "allow-v2")
 			w.WriteHeader(204)
 			return
 		}
@@ -73,6 +73,7 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 	if python == "" || model == "" {
 		t.Skip("set HUMAGEN_TEST_GUARD_PYTHON and HUMAGEN_TEST_GUARD_MODEL to run the pinned offline model")
 	}
+	ctx := egressscope.Stored(t.Context(), "test", "weather")
 	target, calls := fakeProvider(t)
 	chatCalls := 0
 	chatPeer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { chatCalls++; w.WriteHeader(200) }))
@@ -105,12 +106,17 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, text := range []string{"My name is Mira Chen.", "Send to mira@example.invalid.", "Example 4111 1111 1111 1111."} {
-		if _, err := e.Embed(t.Context(), []string{text}); !errors.Is(err, dense.ErrWithheld) {
+		if _, err := e.Embed(ctx, []string{text}); !errors.Is(err, dense.ErrWithheld) {
 			t.Fatal("seeded private input was released")
 		}
 	}
-	if _, err := e.Embed(t.Context(), []string{"Clouds form when water vapor cools."}); err != nil {
+	if _, err := e.Embed(ctx, []string{"Clouds form when water vapor cools."}); err != nil {
 		t.Fatal(err)
+	}
+	for _, scope := range []egressscope.Scope{{Tenant: "test", Project: "other"}, {Tenant: "other", Project: "weather"}, {Tenant: "test"}, {}} {
+		if _, err := e.Embed(egressscope.Stored(t.Context(), scope.Tenant, scope.Project), []string{"Clouds form."}); !errors.Is(err, dense.ErrWithheld) {
+			t.Fatal("out-of-scope embedding accepted")
+		}
 	}
 	if calls.Load() != 1 {
 		t.Fatalf("provider calls = %d", calls.Load())
@@ -119,9 +125,9 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	httpChat := &http.Client{Transport: chatTransport{client, chatPeer.Client().Transport}}
+	httpChat := &http.Client{Transport: chatTransport{client, chatPeer.Client().Transport, egressscope.For}}
 	chat := func(endpoint, doc string) error {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, endpoint, strings.NewReader(doc))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(doc))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -135,6 +141,8 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 	public := `{"model":"test","messages":[{"role":"user","content":"Clouds form when water vapor cools."}],"stream":true}`
 	for _, doc := range []string{
 		`{"messages":[{"role":"developer","content":"My name is Mira Chen."}]}`,
+		`{"messages":[{"role":"user","content":"The moonbeam is bright."}]}`,
+		`{"messages":[{"role":"user","content":"The cirrus layer is visible."}]}`,
 		`{"messages":[{"role":"assistant","content":"Contact mira\u0040example.invalid."}]}`,
 		`{"messages":[{"role":"tool","content":"Example 4111 1111 1111 1111."}]}`,
 		`{"messages":[{"role":"user","content":[{"type":"text","text":"4111 "},{"type":"text","text":"1111 "},{"type":"text","text":"1111 "},{"type":"text","text":"1111"}]}]}`,
@@ -155,6 +163,23 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 	if err := chat(chatURL, public); err != nil || chatCalls != 1 {
 		t.Fatalf("public chat: %v, calls %d", err, chatCalls)
 	}
+	// Replace the projected file without restarting either client. Neither a
+	// stricter rule nor an unreadable policy may reuse the previous release.
+	policyPath := filepath.Join(dir, "policy.json")
+	for _, replacement := range []string{`{"version":1,"tenants":{}}`, "{"} {
+		if err := os.WriteFile(policyPath, []byte(replacement), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := chat(chatURL, public); err == nil || chatCalls != 1 {
+			t.Fatal("stale policy released model input")
+		}
+	}
+	if err := os.Remove(policyPath); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Embed(ctx, []string{"Clouds form."}); err == nil || calls.Load() != 1 {
+		t.Fatal("unmounted policy released embedding input")
+	}
 	// Stop the guard before exercising the same provider again.
 	if err := os.WriteFile(filepath.Join(dir, "stop"), nil, 0600); err != nil {
 		t.Fatal(err)
@@ -170,7 +195,7 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 	if err := chat(chatURL, public); !errors.Is(err, errUnavailable) || chatCalls != 1 {
 		t.Fatal("chat reached a provider during outage")
 	}
-	if _, err := e.Embed(context.Background(), []string{"Clouds form."}); !errors.Is(err, errUnavailable) || calls.Load() != 1 {
+	if _, err := e.Embed(ctx, []string{"Clouds form."}); !errors.Is(err, errUnavailable) || calls.Load() != 1 {
 		t.Fatal("guard outage reached the provider")
 	}
 }

@@ -5,12 +5,18 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/call"
+	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/settings"
+	"github.com/urmzd/saige/agent/agenttest"
+	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/event"
 	turnrt "github.com/urmzd/saige/flow/turn"
+	"github.com/urmzd/saige/flow/turn/native"
 )
 
 // A Runtime in the configuration runs every turn in place of the native one,
@@ -65,5 +71,36 @@ func TestAConfiguredRuntimeIsHandedTheRunsCompactionBudget(t *testing.T) {
 	got, _ := budget.Load().(*turnrt.Compaction)
 	if got == nil || got.MaxInputTokens != 50_000 {
 		t.Fatalf("compaction %+v, want the run's 50000 tokens", got)
+	}
+}
+
+type scopeObservingModel struct {
+	*agenttest.ScriptedProvider
+	scope    func(context.Context) egressscope.Scope
+	observed chan egressscope.Scope
+}
+
+func (m *scopeObservingModel) Stream(ctx context.Context, req saigetypes.Request) (<-chan saigetypes.Delta, error) {
+	m.observed <- m.scope(ctx)
+	return m.ScriptedProvider.Stream(ctx, req)
+}
+
+func TestTurnGuardScopeComesFromStoredPlacement(t *testing.T) {
+	model := &scopeObservingModel{ScriptedProvider: &agenttest.ScriptedProvider{Responses: [][]saigetypes.Delta{agenttest.TextResponse("ok")}}, observed: make(chan egressscope.Scope, 1)}
+	p := startWith(t, platform.Config{AgentOptions: []native.Option{native.WithProvider("openai", func(native.Spec) (saigetypes.Provider, error) { return model, nil })}})
+	model.scope = p.ModelEgressScope
+	if _, err := p.CreateProject(t.Context(), tenant, projects.Writer{By: "ada"}, platform.ProjectInput{Name: "Launch"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Agents.Create(t.Context(), tenant, wire.AgentSpec{Name: "weather", Provider: "openai", Model: "gpt-4o-mini", SystemPrompt: "Describe clouds."}, "test"); err != nil {
+		t.Fatal(err)
+	}
+	r, err := p.Converse(t.Context(), tenant, platform.Turn{ID: "guard-project", Agent: "weather", Project: "Launch", Text: "Clouds."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	await(t, p, r.ID, runs.Completed)
+	if got := <-model.observed; got != (egressscope.Scope{Tenant: tenant, Project: "Launch"}) {
+		t.Fatal("native provider received wrong guard scope", got)
 	}
 }

@@ -269,7 +269,7 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf platform.KeyFu
 			if len(tools) != 0 {
 				return nil, errors.New("model: hosted tools lack a guarded destination")
 			}
-			guarded = w.guard.ChatHTTPClient()
+			guarded = w.guard.ChatHTTPClient(w.scope)
 		}
 		key, err := keyOf(context.Background())
 		if err != nil {

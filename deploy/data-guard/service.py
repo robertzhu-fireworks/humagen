@@ -5,6 +5,7 @@ from pathlib import Path
 from tempfile import gettempdir
 
 from chat import chat_texts, unique
+from policy import PolicyFile
 from detector import Detector, MAX_BYTES
 
 
@@ -15,6 +16,7 @@ def create_app():
     if not isinstance(configured, list) or not configured or not all(isinstance(d, str) and d for d in configured):
         raise ValueError("configure allowed destinations")
     destinations = frozenset(configured)
+    policies = PolicyFile(os.environ["GUARD_POLICY_FILE"], destinations)
 
     def app(env, respond):
         def finish(status, decision=None):
@@ -24,7 +26,7 @@ def create_app():
             respond(status, headers)
             return []
 
-        if env["REQUEST_METHOD"] != "POST" or env["PATH_INFO"] not in ("/v1/chat", "/v1/check") or env["QUERY_STRING"]:
+        if env["REQUEST_METHOD"] != "POST" or env["PATH_INFO"] not in ("/v2/chat", "/v2/check") or env["QUERY_STRING"]:
             return finish("404 Not Found")
         if env.get("CONTENT_TYPE") != "application/json" or env.get("HTTP_TRANSFER_ENCODING"):
             return finish("400 Bad Request")
@@ -35,19 +37,24 @@ def create_app():
             raw = env["wsgi.input"].read(length)
             if len(raw) != length:
                 return finish("400 Bad Request")
-            chat = env["PATH_INFO"] == "/v1/chat"
+            chat = env["PATH_INFO"] == "/v2/chat"
             req = json.loads(raw, object_pairs_hook=unique)
-            if not isinstance(req, dict) or set(req) != {"destination", "document" if chat else "texts"}:
+            if not isinstance(req, dict) or set(req) != {"destination", "scope", "document" if chat else "texts"}:
                 return finish("400 Bad Request")
             dest = req["destination"]
             if not isinstance(dest, str) or dest not in destinations:
                 return finish("403 Forbidden")
+            policy = policies.get()
+            rules = policy.rules(req["scope"])
+            if rules is None or dest not in rules.public:
+                return finish("403 Forbidden")
             texts = chat_texts(dest, req["document"]) if chat else req["texts"]
             counts = detector.check(texts)
+            allowed = policy.decide(rules, dest, texts, counts)
             print(json.dumps({"destination": dest, "counts": dict(counts)}), flush=True)
-            if counts:
+            if not allowed:
                 return finish("403 Forbidden")
-            return finish("204 No Content", decision="chat-allow-v1" if chat else "allow-v1")
+            return finish("204 No Content", decision="chat-allow-v2" if chat else "allow-v2")
         except (ValueError, TypeError, UnicodeError, RecursionError):
             return finish("400 Bad Request")
         except Exception:

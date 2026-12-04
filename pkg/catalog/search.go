@@ -15,6 +15,8 @@ import (
 
 	dense "github.com/urmzd/humagen/pkg/dense"
 	"github.com/urmzd/humagen/pkg/state"
+
+	"github.com/urmzd/humagen/internal/egressscope"
 )
 
 // Embedder turns text into vectors. It is fiber's, the same one
@@ -37,6 +39,11 @@ const (
 // fusion when an embedder is set. An empty selection finds nothing, never
 // the whole tenant. Connectors that do not exist are skipped.
 func (s *Store) Search(tenant string, connectors []string, query string, limit int) ([]Hit, error) {
+	return s.SearchContext(context.Background(), tenant, connectors, query, limit)
+}
+
+// SearchContext carries the requesting run’s placement to the query embedder.
+func (s *Store) SearchContext(ctx context.Context, tenant string, connectors []string, query string, limit int) ([]Hit, error) {
 	if len(query) > MaxQuery {
 		return nil, fmt.Errorf("%w: a query is at most %d bytes", ErrInvalid, MaxQuery)
 	}
@@ -102,7 +109,7 @@ func (s *Store) Search(tenant string, connectors []string, query string, limit i
 	ranked := lexical
 	index := s.embedder()
 	if index != nil && slices.ContainsFunc(in, func(e *entry) bool { return e.vec != nil && e.model == index.model }) {
-		qv, model := index.query(query)
+		qv, model := index.query(egressscope.Query(ctx, tenant), query)
 		if qv != nil {
 			var near []scored
 			for _, e := range in {
@@ -245,11 +252,11 @@ func (d *denseIndex) nudge() {
 	}
 }
 
-func (d *denseIndex) query(text string) ([]float32, string) {
+func (d *denseIndex) query(parent context.Context, text string) ([]float32, string) {
 	if d == nil {
 		return nil, ""
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), queryTimeout)
+	ctx, cancel := context.WithTimeout(parent, queryTimeout)
 	defer cancel()
 	v, err := d.embedder.Embed(ctx, []string{text})
 	if err != nil || len(v) != 1 || len(v[0]) != d.embedder.Dimensions() {
@@ -312,7 +319,7 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 					texts[i] = Text(e.Entry)
 				}
 				bctx, cancel := context.WithTimeout(ctx, batchTimeout)
-				vectors, err := d.embedder.Embed(bctx, texts)
+				vectors, err := d.embedder.Embed(egressscope.Stored(bctx, tenant, c.Project), texts)
 				cancel()
 				if errors.Is(err, dense.ErrWithheld) {
 					continue

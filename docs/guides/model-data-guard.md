@@ -22,6 +22,7 @@ The guard uses OpenAI Privacy Filter Q4 and pattern checks. It verifies the mode
 dataGuard:
   enabled: true
   image: "<registry>/humagen-data-guard@sha256:<digest>"
+  policySecret: model-egress-policy
   modelClaim: privacy-filter
   serverTLSSecret: guard-server
   clientTLSSecret: guard-client
@@ -32,6 +33,42 @@ dataGuard:
 The chart passes `-require-embedding-guard` and `-require-chat-guard` to the API and workers. Both workloads need binaries that accept these flags.
 
 ## Chat requests
+
+Create the Secret named by `dataGuard.policySecret` with a `policy.json` key. Mount it only in the guard.
+Use the stored tenant and project names. The guard checks the mounted file on every request.
+A missing project, unreadable file, or invalid policy stops delivery.
+
+| Input | Permitted destination |
+| --- | --- |
+| Public text | An endpoint in the project's `public` list |
+| Text containing a project term | An endpoint in the project's `restricted` list |
+| Detected personal data, secrets, or tenant names | None |
+| Embedding input without a project | Local hashing when enabled for that tenant and free of detected private data |
+
+The example uses synthetic names. The phrase exception applies only to the tenant dictionary.
+The detector and secret patterns still inspect the complete text. Retries and fallbacks repeat all checks.
+
+```json
+{
+  "version": 1,
+  "tenants": {
+    "example": {
+      "names": {"moonbeam": ["moonbeam bridge"]},
+      "workspace": [],
+      "projects": {
+        "Research": {
+          "public": ["https://models.example/v1/chat/completions"],
+          "restricted": [],
+          "terms": ["cirrus layer"]
+        }
+      }
+    }
+  }
+}
+```
+
+Include every project endpoint in the deployment allow-list. Restrict Secret access to people authorized to maintain the dictionary.
+Apply the matching guard and workload versions together. An older version cannot authorize a new client's request.
 
 Add each permitted chat endpoint to `dataGuard.destinations`. Use the final HTTPS URL, including its path. For example, an OpenAI Chat Completions deployment uses `https://api.openai.com/v1/chat/completions`. Each SDK attempt requires a fresh decision for its destination. The service checks the serialized request, including system instructions, conversation history, and tool definitions. Provider credentials stay in the SDK transport. Network providers inherited from environment variables require an explicit model declaration in guarded deployments.
 
@@ -51,4 +88,4 @@ HUMAGEN_TEST_GUARD_MODEL=/path/to/model \
 go test -race -count=1 ./internal/dataguard ./internal/app -run 'Test(OnlyExplicitGuard|OfflinePrivacyFilter|ChatGuardOnSDKRequests|GuardedFactories)'
 ```
 
-The test exercises the provider call, the pinned model, mutual TLS, audit output, and a guard outage. The synthetic recall set covers selected examples. Production claims about missed PII require a representative labeled evaluation. Speech, project policies, and creator-only cryptography still need integration. The application and detector currently see raw inputs in memory.
+The test exercises the provider call, the pinned model, mutual TLS, audit output, and a guard outage. The synthetic recall set covers selected examples. Production claims about missed PII require a representative labeled evaluation. Speech and creator-only cryptography still need integration. The application and detector currently see raw inputs in memory.
