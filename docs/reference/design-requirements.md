@@ -3041,6 +3041,13 @@ agent revision, using requester-approved tools under existing workspace policy.
 Built-in agents and readers cannot grant it. Existing tools are preserved, and
 the grant is described as Personal connection tools in both preview renderers.
 
+The UI/UX Pro Max preview keeps this layout bounded to the three comparison
+screens. Sessions groups search and filters, uses status pills and retains
+compact ages on phones. The session uses the same composer actions with a
+visible focus outline. Workspace uses `Page` and groups the three built-in
+agent roles ahead of conversation history and infrastructure information.
+
+
 Alert source filters are sent to the server. Delivery preferences use Urgent,
 Normal and Low keys; unset preferences remain off, and existing legacy keys are
 preserved during saves. Canonical pages no longer poll the dormant legacy

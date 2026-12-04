@@ -48,7 +48,7 @@ import {
   dropPointerFocus,
   field,
   Problem,
-  pageLede,
+  Page,
   pageTitle,
   primary,
   Segmented,
@@ -170,9 +170,19 @@ export function Settings({
         }}
         onNavigate={onNavigate}
       />
-      <div className="aui-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 pt-8 pb-12 md:px-10">
-          <Problem message={problem} />
+      <div
+        className={
+          section === "workspace" ? "contents" : "aui-scroll min-h-0 flex-1 overflow-y-auto"
+        }
+      >
+        <div
+          className={
+            section === "workspace"
+              ? "contents"
+              : "mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 pt-8 pb-12 md:px-10"
+          }
+        >
+          {section !== "workspace" && <Problem message={problem} />}
           {section === "notifications" && (
             <PersonalPreferences section="notifications" onSaved={onPrefs} />
           )}
@@ -332,113 +342,118 @@ export function Settings({
           )}
 
           {section === "workspace" && (
-            <>
-              <header className="pb-2">
-                <h1 className={pageTitle}>Workspace</h1>
-                {/* Not a description of the page: why every control on it is off. */}
-                {!canAdmin && <p className={pageLede}>Only an admin can change these.</p>}
-              </header>
-              <section className="flex items-start gap-3 rounded-aui-lg border border-aui-border bg-aui-surface p-4">
-                <ServerIcon size={20} className="mt-0.5 shrink-0 text-aui-muted" />
-                <div className="min-w-0">
-                  <h2 className="text-aui-sm font-medium">
-                    {defaultCopy.preferences.ownershipTitle}
-                  </h2>
-                  <p className="mt-1 text-aui-xs leading-5 text-aui-muted">
-                    {defaultCopy.preferences.ownershipDescription}
-                  </p>
-                </div>
-              </section>
-              {!workspace ? null : (
+            <Page title="Workspace" narrow>
+              <Problem message={problem} />
+              {!workspace ? (
+                <SkeletonRows count={4} height="3rem" />
+              ) : (
                 <>
-                  <section>
-                    <SettingsFormRow
-                      id="workspace-title-agent"
-                      label="Title agent"
-                      icon={<BotIcon size={18} />}
-                      description="After a conversation's first turn, this agent is asked to name it. It needs a real model: nothing happens on the offline provider."
+                  <section
+                    aria-labelledby="workspace-agent-roles"
+                    className="rounded-aui-lg border border-aui-border"
+                  >
+                    <h2
+                      id="workspace-agent-roles"
+                      className="border-b border-aui-border bg-aui-surface px-4 py-3 text-aui-base font-semibold"
                     >
-                      <NativeSelect
+                      Built-in agents
+                    </h2>
+                    {!canAdmin && (
+                      <p className="px-4 pt-3 text-aui-sm text-aui-muted">
+                        Only an admin can change these.
+                      </p>
+                    )}
+                    <div className="px-4 [&_select]:min-h-11">
+                      <SettingsFormRow
                         id="workspace-title-agent"
-                        aria-label="Naming agent"
-                        aria-describedby="workspace-title-agent-hint"
-                        value={workspace.title_agent}
-                        disabled={!canAdmin}
-                        onChange={(event) => saveWorkspace({ title_agent: event.target.value })}
+                        label="Title agent"
+                        icon={<BotIcon size={18} />}
+                        description="Names a session after its first turn. Requires a connected model."
                       >
-                        {agentOptions(
-                          agents.map((a) => a.spec.name),
-                          "None",
-                        ).map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                    </SettingsFormRow>
-                    <SettingsFormRow
-                      id="workspace-memory-agent"
-                      label="Memory agent"
-                      icon={<BrainIcon size={18} />}
-                      description="After each turn, this agent is asked what the answering agent should remember. What it writes is shown on that agent's Memory tab, where anyone who can edit the agent can remove it."
-                    >
-                      <NativeSelect
+                        <NativeSelect
+                          id="workspace-title-agent"
+                          aria-describedby="workspace-title-agent-hint"
+                          value={workspace.title_agent}
+                          disabled={!canAdmin}
+                          onChange={(event) => saveWorkspace({ title_agent: event.target.value })}
+                        >
+                          {agentOptions(
+                            agents.map((a) => a.spec.name),
+                            "None",
+                          ).map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </NativeSelect>
+                      </SettingsFormRow>
+                      <SettingsFormRow
                         id="workspace-memory-agent"
-                        aria-describedby="workspace-memory-agent-hint"
-                        value={workspace.memory_agent}
-                        disabled={!canAdmin}
-                        onChange={(event) => saveWorkspace({ memory_agent: event.target.value })}
+                        label="Memory agent"
+                        icon={<BrainIcon size={18} />}
+                        description="Suggests memories after each turn. Agent editors can remove them from Memory."
                       >
-                        {agentOptions(
-                          agents.map((a) => a.spec.name),
-                          "None",
-                        ).map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                    </SettingsFormRow>
-                    <SettingsFormRow
-                      id="workspace-memory-approve"
-                      label="Keep what the memory agent writes without asking"
-                      description="Off, every note it writes waits for a person to approve it. On, notes for the workspace and company projects still wait for someone who can govern projects. Notes that carry personal data are refused either way."
-                      compact
-                    >
-                      <SettingSwitch
-                        id="workspace-memory-approve"
-                        aria-describedby="workspace-memory-approve-hint"
-                        checked={workspace.memory_auto_approve}
-                        disabled={!canAdmin || !workspace.memory_agent}
-                        onCheckedChange={(on) => saveWorkspace({ memory_auto_approve: on })}
-                      />
-                    </SettingsFormRow>
-                    <SettingsFormRow
-                      id="workspace-triage-agent"
-                      label={triageWords.setting}
-                      icon={<BellIcon size={18} />}
-                      description={triageWords.settingDescription}
-                    >
-                      <NativeSelect
+                        <NativeSelect
+                          id="workspace-memory-agent"
+                          aria-describedby="workspace-memory-agent-hint"
+                          value={workspace.memory_agent}
+                          disabled={!canAdmin}
+                          onChange={(event) => saveWorkspace({ memory_agent: event.target.value })}
+                        >
+                          {agentOptions(
+                            agents.map((a) => a.spec.name),
+                            "None",
+                          ).map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </NativeSelect>
+                      </SettingsFormRow>
+                      <SettingsFormRow
                         id="workspace-triage-agent"
-                        aria-describedby="workspace-triage-agent-hint"
-                        value={workspace.triage_agent}
-                        disabled={!canAdmin}
-                        onChange={(event) => saveWorkspace({ triage_agent: event.target.value })}
+                        label={triageWords.setting}
+                        icon={<BellIcon size={18} />}
+                        description="Suggests a cause, severity, next step, and related alerts. It cannot change an alert."
                       >
-                        {agentOptions(
-                          agents.map((a) => a.spec.name),
-                          triageWords.none,
-                        ).map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                    </SettingsFormRow>
+                        <NativeSelect
+                          id="workspace-triage-agent"
+                          aria-describedby="workspace-triage-agent-hint"
+                          value={workspace.triage_agent}
+                          disabled={!canAdmin}
+                          onChange={(event) => saveWorkspace({ triage_agent: event.target.value })}
+                        >
+                          {agentOptions(
+                            agents.map((a) => a.spec.name),
+                            triageWords.none,
+                          ).map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </NativeSelect>
+                      </SettingsFormRow>
+                      <SettingsFormRow
+                        id="workspace-memory-approve"
+                        label="Automatically keep memory notes"
+                        description="Off, every note needs approval. Workspace and company project notes always need approval. Notes with personal data are refused."
+                        compact
+                      >
+                        <SettingSwitch
+                          id="workspace-memory-approve"
+                          aria-describedby="workspace-memory-approve-hint"
+                          checked={workspace.memory_auto_approve}
+                          disabled={!canAdmin || !workspace.memory_agent}
+                          onCheckedChange={(on) => saveWorkspace({ memory_auto_approve: on })}
+                        />
+                      </SettingsFormRow>
+                    </div>
                   </section>
 
-                  <section>
+                  <section aria-labelledby="workspace-history-heading">
+                    <h2 id="workspace-history-heading" className="text-aui-base font-semibold">
+                      Conversation history
+                    </h2>
                     <SettingsFormRow
                       id="workspace-history"
                       label="Carry the conversation forward"
@@ -509,7 +524,18 @@ export function Settings({
                   </section>
                 </>
               )}
-            </>
+              <section className="flex items-start gap-3 rounded-aui-lg border border-aui-border bg-aui-surface p-4">
+                <ServerIcon size={20} className="mt-0.5 shrink-0 text-aui-muted" />
+                <div className="min-w-0">
+                  <h2 className="text-aui-sm font-medium">
+                    {defaultCopy.preferences.ownershipTitle}
+                  </h2>
+                  <p className="mt-1 text-aui-xs leading-5 text-aui-muted">
+                    {defaultCopy.preferences.ownershipDescription}
+                  </p>
+                </div>
+              </section>
+            </Page>
           )}
 
           {section === "images" && (

@@ -458,7 +458,7 @@ function RoomComposer({
       queue.sendNow(text, only(pick), uploads),
   };
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`flex flex-col gap-2${thread ? " humagen-session-reply" : ""}`}>
       <Problem message={problem ?? session.problem} />
       {thread && <HumanActivityList conversation={thread} draft={draft} />}
       <Composer
