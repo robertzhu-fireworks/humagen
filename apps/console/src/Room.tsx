@@ -113,7 +113,7 @@ import {
 import { SessionDetailsProvider } from "./SessionDetails.tsx";
 import { sessionFiles, sessionProgress } from "./SessionPanel.tsx";
 import { OriginButton, referenceOfPlace, SessionPlace, usePlace } from "./SessionPlace.tsx";
-import { ComposerFooter, UsageRing } from "./SessionUsage.tsx";
+import { ComposerFooter, SessionUsageButton } from "./SessionUsage.tsx";
 import { type SessionView, SessionViews, useUnavailableViews } from "./SessionViews.tsx";
 import { ShareDialog } from "./Share.tsx";
 import { offersSideThread } from "./SideThread.tsx";
@@ -1640,7 +1640,7 @@ export function ThreadRoom({
                                     </>
                                   }
                                   usage={
-                                    <UsageRing
+                                    <SessionUsageButton
                                       thread={id}
                                       project={th.project}
                                       agents={answering}

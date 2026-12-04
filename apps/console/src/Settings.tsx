@@ -32,6 +32,7 @@ import {
 } from "./api.ts";
 import { BillingSettings } from "./Billing.tsx";
 import { ClientSettings } from "./Clients.tsx";
+import { DataTable } from "./DataTable.tsx";
 import { DeletionQueue } from "./DeletionQueue.tsx";
 import { ImageSettings } from "./ImageSettings.tsx";
 import { ModelProviderSettings } from "./ModelProviders.tsx";
@@ -108,6 +109,8 @@ export function Settings({
   onNavigate?: (route: Route) => void;
 }) {
   const setSection = onSection;
+  const builtinAgents = agents.filter((agent) => agent.package?.name.startsWith("humagen/"));
+  const builtinCopy = defaultCopy.preferences.builtinAgents;
   const [problem, setProblem] = useState<string | null>(null);
   // What the person typed, or null to show the saved name. A copy taken once
   // would be the empty default on a page opened before the saved name is read.
@@ -476,6 +479,39 @@ export function Settings({
                     </SettingsFormRow>
                   </section>
 
+                  {builtinAgents.length > 0 && (
+                    <section className="min-w-0">
+                      <h2 className="mb-2 font-medium text-aui-sm text-aui-fg">
+                        {builtinCopy.title}
+                      </h2>
+                      <DataTable
+                        label={builtinCopy.title}
+                        rows={builtinAgents}
+                        rowKey={({ spec }) => spec.name}
+                        columns={[
+                          { name: builtinCopy.agent, cell: ({ spec }) => spec.name },
+                          {
+                            name: builtinCopy.model,
+                            cell: ({ spec }) => (
+                              <span
+                                className="block max-w-32 truncate sm:max-w-56"
+                                title={spec.model}
+                              >
+                                {spec.model || builtinCopy.unconfigured}
+                              </span>
+                            ),
+                          },
+                        ]}
+                        link={({ spec }) => {
+                          const route: Route = { page: "agent", name: spec.name, tab: "model" };
+                          return {
+                            href: href(route),
+                            onOpen: onNavigate ? () => onNavigate(route) : undefined,
+                          };
+                        }}
+                      />
+                    </section>
+                  )}
                   <RouterSettings
                     router={workspace.router}
                     canEdit={canAdmin && me.permissions.includes("clients:write")}

@@ -829,6 +829,12 @@ export const defaultCopy = {
   },
 
   preferences: {
+    builtinAgents: {
+      title: "Built-in agents",
+      agent: "Agent",
+      model: "Model or profile",
+      unconfigured: "Not configured",
+    },
     openFor: (name: string) => `Preferences for ${name}`,
     /** Said after the name the account button shows, to say what it opens. */
     open: "preferences",

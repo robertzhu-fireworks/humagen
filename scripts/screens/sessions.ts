@@ -738,9 +738,9 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         await readySession(page);
         const controls = page
           .locator(".humagen-composer-row > button")
-          .or(page.locator('[data-layer="usage-ring"]'))
+          .or(page.locator('[data-layer="usage-meter"]'))
           .or(mobileSettings(page));
-        await page.locator('[data-layer="usage-ring"]').waitFor();
+        await page.locator('[data-layer="usage-meter"]').waitFor();
         const measure = (buttons: Element[]) => ({
           target: matchMedia("(pointer: coarse)").matches ? 44 : 32,
           buttons: buttons.map((button) => {

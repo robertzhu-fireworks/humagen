@@ -587,6 +587,12 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
 
 ## Status
 
+- The console shows installed Humagen agent models and profiles in Workspace
+  Settings. The conversation footer shows usage as a horizontal bar and
+  retains session routing. The shared glass surface covers feedback and
+  settings sheets. [Design requirements](../reference/design-requirements.md)
+  record the browser captures.
+
 - Built-in skills include `/recover-context`, `/verify-work` and
   `/write-handoff`. The entry agent carries decisions and scope forward.
   Writer, analyst and reviewer instructions require evidence before reporting

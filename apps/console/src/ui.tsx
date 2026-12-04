@@ -20,6 +20,7 @@ export { Presence, usePresence } from "@humagen/web";
 
 import { buttonVariants } from "@humagen/renderweb/ui/button";
 import { inputClass } from "@humagen/renderweb/ui/input";
+import { NativeSelect } from "@humagen/renderweb/ui/native-select";
 import {
   type CSSProperties,
   createContext,
@@ -525,20 +526,20 @@ function SectionLayout({ sections, children }: { sections: PageSections; childre
             </li>
           ))}
         </ul>
-        <label className="md:hidden">
-          <span className="sr-only">{sections.label}</span>
-          <select
+        <div className="md:hidden">
+          <NativeSelect
+            aria-label={sections.label}
             value={sections.value}
             onChange={(e) => sections.onChange(e.target.value)}
-            className="h-11 w-full rounded-aui border border-aui-border bg-transparent px-3 text-aui-sm text-aui-fg"
+            className="h-11 rounded-aui bg-transparent text-aui-sm text-aui-fg"
           >
             {sections.items.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.count ? `${i.label} (${i.count})` : i.label}
               </option>
             ))}
-          </select>
-        </label>
+          </NativeSelect>
+        </div>
       </nav>
       <section aria-label={open?.label} className="flex min-w-0 flex-1 flex-col gap-6">
         {children}
