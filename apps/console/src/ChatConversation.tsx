@@ -36,7 +36,15 @@ import { SessionDetailsProvider } from "./SessionDetails.tsx";
 import { SessionDetailsPanel, sessionFiles, sessionProgress } from "./SessionPanel.tsx";
 import { OriginButton, referenceOfPlace, SessionPlace, usePlace } from "./SessionPlace.tsx";
 import { useItemStops } from "./stops.tsx";
-import { AgentTint, answeredAt, Checkpoint, cause, Mentioned, Presence } from "./ui.tsx";
+import {
+  AgentTint,
+  answeredAt,
+  Checkpoint,
+  cause,
+  conversationColumn,
+  Mentioned,
+  Presence,
+} from "./ui.tsx";
 import { Workspace } from "./Workspace.tsx";
 
 /*
@@ -285,7 +293,7 @@ export function RunsConversation({
             <WebSurface onAction={onAction} className="flex min-h-0 flex-1 flex-col">
               <Thread
                 className="w-full flex-1"
-                column="mx-auto w-full max-w-4xl px-4"
+                column={conversationColumn}
                 busy={tailWorking}
                 label="Conversation"
                 turns={wave}

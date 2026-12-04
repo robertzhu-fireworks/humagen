@@ -131,6 +131,7 @@ import {
   button,
   Checkpoint,
   composerIconControl,
+  conversationColumn,
   field,
   isWorking,
   Label,
@@ -1466,18 +1467,18 @@ export function ThreadRoom({
               {shareNote && (
                 <p
                   role="status"
-                  className="mx-auto w-full max-w-4xl px-4 pb-2 text-aui-xs text-aui-muted"
+                  className={`${conversationColumn} pb-2 text-aui-xs text-aui-muted`}
                 >
                   {shareNote}
                 </p>
               )}
               {th.fork && (
-                <div className="mx-auto w-full max-w-4xl px-4 py-4">
+                <div className={`${conversationColumn} py-4`}>
                   <ForkContext thread={th} />
                 </div>
               )}
               {th.import && (
-                <div className="mx-auto w-full max-w-4xl px-4 py-4">
+                <div className={`${conversationColumn} py-4`}>
                   {/* A continuation just started has no turns yet: focus goes to where it came from. */}
                   <ImportContext thread={th} autoFocus={turns.length === 0} />
                 </div>
@@ -1493,17 +1494,14 @@ export function ThreadRoom({
                 <WebSurface onAction={onAction} className="flex min-h-0 flex-1 flex-col">
                   <ThreadList
                     className="w-full flex-1"
-                    column="mx-auto w-full max-w-4xl px-4"
+                    column={conversationColumn}
                     busy={busy}
                     label="Thread"
                     turns={wave}
                     focus={focus}
                     initialApproval={initialApproval}
                     footer={
-                      <div
-                        ref={dock}
-                        className="mx-auto flex w-full max-w-4xl flex-col gap-2 px-4 pb-3"
-                      >
+                      <div ref={dock} className={`${conversationColumn} flex flex-col gap-2 pb-3`}>
                         <Problem message={problem} />
                         {/* An alert changed anywhere in the transcript is undone here, beside the composer. */}
                         <Problem message={attention.problem ?? null} />

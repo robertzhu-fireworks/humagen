@@ -385,6 +385,7 @@ function Console({
   const [sources, setSources] = useState<Source[]>([]);
   const [suites, setSuites] = useState<SuiteView[]>([]);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [workspaceFailed, setWorkspaceFailed] = useState(false);
   // Until the saved preferences are read, defaults only draw the page: a save
   // sends every field, so nothing is saved over values not read yet.
   const { prefs, prefsRead, setPrefs, pin, pinProject } = usePreferences();
@@ -495,10 +496,11 @@ function Console({
         setEnabledIn(r.enabled_in ?? {});
       })
       .catch(() => setAgentRead("error"));
+    setWorkspaceFailed(false);
     api
       .settings()
       .then(setWorkspace)
-      .catch(() => {});
+      .catch(() => setWorkspaceFailed(true));
     if (can("projects:read")) {
       api
         .projectAgents("")
@@ -1783,6 +1785,8 @@ function Console({
                       prefs={prefs}
                       prefsRead={prefsRead}
                       workspace={workspace}
+                      workspaceFailed={workspaceFailed}
+                      onReloadWorkspace={loadAgents}
                       agents={agents}
                       canAdmin={can("agents:write")}
                       section={route.section}

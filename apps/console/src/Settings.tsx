@@ -47,8 +47,8 @@ import {
   card,
   dropPointerFocus,
   field,
+  Page,
   Problem,
-  pageLede,
   pageTitle,
   primary,
   Segmented,
@@ -58,6 +58,10 @@ import {
 import { VoiceSettings } from "./VoiceSettings.tsx";
 
 export type Section = SettingsSection;
+
+const workspaceGroup = "rounded-aui-lg border border-aui-border bg-aui-surface px-4 md:px-5";
+const workspaceGroupTitle =
+  "border-b border-aui-border pt-4 pb-3 text-aui-sm font-semibold text-aui-fg";
 
 // Kept here for their callers; the sidebar reads them from settingsLinks.tsx.
 export { Avatar, workspaceSettingsRoute };
@@ -77,6 +81,8 @@ export function Settings({
   prefs,
   prefsRead = "read",
   workspace,
+  workspaceFailed = false,
+  onReloadWorkspace,
   agents,
   projects,
   canAdmin,
@@ -93,6 +99,8 @@ export function Settings({
   prefs: Preferences;
   prefsRead?: PrefsRead;
   workspace: Workspace | null;
+  workspaceFailed?: boolean;
+  onReloadWorkspace?: () => void;
   agents: Revision[];
   /** The workspace's project names, for limits. */
   projects: string[];
@@ -170,8 +178,14 @@ export function Settings({
         }}
         onNavigate={onNavigate}
       />
-      <div className="aui-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 pt-8 pb-12 md:px-10">
+      <SettingsContent workspace={section === "workspace"}>
+        <div
+          className={
+            section === "workspace"
+              ? "contents"
+              : "mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 pt-8 pb-12 md:px-10"
+          }
+        >
           <Problem message={problem} />
           {section === "notifications" && (
             <PersonalPreferences section="notifications" onSaved={onPrefs} />
@@ -333,34 +347,43 @@ export function Settings({
 
           {section === "workspace" && (
             <>
-              <header className="pb-2">
-                <h1 className={pageTitle}>Workspace</h1>
-                {/* Not a description of the page: why every control on it is off. */}
-                {!canAdmin && <p className={pageLede}>Only an admin can change these.</p>}
-              </header>
-              <section className="flex items-start gap-3 rounded-aui-lg border border-aui-border bg-aui-surface p-4">
-                <ServerIcon size={20} className="mt-0.5 shrink-0 text-aui-muted" />
-                <div className="min-w-0">
-                  <h2 className="text-aui-sm font-medium">
-                    {defaultCopy.preferences.ownershipTitle}
+              {!canAdmin && <Problem message="Only an admin can change these settings." />}
+              {!workspace ? (
+                <section className={workspaceGroup} aria-labelledby="built-in-agents">
+                  <h2 id="built-in-agents" className={workspaceGroupTitle}>
+                    Built-in agents
                   </h2>
-                  <p className="mt-1 text-aui-xs leading-5 text-aui-muted">
-                    {defaultCopy.preferences.ownershipDescription}
-                  </p>
-                </div>
-              </section>
-              {!workspace ? null : (
+                  {workspaceFailed ? (
+                    <div className="py-4">
+                      <Problem
+                        message="Workspace settings could not be loaded."
+                        action={
+                          onReloadWorkspace && (
+                            <button type="button" className={button} onClick={onReloadWorkspace}>
+                              Retry
+                            </button>
+                          )
+                        }
+                      />
+                    </div>
+                  ) : (
+                    <SkeletonRows count={3} height="3.25rem" />
+                  )}
+                </section>
+              ) : (
                 <>
-                  <section>
+                  <section className={workspaceGroup} aria-labelledby="built-in-agents">
+                    <h2 id="built-in-agents" className={workspaceGroupTitle}>
+                      Built-in agents
+                    </h2>
                     <SettingsFormRow
                       id="workspace-title-agent"
                       label="Title agent"
                       icon={<BotIcon size={18} />}
-                      description="After a conversation's first turn, this agent is asked to name it. It needs a real model: nothing happens on the offline provider."
+                      description="Names conversations after their first turn. Requires a model other than the offline provider."
                     >
                       <NativeSelect
                         id="workspace-title-agent"
-                        aria-label="Naming agent"
                         aria-describedby="workspace-title-agent-hint"
                         value={workspace.title_agent}
                         disabled={!canAdmin}
@@ -380,7 +403,7 @@ export function Settings({
                       id="workspace-memory-agent"
                       label="Memory agent"
                       icon={<BrainIcon size={18} />}
-                      description="After each turn, this agent is asked what the answering agent should remember. What it writes is shown on that agent's Memory tab, where anyone who can edit the agent can remove it."
+                      description="Suggests what the answering agent should remember after a turn. Editors can remove notes from its Memory tab."
                     >
                       <NativeSelect
                         id="workspace-memory-agent"
@@ -398,20 +421,6 @@ export function Settings({
                           </option>
                         ))}
                       </NativeSelect>
-                    </SettingsFormRow>
-                    <SettingsFormRow
-                      id="workspace-memory-approve"
-                      label="Keep what the memory agent writes without asking"
-                      description="Off, every note it writes waits for a person to approve it. On, notes for the workspace and company projects still wait for someone who can govern projects. Notes that carry personal data are refused either way."
-                      compact
-                    >
-                      <SettingSwitch
-                        id="workspace-memory-approve"
-                        aria-describedby="workspace-memory-approve-hint"
-                        checked={workspace.memory_auto_approve}
-                        disabled={!canAdmin || !workspace.memory_agent}
-                        onCheckedChange={(on) => saveWorkspace({ memory_auto_approve: on })}
-                      />
                     </SettingsFormRow>
                     <SettingsFormRow
                       id="workspace-triage-agent"
@@ -436,9 +445,26 @@ export function Settings({
                         ))}
                       </NativeSelect>
                     </SettingsFormRow>
+                    <SettingsFormRow
+                      id="workspace-memory-approve"
+                      label="Keep what the memory agent writes without asking"
+                      description="Off, every note it writes waits for a person to approve it. On, notes for the workspace and company projects still wait for someone who can govern projects. Notes that carry personal data are refused either way."
+                      compact
+                    >
+                      <SettingSwitch
+                        id="workspace-memory-approve"
+                        aria-describedby="workspace-memory-approve-hint"
+                        checked={workspace.memory_auto_approve}
+                        disabled={!canAdmin || !workspace.memory_agent}
+                        onCheckedChange={(on) => saveWorkspace({ memory_auto_approve: on })}
+                      />
+                    </SettingsFormRow>
                   </section>
 
-                  <section>
+                  <section className={workspaceGroup} aria-labelledby="workspace-history-heading">
+                    <h2 id="workspace-history-heading" className={workspaceGroupTitle}>
+                      Conversation history
+                    </h2>
                     <SettingsFormRow
                       id="workspace-history"
                       label="Carry the conversation forward"
@@ -509,6 +535,17 @@ export function Settings({
                   </section>
                 </>
               )}
+              <section className="flex items-start gap-3 rounded-aui-lg border border-aui-border bg-aui-surface p-4">
+                <ServerIcon size={20} className="mt-0.5 shrink-0 text-aui-muted" />
+                <div className="min-w-0">
+                  <h2 className="text-aui-sm font-medium">
+                    {defaultCopy.preferences.ownershipTitle}
+                  </h2>
+                  <p className="mt-1 text-aui-xs leading-5 text-aui-muted">
+                    {defaultCopy.preferences.ownershipDescription}
+                  </p>
+                </div>
+              </section>
             </>
           )}
 
@@ -574,8 +611,18 @@ export function Settings({
             </>
           )}
         </div>
-      </div>
+      </SettingsContent>
     </div>
+  );
+}
+
+function SettingsContent({ workspace, children }: { workspace: boolean; children: ReactNode }) {
+  return workspace ? (
+    <Page title="Workspace" narrow>
+      {children}
+    </Page>
+  ) : (
+    <div className="aui-scroll min-h-0 flex-1 overflow-y-auto">{children}</div>
   );
 }
 

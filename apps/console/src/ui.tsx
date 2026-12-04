@@ -297,6 +297,8 @@ export const dropPointerFocus = (e: { detail: number; currentTarget: HTMLElement
 };
 /** A conversation's or a project's title row, as the shell's bar holds it on a phone. */
 export const barHeader = "humagen-conversation-header grid items-center gap-x-2";
+/** The transcript, composer and their loading states use the same reading width. */
+export const conversationColumn = "mx-auto w-full max-w-3xl px-4 md:px-6";
 /** The page column a hub's tab strip shares with the page under it. */
 export const pageColumn = "mx-auto w-full max-w-[68rem] px-5 md:px-10";
 
@@ -362,7 +364,7 @@ export function Page({
       <>
         <div className="humagen-conversation-title min-w-0">
           <h1
-            className="truncate text-aui-base font-semibold leading-6 text-aui-fg"
+            className="truncate text-aui-base font-semibold leading-6 text-aui-fg md:text-aui-lg"
             title={typeof title === "string" ? title : undefined}
           >
             {title}
@@ -381,9 +383,9 @@ export function Page({
       </>
     );
     return (
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="humagen-conversation flex min-h-0 min-w-0 flex-1 flex-col">
         <InBar phone={<header className={`@container/conversation ${barHeader}`}>{head}</header>}>
-          <header className="@container/conversation humagen-conversation-header relative z-10 grid shrink-0 items-center gap-x-4 gap-y-2 border-aui-border border-b px-4 py-3 md:px-6 lg:h-[var(--humagen-header-h,4.5rem)]">
+          <header className="@container/conversation humagen-conversation-header relative z-10 grid shrink-0 items-center gap-x-4 gap-y-2 border-aui-border border-b bg-aui-surface px-4 py-3 md:px-6 lg:h-[var(--humagen-header-h,4.5rem)]">
             {head}
           </header>
         </InBar>

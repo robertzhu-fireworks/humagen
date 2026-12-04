@@ -8,11 +8,11 @@ import {
   FilterSelect,
   ItemCard,
   PriorityPill,
-  StatusDot,
   StatusPill,
   Tag,
 } from "./cards.tsx";
 import { type Column, DataTable } from "./DataTable.tsx";
+import { age } from "./format.ts";
 import { type ProjectRef, readableProject } from "./projects.ts";
 import { href, type Route, SESSION_PLACES, type SessionPlaceFilter } from "./route.ts";
 import {
@@ -31,11 +31,11 @@ import { sessionSourceLink } from "./sourceLink.ts";
 import { referenceOf } from "./trace.ts";
 import {
   ago,
+  Empty,
   LoadMore,
   Page,
   Problem,
   SearchField,
-  Segmented,
   SkeletonRows,
   textAction,
 } from "./ui.tsx";
@@ -65,6 +65,14 @@ export function placeOfSession(s: AgentSessionSummary): SessionPlaceFilter | und
 const failure = (error: unknown) =>
   error instanceof Error ? error.message : "This could not be loaded. Try again.";
 type SessionState = "working" | "waiting" | "done" | "failed" | "stopped";
+const statusOptions: { value: SessionState | ""; label: string }[] = [
+  { value: "", label: "Any status" },
+  { value: "working", label: "Working" },
+  { value: "waiting", label: "Waiting" },
+  { value: "done", label: "Done" },
+  { value: "failed", label: "Failed" },
+  { value: "stopped", label: "Stopped" },
+];
 /**
  * The alerts that wait on the reader, and how many. The count is asked for on
  * its own first, a small bounded read, so Home's line and the badge show it
@@ -186,18 +194,17 @@ function sessionColumns(
   return [
     {
       name: "Session",
+      className: "max-sm:px-3",
       cell: (s) => {
         const attention = orderAlerts(alerts.filter((a) => a.session === s.id && openAlert(a)))[0];
         return (
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate">{s.title || agentShown(s.agent)}</span>
-            {attention && (
-              <>
-                {/* Read apart from the title: "Deploy failed, Urgent". */}
-                <span className="sr-only">, </span>
-                <AlertMark alert={attention} />
-              </>
-            )}
+          <span className="flex min-w-0 gap-1 max-sm:h-10 max-sm:flex-col max-sm:items-start max-sm:justify-center sm:items-center sm:gap-2">
+            <span
+              className={`max-w-full min-w-0 leading-tight sm:truncate ${attention ? "max-sm:truncate" : "max-sm:line-clamp-2 max-sm:whitespace-normal"}`}
+            >
+              {s.title || agentShown(s.agent)}
+            </span>
+            {attention && <AlertMark alert={attention} />}
           </span>
         );
       },
@@ -207,7 +214,11 @@ function sessionColumns(
       hide: "sm",
       cell: (s) => <AgentCell name={s.agent} shown={agentShown(s.agent)} />,
     },
-    { name: "Status", cell: (s) => <StatusDot status={s.status} /> },
+    {
+      name: "Status",
+      className: "max-sm:w-[4.5rem] max-sm:px-2.5",
+      cell: (s) => <StatusPill status={s.status} />,
+    },
     {
       name: "Project",
       hide: "md",
@@ -216,7 +227,18 @@ function sessionColumns(
     { name: "Where", hide: "lg", cell: (s) => <SessionWhere session={s} /> },
     {
       name: "Updated",
-      cell: (s) => <time dateTime={s.updated_at}>{ago(s.updated_at)}</time>,
+      className: "text-right tabular-nums max-sm:w-16 max-sm:px-3",
+      cell: (s) => {
+        const full = ago(s.updated_at);
+        return (
+          <time dateTime={s.updated_at} title={full}>
+            <span className="sm:hidden" aria-hidden>
+              {age(s.updated_at)}
+            </span>
+            <span className="max-sm:sr-only">{full}</span>
+          </time>
+        );
+      },
     },
   ];
 }
@@ -298,68 +320,48 @@ export function SessionsPage({
       (!route.place || placeOfSession(s) === route.place),
   );
   shown.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  const filtered = !!(
+    route.q ||
+    route.status ||
+    route.place ||
+    route.project ||
+    route.agent ||
+    route.item
+  );
   return (
     <Page title="Sessions">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="flex flex-col gap-2 rounded-aui-lg border border-aui-border bg-aui-surface p-2.5 lg:flex-row lg:items-center">
         <SearchField
           label="Search sessions"
           value={route.q ?? ""}
-          // Typing replaces the address, so Back leaves the page rather than each letter.
           onChange={(q) => go({ ...route, q: q || undefined }, { replace: true })}
           placeholder="Search by title or agent"
-          className="sm:w-72"
+          className="min-w-0 flex-1"
         />
-        <Segmented<SessionState | "any">
-          label="Session state"
-          value={route.status ?? "any"}
-          options={[
-            { id: "any", label: "Any" },
-            { id: "working", label: "Working" },
-            { id: "waiting", label: "Waiting" },
-            { id: "done", label: "Done" },
-            { id: "failed", label: "Failed" },
-          ]}
-          onChange={(v) => go({ ...route, status: v === "any" ? undefined : v })}
-        />
-        <FilterSelect
-          label={places.label}
-          value={route.place ?? ""}
-          onChange={(v) =>
-            go({
-              ...route,
-              place: (SESSION_PLACES as readonly string[]).includes(v)
-                ? (v as SessionPlaceFilter)
-                : undefined,
-            })
-          }
-          options={[
-            { value: "", label: places.any },
-            ...SESSION_PLACES.map((p) => ({ value: p, label: places[p] })),
-          ]}
-        />
-        {route.item && (
-          <span className="inline-flex items-center gap-2 text-aui-sm">
-            <a
-              href={href({ page: "item", address: route.item })}
-              onClick={(event) => {
-                event.preventDefault();
-                if (route.item) go({ page: "item", address: route.item });
-              }}
-              className="rounded-aui underline decoration-aui-border underline-offset-2 hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
-            >
-              {places.item(referenceOf(route.item).label)}
-            </a>
-            <button
-              type="button"
-              className={textAction}
-              onClick={() => go({ ...route, item: undefined })}
-            >
-              {places.clearItem}
-            </button>
-          </span>
-        )}
-        {projects.length > 1 && (
-          <div className="sm:ml-auto">
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap max-sm:[&_[data-slot=select-trigger]]:w-full max-sm:[&_[data-slot=select-trigger]]:min-w-0 max-sm:[&_[data-slot=select-trigger]]:gap-1 max-sm:[&_[data-slot=select-trigger]]:px-2 max-sm:[&_[data-slot=select-trigger]]:text-aui-xs">
+          <FilterSelect<SessionState>
+            label="Session state"
+            value={route.status ?? ""}
+            options={statusOptions}
+            onChange={(status) => go({ ...route, status: status || undefined })}
+          />
+          <FilterSelect
+            label={places.label}
+            value={route.place ?? ""}
+            onChange={(v) =>
+              go({
+                ...route,
+                place: (SESSION_PLACES as readonly string[]).includes(v)
+                  ? (v as SessionPlaceFilter)
+                  : undefined,
+              })
+            }
+            options={[
+              { value: "", label: places.any },
+              ...SESSION_PLACES.map((p) => ({ value: p, label: places[p] })),
+            ]}
+          />
+          {projects.length > 1 && (
             <FilterSelect
               label="Session project"
               value={route.project ?? ""}
@@ -372,12 +374,33 @@ export function SessionsPage({
                 })),
               ]}
             />
-          </div>
-        )}
+          )}
+        </div>
       </div>
+      {route.item && (
+        <span className="inline-flex items-center gap-2 text-aui-sm">
+          <a
+            href={href({ page: "item", address: route.item })}
+            onClick={(event) => {
+              event.preventDefault();
+              if (route.item) go({ page: "item", address: route.item });
+            }}
+            className="rounded-aui underline decoration-aui-border underline-offset-2 hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
+          >
+            {places.item(referenceOf(route.item).label)}
+          </a>
+          <button
+            type="button"
+            className={textAction}
+            onClick={() => go({ ...route, item: undefined })}
+          >
+            {places.clearItem}
+          </button>
+        </span>
+      )}
       <Problem message={problem ?? null} />
       {!sessions && !problem ? (
-        <SkeletonRows count={4} />
+        <SkeletonRows count={4} height="2.75rem" className="pt-8 max-sm:[&_.aui-skeleton]:h-16!" />
       ) : shown.length ? (
         <DataTable
           label="Sessions"
@@ -389,9 +412,15 @@ export function SessionsPage({
             onOpen: () => go({ page: "conversation", id: s.id }),
           })}
         />
-      ) : (
-        <p className="text-aui-sm text-aui-muted">No sessions match these filters.</p>
-      )}
+      ) : !problem ? (
+        <Empty title={filtered ? "No sessions match these filters" : "No sessions yet"}>
+          {filtered && (
+            <button type="button" className={textAction} onClick={() => go({ page: "sessions" })}>
+              Clear Filters
+            </button>
+          )}
+        </Empty>
+      ) : null}
       {next && <LoadMore busy={busy} onMore={() => void more()} />}
     </Page>
   );

@@ -49,7 +49,7 @@ import { forgetStarted, keepStarted, startedPage } from "./started.ts";
 import { mentionsIn } from "./tags.ts";
 import { topicsOf } from "./topics.ts";
 import { readFromStart } from "./turns.ts";
-import { isWorking, Page, Problem, textAction } from "./ui.tsx";
+import { conversationColumn, isWorking, Page, Problem, textAction } from "./ui.tsx";
 import { useVoiceNotes } from "./useVoiceNotes.ts";
 
 const words = defaultCopy.threads;
@@ -800,7 +800,7 @@ export function Chat({
       className={
         composerOnly
           ? "flex w-full min-w-0 flex-col gap-2"
-          : "mx-auto flex w-full max-w-4xl flex-col gap-2 px-4 pb-4"
+          : `${conversationColumn} flex flex-col gap-2 pb-4`
       }
     >
       <Problem message={problem} />
@@ -1136,9 +1136,7 @@ function ConversationLoading({
           )
         }
       >
-        <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col px-4 py-4">
-          {children}
-        </div>
+        <div className={`${conversationColumn} flex min-h-0 flex-1 flex-col py-4`}>{children}</div>
         <DockPlaceholder />
       </Page>
     </section>
@@ -1161,7 +1159,7 @@ function DockPlaceholder() {
     <div
       ref={dock}
       data-layer="composer-placeholder"
-      className="humagen-composer-placeholder mx-auto flex w-full max-w-4xl flex-col gap-1.5 px-4 pb-3"
+      className={`humagen-composer-placeholder ${conversationColumn} flex flex-col gap-1.5 pb-3`}
     >
       {html ? (
         <div ref={picture} inert aria-hidden className="pointer-events-none" />
@@ -1169,7 +1167,7 @@ function DockPlaceholder() {
         <>
           <div
             aria-hidden
-            className="aui-skeleton-delay h-[var(--humagen-composer-h)] rounded-[1.25rem] border border-aui-border"
+            className="aui-skeleton-delay h-[var(--humagen-composer-h)] rounded-aui-lg border border-aui-border bg-aui-surface"
           />
           <div aria-hidden className="h-7" />
           {/* The AI notice's line. */}

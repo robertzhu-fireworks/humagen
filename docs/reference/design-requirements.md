@@ -357,6 +357,14 @@ specs are gone.
 
 ## Review and implementation evidence
 
+The pending style-brand bakeoff (`bakeoff/style-brand`, 2026-12-03) applies
+the compact phone timestamp from DES-096 to the Sessions table and labels its
+status with a pill. It uses one reading width for the transcript, composer and
+loading state (DES-039 and DES-080). It groups the built-in agent controls at
+the top of Workspace settings. Compare Home, the seeded session and Workspace
+in the skill bakeoff gallery at 1280 and 390 pixels, in both themes.
+
+
 The approved implementation pass covers supported Slack and GitHub workspace
 connection controls through the existing clients API, removal of separator dots
 in the boards and touched console metadata, accessible native human-message
