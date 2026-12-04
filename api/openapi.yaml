@@ -20244,6 +20244,9 @@ components:
           type: string
           format: date-time
           description: When its text was last replaced. Absent if never.
+        updated_by:
+          type: string
+          description: The authenticated person who last replaced the text, when recorded.
         structure_bytes:
           type: integer
           minimum: 0

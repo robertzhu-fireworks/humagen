@@ -296,9 +296,16 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 		if err != nil {
 			return err
 		}
-		for _, c := range cs {
-			es, err := s.current(tenant, c.Name)
+		for _, listed := range cs {
+			c, version, err := s.connector(tenant, listed.Name)
 			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			es, err := s.entries(tenant, c.Name, c, version)
+			if errors.Is(err, state.ErrConflict) || errors.Is(err, ErrNotFound) {
 				continue
 			}
 			if err != nil {
@@ -319,8 +326,25 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 					texts[i] = Text(e.Entry)
 				}
 				bctx, cancel := context.WithTimeout(ctx, batchTimeout)
-				vectors, err := d.embedder.Embed(egressscope.Stored(bctx, tenant, c.Project), texts)
+				// Private metadata has no project publication authorizing remote embedding.
+				project := ""
+				if c.Published != nil && c.Published.By == c.Owner {
+					project = c.Project
+				}
+				bctx, ok := egressscope.IndexBatch(bctx, tenant, project, func() bool {
+					latest, _, err := s.connector(tenant, c.Name)
+					return err == nil && sameConnector(c, latest)
+				}, c.Owner)
+				if !ok {
+					cancel()
+					continue
+				}
+				vectors, err := d.embedder.Embed(bctx, texts)
+				current := egressscope.For(bctx).Tenant != ""
 				cancel()
+				if !current {
+					continue
+				}
 				if errors.Is(err, dense.ErrWithheld) {
 					continue
 				}
@@ -330,7 +354,7 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 				if err != nil {
 					return err
 				}
-				if err := s.keepVectors(tenant, c.Name, c.Generation, batch, d.model, vectors); err != nil {
+				if err := s.keepVectors(tenant, c, batch, d.model, vectors); err != nil {
 					return err
 				}
 			}
@@ -343,25 +367,24 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 	return err
 }
 
-// keepVectors writes a batch's vectors at the version of its connector,
-// unless the connector was crawled again since generation.
-func (s *Store) keepVectors(tenant, name string, generation int64, batch []*entry, model string, vectors [][]float32) error {
+// keepVectors commits only while the original crawl and publication still match.
+func (s *Store) keepVectors(tenant string, original Connector, batch []*entry, model string, vectors [][]float32) error {
 	return state.Retry(func() error {
-		c, version, err := s.connector(tenant, name)
+		c, version, err := s.connector(tenant, original.Name)
 		if errors.Is(err, ErrNotFound) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if c.Generation != generation {
+		if !sameConnector(c, original) {
 			return nil
 		}
 		b := s.kept.Batch()
 		for i, e := range batch {
-			b.Put(tenant, vectorKey(name, e.Path), record{Vector: &vectorRecord{Model: model, Generation: generation, Data: encode(vectors[i])}})
+			b.Put(tenant, vectorKey(c.Name, e.Path), record{Vector: &vectorRecord{Model: model, Generation: c.Generation, Data: encode(vectors[i])}})
 		}
-		b.PutAt(tenant, connectorKey(name), record{Connector: &c}, version)
+		b.PutAt(tenant, connectorKey(c.Name), record{Connector: &c}, version)
 		return b.Commit()
 	})
 }

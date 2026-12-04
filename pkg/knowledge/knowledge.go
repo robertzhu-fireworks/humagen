@@ -118,6 +118,7 @@ type Document struct {
 	Digest string `json:"digest,omitempty"`
 	// UpdatedAt is when its text was last replaced. Nil is never.
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+	UpdatedBy string     `json:"updated_by,omitempty"`
 	// StructureBytes is the size, as JSON, of the imported session's
 	// structure kept with this revision (imported.go): zero for a document
 	// no import wrote, or one edited since. A source's are bounded together
@@ -871,6 +872,11 @@ func (s *Store) ReplaceForScope(tenant, name, id, title, text, digest string, at
 	return s.replace(tenant, name, id, title, text, digest, at, expected, nil, "")
 }
 
+// ReplaceForScopeBy records the authenticated editor of the replacement text.
+func (s *Store) ReplaceForScopeBy(tenant, name, id, title, text, digest, by string, at time.Time, expected *SourceConfig) (Document, error) {
+	return s.replace(tenant, name, id, title, text, digest, at, expected, nil, by)
+}
+
 // replace replaces a document's title and text, and in the same write its
 // structure: with session as by asserts it when one is given, and otherwise
 // by marking the one kept edited.
@@ -952,6 +958,7 @@ func (s *Store) replace(tenant, name, id, title, text, digest string, at time.Ti
 		}
 		doc := row.doc
 		stamp := at
+		doc.UpdatedBy = by
 		doc.Title, doc.Bytes, doc.Passages, doc.Digest, doc.UpdatedAt = title, len(text), len(texts), Digest(title, text), &stamp
 		var structure *importedRecord
 		if session != nil {

@@ -20,6 +20,40 @@ func TrackRun(ctx context.Context, resolve func(context.Context) Scope) context.
 	return context.WithValue(ctx, key{}, binding{scope: resolve(ctx), current: resolve})
 }
 
+type indexOwnerKey struct{}
+
+// WithIndexOwnerCheck installs the deployment's durable person lookup for index workers.
+func WithIndexOwnerCheck(ctx context.Context, check func(context.Context, string, string) error) context.Context {
+	return context.WithValue(ctx, indexOwnerKey{}, check)
+}
+
+// IndexBatch pins the batch to its stored placement. Both guard checks must still
+// see the same source, and protected deployments require each recorded owner.
+func IndexBatch(ctx context.Context, tenant, project string, current func() bool, owners ...string) (context.Context, bool) {
+	scope := Scope{Tenant: tenant, Project: project}
+	check, protected := ctx.Value(indexOwnerKey{}).(func(context.Context, string, string) error)
+	resolve := func(ctx context.Context) Scope {
+		if ctx.Err() != nil || !current() {
+			return Scope{}
+		}
+		if protected {
+			if check == nil || len(owners) == 0 {
+				return Scope{}
+			}
+			for i, owner := range owners {
+				if i > 0 && owner == owners[i-1] {
+					continue
+				}
+				if owner == "" || check(ctx, tenant, owner) != nil {
+					return Scope{}
+				}
+			}
+		}
+		return scope
+	}
+	return context.WithValue(ctx, key{}, binding{scope: scope, current: resolve}), tenant != "" && resolve(ctx) == scope
+}
+
 // Stored binds an embedding batch to its source namespace. An empty project
 // denotes workspace data, which the guard can admit only to local hashing.
 func Stored(ctx context.Context, tenant, project string) context.Context {

@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/urmzd/humagen/internal/a2apeer"
+	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/spec"
 	"github.com/urmzd/humagen/pkg/toolprovider"
@@ -1699,8 +1700,12 @@ func (p *Platform) Run(ctx context.Context) error {
 	defer p.stopWakers()
 	// An image check started while the platform ran ends with it.
 	defer p.imageChecks.stop()
-	p.Knowledge.UseEmbedder(ctx, p.cfg.Embedder, p.log)
-	p.CatalogStore.UseEmbedder(ctx, p.cfg.Embedder, p.log)
+	indexCtx := ctx
+	if p.cfg.RequirePrimaryPerson {
+		indexCtx = egressscope.WithIndexOwnerCheck(ctx, p.People.RequireActive)
+	}
+	p.Knowledge.UseEmbedder(indexCtx, p.cfg.Embedder, p.log)
+	p.CatalogStore.UseEmbedder(indexCtx, p.cfg.Embedder, p.log)
 
 	var wg sync.WaitGroup
 	errc := make(chan error, 8)

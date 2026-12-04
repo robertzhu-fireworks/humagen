@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen/internal/egressscope"
 	dense "github.com/urmzd/humagen/pkg/dense"
 	"github.com/urmzd/humagen/pkg/state"
 )
@@ -397,5 +398,70 @@ func TestCatalogQueryRequiresAnEligibleVector(t *testing.T) {
 	}
 	if got := e.texts.Load(); got != 0 {
 		t.Fatalf("embedder received %d queries without eligible vectors", got)
+	}
+}
+
+type publicationProbe struct {
+	Embedder
+	inspect func(context.Context)
+}
+
+func (p publicationProbe) Embed(ctx context.Context, texts []string) ([][]float32, error) {
+	p.inspect(ctx)
+	return p.Embedder.Embed(ctx, texts)
+}
+
+func TestCatalogIndexChecksOwnerPublicationAndWithdrawal(t *testing.T) {
+	s := NewStore()
+	seed(t, s)
+	active := false
+	ctx := egressscope.WithIndexOwnerCheck(t.Context(), func(_ context.Context, tenant, owner string) error {
+		if !active || tenant != "acme" || owner != "ana" {
+			return errors.New("inactive")
+		}
+		return nil
+	})
+	sweep := func(model string, inspect func(context.Context)) {
+		t.Helper()
+		e := publicationProbe{dense.NewHashing(64), inspect}
+		if err := s.sweep(ctx, &denseIndex{embedder: e, model: model}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sweep("disabled", func(context.Context) { t.Fatal("sent disabled owner's metadata") })
+	active = true
+	var private, published int
+	sweep("private", func(ctx context.Context) {
+		private++
+		if scope := egressscope.For(ctx); scope != (egressscope.Scope{Tenant: "acme"}) {
+			t.Fatalf("unpublished catalog scope: %+v", scope)
+		}
+	})
+	if _, err := s.Publish("acme", "warehouse", "ana", at); err != nil {
+		t.Fatal(err)
+	}
+	sweep("published", func(ctx context.Context) {
+		published++
+		if scope := egressscope.For(ctx); scope != (egressscope.Scope{Tenant: "acme", Project: "data"}) {
+			t.Fatalf("published catalog scope: %+v", scope)
+		}
+		if _, err := s.Withdraw("acme", "warehouse", "ana", at); err != nil {
+			t.Fatal(err)
+		}
+		if scope := egressscope.For(ctx); scope.Tenant != "" {
+			t.Fatal("withdrawal preserved authorization")
+		}
+	})
+	if private != 1 || published != 1 {
+		t.Fatalf("inspections private=%d published=%d", private, published)
+	}
+	entries, err := s.current("acme", "warehouse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if e.model != "private" {
+			t.Fatal("stored vectors after withdrawal")
+		}
 	}
 }

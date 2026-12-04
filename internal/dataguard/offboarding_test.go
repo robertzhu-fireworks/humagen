@@ -16,7 +16,7 @@ import (
 )
 
 func TestOffboardingDuringGuardInspectionStopsProviderDispatch(t *testing.T) {
-	for _, kind := range []string{"chat", "embedding"} {
+	for _, kind := range []string{"chat", "embedding", "index"} {
 		t.Run(kind, func(t *testing.T) {
 			const tenant = "synthetic"
 			st := state.NewMemory()
@@ -35,6 +35,14 @@ func TestOffboardingDuringGuardInspectionStopsProviderDispatch(t *testing.T) {
 				return egressscope.Scope{Tenant: tenant, Project: "weather"}
 			}
 			ctx := egressscope.TrackRun(t.Context(), resolve)
+			if kind == "index" {
+				var ok bool
+				ctx = egressscope.WithIndexOwnerCheck(t.Context(), dir.RequireActive)
+				ctx, ok = egressscope.IndexBatch(ctx, tenant, "weather", func() bool { return true }, owner)
+				if !ok {
+					t.Fatal("active index owner was denied")
+				}
+			}
 			var decisions, calls atomic.Int32
 			var disable atomic.Bool
 			inspection := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -59,7 +67,7 @@ func TestOffboardingDuringGuardInspectionStopsProviderDispatch(t *testing.T) {
 			}))
 			defer provider.Close()
 			request := func() error {
-				if kind == "embedding" {
+				if kind != "chat" {
 					target, err := dense.NewHTTP(dense.HTTPConfig{BaseURL: provider.URL, Model: "test", Dimensions: 2, Client: provider.Client()})
 					if err != nil {
 						t.Fatal(err)
@@ -85,7 +93,7 @@ func TestOffboardingDuringGuardInspectionStopsProviderDispatch(t *testing.T) {
 			}
 			disable.Store(true)
 			want := errDenied
-			if kind == "embedding" {
+			if kind != "chat" {
 				want = dense.ErrWithheld
 			}
 			for range 2 {

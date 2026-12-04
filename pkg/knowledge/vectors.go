@@ -160,25 +160,29 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 				if ctx.Err() != nil {
 					return errStop
 				}
-				latest, _, err := s.meta(tenant, meta.Name)
-				if errors.Is(err, ErrNotFound) || err == nil && latest.RequiresUpstreamRead() {
-					break
-				}
-				if err != nil {
-					return err
-				}
-				project := ""
+				project, owner := "", src.CreatedBy
 				if src.Lifecycle != nil {
-					if latest.Lifecycle == nil || !latest.Lifecycle.Equal(src.Lifecycle.SourceConfig) {
-						break
-					}
-					project = src.Lifecycle.Project
-				} else if latest.Lifecycle != nil {
-					break
+					project, owner = src.Lifecycle.Project, src.Lifecycle.Owner
+				}
+				owners := []string{owner, doc.AddedBy}
+				if doc.UpdatedAt != nil {
+					owners = append(owners, doc.UpdatedBy)
 				}
 				bctx, cancel := context.WithTimeout(ctx, batchTimeout)
-				vectors, err := d.embedder.Embed(egressscope.Stored(bctx, tenant, project), texts)
+				bctx, ok := egressscope.IndexBatch(bctx, tenant, project, func() bool {
+					latest, _, err := s.meta(tenant, meta.Name)
+					return err == nil && sameIndexSource(src.Source, latest)
+				}, owners...)
+				if !ok {
+					cancel()
+					continue
+				}
+				vectors, err := d.embedder.Embed(bctx, texts)
+				current := egressscope.For(bctx).Tenant != ""
 				cancel()
+				if !current {
+					continue
+				}
 				if errors.Is(err, dense.ErrWithheld) {
 					continue
 				}
@@ -188,7 +192,7 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 				if err != nil {
 					return fmt.Errorf("source %s: %w", meta.Name, err)
 				}
-				if err := s.keepVectors(tenant, meta.Name, src.seqs[doc.ID], texts, d.model, vectors); err != nil {
+				if err := s.keepVectors(tenant, src.Source, src.seqs[doc.ID], texts, d.model, vectors); err != nil {
 					return err
 				}
 			}
@@ -201,9 +205,20 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 	return err
 }
 
+func sameIndexSource(a, b Source) bool {
+	if a.ID != b.ID || a.ContentVersion != b.ContentVersion || a.CreatedBy != b.CreatedBy || b.RequiresUpstreamRead() {
+		return false
+	}
+	if a.Lifecycle == nil || b.Lifecycle == nil {
+		return a.Lifecycle == b.Lifecycle
+	}
+	return a.Lifecycle.Equal(b.Lifecycle.SourceConfig)
+}
+
 // keepVectors writes a document's vectors at the version of its source,
 // unless its text changed or it left while they were computed.
-func (s *Store) keepVectors(tenant, name string, seq int64, texts []string, model string, vectors [][]float32) error {
+func (s *Store) keepVectors(tenant string, original Source, seq int64, texts []string, model string, vectors [][]float32) error {
+	name := original.Name
 	rec := &vectorRecord{Model: model, Data: make([]string, len(vectors))}
 	for i, v := range vectors {
 		rec.Data[i] = encodeVector(v)
@@ -216,7 +231,7 @@ func (s *Store) keepVectors(tenant, name string, seq int64, texts []string, mode
 		if err != nil {
 			return err
 		}
-		if src.RequiresUpstreamRead() {
+		if !sameIndexSource(original, src) {
 			return nil
 		}
 		have, err := s.kept.Lookup(tenant, textKey(name, seq))
