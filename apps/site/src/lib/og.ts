@@ -1,8 +1,7 @@
 // Social preview images, drawn at build time from the site's own pieces: the
 // Humagen mark, each page's card copy in content/site.ts, the console's light
 // tokens read from renderweb's theme.css and the self-hosted IBM Plex files.
-// Nothing is hand-drawn, so a card cannot drift from the copy or the theme.
-// Satori lays the card out to SVG, resvg rasterizes it to PNG.
+// Satori lays out the copy and artwork in SVG. Resvg rasterizes it to PNG.
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -86,13 +85,153 @@ const colors = {
   ),
 };
 
-function layout(card: Card): ReactNode {
-  const logo = `data:image/svg+xml;base64,${Buffer.from(
-    mark(56).replace(
+function logo(size: number): string {
+  return `data:image/svg+xml;base64,${Buffer.from(
+    mark(size).replace(
       'fill="currentColor"',
       `xmlns="http://www.w3.org/2000/svg" fill="${colors.fg}"`,
     ),
   ).toString("base64")}`;
+}
+
+// Parallel runs and their review points, laid out as an inspection diagram.
+function signalLedger(): ReactNode {
+  const grid = [
+    ...Array.from({ length: 19 }, (_, i) => `M${24 * (i + 1)} 24V478`),
+    ...Array.from({ length: 19 }, (_, i) => `M24 ${24 * (i + 1)}H456`),
+  ].join(" ");
+  const traces = [
+    "M24 139H77L125 91H174L238 155H302L350 107H456",
+    "M24 163H86L134 115H165L229 179H311L359 131H456",
+    "M24 187H95L143 139H156L220 203H320L368 155H456",
+    "M24 299H83L119 335H168L224 279H291L347 335H456",
+    "M24 323H72L108 359H177L233 303H282L338 359H456",
+    "M24 347H61L97 383H186L242 327H273L329 383H456",
+    "M24 371H50L86 407H195L251 351H264L320 407H456",
+  ];
+  const marks = [
+    [77, 139],
+    [165, 115],
+    [229, 179],
+    [320, 203],
+    [350, 107],
+    [83, 299],
+    [108, 359],
+    [233, 303],
+    [273, 327],
+    [329, 383],
+  ];
+  return h(
+    "svg",
+    { width: 480, height: 502, viewBox: "0 0 480 502" },
+    h("rect", { width: 480, height: 502, fill: colors.fg }),
+    h("path", { d: grid, stroke: colors.bg, strokeOpacity: 0.11 }),
+    h("rect", {
+      x: 24,
+      y: 24,
+      width: 432,
+      height: 454,
+      fill: "none",
+      stroke: colors.bg,
+      strokeOpacity: 0.34,
+    }),
+    ...traces.map((d, i) =>
+      h("path", {
+        key: d,
+        d,
+        fill: "none",
+        stroke: colors.bg,
+        strokeWidth: i === 0 || i === 6 ? 2 : 1,
+        strokeOpacity: i === 0 || i === 6 ? 0.72 : 0.49,
+      }),
+    ),
+    h("path", {
+      d: "M24 251H82L116 217H163L211 265H266L310 221H358L388 251H456",
+      fill: "none",
+      stroke: colors.accent,
+      strokeWidth: 3,
+    }),
+    ...marks.map(([x, y]) =>
+      h("rect", {
+        key: `${x}-${y}`,
+        x: x - 3,
+        y: y - 3,
+        width: 6,
+        height: 6,
+        fill: colors.bg,
+      }),
+    ),
+    h("rect", {
+      x: 203,
+      y: 257,
+      width: 16,
+      height: 16,
+      fill: colors.fg,
+      stroke: colors.accent,
+      strokeWidth: 2,
+    }),
+  );
+}
+
+function homeLayout(card: Card): ReactNode {
+  return h(
+    "div",
+    {
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 48,
+        boxSizing: "border-box",
+        width: OG_WIDTH,
+        height: OG_HEIGHT,
+        padding: 64,
+        backgroundColor: colors.bg,
+        color: colors.fg,
+        fontFamily: "IBM Plex Sans",
+      },
+    },
+    h(
+      "div",
+      {
+        style: {
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "space-between",
+          width: 544,
+          height: 502,
+        },
+      },
+      h(
+        "div",
+        { style: { display: "flex", alignItems: "center", gap: 12 } },
+        h("img", { src: logo(44), width: 44, height: 44 }),
+        h("span", { style: { fontSize: 36, fontWeight: 600 } }, site.name),
+      ),
+      h(
+        "div",
+        { style: { fontSize: 65, fontWeight: 600, lineHeight: 1.1, letterSpacing: "-0.035em" } },
+        card.title,
+      ),
+      h(
+        "div",
+        {
+          style: {
+            display: "flex",
+            paddingTop: 18,
+            borderTop: `1px solid ${colors.border}`,
+            color: colors.muted,
+            fontFamily: "IBM Plex Mono",
+            fontSize: 24,
+          },
+        },
+        new URL(site.url).host,
+      ),
+    ),
+    signalLedger(),
+  );
+}
+
+function layout(card: Card): ReactNode {
   const grid = `${colors.fg}0d`; // the page's quiet grid: fg at 5%
   return h(
     "div",
@@ -115,7 +254,7 @@ function layout(card: Card): ReactNode {
     h(
       "div",
       { style: { display: "flex", alignItems: "center", gap: 16 } },
-      h("img", { src: logo, width: 56, height: 56 }),
+      h("img", { src: logo(56), width: 56, height: 56 }),
       h("span", { style: { fontSize: 40, fontWeight: 600, letterSpacing: "-0.012em" } }, site.name),
     ),
     h(
@@ -177,7 +316,8 @@ const rendered = new Map<Key, Promise<OgImage>>();
 
 async function render(key: Key): Promise<OgImage> {
   const card = pages[key].card;
-  const svg = await satori(layout(card) as Parameters<typeof satori>[0], {
+  const artwork = key === "home" ? homeLayout(card) : layout(card);
+  const svg = await satori(artwork as Parameters<typeof satori>[0], {
     width: OG_WIDTH,
     height: OG_HEIGHT,
     fonts,
