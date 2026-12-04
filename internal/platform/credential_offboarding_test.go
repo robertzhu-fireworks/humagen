@@ -13,12 +13,29 @@ import (
 	"time"
 
 	"github.com/urmzd/humagen/internal/googledirectory"
+	"github.com/urmzd/humagen/internal/googledirectory/directorytest"
+	"github.com/urmzd/humagen/pkg/people"
 	"github.com/urmzd/humagen/pkg/state"
 	directory "google.golang.org/api/admin/directory/v1"
 	"google.golang.org/api/option"
 )
 
 func TestRunningLeaderRevokesBothProviderConfirmedAccounts(t *testing.T) {
+	const tenant = "tenant"
+	t.Run("memory", func(t *testing.T) {
+		st := state.NewMemory()
+		disable := func(ctx context.Context, subject string) error {
+			return people.DisableBoundSignIn(ctx, st, tenant, "https://accounts.google.com", subject)
+		}
+		checkRunningLeaderRevokesBothAccounts(t, st, disable)
+	})
+	t.Run("postgres", func(t *testing.T) {
+		st, _, job := directorytest.Postgres(t, "../googledirectory/install.sql", tenant)
+		checkRunningLeaderRevokesBothAccounts(t, st, directorytest.Disabler(t, job, tenant))
+	})
+}
+
+func checkRunningLeaderRevokesBothAccounts(t *testing.T, st state.Store, disable googledirectory.DisableSignIn) {
 	cfg, sign := projectTestConsent(t)
 	const endpoint = "https://identity.example/revoke"
 	cfg.Providers[0].RevocationURL = endpoint
@@ -34,7 +51,6 @@ func TestRunningLeaderRevokesBothProviderConfirmedAccounts(t *testing.T) {
 		received <- r.PostForm.Get("token")
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("")), Header: http.Header{}}, nil
 	})
-	st := state.NewMemory()
 	p, err := New(Config{Workspace: t.TempDir(), RequirePrimaryPerson: true, Backends: Backends{Shared: st}, ConnectionAuth: cfg})
 	if err != nil {
 		t.Fatal(err)
@@ -77,7 +93,7 @@ func TestRunningLeaderRevokesBothProviderConfirmedAccounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = googledirectory.Reconcile(ctx, svc, st, "tenant", "C123"); err != nil {
+	if err = googledirectory.Reconcile(ctx, svc, disable, "C123"); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)

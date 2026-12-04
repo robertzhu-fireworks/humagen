@@ -187,6 +187,10 @@ for account in ["default", "humagen", "humagen-browser", "humagen-data-guard"]:
                           *directory, "--set", "googleDirectory.serviceAccountName=" + account], capture_output=True, text=True)
     assert bad.returncode and "dedicated service account" in bad.stderr, bad.stderr
 
+bad = subprocess.run([helm, "template", "humagen", chart, "-f", chart + "/ci/default-values.yaml",
+                      *directory, "--set", "existingSecret=sync-db"], capture_output=True, text=True)
+assert bad.returncode and "dedicated PostgreSQL Secret" in bad.stderr, bad.stderr
+
 # A guard identity must be unique even when the app uses an existing account.
 guard_name = "humagen-data-guard"
 guard = ["--set", "dataGuard.enabled=true", "--set", "dataGuard.image=local/guard@sha256:" + "a" * 64,

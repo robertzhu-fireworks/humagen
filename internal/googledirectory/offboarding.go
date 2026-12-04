@@ -8,8 +8,6 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/urmzd/humagen/pkg/people"
-	"github.com/urmzd/humagen/pkg/state"
 	directory "google.golang.org/api/admin/directory/v1"
 	"google.golang.org/api/googleapi"
 	"google.golang.org/api/impersonate"
@@ -34,10 +32,13 @@ func NewReader(ctx context.Context, reader string) (*directory.Service, error) {
 	return svc, nil
 }
 
+// DisableSignIn disables an existing Google sign-in for the configured tenant.
+type DisableSignIn func(ctx context.Context, subject string) error
+
 // Google lists deleted users separately. Absence from either inventory is
 // insufficient to disable a person. Only a positive status affects a binding.
-func Reconcile(ctx context.Context, svc *directory.Service, st state.Store, tenant, customer string) error {
-	if tenant == "" || !ValidCustomer(customer) {
+func Reconcile(ctx context.Context, svc *directory.Service, disable DisableSignIn, customer string) error {
+	if disable == nil || !ValidCustomer(customer) {
 		return errors.New("directory sync: explicit tenant and customer ID required")
 	}
 	for _, deleted := range []string{"false", "true"} {
@@ -55,7 +56,7 @@ func Reconcile(ctx context.Context, svc *directory.Service, st state.Store, tena
 				} else if !u.Suspended && !u.Archived {
 					continue
 				}
-				if err := people.DisableBoundSignIn(ctx, st, tenant, "https://accounts.google.com", u.Id); err != nil {
+				if err := disable(ctx, u.Id); err != nil {
 					return errors.New("could not persist Google account disablement")
 				}
 			}

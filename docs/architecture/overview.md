@@ -600,6 +600,7 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
   proposes scoped preference import and approved environment setup.
 
 Credential offboarding blocks local access immediately and retries supported provider revocations across restarts.
+The optional Google Directory job disables sign-ins through one PostgreSQL function scoped to its assigned tenant.
 Personal MCP reviews check the selected credential before each request and before returning tool definitions. [Offboarding procedures](security.md)
 
 - Agent workflows run configured dependency graphs and bounded swarms through

@@ -226,7 +226,7 @@ googleDirectory:
   tenant: ""
   customerID: ""
   reader: ""
-  # Existing dedicated workload identity and database connection Secret.
+  # Existing dedicated workload identity and Secret for a tenant-bound database login.
   serviceAccountName: ""
   postgresSecret: ""
 podLabels: {}

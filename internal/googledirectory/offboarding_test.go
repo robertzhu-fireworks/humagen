@@ -1,6 +1,7 @@
-package googledirectory
+package googledirectory_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -8,6 +9,8 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/urmzd/humagen/internal/googledirectory"
+	"github.com/urmzd/humagen/internal/googledirectory/directorytest"
 	"github.com/urmzd/humagen/pkg/people"
 	"github.com/urmzd/humagen/pkg/state"
 	directory "google.golang.org/api/admin/directory/v1"
@@ -15,8 +18,18 @@ import (
 )
 
 func TestDirectoryPaginationIsolationAndRetry(t *testing.T) {
+	t.Run("memory", func(t *testing.T) {
+		st := state.NewMemory()
+		checkDirectoryPagination(t, st, disableInMemory(st, "one"))
+	})
+	t.Run("postgres", func(t *testing.T) {
+		st, _, job := directorytest.Postgres(t, "install.sql", "one")
+		checkDirectoryPagination(t, st, directorytest.Disabler(t, job, "one"))
+	})
+}
+
+func checkDirectoryPagination(t *testing.T, st state.Store, disable googledirectory.DisableSignIn) {
 	ctx := t.Context()
-	st := state.NewMemory()
 	p, _ := people.Open(st)
 	const google = "https://accounts.google.com"
 	for _, sub := range []string{"active", "suspended", "archived", "deleted", "absent"} {
@@ -54,7 +67,7 @@ func TestDirectoryPaginationIsolationAndRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = Reconcile(ctx, svc, st, "one", "C123"); err == nil || err.Error() != "directory sync: Google returned HTTP 403" {
+	if err = googledirectory.Reconcile(ctx, svc, disable, "C123"); err == nil || err.Error() != "directory sync: Google returned HTTP 403" {
 		t.Fatalf("failed page: %v", err)
 	}
 	if _, err = p.SignIn(ctx, "one", google, "suspended"); !errors.Is(err, people.ErrDisabled) {
@@ -62,7 +75,7 @@ func TestDirectoryPaginationIsolationAndRetry(t *testing.T) {
 	}
 	available.Store(true)
 	for range 2 {
-		if err = Reconcile(ctx, svc, st, "one", "C123"); err != nil {
+		if err = googledirectory.Reconcile(ctx, svc, disable, "C123"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -112,12 +125,18 @@ func TestIncompleteDirectoryEvidenceLeavesBindingActive(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := Reconcile(ctx, svc, st, "one", "C123"); err == nil {
+			if err := googledirectory.Reconcile(ctx, svc, disableInMemory(st, "one"), "C123"); err == nil {
 				t.Fatal("accepted incomplete directory evidence")
 			}
 			if err := p.RequireActive(ctx, "one", id); err != nil {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+func disableInMemory(st state.Store, tenant string) googledirectory.DisableSignIn {
+	return func(ctx context.Context, subject string) error {
+		return people.DisableBoundSignIn(ctx, st, tenant, "https://accounts.google.com", subject)
 	}
 }

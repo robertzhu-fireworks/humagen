@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/urmzd/humagen/internal/googledirectory"
-	"github.com/urmzd/humagen/pkg/state"
 )
 
 func syncGoogleDirectory(args []string, getenv func(string) string) error {
@@ -23,18 +22,18 @@ func syncGoogleDirectory(args []string, getenv func(string) string) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	svc, err := googledirectory.NewReader(ctx, *reader)
-	if err != nil {
-		return err
-	}
 	pool, err := openPostgresPool(ctx, getenv, nil)
 	if err != nil {
 		return err
 	}
 	defer pool.Close()
-	st, err := state.OpenExistingPostgres(pool)
+	disable, err := googledirectory.PostgresDisabler(ctx, pool, *tenant)
 	if err != nil {
 		return err
 	}
-	return googledirectory.Reconcile(ctx, svc, st, *tenant, *customer)
+	svc, err := googledirectory.NewReader(ctx, *reader)
+	if err != nil {
+		return err
+	}
+	return googledirectory.Reconcile(ctx, svc, disable, *customer)
 }

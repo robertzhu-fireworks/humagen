@@ -4,6 +4,10 @@
 {{- if has $account (list "default" (include "humagen.serviceAccountName" .) (include "humagen.dataGuardName" .) (include "humagen.browserFullname" .)) }}
 {{- fail "googleDirectory requires a dedicated service account" }}
 {{- end }}
+{{- $secret := required "googleDirectory.postgresSecret is required" $sync.postgresSecret }}
+{{- if eq $secret .Values.existingSecret }}
+{{- fail "googleDirectory requires a dedicated PostgreSQL Secret" }}
+{{- end }}
 {{- if ne (include "humagen.storesKind" .) "postgres" }}
 {{- fail "googleDirectory requires a PostgreSQL deployment" }}
 {{- end }}
@@ -49,6 +53,6 @@ spec:
                 - name: HUMAGEN_POSTGRES_URL
                   valueFrom:
                     secretKeyRef:
-                      name: {{ required "googleDirectory.postgresSecret is required" $sync.postgresSecret | quote }}
+                      name: {{ $secret | quote }}
                       key: HUMAGEN_POSTGRES_URL
 {{- end }}
