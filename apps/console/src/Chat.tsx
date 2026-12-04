@@ -1169,7 +1169,7 @@ function DockPlaceholder() {
         <>
           <div
             aria-hidden
-            className="aui-skeleton-delay h-[var(--humagen-composer-h)] rounded-[1.25rem] border border-aui-border"
+            className="aui-skeleton-delay humagen-session-composer-placeholder h-[var(--humagen-composer-h)] border border-aui-border"
           />
           <div aria-hidden className="h-7" />
           {/* The AI notice's line. */}

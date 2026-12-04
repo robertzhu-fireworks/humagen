@@ -138,6 +138,49 @@ body {
   letter-spacing: var(--foundation-heading-tracking);
 }
 
+.humagen-page-column:has(> :is(.humagen-session-index, .humagen-workspace-settings)) > header h1 {
+  font-size: clamp(2rem, 1.5rem + 1.6vw, 2.625rem);
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+}
+
+.humagen-page-column:has(> .humagen-session-index) > header > div {
+  align-items: center;
+}
+
+.humagen-session-index table {
+  table-layout: fixed;
+}
+
+.humagen-session-index :is(th, td):last-child {
+  text-align: end;
+}
+
+.humagen-session-filters [aria-pressed="true"] {
+  background-color: var(--aui-primary);
+  color: var(--aui-primary-fg);
+}
+
+.humagen-workspace-agent-roles > h2 {
+  letter-spacing: -0.025em;
+}
+
+@media (max-width: 39.99rem) {
+  .humagen-page-column:has(> .humagen-session-index) header div:has(> .humagen-session-search) {
+    width: 100%;
+  }
+
+  .humagen-session-index :is(th, td) {
+    padding-inline: 0.625rem;
+  }
+
+  .humagen-workspace-agent-roles > div:has([data-slot="native-select"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(6.875rem, 36%);
+  }
+}
+
 /* Content panels stay opaque and readable; the bevel gives their glass edge. */
 .humagen-glass {
   background: var(--humagen-panel);
@@ -1113,6 +1156,32 @@ body {
   .humagen-composer-chips { flex: 1 1 8rem; }
   .humagen-composer-send { margin-left: auto; }
   .humagen-composer-bar .humagen-project-picker { max-width: 11rem; }
+}
+
+.humagen-session-composer-placeholder,
+.humagen-composer[data-session-composer] {
+  border-radius: 0.75rem;
+}
+
+.humagen-composer[data-session-composer] {
+  border-color: var(--aui-input);
+  box-shadow: 0 2px 0 var(--aui-border);
+}
+
+.humagen-composer[data-session-composer]:focus-within {
+  border-color: var(--aui-accent);
+}
+
+.humagen-composer[data-session-composer] :is(.humagen-composer-send, .humagen-composer-stop) {
+  border-radius: 0.5rem;
+  background-color: var(--aui-primary);
+  color: var(--aui-primary-fg);
+}
+
+.humagen-composer[data-session-composer] .humagen-composer-send:disabled {
+  background-color: var(--aui-hover);
+  color: var(--aui-muted);
+  opacity: 1;
 }
 
 /*

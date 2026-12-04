@@ -2919,6 +2919,8 @@ priority and three-row cap, resolve/undo, and nested child reads. `route.test.ts
 checks canonical paths, old panel aliases and project migration. The connection
 HTTP contract test uses an offline OAuth transport and passes with `-race`.
 Visual responsive checks and real provider authorizations remain unverified.
+The frontend-design trial uses `age` in the Sessions table on phones to satisfy
+DES-096, and keeps `ago` at wider widths. Both use the shared time formatter.
 Session summaries carry the retained conversation's origin, last-message author
 and last agent message. Sidebar unread dots use that metadata and do not infer
 an agent reply from a generic session update.

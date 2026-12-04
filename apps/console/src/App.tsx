@@ -385,6 +385,7 @@ function Console({
   const [sources, setSources] = useState<Source[]>([]);
   const [suites, setSuites] = useState<SuiteView[]>([]);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [workspaceFailed, setWorkspaceFailed] = useState(false);
   // Until the saved preferences are read, defaults only draw the page: a save
   // sends every field, so nothing is saved over values not read yet.
   const { prefs, prefsRead, setPrefs, pin, pinProject } = usePreferences();
@@ -476,6 +477,11 @@ function Console({
     };
   }, [can]);
 
+  const loadWorkspace = useCallback(() => {
+    setWorkspaceFailed(false);
+    api.settings().then(setWorkspace, () => setWorkspaceFailed(true));
+  }, []);
+
   const loadAgents = useCallback(() => {
     if (!can("agents:read")) return;
     // Read again after a failure, the agents are loading once more; a refresh of read ones is not.
@@ -495,17 +501,14 @@ function Console({
         setEnabledIn(r.enabled_in ?? {});
       })
       .catch(() => setAgentRead("error"));
-    api
-      .settings()
-      .then(setWorkspace)
-      .catch(() => {});
+    loadWorkspace();
     if (can("projects:read")) {
       api
         .projectAgents("")
         .then((v) => setWorkspaceDefault(v.default ?? ""))
         .catch(() => {});
     }
-  }, [can]);
+  }, [can, loadWorkspace]);
   const loadInbox = useCallback(() => {
     attention.refresh();
     setInboxTick((t) => t + 1);
@@ -1783,6 +1786,8 @@ function Console({
                       prefs={prefs}
                       prefsRead={prefsRead}
                       workspace={workspace}
+                      workspaceFailed={workspaceFailed}
+                      onRetryWorkspace={loadWorkspace}
                       agents={agents}
                       canAdmin={can("agents:write")}
                       section={route.section}

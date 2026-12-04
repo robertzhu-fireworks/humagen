@@ -8,11 +8,11 @@ import {
   FilterSelect,
   ItemCard,
   PriorityPill,
-  StatusDot,
   StatusPill,
   Tag,
 } from "./cards.tsx";
 import { type Column, DataTable } from "./DataTable.tsx";
+import { age } from "./format.ts";
 import { type ProjectRef, readableProject } from "./projects.ts";
 import { href, type Route, SESSION_PLACES, type SessionPlaceFilter } from "./route.ts";
 import {
@@ -205,18 +205,36 @@ function sessionColumns(
     {
       name: "Agent",
       hide: "sm",
+      className: "w-[24%] lg:w-[18%]",
       cell: (s) => <AgentCell name={s.agent} shown={agentShown(s.agent)} />,
     },
-    { name: "Status", cell: (s) => <StatusDot status={s.status} /> },
+    {
+      name: "Status",
+      className: "w-[5.25rem] md:w-24",
+      cell: (s) => <StatusPill status={s.status} />,
+    },
     {
       name: "Project",
       hide: "md",
-      cell: (s) => readableProject(s.project, projects, workspaceName),
+      className: "w-[14%] truncate",
+      cell: (s) => {
+        const project = readableProject(s.project, projects, workspaceName);
+        return <span title={project}>{project}</span>;
+      },
     },
-    { name: "Where", hide: "lg", cell: (s) => <SessionWhere session={s} /> },
+    { name: "Where", hide: "lg", className: "w-[13%]", cell: (s) => <SessionWhere session={s} /> },
     {
       name: "Updated",
-      cell: (s) => <time dateTime={s.updated_at}>{ago(s.updated_at)}</time>,
+      className: "w-16 text-right sm:w-24 lg:w-[15%]",
+      cell: (s) => (
+        <time dateTime={s.updated_at} className="tabular-nums">
+          <span className="hidden sm:inline">{ago(s.updated_at)}</span>
+          <span className="sm:hidden">
+            <span aria-hidden="true">{age(s.updated_at)}</span>
+            <span className="sr-only">{ago(s.updated_at)}</span>
+          </span>
+        </time>
+      ),
     },
   ];
 }
@@ -299,100 +317,110 @@ export function SessionsPage({
   );
   shown.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   return (
-    <Page title="Sessions">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+    <Page
+      title="Sessions"
+      actions={
         <SearchField
           label="Search sessions"
           value={route.q ?? ""}
           // Typing replaces the address, so Back leaves the page rather than each letter.
           onChange={(q) => go({ ...route, q: q || undefined }, { replace: true })}
           placeholder="Search by title or agent"
-          className="sm:w-72"
+          className="humagen-session-search w-full sm:w-72"
         />
-        <Segmented<SessionState | "any">
-          label="Session state"
-          value={route.status ?? "any"}
-          options={[
-            { id: "any", label: "Any" },
-            { id: "working", label: "Working" },
-            { id: "waiting", label: "Waiting" },
-            { id: "done", label: "Done" },
-            { id: "failed", label: "Failed" },
-          ]}
-          onChange={(v) => go({ ...route, status: v === "any" ? undefined : v })}
-        />
-        <FilterSelect
-          label={places.label}
-          value={route.place ?? ""}
-          onChange={(v) =>
-            go({
-              ...route,
-              place: (SESSION_PLACES as readonly string[]).includes(v)
-                ? (v as SessionPlaceFilter)
-                : undefined,
-            })
-          }
-          options={[
-            { value: "", label: places.any },
-            ...SESSION_PLACES.map((p) => ({ value: p, label: places[p] })),
-          ]}
-        />
-        {route.item && (
-          <span className="inline-flex items-center gap-2 text-aui-sm">
-            <a
-              href={href({ page: "item", address: route.item })}
-              onClick={(event) => {
-                event.preventDefault();
-                if (route.item) go({ page: "item", address: route.item });
-              }}
-              className="rounded-aui underline decoration-aui-border underline-offset-2 hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
-            >
-              {places.item(referenceOf(route.item).label)}
-            </a>
-            <button
-              type="button"
-              className={textAction}
-              onClick={() => go({ ...route, item: undefined })}
-            >
-              {places.clearItem}
-            </button>
-          </span>
-        )}
-        {projects.length > 1 && (
-          <div className="sm:ml-auto">
-            <FilterSelect
-              label="Session project"
-              value={route.project ?? ""}
-              onChange={(v) => go({ ...route, project: v || undefined })}
-              options={[
-                { value: "", label: "All projects" },
-                ...projects.map((p) => ({
-                  value: p.name,
-                  label: readableProject(p.name, projects, workspaceName),
-                })),
-              ]}
+      }
+    >
+      <div className="humagen-session-index flex min-w-0 flex-col gap-4">
+        <div className="humagen-session-filters flex flex-col gap-2 rounded-aui-lg border border-aui-border bg-aui-surface p-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <Segmented<SessionState | "any">
+            label="Session state"
+            value={route.status ?? "any"}
+            options={[
+              { id: "any", label: "Any" },
+              { id: "working", label: "Working" },
+              { id: "waiting", label: "Waiting" },
+              { id: "done", label: "Done" },
+              { id: "failed", label: "Failed" },
+            ]}
+            onChange={(v) => go({ ...route, status: v === "any" ? undefined : v })}
+          />
+          <FilterSelect
+            label={places.label}
+            value={route.place ?? ""}
+            onChange={(v) =>
+              go({
+                ...route,
+                place: (SESSION_PLACES as readonly string[]).includes(v)
+                  ? (v as SessionPlaceFilter)
+                  : undefined,
+              })
+            }
+            options={[
+              { value: "", label: places.any },
+              ...SESSION_PLACES.map((p) => ({ value: p, label: places[p] })),
+            ]}
+          />
+          {route.item && (
+            <span className="inline-flex items-center gap-2 text-aui-sm">
+              <a
+                href={href({ page: "item", address: route.item })}
+                onClick={(event) => {
+                  event.preventDefault();
+                  if (route.item) go({ page: "item", address: route.item });
+                }}
+                className="rounded-aui underline decoration-aui-border underline-offset-2 hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
+              >
+                {places.item(referenceOf(route.item).label)}
+              </a>
+              <button
+                type="button"
+                className={textAction}
+                onClick={() => go({ ...route, item: undefined })}
+              >
+                {places.clearItem}
+              </button>
+            </span>
+          )}
+          {projects.length > 1 && (
+            <div className="sm:ml-auto">
+              <FilterSelect
+                label="Session project"
+                value={route.project ?? ""}
+                onChange={(v) => go({ ...route, project: v || undefined })}
+                options={[
+                  { value: "", label: "All projects" },
+                  ...projects.map((p) => ({
+                    value: p.name,
+                    label: readableProject(p.name, projects, workspaceName),
+                  })),
+                ]}
+              />
+            </div>
+          )}
+        </div>
+        <Problem message={problem ?? null} />
+        <div className="min-h-48">
+          {!sessions && !problem ? (
+            <SkeletonRows count={4} height="2.75rem" />
+          ) : shown.length ? (
+            <DataTable
+              label="Sessions"
+              rows={shown}
+              rowKey={(s) => s.id}
+              columns={sessionColumns(alerts, projects, workspaceName)}
+              link={(s) => ({
+                href: href({ page: "conversation", id: s.id }),
+                onOpen: () => go({ page: "conversation", id: s.id }),
+              })}
             />
-          </div>
-        )}
+          ) : sessions && !problem ? (
+            <p className="py-6 text-center text-aui-sm text-aui-muted">
+              No sessions match these filters.
+            </p>
+          ) : null}
+        </div>
+        {next && <LoadMore busy={busy} onMore={() => void more()} />}
       </div>
-      <Problem message={problem ?? null} />
-      {!sessions && !problem ? (
-        <SkeletonRows count={4} />
-      ) : shown.length ? (
-        <DataTable
-          label="Sessions"
-          rows={shown}
-          rowKey={(s) => s.id}
-          columns={sessionColumns(alerts, projects, workspaceName)}
-          link={(s) => ({
-            href: href({ page: "conversation", id: s.id }),
-            onOpen: () => go({ page: "conversation", id: s.id }),
-          })}
-        />
-      ) : (
-        <p className="text-aui-sm text-aui-muted">No sessions match these filters.</p>
-      )}
-      {next && <LoadMore busy={busy} onMore={() => void more()} />}
     </Page>
   );
 }

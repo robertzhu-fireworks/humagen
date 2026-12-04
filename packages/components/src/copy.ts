@@ -835,6 +835,16 @@ export const defaultCopy = {
     ownershipTitle: "Your workspace, your infrastructure",
     ownershipDescription:
       "Deploy Humagen internally to control your workspace data, storage and access in your own environment.",
+    workspaceReadFailed: "Workspace settings could not be loaded.",
+    workspaceAgents: {
+      title: "Built-in agents",
+      titleAgent: "Names the conversation after its first turn. Requires a real model.",
+      memoryAgent:
+        "Suggests what the answering agent should remember. Agent editors can remove notes from its Memory tab.",
+      autoApprove: "Auto-approve memory notes",
+      autoApproveHint:
+        "Off, all notes need approval. On, workspace and company project notes still need approval from someone who can govern projects. Notes with personal data are always refused.",
+    },
     typeface: "Typeface",
     typefaceDescription:
       "IBM Plex Sans for reading. IBM Plex Mono for files and technical details.",

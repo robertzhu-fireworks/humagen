@@ -47,8 +47,8 @@ import {
   card,
   dropPointerFocus,
   field,
+  Page,
   Problem,
-  pageLede,
   pageTitle,
   primary,
   Segmented,
@@ -64,6 +64,7 @@ export { Avatar, workspaceSettingsRoute };
 
 /** A plain link's click: in place on a plain click, left to the browser on a modified one. */
 const triageWords = defaultCopy.attention.triage;
+const agentWords = defaultCopy.preferences.workspaceAgents;
 
 const follow = (go: () => void) => (e: MouseEvent<HTMLAnchorElement>) => {
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -77,6 +78,8 @@ export function Settings({
   prefs,
   prefsRead = "read",
   workspace,
+  workspaceFailed = false,
+  onRetryWorkspace,
   agents,
   projects,
   canAdmin,
@@ -93,6 +96,8 @@ export function Settings({
   prefs: Preferences;
   prefsRead?: PrefsRead;
   workspace: Workspace | null;
+  workspaceFailed?: boolean;
+  onRetryWorkspace?: () => void;
   agents: Revision[];
   /** The workspace's project names, for limits. */
   projects: string[];
@@ -170,8 +175,14 @@ export function Settings({
         }}
         onNavigate={onNavigate}
       />
-      <div className="aui-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 pt-8 pb-12 md:px-10">
+      <SettingsContent workspace={section === "workspace"}>
+        <div
+          className={
+            section === "workspace"
+              ? "humagen-workspace-settings flex min-w-0 flex-col gap-5"
+              : "mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 pt-8 pb-12 md:px-10"
+          }
+        >
           <Problem message={problem} />
           {section === "notifications" && (
             <PersonalPreferences section="notifications" onSaved={onPrefs} />
@@ -333,30 +344,37 @@ export function Settings({
 
           {section === "workspace" && (
             <>
-              <header className="pb-2">
-                <h1 className={pageTitle}>Workspace</h1>
-                {/* Not a description of the page: why every control on it is off. */}
-                {!canAdmin && <p className={pageLede}>Only an admin can change these.</p>}
-              </header>
-              <section className="flex items-start gap-3 rounded-aui-lg border border-aui-border bg-aui-surface p-4">
-                <ServerIcon size={20} className="mt-0.5 shrink-0 text-aui-muted" />
-                <div className="min-w-0">
-                  <h2 className="text-aui-sm font-medium">
-                    {defaultCopy.preferences.ownershipTitle}
-                  </h2>
-                  <p className="mt-1 text-aui-xs leading-5 text-aui-muted">
-                    {defaultCopy.preferences.ownershipDescription}
-                  </p>
-                </div>
-              </section>
-              {!workspace ? null : (
+              {!canAdmin && <p className={settingHint}>Only an admin can change these.</p>}
+              {workspaceFailed && !workspace ? (
+                <Problem
+                  message={defaultCopy.preferences.workspaceReadFailed}
+                  action={
+                    onRetryWorkspace && (
+                      <button type="button" className={button} onClick={onRetryWorkspace}>
+                        {defaultCopy.retry}
+                      </button>
+                    )
+                  }
+                />
+              ) : !workspace ? (
+                <SkeletonRows count={4} height="4.25rem" />
+              ) : (
                 <>
-                  <section>
+                  <section
+                    aria-labelledby="workspace-agents-title"
+                    className="humagen-workspace-agent-roles rounded-aui-lg border border-aui-border px-4 md:px-5"
+                  >
+                    <h2
+                      id="workspace-agents-title"
+                      className="humagen-display border-aui-border border-b py-3.5 text-aui-lg font-semibold"
+                    >
+                      {agentWords.title}
+                    </h2>
                     <SettingsFormRow
                       id="workspace-title-agent"
                       label="Title agent"
                       icon={<BotIcon size={18} />}
-                      description="After a conversation's first turn, this agent is asked to name it. It needs a real model: nothing happens on the offline provider."
+                      description={agentWords.titleAgent}
                     >
                       <NativeSelect
                         id="workspace-title-agent"
@@ -380,7 +398,7 @@ export function Settings({
                       id="workspace-memory-agent"
                       label="Memory agent"
                       icon={<BrainIcon size={18} />}
-                      description="After each turn, this agent is asked what the answering agent should remember. What it writes is shown on that agent's Memory tab, where anyone who can edit the agent can remove it."
+                      description={agentWords.memoryAgent}
                     >
                       <NativeSelect
                         id="workspace-memory-agent"
@@ -401,8 +419,8 @@ export function Settings({
                     </SettingsFormRow>
                     <SettingsFormRow
                       id="workspace-memory-approve"
-                      label="Keep what the memory agent writes without asking"
-                      description="Off, every note it writes waits for a person to approve it. On, notes for the workspace and company projects still wait for someone who can govern projects. Notes that carry personal data are refused either way."
+                      label={agentWords.autoApprove}
+                      description={agentWords.autoApproveHint}
                       compact
                     >
                       <SettingSwitch
@@ -509,6 +527,13 @@ export function Settings({
                   </section>
                 </>
               )}
+              <section className="flex items-start gap-3 border-aui-border border-t pt-4">
+                <ServerIcon size={18} className="mt-0.5 shrink-0 text-aui-muted" />
+                <div className="min-w-0">
+                  <h2 className={settingName}>{defaultCopy.preferences.ownershipTitle}</h2>
+                  <p className={settingHint}>{defaultCopy.preferences.ownershipDescription}</p>
+                </div>
+              </section>
             </>
           )}
 
@@ -574,9 +599,19 @@ export function Settings({
             </>
           )}
         </div>
-      </div>
+      </SettingsContent>
     </div>
   );
+}
+
+function SettingsContent({ workspace, children }: { workspace: boolean; children: ReactNode }) {
+  if (workspace)
+    return (
+      <Page title="Workspace" narrow>
+        {children}
+      </Page>
+    );
+  return <div className="aui-scroll min-h-0 flex-1 overflow-y-auto">{children}</div>;
 }
 
 /** Your own settings; every other section is the workspace's. */

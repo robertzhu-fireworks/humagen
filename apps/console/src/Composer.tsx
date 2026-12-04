@@ -742,6 +742,7 @@ export function Composer({
       <form
         ref={form}
         aria-label="Message"
+        data-session-composer={queuePlace !== undefined || undefined}
         // A reload would lose these: a new version waits (updateMoment.ts).
         data-unsent={recording || listening || transcribing || files.length > 0 || undefined}
         onSubmit={(e) => {
