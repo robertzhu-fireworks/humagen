@@ -94,7 +94,7 @@ import { DrawerButton, Sidebar, useEdgeSwipe } from "./Sidebar.tsx";
 import { type ShellList, shellLists } from "./shellLists.ts";
 import { DRAWER_BELOW, SIDEBAR_KEY, sidebarStartsOpen } from "./sidebarState.ts";
 import { syncThemeColor } from "./standalone.ts";
-import { SignedOut, TitleCard } from "./TitleCard.tsx";
+import { preloadSignOutIntro, SignedOut, TitleCard } from "./TitleCard.tsx";
 import { arrive, FIRST_HOLD_MS, settled } from "./transition.ts";
 import {
   type AgentProfile,
@@ -174,15 +174,8 @@ export function App({
       })
       .catch((e) => {
         if (e instanceof ApiError && e.status === 401) {
-          // Arriving signed out goes straight to sign-in. Signing out, below,
-          // does not, or a provider that remembers the person would sign them
-          // straight back in. Nor does coming back from a sign-in that did
-          // not finish: another would end the same way, so the card says why.
-          if (problem) {
-            setSession({ state: "signed-out", problem });
-            return;
-          }
-          window.location.assign(signInUrl());
+          // Let a signed-out visitor choose when to go to the identity provider.
+          setSession({ state: "signed-out", problem });
           return;
         }
         setSession({ state: "error", message: defaultCopy.splash.unreachable });
@@ -220,25 +213,19 @@ export function App({
     );
   }
   const branding = session.branding;
+  const signOut = () => {
+    preloadSignOutIntro(branding);
+    void api.logout().then(signedOut, signedOut);
+  };
   const signedOut = () => {
     configureAgentHues(undefined);
-    // Signed out, the workspace's branding is behind sign-in, and the card
-    // shows the deployment's. A workspace logo that cannot be drawn there
-    // leaves its place empty rather than show Humagen's mark.
     setSession({ state: "signed-out", markless: Boolean(branding.logo) && !servedBranding().logo });
   };
   // Signed in, and no rule grants a role: there is no console to show.
-  if (noRole(session.me))
-    return (
-      <Splash
-        me={session.me}
-        branding={session.branding}
-        onSignOut={() => api.logout().then(signedOut, signedOut)}
-      />
-    );
+  if (noRole(session.me)) return <Splash branding={session.branding} onSignOut={signOut} />;
   return (
     <>
-      <Console me={session.me} branding={session.branding} onSignedOut={signedOut} />
+      <Console me={session.me} branding={session.branding} onSignOut={signOut} />
       <Toaster position="bottom-right" />
     </>
   );
@@ -307,11 +294,11 @@ function useAppearance(prefs: Preferences | null) {
 function Console({
   me,
   branding,
-  onSignedOut,
+  onSignOut,
 }: {
   me: Me;
   branding: Branding;
-  onSignedOut: () => void;
+  onSignOut: () => void;
 }) {
   const can = useCallback((p: string) => me.permissions.includes(p), [me]);
   const [route, go] = useRoute();
@@ -804,7 +791,7 @@ function Console({
             if (window.innerWidth < 768) setOpen(false);
           }}
           notificationCount={canNotify ? notificationDelivery.rows.length : undefined}
-          onSignOut={() => api.logout().then(onSignedOut).catch(onSignedOut)}
+          onSignOut={onSignOut}
           onTheme={
             prefsRead
               ? (theme) => {
