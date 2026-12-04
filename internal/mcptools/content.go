@@ -117,8 +117,8 @@ func richResult(res *mcp.CallToolResult, red redactor) (saigetypes.ToolResult, e
 	return out, nil
 }
 
-// textProjection names media for callers of the text-only Tool interface.
-func textProjection(result saigetypes.ToolResult) string {
+// TextProjection preserves text and describes media when a caller takes text only.
+func TextProjection(result saigetypes.ToolResult) string {
 	var parts []string
 	for _, part := range result.Parts {
 		if source, ok := saigetypes.SourceOf(part); ok {

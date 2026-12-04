@@ -27,7 +27,7 @@
 // grant does not permit, All leaves it out, and Execute checks again before
 // it sends anything, so a read-only grant cannot reach a write tool by any
 // path. A tool's class is the admin's declaration in the snapshot; the
-// server's readOnlyHint is never consulted.
+// reviewed personal sessions also require its readOnlyHint to match the review.
 //
 // # Credentials
 //
@@ -107,6 +107,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -149,6 +150,7 @@ var (
 type Option func(*config)
 
 type config struct {
+	reviewed   []toolprovider.Tool
 	leaser     isolation.Leaser
 	resolver   Resolver
 	logger     *slog.Logger
@@ -157,6 +159,12 @@ type config struct {
 	env        []string
 	person     *PersonCredential
 	tokens     *TokenSource
+}
+
+// WithReviewedPersonalTools binds a session to the complete schema and read/write
+// annotations a person reviewed. Each tools/list must still match the review.
+func WithReviewedPersonalTools(tools []toolprovider.Tool) Option {
+	return func(c *config) { c.reviewed = append([]toolprovider.Tool{}, tools...) }
 }
 
 // WithResolver sets how CredentialRef is resolved. Without one, a provider
@@ -202,6 +210,7 @@ func WithPersonCredential(cred PersonCredential) Option {
 
 // Session is a live connection to one provider.
 type Session struct {
+	reviewed []toolprovider.Tool
 	provider toolprovider.Provider
 	cs       *mcp.ClientSession
 	red      redactor
@@ -244,7 +253,7 @@ func Connect(ctx context.Context, p toolprovider.Provider, opts ...Option) (*Ses
 	}
 	logger := slog.New(redactingHandler{next: base.Handler(), r: red}).With("provider", p.Name)
 
-	s := &Session{provider: p, red: red, logger: logger, person: person}
+	s := &Session{reviewed: c.reviewed, provider: p, red: red, logger: logger, person: person}
 	transport := c.transport
 	if transport == nil {
 		if transport, err = s.buildTransport(ctx, p, secret, c); err != nil {
@@ -504,7 +513,24 @@ func (s *Session) offered(ctx context.Context) ([]toolprovider.Tool, error) {
 		if err != nil {
 			return nil, fmt.Errorf("mcptools: provider %q: %w", s.provider.Name, err)
 		}
+		if s.reviewed != nil {
+			if len(out) >= len(s.reviewed) {
+				return nil, ErrHeldBack
+			}
+			tool.Class = toolprovider.ClassWrite
+			if t.Annotations != nil && t.Annotations.ReadOnlyHint {
+				tool.Class = toolprovider.ClassRead
+			}
+		}
 		out = append(out, tool)
+	}
+	if s.reviewed != nil {
+		slices.SortFunc(out, func(a, b toolprovider.Tool) int { return strings.Compare(a.Name, b.Name) })
+		if !slices.EqualFunc(out, s.reviewed, func(a, b toolprovider.Tool) bool {
+			return a.Name == b.Name && a.Description == b.Description && a.SchemaHash == b.SchemaHash && a.Class == b.Class
+		}) {
+			return nil, ErrHeldBack
+		}
 	}
 	return out, nil
 }

@@ -96,7 +96,12 @@ func (p *Platform) resolveSettings(tenant, project string, within []string, pers
 		}
 		below = append(below, own.Run)
 	}
-	return runsettings.Resolve(layers.workspace, below...), nil
+	resolved := runsettings.Resolve(layers.workspace, below...)
+	// A person or ancestor may narrow a project grant. Neither may create one.
+	if project == "" || layers.projects[project].Ceilings.Credentials == nil {
+		resolved.Ceilings.Credentials = nil
+	}
+	return resolved, nil
 }
 
 // pinRunContext writes the run's context into its tag. Whatever the tag

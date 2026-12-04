@@ -244,6 +244,17 @@ func (p *Platform) personalToolGroup(ctx context.Context, req runtime.Request, a
 			continue
 		}
 		approved := own.ToolServers[at].Tools
+		if p.cfg.RequirePrimaryPerson && server.OAuth != "" {
+			if strings.HasPrefix(server.OAuth, "workspace-") {
+				continue
+			}
+			named, err := p.projectAccountTools(ctx, req, person, server, approved, c.Settings.Ceilings.Credentials)
+			if err != nil {
+				return native.ToolGroup{}, err
+			}
+			out = append(out, named...)
+			continue
+		}
 		offered, err := p.discoverPersonToolsFor(ctx, req.Tenant, person, server)
 		if err != nil {
 			return native.ToolGroup{}, err
@@ -301,9 +312,20 @@ type personServerTool struct {
 func (t *personServerTool) declaration() SystemTool {
 	d := SystemTool{Name: t.Definition().Name, ActsForPerson: true}
 	if t.Definition().Capability != saigetypes.ToolCapabilityRead {
-		d.Approval = ToolApproval{Mode: ApprovalAlways, Approvers: []string{t.person}, SelfApproval: true, Expires: 24 * time.Hour, Prompt: allowPrompt}
+		d.Approval = ToolApproval{Mode: ApprovalAlways, Approvers: []string{t.person}, SelfApproval: true, Expires: 24 * time.Hour, Prompt: t.approvalPrompt}
 	}
 	return d
+}
+
+func (t *personServerTool) approvalPrompt(q ApprovalCall) string {
+	if named, ok := t.Tool.(*projectAccountTool); ok {
+		selector, _ := q.Call.Arguments["account"].(string)
+		if cred, ok := named.accounts[selector]; ok {
+			return fmt.Sprintf("Allow %s to use %s with account %s (%s)?", q.Request.Agent(), q.Tool, cred.Label, cred.ID)
+		}
+		return "The requested account is unavailable. Reject this call."
+	}
+	return allowPrompt(q)
 }
 
 // aloneWith refuses a person's own tools unless that person alone reads the
@@ -378,30 +400,40 @@ func (p *Platform) othersPosted(tenant, thread, person string) (bool, error) {
 }
 
 func (t *personServerTool) checkCurrent(ctx context.Context) error {
-	if t.p.cfg.RequirePrimaryPerson {
-		if err := t.p.People.RequireActive(ctx, t.req.Tenant, t.person); err != nil {
-			return err
-		}
-	}
-	// The conversation may have been shared, or joined, since the tools
-	// were offered.
-	if err := t.p.aloneWith(t.req, t.person); err != nil {
+	if err := t.p.requireApprovedPersonServer(ctx, t.req, t.person, t.server); err != nil {
 		return err
 	}
-	own, err := t.p.PersonContexts.Get(t.req.Tenant, t.person)
-	if err != nil {
-		return err
-	}
-	if !slices.ContainsFunc(own.ToolServers, func(s personctx.ToolServer) bool {
-		return s.Name == t.server.Name && s.URL == t.server.URL && s.Credential == t.server.Credential && s.OAuth == t.server.OAuth && samePersonTools(s.Tools, t.server.Tools)
-	}) {
-		return mcptools.ErrHeldBack
+	if _, named := t.Tool.(*projectAccountTool); named {
+		return nil
 	}
 	offered, err := t.p.discoverPersonToolsFor(ctx, t.req.Tenant, t.person, t.server)
 	if err != nil {
 		return err
 	}
 	if !samePersonTools(offered, t.server.Tools) {
+		return mcptools.ErrHeldBack
+	}
+	return nil
+}
+
+func (p *Platform) requireApprovedPersonServer(ctx context.Context, req runtime.Request, person string, server personctx.ToolServer) error {
+	if p.cfg.RequirePrimaryPerson {
+		if err := p.People.RequireActive(ctx, req.Tenant, person); err != nil {
+			return err
+		}
+	}
+	// The conversation may have been shared, or joined, since the tools
+	// were offered.
+	if err := p.aloneWith(req, person); err != nil {
+		return err
+	}
+	own, err := p.PersonContexts.Get(req.Tenant, person)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(own.ToolServers, func(s personctx.ToolServer) bool {
+		return s.Name == server.Name && s.URL == server.URL && s.Credential == server.Credential && s.OAuth == server.OAuth && samePersonTools(s.Tools, server.Tools)
+	}) {
 		return mcptools.ErrHeldBack
 	}
 	return nil

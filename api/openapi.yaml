@@ -14974,6 +14974,12 @@ components:
       description: A list left out narrows nothing at its level; an empty list allows nothing. Tool servers and egress are default deny.
       type: object
       properties:
+        credentials:
+          description: Personal MCP credential IDs allowed by this project. Ancestor, workspace and person settings can narrow this list.
+          type: array
+          maxItems: 64
+          uniqueItems: true
+          items: {type: string, pattern: '^[A-Z2-7]{26,64}$'}
         tools:
           description: "Tool names an agent's tools may keep, at most 64."
           type: array
