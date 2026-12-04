@@ -353,8 +353,11 @@ export function Settings({
           )}
 
           {workspacePage && (
-            <Page title="Workspace" narrow>
-              {!canAdmin && <p className={pageLede}>Only an admin can change these settings.</p>}
+            <Page
+              title="Workspace"
+              narrow
+              lede={canAdmin ? undefined : "Only an admin can change these."}
+            >
               <Problem message={problem} />
               {!workspace ? (
                 workspaceReadFailed ? (
