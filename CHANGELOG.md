@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.256.1 (2026-12-04)
+
+### Bug Fixes
+
+- **console**: land the splash title with the mark (#724) ([1d20d07](https://github.com/urmzd/humagen/commit/1d20d07d70514c343e60f32a919553001a97036a))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.256.0...v0.256.1)
+
+
 ## 0.256.0 (2026-12-04)
 
 ### Features
