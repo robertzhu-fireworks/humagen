@@ -587,9 +587,10 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
 
 ## Status
 
-- The console shows installed Humagen agent models and profiles in Workspace
-  Settings. The conversation footer shows usage as a horizontal bar. The
-  composer’s + menu holds session routing and approval mode. The shared glass surface covers feedback and
+- Workspace Settings groups platform agent profiles and automation
+  assignments. Workbench shows the workspace coordinator and links to its
+  specialist threads. Each specialist continues its own conversation.
+  The composer keeps approval mode and Post Only in its + menu. The shared glass surface covers feedback and
   settings sheets. [Design requirements](../reference/design-requirements.md)
   record the browser captures.
 

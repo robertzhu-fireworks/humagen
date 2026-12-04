@@ -116,8 +116,10 @@ func TestAMessagesTraceShowsTheRootAndWhatTheAgentItCalledDid(t *testing.T) {
 	if child.Run != ops.ID || child.Agent != "ops" || child.Status != string(runs.Completed) || child.Answer != "Shipped." || child.Pick != nil || child.EndedAt.IsZero() {
 		t.Fatalf("the child node = %+v", child)
 	}
-	if ops.Thread != v.ID || ops.CallID != root.Tools[0].ID {
-		t.Fatalf("ops ran in %q under call %q, want the root's conversation under %q", ops.Thread, ops.CallID, root.Tools[0].ID)
+	lane, err := p.SessionRecord(t.Context(), operator, ops.Thread)
+	if err != nil || ops.Thread == v.ID || lane.Session == nil || lane.Session.Parent != v.ID ||
+		lane.Session.Label != "specialist" || ops.CallID != root.Tools[0].ID {
+		t.Fatalf("ops ran in %+v under call %q, want a specialist session under %q: %v", lane.Session, ops.CallID, root.Tools[0].ID, err)
 	}
 	if len(child.Tools) != 1 {
 		t.Fatalf("the child's tools = %+v", child.Tools)

@@ -20,11 +20,12 @@ import { Inspector } from "@humagen/web";
 import { type ReactNode, useEffect, useState } from "react";
 import type { Run } from "./adapter.ts";
 import { SessionBackground } from "./Background.tsx";
-import { agentShown } from "./branding.ts";
+import { agentShown, workspaceCoordinator } from "./branding.ts";
 import { Reference } from "./cards.tsx";
 import { guidanceOf, RepositoryGuidance, type RunGuidance } from "./RepositoryGuidance.tsx";
 import { AgentCallLane } from "./ResponseActivity.tsx";
 import { OriginMark } from "./refChips.tsx";
+import { href } from "./route.ts";
 import {
   defaultTraceLoader,
   followTraces,
@@ -225,20 +226,56 @@ export function DetailsTab({
   runs,
   thread,
   chosen,
+  handoff,
+  specialists,
 }: WorkbenchTabProps) {
   const [view, setView] = useState<View>({ kind: "summary" });
+  const coordinator = workspaceCoordinator();
+  const coordination = defaultCopy.workbench.coordination;
   return (
-    <SessionDetailsBody
-      view={view}
-      onView={setView}
-      heading={view.kind === "summary" ? undefined : titleOf(view)}
-      responses={responses}
-      guidance={guidance}
-      summary={summary}
-      origin={origin}
-      onOpenFile={openFile}
-      panel={{ thread, runs, chosen, open: { tab: openTab, workspace: openWorkspace } }}
-    />
+    <>
+      {view.kind === "summary" && (
+        <section className="mb-4 border-b border-aui-border pb-3" aria-label={coordination.title}>
+          <h3 className="mb-2 font-medium text-aui-sm text-aui-fg">{coordination.title}</h3>
+          <div className="flex items-center gap-2 text-aui-sm text-aui-fg">
+            <AgentMark name={coordinator} size={18} />
+            <span>{agentShown(coordinator)}</span>
+            <span className="text-aui-xs text-aui-muted">{coordination.default}</span>
+          </div>
+          <p className="mt-2 text-aui-xs text-aui-muted">{coordination.hint}</p>
+          {!!specialists?.length && (
+            <div className="mt-3">
+              <p className="text-aui-xs text-aui-muted">{coordination.specialists}</p>
+              <ul className="mt-1 flex flex-col gap-1" aria-label={coordination.specialists}>
+                {specialists.map(({ id, agent }) => (
+                  <li key={id}>
+                    <a
+                      href={href({ page: "message", id })}
+                      className="flex min-h-9 items-center gap-2 rounded-aui px-2 text-aui-sm text-aui-fg hover:bg-aui-hover focus-visible:outline-2 focus-visible:outline-aui-accent pointer-coarse:min-h-11"
+                    >
+                      <AgentMark name={agent} size={16} />
+                      {agentShown(agent)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {handoff}
+        </section>
+      )}
+      <SessionDetailsBody
+        view={view}
+        onView={setView}
+        heading={view.kind === "summary" ? undefined : titleOf(view)}
+        responses={responses}
+        guidance={guidance}
+        summary={summary}
+        origin={origin}
+        onOpenFile={openFile}
+        panel={{ thread, runs, chosen, open: { tab: openTab, workspace: openWorkspace } }}
+      />
+    </>
   );
 }
 

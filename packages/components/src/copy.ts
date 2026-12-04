@@ -829,11 +829,41 @@ export const defaultCopy = {
   },
 
   preferences: {
-    builtinAgents: {
-      title: "Built-in agents",
-      agent: "Agent",
+    platformAgents: {
+      title: "Platform agents",
+      workspace: "Workspace-created agents",
+      agent: "Role and agent",
       model: "Model or profile",
       unconfigured: "Not configured",
+      coordinator: "Coordinator",
+      specialist: "Specialist",
+      roles: {
+        approver: "Approval",
+        "humagen-writer": "Writing",
+        "humagen-analyst": "Analysis",
+        "code-reviewer": "Code review",
+        "security-reviewer": "Security review",
+        "architect-reviewer": "Architecture review",
+        "qa-reviewer": "QA review",
+        "skill-runner": "Skills",
+      },
+      automations: "Automation assignments",
+      naming: {
+        label: "Session naming",
+        hint: "Names a session after its first turn.",
+        none: "No agent",
+      },
+      memory: { label: "Memory", hint: "Proposes notes after a turn.", none: "No agent" },
+      triage: {
+        label: "Alert triage",
+        hint: "Suggests a cause and next step for new alerts.",
+        none: "Use rules",
+      },
+      memoryReview: {
+        label: "Keep personal notes automatically",
+        hint: "Shared notes still need approval. Notes containing personal data are refused.",
+      },
+      context: "Conversation context",
     },
     openFor: (name: string) => `Preferences for ${name}`,
     /** Said after the name the account button shows, to say what it opens. */
@@ -4086,6 +4116,7 @@ export const defaultCopy = {
     byDefault: "The default for this session.",
     /** The one-message escape, and what the text under the composer says while it is on. */
     postOnly: "Post the next message only",
+    cancelPostOnly: "Cancel Post Only",
     postOnlyHint: "No agent answers it, unless it tags one.",
     postOnlyOn: "Next message: posted only",
     /** The handoff's row, and the agents it lists. */
@@ -4101,7 +4132,7 @@ export const defaultCopy = {
     changed: (who: string, to: string) =>
       `${who} set who answers to ${to === "agent" ? "the session's agent" : to === "decide" ? "Agents decide" : "Only when named"}`,
     /** Under a message nothing answered because it named no agent. */
-    unanswered: "Nobody answers untagged messages here; tag an agent or change Who answers.",
+    unanswered: "This session only runs named agents. Mention one to ask it.",
   },
   /** Over Home's chat bar: the person's own project, where a conversation in no project is filed (DES-057). */
   noProject: "No project",
@@ -5603,6 +5634,12 @@ export const defaultCopy = {
    */
   workbench: {
     tabs: "Workbench",
+    coordination: {
+      title: "Who coordinates",
+      default: "Workspace default",
+      hint: "Gathers context for untagged requests and calls the specialists it needs.",
+      specialists: "Specialist threads",
+    },
     tab: {
       details: "Details",
       browser: "Browser",

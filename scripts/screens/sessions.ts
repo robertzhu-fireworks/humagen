@@ -29,14 +29,6 @@ export interface SessionScreen {
 
 const composer = (page: Page) => page.locator('form[aria-label="Message"] textarea');
 
-async function openWhoAnswers(page: Page, says: string, mode: string) {
-  await page.locator("[data-plus-button]").click();
-  const routing = page.locator('[data-pane-row="routing"]');
-  assert.ok((await routing.innerText()).includes(says));
-  await routing.click();
-  await page.locator(`[data-who-option="${mode}"][aria-checked="true"]`).waitFor();
-}
-
 async function readySession(page: Page): Promise<void> {
   await composer(page).waitFor();
   // The Details button says how many calls are running ("Details, 1 working").
@@ -753,32 +745,22 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         );
       },
     },
-    // DES-093: who answers a session's untagged messages, in the plus menu.
     {
-      name: "composer-who-answers",
+      name: "workbench-coordinator",
       path: `/messages/${ids.whoAgent.id}`,
       act: async (page) => {
         await readySession(page);
-        await openWhoAnswers(page, "@screens-writer answers", "agent");
-        const menu = page.getByRole("menu", { name: defaultCopy.whoAnswers.label, exact: true });
-        await menu.getByRole("menuitemradio", { name: /Agents decide/ }).waitFor();
-        await menu.locator("[data-hand-to]").first().waitFor();
+        await page.getByRole("button", { name: /^Details(?:,|$)/ }).click();
+        await page
+          .getByRole("region", { name: defaultCopy.workbench.coordination.title })
+          .waitFor();
       },
     },
     {
-      name: "composer-who-answers-decide",
-      path: `/messages/${ids.whoDecide.id}`,
-      act: async (page) => {
-        await readySession(page);
-        await openWhoAnswers(page, defaultCopy.whoAnswers.decide, "decide");
-      },
-    },
-    {
-      name: "composer-who-answers-named",
+      name: "session-legacy-routing",
       path: `/messages/${ids.whoNamed.id}`,
       act: async (page) => {
         await readySession(page);
-        await openWhoAnswers(page, defaultCopy.whoAnswers.named, "named");
         await page.locator("[data-unanswered]").first().waitFor();
         await page.locator('[data-who-answers-change="named"]').waitFor();
       },
@@ -788,11 +770,8 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       path: `/messages/${ids.whoAgent.id}`,
       act: async (page) => {
         await readySession(page);
-        await openWhoAnswers(page, "@screens-writer answers", "agent");
-        await page
-          .getByRole("menuitemcheckbox", { name: new RegExp(defaultCopy.whoAnswers.postOnly) })
-          .click();
-        await page.keyboard.press("Escape");
+        await page.locator("[data-plus-button]").click();
+        await page.locator('[data-pane-row="post-only"]').click();
         await page.keyboard.press("Escape");
         await page.locator("[data-session-post-only]").waitFor();
       },
@@ -803,8 +782,12 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       act: async (page) => {
         await readySession(page);
         await page.locator('[data-handoff="screens-reader"]').waitFor();
-        await openWhoAnswers(page, "@screens-reader answers", "agent");
-        await page.getByRole("menuitemradio", { name: /screens-reader/ }).waitFor();
+        await page.getByRole("button", { name: /^Details(?:,|$)/ }).click();
+        await page.getByText(defaultCopy.whoAnswers.handOff, { exact: true }).click();
+        await page
+          .getByRole("button", { name: /^Hand to @/ })
+          .first()
+          .waitFor();
       },
     },
     {

@@ -14,7 +14,6 @@ import {
   ForkIcon,
   GitHubRefKindsContext,
   githubRefKinds,
-  MessageSquareIcon,
   WebSurface,
 } from "@humagen/renderweb";
 import {
@@ -144,7 +143,7 @@ import {
   HandoffEvent,
   postOnlyPick,
   unansweredLine,
-  WhoAnswersControl,
+  SessionHandoff,
   WhoAnswersEvent,
 } from "./WhoAnswers.tsx";
 import { SessionWorkbench } from "./Workbench.tsx";
@@ -1106,8 +1105,6 @@ export function ThreadRoom({
 
   const th = page.thread;
   const [approvalSaving, setApprovalSaving] = useState<ApprovalMode>();
-  const [routingSaving, setRoutingSaving] =
-    useState<NonNullable<ThreadPage["whoAnswers"]>["mode"]>();
   const approvalSaved = (approval: ThreadPage["thread"]["approval"]) =>
     setPage((p) => (p.thread.id === th.id ? { ...p, thread: { ...p.thread, approval } } : p));
   const place = usePlace(th);
@@ -1279,52 +1276,12 @@ export function ThreadRoom({
       />,
     ),
   ];
-  const routing = page.whoAnswers;
-  if (routing && id.startsWith("s_")) {
-    const words = defaultCopy.whoAnswers;
-    const mode = routingSaving ?? routing.mode;
+  const hasSessionControls = !!page.whoAnswers && id.startsWith("s_");
+  if (hasSessionControls && page.whoAnswers?.mode !== "named") {
     composerSettings.push({
-      id: "routing",
-      label: words.label,
-      value:
-        mode === "agent"
-          ? words.agent(page.answers.agent)
-          : mode === "decide"
-            ? words.decide
-            : words.named,
-      icon: <MessageSquareIcon size={16} className="text-aui-muted" />,
-      pane: {
-        title: words.label,
-        body: (
-          <WhoAnswersControl
-            thread={th}
-            agent={page.answers.agent}
-            who={routing}
-            agents={tags.agents}
-            postOnly={postOnly}
-            onPostOnly={setPostOnly}
-            savingMode={routingSaving}
-            onSavingMode={setRoutingSaving}
-            onModeSaved={(mode) =>
-              setPage((p) =>
-                p.thread.id === th.id && p.whoAnswers
-                  ? {
-                      ...p,
-                      whoAnswers: { ...p.whoAnswers, mode, chosen: true },
-                    }
-                  : p,
-              )
-            }
-            canHandOff={started || owner}
-            canDecide={started || owner}
-            inPane
-            onHandedOff={(next) => {
-              setPage(next);
-              setTurns((t) => mergeTurns(t, next.turns));
-            }}
-          />
-        ),
-      },
+      id: "post-only",
+      label: postOnly ? defaultCopy.whoAnswers.cancelPostOnly : defaultCopy.whoAnswers.postOnly,
+      onSelect: () => setPostOnly(!postOnly),
     });
   }
   return (
@@ -1889,6 +1846,20 @@ export function ThreadRoom({
                   }
                   onOpenWorkspace={(tab) => openPanel("workspace", openPane(shownView, tab))}
                   chosen={th.session}
+                  specialists={page.specialists}
+                  handoff={
+                    hasSessionControls && posts && (started || owner) ? (
+                      <SessionHandoff
+                        thread={th.id}
+                        agent={page.answers.agent}
+                        agents={tags.agents}
+                        onHandedOff={(next) => {
+                          setPage(next);
+                          setTurns((current) => mergeTurns(current, next.turns));
+                        }}
+                      />
+                    ) : undefined
+                  }
                   onAsk={posts ? (text) => setSeed({ text, mode: "prepend" }) : undefined}
                 />
               )}

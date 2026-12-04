@@ -1,7 +1,7 @@
 import { defaultCopy } from "@humagen/components";
 import { MaximizeIcon, MinimizeIcon } from "@humagen/renderweb";
 import { Inspector } from "@humagen/web";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import type { Run } from "./adapter.ts";
 import { useHumanActivity } from "./humanActivity.tsx";
 import { LazyFrame } from "./lazy.tsx";
@@ -51,6 +51,8 @@ export function SessionWorkbench({
   onOpenFile,
   onOpenWorkspace,
   chosen,
+  handoff,
+  specialists,
   onAsk,
   loader,
   files,
@@ -73,6 +75,8 @@ export function SessionWorkbench({
   onOpenWorkspace?: (tab: PaneTab) => void;
   /** What the session was set up with before its first message. */
   chosen?: { image?: string; repos?: string[] };
+  handoff?: ReactNode;
+  specialists?: readonly { id: string; agent: string }[];
   /** Puts words in the composer for the reader to send. */
   onAsk?: (text: string) => void;
   loader?: TraceLoader;
@@ -107,6 +111,8 @@ export function SessionWorkbench({
         openFile={onOpenFile}
         openWorkspace={onOpenWorkspace}
         chosen={chosen}
+        handoff={handoff}
+        specialists={specialists}
         record={record}
         ask={canPost ? onAsk : undefined}
         expanded={expanded}

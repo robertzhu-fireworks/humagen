@@ -2537,6 +2537,7 @@ export interface ThreadPage {
   answers: ThreadAnswers;
   /** Existing agent sessions offered by the canonical mention chooser. */
   sessionAgents?: string[];
+  specialists?: AgentSession["children"];
   whoAnswers?: AgentSession["who_answers"];
 }
 

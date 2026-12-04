@@ -130,6 +130,19 @@ prop down from a console file instead.
 Removed on 2026-11-21 (DES-089). A second conversation is a new session that
 refers to this one.
 
+## Coordination
+
+The Details tab shows the workspace coordinator and links to the sessions it
+opens for specialists. For untagged work that uses the workspace default, the
+coordinator gathers context, chooses specialists and returns one answer.
+A specialist called again continues its own conversation. The agent call
+keeps its own run and trace under the supervisor's call. Other specialists
+do not receive that conversation.
+
+The platform admits one active turn per specialist thread. It preserves
+this order across workers through the session store. This keeps the
+specialist's prior context available to the next turn.
+
 ## What a person did by hand
 
 Anything the reader does by hand in a tab before their next message is
