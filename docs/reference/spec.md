@@ -474,7 +474,7 @@ share no word with the query and still puts an exact identifier first.
 
 IAP, OIDC, and Okta deployments require a data guard when they configure an embedder.
 The API and workers both verify the guard's decision before each batch.
-See the [embedding data guard deployment guide](../../deploy/data-guard/README.md).
+See the [embedding data guard deployment guide](https://github.com/urmzd/humagen/blob/b88a5cefb2365e7175ede2be87c64fab5054fa52/deploy/data-guard/README.md).
 
 Vectors are stored beside the passages and read back at start. Changing the
 model or its dimensions computes them again; until then those passages rank
