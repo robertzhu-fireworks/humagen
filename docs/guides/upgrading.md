@@ -198,7 +198,7 @@ grant each one `runs:write`:
 
 1. Map each Slack user id to the person it is, in `slack.people` of an
    enabled Slack client of the same team: on the client itself through
-   `PUT /api/clients/{id}` or Settings, Connections, or on the Slack app's
+   `PUT /api/clients/{id}` or Settings, Apps, or on the Slack app's
    record with `surfaces.slack.people` in the Platform document
    ([clients](../reference/clients.md#people-a-slack-app-answers-for)). A
    client that maps people names a `slack.machine`.

@@ -35,7 +35,7 @@ flowchart LR
 | Sandboxes | Where a run's tools and shell execute | A Docker container per run by default, or `local`; `sandbox.kind` in [the spec](../reference/spec.md) |
 | Postgres | Conversations, settings, the run queue, the event bus and leader election | A database you run; without it state is in memory and one process is the limit |
 | Files | Conversation files and attachments | Disk, or a bucket (`gcs`) for more than one replica ([Blobs and the volume](deploy.md#blobs-and-the-volume)) |
-| Browser | An optional headless browser agents drive over MCP | `deploy/browser`: the chart's `browser.enabled`, Compose's `browser` profile ([browser](browser.md)) |
+| Browser | An optional headless browser agents drive over MCP | `deploy/browser`: the chart's `browser.enabled`, the `compose.browser.yaml` Compose overlay ([browser](browser.md)) |
 
 So the console and the Slack app are not services to start: `humagen start`
 or `humagen serve` brings both. The things you may run beside it are

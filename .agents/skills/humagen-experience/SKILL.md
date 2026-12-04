@@ -28,7 +28,7 @@ Use the checked-in implementation to verify a claim before writing it.
    link the action policy guide, and let the console show who can act and why.
    Keep the complete policy schema in its reference.
 
-Read [API](../../../docs/reference/api.md), [Connections](../../../docs/reference/connections.md)
+Read [API](../../../docs/api/index.md), [AI tools](../../../docs/ai/index.md), [Connections](../../../docs/reference/connections.md)
 and the [Spec](../../../docs/reference/spec.md) when exposing capabilities to
 agents. Check each direction of the integration. A connector that gives
 Humagen access to a tool does not imply Humagen exports that tool.

@@ -2,12 +2,19 @@
   <h1 align="center">Humagen</h1>
   <p align="center">
     A shared workspace for humans and agents: create agents, hire them into projects, and coordinate governed work with shared knowledge.
-    <br /><br />
-    <a href="#installation">Install</a> &middot;
-    <a href="https://github.com/urmzd/humagen/issues">Report Bug</a> &middot;
-    <a href="docs/guides/deploy.md">Deploy</a>
   </p>
 </p>
+
+<table align="center">
+  <tr>
+    <td align="center"><a href="https://docs.withhumagen.com/"><b>Start</b></a><br><sub>Install and run a first session</sub></td>
+    <td align="center"><a href="https://docs.withhumagen.com/guides/"><b>Guides</b></a><br><sub>Slack, GitHub, tools, schedules</sub></td>
+    <td align="center"><a href="https://docs.withhumagen.com/guides/deploy/"><b>Deploy</b></a><br><sub>Compose, Helm, Google Cloud</sub></td>
+    <td align="center"><a href="https://docs.withhumagen.com/ai/"><b>Use with AI</b></a><br><sub>MCP, skills, A2A</sub></td>
+    <td align="center"><a href="https://docs.withhumagen.com/api/"><b>API</b></a><br><sub>Reference, events, client</sub></td>
+    <td align="center"><a href="https://github.com/urmzd/humagen/issues"><b>Report a bug</b></a><br><sub>GitHub issues</sub></td>
+  </tr>
+</table>
 
 <p align="center">
   <a href="https://github.com/urmzd/humagen/actions/workflows/ci.yml"><img src="https://github.com/urmzd/humagen/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -27,13 +34,13 @@
 
 - **Agents that work together**: tag an `@agent`, or let every available agent decide whether to join. Agents call each other as subagents, handoffs or delegations, and wait for a person when they need an approval or an answer.
 - **Any model, per agent**: Anthropic, OpenAI, Google Gemini directly or through Vertex AI, or any OpenAI-compatible server such as Ollama. Each agent names its own model and its fallbacks.
-- **Self-hosted**: one process and Postgres, on a laptop, a VM or Kubernetes. Your data stays on machines you own.
+- **Where people already work**: the web console, a Slack app in channels and threads, and GitHub comments, all showing the same events.
+- **Works with your AI tools**: manage the workspace from Claude Code or any MCP client, load agent skills for deployment, and exchange tasks with other agents over A2A.
 - **Rules you set**: tenant permissions, per-project limits, action policies and admission checks. Nothing is allowed until it is granted, and spend is counted per run.
 - **A record of every run**: traces, the journal, alerts, usage and spend show who asked, which agent answered, what it called and what it cost. Runs are durable and replay after a crash.
-- **Where people already work**: the web console, a Slack app in channels and threads, and GitHub comments, all showing the same events.
 - **Answers from your knowledge**: projects hold knowledge sources searched by vectors and keywords, and search returns only what the person asking may read.
 - **Tools that act as you**: MCP tools run in a sandbox with each person's own credential, never a shared one.
-- **Agents with a lifecycle**: revisions, deterministic evals, schedules and analytics. A run keeps the definition it started with.
+- **Self-hosted**: one process and Postgres, on a laptop, a VM or Kubernetes. Your data stays on machines you own.
 
 What is built, and its current limits, is in the [status table](docs/architecture/overview.md#status).
 
@@ -41,14 +48,11 @@ What is built, and its current limits, is in the [status table](docs/architectur
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/urmzd/humagen/main/install.sh | sh
-humagen start
 ```
 
-One binary for Linux or macOS with the web console inside; open <http://127.0.0.1:8080>. For a server, the image is `ghcr.io/urmzd/humagen` and the Helm chart is `oci://ghcr.io/urmzd/charts/humagen`. See [Install](docs/guides/install.md) for local, Docker Compose, Kubernetes and Google Cloud, and for the agent skills (`npx skills add urmzd/humagen`).
+One binary for Linux or macOS, with the web console and the Slack app inside. For a server, the image is `ghcr.io/urmzd/humagen` and the Helm chart is `oci://ghcr.io/urmzd/charts/humagen`. See [Install](https://docs.withhumagen.com/guides/install/) for Docker Compose, Kubernetes and Google Cloud.
 
 ### From source
-
-#### Prerequisites
 
 | Requirement | Version |
 |-------------|---------|
@@ -59,24 +63,24 @@ One binary for Linux or macOS with the web console inside; open <http://127.0.0.
 ```sh
 git clone https://github.com/urmzd/humagen.git
 cd humagen
-go mod download
 pnpm install
-```
-
-Humagen was called warp. Old settings, config files and specs still work, with a note at start. See [docs/guides/upgrading-from-warp.md](docs/guides/upgrading-from-warp.md).
-
-## Quick Start
-
-From a checkout (with the binary from `install.sh`, `humagen start` is all of it):
-
-```sh
 pnpm --filter @humagen/console build
 go run ./cmd/humagen start
 ```
 
-Open <http://127.0.0.1:8080>. `humagen start` runs everything in one process: loopback sign-in, in-memory stores, an example project, and the console. Agents need a model: enable a provider in Settings, under Model providers (an Anthropic, OpenAI or Google key, Vertex AI, or an OpenAI-compatible server such as Ollama). A new workspace has the entry agent, `humagen`, and the approval agent; the writer, the analyst and the code reviewers are packages to install from the Store on the Agents page. The built-in agents run as soon as one their models name is enabled.
+See [Develop](docs/guides/develop.md) for hot reload and Postgres.
 
-On a terminal, the first start asks a few questions (name, model providers, MCP tools, sign-in, Slack) and writes `humagen.yaml` to your config directory.
+## Quick Start
+
+```sh
+humagen start
+```
+
+1. Answer the first-start questions in the terminal (name, sign-in, model providers, MCP tools, Slack). They write `humagen.yaml` to your config directory.
+2. Open <http://127.0.0.1:8080>. In **Settings → Model providers**, enable Anthropic, OpenAI, Google, Vertex AI or an OpenAI-compatible server such as Ollama.
+3. Start a session and send `@humagen What can you help me do in this workspace?`
+
+`humagen start` runs everything in one process: loopback sign-in, in-memory state, an example project and the console. A new workspace has the entry agent, `humagen`, and the approval agent. Install the writer, the analyst and the code reviewers from the Store on the Agents page. Set `HUMAGEN_POSTGRES_URL` to keep work across restarts.
 
 <p align="center">
   <picture>
@@ -94,58 +98,57 @@ On a terminal, the first start asks a few questions (name, model providers, MCP 
 </p>
 <p align="center"><em>Agents &middot; Usage &middot; Policies</em></p>
 
-## Examples
+## Use with AI
 
-| Example | Description |
-|---------|-------------|
-| [`github-review`](examples/github-review/) | Review agent, fixer agent and GitHub App manifest. `go run ./examples/github-review` renders a token-free preview |
-| [`slack`](examples/slack/) | Slack app manifest |
-| [`ui/basic`](examples/ui/basic/) | Render shared UI components |
-
-## Usage
-
-### Start a conversation
-
-`POST /api/runs` takes `agent`, `text`, and optionally `after` and `project`.
-
-- `agent` names who answers, or `*` to ask every available agent whether to join; each that does answers in the same conversation (the first run is returned), and with none the answer is 409. Routing is the entry agent's: until it lands, `*` asks agents only where a program built on Humagen supplies its own asker.
-- Leave `agent` out and the nearest default answers: the project's, its ancestors', then the workspace's. With none set, the answer is 409.
-- `after` names the turn the message follows. Naming a turn that already has a reply starts a branch.
-
-### Use a real model
-
-Set `ANTHROPIC_API_KEY` before starting and configure an agent with provider `anthropic`.
-
-### Connect Slack and GitHub
-
-A workspace answers through one or more [clients](docs/reference/clients.md): a Slack app or a GitHub installation, each with its own identity, secrets, agents and limits. Run `humagen install slack` or `humagen install github` and follow the [Slack](docs/guides/slack.md) or [GitHub](docs/guides/github.md) guide. The references are [Slack](docs/reference/slack.md) and [GitHub](docs/reference/github.md).
-
-### Manage the workspace from an MCP client
-
-`POST /api/mcp` is the humagen MCP. Each management operation of the API is a tool: agents, evals, sessions and runs, messages, alerts, connections, model providers, schedules and settings. A call is made as you, through the same route, so you are offered only what your permissions allow. Add it to an MCP client with your workspace's address and a bearer token, for example in Claude Code:
+| To | Do this |
+|----|---------|
+| Manage agents, schedules, alerts and settings from Claude Code or any MCP client | Add the [Humagen MCP](https://docs.withhumagen.com/ai/mcp/) at `/api/mcp` |
+| Have a coding agent install, upgrade or diagnose a deployment | `npx skills add urmzd/humagen` ([Agent skills](https://docs.withhumagen.com/ai/skills/)) |
+| Let another agent send tasks to yours, or yours to it | [Agent2Agent](https://docs.withhumagen.com/ai/a2a/) |
 
 ```sh
 claude mcp add --transport http humagen https://YOUR_HOST/api/mcp --header "Authorization: Bearer $HUMAGEN_TOKEN"
 ```
 
-A local preview with dev sign-in needs no token.
+A local server with development sign-in needs no token. Each tool is an API operation, and a call runs as you with your permissions.
 
-### Deploy
+## Work where your team works
 
-Run the same config on your own infrastructure with compose, Helm or Flux. Point `stores` at Postgres, `blobs` at S3 and `auth` at your identity provider. See [deploy](docs/guides/deploy.md) and [security](docs/architecture/security.md) for real sign-in, roles and machine tokens.
+| Surface | Set it up |
+|---------|-----------|
+| Slack | `humagen install slack`, then the [Slack guide](https://docs.withhumagen.com/guides/slack/) |
+| GitHub | `humagen install github`, then the [GitHub guide](https://docs.withhumagen.com/guides/github/) |
+| Browser, Mac desktop, mail, calendar, cloud documents | The [guides](https://docs.withhumagen.com/guides/) |
 
-## How it works
+## API
 
-One repository holds the platform. [saige](https://github.com/urmzd/saige) is its dependency: saige's `flow` is the transport (formerly fiber), `durable` keeps runs durable (formerly anchor) and `sandbox` confines them (formerly playscape).
+Everything the console does goes through one HTTP API. Start a run and follow its events:
 
-| Concept | What it is |
-|---------|------------|
-| **Event** | One envelope (`id`, `source`, `type`, `channel`, `time`, `hops`, `data`). `type` is the only discriminator and carries the version, such as `message.posted.v1` or `run.completed.v1`. A type this build does not know is kept as raw bytes, never guessed |
-| **Channel** | Where an event is published, such as `slack://T01/C02`. One bus carries every event; a subscriber names channels and type prefixes, and an empty subscription receives nothing |
-| **Definition** | An agent is a saige definition, stored per workspace and versioned. A run pins its name, version and digest, and fails rather than replay a prompt that moved |
-| **Runtime** | One turn of a run. The default wraps saige's agent loop inside a saige sandbox; `humagen.WithRuntime` plugs in another. saige's `durable` keeps runs durable |
+```sh
+curl -s -X POST http://127.0.0.1:8080/api/runs \
+  -H 'Content-Type: application/json' \
+  -d '{"agent": "humagen", "text": "What can you help me do?"}'
+curl -sN "http://127.0.0.1:8080/api/events?run=RUN_ID"
+```
 
-A message in the console, Slack or GitHub is an event, the agent's answer streams back as `run.*` events on the same channel, and each surface renders them. See [architecture](docs/architecture/overview.md) and [flow's event design](https://github.com/urmzd/saige/blob/main/docs/architecture/flow-events.md).
+| Read | For |
+|------|-----|
+| [Use the API](https://docs.withhumagen.com/api/) | Sign-in and tokens, errors, paging and limits |
+| [API reference](https://docs.withhumagen.com/api/reference/) | Every route with its permission, request, response and samples |
+| [Events](https://docs.withhumagen.com/api/events/) | The event stream and AG-UI |
+| [TypeScript client](https://docs.withhumagen.com/api/client/) | `@humagen/client`, generated from [`api/openapi.yaml`](api/openapi.yaml) |
+
+## Deploy
+
+| Target | Guide |
+|--------|-------|
+| One host with Docker Compose | [Docker Compose](https://docs.withhumagen.com/guides/deploy/#docker-compose) |
+| Kubernetes with Helm | [Helm](https://docs.withhumagen.com/guides/deploy/#kubernetes-with-helm) |
+| Kubernetes from Git | [Flux](https://docs.withhumagen.com/guides/deploy/#flux) |
+| One private VM on Google Cloud | [Private Google Cloud VM](https://docs.withhumagen.com/guides/deploy-gcp-vm/) |
+| Your own program on Humagen | [Build a distribution](https://docs.withhumagen.com/guides/distribution/) |
+
+Point `stores` at Postgres, `blobs` at S3 or GCS and `auth` at your identity provider. See [security](docs/architecture/security.md) for sign-in, roles and machine tokens.
 
 ## Configuration
 
@@ -156,33 +159,17 @@ One file, two documents:
 | `System` | Sign-in, stores, bus, files, voice notes, limits |
 | `Platform` | Models, tools, agents, Slack, GitHub, workspace settings (one per workspace) |
 
-Name where each secret lives (`env:NAME`, `keychain:SERVICE`, `op://VAULT/ITEM/FIELD`). Humagen reads it when used and never stores it. Flags override the file (`humagen start -addr 127.0.0.1:9090`). See [the spec](docs/reference/spec.md).
+Name where each secret lives (`env:NAME`, `keychain:SERVICE`, `op://VAULT/ITEM/FIELD`). Humagen reads it when used and never stores it. Flags override the file (`humagen start -addr 127.0.0.1:9090`). See [Configuration](https://docs.withhumagen.com/reference/spec/).
 
-## API
+## Examples
 
-[`api/openapi.yaml`](api/openapi.yaml) is the contract: every route, its permission, request, response and event stream. Tests fail when it and the server disagree. [`packages/client`](packages/client) is the generated TypeScript client. See [the API guide](docs/reference/api.md).
+| Example | Description |
+|---------|-------------|
+| [`github-review`](examples/github-review/) | Review agent, fixer agent and GitHub App manifest. `go run ./examples/github-review` renders a preview with no model or token |
+| [`slack`](examples/slack/) | Slack app manifest |
+| [`ui/basic`](examples/ui/basic/) | Render shared UI components |
 
-| Route | Permission |
-|-------|------------|
-| `GET /api/me` | Signed in |
-| `GET`, `POST /api/agents`, `PUT /api/agents/{name}`, `GET /api/agents/{name}/history` | `agents:read`, `agents:write` |
-| `GET`, `POST /api/runs`, `GET /api/runs/{id}`, `/tree`, `/trace` | `runs:read`, `runs:write` |
-| `GET /api/threads`, `GET /api/threads/{id}` | `runs:read` |
-| `GET /api/join?q=&project=`, `GET`, `PUT /api/settings`, `PUT /api/agents/{name}/home` | `agents:read`, `agents:write` |
-| `GET`, `PUT /api/projects/{name}/agents` | `projects:read`, `projects:write` |
-| `GET`, `PUT /api/projects/{name}/knowledge` | `projects:read`, `projects:write` (naming sources also takes `knowledge:read`) |
-| `GET /api/people`, `GET /api/people/{handle}/photo` | `people:read` |
-| `GET /api/voice`, `POST /api/voice/transcriptions` | `speech:write` |
-| `GET`, `POST /api/evals`, `PUT`, `DELETE /api/evals/{name}`, `POST .../run`, `GET .../runs` | `evals:read`, `evals:write` |
-| `GET`, `PUT /api/preferences`, `GET`, `PUT`, `DELETE /api/preferences/photo` | Signed in, the caller's own |
-| `POST /api/runs/{id}/calls` | `runs:write` |
-| `GET /api/events?channel=&type=&run=&from=&inbox=` | `runs:read`, server-sent events of the event union |
-| `GET /api/analytics?window=1h` | `runs:read` |
-| `GET /api/journal?agent=&run=&type=&origin=&q=&window=` | `runs:read` |
-| `GET`, `POST /api/schedules`, `DELETE /api/schedules/{name}`, `POST .../pause`, `.../resume`, `.../run` | `schedules:read`, `schedules:write` |
-| `GET /api/alerts`, `POST /api/alerts/{id}/ack`, `GET`, `POST`, `DELETE /api/alert-rules` | `alerts:read`, `alerts:write` |
-| `GET`, `POST /api/knowledge`, `.../{name}/documents`, `GET /api/knowledge/search?q=` | `knowledge:read`, `knowledge:write` |
-| `POST /api/knowledge/{name}/imports`, `PUT .../imports/{id}` | `knowledge:import` (the platform also requires `knowledge:write`) |
+See [`examples/`](examples/) for the agents behind each guide.
 
 ## Development
 
@@ -193,69 +180,24 @@ make dev
 make web
 ```
 
-To keep conversations across restarts, run Postgres in a container and point the backend at it:
-
-```sh
-docker run -d --name humagen-postgres -p 127.0.0.1:5432:5432 \
-  -e POSTGRES_USER=humagen -e POSTGRES_PASSWORD=humagen -e POSTGRES_DB=humagen postgres:17-alpine
-HUMAGEN_POSTGRES_URL='postgres://humagen:humagen@127.0.0.1:5432/humagen?sslmode=disable' make dev
-```
-
-If you use [Tilt](https://docs.tilt.dev/), `make tilt` starts all three and restarts each as you edit. It's optional. See [docs/guides/develop.md](docs/guides/develop.md).
-
 | Task | Command |
 |------|---------|
 | Set up hooks and modules | `make init` |
 | Format, lint and test | `make check` |
-| Test with race detection | `make test` |
-| Web typecheck and tests | `cd apps/console && pnpm typecheck && pnpm test` |
-| Adapter typecheck and tests | `cd packages/adapter && pnpm typecheck && pnpm test` |
-| Slack app lint, typecheck and tests | `cd apps/slack && pnpm exec biome check && pnpm typecheck && pnpm test` |
 | Regenerate the TypeScript client | `make client` |
-| Client typecheck and tests | `make client-check` |
 | Lint the API spec | `make spec-lint` |
-| Regenerate the README and site captures | [Record the four chapter frames](#record-the-chapter-frames), then run `teasr run` |
 
-### Record the chapter frames
-
-Start `make dev-live` with a model provider and run `make web`. Use the
-[examples](examples/) to run a request, a parallel task, a task that pauses
-for approval, and a task with a saved result. Use public or example input
-files so the captures can be published. Leave the approval waiting.
-
-Pass the four resulting conversation IDs to the capture host:
-
-```sh
-SHOWCASE_SESSIONS='{"request":"s_…","parallel":"s_…","approval":"th-…","record":"th-…"}' make showcase-frames
-```
-
-With the host still running, run `teasr run` with teasr 0.24 or later.
-It writes the two themes and sizes for each chapter and the current Agents,
-Usage and Policies screens in `apps/site/src/assets/demo/`. The site and
-README share those images. Set `CHROMIUM` if the capture host should run an
-installed Chromium in place of Chrome.
+See [Develop](docs/guides/develop.md) for Postgres, Tilt, the console, Slack app and client checks, the documentation preview and the README captures.
 
 ## Documentation
 
-The [Humagen guide](https://docs.withhumagen.com/) walks through rendering a local review and opening your first session. The documentation workflow checks the guide on pull requests and publishes changes from `main` to [docs.withhumagen.com](https://docs.withhumagen.com/).
+The guide is published at [docs.withhumagen.com](https://docs.withhumagen.com/) from `docs/`.
 
-Build the documentation from the repository root with [uv](https://docs.astral.sh/uv/). The static site is written to `site/`. The preview command prints the local address.
-
-```sh
-uvx --from zensical==0.1.2 zensical build
-uvx --from zensical==0.1.2 zensical serve
-```
-
-The guide's logo, fonts and colors live in `docs/brand/`, copied from the shared theme in [urmzd.com](https://github.com/urmzd/urmzd.com/tree/main/docs-site/public/brand), so a local preview shows the same theme as the published guide.
-
-- [Roadmap](docs/plans/roadmap.md)
 - [Architecture and status](docs/architecture/overview.md)
-- [API contract and events](docs/reference/api.md)
-- [The spec](docs/reference/spec.md)
-- [saige flow: events, channels, definitions and the Runtime](https://github.com/urmzd/saige/blob/main/docs/architecture/flow-events.md)
-- [Projects](docs/architecture/projects.md)
-- [Agent calls](docs/architecture/agent-calls.md)
-- [Authorization](docs/reference/authorization.md)
+- [How agents call each other](docs/architecture/agent-calls.md)
+- [Permissions](docs/reference/authorization.md)
+- [Roadmap](docs/plans/roadmap.md)
+- [Upgrading from the old name](docs/guides/upgrading-from-warp.md)
 
 ## License
 

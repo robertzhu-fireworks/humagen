@@ -5,11 +5,6 @@ files a person attaches to a message: scanned PDFs, photos and images, and
 audio a model can hear. It separates what it saw from what a document claims
 and from what it infers, and can write its findings to `evidence.md`.
 
-Before #383 this example ran on the Claude Code program with a folder of
-evidence on the host, rendered PDF pages and video frames with its shell, and
-transcribed audio locally with Whisper. That path is gone. This guide says
-what is left.
-
 ## What reaches the model
 
 The model reads what is attached to a message: at most five files and 25 MiB
@@ -37,9 +32,7 @@ chain and checks that a WAV reaches it as audio.
 
 ## What is gone, and what is left for transcription
 
-- **Local transcription is gone.** The Whisper transcription (`mlx-whisper`)
-  ran in the Claude Code program's shell on the host. Humagen has no local
-  transcription.
+- **Local transcription is gone.** Humagen has no local transcription.
 - **A model cannot look at what it extracts itself.** `file_read` and the
   shell return text only, so a page or frame an agent renders with a tool
   never reaches the model as an image. This profile grants neither; its
@@ -102,13 +95,6 @@ agent read PDF pages and images given as uploads and heard a WAV and an MP3;
 an M4A did not reach the model as audio; and the times the model gave for
 speech were unreliable. The first version of this profile, which fell back to
 Anthropic and OpenAI, could not have heard either recording.
-
-The [generated input set](https://raw.githubusercontent.com/urmzd/humagen/3f80e938d748cadb7f2a9e372af0a4f57a54dd1c/docs/assets/session-audit-2026-11-16/media-evidence-inputs/README.md)
-from the earlier check, with its [hash manifest](https://raw.githubusercontent.com/urmzd/humagen/3f80e938d748cadb7f2a9e372af0a4f57a54dd1c/docs/assets/session-audit-2026-11-16/media-evidence-inputs/sources.json),
-holds an image-only PDF, a schematic video, an illustration and a short
-synthetic speech recording. Nothing in it is a real incident or a person's
-recording. Convert the recording to WAV or MP3 before attaching it for a model
-to hear.
 
 Not checked: video, the cloud speech path above, real records, noisy or
 overlapping speech, speaker identity, other languages and long recordings.

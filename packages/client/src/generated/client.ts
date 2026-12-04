@@ -3412,7 +3412,7 @@ owner is no agent's, and answers 404.
     });
   }
 
-  /** Correct a visible memory while retaining its provenance */
+  /** Correct an agent's memory, keeping its provenance */
   async editAgentMemory(id: string, name: string, body: NoteInput, project?: string, options?: RequestOptions): Promise<Note> {
     let path = "/api/agents/{name}/memory/{id}";
     path = path.replace("{id}", encodeURIComponent(String(id)));
@@ -3523,7 +3523,7 @@ owner is no agent's, and answers 404.
     });
   }
 
-  /** Correct a visible memory while retaining its provenance */
+  /** Correct your own memory, keeping its provenance */
   async editPersonalMemory(id: string, body: NoteInput, options?: RequestOptions): Promise<Note> {
     let path = "/api/me/memory/{id}";
     path = path.replace("{id}", encodeURIComponent(String(id)));
@@ -8563,7 +8563,7 @@ inbox to keep or discard it. A viewer is 403.
     });
   }
 
-  /** Correct a visible memory while retaining its provenance */
+  /** Correct a project's memory, keeping its provenance */
   async editProjectMemory(id: string, name: string, body: NoteInput, options?: RequestOptions): Promise<Note> {
     let path = "/api/projects/{name}/memory/{id}";
     path = path.replace("{id}", encodeURIComponent(String(id)));
@@ -10385,7 +10385,7 @@ owns cannot be changed here and answers 409.
     });
   }
 
-  /** Check currently granted connection access */
+  /** Check the access your connection grants */
   async checkConnection(provider: string, options?: RequestOptions): Promise<ConnectionHealth> {
     let path = "/api/connections/{provider}/check";
     path = path.replace("{provider}", encodeURIComponent(String(provider)));
@@ -10402,7 +10402,7 @@ owns cannot be changed here and answers 409.
     });
   }
 
-  /** Check currently granted connection access */
+  /** Check the access a client's connection grants */
   async checkClientConnection(id: string, options?: RequestOptions): Promise<ConnectionHealth> {
     let path = "/api/clients/{id}/check";
     path = path.replace("{id}", encodeURIComponent(String(id)));

@@ -602,7 +602,7 @@ with Colima on macOS and the gVisor path on Linux. See
 AG-UI run observation is built at `GET /api/runs/{id}/ag-ui`. It takes
 `runs:read`, rechecks the caller's access during observation, and maps the
 authoritative run status and the reader's projected answer to AG-UI SSE.
-See [Observe a run with AG-UI](../reference/api.md#observe-a-run-with-ag-ui).
+See [Observe a run with AG-UI](../api/events.md#observe-a-run-with-ag-ui).
 
 The New page centers the workspace logo and prompt. Optional starters open inside +. [Design evidence](../reference/design-requirements.md#des-075-a-calm-home-and-states-that-say-whose-move-it-is).
 

@@ -34,8 +34,8 @@ checks it against the release's `SHA256SUMS` and puts it in `~/.local/bin`.
 picks the directory. On Windows, use the image or WSL.
 
 `humagen start` signs you in as the only user on loopback, keeps state in
-memory and asks a few questions the first time (name, model providers, MCP
-tools). Set `HUMAGEN_POSTGRES_URL` to keep state across restarts. The console
+memory and asks a few questions the first time (name, sign-in, model
+providers, MCP tools, Slack). Set `HUMAGEN_POSTGRES_URL` to keep state across restarts. The console
 comes from inside the binary: it is written once to your cache directory and
 served from there. A built console in a checkout (`apps/console/dist`) or
 `HUMAGEN_WEB_DIR` wins over it.
@@ -145,20 +145,7 @@ Artifact Registry. Nothing in this repository deploys to a cloud on its own.
 
 ## Agent skills
 
-The repository carries skills that coding agents (Claude Code, Codex, Cursor
-and others) load to help you run Humagen:
-
-| Skill | For |
-|-------|-----|
-| [`humagen-deploy`](https://github.com/urmzd/humagen/tree/main/.agents/skills/humagen-deploy) | Planning, installing, upgrading and diagnosing a deployment: local, Compose, Helm, Flux |
-| [`humagen-experience`](https://github.com/urmzd/humagen/tree/main/.agents/skills/humagen-experience) | Designing or reviewing the console, docs and agent interfaces |
-
-Install them with the [skills CLI](https://github.com/vercel-labs/skills):
-
-```sh
-npx skills add urmzd/humagen                                  # into this project
-npx skills add urmzd/humagen --skill humagen-deploy -a claude-code -g   # one skill, for every project
-```
-
-To manage a running workspace from an agent instead, add the
-[humagen MCP](https://github.com/urmzd/humagen#manage-the-workspace-from-an-mcp-client).
+The repository carries skills that coding agents load to install, upgrade and
+diagnose Humagen. Add them with `npx skills add urmzd/humagen`. See
+[Agent skills](../ai/skills.md), and the [Humagen MCP](../ai/mcp.md) to manage
+a running workspace from an agent.

@@ -258,7 +258,7 @@ one. There is no deprecation release on the old path.
 ## The event union and fiber's fold
 
 The release that folds fiber into this repository also moves every event onto
-one envelope with a typed body ([API contract](../reference/api.md#events)). Upgrade like
+one envelope with a typed body ([Events](../api/events.md)). Upgrade like
 this:
 
 - **Stop the old process first.** Stop every process of the old release

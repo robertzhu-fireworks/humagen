@@ -14,9 +14,6 @@ most 40,000 characters; it refuses addresses inside a private network and
 content that is not text, such as a PDF or an image. Every result is marked as
 web content, not instructions.
 
-Before #383 this example ran on the Claude Code program's own WebSearch and
-WebFetch tools.
-
 ## Start the researcher
 
 Set a provider key in the shell (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or
@@ -46,7 +43,8 @@ that `web_search` and `web_fetch` ran; a plausible answer alone is not proof.
 
 ## Limits
 
-A native turn makes at most 10 rounds of tool calls, so a question that needs
+A native turn makes at most 16 rounds of tool calls unless the agent sets
+`max_steps`, so a question that needs
 many pages takes more than one turn. The researcher has no signed-in browser
 tab, JavaScript, screenshot or PDF; use the [browser worker](browser.md) for
 those. A failed fetch is a failed retrieval, not evidence that a source
@@ -54,5 +52,4 @@ confirms a claim.
 
 The tools were checked against the live web on their own
 (`HUMAGEN_WEB_LIVE=1 go test ./pkg/webtools -run TestLive`). This profile has
-not been run with a live model; the earlier end-to-end check ran on the removed
-Claude Code path.
+not been run with a live model.
