@@ -47,12 +47,14 @@ import {
   card,
   dropPointerFocus,
   field,
+  Page,
   Problem,
   pageLede,
   pageTitle,
   primary,
   Segmented,
   SkeletonRows,
+  textAction,
   useStrip,
 } from "./ui.tsx";
 import { VoiceSettings } from "./VoiceSettings.tsx";
@@ -77,6 +79,8 @@ export function Settings({
   prefs,
   prefsRead = "read",
   workspace,
+  workspaceReadFailed,
+  onRetryWorkspace,
   agents,
   projects,
   canAdmin,
@@ -93,6 +97,8 @@ export function Settings({
   prefs: Preferences;
   prefsRead?: PrefsRead;
   workspace: Workspace | null;
+  workspaceReadFailed?: boolean;
+  onRetryWorkspace?: () => void;
   agents: Revision[];
   /** The workspace's project names, for limits. */
   projects: string[];
@@ -154,10 +160,13 @@ export function Settings({
     api
       .saveSettings(next)
       .then(onWorkspace)
-      .catch(fail("The workspace settings could not be saved."));
+      .catch(() =>
+        setProblem("Workspace settings could not be saved. Try changing the setting again."),
+      );
   };
 
   const canGovern = me.permissions.includes("projects:govern");
+  const workspacePage = section === "workspace";
 
   return (
     <div className="humagen-fade flex min-h-0 flex-1 flex-col md:flex-row">
@@ -170,9 +179,21 @@ export function Settings({
         }}
         onNavigate={onNavigate}
       />
-      <div className="aui-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 pt-8 pb-12 md:px-10">
-          <Problem message={problem} />
+      <div
+        className={
+          workspacePage
+            ? "flex min-h-0 min-w-0 flex-1 flex-col"
+            : "aui-scroll min-h-0 flex-1 overflow-y-auto"
+        }
+      >
+        <div
+          className={
+            workspacePage
+              ? "flex min-h-0 min-w-0 flex-1 flex-col"
+              : "mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 pt-8 pb-12 md:px-10"
+          }
+        >
+          {!workspacePage && <Problem message={problem} />}
           {section === "notifications" && (
             <PersonalPreferences section="notifications" onSaved={onPrefs} />
           )}
@@ -331,36 +352,39 @@ export function Settings({
             </>
           )}
 
-          {section === "workspace" && (
-            <>
-              <header className="pb-2">
-                <h1 className={pageTitle}>Workspace</h1>
-                {/* Not a description of the page: why every control on it is off. */}
-                {!canAdmin && <p className={pageLede}>Only an admin can change these.</p>}
-              </header>
-              <section className="flex items-start gap-3 rounded-aui-lg border border-aui-border bg-aui-surface p-4">
-                <ServerIcon size={20} className="mt-0.5 shrink-0 text-aui-muted" />
-                <div className="min-w-0">
-                  <h2 className="text-aui-sm font-medium">
-                    {defaultCopy.preferences.ownershipTitle}
-                  </h2>
-                  <p className="mt-1 text-aui-xs leading-5 text-aui-muted">
-                    {defaultCopy.preferences.ownershipDescription}
-                  </p>
-                </div>
-              </section>
-              {!workspace ? null : (
+          {workspacePage && (
+            <Page title="Workspace" narrow>
+              {!canAdmin && <p className={pageLede}>Only an admin can change these settings.</p>}
+              <Problem message={problem} />
+              {!workspace ? (
+                workspaceReadFailed ? (
+                  <Problem
+                    message="Workspace settings could not be loaded."
+                    action={
+                      <button type="button" className={textAction} onClick={onRetryWorkspace}>
+                        Retry
+                      </button>
+                    }
+                  />
+                ) : (
+                  <SkeletonRows count={4} height="4rem" />
+                )
+              ) : (
                 <>
-                  <section>
+                  <section aria-labelledby="workspace-built-in-agents">
+                    <h2 id="workspace-built-in-agents" className="text-aui-base font-semibold">
+                      Built-in agents
+                    </h2>
                     <SettingsFormRow
                       id="workspace-title-agent"
                       label="Title agent"
                       icon={<BotIcon size={18} />}
-                      description="After a conversation's first turn, this agent is asked to name it. It needs a real model: nothing happens on the offline provider."
+                      description="Names the conversation after its first turn. Requires a configured model."
                     >
                       <NativeSelect
                         id="workspace-title-agent"
-                        aria-label="Naming agent"
+                        name="title_agent"
+                        className="bg-aui-bg text-aui-fg dark:bg-aui-bg"
                         aria-describedby="workspace-title-agent-hint"
                         value={workspace.title_agent}
                         disabled={!canAdmin}
@@ -380,10 +404,12 @@ export function Settings({
                       id="workspace-memory-agent"
                       label="Memory agent"
                       icon={<BrainIcon size={18} />}
-                      description="After each turn, this agent is asked what the answering agent should remember. What it writes is shown on that agent's Memory tab, where anyone who can edit the agent can remove it."
+                      description="After each turn, suggests what the answering agent should remember. People who can edit the agent can remove notes in its Memory tab."
                     >
                       <NativeSelect
                         id="workspace-memory-agent"
+                        name="memory_agent"
+                        className="bg-aui-bg text-aui-fg dark:bg-aui-bg"
                         aria-describedby="workspace-memory-agent-hint"
                         value={workspace.memory_agent}
                         disabled={!canAdmin}
@@ -392,6 +418,31 @@ export function Settings({
                         {agentOptions(
                           agents.map((a) => a.spec.name),
                           "None",
+                        ).map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </SettingsFormRow>
+                    <SettingsFormRow
+                      id="workspace-triage-agent"
+                      label={triageWords.setting}
+                      icon={<BellIcon size={18} />}
+                      description={triageWords.settingDescription}
+                    >
+                      <NativeSelect
+                        id="workspace-triage-agent"
+                        name="triage_agent"
+                        className="bg-aui-bg text-aui-fg dark:bg-aui-bg"
+                        aria-describedby="workspace-triage-agent-hint"
+                        value={workspace.triage_agent}
+                        disabled={!canAdmin}
+                        onChange={(event) => saveWorkspace({ triage_agent: event.target.value })}
+                      >
+                        {agentOptions(
+                          agents.map((a) => a.spec.name),
+                          triageWords.none,
                         ).map((option) => (
                           <option key={option.value} value={option.value}>
                             {option.label}
@@ -412,29 +463,6 @@ export function Settings({
                         disabled={!canAdmin || !workspace.memory_agent}
                         onCheckedChange={(on) => saveWorkspace({ memory_auto_approve: on })}
                       />
-                    </SettingsFormRow>
-                    <SettingsFormRow
-                      id="workspace-triage-agent"
-                      label={triageWords.setting}
-                      icon={<BellIcon size={18} />}
-                      description={triageWords.settingDescription}
-                    >
-                      <NativeSelect
-                        id="workspace-triage-agent"
-                        aria-describedby="workspace-triage-agent-hint"
-                        value={workspace.triage_agent}
-                        disabled={!canAdmin}
-                        onChange={(event) => saveWorkspace({ triage_agent: event.target.value })}
-                      >
-                        {agentOptions(
-                          agents.map((a) => a.spec.name),
-                          triageWords.none,
-                        ).map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
                     </SettingsFormRow>
                   </section>
 
@@ -460,6 +488,8 @@ export function Settings({
                     >
                       <Input
                         id="workspace-history-limit"
+                        name="history_limit"
+                        autoComplete="off"
                         aria-describedby="workspace-history-limit-hint"
                         type="number"
                         min={1000}
@@ -483,9 +513,25 @@ export function Settings({
                     onProblem={setProblem}
                   />
 
+                  <section className="flex items-start gap-3 rounded-aui-lg border border-aui-border bg-aui-surface p-4">
+                    <ServerIcon
+                      aria-hidden="true"
+                      size={20}
+                      className="mt-0.5 shrink-0 text-aui-muted"
+                    />
+                    <div className="min-w-0">
+                      <h2 className="text-aui-sm font-medium">
+                        {defaultCopy.preferences.ownershipTitle}
+                      </h2>
+                      <p className="mt-1 text-aui-xs leading-5 text-aui-muted">
+                        {defaultCopy.preferences.ownershipDescription}
+                      </p>
+                    </div>
+                  </section>
+
                   {/* Projects have their own page. The workspace is the top of their tree. */}
                   <section className={`${card} flex flex-col gap-3`} aria-label="Projects">
-                    <h3 className="text-aui-sm font-medium text-aui-fg">Projects</h3>
+                    <h2 className="text-aui-sm font-medium text-aui-fg">Projects</h2>
                     <p className="text-aui-xs text-aui-muted">
                       Projects are made and changed on their own page. The workspace is the top of
                       the tree: its instructions and notes reach every agent.
@@ -509,7 +555,7 @@ export function Settings({
                   </section>
                 </>
               )}
-            </>
+            </Page>
           )}
 
           {section === "images" && (

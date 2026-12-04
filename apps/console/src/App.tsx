@@ -385,6 +385,7 @@ function Console({
   const [sources, setSources] = useState<Source[]>([]);
   const [suites, setSuites] = useState<SuiteView[]>([]);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [workspaceReadFailed, setWorkspaceReadFailed] = useState(false);
   // Until the saved preferences are read, defaults only draw the page: a save
   // sends every field, so nothing is saved over values not read yet.
   const { prefs, prefsRead, setPrefs, pin, pinProject } = usePreferences();
@@ -476,6 +477,11 @@ function Console({
     };
   }, [can]);
 
+  const loadWorkspace = useCallback(() => {
+    setWorkspaceReadFailed(false);
+    api.settings().then(setWorkspace, () => setWorkspaceReadFailed(true));
+  }, []);
+
   const loadAgents = useCallback(() => {
     if (!can("agents:read")) return;
     // Read again after a failure, the agents are loading once more; a refresh of read ones is not.
@@ -495,17 +501,14 @@ function Console({
         setEnabledIn(r.enabled_in ?? {});
       })
       .catch(() => setAgentRead("error"));
-    api
-      .settings()
-      .then(setWorkspace)
-      .catch(() => {});
+    loadWorkspace();
     if (can("projects:read")) {
       api
         .projectAgents("")
         .then((v) => setWorkspaceDefault(v.default ?? ""))
         .catch(() => {});
     }
-  }, [can]);
+  }, [can, loadWorkspace]);
   const loadInbox = useCallback(() => {
     attention.refresh();
     setInboxTick((t) => t + 1);
@@ -776,6 +779,13 @@ function Console({
   return (
     <AgentProfiles.Provider value={profileOf}>
       <div className="humagen-shell flex h-full min-h-0 overflow-hidden text-aui-fg">
+        <a
+          href="#console-content"
+          inert={drawer || undefined}
+          className={`${primary} absolute top-2 left-2 z-(--aui-z-toast) -translate-y-20 focus:translate-y-0`}
+        >
+          Skip to Content
+        </a>
         <Sidebar
           sessionMode
           changes={tick}
@@ -832,6 +842,8 @@ function Console({
           )}
         </Presence>
         <main
+          id="console-content"
+          tabIndex={-1}
           ref={content}
           data-arriving={arrived ? undefined : ""}
           // Under an open drawer the page can be neither reached nor scrolled.
@@ -1783,6 +1795,8 @@ function Console({
                       prefs={prefs}
                       prefsRead={prefsRead}
                       workspace={workspace}
+                      workspaceReadFailed={workspaceReadFailed}
+                      onRetryWorkspace={loadWorkspace}
                       agents={agents}
                       canAdmin={can("agents:write")}
                       section={route.section}

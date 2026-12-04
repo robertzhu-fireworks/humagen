@@ -748,7 +748,7 @@ export function Composer({
           e.preventDefault();
           send(false);
         }}
-        className="humagen-composer relative flex flex-col gap-1 rounded-[1.25rem] border border-aui-border bg-aui-surface p-1.5 transition-colors focus-within:border-aui-fg motion-reduce:transition-none"
+        className="humagen-composer relative flex flex-col gap-1 rounded-[1.25rem] border border-aui-border bg-aui-surface p-1.5 transition-colors focus-within:border-aui-accent has-[textarea:focus-visible]:ring-2 has-[textarea:focus-visible]:ring-aui-accent/60 motion-reduce:transition-none"
       >
         {mic && (
           <LazyFrame fallback={null} instead={null} resetKey={lit}>
@@ -1038,6 +1038,9 @@ export function Composer({
           )}
           <textarea
             id="composer-input"
+            name="message"
+            autoComplete="off"
+            aria-label="Message"
             ref={input}
             rows={1}
             value={value}

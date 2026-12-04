@@ -1697,6 +1697,8 @@ export function SearchField({
       <input
         ref={inputRef}
         type="search"
+        name="query"
+        autoComplete="off"
         aria-label={label}
         value={value}
         placeholder={placeholder ?? label}

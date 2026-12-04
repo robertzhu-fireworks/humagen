@@ -27,7 +27,11 @@ export function SettingsFormRow({
       className={`flex gap-4 border-b border-aui-border py-4 last:border-b-0 ${compact ? "items-start" : "flex-col sm:flex-row sm:items-start"}`}
     >
       <div className="flex min-w-0 flex-1 items-start gap-3">
-        {icon && <span className="mt-1 shrink-0 text-aui-muted">{icon}</span>}
+        {icon && (
+          <span aria-hidden="true" className="mt-1 shrink-0 text-aui-muted">
+            {icon}
+          </span>
+        )}
         <div className="min-w-0">
           <Label htmlFor={id} className={`min-h-7 ${settingName}`}>
             {label}

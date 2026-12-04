@@ -3732,7 +3732,7 @@ export const defaultCopy = {
       /** The workspace setting that chooses the triage agent. */
       setting: "Triage agent",
       settingDescription:
-        "When an alert opens, this agent is asked for a probable cause, a severity, a next step and related alerts. It only suggests: it never resolves or changes an alert. With none, the rules suggest them.",
+        "Suggests a cause, severity, next step and related alerts. It cannot change alerts. The rules suggest these when no agent is selected.",
       none: "None, the rules suggest",
     },
   },

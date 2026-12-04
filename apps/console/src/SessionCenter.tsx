@@ -6,13 +6,14 @@ import {
   AgentCell,
   AgentTag,
   FilterSelect,
+  follow,
   ItemCard,
   PriorityPill,
-  StatusDot,
   StatusPill,
   Tag,
 } from "./cards.tsx";
 import { type Column, DataTable } from "./DataTable.tsx";
+import { age } from "./format.ts";
 import { type ProjectRef, readableProject } from "./projects.ts";
 import { href, type Route, SESSION_PLACES, type SessionPlaceFilter } from "./route.ts";
 import {
@@ -31,6 +32,7 @@ import { sessionSourceLink } from "./sourceLink.ts";
 import { referenceOf } from "./trace.ts";
 import {
   ago,
+  Empty,
   LoadMore,
   Page,
   Problem,
@@ -207,7 +209,7 @@ function sessionColumns(
       hide: "sm",
       cell: (s) => <AgentCell name={s.agent} shown={agentShown(s.agent)} />,
     },
-    { name: "Status", cell: (s) => <StatusDot status={s.status} /> },
+    { name: "Status", cell: (s) => <StatusPill status={s.status} /> },
     {
       name: "Project",
       hide: "md",
@@ -216,7 +218,20 @@ function sessionColumns(
     { name: "Where", hide: "lg", cell: (s) => <SessionWhere session={s} /> },
     {
       name: "Updated",
-      cell: (s) => <time dateTime={s.updated_at}>{ago(s.updated_at)}</time>,
+      className: "w-20 sm:w-32 whitespace-nowrap tabular-nums",
+      cell: (s) => {
+        const now = Date.now();
+        const relativeTime = ago(s.updated_at, now);
+        return (
+          <time dateTime={s.updated_at} title={relativeTime}>
+            <span className="hidden sm:inline">{relativeTime}</span>
+            <span className="sm:hidden" aria-hidden="true">
+              {age(s.updated_at, now)}
+            </span>
+            <span className="sr-only sm:hidden">{relativeTime}</span>
+          </time>
+        );
+      },
     },
   ];
 }
@@ -238,7 +253,9 @@ export function SessionsPage({
 }) {
   const [sessions, setSessions] = useState<AgentSessionSummary[]>();
   const [next, setNext] = useState("");
-  const [problem, setProblem] = useState<string>();
+  const [problem, setProblem] = useState(false);
+  const [moreProblem, setMoreProblem] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
   const filters = {
     roots: "true",
@@ -253,14 +270,16 @@ export function SessionsPage({
   const loadedKey = useRef("");
   const currentKey = useRef(key);
   currentKey.current = key;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tick and retry request a fresh read
   useEffect(() => {
     let live = true;
     if (loadedKey.current !== key) {
       setSessions(undefined);
       setNext("");
+      setMoreProblem(false);
     }
     loadedKey.current = key;
-    setProblem(undefined);
+    setProblem(false);
     sessionCenter.sessions(JSON.parse(key)).then(
       (r) => {
         if (live) {
@@ -268,23 +287,24 @@ export function SessionsPage({
           setNext(r.next);
         }
       },
-      (e) => {
-        if (live) setProblem(failure(e));
+      () => {
+        if (live) setProblem(true);
       },
     );
     return () => {
       live = false;
     };
-  }, [key, tick]);
+  }, [key, tick, retry]);
   const more = async () => {
     setBusy(true);
+    setMoreProblem(false);
     try {
       const r = await sessionCenter.sessions({ ...filters, after: next });
       if (currentKey.current !== key) return;
       setSessions((old) => [...(old ?? []), ...r.sessions.filter(isRootSession)]);
       setNext(r.next);
-    } catch (e) {
-      setProblem(failure(e));
+    } catch {
+      if (currentKey.current === key) setMoreProblem(true);
     } finally {
       setBusy(false);
     }
@@ -298,29 +318,39 @@ export function SessionsPage({
       (!route.place || placeOfSession(s) === route.place),
   );
   shown.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
+  const filtered = !!(
+    route.status ||
+    route.agent ||
+    route.project ||
+    route.q ||
+    route.place ||
+    route.item
+  );
   return (
     <Page title="Sessions">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="flex flex-wrap items-center gap-3">
         <SearchField
           label="Search sessions"
           value={route.q ?? ""}
           // Typing replaces the address, so Back leaves the page rather than each letter.
           onChange={(q) => go({ ...route, q: q || undefined }, { replace: true })}
-          placeholder="Search by title or agent"
-          className="sm:w-72"
+          placeholder="Search by title or agent…"
+          className="max-sm:w-full sm:w-72"
         />
-        <Segmented<SessionState | "any">
-          label="Session state"
-          value={route.status ?? "any"}
-          options={[
-            { id: "any", label: "Any" },
-            { id: "working", label: "Working" },
-            { id: "waiting", label: "Waiting" },
-            { id: "done", label: "Done" },
-            { id: "failed", label: "Failed" },
-          ]}
-          onChange={(v) => go({ ...route, status: v === "any" ? undefined : v })}
-        />
+        <div className="min-w-0 max-sm:w-full max-sm:[&>fieldset]:w-full">
+          <Segmented<SessionState | "any">
+            label="Session state"
+            value={route.status ?? "any"}
+            options={[
+              { id: "any", label: "Any" },
+              { id: "working", label: "Working" },
+              { id: "waiting", label: "Waiting" },
+              { id: "done", label: "Done" },
+              { id: "failed", label: "Failed" },
+            ]}
+            onChange={(v) => go({ ...route, status: v === "any" ? undefined : v })}
+          />
+        </div>
         <FilterSelect
           label={places.label}
           value={route.place ?? ""}
@@ -341,10 +371,11 @@ export function SessionsPage({
           <span className="inline-flex items-center gap-2 text-aui-sm">
             <a
               href={href({ page: "item", address: route.item })}
-              onClick={(event) => {
-                event.preventDefault();
-                if (route.item) go({ page: "item", address: route.item });
-              }}
+              onClick={(event) =>
+                follow(event, () => {
+                  if (route.item) go({ page: "item", address: route.item });
+                })
+              }
               className="rounded-aui underline decoration-aui-border underline-offset-2 hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
             >
               {places.item(referenceOf(route.item).label)}
@@ -375,9 +406,18 @@ export function SessionsPage({
           </div>
         )}
       </div>
-      <Problem message={problem ?? null} />
+      {problem && (
+        <Problem
+          message="Sessions could not be loaded."
+          action={
+            <button type="button" className={textAction} onClick={() => setRetry((n) => n + 1)}>
+              Retry
+            </button>
+          }
+        />
+      )}
       {!sessions && !problem ? (
-        <SkeletonRows count={4} />
+        <SkeletonRows count={4} height="2.75rem" className="mt-6" />
       ) : shown.length ? (
         <DataTable
           label="Sessions"
@@ -389,9 +429,23 @@ export function SessionsPage({
             onOpen: () => go({ page: "conversation", id: s.id }),
           })}
         />
-      ) : (
-        <p className="text-aui-sm text-aui-muted">No sessions match these filters.</p>
+      ) : problem ? null : (
+        <Empty title={filtered ? "No sessions match these filters" : "No sessions yet"}>
+          <button
+            type="button"
+            className={textAction}
+            onClick={() => go(filtered ? { page: "sessions" } : { page: "new" })}
+          >
+            {filtered ? "Clear Filters" : "New Session"}
+          </button>
+        </Empty>
       )}
+      <output className="sr-only">
+        {sessions && !problem
+          ? `${shown.length} ${shown.length === 1 ? "session" : "sessions"} shown.`
+          : ""}
+      </output>
+      {moreProblem && <Problem message="More sessions could not be loaded. Try Load More again." />}
       {next && <LoadMore busy={busy} onMore={() => void more()} />}
     </Page>
   );
