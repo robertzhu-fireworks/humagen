@@ -7,10 +7,14 @@ info:
     name: Apache-2.0
     identifier: Apache-2.0
   description: |
-    The JSON API, the event stream and the sign-in routes served by
-    `internal/httpapi`. This file is the contract every surface codes against.
+    The JSON API, the event stream and the sign-in routes of a Humagen
+    workspace. To sign in, make a first call, and read errors, paging and
+    limits, start with [Use the API](https://docs.withhumagen.com/api/).
+
+    This file is the contract every surface codes against:
     `internal/httpapi/openapi_test.go` fails when it and the server disagree,
-    and `packages/client` is generated from it. See `docs/reference/api.md`.
+    and `packages/client` is generated from it
+    ([API contract](https://docs.withhumagen.com/reference/api/)).
 
     ## Rules that hold for every `/api` route
 
