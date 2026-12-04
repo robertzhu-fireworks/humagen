@@ -88,3 +88,33 @@ func TestBuiltinSkillsKeepAFullWorkspaceUsable(t *testing.T) {
 		}
 	}
 }
+
+func TestBuiltinSkillsKeepASkillAtItsRevisionLimit(t *testing.T) {
+	p, _ := configured(t, Config{ShipBuiltins: true})
+	const tenant = "acme"
+	scope := library.Scope{Kind: "workspace"}
+	previous := library.Definition{Skill: projects.Skill{
+		Name:         "verify-work",
+		Description:  "Check the saved work.",
+		Instructions: "Read the saved file and check the result.",
+	}}
+	for i := range library.MaxVersions {
+		r, err := p.SkillLibrary.Draft(tenant, builtinSkillOwner, scope, previous, i, nil, p.now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := p.publishBuiltinSkill(tenant, scope, r.Name, r.Version); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := p.EnsureBuiltins(t.Context(), tenant); err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err := p.SkillLibrary.Published(tenant, scope, previous.Name)
+	if err != nil || !ok || got.Version != library.MaxVersions || got.Instructions != previous.Instructions {
+		t.Fatalf("published at capacity: version=%d, instructions=%q, found=%v, err=%v", got.Version, got.Instructions, ok, err)
+	}
+	if _, ok, err := p.SkillLibrary.Published(tenant, scope, "write-handoff"); err != nil || !ok {
+		t.Fatalf("later skill was not seeded: found=%v, err=%v", ok, err)
+	}
+}

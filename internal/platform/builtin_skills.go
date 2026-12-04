@@ -79,8 +79,8 @@ func builtinSkills() []library.Definition {
 // ensureBuiltinSkills gives the workspace each skill the platform ships and
 // keeps it current. It follows the rule the built-in agents do: a skill is
 // created when the workspace has none of its name, and moved to the shipped
-// text only while the platform wrote its latest revision. One a person has
-// revised is theirs and is left as it is.
+// text only while the platform wrote its latest revision and there is room
+// to add a revision. One a person has revised is theirs.
 func (p *Platform) ensureBuiltinSkills(tenant string) error {
 	// A platform that ships no agents (a test's, an embedder's) ships no skills either.
 	if p.SkillLibrary == nil || !p.cfg.ShipBuiltins {
@@ -108,6 +108,10 @@ func (p *Platform) ensureBuiltinSkills(tenant string) error {
 				if err := p.publishBuiltinSkill(tenant, scope, want.Name, latest.Version); err != nil {
 					return err
 				}
+				continue
+			}
+			if expected == library.MaxVersions {
+				// Keep the existing revision usable without discarding history.
 				continue
 			}
 		}
