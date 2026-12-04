@@ -114,7 +114,7 @@ func (m *Manager) saveCredential(ctx context.Context, tenant string, entry crede
 	owner := grant.Transaction.Owner
 	return state.Retry(func() error {
 		if err := m.checkPerson(ctx, tenant, owner); err != nil {
-			return err
+			return errors.Join(err, m.retainForOffboarding(tenant, grant))
 		}
 		entries, version, err := m.credentialIndex(tenant, owner)
 		if err != nil {

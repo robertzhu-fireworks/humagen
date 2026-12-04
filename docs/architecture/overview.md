@@ -587,6 +587,8 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
 
 ## Status
 
+Credential offboarding blocks local access immediately and retries supported provider revocations across restarts. [Offboarding procedures](security.md)
+
 - Agent workflows run configured dependency graphs and bounded swarms through
   the existing attached call path. The definition is pinned to the caller's
   revision. Native run tests exercise parallel branches, conditional routing,

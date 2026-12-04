@@ -18,6 +18,8 @@ import (
 )
 
 type metadata struct {
+	RevocationEndpoint    string   `json:"revocation_endpoint"`
+	RevocationMethods     []string `json:"revocation_endpoint_auth_methods_supported"`
 	KeysURL               string   `json:"jwks_uri"`
 	Scopes                []string `json:"scopes_supported"`
 	Issuer                string   `json:"issuer"`
@@ -30,7 +32,7 @@ type metadata struct {
 
 func (m *Manager) providerMetadata(ctx context.Context, p Provider) (metadata, error) {
 	if p.AuthorizationURL != "" {
-		return metadata{KeysURL: p.AccountKeysURL, Scopes: []string{"openid", "email"}, Issuer: p.Issuer, AuthorizationEndpoint: p.AuthorizationURL, TokenEndpoint: p.TokenURL, Challenges: []string{"S256"}, AuthMethods: []string{"client_secret_post"}}, nil
+		return metadata{RevocationEndpoint: p.RevocationURL, KeysURL: p.AccountKeysURL, Scopes: []string{"openid", "email"}, Issuer: p.Issuer, AuthorizationEndpoint: p.AuthorizationURL, TokenEndpoint: p.TokenURL, Challenges: []string{"S256"}, AuthMethods: []string{"client_secret_post"}}, nil
 	}
 	return m.discover(ctx, p)
 }
@@ -186,6 +188,10 @@ func (m *Manager) discover(ctx context.Context, p Provider) (metadata, error) {
 		}
 		issuer = p.Issuer
 	}
+	return m.issuerMetadata(ctx, issuer)
+}
+
+func (m *Manager) issuerMetadata(ctx context.Context, issuer string) (metadata, error) {
 	if !safeURL(issuer) {
 		return metadata{}, ErrInvalid
 	}

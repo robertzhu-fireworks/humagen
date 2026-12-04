@@ -117,9 +117,9 @@ func DisableSignIn(ctx context.Context, st state.Store, tenant, id string) error
 		}
 		switch status {
 		case "disabled":
-			return nil
+			return st.Write(ctx, signInNamespace, disabledMarker(tenant, id))
 		case "active":
-			return st.Write(ctx, signInNamespace, state.PutAt(tenant, id, []byte(`"disabled"`), rec.Version))
+			return st.Write(ctx, signInNamespace, state.PutAt(tenant, id, []byte(`"disabled"`), rec.Version), disabledMarker(tenant, id))
 		default:
 			return ErrInvalid
 		}

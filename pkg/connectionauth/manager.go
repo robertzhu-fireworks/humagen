@@ -43,12 +43,15 @@ var (
 type Provider struct {
 	// AccountKeysURL pins the signing keys of a native MCP provider.
 	AccountKeysURL string
-	Name           string
-	Resource       string
-	Issuer         string
-	ClientID       string
-	ClientSecret   string
-	Scopes         []string
+	// RevocationURL pins a native RFC 7009 endpoint with grant-scoped effects.
+	// It must share the token endpoint origin. Confidential clients use Basic.
+	RevocationURL string
+	Name          string
+	Resource      string
+	Issuer        string
+	ClientID      string
+	ClientSecret  string
+	Scopes        []string
 	// Native endpoints are fixed deployment configuration. They do not use
 	// MCP discovery or RFC 8707 resource parameters.
 	AuthorizationURL string
@@ -106,6 +109,7 @@ type Manager struct {
 }
 
 type transaction struct {
+	Revocation   *revokeTarget `json:",omitempty"`
 	AccountProof *consentProof `json:",omitempty"`
 	Grant        string
 	Native       bool
@@ -186,6 +190,9 @@ func New(st state.Store, cfg Config) (*Manager, error) {
 	for _, p := range cfg.Providers {
 		if p.Name == "" || len(p.Name) > 63 || !safeURL(p.Resource) || strings.Contains(p.Name, "/") || (p.ClientID != "" && !safeURL(p.Issuer)) {
 			return nil, fmt.Errorf("%w: invalid provider configuration", ErrInvalid)
+		}
+		if p.RevocationURL != "" && (p.AuthorizationURL == "" || grantTarget(metadata{RevocationEndpoint: p.RevocationURL, TokenEndpoint: p.TokenURL}, p.ClientSecret) == nil) {
+			return nil, fmt.Errorf("%w: invalid native revocation endpoint", ErrInvalid)
 		}
 		if p.AccountKeysURL != "" && !safeURL(p.AccountKeysURL) {
 			return nil, fmt.Errorf("%w: invalid provider signing keys URL", ErrInvalid)
@@ -313,7 +320,7 @@ func (m *Manager) begin(ctx context.Context, tenant, person, owner, provider str
 	}
 	nonceText := base64.RawURLEncoding.EncodeToString(nonce)
 	verifier := oauth2.GenerateVerifier()
-	tx := transaction{AccountProof: proof, Grant: nonceText, Native: p.AuthorizationURL != "", Owner: owner, Provider: provider, Person: person, Resource: p.Resource, Issuer: md.Issuer, ClientID: clientID, ClientSecret: clientSecret, TokenURL: md.TokenEndpoint, AuthStyle: style, Verifier: verifier, Expires: m.now().Add(10 * time.Minute), Binding: bindingDigest(binding), Revoke: p.Revoke}
+	tx := transaction{Revocation: grantTarget(md, clientSecret), AccountProof: proof, Grant: nonceText, Native: p.AuthorizationURL != "", Owner: owner, Provider: provider, Person: person, Resource: p.Resource, Issuer: md.Issuer, ClientID: clientID, ClientSecret: clientSecret, TokenURL: md.TokenEndpoint, AuthStyle: style, Verifier: verifier, Expires: m.now().Add(10 * time.Minute), Binding: bindingDigest(binding), Revoke: p.Revoke}
 	// The state hash is stored with the encrypted transaction. It is not a key
 	// supplied by the callback and cannot select another person's record.
 	pending := struct {
@@ -504,7 +511,13 @@ func (m *Manager) CompleteFor(ctx context.Context, tenant, person, owner, provid
 	if err != nil {
 		return err
 	}
-	if err = m.records.Put(tenant, key, encrypted); err != nil {
+	if err = state.Retry(func() error {
+		batch := m.records.Batch()
+		if err := m.changeAccount(batch, tenant, key, &encrypted); err != nil {
+			return err
+		}
+		return batch.Commit()
+	}); err != nil {
 		return err
 	}
 	if provider != "workspace-slack" {
@@ -699,6 +712,11 @@ func (m *Manager) exchange(ctx context.Context, tenant, person, owner, provider,
 		return transaction{}, nil, nil, ErrReconnect
 	}
 	if err := m.checkPerson(ctx, tenant, tx.Person); err != nil {
+		if tx.Binding == "" {
+			err = errors.Join(err, m.retainForOffboarding(tenant, account{Transaction: tx, Token: *tok}))
+		} else {
+			m.revoke(ctx, tx, tok.AccessToken)
+		}
 		return transaction{}, nil, nil, err
 	}
 	tx.Verifier = ""
@@ -857,7 +875,9 @@ func (m *Manager) Disconnect(tenant, person, provider string) error {
 		return ErrInvalid
 	}
 	batch := m.records.Batch()
-	batch.Delete(tenant, recordKey("account", person, provider))
+	if err := m.changeAccount(batch, tenant, recordKey("account", person, provider), nil); err != nil {
+		return err
+	}
 	if old, err := m.records.Lookup(tenant, recordKey("pending", person, provider)); err == nil {
 		m.dropPending(batch, tenant, old)
 	} else if !errors.Is(err, state.ErrNotFound) {

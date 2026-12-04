@@ -1845,6 +1845,9 @@ func (p *Platform) Run(ctx context.Context) error {
 			}
 		},
 	}
+	if p.cfg.RequirePrimaryPerson && p.ConnectionAuth != nil {
+		singletons["credential offboarding"] = p.runCredentialOffboarding
+	}
 	for _, t := range p.sinks.Triggers() {
 		// The clock fires schedules: once per deployment. Every other
 		// trigger is a webhook surface, which must accept on every process

@@ -673,7 +673,13 @@ humagen authz disable-person -tenant TENANT PERSON_ID
 
 Humagen checks the stored status when a browser reuses a session and when a worker requests a personal credential.
 Workspace OAuth tokens also depend on the person who granted consent.
-Disabling the binding prevents future use in Humagen. Revoke issued tokens at their provider to invalidate external copies.
+Disabling the binding prevents future use in Humagen. The elected leader checks disabled people at startup and every five minutes.
+For supported OAuth servers, it submits both refresh and access tokens to the issuer's RFC 7009 endpoint.
+Humagen retains the encrypted grant after a network failure and retries after restart.
+The worker reports counts for acknowledged grants, pending retries and grants requiring manual revocation.
+Connectors without a trusted grant-scoped revocation endpoint require provider-side action.
+Verify the affected account and the scope before revoking a native grant.
+Google revocation affects the account's grants across all OAuth clients in its project. [Google's revocation documentation](https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke)
 Requests already sent to a provider can finish. Cloud Identity suspension alone does not yet update Humagen's stored status.
 
 Readiness (`/readyz`) waits for a fresh key set from Google, since nobody can

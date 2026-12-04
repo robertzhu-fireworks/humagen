@@ -81,3 +81,44 @@ func TestOffboardingIsTenantScopedAndMissingStatusFailsClosed(t *testing.T) {
 		t.Fatalf("missing status was accepted: %q, %v", got, err)
 	}
 }
+
+func TestDisabledDirectoryImportsEarlierLifecycleRecords(t *testing.T) {
+	st := state.NewMemory()
+	ctx := t.Context()
+	dir, err := Open(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := dir.SignIn(ctx, "one", "issuer", "old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	active, err := dir.SignIn(ctx, "one", "issuer", "active")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = st.Write(ctx, signInNamespace, state.Put("one", old, []byte(`"disabled"`))); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]int{}
+	visit := func(tenant, id string) { seen[tenant+"/"+id]++ }
+	if err = dir.EachDisabled(ctx, visit); err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) != 1 || seen["one/"+old] != 1 {
+		t.Fatal("did not import exactly the earlier disablement")
+	}
+	if err = DisableSignIn(ctx, st, "one", active); err != nil {
+		t.Fatal(err)
+	}
+	if err = DisableSignIn(ctx, st, "one", active); err != nil {
+		t.Fatal(err)
+	}
+	clear(seen)
+	if err = dir.EachDisabled(ctx, visit); err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) != 2 || seen["one/"+old] != 1 || seen["one/"+active] != 1 {
+		t.Fatal("disablements missing or duplicated")
+	}
+}
