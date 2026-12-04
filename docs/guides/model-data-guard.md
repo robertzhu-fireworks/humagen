@@ -91,3 +91,23 @@ go test -race -count=1 ./internal/dataguard ./internal/app -run 'Test(OnlyExplic
 The test exercises the provider call, the pinned model, mutual TLS, audit output, and a guard outage. The synthetic recall set covers selected examples. Production claims about missed PII require a representative labeled evaluation. Creator-only cryptography still needs integration. The application and detector currently see raw inputs in memory.
 
 Protected deployments block voice recordings, spoken answers, live voice, and browser dictation across all projects. Administrators can remove a saved voice credential while the policy blocks its use. Voice requires local recognition and guarded text before it can be enabled here.
+
+## Creator device vault
+
+The device vault is available to trusted clients through `@humagen/client/device-vault`. The deployed console and guard still process plaintext.
+Deliver the client independently of the deployment operator. An operator who controls its JavaScript can read plaintext during use.
+
+1. Obtain the tenant and person ID from the verified primary sign-in.
+2. Enroll a device-bound passkey on the trusted client's origin. Its authenticator must support user verification and the WebAuthn PRF extension.
+3. Call `createDeviceEnvelope` with the verified owner and enrolled credential ID. Keep the returned envelope in device-local storage.
+4. Call `sealVaultValue` with the envelope, category, full HMAC token and value. Send only the sealed row to storage.
+5. Use `openVaultValue` for a local reveal. Each reveal requires a fresh passkey assertion.
+
+AES-256-GCM authenticates the origin, tenant, person, category and token for each value. Use fewer than 2³² seals per person key.
+The passkey PRF and HKDF-SHA-256 protect the random person key. [WebAuthn PRF extension](https://www.w3.org/TR/webauthn-3/#prf-extension)
+
+For optional paper recovery, call `createPaperRecovery` after the creator requests a copy. Anyone holding the printed key can recover this vault.
+Keep the printout and its print job outside deployment storage, logs and backups.
+Use `restorePaperRecovery` with the original owner, trusted origin and a replacement device-bound passkey.
+Verify an existing row before replacing the local envelope.
+Erasure requires destroying all envelope copies usable with surviving passkeys and every printed recovery copy.
