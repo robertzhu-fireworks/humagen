@@ -3570,11 +3570,10 @@ export const defaultCopy = {
      * place: it says so, and says who gives them one. A deployment that has
      * more to promise says its own, as "splash.soon" in branding.copy.
      */
-    soon: "You do not have a role in this workspace yet. Ask an admin for one.",
-    signedInAs: (name: string) => `Signed in as ${name}.`,
+    soon: "You’re signed in. A workspace admin needs to grant you access.",
     signOut: "Sign Out",
-    /** The line under the name once a person has signed out, with the way back in at the foot. */
-    signedOut: "You are signed out.",
+    /** The line under the name when there is no session, with Sign In at the foot. */
+    signedOut: "You’re not signed in.",
     signIn: "Sign In",
     /** In place of the console when the server cannot be reached, with a way to try again. */
     unreachable: "The platform is not reachable. Check your connection, then try again.",

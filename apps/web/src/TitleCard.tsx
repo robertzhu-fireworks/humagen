@@ -1,45 +1,64 @@
 import { defaultCopy } from "@humagen/components";
 import { HumagenMark } from "@humagen/web/HumagenMark";
-import { type CSSProperties, type ReactNode, useEffect } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import type { Branding } from "./api.ts";
 import { BrandMark } from "./BrandMark.tsx";
-import { CARD_LIFT, CARD_MARK } from "./boot.ts";
+import { CARD_LIFT, CARD_MARK, CARD_NAME, CARD_NAME_GAP } from "./boot.ts";
+import { servedBranding } from "./branding.ts";
+import { TitleIntro } from "./pages.ts";
 import { syncThemeColor } from "./standalone.ts";
 import { primary } from "./ui.tsx";
 
+const cardName =
+  "text-[calc(var(--splash-mark)*var(--splash-name))] leading-none font-semibold tracking-tight text-aui-fg";
+
 /*
- * The title card: every page Humagen shows in place of the console. The
- * person has no role yet (Splash), has signed out or could not sign in
- * (SignedOut), or the platform is not reachable. One layout for all of
- * them, so they read as one family: the mark, the name and one line stand
- * on the page's centre line, and what to do is at its foot.
- *
- * The mark stands still, where the first paint's mark landed (boot.ts): the
- * card continues from that frame and never plays it again. A card waits on
- * a person, so nothing on it moves; Splash alone reveals its name once
- * (`reveal`, in its own file, so the shell carries none of it).
- *
- * A workspace with a logo of its own shows that logo, still, and never
- * Humagen's mark. Where its logo cannot be drawn (`markless`: signed out of
- * a workspace whose logo is behind sign-in, or the platform not reachable),
- * the place is kept empty.
+ * The title card: every page in place of the console (no role, signed out,
+ * a sign-in that did not finish, the platform not reachable), one layout:
+ * the mark, the name and one line on the centre line, what to do at the foot.
+ * The mark stands still where the first paint's landed (boot.ts); after Sign
+ * Out and on Splash it plays the friendly intro (TitleIntro.tsx). A logo of
+ * the workspace's own is drawn still; one that cannot be (`markless`) leaves
+ * its place empty.
  */
 export function TitleCard({
   branding,
   line,
   markless = false,
-  reveal,
   children,
 }: {
   branding: Branding;
   line: string;
   markless?: boolean;
-  /** Splash's one reveal of its name: its stylesheet, and the parts take its classes. */
+  children: ReactNode;
+}) {
+  const mark = markless ? null : branding.logo ? (
+    <BrandMark branding={branding} fill />
+  ) : (
+    <HumagenMark />
+  );
+  return (
+    <CardFrame branding={branding} line={line} mark={mark}>
+      {children}
+    </CardFrame>
+  );
+}
+
+/** The card's layout. With `reveal`, the intro's stylesheet, its parts move. */
+export function CardFrame({
+  branding,
+  line,
+  mark,
+  reveal,
+  children,
+}: {
+  branding: Branding;
+  line: string;
+  mark: ReactNode;
   reveal?: string;
   children: ReactNode;
 }) {
-  // The console sets the theme from a person's settings. Nobody here has
-  // any to read, so the page follows the device.
+  // No settings to read here: the page follows the device.
   useEffect(() => {
     const root = document.documentElement;
     const media = window.matchMedia("(prefers-color-scheme: dark)");
@@ -52,53 +71,62 @@ export function TitleCard({
     return () => media.removeEventListener("change", apply);
   }, []);
 
-  const own = Boolean(branding.logo);
-  const moving = reveal !== undefined && !own;
+  const moving = reveal !== undefined;
   return (
     <main
       className="relative flex h-full flex-col items-center justify-center overflow-clip px-6 text-center"
-      // The mark is 6rem on a phone and grows with the page to 8.5rem. The
-      // line keeps room for two lines, so a longer one never moves the mark:
-      // every card puts it where the first paint's mark stands (CARD_LIFT).
-      style={{ "--splash-mark": CARD_MARK, "--splash-lift": CARD_LIFT } as CSSProperties}
+      // The line keeps room for two lines, so the mark stays at CARD_LIFT.
+      style={
+        {
+          "--splash-mark": CARD_MARK,
+          "--splash-lift": CARD_LIFT,
+          "--splash-name": CARD_NAME,
+          "--splash-name-gap": CARD_NAME_GAP,
+        } as CSSProperties
+      }
     >
       {moving && <style>{reveal}</style>}
-      <div className="flex flex-col items-center">
+      <div className={`${moving ? "splash-card" : ""} flex flex-col items-center`}>
         <span className="grid size-[var(--splash-mark)] place-items-center [&>svg]:size-full">
-          {markless ? null : own ? <BrandMark branding={branding} fill /> : <HumagenMark />}
+          {mark}
         </span>
-        <div className="relative mt-[calc(var(--splash-mark)*0.36)]">
-          <h1
-            className={`${moving ? "splash-name" : ""} text-[calc(var(--splash-mark)*0.54)] leading-none font-semibold tracking-tight text-aui-fg`}
-          >
-            {branding.name}
-          </h1>
+        <div
+          className={`${moving ? "splash-name-flight relative" : ""} mt-[calc(var(--splash-mark)*var(--splash-name-gap))]`}
+        >
+          <h1 className={`${moving ? "splash-name" : ""} ${cardName}`}>{branding.name}</h1>
           {moving && (
             <span
               aria-hidden="true"
-              className="splash-rule pointer-events-none absolute inset-x-0 top-1/2 -mt-px h-0.5 rounded-full bg-aui-fg opacity-0"
-            />
+              className={`splash-name-soft pointer-events-none absolute inset-0 hidden opacity-0 blur-[0.2rem] motion-safe:block ${cardName}`}
+            >
+              {branding.name}
+            </span>
           )}
         </div>
         <p
-          className={`${moving ? "splash-soon" : ""} mt-6 min-h-12 max-w-md text-aui-base leading-6 text-balance text-aui-muted`}
+          className={`${moving ? "splash-soon" : ""} mt-4 min-h-12 max-w-md text-aui-base leading-6 text-balance text-aui-muted`}
         >
           {line}
         </p>
       </div>
-      <div
-        className={`${moving ? "splash-foot" : ""} absolute inset-x-6 bottom-8 flex flex-wrap items-center justify-center gap-3 text-aui-sm text-aui-muted`}
-      >
+      {/* There from the first frame, below the cubes. */}
+      <div className="absolute inset-x-6 bottom-8 flex flex-wrap items-center justify-center gap-3 text-aui-sm text-aui-muted">
         {children}
       </div>
     </main>
   );
 }
 
-/**
- * The card once a person has signed out, or when a sign-in did not finish:
- * the name, the line that says which, and the way back in, still.
- */
+export function preloadSignOutIntro(branding?: Branding | null) {
+  if (
+    !branding?.logo &&
+    !servedBranding().logo &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    void TitleIntro.preload();
+}
+
+/** Signed out. Still after a failed sign-in, with a logo, or before the intro is read. */
 export function SignedOut({
   branding,
   signIn,
@@ -111,11 +139,23 @@ export function SignedOut({
   markless?: boolean;
 }) {
   const words = defaultCopy.splash;
+  // A late read must not replace the focused link on the still card.
+  const [intro] = useState(TitleIntro.loaded);
+  const said = line ?? words.signedOut;
+  const way = (
+    <a className={primary} href={signIn}>
+      {words.signIn}
+    </a>
+  );
+  if (!intro || line !== undefined || markless || branding.logo)
+    return (
+      <TitleCard branding={branding} line={said} markless={markless}>
+        {way}
+      </TitleCard>
+    );
   return (
-    <TitleCard branding={branding} line={line ?? words.signedOut} markless={markless}>
-      <a className={primary} href={signIn}>
-        {words.signIn}
-      </a>
-    </TitleCard>
+    <TitleIntro branding={branding} line={said}>
+      {way}
+    </TitleIntro>
   );
 }
