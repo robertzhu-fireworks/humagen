@@ -587,6 +587,12 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
 
 ## Status
 
+- Built-in skills include `/recover-context`, `/verify-work` and
+  `/write-handoff`. The entry agent carries decisions and scope forward.
+  Writer, analyst and reviewer instructions require evidence before reporting
+  completion. [Personal work profiles](../rfcs/0018-personal-work-profiles.md)
+  proposes scoped preference import and approved environment setup.
+
 - Agent workflows run configured dependency graphs and bounded swarms through
   the existing attached call path. The definition is pinned to the caller's
   revision. Native run tests exercise parallel branches, conditional routing,

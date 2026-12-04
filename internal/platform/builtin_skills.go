@@ -25,11 +25,18 @@ var skillCreatorInstructions string
 //go:embed builtin_skills/agent-creator.md
 var agentCreatorInstructions string
 
+//go:embed builtin_skills/recover-context.md
+var recoverContextInstructions string
+
+//go:embed builtin_skills/verify-work.md
+var verifyWorkInstructions string
+
+//go:embed builtin_skills/write-handoff.md
+var writeHandoffInstructions string
+
 // builtinSkills are the skills every workspace starts with, in its workspace
-// scope, so the chat bar's / menu is never empty: skill-creator drafts a
-// skill from a description of a task, for the person to save, and
-// agent-creator designs an agent with the person and saves it through the
-// reviewed change flow where the agent running it may (Home's Build an Agent).
+// scope. People can invoke them from the chat bar's / menu without installing
+// an agent package. A skill uses the running agent's existing tool grants.
 func builtinSkills() []library.Definition {
 	return []library.Definition{{
 		Skill: projects.Skill{
@@ -45,14 +52,35 @@ func builtinSkills() []library.Definition {
 			ArgumentHint: "what the agent should do",
 			Instructions: strings.TrimSpace(agentCreatorInstructions),
 		},
+	}, {
+		Skill: projects.Skill{
+			Name:         "recover-context",
+			Description:  "Finds earlier decisions and checks current state. Use it when picking up prior work or asking what was decided and why.",
+			ArgumentHint: "topic or project to recover",
+			Instructions: strings.TrimSpace(recoverContextInstructions),
+		},
+	}, {
+		Skill: projects.Skill{
+			Name:         "verify-work",
+			Description:  "Checks a result against the request and reports the evidence. Use it to verify a change, an artifact or a claim.",
+			ArgumentHint: "result and expected behavior",
+			Instructions: strings.TrimSpace(verifyWorkInstructions),
+		},
+	}, {
+		Skill: projects.Skill{
+			Name:         "write-handoff",
+			Description:  "Writes a handoff that someone can resume. Use it to pass a task to another person, agent or session.",
+			ArgumentHint: "work and intended recipient",
+			Instructions: strings.TrimSpace(writeHandoffInstructions),
+		},
 	}}
 }
 
 // ensureBuiltinSkills gives the workspace each skill the platform ships and
 // keeps it current. It follows the rule the built-in agents do: a skill is
 // created when the workspace has none of its name, and moved to the shipped
-// text only while the platform wrote its latest revision. One a person has
-// revised is theirs and is left as it is.
+// text only while the platform wrote its latest revision and there is room
+// to add a revision. One a person has revised is theirs.
 func (p *Platform) ensureBuiltinSkills(tenant string) error {
 	// A platform that ships no agents (a test's, an embedder's) ships no skills either.
 	if p.SkillLibrary == nil || !p.cfg.ShipBuiltins {
@@ -82,10 +110,14 @@ func (p *Platform) ensureBuiltinSkills(tenant string) error {
 				}
 				continue
 			}
+			if expected == library.MaxVersions {
+				// Keep the existing revision usable without discarding history.
+				continue
+			}
 		}
 		drafted, err := p.SkillLibrary.Draft(tenant, builtinSkillOwner, scope, want, expected, nil, p.now())
-		if errors.Is(err, library.ErrConflict) {
-			// Another replica, or a person, wrote it first.
+		if errors.Is(err, library.ErrConflict) || errors.Is(err, library.ErrCapacity) {
+			// A concurrent write won, or the workspace has no room.
 			continue
 		}
 		if err != nil {
