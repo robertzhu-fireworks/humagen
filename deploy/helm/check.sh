@@ -182,6 +182,19 @@ assert container["args"] == ["authz", "sync-google-directory", "-tenant=acme", "
 assert "envFrom" not in container
 assert container["env"] == [{"name": "HUMAGEN_POSTGRES_URL", "valueFrom": {
     "secretKeyRef": {"name": "sync-db", "key": "HUMAGEN_POSTGRES_URL"}}}]
+assert "volumes" not in pod and "volumeMounts" not in container
+
+with_ca = render(*directory, "--set", "googleDirectory.postgresCAConfigMap=sync-db-ca")
+job = next(d for d in with_ca if d["kind"] == "CronJob")
+pod = job["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+assert pod["volumes"] == [{"name": "directory-postgres-ca", "configMap": {
+    "name": "sync-db-ca", "items": [{"key": "ca.crt", "path": "ca.crt"}]}}]
+assert pod["containers"][0]["volumeMounts"] == [{"name": "directory-postgres-ca",
+    "mountPath": "/etc/humagen/directory-postgres", "readOnly": True}]
+for deployment in (d for d in with_ca if d["kind"] == "Deployment"):
+    volumes = deployment["spec"]["template"]["spec"].get("volumes", [])
+    assert all(v.get("configMap", {}).get("name") != "sync-db-ca" for v in volumes)
+
 for account in ["default", "humagen", "humagen-browser", "humagen-data-guard"]:
     bad = subprocess.run([helm, "template", "humagen", chart, "-f", chart + "/ci/default-values.yaml",
                           *directory, "--set", "googleDirectory.serviceAccountName=" + account], capture_output=True, text=True)

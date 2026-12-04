@@ -688,6 +688,12 @@ googleDirectory:
   postgresSecret: directory-sync-db
 ```
 
+For a direct Cloud SQL connection, verify the database certificate.
+Create a ConfigMap with the instance's CA certificate under `ca.crt` and set `googleDirectory.postgresCAConfigMap` to its name.
+The job mounts this file at `/etc/humagen/directory-postgres/ca.crt`.
+For Cloud SQL with a unique per-instance CA, set `sslmode=verify-ca` and `sslrootcert=/etc/humagen/directory-postgres/ca.crt` in the job's PostgreSQL URL.
+For a shared CA, use `sslmode=verify-full` with the database's certificate DNS name. [Cloud SQL server identity verification](https://docs.cloud.google.com/sql/docs/postgres/configure-ssl-instance#server-identity-verification)
+
 **Provision the directory database login**
 
 Use PostgreSQL 17. Wait for Humagen to create `public.warp_state`.

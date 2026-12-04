@@ -229,6 +229,8 @@ googleDirectory:
   # Existing dedicated workload identity and Secret for a tenant-bound database login.
   serviceAccountName: ""
   postgresSecret: ""
+  # Optional ConfigMap with the database CA certificate under ca.crt.
+  postgresCAConfigMap: ""
 podLabels: {}
 
 podSecurityContext:
