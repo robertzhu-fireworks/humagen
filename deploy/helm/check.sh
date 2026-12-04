@@ -159,10 +159,15 @@ def platforms(docs):
     return list(yaml.safe_load_all(cm["data"]["humagen.yaml"]))[1:]
 # A guard identity must be unique even when the app uses an existing account.
 guard_name = "humagen-data-guard"
-guard = ["--set", "dataGuard.enabled=true", "--set", "dataGuard.image=local/guard:test",
+guard = ["--set", "dataGuard.enabled=true", "--set", "dataGuard.image=local/guard@sha256:" + "a" * 64,
          "--set", "dataGuard.destinations[0]=local:hashing", "--set", "dataGuard.modelClaim=model",
          "--set", "dataGuard.clientTLSSecret=client", "--set", "dataGuard.serverTLSSecret=server",
          "--set", "dataGuard.policySecret=policy"]
+for setting, reason in [("dataGuard.image=local/guard:test", "SHA-256 digest"),
+                        ("dataGuard.serverTLSSecret=client", "distinct client and server TLS Secrets")]:
+    bad = subprocess.run([helm, "template", "humagen", chart, "-f", chart + "/ci/default-values.yaml",
+                          *guard, "--set", setting], capture_output=True, text=True)
+    assert bad.returncode and reason in bad.stderr, bad.stderr
 assert not any(d["metadata"]["name"] == guard_name for d in render())
 guard_docs = render(*guard, "-f", chart + "/ci/scale-values.yaml")
 account = next(d for d in guard_docs if d["kind"] == "ServiceAccount" and d["metadata"]["name"] == guard_name)
@@ -174,6 +179,16 @@ for d in guard_docs:
         if pod.get("serviceAccountName") == guard_name:
             assert pod["automountServiceAccountToken"] is False
             users.append(d["metadata"]["name"])
+        else:
+            container = pod["containers"][0]
+            assert {"-require-chat-guard", "-require-embedding-guard"} <= set(container["args"])
+            env = {e["name"]: e.get("value") for e in container["env"]}
+            assert env["HUMAGEN_DATA_GUARD_URL"] == "https://" + guard_name + ":8443"
+            mounts = {m["mountPath"]: m for m in container["volumeMounts"]}
+            client_mount = mounts[env["HUMAGEN_DATA_GUARD_TLS"]]
+            assert client_mount["readOnly"]
+            secrets = {v["name"]: v["secret"]["secretName"] for v in pod["volumes"] if "secret" in v}
+            assert secrets[client_mount["name"]] == "client" and "server" not in secrets.values()
 assert users == [guard_name], users
 bad = subprocess.run([helm, "template", "humagen", chart, "-f", chart + "/ci/default-values.yaml", *guard,
                       "--set", "serviceAccount.create=false", "--set", "serviceAccount.name=" + guard_name], capture_output=True, text=True)

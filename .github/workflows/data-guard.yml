@@ -70,12 +70,10 @@ jobs:
               "https://huggingface.co/openai/privacy-filter/resolve/$revision/$file" \
               --output "$RUNNER_TEMP/guard-model/${file##*/}"
           done
-      - name: Verify the model hashes and run the offline recall gate
+      - name: Verify the shipped guard with the pinned model and mutual TLS
         run: |
           docker build -t humagen-data-guard:test deploy/data-guard
-          docker run --rm --network none --read-only --cap-drop ALL \
-            -v "$RUNNER_TEMP/guard-model:/model:ro" --entrypoint python \
-            humagen-data-guard:test -c 'from detector import Detector; Detector("/model").check_recall("recall.json")'
+          python3 deploy/data-guard/test_container.py humagen-data-guard:test "$RUNNER_TEMP/guard-model"
 
       - uses: actions/setup-go@v5
         with:

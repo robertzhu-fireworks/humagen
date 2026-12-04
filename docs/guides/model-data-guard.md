@@ -9,7 +9,7 @@ The guard uses OpenAI Privacy Filter Q4 and pattern checks. It verifies the mode
 1. Build the image with `docker build -t <registry>/humagen-data-guard:<tag> deploy/data-guard`.
 2. Populate a read-only model volume with the three files below. Store each file at the root of the volume using its basename. The detector checks SHA-256 against the constants in `detector.py`.
 3. Issue the server certificate for the guard Service DNS name. Create separate server and client TLS Secrets. Each Secret contains `tls.crt`, `tls.key`, and `ca.crt`. The server trusts only the workload client CA. The workloads trust only the guard server CA. Restart pods after rotating identities.
-4. Configure the chart values below. Set the image to the published digest. Use exact provider destinations. The OpenAI-compatible embedder uses its full embeddings URL. Vertex uses its configured API base URL. The local hashing embedder uses `local:hashing`.
+4. Configure the chart values below. Set the image to the published SHA-256 digest. Use separate client and server TLS Secrets. Use exact provider destinations. The OpenAI-compatible embedder uses its full embeddings URL. Vertex uses its configured API base URL. The local hashing embedder uses `local:hashing`.
 5. Enforce Kubernetes NetworkPolicy in the cluster. The chart permits ingress from this release's API and workers. The guard has no outbound network access or mounted service account token.
 
 | Model artifact | Pinned source |

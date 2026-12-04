@@ -1,6 +1,8 @@
 {{- if (default dict .Values.dataGuard).enabled }}
 {{- $name := include "humagen.dataGuardName" . }}
 {{- $g := .Values.dataGuard }}
+{{- if not (regexMatch "^[^[:space:]@]+@sha256:[0-9a-f]{64}$" (default "" $g.image)) }}{{ fail "dataGuard.image must pin the tested image by SHA-256 digest" }}{{ end }}
+{{- if and $g.clientTLSSecret (eq $g.clientTLSSecret $g.serverTLSSecret) }}{{ fail "data guard requires distinct client and server TLS Secrets" }}{{ end }}
 {{- if not $g.destinations }}{{ fail "dataGuard.destinations must list allowed model destinations" }}{{ end }}
 {{- if eq $name (include "humagen.serviceAccountName" .) }}{{ fail "data guard requires a different service account from the API and worker" }}{{ end }}
 apiVersion: v1
@@ -31,7 +33,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: guard
-          image: {{ required "dataGuard.image is required" $g.image | quote }}
+          image: {{ $g.image | quote }}
           ports: [{name: mtls, containerPort: 8443}]
           env:
             - {name: GUARD_POLICY_FILE, value: /policy/policy.json}

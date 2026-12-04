@@ -8,7 +8,6 @@ import subprocess
 import sys
 from wsgiref.simple_server import make_server, WSGIRequestHandler
 
-from service import create_app
 
 
 def openssl(root, *args):
@@ -28,6 +27,8 @@ def make_certs(root):
 
 
 def main():
+    from service import create_app
+
     root, model, *destinations = sys.argv[1:]
     root = Path(root)
     os.environ.update(GUARD_MODEL_DIR=model, GUARD_DESTINATIONS=json.dumps(destinations), TMPDIR=str(root))
