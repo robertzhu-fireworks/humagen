@@ -1,0 +1,23 @@
+{
+  "name": "@humagen/bakeoff-video",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "node --require ./loopback.cjs ./node_modules/@remotion/cli/remotion-cli.js studio src/index.ts --disable-git-source",
+    "render": "node --require ./loopback.cjs ./node_modules/@remotion/cli/remotion-cli.js render src/index.ts HumagenProduct --is-production=false",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans": "5.3.0",
+    "@remotion/cli": "4.0.548",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "remotion": "4.0.548"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "typescript": "6.0.3"
+  }
+}
