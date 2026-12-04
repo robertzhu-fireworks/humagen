@@ -18069,7 +18069,7 @@ components:
     VoiceSettings:
       description: What voice a workspace has, and the largest recording taken.
       type: object
-      required: [transcribe, speak, max_bytes, live]
+      required: [browser_dictation, transcribe, speak, max_bytes, live]
       properties:
         browser_dictation: {type: boolean, description: Browser speech recognition is permitted for this deployment.}
         transcribe: {type: boolean}
