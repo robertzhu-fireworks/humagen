@@ -14,13 +14,12 @@ import { Button } from "@humagen/renderweb/ui/button";
 import { Input } from "@humagen/renderweb/ui/input";
 import { Label as FieldLabel } from "@humagen/renderweb/ui/label";
 import { NativeSelect } from "@humagen/renderweb/ui/native-select";
-import { Switch } from "@humagen/renderweb/ui/switch";
 import { Textarea } from "@humagen/renderweb/ui/textarea";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import type { PersonalPreferences as Personal } from "../../../packages/client/src/generated/types.ts";
 import { ApiError, api, type Preferences } from "./api.ts";
 import { PersonalAgents } from "./PersonalAgents.tsx";
-import { SettingsFormRow } from "./SettingsFormRow.tsx";
+import { SettingsFormRow, SettingsSwitchRow } from "./SettingsFormRow.tsx";
 import { Page, Problem, SkeletonRows } from "./ui.tsx";
 
 function PreferenceRow({
@@ -40,16 +39,16 @@ function PreferenceRow({
 }) {
   const id = useId();
   return (
-    <SettingsFormRow id={id} label={label} description={description} icon={icon} compact>
-      <Switch
-        id={id}
-        checked={checked}
-        onCheckedChange={onChange}
-        disabled={disabled}
-        aria-describedby={`${id}-hint`}
-        className="mt-1"
-      />
-    </SettingsFormRow>
+    <SettingsSwitchRow
+      id={id}
+      label={label}
+      description={description}
+      icon={icon}
+      checked={checked}
+      onCheckedChange={onChange}
+      disabled={disabled}
+      switchClassName="mt-1"
+    />
   );
 }
 

@@ -19,7 +19,6 @@ import {
 } from "@humagen/renderweb";
 import { Input } from "@humagen/renderweb/ui/input";
 import { NativeSelect } from "@humagen/renderweb/ui/native-select";
-import { Switch as SettingSwitch } from "@humagen/renderweb/ui/switch";
 import { type FormEvent, Fragment, type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { doing } from "./access.ts";
 import {
@@ -39,7 +38,12 @@ import { PersonalPreferences } from "./PersonalPreferences.tsx";
 import type { PrefsRead } from "./preferences.ts";
 import { RouterSettings } from "./RouterSettings.tsx";
 import { href, type Route, type SettingsSection } from "./route.ts";
-import { SettingsFormRow, settingHint, settingName } from "./SettingsFormRow.tsx";
+import {
+  SettingsFormRow,
+  SettingsSwitchRow,
+  settingHint,
+  settingName,
+} from "./SettingsFormRow.tsx";
 import { Avatar, linked, workspaceSettingsRoute } from "./settingsLinks.tsx";
 import {
   agentOptions,
@@ -286,22 +290,16 @@ export function Settings({
               {read && prefs.personal && (
                 // The row keeps its own padding, so the card adds none above or below it.
                 <section className={`${card} py-0`}>
-                  <SettingsFormRow
+                  <SettingsSwitchRow
                     id="suggest-skills"
                     label={defaultCopy.personalPreferences.suggestSkills}
                     description={defaultCopy.personalPreferences.suggestSkillsHint}
-                    compact
-                  >
-                    <SettingSwitch
-                      id="suggest-skills"
-                      aria-describedby="suggest-skills-hint"
-                      checked={prefs.personal.suggest_skills ?? false}
-                      onCheckedChange={(on) =>
-                        prefs.personal &&
-                        savePrefs({ personal: { ...prefs.personal, suggest_skills: on } })
-                      }
-                    />
-                  </SettingsFormRow>
+                    checked={prefs.personal.suggest_skills ?? false}
+                    onCheckedChange={(on) =>
+                      prefs.personal &&
+                      savePrefs({ personal: { ...prefs.personal, suggest_skills: on } })
+                    }
+                  />
                 </section>
               )}
             </>
@@ -399,20 +397,14 @@ export function Settings({
                         ))}
                       </NativeSelect>
                     </SettingsFormRow>
-                    <SettingsFormRow
+                    <SettingsSwitchRow
                       id="workspace-memory-approve"
                       label="Keep what the memory agent writes without asking"
                       description="Off, every note it writes waits for a person to approve it. On, notes for the workspace and company projects still wait for someone who can govern projects. Notes that carry personal data are refused either way."
-                      compact
-                    >
-                      <SettingSwitch
-                        id="workspace-memory-approve"
-                        aria-describedby="workspace-memory-approve-hint"
-                        checked={workspace.memory_auto_approve}
-                        disabled={!canAdmin || !workspace.memory_agent}
-                        onCheckedChange={(on) => saveWorkspace({ memory_auto_approve: on })}
-                      />
-                    </SettingsFormRow>
+                      checked={workspace.memory_auto_approve}
+                      disabled={!canAdmin || !workspace.memory_agent}
+                      onCheckedChange={(on) => saveWorkspace({ memory_auto_approve: on })}
+                    />
                     <SettingsFormRow
                       id="workspace-triage-agent"
                       label={triageWords.setting}
@@ -439,20 +431,14 @@ export function Settings({
                   </section>
 
                   <section>
-                    <SettingsFormRow
+                    <SettingsSwitchRow
                       id="workspace-history"
                       label="Carry the conversation forward"
                       description="Send the agent answering the next turn what was said before it. Off sends only the new message."
-                      compact
-                    >
-                      <SettingSwitch
-                        id="workspace-history"
-                        aria-describedby="workspace-history-hint"
-                        checked={workspace.history === "recent"}
-                        disabled={!canAdmin}
-                        onCheckedChange={(on) => saveWorkspace({ history: on ? "recent" : "none" })}
-                      />
-                    </SettingsFormRow>
+                      checked={workspace.history === "recent"}
+                      disabled={!canAdmin}
+                      onCheckedChange={(on) => saveWorkspace({ history: on ? "recent" : "none" })}
+                    />
                     <SettingsFormRow
                       id="workspace-history-limit"
                       label="Keep at most (characters)"
