@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.257.0 -->
+## 0.257.0 (2026-12-04)
+
+### Features
+
+- **console**: clarify usage, agent settings and feedback (#741) ([602f58b](https://github.com/urmzd/humagen/commit/602f58bec87fe6ab1e491325986d4ffb7d5e6905))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.256.1...v0.257.0)
+
+
 ## 0.256.1 (2026-12-04)
 
 ### Bug Fixes
