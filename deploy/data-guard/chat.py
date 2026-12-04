@@ -4,6 +4,11 @@ import re
 from urllib.parse import urlsplit
 
 
+# Tool declarations and approved result histories contain many short fields.
+# The detector checks each field and still bounds the combined token budget.
+MAX_CHAT_TEXTS = 512
+
+
 def reject():
     raise ValueError("unsupported chat payload")
 
@@ -252,9 +257,11 @@ def chat_texts(destination, document):
                 collect(read_json(value), depth + 1)
         elif type(value) in (int, float):
             texts.append(str(value))
-        if len(texts) > 64:
+        if len(texts) > MAX_CHAT_TEXTS:
             reject()
     collect(root, 0)
     if len(fragments) > 1:
         texts.extend(("".join(fragments), " ".join(fragments)))
+    if len(texts) > MAX_CHAT_TEXTS:
+        reject()
     return texts

@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 from tempfile import gettempdir
 
-from chat import chat_texts, unique
+from chat import MAX_CHAT_TEXTS, chat_texts, unique
 from policy import PolicyFile
 from detector import Detector, MAX_BYTES
 
@@ -49,7 +49,7 @@ def create_app():
             if rules is None or dest not in rules.public:
                 return finish("403 Forbidden")
             texts = chat_texts(dest, req["document"]) if chat else req["texts"]
-            counts = detector.check(texts)
+            counts = detector.check(texts, max_texts=MAX_CHAT_TEXTS) if chat else detector.check(texts)
             allowed = policy.decide(rules, dest, texts, counts)
             print(json.dumps({"destination": dest, "counts": dict(counts)}), flush=True)
             # A projected policy may change or disappear during detector inference.

@@ -2,7 +2,7 @@ import copy
 import json
 import unittest
 
-from chat import chat_texts
+from chat import MAX_CHAT_TEXTS, chat_texts
 
 
 class ToolHistoryTests(unittest.TestCase):
@@ -12,6 +12,21 @@ class ToolHistoryTests(unittest.TestCase):
                 texts = chat_texts(path, json.dumps(body))
                 self.assertIn("argument-value", texts)
                 self.assertIn("result-value", texts)
+
+    def test_tool_schema_fields_use_the_chat_item_budget(self):
+        path, body = self.tool_histories()[0]
+        properties = {f"field_{i}": {"type": "string"} for i in range(24)}
+        body["tools"] = [{"type": "function", "function": {
+            "name": "check_weather", "parameters": {"type": "object", "properties": properties},
+        }}]
+        texts = chat_texts(path, json.dumps(body))
+        self.assertGreater(len(texts), 64)
+        self.assertIn("field_23", texts)
+        self.assertIn("result-value", texts)
+
+        properties.update({f"extra_{i}": {"type": "string"} for i in range(MAX_CHAT_TEXTS)})
+        with self.assertRaises(ValueError):
+            chat_texts(path, json.dumps(body))
 
     def test_media_in_tool_history_is_rejected(self):
         chat, responses, anthropic, google = self.tool_histories()

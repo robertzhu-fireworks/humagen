@@ -127,9 +127,10 @@ func (p *Platform) resolveCallPart(ctx context.Context, tenant string, part call
 // callExecutor adapts explicit helper messages to the turn's history and
 // request. It composes the sandbox; it never owns an agent loop.
 type callExecutor struct {
-	checkPerson func(context.Context, runtime.Request, event.Envelope) error
-	bind        func(context.Context, runtime.Request) func()
-	inner       turn.Runtime
+	protectedChat bool
+	checkPerson   func(context.Context, runtime.Request, event.Envelope) error
+	bind          func(context.Context, runtime.Request) func()
+	inner         turn.Runtime
 	// resolve puts in place what the platform decides about the pinned
 	// definition before the turn reads it: a workspace's model policy for
 	// the one an agent names, the knowledge sources the run's project chain
@@ -298,7 +299,7 @@ func (e callExecutor) Turn(ctx context.Context, def turn.Pinned, in turn.Input, 
 			// A call is told when its tree was asked (prompts.MetaRequestedAt),
 			// the one trigger context it keeps: it is rendered into the text
 			// the journal records, so a replay sends the same bytes.
-			if at := wire.Meta(in.Trigger)[prompts.MetaRequestedAt]; at != "" {
+			if at := wire.Meta(in.Trigger)[prompts.MetaRequestedAt]; at != "" && !e.protectedChat {
 				req.Text = native.RequestText(req.Text, map[string]string{prompts.MetaRequestedAt: at})
 			}
 			// Provenance belongs in the journal, not in the model's prompt.
@@ -385,8 +386,16 @@ func (e callExecutor) Turn(ctx context.Context, def turn.Pinned, in turn.Input, 
 	if ours {
 		req.Resume, in.Resume = nil, nil
 	}
-	ctx = runtime.WithRequest(ctx, req)
 	ctx = context.WithValue(ctx, operationRequestKey{}, req)
+	if e.protectedChat {
+		modelRequest := req
+		modelRequest.Meta = chatRequestContext(req.Meta)
+		in.Trigger = wire.Clone(in.Trigger)
+		wire.SetContext(&in.Trigger, chatRequestContext(wire.ContextOf(in.Trigger)))
+		ctx = runtime.WithRequest(ctx, modelRequest)
+	} else {
+		ctx = runtime.WithRequest(ctx, req)
+	}
 	var failed failedCalls
 	watched := send
 	send = func(ctx context.Context, b event.Body) error {

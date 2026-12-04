@@ -70,21 +70,22 @@ class Detector:
                     counts[LABELS[(int(label) - 1) // 4]] += 1
         return +counts
 
-    def check(self, texts):
-        if not isinstance(texts, list) or not 1 <= len(texts) <= MAX_TEXTS:
+    def check(self, texts, *, max_texts=MAX_TEXTS):
+        if not isinstance(texts, list) or not 1 <= len(texts) <= max_texts:
             raise ValueError("batch limit")
         if any(not isinstance(text, str) for text in texts):
             raise ValueError("invalid text")
         if sum(len(text.encode("utf-8")) for text in texts) > MAX_BYTES:
             raise ValueError("batch limit")
         found = Counter()
-        for text in texts:
-            found.update(self.classify(text))
         if len(texts) > 1:
             # The destination sees the whole batch, including identifiers
-            # split across adjacent entries. Reject oversized combined input.
+            # split across adjacent entries. Check both complete inputs first
+            # so an oversized request stops before per-field inference.
             found.update(self.classify("".join(texts)))
             found.update(self.classify(" ".join(texts)))
+        for text in texts:
+            found.update(self.classify(text))
         return found
 
     def check_recall(self, path):

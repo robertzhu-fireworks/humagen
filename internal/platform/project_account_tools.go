@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
@@ -61,10 +62,15 @@ func (p *Platform) projectAccountTools(ctx context.Context, req runtime.Request,
 	}
 	accounts := map[string]connectionauth.Credential{}
 	for _, c := range creds {
-		if c.Provider == server.OAuth && c.Resource == server.URL && slices.Contains(pinned, c.ID) && slices.Contains(live, c.ID) {
-			// Including the stable ID prevents a label reused after disconnect from
-			// retargeting an approved or resumed call.
-			accounts[c.Label+"/"+c.ID] = c
+		pinnedIndex := slices.Index(pinned, c.ID)
+		if c.Provider == server.OAuth && c.Resource == server.URL && pinnedIndex >= 0 && slices.Contains(live, c.ID) {
+			selector := c.Label + "/" + c.ID
+			if p.cfg.ProtectedChat != nil {
+				// Index the durable run's full allow-list. Disconnecting or
+				// removing another account cannot move this account's selector.
+				selector = fmt.Sprintf("%s #%d", c.Label, pinnedIndex+1)
+			}
+			accounts[selector] = c
 		}
 	}
 	if len(accounts) == 0 {
@@ -102,9 +108,23 @@ func (t *projectAccountTool) Execute(ctx context.Context, args map[string]any) (
 	return mcptools.TextProjection(result), err
 }
 
+// selectedAccount accepts a legacy selector from a parked tool call as long
+// as the exact credential is still eligible. Only the run's aliases are offered.
+func (t *projectAccountTool) selectedAccount(selector string) (connectionauth.Credential, bool) {
+	if cred, ok := t.accounts[selector]; ok {
+		return cred, true
+	}
+	for _, cred := range t.accounts {
+		if selector == cred.Label+"/"+cred.ID {
+			return cred, true
+		}
+	}
+	return connectionauth.Credential{}, false
+}
+
 func (t *projectAccountTool) ExecuteRich(ctx context.Context, args map[string]any) (result saigetypes.ToolResult, resultErr error) {
 	selector, _ := args["account"].(string)
-	cred, ok := t.accounts[selector]
+	cred, ok := t.selectedAccount(selector)
 	if !ok {
 		return result, ErrForbidden
 	}

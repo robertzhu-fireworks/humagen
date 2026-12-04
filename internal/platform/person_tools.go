@@ -384,7 +384,7 @@ func (t *personServerTool) declaration() SystemTool {
 func (t *personServerTool) approvalPrompt(q ApprovalCall) string {
 	if named, ok := t.Tool.(*projectAccountTool); ok {
 		selector, _ := q.Call.Arguments["account"].(string)
-		if cred, ok := named.accounts[selector]; ok {
+		if cred, ok := named.selectedAccount(selector); ok {
 			return fmt.Sprintf("Allow %s to use %s with account %s (%s)?", q.Request.Agent(), q.Tool, cred.Label, cred.ID)
 		}
 		return "The requested account is unavailable. Reject this call."
