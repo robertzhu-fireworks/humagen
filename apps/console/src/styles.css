@@ -792,13 +792,48 @@ button.humagen-tick:focus-visible {
     overflow: hidden;
   }
 }
-.humagen-composer-menu[data-leaving="true"] [data-plus-menu] {
-  pointer-events: none;
-  animation: aui-pop-out 110ms var(--aui-ease-leave) forwards;
+.humagen-composer-menu [data-plus-menu],
+.humagen-workspace-settings .humagen-page-column {
+  animation: none;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .humagen-session-filters fieldset button:not(:focus-visible) {
+    transition: transform 140ms var(--aui-ease-arrive);
+  }
+  .humagen-session-filters fieldset button:not(:focus-visible):active {
+    transform: scale(0.97);
+  }
+
+  .humagen-composer-menu[data-pointer-open="true"] [data-plus-menu] {
+    transition: transform 160ms var(--aui-ease-arrive), opacity 160ms var(--aui-ease-arrive);
+  }
+
+  @starting-style {
+    .humagen-composer-menu[data-pointer-open="true"] [data-plus-menu] {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+    .humagen-composer-menu[data-pointer-open="true"] .humagen-composer-sheet {
+      transform: translateY(0.75rem);
+    }
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .humagen-workspace-agents [data-slot="native-select-icon"] {
+    transition: transform 125ms var(--aui-ease-arrive);
+  }
+  .humagen-workspace-agents select:not(:disabled):hover:not(:focus-visible) + [data-slot="native-select-icon"] {
+    transform: translateY(2px);
+  }
+  .humagen-workspace-agents select:focus-visible + [data-slot="native-select-icon"] {
+    transition: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .humagen-inspector-dock { transition: none; }
-  .humagen-composer-menu[data-leaving="true"] [data-plus-menu] { animation: none; }
 }
 .humagen-slide-frame { container-type: inline-size; width: 100%; }
 .humagen-native-slide { position: relative; display: flex; flex-direction: column; gap: 2cqw; aspect-ratio: 16 / 9; overflow: auto; border: 1px solid var(--aui-border); border-radius: 8px; background: var(--aui-surface); padding: 5cqw; color: var(--aui-fg); }

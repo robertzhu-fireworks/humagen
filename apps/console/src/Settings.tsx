@@ -47,6 +47,7 @@ import {
   card,
   dropPointerFocus,
   field,
+  Page,
   Problem,
   pageLede,
   pageTitle,
@@ -170,9 +171,21 @@ export function Settings({
         }}
         onNavigate={onNavigate}
       />
-      <div className="aui-scroll min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 pt-8 pb-12 md:px-10">
-          <Problem message={problem} />
+      <div
+        className={
+          section === "workspace"
+            ? "humagen-workspace-settings flex min-h-0 flex-1 flex-col"
+            : "aui-scroll min-h-0 flex-1 overflow-y-auto"
+        }
+      >
+        <div
+          className={
+            section === "workspace"
+              ? "contents"
+              : "mx-auto flex w-full max-w-3xl flex-col gap-4 px-5 pt-8 pb-12 md:px-10"
+          }
+        >
+          {section !== "workspace" && <Problem message={problem} />}
           {section === "notifications" && (
             <PersonalPreferences section="notifications" onSaved={onPrefs} />
           )}
@@ -332,12 +345,9 @@ export function Settings({
           )}
 
           {section === "workspace" && (
-            <>
-              <header className="pb-2">
-                <h1 className={pageTitle}>Workspace</h1>
-                {/* Not a description of the page: why every control on it is off. */}
-                {!canAdmin && <p className={pageLede}>Only an admin can change these.</p>}
-              </header>
+            <Page title="Workspace" narrow>
+              <Problem message={problem} />
+              {!canAdmin && <p className={pageLede}>Only an admin can change these.</p>}
               <section className="flex items-start gap-3 rounded-aui-lg border border-aui-border bg-aui-surface p-4">
                 <ServerIcon size={20} className="mt-0.5 shrink-0 text-aui-muted" />
                 <div className="min-w-0">
@@ -349,9 +359,11 @@ export function Settings({
                   </p>
                 </div>
               </section>
-              {!workspace ? null : (
+              {!workspace ? (
+                <SkeletonRows count={3} height="6rem" />
+              ) : (
                 <>
-                  <section>
+                  <section className="humagen-workspace-agents">
                     <SettingsFormRow
                       id="workspace-title-agent"
                       label="Title agent"
@@ -509,7 +521,7 @@ export function Settings({
                   </section>
                 </>
               )}
-            </>
+            </Page>
           )}
 
           {section === "images" && (

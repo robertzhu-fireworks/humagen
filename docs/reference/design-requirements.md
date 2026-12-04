@@ -774,6 +774,12 @@ its project icon and name, with no dropdown caret.
 Acceptance: rapid drawer close/reopen, immediate focus return, nested keyboard
 navigation, reduced motion, desktop dock reflow and narrow project metadata.
 
+The motion bake-off adds brief pointer feedback to the Sessions state filter,
+an anchored entrance to the composer Add menu, and a hover cue to Workspace
+agent selects. The menu opens immediately from the keyboard. Reduced motion
+removes all three cues. Sessions reuses the shared status pill.
+
+
 Conversation pin writes are serialized while the display updates optimistically.
 Confirmed saves replay later pending operations; a refused save rolls back only
 its own operation. Focus recovery and visibility of the active older

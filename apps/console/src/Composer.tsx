@@ -37,7 +37,7 @@ import {
   withMention,
   withoutMention,
 } from "./tags.ts";
-import { AgentMark, button, composerIconControl, Presence, primary } from "./ui.tsx";
+import { AgentMark, button, composerIconControl, primary } from "./ui.tsx";
 import {
   canRecord,
   MAX_RECORDING_MS,
@@ -251,9 +251,9 @@ export function Composer({
   const recorder = useRef<MediaRecorder | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const [menu, setMenu] = useState(false);
-  const [menuEpoch, setMenuEpoch] = useState(0);
-  const showMenu = () => {
-    if (!menu) setMenuEpoch((epoch) => epoch + 1);
+  const [pointerMenu, setPointerMenu] = useState(false);
+  const showMenu = (fromPointer = false) => {
+    setPointerMenu(fromPointer);
     setMenu(true);
   };
   const closeMenu = () => {
@@ -850,29 +850,22 @@ export function Composer({
             )}
           </ul>
         )}
-        {plus && (
-          <Presence when={menu} ms={130}>
-            {(leaving) => (
-              <div
-                key={menuEpoch}
-                data-plus-panel
-                inert={leaving}
-                aria-hidden={leaving || undefined}
-                data-leaving={leaving}
-                className="humagen-composer-menu contents"
-              >
-                {plus.menu(
-                  closeMenu,
-                  () => {
-                    setMenu(false);
-                    picker.current?.click();
-                  },
-                  () => setMenu(false),
-                  value,
-                )}
-              </div>
+        {plus && menu && (
+          <div
+            data-plus-panel
+            data-pointer-open={pointerMenu}
+            className="humagen-composer-menu contents"
+          >
+            {plus.menu(
+              closeMenu,
+              () => {
+                setMenu(false);
+                picker.current?.click();
+              },
+              () => setMenu(false),
+              value,
             )}
-          </Presence>
+          </div>
         )}
         {queuePlace === undefined && <QueueStrip queue={queue} />}
         {sessionPick && mentionsIn(value, [sessionPick.agent]).length > 0 && (
@@ -1021,7 +1014,7 @@ export function Composer({
               aria-haspopup="dialog"
               aria-expanded={menu}
               title={`${defaultCopy.chat.plus} (${defaultCopy.chat.plusShortcut(/Mac|iPhone|iPad/.test(navigator.platform))})`}
-              onClick={() => (menu ? closeMenu() : showMenu())}
+              onClick={(event) => (menu ? closeMenu() : showMenu(event.detail > 0))}
             >
               <Glyph d={PLUS} />
             </button>

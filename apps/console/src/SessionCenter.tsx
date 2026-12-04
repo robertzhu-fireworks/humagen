@@ -8,7 +8,6 @@ import {
   FilterSelect,
   ItemCard,
   PriorityPill,
-  StatusDot,
   StatusPill,
   Tag,
 } from "./cards.tsx";
@@ -207,7 +206,7 @@ function sessionColumns(
       hide: "sm",
       cell: (s) => <AgentCell name={s.agent} shown={agentShown(s.agent)} />,
     },
-    { name: "Status", cell: (s) => <StatusDot status={s.status} /> },
+    { name: "Status", className: "w-24", cell: (s) => <StatusPill status={s.status} /> },
     {
       name: "Project",
       hide: "md",
@@ -300,7 +299,7 @@ export function SessionsPage({
   shown.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   return (
     <Page title="Sessions">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="humagen-session-filters flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <SearchField
           label="Search sessions"
           value={route.q ?? ""}
