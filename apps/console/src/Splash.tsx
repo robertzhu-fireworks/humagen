@@ -1,5 +1,5 @@
 import { defaultCopy } from "@humagen/components";
-import type { Branding, Me } from "./api.ts";
+import type { Branding } from "./api.ts";
 import { TitleCard } from "./TitleCard.tsx";
 import { IntroCard } from "./TitleIntro.tsx";
 import { button } from "./ui.tsx";
@@ -16,24 +16,12 @@ import { button } from "./ui.tsx";
  * logo, still. So does anyone who asked for less motion.
  */
 
-export function Splash({
-  me,
-  branding,
-  onSignOut,
-}: {
-  me: Me;
-  branding: Branding;
-  onSignOut: () => void;
-}) {
+export function Splash({ branding, onSignOut }: { branding: Branding; onSignOut: () => void }) {
   const words = defaultCopy.splash;
-  const who = me.principal.name || me.principal.email || me.principal.subject;
   const out = (
-    <>
-      <span>{words.signedInAs(who)}</span>
-      <button type="button" className={button} onClick={onSignOut}>
-        {words.signOut}
-      </button>
-    </>
+    <button type="button" className={button} onClick={onSignOut}>
+      {words.signOut}
+    </button>
   );
   return branding.logo ? (
     <TitleCard branding={branding} line={words.soon}>

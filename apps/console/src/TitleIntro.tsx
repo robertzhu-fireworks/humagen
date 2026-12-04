@@ -9,10 +9,9 @@ import { CardFrame } from "./TitleCard.tsx";
  * arrives once, as a film title does (MarkIntro): four cubes with eyes fly
  * in, look at each other, go round clockwise, turn so their blank faces
  * land, and are the mark as their shadows fade. No flare; black and white.
- * It arrives at the centre of the page. Then a line is drawn under the mark,
- * from its middle out; it turns over and the name is on it. The card
- * settles, the line rises, and after that nothing moves. The way out or in
- * is at the foot from the first frame, below anywhere the cubes fly.
+ * Once the cubes land, the mark lifts and the name flies out beneath it.
+ * They settle together, then the line appears. The way out or in is at the
+ * foot from the first frame, below anywhere the cubes fly.
  *
  * Every rule is inside the no-preference query: with less motion the card is
  * its last frame, the mark still.
@@ -20,32 +19,23 @@ import { CardFrame } from "./TitleCard.tsx";
 
 /** When the act is over and the mark stands, in milliseconds. The reveal is timed from it. */
 const REST = markIntroRest;
+const SETTLE_MS = 680;
 
 export const introReveal = `
 @media (prefers-reduced-motion: no-preference) {
-  .splash-card { animation: splash-settle 1100ms cubic-bezier(0.65, 0, 0.35, 1) ${REST + 150}ms both; }
-  .splash-rule {
-    animation:
-      splash-rule 520ms cubic-bezier(0.65, 0, 0.35, 1) ${REST + 200}ms both,
-      splash-edge 620ms cubic-bezier(0.5, 0, 0.2, 1) ${REST + 780}ms forwards;
-  }
-  .splash-name { animation: splash-flip 620ms cubic-bezier(0.5, 0, 0.2, 1) ${REST + 780}ms both; }
-  .splash-soon { animation: splash-rise 700ms cubic-bezier(0.22, 1, 0.36, 1) ${REST + 1500}ms both; }
+  .splash-card { animation: splash-settle ${SETTLE_MS}ms cubic-bezier(0.3, 0.7, 0.25, 1) ${REST}ms both; }
+  .splash-name-mask { animation: splash-mask ${SETTLE_MS}ms ${REST}ms backwards; }
+  .splash-name { animation: splash-arrive ${SETTLE_MS}ms cubic-bezier(0.3, 0.7, 0.25, 1) ${REST}ms both; }
+  .splash-soon { animation: splash-rise 440ms cubic-bezier(0.22, 1, 0.36, 1) ${REST + SETTLE_MS + 80}ms both; }
 }
 /* The card begins with the mark alone at the centre of the page. */
 @keyframes splash-settle { from { translate: 0 var(--splash-lift); } }
-/* The line is drawn from its middle out. */
-@keyframes splash-rule { from { opacity: 1; scale: 0 1; } to { opacity: 1; scale: 1 1; } }
-/* It turns over about its own length, away from the viewer, and is edge on to nothing. */
-@keyframes splash-edge {
-  from { opacity: 1; transform: perspective(40rem) rotateX(0deg); }
-  to { opacity: 0; transform: perspective(40rem) rotateX(90deg); }
-}
-/* The name turns up about the same line, from edge on to face on. */
-@keyframes splash-flip {
-  0% { opacity: 0; transform: perspective(40rem) rotateX(-90deg); }
-  1% { opacity: 1; transform: perspective(40rem) rotateX(-89deg); }
-  100% { opacity: 1; transform: perspective(40rem) rotateX(0deg); }
+/* The top edge conceals the name as it emerges from under the mark. */
+@keyframes splash-mask { from, to { clip-path: inset(-0.25rem -0.75rem -0.75rem); } }
+@keyframes splash-arrive {
+  0% { opacity: 0; translate: 0 -110%; scale: 0.94; }
+  76% { opacity: 1; translate: 0 0.05em; scale: 1; }
+  100% { opacity: 1; translate: 0 0; scale: 1; }
 }
 @keyframes splash-rise { from { opacity: 0; translate: 0 6px; } }
 `;

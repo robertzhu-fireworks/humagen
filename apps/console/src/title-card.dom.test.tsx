@@ -99,6 +99,22 @@ test("signed out, a deployment's own logo brands the card, and Humagen's mark is
   assert.equal(document.querySelector("main svg.hm-mark"), null, "Humagen's mark is drawn");
 });
 
+test("a signed-out visitor can choose Sign In and keep their destination", async () => {
+  const path = "/messages/session-123?tab=history";
+  window.history.replaceState(null, "", path);
+  boot();
+  net = stubFetch({ "GET /api/me": () => new Response("{}", { status: 401 }) });
+  render(<App />);
+
+  await screen.findByText(defaultCopy.splash.signedOut);
+  const signIn = screen.getByRole<HTMLAnchorElement>("link", { name: defaultCopy.splash.signIn });
+  const target = new URL(signIn.href);
+  assert.equal(target.pathname, "/auth/login");
+  assert.equal(target.searchParams.get("return_to"), path);
+  assert.equal(window.location.pathname, "/messages/session-123");
+  await gone();
+});
+
 test("sign-out shows its card without waiting on the intro and keeps focus if it loads late", async () => {
   window.history.replaceState(null, "", "/");
   let finish = () => {};
@@ -112,11 +128,12 @@ test("sign-out shows its card without waiting on the intro and keeps focus if it
     "POST /auth/logout": () => undefined,
   });
   render(<App />);
-  fireEvent.click(await screen.findByRole("button", { name: defaultCopy.splash.signOut }));
+  const signOut = await screen.findByRole("button", { name: defaultCopy.splash.signOut });
+  assert.equal(screen.queryByText(/Signed in as|Nell/), null);
+  fireEvent.click(signOut);
 
   const signIn = await screen.findByRole("link", { name: defaultCopy.splash.signIn });
   assert.ok(net.seen.some((request) => request.path === "/auth/logout"));
-  assert.equal(screen.queryByText(defaultCopy.splash.signedInAs("Nell")), null);
   assert.equal(document.querySelector("main .mark-intro"), null);
   signIn.focus();
 

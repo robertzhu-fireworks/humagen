@@ -174,15 +174,8 @@ export function App({
       })
       .catch((e) => {
         if (e instanceof ApiError && e.status === 401) {
-          // Arriving signed out goes straight to sign-in. Signing out, below,
-          // does not, or a provider that remembers the person would sign them
-          // straight back in. Nor does coming back from a sign-in that did
-          // not finish: another would end the same way, so the card says why.
-          if (problem) {
-            setSession({ state: "signed-out", problem });
-            return;
-          }
-          window.location.assign(signInUrl());
+          // Let a signed-out visitor choose when to go to the identity provider.
+          setSession({ state: "signed-out", problem });
           return;
         }
         setSession({ state: "error", message: defaultCopy.splash.unreachable });
@@ -229,8 +222,7 @@ export function App({
     setSession({ state: "signed-out", markless: Boolean(branding.logo) && !servedBranding().logo });
   };
   // Signed in, and no rule grants a role: there is no console to show.
-  if (noRole(session.me))
-    return <Splash me={session.me} branding={session.branding} onSignOut={signOut} />;
+  if (noRole(session.me)) return <Splash branding={session.branding} onSignOut={signOut} />;
   return (
     <>
       <Console me={session.me} branding={session.branding} onSignOut={signOut} />
