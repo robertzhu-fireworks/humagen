@@ -1,0 +1,59 @@
+---
+import { mark } from "../lib/console";
+---
+
+<div class="hero-model" data-hero-model="fallback" aria-hidden="true">
+  <span class="hero-model-fallback" set:html={mark(88)} />
+  <canvas></canvas>
+</div>
+
+<script>
+  const host = document.querySelector<HTMLElement>("[data-hero-model]");
+  const canvas = host?.querySelector("canvas");
+  const context = canvas?.getContext("webgl2", {
+    alpha: true,
+    antialias: true,
+    powerPreference: "low-power",
+  });
+
+  if (host && canvas && context) {
+    import("../lib/heroModel")
+      .then(({ showHeroModel }) => showHeroModel(host, canvas, context))
+      .catch(() => {
+        host.dataset.heroModel = "fallback";
+      });
+  }
+</script>
+
+<style>
+  .hero-model {
+    position: relative;
+    display: grid;
+    grid-area: model;
+    width: min(70vw, 17rem);
+    aspect-ratio: 1;
+    place-items: center;
+  }
+
+  @media (min-width: 52rem) {
+    .hero-model {
+      width: min(100%, 28rem);
+    }
+  }
+
+  .hero-model canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    visibility: hidden;
+  }
+
+  .hero-model[data-hero-model="ready"] canvas {
+    visibility: visible;
+  }
+
+  .hero-model[data-hero-model="ready"] .hero-model-fallback {
+    visibility: hidden;
+  }
+</style>

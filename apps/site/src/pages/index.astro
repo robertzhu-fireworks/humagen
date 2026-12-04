@@ -1,8 +1,9 @@
 ---
 import type { ImageMetadata } from "astro";
+import HeroModel from "../components/HeroModel.astro";
 import { actions, docs, hero, journey, pages, site } from "../content/site";
 import Base from "../layouts/Base.astro";
-import { markIntro, primaryButton } from "../lib/console";
+import { primaryButton } from "../lib/console";
 import { ogImage } from "../lib/og";
 
 const jsonLd = {
@@ -36,23 +37,18 @@ const chapters = journey.chapters.map((chapter) => ({
 ---
 
 <Base page={pages.home} jsonLd={jsonLd}>
-  <script is:inline slot="head">
-    try {
-      if (sessionStorage.getItem("humagen:intro")) document.documentElement.classList.add("intro-seen");
-      else sessionStorage.setItem("humagen:intro", "1");
-    } catch {}
-    addEventListener("pagehide", () => document.documentElement.classList.add("intro-seen"));
-  </script>
   <div class="landing">
     <section class="landing-intro" aria-labelledby="hero-title">
-      <div class="landing-card">
-        <div class="landing-mark" aria-hidden="true" set:html={markIntro()} />
-        <h1 id="hero-title" class="humagen-display">{hero.title}</h1>
-        <p class="landing-lede">{hero.lede}</p>
-        <div class="landing-actions">
-          <a class={primaryButton} href={docs.href}>{actions.docs}</a>
-          <a class="site-link" href="#request-title">{actions.run}</a>
+      <div class="landing-hero">
+        <div class="landing-card">
+          <h1 id="hero-title" class="humagen-display">{hero.title}</h1>
+          <p class="landing-lede">{hero.lede}</p>
+          <div class="landing-actions">
+            <a class={primaryButton} href={docs.href}>{actions.docs}</a>
+            <a class="site-link" href="#request-title">{actions.run}</a>
+          </div>
         </div>
+        <HeroModel />
       </div>
     </section>
 
@@ -106,3 +102,35 @@ const chapters = journey.chapters.map((chapter) => ({
     }
   </div>
 </Base>
+
+<style>
+  .landing-hero {
+    display: grid;
+    width: min(100%, 70rem);
+    grid-template-areas: "model" "copy";
+    justify-items: center;
+    gap: 0.75rem;
+  }
+
+  .landing-card {
+    grid-area: copy;
+  }
+
+  @media (min-width: 52rem) {
+    .landing-hero {
+      grid-template-areas: "copy model";
+      grid-template-columns: minmax(0, 1fr) minmax(0, 0.86fr);
+      align-items: center;
+      gap: clamp(2rem, 4vw, 5rem);
+    }
+
+    .landing-card {
+      justify-items: start;
+      text-align: start;
+    }
+
+    .landing-card .landing-actions {
+      justify-content: start;
+    }
+  }
+</style>
