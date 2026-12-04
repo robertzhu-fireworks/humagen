@@ -252,6 +252,16 @@ export function Composer({
   const form = useRef<HTMLFormElement>(null);
   const [menu, setMenu] = useState(false);
   const [menuEpoch, setMenuEpoch] = useState(0);
+  useEffect(() => {
+    if (!hasMessages || !menu) return;
+    const panel = form.current?.querySelector<HTMLElement>("[data-plus-menu]");
+    const cue = new AbortController();
+    void import("./motionTweens.ts").then(
+      (m) => m.playMotion("menu", panel, cue.signal),
+      () => {},
+    );
+    return () => cue.abort();
+  }, [hasMessages, menu]);
   const showMenu = () => {
     if (!menu) setMenuEpoch((epoch) => epoch + 1);
     setMenu(true);
@@ -856,6 +866,7 @@ export function Composer({
               <div
                 key={menuEpoch}
                 data-plus-panel
+                data-motion-menu={hasMessages && !leaving ? "" : undefined}
                 inert={leaving}
                 aria-hidden={leaving || undefined}
                 data-leaving={leaving}

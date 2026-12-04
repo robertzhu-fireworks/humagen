@@ -792,6 +792,9 @@ button.humagen-tick:focus-visible {
     overflow: hidden;
   }
 }
+.humagen-composer-menu[data-motion-menu] [data-plus-menu] {
+  animation: none;
+}
 .humagen-composer-menu[data-leaving="true"] [data-plus-menu] {
   pointer-events: none;
   animation: aui-pop-out 110ms var(--aui-ease-leave) forwards;

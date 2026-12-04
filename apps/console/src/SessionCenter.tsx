@@ -8,7 +8,6 @@ import {
   FilterSelect,
   ItemCard,
   PriorityPill,
-  StatusDot,
   StatusPill,
   Tag,
 } from "./cards.tsx";
@@ -207,7 +206,7 @@ function sessionColumns(
       hide: "sm",
       cell: (s) => <AgentCell name={s.agent} shown={agentShown(s.agent)} />,
     },
-    { name: "Status", cell: (s) => <StatusDot status={s.status} /> },
+    { name: "Status", cell: (s) => <StatusPill status={s.status} /> },
     {
       name: "Project",
       hide: "md",
@@ -240,6 +239,19 @@ export function SessionsPage({
   const [next, setNext] = useState("");
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const previousStatus = useRef(route.status);
+  useEffect(() => {
+    if (previousStatus.current === route.status) return;
+    previousStatus.current = route.status;
+    const button = toolbar.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    const cue = new AbortController();
+    void import("./motionTweens.ts").then(
+      (m) => m.playMotion("filter", button, cue.signal),
+      () => {},
+    );
+    return () => cue.abort();
+  }, [route.status]);
   const filters = {
     roots: "true",
     mine: "true",
@@ -300,7 +312,7 @@ export function SessionsPage({
   shown.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   return (
     <Page title="Sessions">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+      <div ref={toolbar} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
         <SearchField
           label="Search sessions"
           value={route.q ?? ""}

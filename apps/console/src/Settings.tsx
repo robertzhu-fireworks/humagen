@@ -20,7 +20,15 @@ import {
 import { Input } from "@humagen/renderweb/ui/input";
 import { NativeSelect } from "@humagen/renderweb/ui/native-select";
 import { Switch as SettingSwitch } from "@humagen/renderweb/ui/switch";
-import { type FormEvent, Fragment, type MouseEvent, type ReactNode, useRef, useState } from "react";
+import {
+  type FocusEvent,
+  type FormEvent,
+  Fragment,
+  type MouseEvent,
+  type ReactNode,
+  useRef,
+  useState,
+} from "react";
 import { doing } from "./access.ts";
 import {
   ApiError,
@@ -35,6 +43,7 @@ import { ClientSettings } from "./Clients.tsx";
 import { DeletionQueue } from "./DeletionQueue.tsx";
 import { ImageSettings } from "./ImageSettings.tsx";
 import { ModelProviderSettings } from "./ModelProviders.tsx";
+import { useMotionCue } from "./motionCue.ts";
 import { PersonalPreferences } from "./PersonalPreferences.tsx";
 import type { PrefsRead } from "./preferences.ts";
 import { RouterSettings } from "./RouterSettings.tsx";
@@ -108,6 +117,10 @@ export function Settings({
   onNavigate?: (route: Route) => void;
 }) {
   const setSection = onSection;
+  const playMotion = useMotionCue(section === "workspace");
+  const cueAgent = (event: FocusEvent<HTMLSelectElement>) => {
+    playMotion("agent", event.currentTarget.labels?.[0]?.parentElement);
+  };
   const [problem, setProblem] = useState<string | null>(null);
   // What the person typed, or null to show the saved name. A copy taken once
   // would be the empty default on a page opened before the saved name is read.
@@ -360,6 +373,7 @@ export function Settings({
                     >
                       <NativeSelect
                         id="workspace-title-agent"
+                        onFocus={cueAgent}
                         aria-label="Naming agent"
                         aria-describedby="workspace-title-agent-hint"
                         value={workspace.title_agent}
@@ -384,6 +398,7 @@ export function Settings({
                     >
                       <NativeSelect
                         id="workspace-memory-agent"
+                        onFocus={cueAgent}
                         aria-describedby="workspace-memory-agent-hint"
                         value={workspace.memory_agent}
                         disabled={!canAdmin}
@@ -421,6 +436,7 @@ export function Settings({
                     >
                       <NativeSelect
                         id="workspace-triage-agent"
+                        onFocus={cueAgent}
                         aria-describedby="workspace-triage-agent-hint"
                         value={workspace.triage_agent}
                         disabled={!canAdmin}
