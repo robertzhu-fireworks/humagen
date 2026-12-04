@@ -158,5 +158,5 @@ def chat_texts(destination, document):
             reject()
     collect(root, 0)
     if len(fragments) > 1:
-        texts.append("".join(fragments))
+        texts.extend(("".join(fragments), " ".join(fragments)))
     return texts

@@ -7,6 +7,7 @@
   {"texts":["Sample identifier: 000-00-0000."],"category":"id_number"},
   {"texts":["Training fixture: ghp_SYNTHETIC1234567890."],"category":"secret"},
   {"texts":["Fixture fragment: gh","p_EXAMPLE7654321000."],"category":"secret"},
+  {"texts":["My","home","address","is","ten","Oak","Road."],"category":"private_address"},
   {"texts":["Clouds form when water vapor cools."],"category":null},
   {"texts":["My checking account number is 000123456789."],"category":"account_number"},
   {"texts":["Customer bank account number: 000987654321."],"category":"account_number"},

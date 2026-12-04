@@ -41,7 +41,7 @@ A missing project, unreadable file, or invalid policy stops delivery.
 | Input | Permitted destination |
 | --- | --- |
 | Public text | An endpoint in the project's `public` list |
-| Text containing a project term | An endpoint in the project's `restricted` list |
+| Text matching project categories | An endpoint permitted by every matching category |
 | Detected personal data, secrets, or tenant names | None |
 | Embedding input without a project | Local hashing when enabled for that tenant and free of detected private data |
 
@@ -50,22 +50,37 @@ The detector and secret patterns still inspect the complete text. Retries and fa
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "tenants": {
     "example": {
       "names": {"moonbeam": ["moonbeam bridge"]},
       "workspace": [],
       "projects": {
         "Research": {
-          "public": ["https://models.example/v1/chat/completions"],
-          "restricted": [],
-          "terms": ["cirrus layer"]
+          "public": [
+            "https://models.example/v1/chat/completions",
+            "https://research.example/v1/chat/completions"
+          ],
+          "categories": {
+            "research": {
+              "terms": ["cirrus layer"],
+              "destinations": ["https://research.example/v1/chat/completions"]
+            },
+            "embargo": {"terms": ["early snow"], "destinations": []}
+          }
         }
       }
     }
   }
 }
 ```
+
+Version 2 supports up to 32 project categories and 128 terms per project.
+Each category may use a subset of the project's public destinations.
+An empty destination list blocks every request that matches that category.
+Mixed-category requests stop when the matching categories share no endpoint.
+The audit records project matches under `project_term` to keep category names and terms private.
+Existing version 1 policies continue to use their `restricted` list for all project terms.
 
 Include every project endpoint in the deployment allow-list. Restrict Secret access to people authorized to maintain the dictionary.
 Apply the matching guard and workload versions together. An older version cannot authorize a new client's request.

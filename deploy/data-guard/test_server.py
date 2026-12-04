@@ -34,9 +34,12 @@ def main():
     path = root / "policy.json"
     os.environ["GUARD_POLICY_FILE"] = str(path)
     if not path.exists():
-        path.write_text(json.dumps({"version": 1, "tenants": {"test": {
+        path.write_text(json.dumps({"version": 2, "tenants": {"test": {
             "names": {"moonbeam": ["moonbeam bridge"]}, "workspace": [],
-            "projects": {"weather": {"public": destinations, "restricted": [d for d in destinations if "/restricted/" in d], "terms": ["cirrus layer"]}}
+            "projects": {"weather": {"public": destinations, "categories": {
+                "atmosphere": {"terms": ["cirrus layer"], "destinations": [d for d in destinations if "/restricted/" in d]},
+                "ocean": {"terms": ["high tide"], "destinations": [d for d in destinations if "/restricted/" not in d]},
+            }}}
         }}}))
     make_certs(root)
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)

@@ -39,17 +39,50 @@ def phrases(values, limit):
     return normalized
 
 
+class Category(NamedTuple):
+    terms: list
+    destinations: set
+
+
 class ProjectRules(NamedTuple):
     names: dict
     public: set
-    restricted: set
-    terms: list
+    categories: list
+
+
+def project_rules(version, row, names, destinations):
+    keys(row, {"public", "restricted", "terms"} if version == 1 else {"public", "categories"})
+    public = set(strings(row["public"], 128))
+    if not public <= destinations:
+        invalid()
+    if version == 1:
+        restricted = set(strings(row["restricted"], 128))
+        if not restricted <= public:
+            invalid()
+        return ProjectRules(names, public, [Category(phrases(row["terms"], 128), restricted)])
+
+    matrix = row["categories"]
+    if not isinstance(matrix, dict) or len(matrix) > 32:
+        invalid()
+    categories = []
+    term_count = 0
+    for name, rule in matrix.items():
+        if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", name):
+            invalid()
+        keys(rule, {"terms", "destinations"})
+        terms = phrases(rule["terms"], 128)
+        permitted = set(strings(rule["destinations"], 128))
+        term_count += len(terms)
+        if not terms or term_count > 128 or not permitted <= public:
+            invalid()
+        categories.append(Category(terms, permitted))
+    return ProjectRules(names, public, categories)
 
 
 class Policy:
     def __init__(self, document, destinations):
         keys(document, {"version", "tenants"})
-        if type(document["version"]) is not int or document["version"] != 1:
+        if type(document["version"]) is not int or document["version"] not in (1, 2):
             invalid()
         tenants = document["tenants"]
         if not isinstance(tenants, dict) or len(tenants) > 1024:
@@ -75,12 +108,9 @@ class Policy:
             if not isinstance(rules["projects"], dict) or len(rules["projects"]) > 4096:
                 invalid()
             for project, row in rules["projects"].items():
-                keys(row, {"public", "restricted", "terms"})
-                public = set(strings(row["public"], 128))
-                restricted = set(strings(row["restricted"], 128))
-                if not identifier(project) or not restricted <= public <= destinations:
+                if not identifier(project):
                     invalid()
-                projects[project] = (public, restricted, phrases(row["terms"], 128))
+                projects[project] = project_rules(document["version"], row, names, destinations)
             self.tenants[tenant] = names, workspace, projects
 
     def rules(self, scope):
@@ -90,14 +120,15 @@ class Policy:
             return None
         names, workspace, projects = self.tenants[tenant]
         if project == "":
-            return ProjectRules(names, workspace, set(), [])
+            return ProjectRules(names, workspace, [])
         if not identifier(project) or project not in projects:
             return None
-        return ProjectRules(names, *projects[project])
+        return projects[project]
 
     @staticmethod
     def decide(rules, destination, texts, counts):
-        names, public, restricted, terms = rules
+        # Model and pattern findings always forbid sending the raw request.
+        allowed = destination in rules.public and not counts
         # The peer may concatenate adjacent fields. Check both the text and
         # its fragments. A phrase exception covers only its own occurrence.
         inputs = list(texts)
@@ -105,7 +136,7 @@ class Policy:
             inputs.extend(("".join(texts), " ".join(texts)))
         for raw in inputs:
             text = canonical(raw)
-            for name, exceptions in names.items():
+            for name, exceptions in rules.names.items():
                 if name not in text:
                     continue
                 # Mask only the configured name inside a matched public phrase.
@@ -115,11 +146,14 @@ class Policy:
                     remaining = pattern.sub(lambda m: m.group().replace(name, "\x00"), remaining)
                 if name in remaining:
                     counts["tenant_name"] += 1
-            if any(term in text for term in terms):
-                counts["project_term"] += 1
-        if any(category != "project_term" for category in counts):
-            return False
-        return destination in (restricted if counts["project_term"] else public)
+                    allowed = False
+            for category in rules.categories:
+                if any(term in text for term in category.terms):
+                    # Category names and matched terms belong to the tenant.
+                    counts["project_term"] += 1
+                    if destination not in category.destinations:
+                        allowed = False
+        return allowed
 
 
 class PolicyFile:

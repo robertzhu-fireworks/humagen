@@ -122,12 +122,14 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
-		text, project string
-		delivered     int32
+		text, project     string
+		total, restricted int32
 	}{
-		{"The cirrus layer is visible.", "weather", 1},
-		{"The cirrus layer is visible to mira@example.invalid.", "weather", 0},
-		{"The cirrus layer is visible.", "different-project", 0},
+		{"The cirrus layer is visible.", "weather", 1, 1},
+		{"A high tide is expected.", "weather", 1, 0},
+		{"The cirrus layer is visible at high tide.", "weather", 0, 0},
+		{"The cirrus layer is visible to mira@example.invalid.", "weather", 0, 0},
+		{"The cirrus layer is visible.", "different-project", 0, 0},
 	} {
 		before, restricted := calls.Load(), restrictedCalls.Load()
 		ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
@@ -137,8 +139,8 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 			}
 		}
 		cancel()
-		if calls.Load()-before != tc.delivered || restrictedCalls.Load()-restricted != tc.delivered {
-			t.Fatalf("fallback reached %d peers, %d restricted; want %d restricted", calls.Load()-before, restrictedCalls.Load()-restricted, tc.delivered)
+		if calls.Load()-before != tc.total || restrictedCalls.Load()-restricted != tc.restricted {
+			t.Fatalf("fallback reached %d peers (%d restricted), want %d (%d restricted)", calls.Load()-before, restrictedCalls.Load()-restricted, tc.total, tc.restricted)
 		}
 	}
 

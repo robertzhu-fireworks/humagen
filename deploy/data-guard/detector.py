@@ -84,6 +84,7 @@ class Detector:
             # The destination sees the whole batch, including identifiers
             # split across adjacent entries. Reject oversized combined input.
             found.update(self.classify("".join(texts)))
+            found.update(self.classify(" ".join(texts)))
         return found
 
     def check_recall(self, path):

@@ -43,7 +43,7 @@ class RecallGateTests(unittest.TestCase):
                 self.verify(cases)
 
     def test_refuses_fragment_fixture_recognized_without_joining(self):
-        self.detector.classify.return_value = Counter(secret=1)
+        self.detector.classify.return_value = Counter(c["category"] for c in self.cases if c["category"])
         with self.assertRaisesRegex(ValueError, "incomplete recall"):
             self.verify(self.cases)
 

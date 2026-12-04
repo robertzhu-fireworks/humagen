@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -19,12 +20,14 @@ import (
 	"github.com/urmzd/humagen/pkg/dense"
 )
 
-func fakeProvider(t *testing.T) (*dense.HTTP, *atomic.Int32) {
+func fakeProvider(t *testing.T, permitted ...string) (*dense.HTTP, *atomic.Int32) {
 	t.Helper()
 	var calls atomic.Int32
 	s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, err := io.ReadAll(r.Body)
-		if err != nil || !strings.Contains(string(body), "Clouds form") {
+		var body struct {
+			Input []string `json:"input"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Input) != 1 || !slices.Contains(permitted, body.Input[0]) {
 			t.Error("provider received unexpected text")
 		}
 		calls.Add(1)
@@ -40,7 +43,7 @@ func fakeProvider(t *testing.T) (*dense.HTTP, *atomic.Int32) {
 
 func TestOnlyExplicitGuardApprovalReachesTheProvider(t *testing.T) {
 	ctx := egressscope.Stored(t.Context(), "test", "weather")
-	target, calls := fakeProvider(t)
+	target, calls := fakeProvider(t, "Clouds form.")
 	var status atomic.Int32
 	guard := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if status.Load() == 0 {
@@ -77,7 +80,7 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 		t.Skip("set HUMAGEN_TEST_GUARD_PYTHON and HUMAGEN_TEST_GUARD_MODEL to run the pinned offline model")
 	}
 	ctx := egressscope.Stored(t.Context(), "test", "weather")
-	target, calls := fakeProvider(t)
+	target, calls := fakeProvider(t, "Clouds form when water vapor cools.", "A high tide is expected.")
 	chatCalls := 0
 	chatPeer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { chatCalls++; w.WriteHeader(200) }))
 	defer chatPeer.Close()
@@ -135,7 +138,14 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 			t.Fatal("out-of-scope embedding accepted")
 		}
 	}
-	if calls.Load() != 1 {
+	// This embedding destination permits ocean terms but not atmospheric terms.
+	if _, err := e.Embed(ctx, []string{"A high tide is expected."}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.Embed(ctx, []string{"At high tide.", "The cirrus", "layer is visible."}); !errors.Is(err, dense.ErrWithheld) {
+		t.Fatal("embedding released a batch with incompatible categories")
+	}
+	if calls.Load() != 2 {
 		t.Fatalf("provider calls = %d", calls.Load())
 	}
 	client, err := NewClient(origin, dir)
@@ -211,7 +221,7 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 	if err := os.Remove(policyPath); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.Embed(ctx, []string{"Clouds form."}); err == nil || calls.Load() != 1 {
+	if _, err := e.Embed(ctx, []string{"Clouds form."}); err == nil || calls.Load() != 2 {
 		t.Fatal("unmounted policy released embedding input")
 	}
 	// Stop the guard before exercising the same provider again.
@@ -264,7 +274,7 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 	if err := chat(chatURL, public); !errors.Is(err, errUnavailable) || chatCalls != 1 {
 		t.Fatal("chat reached a provider during outage")
 	}
-	if _, err := e.Embed(ctx, []string{"Clouds form."}); !errors.Is(err, errUnavailable) || calls.Load() != 1 {
+	if _, err := e.Embed(ctx, []string{"Clouds form."}); !errors.Is(err, errUnavailable) || calls.Load() != 2 {
 		t.Fatal("guard outage reached the provider")
 	}
 }

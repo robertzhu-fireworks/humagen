@@ -52,7 +52,8 @@ def create_app():
             counts = detector.check(texts)
             allowed = policy.decide(rules, dest, texts, counts)
             print(json.dumps({"destination": dest, "counts": dict(counts)}), flush=True)
-            if not allowed:
+            # A projected policy may change or disappear during detector inference.
+            if not allowed or policies.get() is not policy:
                 return finish("403 Forbidden")
             return finish("204 No Content", decision="chat-allow-v2" if chat else "allow-v2")
         except (ValueError, TypeError, UnicodeError, RecursionError):
