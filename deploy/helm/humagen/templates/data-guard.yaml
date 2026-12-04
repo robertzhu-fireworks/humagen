@@ -2,6 +2,13 @@
 {{- $name := include "humagen.dataGuardName" . }}
 {{- $g := .Values.dataGuard }}
 {{- if not $g.destinations }}{{ fail "dataGuard.destinations must list allowed model destinations" }}{{ end }}
+{{- if eq $name (include "humagen.serviceAccountName" .) }}{{ fail "data guard requires a different service account from the API and worker" }}{{ end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+automountServiceAccountToken: false
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -14,6 +21,7 @@ spec:
     metadata:
       labels: {app.kubernetes.io/name: {{ $name }}}
     spec:
+      serviceAccountName: {{ $name }}
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true

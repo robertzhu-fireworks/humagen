@@ -155,6 +155,28 @@ def system(docs):
 def platforms(docs):
     cm = next(d for d in docs if d["kind"] == "ConfigMap")
     return list(yaml.safe_load_all(cm["data"]["humagen.yaml"]))[1:]
+# A guard identity must be unique even when the app uses an existing account.
+guard_name = "humagen-data-guard"
+guard = ["--set", "dataGuard.enabled=true", "--set", "dataGuard.image=local/guard:test",
+         "--set", "dataGuard.destinations[0]=local:hashing", "--set", "dataGuard.modelClaim=model",
+         "--set", "dataGuard.clientTLSSecret=client", "--set", "dataGuard.serverTLSSecret=server",
+         "--set", "dataGuard.policySecret=policy"]
+assert not any(d["metadata"]["name"] == guard_name for d in render())
+guard_docs = render(*guard, "-f", chart + "/ci/scale-values.yaml")
+account = next(d for d in guard_docs if d["kind"] == "ServiceAccount" and d["metadata"]["name"] == guard_name)
+assert account["automountServiceAccountToken"] is False
+users = []
+for d in guard_docs:
+    if d["kind"] == "Deployment":
+        pod = d["spec"]["template"]["spec"]
+        if pod.get("serviceAccountName") == guard_name:
+            assert pod["automountServiceAccountToken"] is False
+            users.append(d["metadata"]["name"])
+assert users == [guard_name], users
+bad = subprocess.run([helm, "template", "humagen", chart, "-f", chart + "/ci/default-values.yaml", *guard,
+                      "--set", "serviceAccount.create=false", "--set", "serviceAccount.name=" + guard_name], capture_output=True, text=True)
+assert bad.returncode and "different service account" in bad.stderr, bad.stderr
+
 # The browser: off, nothing of it is rendered; on, one pod only this
 # release's pods reach, and its tool server in the one workspace it is for.
 ON = ["--set", "browser.enabled=true", "--set", "browser.image.repository=registry.example.com/humagen-browser", "--set", "browser.image.tag=1"]
