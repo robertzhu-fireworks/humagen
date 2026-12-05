@@ -2,6 +2,7 @@ import { defaultCopy } from "@humagen/components";
 import {
   BellIcon,
   BrainIcon,
+  ChevronRightIcon,
   GaugeIcon,
   LayersIcon,
   MicIcon,
@@ -11,7 +12,6 @@ import {
   PaletteIcon,
   PlugIcon,
   ServerIcon,
-  ChevronRightIcon,
   SunIcon,
   TrashIcon,
   UserIcon,
