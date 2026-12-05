@@ -1,0 +1,123 @@
+Surface,Screen,Route,Light desktop title,Light desktop headings,Layouts captured,Viewport overflow flags,JS errors
+agents,agent-access,/agents/launch-helper/access,launch-helper - Humagen,Settings | GENERAL | ACCESS | TOOLS | BEHAVIOR | Who sees it | Agents it may call | Who may call it | Personal connections | People in the loop,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-alerts,/agents/launch-helper/alerts,launch-helper - Humagen,Settings | GENERAL | ACCESS | TOOLS | BEHAVIOR,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-context,/agents/launch-helper/context,launch-helper - Humagen,,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-control,/agents/launch-helper/control,Agent Controls - Humagen,Agent controls,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-customize,/customize/agents,Agents - Humagen,Agents,4,0,0
+agents,agent-evals,/agents/launch-helper/evals,launch-helper - Humagen,Settings | GENERAL | ACCESS | TOOLS | BEHAVIOR,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-general,/agents/launch-helper/general,launch-helper - Humagen,Settings | GENERAL | ACCESS | TOOLS | BEHAVIOR,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-handoff-detail,/agent-network/handoffs/audit-missing-handoff,Agent Network - Humagen,Agent network,4,0,0
+agents,agent-home,/agents/launch-helper,launch-helper - Humagen,,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-look,/agents/launch-helper/look,launch-helper - Humagen,Settings | GENERAL | ACCESS | TOOLS | BEHAVIOR,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-memory,/agents/launch-helper/memory,launch-helper - Humagen,Settings | GENERAL | ACCESS | TOOLS | BEHAVIOR,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-model,/agents/launch-helper/model,launch-helper - Humagen,Settings | GENERAL | ACCESS | TOOLS | BEHAVIOR | Models,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-network,/agent-network,Agents - Humagen,Agents,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-package,/agent-store/audit-missing-package,Store - Humagen,Store,4,0,0
+agents,agent-prompt,/agents/launch-helper/prompt,launch-helper - Humagen,Settings | GENERAL | ACCESS | TOOLS | BEHAVIOR,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-queue,/agents/launch-helper/queue,launch-helper - Humagen,Settings | GENERAL | ACCESS | TOOLS | BEHAVIOR | Approval queue,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-review,/agents/launch-helper/review,launch-helper - Humagen,Settings | GENERAL | ACCESS | TOOLS | BEHAVIOR | Pull request reviews,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-revisions,/agents/launch-helper/revisions,launch-helper - Humagen,Settings | GENERAL | ACCESS | TOOLS | BEHAVIOR,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-setup,/agents/new/setup,New Agent - Humagen,New agent,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-slack,/agents/launch-helper/slack,launch-helper - Humagen,Settings | GENERAL | ACCESS | TOOLS | BEHAVIOR,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agent-store,/agent-store,Store - Humagen,Store,dark-1280 dark-390 light-1280 light-390,0,0
+agents,agents,/agents,Agents - Humagen,Agents,dark-1280 dark-390 light-1280 light-390,0,0
+agents,new-agent,/agents/new,New Agent - Humagen,New Agent | Your own agent | What's it for?,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,browser,/messages/:session?panel=details&bench=browser&full=1,Session - Humagen,Shell command | Browser,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,changes,/messages/:session?panel=details&bench=changes,Session - Humagen,Launch retro and checklist | Changes,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,deliverables,/messages/:session?panel=files&workspaceSection=artifacts,Session - Humagen,Launch retro and checklist | Workspace,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,deliverables-legacy,/messages/:session?legacy_panel=deliverables,Session - Humagen,Launch retro and checklist | Deliverables,4,0,0
+conversation,details,/messages/:session?panel=details,Session - Humagen,Launch retro and checklist | Details,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,details-response,/messages/:session?panel=activity,Session - Humagen,Launch retro and checklist,4,0,0
+conversation,files,/messages/:session?panel=files,Session - Humagen,Workspace,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,instructions,/messages/:session?panel=sources&contextTab=instructions,Session - Humagen,Launch retro and checklist | Details | Turn preview,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,memory,/messages/:session?panel=files&workspaceSection=memories,Session - Humagen,Launch retro and checklist | Workspace,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,message-link,/messages/:session?message=audit-missing-message,Session - Humagen,Launch retro and checklist,4,0,0
+conversation,people,/messages/:session?panel=people,Session - Humagen,Launch retro and checklist | People,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,related-sessions,/messages/:session?panel=sessions,Session - Humagen,Launch retro and checklist | Details,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,sandboxes,/messages/:session?panel=files&workspaceSection=sandboxes,Session - Humagen,Workspace,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,scratchpads,/messages/:session?panel=files&workspaceSection=scratchpads,Session - Humagen,Launch retro and checklist | Workspace,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,share,/conversations/:session/share,Session - Humagen,Launch retro and checklist | People & Access,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,sources,/messages/:session?panel=sources,Session - Humagen,Launch retro and checklist | Details,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,steps,/messages/:session?panel=steps,Session - Humagen,Launch retro and checklist | Activity,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,terminal,/messages/:session?panel=details&bench=terminal,Session - Humagen,Terminal,dark-1280 dark-390 light-1280 light-390,0,0
+conversation,thread,/messages/:session,Session - Humagen,Launch retro and checklist,dark-1280 dark-390 light-1280 light-390,0,0
+library,artifact-missing,/artifacts/no-such-artifact,Artifacts - Humagen,Artifacts | Make something new,dark-1280 dark-390 light-1280 light-390,0,0
+library,artifacts,/artifacts,Artifacts - Humagen,Artifacts | Make something new,dark-1280 dark-390 light-1280 light-390,0,0
+library,corpus-access,/knowledge/audit-missing-corpus/access,audit-missing-corpus - Humagen,No corpus named audit-missing-corpus,4,0,0
+library,corpus-evals,/knowledge/audit-missing-corpus/evals,audit-missing-corpus - Humagen,No corpus named audit-missing-corpus,4,0,0
+library,corpus-graph,/knowledge/audit-missing-corpus/graph,audit-missing-corpus - Humagen,No corpus named audit-missing-corpus,4,0,0
+library,corpus-search,/knowledge/audit-missing-corpus/search,audit-missing-corpus - Humagen,No corpus named audit-missing-corpus,4,0,0
+library,corpus-sources,/knowledge/audit-missing-corpus/sources,audit-missing-corpus - Humagen,No corpus named audit-missing-corpus,4,0,0
+library,corpus-types,/knowledge/audit-missing-corpus/types,audit-missing-corpus - Humagen,No corpus named audit-missing-corpus,4,0,0
+library,knowledge,/knowledge,Knowledge - Humagen,Knowledge,dark-1280 dark-390 light-1280 light-390,0,0
+library,knowledge-graph,/knowledge-graph,Knowledge graph - Humagen,Knowledge graph,dark-1280 dark-390 light-1280 light-390,0,0
+library,legacy-connections,/connections,Plugins - Humagen,Plugins | MCPs,dark-1280 dark-390 light-1280 light-390,0,0
+library,library-deliverables,/library/deliverables,Library - Humagen,Artifacts | Make something new,dark-1280 dark-390 light-1280 light-390,0,0
+library,library-sources,/library/sources,Plugins - Humagen,Plugins | MCPs,4,0,0
+library,memory-files,/library/memory?view=files,Library - Humagen,Memory | Personal | Files | Versions,dark-1280 dark-390 light-1280 light-390,0,0
+library,memory-library,/library/memory,Library - Humagen,Memory | Personal,dark-1280 dark-390 light-1280 light-390,0,0
+library,skills,/library/skills,Library - Humagen,Skills,dark-1280 dark-390 light-1280 light-390,0,0
+library,source-catalog,/connections/catalog,Library - Humagen,Catalog | No catalog entries,dark-1280 dark-390 light-1280 light-390,0,0
+library,source-documents,/context/audit-missing-source/documents,audit-missing-source - Humagen,No source named audit-missing-source,4,0,0
+library,source-evals,/context/audit-missing-source/evals,audit-missing-source - Humagen,No source named audit-missing-source,4,0,0
+library,source-search,/context/audit-missing-source/search,audit-missing-source - Humagen,No source named audit-missing-source,4,0,0
+library,source-variants,/context/audit-missing-source/variants,audit-missing-source - Humagen,No source named audit-missing-source,4,0,0
+library,tool-catalog,/customize/tools,Plugins - Humagen,Plugins | MCPs | Add MCP,dark-1280 dark-390 light-1280 light-390,0,0
+settings,accounts-alias,/you/connections,Plugins - Humagen,Plugins | MCPs,dark-1280 dark-390 light-1280 light-390,0,0
+settings,agent-controls,/agent-controls,Agent Controls - Humagen,Workspace controls,dark-1280 dark-390 light-1280 light-390,0,0
+settings,agent-policies,/operations/policies/agent/launch-helper,Action Policies - Humagen,Action policy,4,0,0
+settings,appearance,/settings/appearance,Settings - Humagen,Appearance,dark-1280 dark-390 light-1280 light-390,0,0
+settings,apps,/settings/apps,Plugins - Humagen,Apps,dark-1280 dark-390 light-1280 light-390,0,0
+settings,audit,/settings/audit,Audit - Humagen,"Audit | Break-glass reads | Workspace changes
+,
+9",dark-1280 dark-390 light-1280 light-390,0,0
+settings,deletions,/settings/deletions,Settings - Humagen,Deletion queue,dark-1280 dark-390 light-1280 light-390,0,0
+settings,github-app,/settings/apps/github,Plugins - Humagen,Apps | GitHub,dark-1280 dark-390 light-1280 light-390,0,0
+settings,github-repository-detail,/settings/apps/github/audit-missing-install/repositories/acme/rocket,acme/rocket - Humagen,acme/rocket,4,0,0
+settings,github-repository-list,/settings/apps/github/audit-missing-install/repositories,Repositories - Humagen,Repositories,4,0,0
+settings,granola-plugin,/settings/plugins/granola,Plugins - Humagen,Plugins | MCPs | Granola,dark-1280 dark-390 light-1280 light-390,0,0
+settings,health,/settings/health,Monitor - Humagen,,dark-1280 dark-390 light-1280 light-390,0,0
+settings,images,/settings/images,Settings - Humagen,Environments,dark-1280 dark-390 light-1280 light-390,0,0
+settings,limits,/settings/limits,Settings - Humagen,Limits | Workspace | Projects and agents | Changes,dark-1280 dark-390 light-1280 light-390,0,0
+settings,models-alias,/settings/models,Agents - Humagen,Agents,dark-1280 dark-390 light-1280 light-390,0,0
+settings,notifications,/settings/notifications,Settings - Humagen,Notifications | Quiet Hours,dark-1280 dark-390 light-1280 light-390,0,0
+settings,operations-context,/operations/context,Plugins - Humagen,Plugins | MCPs,4,0,0
+settings,operations-integrations,/operations/integrations,Plugins - Humagen,Plugins | MCPs,4,0,0
+settings,people,/settings/people,Directory - Humagen,People,dark-1280 dark-390 light-1280 light-390,0,0
+settings,personal-agents,/you/agents,Agents - Humagen,Agents,4,0,0
+settings,personal-policies,/operations/policies/personal,Action Policies - Humagen,Action policy,dark-1280 dark-390 light-1280 light-390,0,0
+settings,personal-privacy,/you/privacy,Settings - Humagen,Profile | Access,4,0,0
+settings,plugins,/settings/plugins,Plugins - Humagen,Plugins | MCPs,dark-1280 dark-390 light-1280 light-390,0,0
+settings,profile,/settings/profile,Settings - Humagen,Profile | Access,dark-1280 dark-390 light-1280 light-390,0,0
+settings,project-policies,/operations/policies/project/Launch,Action Policies - Humagen,Action policy,dark-1280 dark-390 light-1280 light-390,0,0
+settings,providers,/settings/providers,Settings - Humagen,Model providers | Configured providers | Available providers,dark-1280 dark-390 light-1280 light-390,0,0
+settings,routing-alias,/settings/routing,Settings - Humagen,Model providers | Configured providers | Available providers,dark-1280 dark-390 light-1280 light-390,0,0
+settings,usage,/settings/usage,Usage - Humagen,Usage | Work by day | By agent,dark-1280 dark-390 light-1280 light-390,0,0
+settings,usage-table,/settings/usage?display=table,Usage - Humagen,Usage | Work by day | By agent,dark-1280 dark-390 light-1280 light-390,0,0
+settings,voice,/settings/voice,Settings - Humagen,Voice,dark-1280 dark-390 light-1280 light-390,0,0
+settings,workspace,/settings/workspace,Settings - Humagen,Workspace | Agent assignments | Conversation context,dark-1280 dark-390 light-1280 light-390,0,0
+settings,workspace-policies,/operations/policies,Action Policies - Humagen,Action policy,dark-1280 dark-390 light-1280 light-390,0,0
+work,alerts,/alerts,Alerts - Humagen,Alerts,dark-1280 dark-390 light-1280 light-390,0,0
+work,alerts-resolved,/alerts?state=resolved,Alerts - Humagen,Alerts,4,0,0
+work,assignment-detail,/assignments/audit-missing-assignment,Assignments - Humagen,Assignments,4,0,0
+work,assignments,/assignments,Sessions - Humagen,Sessions,dark-1280 dark-390 light-1280 light-390,0,0
+work,automations,/automations,Automations - Humagen,Automations,dark-1280 dark-390 light-1280 light-390,0,0
+work,history-alias,/history,Sessions - Humagen,Sessions,dark-1280 dark-390 light-1280 light-390,0,0
+work,home,/,New - Humagen,What should we work on?,dark-1280 dark-390 light-1280 light-390,0,0
+work,items,/items/github%3A%2F%2Facme%2Frocket%2Fpull%2F1,Item - Humagen,acme/rocket PR #1,dark-1280 dark-390 light-1280 light-390,0,0
+work,monitor-overview,/monitor,Sessions - Humagen,Sessions,4,0,0
+work,monitor-rules,/monitor/rules,Alerts - Humagen,Alerts,4,0,0
+work,new-project,/?project=Launch,New - Humagen,What should we work on?,dark-1280 dark-390 light-1280 light-390,0,0
+work,not-found,/experience-audit-not-a-page,Page not found - Humagen,Page not found,dark-1280 dark-390 light-1280 light-390,0,0
+work,notifications-alias,/notifications,Alerts - Humagen,Alerts,dark-1280 dark-390 light-1280 light-390,0,0
+work,project-empty,/projects/Empty,Empty - Humagen,Empty | Get started | Action items,dark-1280 dark-390 light-1280 light-390,0,0
+work,project-fork,/projects/Launch/fork,Launch - Humagen,Launch | Setup | Action items | Recents | Fork Project,dark-1280 dark-390 light-1280 light-390,0,0
+work,project-launch,/projects/Launch,Launch - Humagen,Launch | Setup | Action items | Recents,dark-1280 dark-390 light-1280 light-390,0,0
+work,project-list,/projects,Projects - Humagen,Projects,dark-1280 dark-390 light-1280 light-390,0,0
+work,schedule-detail,/schedules/audit-missing-schedule,Schedules - Humagen,No schedule named audit-missing-schedule,4,0,0
+work,schedules,/schedules,Automations - Humagen,Automations,dark-1280 dark-390 light-1280 light-390,0,0
+work,sessions,/sessions,Sessions - Humagen,Sessions,dark-1280 dark-390 light-1280 light-390,0,0
+work,sessions-waiting,/sessions?status=waiting,Sessions - Humagen,Sessions,dark-1280 dark-390 light-1280 light-390,0,0
+work,voice-availability,/?ask=voice,New - Humagen,What should we work on?,4,0,0
+work,watching,/alerts/watching,Alerts - Humagen,Alerts,dark-1280 dark-390 light-1280 light-390,0,0
+work,workspace-project,/projects/~,Workspace - Humagen,Humagen | Get started | Action items,dark-1280 dark-390 light-1280 light-390,0,0
