@@ -61,12 +61,12 @@ func TestPostgresDirectoryLoginCanOnlyDisableExistingGoogleSignIns(t *testing.T)
 	const disableSQL = "SELECT humagen_directory.disable_google_signin($1, $2)"
 
 	t.Run("denied", func(t *testing.T) {
-		assertDenied(job, "SELECT value FROM public.warp_state WHERE namespace = 'credentials'")
-		assertDenied(job, "SELECT key FROM public.warp_state WHERE namespace = 'person_signins'")
+		assertDenied(job, "SELECT value FROM public.humagen_state WHERE namespace = 'credentials'")
+		assertDenied(job, "SELECT key FROM public.humagen_state WHERE namespace = 'person_signins'")
 		assertDenied(job, "SELECT tenant FROM humagen_directory.tenant_logins")
-		assertDenied(job, "INSERT INTO public.warp_state (namespace, tenant, key, value) VALUES ('person_signins', 'one', 'made-up', 'active')")
-		assertDenied(job, "UPDATE public.warp_state SET value = '\"active\"' WHERE namespace = 'person_signins'")
-		assertDenied(job, "DELETE FROM public.warp_state WHERE namespace = 'person_signins'")
+		assertDenied(job, "INSERT INTO public.humagen_state (namespace, tenant, key, value) VALUES ('person_signins', 'one', 'made-up', 'active')")
+		assertDenied(job, "UPDATE public.humagen_state SET value = '\"active\"' WHERE namespace = 'person_signins'")
+		assertDenied(job, "DELETE FROM public.humagen_state WHERE namespace = 'person_signins'")
 		assertDenied(job, "UPDATE humagen_directory.tenant_logins SET tenant = 'two'")
 		assertDenied(job, "CREATE ROLE directory_test_grantee")
 		assertDenied(job, "GRANT "+ownerRole+" TO "+jobRole)
@@ -77,13 +77,13 @@ func TestPostgresDirectoryLoginCanOnlyDisableExistingGoogleSignIns(t *testing.T)
 		assertDenied(owner, disableSQL, "one", "existing")
 
 		// A misconfigured column grant must also stop the job's preflight.
-		if _, err := owner.Exec(ctx, "GRANT SELECT (value) ON public.warp_state TO "+jobRole); err != nil {
+		if _, err := owner.Exec(ctx, "GRANT SELECT (value) ON public.humagen_state TO "+jobRole); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := googledirectory.PostgresDisabler(ctx, job, "one"); err == nil {
 			t.Fatal("preflight accepted a login with direct read access")
 		}
-		if _, err := owner.Exec(ctx, "REVOKE SELECT (value) ON public.warp_state FROM "+jobRole); err != nil {
+		if _, err := owner.Exec(ctx, "REVOKE SELECT (value) ON public.humagen_state FROM "+jobRole); err != nil {
 			t.Fatal(err)
 		}
 	})

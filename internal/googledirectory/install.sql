@@ -1,5 +1,7 @@
--- Install after Humagen has created public.warp_state. Run as its owner.
+-- Install after Humagen has created public.humagen_state. Run as its owner.
 BEGIN;
+
+LOCK TABLE public.humagen_state IN ACCESS SHARE MODE;
 
 CREATE SCHEMA IF NOT EXISTS humagen_directory;
 REVOKE ALL ON SCHEMA humagen_directory FROM PUBLIC;
@@ -33,8 +35,8 @@ BEGIN
        AND NOT (login.rolsuper OR login.rolcreaterole OR login.rolcreatedb OR login.rolreplication OR login.rolbypassrls)
        AND NOT EXISTS (SELECT FROM pg_auth_members WHERE member = login.oid);
     IF assigned_tenant IS NULL OR assigned_tenant COLLATE "C" IS DISTINCT FROM expected_tenant
-       OR has_any_column_privilege(session_user, 'public.warp_state', 'SELECT,INSERT,UPDATE,REFERENCES')
-       OR has_table_privilege(session_user, 'public.warp_state', 'DELETE,TRUNCATE,TRIGGER,MAINTAIN') THEN
+       OR has_any_column_privilege(session_user, 'public.humagen_state', 'SELECT,INSERT,UPDATE,REFERENCES')
+       OR has_table_privilege(session_user, 'public.humagen_state', 'DELETE,TRUNCATE,TRIGGER,MAINTAIN') THEN
         RAISE EXCEPTION USING ERRCODE = '42501', MESSAGE = 'directory login is not restricted to this tenant';
     END IF;
     -- NULL checks the connection before calling Google, without touching any sign-in.
@@ -49,7 +51,7 @@ BEGIN
     binding_key := encode(sha256(convert_to('https://accounts.google.com', 'UTF8')
                        || decode('00', 'hex') || convert_to(google_subject, 'UTF8')), 'hex');
     SELECT convert_from(value, 'UTF8')::jsonb INTO binding
-      FROM public.warp_state
+      FROM public.humagen_state
      WHERE namespace = 'person_signins' AND tenant = assigned_tenant AND key = binding_key
        FOR UPDATE;
     IF NOT FOUND THEN
@@ -62,27 +64,27 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid stored sign-in';
     END IF;
 
-    SELECT value INTO lifecycle FROM public.warp_state
+    SELECT value INTO lifecycle FROM public.humagen_state
      WHERE namespace = 'person_signins' AND tenant = assigned_tenant AND key = person_id
        FOR UPDATE;
     IF NOT FOUND AND legacy THEN
-        INSERT INTO public.warp_state (namespace, tenant, key, value)
+        INSERT INTO public.humagen_state (namespace, tenant, key, value)
         VALUES ('person_signins', assigned_tenant, person_id, disabled);
     ELSIF lifecycle = convert_to('"active"', 'UTF8') THEN
-        UPDATE public.warp_state SET value = disabled, version = version + 1, updated_at = now()
+        UPDATE public.humagen_state SET value = disabled, version = version + 1, updated_at = now()
          WHERE namespace = 'person_signins' AND tenant = assigned_tenant AND key = person_id;
     ELSIF lifecycle IS DISTINCT FROM disabled THEN
         RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'invalid stored sign-in lifecycle';
     END IF;
     IF legacy THEN
-        UPDATE public.warp_state
+        UPDATE public.humagen_state
            SET value = convert_to(jsonb_build_object('id', person_id)::text, 'UTF8'),
                version = version + 1, updated_at = now()
          WHERE namespace = 'person_signins' AND tenant = assigned_tenant AND key = binding_key;
     END IF;
 
     -- Match pkg/people.disabledMarker. The leader handles provider revocation.
-    INSERT INTO public.warp_state (namespace, tenant, key, value)
+    INSERT INTO public.humagen_state (namespace, tenant, key, value)
     VALUES ('person_signins', '',
             'disabled/' || encode(sha256(convert_to(assigned_tenant, 'UTF8')
                          || decode('00', 'hex') || convert_to(person_id, 'UTF8')), 'hex'),
