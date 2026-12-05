@@ -11,6 +11,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const FileApproval: Story = {};
+export const YesOrNoQuestion: Story = { args: { route: "/messages/:choice" } };
+export const WrittenReply: Story = { args: { route: "/messages/:reply" } };
 export const ComposerControls: Story = {};
 export const AgentActivity: Story = {
   args: { reference: "activity", route: "/messages/:session?panel=steps" },

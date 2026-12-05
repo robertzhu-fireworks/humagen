@@ -11,6 +11,11 @@ import {
   REVIEW_ASK,
 } from "./review.ts";
 import {
+  DECISION_CHOICE_ASK,
+  DECISION_CHOICE_PROMPT,
+  DECISION_RECORDED,
+  DECISION_REPLY_ASK,
+  DECISION_REPLY_PROMPT,
   INLINE_CODE_ANSWER,
   INLINE_CODE_ASK,
   REVIEW_CONTEXT,
@@ -187,6 +192,33 @@ export function fixtureResponse(request: ModelRequest) {
   }
   const current = request.messages.slice(lastUser + 1);
   const asks = plain(request.messages[lastUser]?.content);
+  const choice = asks.includes(DECISION_CHOICE_ASK);
+  if (choice || asks.includes(DECISION_REPLY_ASK)) {
+    if (current.some((message) => message.role === "tool"))
+      return { delta: { role: "assistant", content: DECISION_RECORDED }, finish: "stop" };
+    return {
+      lead: { role: "assistant", content: "I need one detail to finish the launch plan." },
+      delta: {
+        role: "assistant",
+        tool_calls: [
+          {
+            index: 0,
+            id: "launch-decision",
+            type: "function",
+            function: {
+              name: "ask_person",
+              arguments: JSON.stringify(
+                choice
+                  ? { question: DECISION_CHOICE_PROMPT, options: ["Yes", "No"] }
+                  : { question: DECISION_REPLY_PROMPT },
+              ),
+            },
+          },
+        ],
+      },
+      finish: "tool_calls",
+    };
+  }
   // The review card's agent answers at once with its structured review (review.ts).
   if (asks.includes(SESSION_REVIEW_ASK)) {
     const evidence = current.findLast((message) => message.role === "tool");

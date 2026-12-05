@@ -3,6 +3,7 @@ import { RendererProvider } from "@humagen/primitives";
 import { type ReactNode, useState } from "react";
 import { ActionContext } from "./buttons";
 import { CitationContext, CitationRegistry } from "./citations";
+import { DecisionPanel } from "./decision";
 import { FormContext, FormStore } from "./form";
 import { webImpls } from "./impls";
 
@@ -17,6 +18,7 @@ export {
   SourceMark,
 } from "./citations";
 export { CodeBlock, CopyButton, Terminal } from "./code";
+export { DecisionOption, DecisionPanel } from "./decision";
 export { Feedback, FeedbackPromptContext, Rating, RatingSelectionContext } from "./feedback";
 export { ArtifactIcon, FileTile, phaseLabel } from "./file";
 export { Checkboxes, FormContext, FormStore, useGroup } from "./form";
@@ -33,7 +35,7 @@ export {
   remarkGitHubRefs,
 } from "./github-refs";
 export * from "./icons";
-export { localizeTimes, MarkdownHeadingContext, webImpls } from "./impls";
+export { Fields, localizeTimes, MarkdownHeadingContext, webImpls } from "./impls";
 export { MentionContext, remarkMentions, splitMentions } from "./mentions";
 export {
   type ActionsExtra,
@@ -93,7 +95,9 @@ export function WebSurface({
     <ActionContext.Provider value={onAction}>
       <CitationContext.Provider value={citations}>
         <FormContext.Provider value={form}>
-          <RendererProvider renderer={{ surface: "web", impls: webImpls }}>
+          <RendererProvider
+            renderer={{ surface: "web", impls: webImpls, overrides: { DecisionPanel } }}
+          >
             <div className={`aui-stack font-aui-sans text-aui-fg ${className ?? ""}`}>
               {children}
             </div>

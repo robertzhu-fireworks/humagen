@@ -330,7 +330,7 @@ function Context({ items }: PrimitiveProps["Context"]) {
   );
 }
 
-function Fields({ items }: PrimitiveProps["Fields"]) {
+export function Fields({ items }: PrimitiveProps["Fields"]) {
   return (
     <dl
       data-aui="fields"

@@ -107,6 +107,8 @@ export interface ConfirmSpec {
 
 export interface ButtonProps {
   label: string;
+  /** Supporting text for a choice shown as a row. */
+  description?: string;
   action?: ActionRef;
   url?: string;
   style?: "primary" | "danger";
@@ -155,10 +157,22 @@ export interface MenuProps {
 
 export interface ActionsProps {
   /** A web choice is selected first and sent only by its explicit submit control. */
-  confirmChoice?: { label: string; hint?: string };
+  confirmChoice?: { label: string; hint?: string; rows?: boolean };
   children: ReactNode;
   /** Change it when the proposal changes so clicks on an older copy can be told apart. */
   blockId?: string;
+}
+
+/** A decision's prompt, evidence and controls. Other surfaces can render the parts in order. */
+export interface DecisionPanelProps {
+  kind: "approval" | "question";
+  state: "pending" | "recorded";
+  heading: ReactNode;
+  status?: string;
+  children?: ReactNode;
+  controls?: ReactNode;
+  meta?: ReactNode;
+  detailsLabel?: string;
 }
 
 /**

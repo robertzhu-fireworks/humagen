@@ -30,6 +30,11 @@ export const STEP_LIMIT_ANSWER =
   "I stopped at my step limit after listing the launch folder twice, so this is incomplete. The folder holds the launch plan; I did not get to read the notes or the budget.";
 /** The same reader, whose answer at its limit is empty: the run fails at its step limit. */
 export const STEP_LIMIT_FAIL_ASK = "Read every file in the archive folder and say what is in it.";
+export const DECISION_CHOICE_ASK = "Check whether to keep the launch date.";
+export const DECISION_CHOICE_PROMPT = "Should we keep November 12 as the launch date?";
+export const DECISION_REPLY_ASK = "Confirm who owns the launch briefing.";
+export const DECISION_REPLY_PROMPT = "Who should own the launch briefing?";
+export const DECISION_RECORDED = "I recorded your answer for the launch plan.";
 export const REVIEW_CONTEXT = JSON.parse(
   readFileSync(new URL("./fixture-host/review-context.json", import.meta.url), "utf8"),
 ) as {
@@ -87,6 +92,54 @@ export interface SessionFixtures {
   handedOff: AgentSession;
 }
 
+/** Seed the console review with a choice and a written reply from the real ask_person tool. */
+export async function seedDecisionFixtures(call: Call) {
+  const agent = "screens-briefing";
+  await call("POST", "/api/agents", {
+    name: agent,
+    description: "Local fixture for reviewing agent questions.",
+    provider: "screens-native",
+    model: "screens-native",
+    system_prompt: "Follow the deterministic local fixture response.",
+    tools: ["ask_person"],
+  } satisfies AgentSpec);
+  const choice = await startFixtureSession(
+    call,
+    { agent, text: DECISION_CHOICE_ASK, project: "Launch" },
+    "waiting",
+  );
+  const reply = await startFixtureSession(
+    call,
+    { agent, text: DECISION_REPLY_ASK, project: "Launch" },
+    "waiting",
+  );
+  for (const session of [choice, reply])
+    assert.ok(
+      session.messages.some((message) => message.ask),
+      "The question must be parked",
+    );
+  return { choice: choice.id, reply: reply.id };
+}
+
+async function startFixtureSession(
+  call: Call,
+  input: SessionInput,
+  status: AgentSession["status"],
+) {
+  const first = await call<AgentSession>("POST", "/api/sessions", input);
+  assert.match(first.id, /^s_/);
+  for (let i = 0; i < 300; i++) {
+    const session = await call<AgentSession>("GET", `/api/sessions/${first.id}`);
+    if (session.status === status) return session;
+    assert.ok(
+      !["failed", "stopped"].includes(session.status),
+      `Fixture ${input.agent}: ${session.status}`,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`Fixture ${first.id} did not reach ${status}`);
+}
+
 /** Real session, run, approval, alert and file APIs, backed by the existing local model. */
 export async function seedSessionFixtures(call: Call): Promise<SessionFixtures> {
   for (const spec of [
@@ -134,20 +187,8 @@ export async function seedSessionFixtures(call: Call): Promise<SessionFixtures> 
     actions: ["github_read_context"],
     deliver_outcomes: false,
   });
-  const start = async (input: SessionInput, status: AgentSession["status"] = "done") => {
-    const first = await call<AgentSession>("POST", "/api/sessions", input);
-    assert.match(first.id, /^s_/);
-    for (let i = 0; i < 300; i++) {
-      const session = await call<AgentSession>("GET", `/api/sessions/${first.id}`);
-      if (session.status === status) return session;
-      assert.ok(
-        !["failed", "stopped"].includes(session.status),
-        `Fixture ${input.agent}: ${session.status}`,
-      );
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    throw new Error(`Fixture ${first.id} did not reach ${status}`);
-  };
+  const start = (input: SessionInput, status: AgentSession["status"] = "done") =>
+    startFixtureSession(call, input, status);
   const work = await start({
     agent: "screens-writer",
     text: "Write a multi-step plan for launch.",

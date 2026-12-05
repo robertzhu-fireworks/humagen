@@ -417,7 +417,7 @@ const asking = (question: Partial<TraceQuestion>) =>
     }),
   ]);
 
-test("a question asked with ask_person is answered in Activity by picking an option", async () => {
+test("a question asked in Activity sends only the option explicitly submitted", async () => {
   const net = stubFetch({ "POST /api/messages/s_root/answer": () => ({}) });
   restore = net.restore;
   render(
@@ -430,8 +430,18 @@ test("a question asked with ask_person is answered in Activity by picking an opt
     (p) => p.getAttribute("data-tool") === htu(R1, 3),
   );
   assert.equal(part?.getAttribute("data-status"), "awaiting_input");
-  const ask = within(part as HTMLElement).getByRole("group", { name: "Which region?" });
-  fireEvent.click(within(ask).getByRole("button", { name: "eu-west" }));
+  const ask = within(part as HTMLElement).getByRole("region", { name: "Which region?" });
+  const submit = within(ask).getByRole<HTMLButtonElement>("button", {
+    name: defaultCopy.conversation.answerChoice,
+  });
+  assert.ok(submit.disabled);
+  fireEvent.click(within(ask).getByRole("radio", { name: "eu-west" }));
+  assert.equal(
+    net.seen.some((r) => r.method === "POST"),
+    false,
+  );
+  assert.equal(submit.disabled, false);
+  fireEvent.click(submit);
   await waitFor(() =>
     assert.deepEqual(net.seen.find((r) => r.method === "POST")?.body, {
       tool_use_id: htu(R1, 3),
@@ -439,7 +449,7 @@ test("a question asked with ask_person is answered in Activity by picking an opt
     }),
   );
   assert.ok(await within(ask).findByText(words.answerSent));
-  assert.equal(within(ask).queryByRole("button", { name: "eu-west" }), null, "answered once");
+  assert.equal(within(ask).queryByRole("radio", { name: "eu-west" }), null, "answered once");
 });
 
 test("a question that takes words is answered with a reply", async () => {
@@ -454,7 +464,7 @@ test("a question that takes words is answered with a reply", async () => {
       onClose={() => {}}
     />,
   );
-  const ask = await screen.findByRole("group", { name: "Why?" });
+  const ask = await screen.findByRole("region", { name: "Why?" });
   const send = within(ask).getByRole("button", { name: words.send }) as HTMLButtonElement;
   assert.equal(send.disabled, true, "nothing to send yet");
   fireEvent.change(within(ask).getByLabelText(words.yourReply), {

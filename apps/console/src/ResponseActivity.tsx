@@ -1,4 +1,9 @@
-import { DirectDecisionControls, defaultCopy } from "@humagen/components";
+import {
+  approvalPreview,
+  approvalTitle,
+  DirectDecisionControls,
+  defaultCopy,
+} from "@humagen/components";
 import {
   allTools,
   applyResponse,
@@ -12,7 +17,17 @@ import {
   type Turn,
   worked,
 } from "@humagen/core";
-import { CheckIcon, ChevronRightIcon, CopyIcon, MaximizeIcon, Shimmer } from "@humagen/renderweb";
+import {
+  buttonClass,
+  CheckIcon,
+  ChevronRightIcon,
+  CopyIcon,
+  DecisionOption,
+  DecisionPanel,
+  Fields,
+  MaximizeIcon,
+  Shimmer,
+} from "@humagen/renderweb";
 import { AgentMessage, Inspector } from "@humagen/web";
 import {
   createContext,
@@ -20,6 +35,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -271,6 +287,8 @@ function Ask({
   const [failed, setFailed] = useState(false);
   const [sent, setSent] = useState(false);
   const [text, setText] = useState("");
+  const [choice, setChoice] = useState<string>();
+  const choiceName = useId();
   const q = tool.question;
   if (!q) return null;
   const approval = q.kind === "approval";
@@ -286,7 +304,7 @@ function Ask({
     | { action: "choose"; choice: string }
     | { action: "reply"; text: string };
   const send = async (body: Body) => {
-    if (!messageId) return;
+    if (!messageId || busy) return;
     setBusy(true);
     setFailed(false);
     try {
@@ -302,67 +320,103 @@ function Ask({
       setBusy(false);
     }
   };
-  const pick = (option: string) =>
-    void send(
-      approval
-        ? { action: option === options[0] ? "approve" : "deny" }
-        : { action: "choose", choice: option },
-    );
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (text.trim()) void send({ action: "reply", text: text.trim() });
+    if (replies && text.trim()) void send({ action: "reply", text: text.trim() });
+    if (!replies && choice) void send({ action: "choose", choice });
   };
-  const control =
-    "inline-flex h-8 items-center rounded-aui border px-3 text-aui-xs focus-visible:outline-2 focus-visible:outline-aui-accent disabled:opacity-50 pointer-coarse:h-11";
-  const first = "border-transparent bg-aui-fg text-aui-bg";
-  const rest = "border-aui-border text-aui-fg hover:bg-aui-hover";
-  return (
-    <fieldset
-      aria-label={q.prompt}
-      data-run-question={tool.id}
-      className="m-0 flex min-w-0 flex-col gap-2 rounded-aui border border-aui-border p-3"
+  const copy = defaultCopy.conversation;
+  const disabled = busy || !messageId;
+  const unavailable = sent || disabled;
+  const evidence = approval ? approvalPreview({ args: tool.input }).items : [];
+  const approvalButtons = approval && (
+    <div data-aui="actions" className="flex flex-wrap gap-2">
+      {options.slice(1).map((option) => (
+        <button
+          key={option}
+          type="button"
+          disabled={unavailable}
+          onClick={() => void send({ action: "deny" })}
+          className={buttonClass()}
+        >
+          {option}
+        </button>
+      ))}
+      <button
+        type="button"
+        disabled={unavailable}
+        onClick={() => void send({ action: "approve" })}
+        className={buttonClass("primary")}
+      >
+        {options[0]}
+      </button>
+    </div>
+  );
+  const questionForm = !approval && (
+    <form
+      data-aui="actions"
+      onSubmit={submit}
+      className="flex min-w-0 flex-col gap-2"
+      aria-busy={busy}
     >
-      <p className="text-aui-fg text-aui-sm">{q.prompt}</p>
-      {sent ? (
-        <p className="text-aui-muted text-aui-xs" role="status">
-          {words.answerSent}
-        </p>
-      ) : replies ? (
-        <form onSubmit={submit} className="flex min-w-0 flex-col gap-2">
-          <textarea
-            aria-label={words.yourReply}
-            placeholder={defaultCopy.conversation.replyPlaceholder}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            rows={2}
-            disabled={busy || !messageId}
-            className="min-h-16 w-full min-w-0 resize-y rounded-aui border border-aui-border bg-transparent p-2 text-aui-fg text-aui-sm focus-visible:outline-2 focus-visible:outline-aui-accent"
-          />
-          <button
-            type="submit"
-            disabled={busy || !messageId || !text.trim()}
-            className={`${control} ${first} self-start`}
-          >
-            {words.send}
-          </button>
-        </form>
+      {replies ? (
+        <textarea
+          aria-label={words.yourReply}
+          placeholder={copy.replyPlaceholder}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          rows={2}
+          disabled={unavailable}
+          className="min-h-16 w-full min-w-0 resize-y rounded-aui border border-aui-border bg-aui-bg p-2 text-aui-fg text-aui-sm focus-visible:outline-2 focus-visible:outline-aui-ring"
+        />
       ) : (
-        <div className="flex flex-wrap gap-2">
-          {options.map((o, i) => (
-            <button
-              key={o}
-              type="button"
-              disabled={busy || !messageId}
-              onClick={() => pick(o)}
-              className={`${control} ${approval && i === 0 ? first : rest}`}
-            >
-              {o}
-            </button>
+        <div className="flex min-w-0 flex-col gap-1.5" role="radiogroup" aria-label={q.prompt}>
+          {options.map((option) => (
+            <DecisionOption
+              key={option}
+              name={choiceName}
+              label={option}
+              selected={option === choice}
+              disabled={unavailable}
+              onSelect={() => setChoice(option)}
+            />
           ))}
         </div>
       )}
-      {failed && <p className="text-aui-bad text-aui-xs">{words.answerFailed}</p>}
-    </fieldset>
+      <button
+        type="submit"
+        disabled={unavailable || (replies ? !text.trim() : !choice)}
+        className={`${buttonClass("primary")} self-end`}
+      >
+        {replies ? words.send : copy.answerChoice}
+      </button>
+    </form>
+  );
+  return (
+    <div data-run-question={tool.id} className="min-w-0">
+      <DecisionPanel
+        kind={approval ? "approval" : "question"}
+        state={sent ? "recorded" : "pending"}
+        heading={approval ? approvalTitle({ tool: tool.name, summary: q.prompt }) : q.prompt}
+        status={
+          sent ? undefined : approval ? copy.decisionCard.approval : copy.decisionCard.question
+        }
+        controls={!sent && (approvalButtons || questionForm)}
+        meta={
+          sent ? (
+            <p className="text-aui-muted text-aui-xs" role="status">
+              {words.answerSent}
+            </p>
+          ) : failed ? (
+            <p className="text-aui-bad text-aui-xs" role="alert">
+              {words.answerFailed}
+            </p>
+          ) : undefined
+        }
+      >
+        {evidence.length > 0 && <Fields items={evidence} />}
+      </DecisionPanel>
+    </div>
   );
 }
 
@@ -408,21 +462,22 @@ function ToolPart({
           {isAwaiting(tool.status) && (
             <Ask tool={tool} messageId={messageId} onAnswered={onAnswered} />
           )}
-          {Object.keys(tool.input).length > 0 && (
-            <details className="group/input">
-              <summary className="flex min-h-6 cursor-pointer list-none items-center gap-1 text-aui-2xs text-aui-muted hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent">
-                <ChevronRightIcon
-                  size={10}
-                  aria-hidden
-                  className="shrink-0 transition-transform group-open/input:rotate-90"
-                />
-                {words.input}
-              </summary>
-              <div className="mt-0.5">
-                <Json value={tool.input} />
-              </div>
-            </details>
-          )}
+          {Object.keys(tool.input).length > 0 &&
+            !(isAwaiting(tool.status) && tool.question?.kind === "approval") && (
+              <details className="group/input">
+                <summary className="flex min-h-6 cursor-pointer list-none items-center gap-1 text-aui-2xs text-aui-muted hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent">
+                  <ChevronRightIcon
+                    size={10}
+                    aria-hidden
+                    className="shrink-0 transition-transform group-open/input:rotate-90"
+                  />
+                  {words.input}
+                </summary>
+                <div className="mt-0.5">
+                  <Json value={tool.input} />
+                </div>
+              </details>
+            )}
           {/* A stopped call's result only repeats that it stopped, which its row already says. */}
           {tool.result && tool.status !== "stopped" && (
             <div>

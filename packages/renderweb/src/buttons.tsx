@@ -13,6 +13,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { DecisionOption } from "./decision";
 import { useGroup } from "./form";
 import { AlertTriangleIcon, ChevronDownIcon, EllipsisIcon, RefreshIcon } from "./icons";
 import { cn } from "./lib/utils.ts";
@@ -40,6 +41,9 @@ const ConfirmContext = createContext<((spec: ConfirmSpec, run: () => void) => vo
 const ChoiceContext = createContext<{
   selected: UiAction | null;
   select: (action: UiAction | null) => void;
+  name?: string;
+  composing: boolean;
+  compose: (open: boolean) => void;
 } | null>(null);
 
 /** Actions that need words, not a click: the web asks for them inline. */
@@ -89,7 +93,7 @@ function InlineText({
     el.style.overflowY = el.scrollHeight > MAX_REPLY_HEIGHT ? "auto" : "hidden";
   }, [value]);
   return (
-    <span className="aui-pop-in flex basis-full items-end gap-1.5 rounded-aui border border-aui-border bg-aui-bg py-0.5 pr-0.5 pl-2 focus-within:border-aui-accent/60">
+    <span className="aui-inline-reply flex basis-full items-end gap-2 rounded-aui border border-aui-border bg-aui-bg p-1.5 pl-3 focus-within:border-aui-ring">
       <textarea
         ref={ref}
         rows={1}
@@ -107,13 +111,13 @@ function InlineText({
             onCancel();
           }
         }}
-        className="min-h-6 min-w-0 flex-1 resize-none bg-transparent py-0.5 text-aui-sm leading-5 outline-none placeholder:text-aui-muted"
+        className="min-h-8 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-aui-sm leading-5 outline-none placeholder:text-aui-muted"
       />
       <button
         type="button"
         disabled={!value.trim()}
         onClick={() => onSend(value.trim())}
-        className={`${buttonClass("primary")} h-6 px-2`}
+        className={`${buttonClass("primary")} min-h-8 px-3 pointer-coarse:min-h-11`}
       >
         Send
       </button>
@@ -123,6 +127,7 @@ function InlineText({
 
 export function Button({
   label,
+  description,
   action,
   url,
   style,
@@ -197,6 +202,23 @@ export function Button({
   }
 
   const prompt = action ? TEXT_ACTIONS[action.id] : undefined;
+  const composeChoice = !!choice?.name && action?.id === ActionId.clarifyOther;
+  const replyOpen = composeChoice ? (choice?.composing ?? false) : typing;
+  const toggleReply = (open: boolean) => {
+    if (composeChoice) choice?.compose(open);
+    else setTyping(open);
+  };
+  if (choice?.name && action?.id === ActionId.clarify) {
+    return (
+      <DecisionOption
+        name={choice.name}
+        label={label}
+        description={description}
+        selected={choice.selected?.payload.option === action.payload.option}
+        onSelect={() => choice.select(action)}
+      />
+    );
+  }
   // "Approve Selected" becomes "Approve 2 of 3" so the count is in the verb.
   const shown =
     group && / Selected$/.test(label)
@@ -213,7 +235,7 @@ export function Button({
         className={cls}
         aria-label={accessibilityLabel ?? (shown !== label ? shown : undefined)}
         aria-haspopup={confirm ? "dialog" : undefined}
-        aria-expanded={prompt ? typing : undefined}
+        aria-expanded={prompt ? replyOpen : undefined}
         aria-pressed={
           choice && action?.id === ActionId.clarify
             ? choice.selected?.payload.option === action.payload.option
@@ -224,7 +246,7 @@ export function Button({
           if (choice && action?.id === ActionId.clarify) return choice.select(action);
           if (prompt) {
             choice?.select(null);
-            return setTyping(!typing);
+            return toggleReply(!replyOpen);
           }
           if (!confirm) return fire();
           if (askConfirm) askConfirm(confirm, () => fire());
@@ -234,13 +256,13 @@ export function Button({
         {action?.id === ActionId.retry && <RefreshIcon size={14} />}
         {shown}
       </button>
-      {prompt && typing && (
+      {prompt && replyOpen && (
         <InlineText
           placeholder={prompt}
           label={prompt}
           value={draft}
           onChange={setDraft}
-          onCancel={() => setTyping(false)}
+          onCancel={() => toggleReply(false)}
           onSend={(text) => {
             // The words stay with the button. An answer that is recorded
             // settles the card, which takes the button away; one the host
@@ -343,6 +365,8 @@ function keepSplitsTogether(children: ReactNode): ReactNode[] {
 export function Actions({ children, blockId, confirmChoice }: PrimitiveProps["Actions"]) {
   const onAction = useContext(ActionContext);
   const [selected, setSelected] = useState<UiAction | null>(null);
+  const [composing, setComposing] = useState(false);
+  const choiceName = useId();
   const suppressed = useContext(SuppressContext);
   const [pending, setPending] = useState<{ spec: ConfirmSpec; run: () => void } | null>(null);
   const row = useRef<HTMLFieldSetElement>(null);
@@ -380,14 +404,35 @@ export function Actions({ children, blockId, confirmChoice }: PrimitiveProps["Ac
         />
       ) : (
         <ConfirmContext.Provider value={(spec, run) => setPending({ spec, run })}>
-          <ChoiceContext.Provider value={confirmChoice ? { selected, select: setSelected } : null}>
+          <ChoiceContext.Provider
+            value={
+              confirmChoice
+                ? {
+                    selected,
+                    select: (action) => {
+                      setSelected(action);
+                      if (action) setComposing(false);
+                    },
+                    name: confirmChoice.rows ? choiceName : undefined,
+                    composing,
+                    compose: setComposing,
+                  }
+                : null
+            }
+          >
             <FailureRowContext.Provider value={kind === "failure"}>
               {keepSplitsTogether(children)}
               {extra}
             </FailureRowContext.Provider>
           </ChoiceContext.Provider>
-          {confirmChoice && (
-            <div className="flex basis-full min-w-0 flex-wrap items-center justify-between gap-3 border-aui-border border-t pt-3">
+          {confirmChoice && !composing && (
+            <div
+              className={
+                confirmChoice.rows
+                  ? "aui-decision-submit"
+                  : "flex basis-full min-w-0 flex-wrap items-center justify-between gap-3 border-aui-border border-t pt-3"
+              }
+            >
               {confirmChoice.hint && (
                 <p className="min-w-0 flex-1 text-aui-2xs text-aui-muted">{confirmChoice.hint}</p>
               )}
