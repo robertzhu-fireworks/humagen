@@ -1,5 +1,20 @@
 # Changelog
 
+<!-- sr:release 0.258.0 -->
+## 0.258.0 (2026-12-05)
+
+### Breaking
+
+- **auth**: consolidate identity and data protection (#756) ([3437921](https://github.com/urmzd/humagen/commit/343792139b700dc3cbb1e57159b363556b222a7c))
+- remove legacy Humagen names and adopt Saige orchestration (#757) ([a3bf3e3](https://github.com/urmzd/humagen/commit/a3bf3e3b970e66804869f8b99528d40f99b14f7c))
+
+### Bug Fixes
+
+- **auth**: bound browser session retention ([2bfdd3e](https://github.com/urmzd/humagen/commit/2bfdd3e1bff1bdfcce319e78d97b43d0159c08f9))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.257.2...v0.258.0)
+
+
 ## Unreleased
 
 ### Breaking changes
