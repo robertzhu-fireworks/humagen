@@ -1,0 +1,1154 @@
+[
+  {
+    "id": "steps",
+    "scene": "activity",
+    "label": "Conversation activity",
+    "path": "activity-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "instructions",
+    "scene": "activity",
+    "label": "Instructions",
+    "path": "conversation-instructions.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "sources",
+    "scene": "activity",
+    "label": "Sources",
+    "path": "conversation-sources.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-model",
+    "scene": "agent",
+    "label": "Agent model",
+    "path": "agent-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "agent-access",
+    "scene": "agent",
+    "label": "Agent access",
+    "path": "agents-agent-access.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-alerts",
+    "scene": "agent",
+    "label": "Agent alerts",
+    "path": "agents-agent-alerts.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-context",
+    "scene": "agent",
+    "label": "Agent context",
+    "path": "agents-agent-context.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-control",
+    "scene": "agent",
+    "label": "Agent control",
+    "path": "agents-agent-control.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-evals",
+    "scene": "agent",
+    "label": "Agent evals",
+    "path": "agents-agent-evals.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-general",
+    "scene": "agent",
+    "label": "Agent general",
+    "path": "agents-agent-general.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-home",
+    "scene": "agent",
+    "label": "Agent home",
+    "path": "agents-agent-home.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-look",
+    "scene": "agent",
+    "label": "Agent look",
+    "path": "agents-agent-look.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-memory",
+    "scene": "agent",
+    "label": "Agent memory",
+    "path": "agents-agent-memory.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-prompt",
+    "scene": "agent",
+    "label": "Agent prompt",
+    "path": "agents-agent-prompt.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-queue",
+    "scene": "agent",
+    "label": "Agent queue",
+    "path": "agents-agent-queue.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-review",
+    "scene": "agent",
+    "label": "Agent review",
+    "path": "agents-agent-review.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-revisions",
+    "scene": "agent",
+    "label": "Agent revisions",
+    "path": "agents-agent-revisions.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-slack",
+    "scene": "agent",
+    "label": "Agent slack",
+    "path": "agents-agent-slack.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "models-alias",
+    "scene": "agent",
+    "label": "Models alias",
+    "path": "settings-models-alias.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agents",
+    "scene": "agents",
+    "label": "Agents",
+    "path": "agents-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "agent-customize",
+    "scene": "agents",
+    "label": "Agent customize",
+    "path": "agents-agent-customize.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-handoff-detail",
+    "scene": "agents",
+    "label": "Agent handoff detail",
+    "path": "agents-agent-handoff-detail.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-network",
+    "scene": "agents",
+    "label": "Agent network",
+    "path": "agents-agent-network.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-package",
+    "scene": "agents",
+    "label": "Agent package",
+    "path": "agents-agent-package.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-setup",
+    "scene": "agents",
+    "label": "Agent setup",
+    "path": "agents-agent-setup.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "agent-store",
+    "scene": "agents",
+    "label": "Agent store",
+    "path": "agents-agent-store.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "new-agent",
+    "scene": "agents",
+    "label": "New agent",
+    "path": "agents-new-agent.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "watching",
+    "scene": "alerts",
+    "label": "Watching",
+    "path": "alerts-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "alerts",
+    "scene": "alerts",
+    "label": "Alerts",
+    "path": "work-alerts.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "alerts-resolved",
+    "scene": "alerts",
+    "label": "Alerts resolved",
+    "path": "work-alerts-resolved.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "items",
+    "scene": "alerts",
+    "label": "Items",
+    "path": "work-items.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "monitor-rules",
+    "scene": "alerts",
+    "label": "Monitor rules",
+    "path": "work-monitor-rules.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "notifications-alias",
+    "scene": "alerts",
+    "label": "Notifications alias",
+    "path": "work-notifications-alias.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "approval",
+    "scene": "approval",
+    "label": "File approval",
+    "path": "approval-{theme}-{width}.webp",
+    "local": true,
+    "default": true
+  },
+  {
+    "id": "question",
+    "scene": "approval",
+    "label": "Agent question",
+    "path": "question-{theme}-{width}.webp",
+    "local": true,
+    "default": false
+  },
+  {
+    "id": "artifacts",
+    "scene": "artifacts",
+    "label": "Artifacts",
+    "path": "artifacts-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "artifact-missing",
+    "scene": "artifacts",
+    "label": "Artifact missing",
+    "path": "library-artifact-missing.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "library-deliverables",
+    "scene": "artifacts",
+    "label": "Library deliverables",
+    "path": "library-library-deliverables.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "automations",
+    "scene": "automation",
+    "label": "Automations",
+    "path": "automation-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "schedule-detail",
+    "scene": "automation",
+    "label": "Schedule detail",
+    "path": "work-schedule-detail.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "schedules",
+    "scene": "automation",
+    "label": "Schedules",
+    "path": "work-schedules.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "composer",
+    "scene": "composer",
+    "label": "Slash menu",
+    "path": "composer-{theme}-{width}.webp",
+    "local": true,
+    "default": true
+  },
+  {
+    "id": "agent-controls",
+    "scene": "controls",
+    "label": "Agent controls",
+    "path": "controls-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "agent-policies",
+    "scene": "controls",
+    "label": "Agent policies",
+    "path": "settings-agent-policies.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "personal-policies",
+    "scene": "controls",
+    "label": "Personal policies",
+    "path": "settings-personal-policies.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "project-policies",
+    "scene": "controls",
+    "label": "Project policies",
+    "path": "settings-project-policies.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "workspace-policies",
+    "scene": "controls",
+    "label": "Workspace policies",
+    "path": "settings-workspace-policies.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "images",
+    "scene": "environments",
+    "label": "Images",
+    "path": "environments-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "files",
+    "scene": "files",
+    "label": "Files",
+    "path": "files-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "deliverables",
+    "scene": "files",
+    "label": "Deliverables",
+    "path": "conversation-deliverables.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "deliverables-legacy",
+    "scene": "files",
+    "label": "Deliverables legacy",
+    "path": "conversation-deliverables-legacy.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "memory",
+    "scene": "files",
+    "label": "Memory",
+    "path": "conversation-memory.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "sandboxes",
+    "scene": "files",
+    "label": "Sandboxes",
+    "path": "conversation-sandboxes.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "scratchpads",
+    "scene": "files",
+    "label": "Scratchpads",
+    "path": "conversation-scratchpads.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "home",
+    "scene": "home",
+    "label": "Home",
+    "path": "home-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "new-project",
+    "scene": "home",
+    "label": "New project",
+    "path": "work-new-project.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "not-found",
+    "scene": "home",
+    "label": "Not found",
+    "path": "work-not-found.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "voice-availability",
+    "scene": "home",
+    "label": "Voice availability",
+    "path": "work-voice-availability.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "apps",
+    "scene": "integrations",
+    "label": "Apps",
+    "path": "integrations-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "accounts-alias",
+    "scene": "integrations",
+    "label": "Accounts alias",
+    "path": "settings-accounts-alias.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "appearance",
+    "scene": "integrations",
+    "label": "Appearance",
+    "path": "settings-appearance.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "github-app",
+    "scene": "integrations",
+    "label": "Github app",
+    "path": "settings-github-app.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "github-repository-detail",
+    "scene": "integrations",
+    "label": "Github repository detail",
+    "path": "settings-github-repository-detail.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "github-repository-list",
+    "scene": "integrations",
+    "label": "Github repository list",
+    "path": "settings-github-repository-list.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "granola-plugin",
+    "scene": "integrations",
+    "label": "Granola plugin",
+    "path": "settings-granola-plugin.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "legacy-connections",
+    "scene": "integrations",
+    "label": "Legacy connections",
+    "path": "library-legacy-connections.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "operations-context",
+    "scene": "integrations",
+    "label": "Operations context",
+    "path": "settings-operations-context.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "operations-integrations",
+    "scene": "integrations",
+    "label": "Operations integrations",
+    "path": "settings-operations-integrations.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "plugins",
+    "scene": "integrations",
+    "label": "Plugins",
+    "path": "settings-plugins.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "providers",
+    "scene": "integrations",
+    "label": "Providers",
+    "path": "settings-providers.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "routing-alias",
+    "scene": "integrations",
+    "label": "Routing alias",
+    "path": "settings-routing-alias.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "tool-catalog",
+    "scene": "integrations",
+    "label": "Tool catalog",
+    "path": "library-tool-catalog.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "knowledge",
+    "scene": "knowledge",
+    "label": "Knowledge",
+    "path": "knowledge-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "corpus-access",
+    "scene": "knowledge",
+    "label": "Corpus access",
+    "path": "library-corpus-access.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "corpus-evals",
+    "scene": "knowledge",
+    "label": "Corpus evals",
+    "path": "library-corpus-evals.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "corpus-graph",
+    "scene": "knowledge",
+    "label": "Corpus graph",
+    "path": "library-corpus-graph.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "corpus-search",
+    "scene": "knowledge",
+    "label": "Corpus search",
+    "path": "library-corpus-search.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "corpus-sources",
+    "scene": "knowledge",
+    "label": "Corpus sources",
+    "path": "library-corpus-sources.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "corpus-types",
+    "scene": "knowledge",
+    "label": "Corpus types",
+    "path": "library-corpus-types.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "knowledge-graph",
+    "scene": "knowledge",
+    "label": "Knowledge graph",
+    "path": "library-knowledge-graph.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "library-sources",
+    "scene": "knowledge",
+    "label": "Library sources",
+    "path": "library-library-sources.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "memory-files",
+    "scene": "knowledge",
+    "label": "Memory files",
+    "path": "library-memory-files.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "memory-library",
+    "scene": "knowledge",
+    "label": "Memory library",
+    "path": "library-memory-library.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "skills",
+    "scene": "knowledge",
+    "label": "Skills",
+    "path": "library-skills.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "source-catalog",
+    "scene": "knowledge",
+    "label": "Source catalog",
+    "path": "library-source-catalog.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "source-documents",
+    "scene": "knowledge",
+    "label": "Source documents",
+    "path": "library-source-documents.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "source-evals",
+    "scene": "knowledge",
+    "label": "Source evals",
+    "path": "library-source-evals.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "source-search",
+    "scene": "knowledge",
+    "label": "Source search",
+    "path": "library-source-search.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "source-variants",
+    "scene": "knowledge",
+    "label": "Source variants",
+    "path": "library-source-variants.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "usage",
+    "scene": "operations",
+    "label": "Usage",
+    "path": "operations-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "audit",
+    "scene": "operations",
+    "label": "Audit",
+    "path": "settings-audit.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "deletions",
+    "scene": "operations",
+    "label": "Deletions",
+    "path": "settings-deletions.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "health",
+    "scene": "operations",
+    "label": "Health",
+    "path": "settings-health.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "limits",
+    "scene": "operations",
+    "label": "Limits",
+    "path": "settings-limits.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "people",
+    "scene": "operations",
+    "label": "People",
+    "path": "settings-people.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "usage-table",
+    "scene": "operations",
+    "label": "Usage table",
+    "path": "settings-usage-table.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "people",
+    "scene": "people",
+    "label": "People",
+    "path": "people-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "related-sessions",
+    "scene": "people",
+    "label": "Related sessions",
+    "path": "conversation-related-sessions.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "share",
+    "scene": "people",
+    "label": "Share",
+    "path": "conversation-share.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "profile",
+    "scene": "personal",
+    "label": "Profile",
+    "path": "personal-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "notifications",
+    "scene": "personal",
+    "label": "Notifications",
+    "path": "settings-notifications.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "personal-agents",
+    "scene": "personal",
+    "label": "Personal agents",
+    "path": "settings-personal-agents.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "personal-privacy",
+    "scene": "personal",
+    "label": "Personal privacy",
+    "path": "settings-personal-privacy.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "voice",
+    "scene": "personal",
+    "label": "Voice",
+    "path": "settings-voice.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "project-launch",
+    "scene": "project",
+    "label": "Project launch",
+    "path": "project-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "project-empty",
+    "scene": "project",
+    "label": "Project empty",
+    "path": "work-project-empty.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "project-fork",
+    "scene": "project",
+    "label": "Project fork",
+    "path": "work-project-fork.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "project-list",
+    "scene": "project",
+    "label": "Project list",
+    "path": "work-project-list.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "workspace-project",
+    "scene": "project",
+    "label": "Workspace project",
+    "path": "work-workspace-project.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "runs",
+    "scene": "runs",
+    "label": "Parallel runs",
+    "path": "runs-{theme}-{width}.webp",
+    "local": true,
+    "default": true
+  },
+  {
+    "id": "message-link",
+    "scene": "runs",
+    "label": "Message link",
+    "path": "conversation-message-link.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "thread",
+    "scene": "runs",
+    "label": "Thread",
+    "path": "conversation-thread.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "sessions",
+    "scene": "sessions",
+    "label": "Sessions",
+    "path": "sessions-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "assignment-detail",
+    "scene": "sessions",
+    "label": "Assignment detail",
+    "path": "work-assignment-detail.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "assignments",
+    "scene": "sessions",
+    "label": "Assignments",
+    "path": "work-assignments.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "history-alias",
+    "scene": "sessions",
+    "label": "History alias",
+    "path": "work-history-alias.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "monitor-overview",
+    "scene": "sessions",
+    "label": "Monitor overview",
+    "path": "work-monitor-overview.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "sessions-waiting",
+    "scene": "sessions",
+    "label": "Sessions waiting",
+    "path": "work-sessions-waiting.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "site",
+    "scene": "site",
+    "label": "Home page",
+    "path": "site-{theme}-{width}.webp",
+    "local": true,
+    "default": true
+  },
+  {
+    "id": "site-deploy",
+    "scene": "site",
+    "label": "Deployment guide",
+    "path": "site-deploy-{theme}-{width}.webp",
+    "local": true,
+    "default": false
+  },
+  {
+    "id": "site-not-found",
+    "scene": "site",
+    "label": "Missing page",
+    "path": "site-not-found-{theme}-{width}.webp",
+    "local": true,
+    "default": false
+  },
+  {
+    "id": "site-terms",
+    "scene": "site",
+    "label": "Terms",
+    "path": "site-terms-{theme}-{width}.webp",
+    "local": true,
+    "default": false
+  },
+  {
+    "id": "slack",
+    "scene": "slack",
+    "label": "Approval fixture",
+    "path": "slack-{theme}-{width}.webp",
+    "local": true,
+    "default": true
+  },
+  {
+    "id": "browser",
+    "scene": "workbench",
+    "label": "Browser",
+    "path": "workbench-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  },
+  {
+    "id": "changes",
+    "scene": "workbench",
+    "label": "Changes",
+    "path": "conversation-changes.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "details",
+    "scene": "workbench",
+    "label": "Details",
+    "path": "conversation-details.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "details-response",
+    "scene": "workbench",
+    "label": "Details response",
+    "path": "conversation-details-response.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "terminal",
+    "scene": "workbench",
+    "label": "Terminal",
+    "path": "conversation-terminal.png",
+    "local": false,
+    "audited": true,
+    "default": false
+  },
+  {
+    "id": "workspace",
+    "scene": "workspace",
+    "label": "Workspace",
+    "path": "workspace-{theme}-{width}.webp",
+    "local": true,
+    "audited": true,
+    "default": true
+  }
+]

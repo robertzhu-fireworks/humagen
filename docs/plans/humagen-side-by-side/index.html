@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Humagen · Design comparison</title>
+  <link rel="stylesheet" href="gallery.css">
+  <script type="module" src="gallery.js"></script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./"><span class="mark" aria-hidden="true"></span>Humagen</a>
+    <div class="controls">
+      <div class="segment" role="group" aria-label="Preview width">
+        <button type="button" data-view="desktop">Desktop</button><button type="button" data-view="phone">Phone</button>
+      </div>
+      <div class="segment" role="group" aria-label="Preview theme">
+        <button type="button" data-theme="dark">Dark</button><button type="button" data-theme="light">Light</button>
+      </div>
+    </div>
+  </header>
+  <div class="review">
+    <aside class="rail"><nav id="scenes" aria-label="Design areas"></nav></aside>
+    <main>
+      <div class="intro">
+        <p class="eyebrow">Design comparison</p>
+        <h1 id="title">Approvals and questions</h1>
+        <p id="summary"></p>
+      </div>
+      <label class="small-nav">Design area <select id="area"></select></label>
+      <div class="comparison">
+        <section class="panel" aria-labelledby="current-label">
+          <header><h2 id="current-label">Current</h2><a id="image-link" target="_blank" rel="noopener">Open capture ↗</a></header>
+          <div class="stage current"><img id="capture" alt=""></div>
+          <label class="route-picker" id="route-control" hidden>Audited view <select id="route"></select></label>
+          <p class="panel-note" id="capture-note"></p>
+        </section>
+        <section class="panel" aria-labelledby="proposed-label">
+          <header><h2 id="proposed-label">Proposed</h2><div class="panel-actions"><button class="reset" id="reset" type="button">Reset</button><a id="proposal-link" target="_blank" rel="noopener">Open proposal ↗</a></div></header>
+          <div class="stage proposed"><iframe id="proposal" title="Proposed Humagen design"></iframe></div>
+          <p class="panel-note" id="try"></p>
+        </section>
+      </div>
+      <footer><span id="count"></span><a href="../humagen-experience-audit-2026-12-04/README.md">Audit source ↗</a></footer>
+    </main>
+  </div>
+</body>
+</html>
