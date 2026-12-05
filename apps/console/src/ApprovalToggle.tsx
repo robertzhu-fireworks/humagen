@@ -1,8 +1,8 @@
 import { defaultCopy } from "@humagen/components";
 import { CheckIcon, FastForwardIcon, HandIcon } from "@humagen/renderweb";
 import {
-  cloneElement,
   type ComponentProps,
+  cloneElement,
   type KeyboardEvent,
   type ReactElement,
   useEffect,
@@ -12,7 +12,7 @@ import { ApiError, api, coworking, type Revision, type Thread } from "./api.ts";
 import { floatNote } from "./Composer.tsx";
 import { useConfiguredProviders } from "./ModelChain.tsx";
 import { POLICY } from "./models.ts";
-import { PaneRadioRow, type PaneMenuRow } from "./PaneMenu.tsx";
+import { type PaneMenuRow, PaneRadioRow } from "./PaneMenu.tsx";
 import { Popover } from "./ui.tsx";
 
 /** Keep the mode name large enough to tap at either label length. */

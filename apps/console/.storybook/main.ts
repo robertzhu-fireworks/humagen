@@ -1,6 +1,6 @@
-import type { StorybookConfig } from "@storybook/react-vite";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import type { StorybookConfig } from "@storybook/react-vite";
 
 const fixtures = fileURLToPath(
   new URL("../../../node_modules/.cache/humagen-storybook/", import.meta.url),
