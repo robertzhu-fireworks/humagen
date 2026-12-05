@@ -1,7 +1,7 @@
 import { defaultCopy } from "@humagen/components";
 import type { HumanActivityInput } from "@humagen/core";
 import { ChevronRightIcon, ExternalLinkIcon } from "@humagen/renderweb";
-import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import { ApiError } from "./api.ts";
 import {
   type BrowserAct,
@@ -40,14 +40,15 @@ const pageName = (page: { title?: string; url?: string }) =>
  * thing they do is recorded and goes with their next message; nothing is
  * sent to the agent before they send one.
  *
- * The steps are read from the answers' tool calls, and say where each left
- * the browser. A screenshot is taken when the person asks for one or acts,
+ * Tool calls show where each step left the browser. The console takes a
+ * screenshot when the person opens the tab, refreshes, or acts,
  * through the session's own permission-checked route; the platform keeps
  * none of the agent's, so there is no picture of an earlier step to show.
  */
 export function WorkbenchBrowser({
   thread,
   responses,
+  browserAvailable,
   canPost,
   selection,
   onSelection,
@@ -134,6 +135,14 @@ export function WorkbenchBrowser({
   };
 
   const look = () => run({ action: "look" }, words.did.look);
+  const captureOnOpen = useEffectEvent(look);
+  const firstCapture = useRef<string | undefined>(undefined);
+  const shouldCapture = browserAvailable && controls && !shot;
+  useEffect(() => {
+    if (!shouldCapture || firstCapture.current === thread) return;
+    firstCapture.current = thread;
+    void captureOnOpen();
+  }, [shouldCapture, thread]);
   const goTo = (url: string) =>
     run({ action: "navigate", url }, words.did.navigate(url), (view) => ({
       source: "browser",
@@ -168,7 +177,7 @@ export function WorkbenchBrowser({
     );
   };
 
-  if (!responses) return <SkeletonRows count={4} className="p-5" />;
+  if (!responses && !shot) return <SkeletonRows count={4} className="p-5" />;
 
   if (!steps.length && !taken.length)
     return (

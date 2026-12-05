@@ -468,11 +468,10 @@ type DockerSandbox struct {
 	// certificate authority and Humagen's client certificate. A tcp://
 	// host requires it.
 	TLSDir string `json:"tls_dir,omitempty"`
-	// Warm is how many instances are kept started ahead of runs, per
-	// shape; Max bounds every instance at once. Zero is sandbox's
-	// default (1 and 64).
+	// Warm is accepted from older deployments. Docker sandboxes start on demand.
 	Warm int `json:"warm,omitempty"`
-	Max  int `json:"max,omitempty"`
+	// Max bounds starting and running sandboxes on this process. Zero uses the default.
+	Max int `json:"max,omitempty"`
 }
 
 // LocalSandbox is the local sandbox kind's block. Its instances are NOT
@@ -986,8 +985,8 @@ func checkBlock(where string, blk any) error {
 		if b.Runtime != "" && !runtimeName.MatchString(b.Runtime) {
 			return fmt.Errorf("%s: runtime %q is not a runtime's name", where, b.Runtime)
 		}
-		if b.Warm < 0 || b.Max < 0 || (b.Max > 0 && b.Warm > b.Max) {
-			return fmt.Errorf("%s: warm and max are counts, and warm is at most max", where)
+		if b.Max < 0 {
+			return fmt.Errorf("%s: max must be a non-negative count", where)
 		}
 		if err := checkSandboxHost(b.Host, b.TLSDir); err != nil {
 			return fmt.Errorf("%s: %w", where, err)

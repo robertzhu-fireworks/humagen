@@ -90,6 +90,7 @@ const view = (more: Partial<BrowserView> = {}): BrowserView => ({
 function tab(
   opts: {
     responses?: ResponseState[];
+    browserReady?: boolean;
     canPost?: boolean;
     selection?: string;
     answer?: (action: BrowserAction) => BrowserView | Error;
@@ -110,6 +111,7 @@ function tab(
     responses: "responses" in opts ? opts.responses : worked,
     summary: undefined,
     canPost,
+    browserAvailable: opts.browserReady,
   };
   const out = render(
     <WorkbenchBrowser
@@ -160,6 +162,13 @@ test("the tab is built: it is in the registry, fills the pane, and shows for a s
     }),
     false,
   );
+});
+
+test("opening a connected browser loads its current image without posting an action", async () => {
+  const open = tab({ responses: [], browserReady: true });
+  await waitFor(() => assert.equal(open.shots.list(thread).length, 1));
+  assert.deepEqual(open.asked, [{ action: "look" }]);
+  assert.deepEqual(open.records, []);
 });
 
 test("the steps are what the agent did, in order, with where each left the browser", () => {

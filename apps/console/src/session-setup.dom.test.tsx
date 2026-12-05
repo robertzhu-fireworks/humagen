@@ -191,7 +191,7 @@ test("a new session runs the Default image until a ready one of the workspace's 
   );
   assert.equal(rows[0]?.getAttribute("aria-checked"), "true");
   assert.match(rows[0]?.textContent ?? "", /python:3\.13-alpine/);
-  assert.match(rows[1]?.textContent ?? "", new RegExp(words.warm));
+  assert.match(rows[1]?.textContent ?? "", /ghcr\.io\/acme\/agent:1\.4/);
   // A failed image says why and a checking one says so; neither may be chosen.
   assert.equal(rows[2]?.getAttribute("aria-disabled"), "true");
   assert.match(rows[2]?.textContent ?? "", /manifest unknown/);

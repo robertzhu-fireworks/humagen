@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/urmzd/humagen/pkg/images"
 )
@@ -50,6 +51,20 @@ func (d dockerPuller) Pull(ctx context.Context, ref, credential string) (string,
 		return "", fmt.Errorf("reading the digest: %w", err)
 	}
 	return pinned(ref, digests)
+}
+
+// Cached checks the same daemon that starts the sandbox, without registry
+// access. A new image registration still uses Pull to verify its credentials.
+func (d dockerPuller) Cached(ctx context.Context, digest string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	cfgDir, err := os.MkdirTemp("", "humagen-inspect-")
+	if err != nil {
+		return false
+	}
+	defer os.RemoveAll(cfgDir)
+	_, err = d.docker(ctx, cfgDir, "image", "inspect", "--format", "{{.Id}}", digest)
+	return err == nil
 }
 
 // pinned picks the digest of ref's repository from the ones Docker holds

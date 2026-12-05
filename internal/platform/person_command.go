@@ -171,7 +171,7 @@ func (p *Platform) RunPersonCommand(ctx context.Context, who auth.Principal, id 
 	if err != nil {
 		return PersonCommandResult{}, err
 	}
-	claim := isolation.NewRun(p.cfg.Sandbox.Leaser, isolation.Request{Tenant: who.Tenant, Egress: []string{}, Image: image}, source)
+	claim := isolation.NewRun(p.leaserFor(who.Tenant, image, nil), isolation.Request{Tenant: who.Tenant, Egress: []string{}}, source)
 	released := false
 	release := func() error {
 		if released {

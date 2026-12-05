@@ -1,10 +1,10 @@
-import { ForkIcon } from "@humagen/renderweb";
-import { Modal } from "@humagen/web";
-import { useCallback, useEffect, useState } from "react";
+import { ForkIcon, SmilePlusIcon } from "@humagen/renderweb";
+import { messageActionButton } from "@humagen/web";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { MessageReaction } from "../../../packages/client/src/generated/types.ts";
 import { call } from "./api.ts";
 import { agentShown } from "./branding.ts";
-import { MoreMenu, Problem } from "./ui.tsx";
+import { MoreMenu, Popover, Problem } from "./ui.tsx";
 
 const emojis = [
   ["👍", "Like"],
@@ -29,6 +29,7 @@ export function useMessageReactions(thread: string, targets: string[]) {
     items: Record<string, MessageReaction[]>;
   }>();
   const [revision, refresh] = useState(0);
+  const writes = useRef(0);
   useEffect(() => {
     if (!thread || !key) return;
     let live = true;
@@ -36,9 +37,10 @@ export function useMessageReactions(thread: string, targets: string[]) {
     const read = () => {
       if (reading || document.hidden) return;
       reading = true;
+      const version = writes.current;
       readReactions(thread, key.split(","))
         .then((items) => {
-          if (live) setState({ thread, items });
+          if (live && version === writes.current) setState({ thread, items });
         })
         .catch(() => {})
         .finally(() => {
@@ -57,11 +59,15 @@ export function useMessageReactions(thread: string, targets: string[]) {
   const change = useCallback(
     async (id: string, emoji: string, present: boolean) => {
       await call<void>("PUT", reactionPath(thread), { turn: id, emoji, present });
-      const seen = await readReactions(thread, [id]);
-      setState((value) => ({
-        thread,
-        items: { ...(value?.thread === thread ? value.items : {}), [id]: seen[id] ?? [] },
-      }));
+      writes.current += 1;
+      setState((value) => {
+        const items = value?.thread === thread ? value.items : {};
+        const others = (items[id] ?? []).filter(
+          (reaction) => !reaction.mine || reaction.emoji !== emoji,
+        );
+        const mine: MessageReaction = { emoji, by: "", kind: "person", mine: true };
+        return { thread, items: { ...items, [id]: present ? [...others, mine] : others } };
+      });
       refresh((n) => n + 1);
     },
     [thread],
@@ -84,37 +90,22 @@ export function MessageReactions({
   onFork?: () => void;
   forkLabel?: string;
 }) {
-  const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const set = async (emoji: string) => {
+  const set = async (emoji: string, close?: () => void) => {
     if (pending || !canReact) return;
     setPending(true);
     setError("");
     try {
       const present = !items.some((reaction) => reaction.emoji === emoji && reaction.mine);
       await onChange(id, emoji, present);
-      setOpen(false);
+      close?.();
     } catch {
       setError("Could not update your reaction. Try again.");
     } finally {
       setPending(false);
     }
   };
-  const menu = [
-    ...(canReact
-      ? [
-          {
-            label: "Add reaction",
-            onSelect: () => {
-              setError("");
-              setOpen(true);
-            },
-          },
-        ]
-      : []),
-    ...(onFork ? [{ label: forkLabel, icon: <ForkIcon size={15} />, onSelect: onFork }] : []),
-  ];
   return (
     <>
       {emojis.map(([emoji, name]) => {
@@ -153,37 +144,50 @@ export function MessageReactions({
             {content}
           </button>
         ) : (
-          <span key={emoji} aria-label={label} title={by} className={className}>
+          <span key={emoji} role="img" aria-label={label} title={by} className={className}>
             {content}
           </span>
         );
       })}
-      {menu.length > 0 && <MoreMenu label="More message actions" items={menu} />}
-      {error && !open && <Problem message={error} />}
-      {open && (
-        <Modal compact title="Add reaction" onClose={() => setOpen(false)}>
-          <div className="flex flex-col gap-3 p-5">
-            <p className="text-aui-sm font-medium">Add reaction</p>
-            <div className="flex flex-wrap gap-1.5">
-              {emojis.map(([emoji, name]) => (
+      {canReact && (
+        <Popover
+          label="Add reaction"
+          tooltip="Add reaction"
+          button={<SmilePlusIcon size={16} />}
+          className={messageActionButton}
+          onOpen={() => setError("")}
+          narrow
+          up
+        >
+          {(close) => (
+            <div className="flex flex-wrap items-center justify-center gap-0.5">
+              {emojis.map(([emoji, name], index) => (
                 <button
                   key={emoji}
                   type="button"
                   aria-label={name}
                   aria-pressed={items.some((reaction) => reaction.emoji === emoji && reaction.mine)}
                   title={name}
+                  // biome-ignore lint/a11y/noAutofocus: an explicit action opened this keyboard-accessible picker
+                  autoFocus={index === 0}
                   disabled={pending}
-                  onClick={() => void set(emoji)}
-                  className="inline-grid size-11 place-items-center rounded-aui border border-aui-border text-lg hover:bg-aui-hover aria-pressed:bg-aui-hover"
+                  onClick={() => void set(emoji, close)}
+                  className={`${messageActionButton} text-base aria-pressed:bg-aui-hover`}
                 >
                   {emoji}
                 </button>
               ))}
             </div>
-            {error && <Problem message={error} />}
-          </div>
-        </Modal>
+          )}
+        </Popover>
       )}
+      {onFork && (
+        <MoreMenu
+          label="More message actions"
+          items={[{ label: forkLabel, icon: <ForkIcon size={15} />, onSelect: onFork }]}
+        />
+      )}
+      {error && <Problem message={error} />}
     </>
   );
 }

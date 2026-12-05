@@ -1,7 +1,7 @@
 package platform_test
 
 // Regression tests for the adversarial review of #486: how many checks run,
-// which one's result is kept, when an image is warmed, and that a check
+// which one's result is kept, and that a check
 // ends with the platform.
 
 import (
@@ -91,19 +91,6 @@ func (w *warmLeaser) warm() []string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return slices.Clone(w.kept)
-}
-
-// keeps waits until it has been told to keep exactly want warm.
-func (w *warmLeaser) keeps(t *testing.T, when string, want ...string) {
-	t.Helper()
-	slices.Sort(want)
-	var got []string
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		if got = w.warm(); slices.Equal(got, want) {
-			return
-		}
-	}
-	t.Fatalf("%s the sandbox was told to keep %v warm, want %v", when, got, want)
 }
 
 func imagesPlatform(t *testing.T, leaser isolation.Leaser, puller platform.ImagePuller) *platform.Platform {
@@ -234,58 +221,6 @@ func TestAnOlderCheckNeverReplacesANewerOne(t *testing.T) {
 		if got.Digest != newer.Digest || got.Status != images.Ready {
 			t.Fatalf("the older check replaced the newer one: %s %s", got.Status, got.Digest)
 		}
-	}
-}
-
-// An image is warmed only while it is ready and kept warm: one set cold,
-// or removed, while the start-up pull fetched it is not warmed after. And
-// a workspace keeps at most MaxWarm images warm.
-func TestImageWarmingFollowsTheImageAsItStands(t *testing.T) {
-	for _, c := range []struct {
-		name   string
-		change func(p *platform.Platform, id string) error
-	}{
-		{"set cold", func(p *platform.Platform, id string) error {
-			cold := false
-			_, err := p.ChangeImage(context.Background(), admin, id, platform.ImageChange{Warm: &cold})
-			return err
-		}},
-		{"removed", func(p *platform.Platform, id string) error { return p.RemoveImage(context.Background(), admin, id) }},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			g := newGatePuller(func(_ int, ref string) bool { return strings.Contains(ref, "@") })
-			leaser := &warmLeaser{Leaser: &isolationtest.Leaser{Dir: t.TempDir()}}
-			p := imagesPlatform(t, leaser, g)
-			img, err := p.AddImage(t.Context(), admin, platform.ImageInput{Name: "A", Ref: "ghcr.io/acme/a:1", Warm: true})
-			if err != nil {
-				t.Fatal(err)
-			}
-			readyImage(t, p, img.ID)
-			g.waitStarted(t)
-			leaser.keeps(t, "after the check", "ghcr.io/acme/a@sha256:"+strings.Repeat("cd", 32))
-			done := make(chan struct{})
-			go func() { defer close(done); p.PullReadyImages(t.Context()) }()
-			g.waitStarted(t)
-			if err := c.change(p, img.ID); err != nil {
-				t.Fatal(err)
-			}
-			close(g.gate)
-			<-done
-			if got := leaser.warm(); len(got) != 0 {
-				t.Errorf("an image %s during the start-up pull was warmed: %v", c.name, got)
-			}
-		})
-	}
-
-	p := imagesPlatform(t, &warmLeaser{Leaser: &isolationtest.Leaser{Dir: t.TempDir()}}, &pinPuller{})
-	for i := range images.MaxWarm {
-		name := string(rune('a' + i))
-		if _, err := p.AddImage(t.Context(), admin, platform.ImageInput{Name: name, Ref: "ghcr.io/acme/" + name + ":1", Warm: true}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := p.AddImage(t.Context(), admin, platform.ImageInput{Name: "z", Ref: "ghcr.io/acme/z:1", Warm: true}); !errors.Is(err, images.ErrInvalid) {
-		t.Errorf("a warm image past MaxWarm: %v, want ErrInvalid", err)
 	}
 }
 
@@ -460,40 +395,5 @@ func TestACheckAgainRefusesARegistryNoLongerAllowed(t *testing.T) {
 	}
 	if kept.Status != images.Failed || kept.Rechecking || kept.Problem != "this deployment no longer allows images from its registry" {
 		t.Errorf("a check against a narrowed list kept: %+v, want failed with the reason", kept)
-	}
-}
-
-// A registry that hangs at start holds up one image's pull, not every
-// other image's: each pull has a timeout of its own.
-func TestStartUpPullsHaveATimeoutEach(t *testing.T) {
-	defer platform.SetImageRepullTimeout(200 * time.Millisecond)()
-	var repulls atomic.Int64
-	puller := pullFunc(func(ctx context.Context, ref, _ string) (string, error) {
-		if !strings.Contains(ref, "@") {
-			return strings.Split(ref, ":")[0] + "@sha256:" + strings.Repeat("cd", 32), nil
-		}
-		if repulls.Add(1) == 1 {
-			<-ctx.Done() // the registry never answers
-			return "", ctx.Err()
-		}
-		return ref, nil
-	})
-	p := imagesPlatform(t, &isolationtest.Leaser{Dir: t.TempDir()}, puller)
-	for _, name := range []string{"a", "b"} {
-		img, err := p.AddImage(t.Context(), admin, platform.ImageInput{Name: name, Ref: "ghcr.io/acme/" + name + ":1"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		readyImage(t, p, img.ID)
-	}
-	done := make(chan struct{})
-	go func() { defer close(done); p.PullReadyImages(t.Context()) }()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("one hung pull held up the start-up pulls")
-	}
-	if n := repulls.Load(); n != 2 {
-		t.Errorf("%d images pulled at start, want 2", n)
 	}
 }

@@ -126,7 +126,7 @@ func TestTheSpecsSandboxBecomesFlags(t *testing.T) {
 	}
 	for name, body := range map[string]string{
 		"a bad runtime":    "  sandbox:\n    kind: docker\n    docker: {runtime: \"run c\"}\n",
-		"warm over max":    "  sandbox:\n    kind: docker\n    docker: {warm: 9, max: 2}\n",
+		"negative max":     "  sandbox:\n    kind: docker\n    docker: {max: -2}\n",
 		"an unknown kind":  "  sandbox: {kind: chroot}\n",
 		"an unknown key":   "  sandbox:\n    kind: docker\n    docker: {network: host}\n",
 		"plain tcp":        "  sandbox:\n    kind: docker\n    docker: {host: \"tcp://sandbox:2375\"}\n",

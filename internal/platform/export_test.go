@@ -204,14 +204,6 @@ func (p *Platform) ReleaseTurn(req runtime.Request) { p.releaseTurn(req) }
 // SetPersonCommandTimeout shortens how long a person's command may run.
 func (p *Platform) SetPersonCommandTimeout(d time.Duration) { p.personCommands.timeout = d }
 
-// SetImageRepullTimeout bounds one pull of a ready image at start to d,
-// and returns what puts it back.
-func SetImageRepullTimeout(d time.Duration) (restore func()) {
-	was := imageRepullTimeout
-	imageRepullTimeout = d
-	return func() { imageRepullTimeout = was }
-}
-
 // SetImageCheckTimeout bounds one image's pull and first start to d, and
 // returns what puts it back.
 func SetImageCheckTimeout(d time.Duration) (restore func()) {
@@ -229,17 +221,16 @@ func SetImageBeats(every, stale, sweep time.Duration) (restore func()) {
 	return func() { imageBeatEvery, imageBeatStale, imageSweepEvery = wasEvery, wasStale, wasSweep }
 }
 
-// SweepImages does one pass of the images sweep: checks no process is
-// running are started again, and what is kept warm is read again.
+// SweepImages resumes checks that have no active process.
 func SweepImages(p *Platform) {
 	p.adoptStrandedChecks()
-	p.keepImagesWarm()
 }
 
 // SessionDigest is the digest a session's runs and a person's commands
 // lease, or why they are refused one.
 func SessionDigest(p *Platform, tenant, thread string) (string, error) {
-	return p.imageOf(tenant, thread)
+	img, err := p.imageOf(tenant, thread)
+	return img.Digest, err
 }
 
 // QuickToolSeedRetries makes a provider that was unreachable at start be

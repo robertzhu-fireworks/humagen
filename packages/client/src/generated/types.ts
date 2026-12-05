@@ -6669,7 +6669,7 @@ export interface SessionImage {
   status: "checking" | "ready" | "failed";
   /** Why its check failed. */
   problem?: string;
-  /** An instance is kept started, so a session does not wait for one. */
+  /** Always false. Sandboxes start on demand. */
   warm: boolean;
   default: boolean;
 }
@@ -6703,6 +6703,7 @@ export interface WorkspaceImage {
   problem?: string;
   /** A ready image is being checked again. */
   rechecking?: boolean;
+  /** Legacy field. It has no effect. */
   warm?: boolean;
   /** A pull credential is kept for it. The credential is never shown. */
   credential?: boolean;
@@ -6726,11 +6727,13 @@ export interface ImageInput {
   ref: string;
   /** The registry's pull secret, "user:token". Kept apart and never returned. */
   credential?: string;
+  /** Legacy field. It has no effect. */
   warm?: boolean;
 }
 
 /** A change to an image. */
 export interface ImageChange {
+  /** Legacy field. It has no effect. */
   warm?: boolean;
   /** Pull and check it again. */
   check?: boolean;
