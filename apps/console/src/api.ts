@@ -1,4 +1,3 @@
-import type { AutomationRules } from "../../../packages/client/src/generated/types.ts";
 import { type AnswerRequest, answerPath } from "@humagen/adapter/question";
 import type {
   AgentHome,
@@ -13,6 +12,7 @@ import type {
   AnalyticsBucket,
   AnalyticsGroup,
   AuditRecord,
+  AutomationRules,
   Branding,
   ContextLoaded,
   ContinueImportedDocumentBody,
