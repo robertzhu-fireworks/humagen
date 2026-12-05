@@ -1,0 +1,164 @@
+Fixture,Source block types,Native modal,Local preview result
+answeredClarification,container,False,Rendered
+approvedApproval,card,False,Rendered
+artifactApproval,card,False,Rendered
+artifactApprovalTurn,context markdown context card context,False,Rendered
+artifactFailedTurn,context markdown card section context_actions context,False,Rendered
+artifactProgressTurn,context markdown card context context context,False,Rendered
+artifactRevisedTurn,context markdown card context_actions context,False,Rendered
+artifactTurn,context markdown card card context_actions context,False,Rendered
+askedApproval,card,False,Rendered
+batchTurn,plan markdown section actions actions context context,False,Cannot read properties of undefined (reading 'text')
+changesTurn,context markdown context context_actions context,False,Rendered
+clarificationTurn,context markdown container context,False,Rendered
+codingTurn,plan markdown context rich_text context rich_text context rich_text context_actions context,False,Rendered
+commandFailed,context rich_text,False,Rendered
+commandOk,context rich_text,False,Rendered
+commandRunning,context rich_text,False,Rendered
+delegatingTurn,plan markdown context,False,Rendered
+deniedApproval,card,False,Rendered
+deniedTaskTurn,plan card markdown context_actions context context,False,Rendered
+doneTurn,plan markdown context_actions context context,False,Rendered
+expiredApproval,card,False,Rendered
+failedTurn,plan markdown section actions context,False,Rendered
+handoffTurn,context plan markdown context_actions context context,False,Rendered
+legacyReviewStreamingTurn,header context section context,False,Rendered
+legacyReviewTurn,header context section context divider section context divider section context divider section context divider section context context_actions context,False,Rendered
+longTurn,plan markdown context,False,Rendered
+longTurn page 2,markdown context,False,Rendered
+longTurn page 3,markdown context_actions context context,False,Rendered
+manyChangesTurn,context markdown context context_actions context,False,Rendered
+multiStepTurn,context markdown context context_actions context,False,Rendered
+noticesTurn,plan markdown context context section context_actions context context,False,Rendered
+pendingApproval,card actions,False,Rendered
+pendingClarification,container,False,Rendered
+promptApproval,card actions,False,Rendered
+promptApprovalTurn,context markdown context rich_text card actions context,False,Rendered
+quietTurn,plan markdown context context,False,Rendered
+rateLimitedTurn,plan markdown section actions context,False,Rendered
+ratedTurn,plan markdown context_actions context context context,False,Rendered
+reconnectTurn,plan markdown section actions context,False,Rendered
+referencesTurn,context markdown context_actions context context context,False,Rendered
+reviewToolPendingTurn,plan context,False,Rendered
+reviewToolRefusedTurn,plan header context section context divider section context divider section context divider section context markdown context_actions context,False,Rendered
+reviewToolTurn,plan header context section context divider section context divider section context divider section context markdown context_actions context,False,Rendered
+secondApproval,card actions,False,Rendered
+skillApproval,section section actions context,False,Rendered
+skillApprovalTurn,context markdown context rich_text section section actions context context context,False,Rendered
+snippet,context rich_text,False,Rendered
+stopConfirmedTurn,plan markdown section context actions context,False,Rendered
+stopFailedTurn,plan markdown section context context,False,Rendered
+stoppedTurn,plan section context,False,Rendered
+stoppingTurn,plan markdown section context context,False,Rendered
+streamingTurn,plan markdown context,False,Rendered
+unsureClarification,container,False,Rendered
+usageTurn,plan markdown context_actions context context,False,Rendered
+waitingTurn,plan markdown card actions context context,False,Rendered
+workTurn,context markdown context rich_text context context_actions context,False,Rendered
+workingTurn,context markdown context,False,Rendered
+notices.slow,section,False,Rendered
+notices.error,section actions,False,Rendered
+notices.access,section actions,False,Rendered
+notices.done,section,False,Rendered
+runtimeNotices.silence,context,False,Rendered
+runtimeNotices.fallback,context,False,Rendered
+runtimeNotices.retried,context,False,Rendered
+runtimeNotices.spend,section actions,False,Rendered
+artifacts.queued,context,False,Rendered
+artifacts.generating,context,False,Rendered
+artifacts.waiting,context,False,Rendered
+artifacts.finalizing,context,False,Rendered
+artifacts.ready,card,False,Rendered
+artifacts.failed,section,False,Rendered
+artifacts.denied,context,False,Rendered
+artifacts.report,card,False,Rendered
+artifacts.image,card,False,Rendered
+sessions.fresh,,False,Metadata only
+sessions.busy,,False,Metadata only
+sessions.compacting,context actions,False,Rendered
+sessions.compacted,context,False,Rendered
+sessions.nearLimit,section actions,False,Rendered
+sessions.overBudget,section,False,Rendered
+systemAlerts.degraded,section context,False,Rendered
+systemAlerts.down,section context,False,Rendered
+systemAlerts.maintenance,section context,False,Rendered
+systemAlerts.resolved,context,False,Rendered
+homes.default@home,header section actions divider header section section section section divider header section section divider header section section section divider header section divider header section section section divider context,False,Rendered
+homes.empty@home,header section actions divider header context divider header context divider header context divider header section divider header section section section divider context,False,Rendered
+homes.alertsOnly@home,header section actions divider header section section divider header section section divider header section section section divider header section divider header section section section divider context,False,Rendered
+homes.overflow@home,header section actions divider header section section section section section section section section context divider header section section section section section divider header section section section section section section section section context divider header section divider header section section section divider context,False,Rendered
+homes.unlinked@home,header section actions divider header section section section section divider header section section divider header section section section divider header section divider header section section section divider context,False,Rendered
+homes.noConnect@home,header section actions divider header section section section section divider header section section divider header section section section divider header section divider header section section section divider context,False,Rendered
+homes.noGrants@home,header section actions divider header context divider header section section divider header section section section divider header section section section divider context,False,Rendered
+homes.readFor@home,header section actions divider header section section divider header section section divider header section section section divider context,False,Rendered
+inbox@home,header context header section context section context header section section actions context context actions section section actions context context actions section actions context actions header section actions context actions divider context,False,Cannot read properties of undefined (reading 'text')
+mailbox@home,header context divider section context section context actions actions divider section context section section section actions context context actions divider section context section section section actions context actions divider section context section actions actions divider section context section actions actions divider section context section actions actions divider section context section actions actions divider section context section section actions card actions context divider context,False,Cannot read properties of undefined (reading 'text')
+mail.m-alert,section context card actions actions,False,Cannot read properties of undefined (reading 'text')
+mail.m-approval,section context markdown card actions context actions,False,Cannot read properties of undefined (reading 'text')
+mail.m-skill,section context markdown section section actions context actions,False,Cannot read properties of undefined (reading 'text')
+mail.m-budget,section context section actions actions,False,Cannot read properties of undefined (reading 'text')
+mail.m-runs,section context section actions actions,False,Cannot read properties of undefined (reading 'text')
+mail.m-limit,section context section actions actions,False,Cannot read properties of undefined (reading 'text')
+mail.m-choice,section context container actions,False,Cannot read properties of undefined (reading 'text')
+mail.m-reply,section context markdown section actions card actions,False,Cannot read properties of undefined (reading 'text')
+mail.m-failure,section context section actions actions,False,Cannot read properties of undefined (reading 'text')
+mail.m-memory,section context section actions actions actions,False,Cannot read properties of undefined (reading 'text')
+mail.m-custom,section context context actions,False,Cannot read properties of undefined (reading 'text')
+mail.m-fyi,section context markdown card actions,False,Cannot read properties of undefined (reading 'text')
+mail.m-done,section context card,False,Rendered
+failures.auth_required,section actions,False,Rendered
+failures.rate_limited,section actions,False,Rendered
+failures.unavailable,section actions,False,Rendered
+failures.timeout,section actions,False,Rendered
+failures.tool_error,section actions,False,Rendered
+failures.forbidden,section context,False,Rendered
+failures.internal,section actions,False,Rendered
+failedTurn.noReport,plan markdown section actions context,False,Rendered
+doneTurn.noFeedback,plan markdown context context,False,Rendered
+request,section,False,Rendered
+request.mention,section,False,Rendered
+agentList,section section section section section context,False,Rendered
+agentList.empty,section,False,Rendered
+failures.rate_limited@modal,alert actions,False,"Objects are not valid as a React child (found: object with keys {type, text}). If you meant to render a collection of children, use an array instead."
+native.approvalCard,card,False,Rendered
+native.approvalCard.fallback,section section actions context,False,Rendered
+native.approvalCard.more,card actions,False,Rendered
+native.approvalCard.more.fallback,section section actions context,False,Rendered
+native.approvalCard.approved,card,False,Rendered
+native.approvalCard.approved.fallback,section section context,False,Rendered
+native.approvalCard.denied,card,False,Rendered
+native.approvalCard.denied.fallback,section context,False,Rendered
+native.approvalCard.judged,card,False,Rendered
+native.approvalCard.judged.fallback,section context actions context,False,Rendered
+native.approvalCard.auto,card actions,False,Cannot read properties of undefined (reading 'text')
+native.approvalCard.auto.fallback,section section actions context,False,Cannot read properties of undefined (reading 'text')
+native.approvalCard.objectArgs,section section context rich_text section actions,False,Rendered
+native.approvalCard.objectArgs.fallback,section section context rich_text section actions,False,Rendered
+native.approvalCard.arrayArgs,card,False,Rendered
+native.approvalCard.arrayArgs.fallback,section section actions,False,Rendered
+native.approvalCarousel,section carousel actions,False,Cannot read properties of undefined (reading 'text')
+native.approvalCarousel.fallback,section actions actions,False,Cannot read properties of undefined (reading 'text')
+native.approvalCarousel.withLong,section actions actions context section context rich_text context actions,False,Cannot read properties of undefined (reading 'text')
+native.approvalCarousel.withLong.fallback,section actions actions context section context rich_text context actions,False,Cannot read properties of undefined (reading 'text')
+native.systemAlert,section context card actions actions,False,Cannot read properties of undefined (reading 'text')
+native.systemAlert.fallback,section context section context actions actions,False,Cannot read properties of undefined (reading 'text')
+native.alertCard.knowledge,card,False,Rendered
+native.alertCard.knowledge.fallback,section context actions,False,Rendered
+native.alertCard.knowledge@home,card,False,Rendered
+native.alertCard.knowledge@home.fallback,section context actions,False,Rendered
+native.alertCard.short@modal,alert actions,False,"Objects are not valid as a React child (found: object with keys {type, text}). If you meant to render a collection of children, use an array instead."
+native.alertCard.short@modal.fallback,section context actions,False,Rendered
+native.questionContainer,container,False,Rendered
+native.questionContainer.fallback,section context,False,Rendered
+native.questionContainer@home,section actions,False,Rendered
+native.questionContainer@home.fallback,section actions,False,Rendered
+native.questionContainer.answered,container,False,Rendered
+native.questionContainer.answered.fallback,section context,False,Rendered
+connectionAlert,section actions,False,Rendered
+feedback.up@modal,input,True,Rendered
+feedback.down@modal,input input,True,Rendered
+ask@modal,input,True,Rendered
+reply.mention@modal,context input,True,Rendered
+reply.question@modal,input,True,Rendered
+amount.usd@modal,input,True,Rendered
+amount.runs@modal,input,True,Rendered
