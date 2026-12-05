@@ -417,7 +417,15 @@ export function adapter(
           const call = q.tool?.call_id;
           if (call && q.kind === "approval") {
             tools.set(call, q.tool?.name ?? "tool");
-            out.push({ type: "task.upserted", task: task(call, q.tool?.name, { status: "waiting" }) });
+            out.push({ type: "task.upserted", task: task(call, q.tool?.name, { status: "waiting", questionId: q.id }) });
+          }
+          if (q.kind === "choice" || q.kind === "reply") {
+            const step = call ?? [...shown.entries()].find(
+              ([id, last]) => tools.get(id) === "ask_person" && (last.status === undefined || last.status === "in_progress") && !last.questionId,
+            )?.[0];
+            if (step) {
+              out.push({ type: "task.upserted", task: task(step, tools.get(step), { status: "waiting", questionId: q.id }) });
+            }
           }
         }
         out.push({ type: "activity", activity: "waiting" });

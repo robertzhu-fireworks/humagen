@@ -101,7 +101,7 @@ import {
 } from "./route.ts";
 import { SessionActions } from "./SessionActions.tsx";
 import {
-  duplicatesInlineApproval,
+  duplicatesInlineDecision,
   foldsIntoFailure,
   jumpToOpenAlert,
   openLines,
@@ -941,7 +941,7 @@ export function ThreadRoom({
   const inline: Alert[] = [];
   for (const a of alertRows) {
     // An alert whose run is still being looked up is placed once it is known, not moved.
-    if (duplicatesInlineApproval(a, turns) || (a.run_id && calledBy.waiting.has(a.run_id)))
+    if (duplicatesInlineDecision(a, turns) || (a.run_id && calledBy.waiting.has(a.run_id)))
       continue;
     const run = foldsIntoFailure(a, turns);
     if (run) folded.set(run, [...(folded.get(run) ?? []), a]);
@@ -1103,7 +1103,6 @@ export function ThreadRoom({
   );
   // A thread names its starter as the platform names people elsewhere: by handle, which a subject holding an address is not.
   const started = th.created_by === me || (!!handle && th.created_by === handle);
-  const [decisions, setDecisions] = useState<HTMLElement | null>(null);
   const posts = canRun && !th.read_only && postsIn(projects, th.project);
   // A private conversation is published from its header by its starter, or
   // an owner of its project, as the server holds them to it.
@@ -1461,8 +1460,8 @@ export function ThreadRoom({
                     label="Thread"
                     turns={wave}
                     focus={focus}
-                    initialApproval={posts ? undefined : initialApproval}
-                    decisionTarget={posts ? decisions : null}
+                    initialApproval={initialApproval}
+                    directDecisions={posts}
                     footer={
                       <div
                         ref={dock}
@@ -1499,13 +1498,7 @@ export function ThreadRoom({
                         {canRun && !posts && (
                           <p className="text-aui-xs text-aui-muted">{words.viewerOnly}</p>
                         )}
-                        {posts && (
-                          <ActiveRuns
-                            runs={sessionRuns}
-                            asks={activeAsks}
-                            decisionTarget={setDecisions}
-                          />
-                        )}
+                        {posts && <ActiveRuns runs={sessionRuns} asks={activeAsks} />}
                         {posts && (
                           <RoomComposer
                             hasMessages={turns.some(

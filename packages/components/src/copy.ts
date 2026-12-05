@@ -2145,6 +2145,7 @@ export const defaultCopy = {
     activeRuns: {
       label: "Active runs",
       decisions: "Needs your input",
+      writeFile: "Write this file?",
       status: {
         approval: "Needs approval",
         input: "Needs input",

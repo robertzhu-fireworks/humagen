@@ -279,7 +279,6 @@ export function interruptOf(q: WireQuestion, settled?: Settled): Interrupt | nul
         id: q.id,
         summary: q.prompt,
         tool: q.tool?.name ?? "",
-        ...(q.tool?.call_id ? { callId: q.tool.call_id } : {}),
         ...(args ? { args } : {}),
         ...(preview ? { preview } : {}),
         ...(q.expires_at ? { expiresAt: q.expires_at } : {}),

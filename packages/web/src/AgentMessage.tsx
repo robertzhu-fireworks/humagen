@@ -1,6 +1,7 @@
 import {
   AnswerText,
   type Copy,
+  DirectDecisionControls,
   defaultCopy,
   linkCitations,
   OpenInterrupts,
@@ -58,7 +59,6 @@ import {
 import { AgentChangeCards } from "./AgentChangeCard.tsx";
 import { AgentInitials, AgentOrb, type OrbState, turnOrbState } from "./AgentOrb";
 import { StopBanner } from "./Alerts";
-import { ComposerDecision, ComposerDecisionsContext } from "./ComposerDecisions";
 import { MessageActionRow, messageActionButton } from "./MessageActionRow";
 import { MessageMore } from "./MessageMore";
 import { Reasoning } from "./Reasoning";
@@ -770,23 +770,28 @@ export function AgentMessage({
   decisionProblem?: { question: string; message: ReactNode };
   hasExternalDecision?: boolean;
 }) {
-  const target = useContext(ComposerDecisionsContext);
-  const decisions = target
-    ? turn.interrupts.filter(
-        (i) =>
-          (i.type === "approval"
-            ? i.decision.kind === "pending"
-            : i.answer.kind === "pending" && !i.forOthers) &&
-          (decisionAllowed?.(i) ?? true),
+  const directDecisions = useContext(DirectDecisionControls);
+  const final = turn.status === "done";
+  const settledTurn = final || turn.status === "failed" || turn.status === "stopped";
+  const pending = directDecisions
+    ? turn.interrupts.filter((i) =>
+        i.type === "approval" ? i.decision.kind === "pending" : i.answer.kind === "pending",
       )
     : [];
-  const docked = target && (decisions.length > 0 || hasExternalDecision);
-  const dockedIds = new Set(decisions.map((i) => i.id));
-  const dockProblem = decisionProblem && dockedIds.has(decisionProblem.question);
-  const keepTask = (t: Task) =>
-    !decisions.some((i) => i.id === t.interruptId || (i.type === "approval" && i.callId === t.id));
-  const inlineTurn = decisions.length
-    ? { ...turn, interrupts: turn.interrupts.filter((i) => !dockedIds.has(i.id)) }
+  const decisions = settledTurn
+    ? []
+    : pending.filter(
+        (i) => (i.type === "approval" || !i.forOthers) && (decisionAllowed?.(i) ?? true),
+      );
+  const hasDecision = directDecisions && (decisions.length > 0 || hasExternalDecision);
+  // A terminal event can reach the conversation before its last question closes.
+  const hidden = settledTurn ? pending : decisions;
+  const hiddenIds = new Set(hidden.map((i) => i.id));
+  const problemByDecision =
+    !settledTurn && decisionProblem && hiddenIds.has(decisionProblem.question);
+  const keepTask = (t: Task) => !hiddenIds.has(t.questionId ?? t.interruptId ?? "");
+  const inlineTurn = hidden.length
+    ? { ...turn, interrupts: turn.interrupts.filter((i) => !hiddenIds.has(i.id)) }
     : turn;
   const inherited = useContext(ItemActionsContext);
   const inheritedStops = useContext(ItemStopsContext);
@@ -794,8 +799,6 @@ export function AgentMessage({
   const nameOf = useContext(AgentNameContext);
   const who = nameOf(turn.agent.name);
   const statusLine = `**${turn.agent.name}**: ${copy.status[turn.status]}`;
-  const final = turn.status === "done";
-  const settledTurn = final || turn.status === "failed" || turn.status === "stopped";
   const suppressed = useMemo(() => {
     const set = new Set([statusLine]);
     if (!disclaimer) set.add(turn.disclaimer ?? copy.disclaimer(turn.agent.name));
@@ -942,7 +945,7 @@ export function AgentMessage({
               {activity ? (
                 <ShimmerVerb className="truncate">{activity}</ShimmerVerb>
               ) : turn.status !== "done" &&
-                !(docked && turn.status === "waiting") &&
+                !(hasDecision && turn.status === "waiting") &&
                 (sayActivity || !busy) ? (
                 <>
                   <span aria-hidden className={`size-1.5 rounded-full ${dot[turn.status]}`} />
@@ -957,7 +960,7 @@ export function AgentMessage({
             )}
             {/* Announce state changes, not every streamed token. */}
             <output className="sr-only">
-              {docked && turn.status === "waiting" ? "" : copy.status[turn.status]}
+              {hasDecision && turn.status === "waiting" ? "" : copy.status[turn.status]}
             </output>
           </header>
         )}
@@ -993,17 +996,24 @@ export function AgentMessage({
                         capabilities={{ ...capabilities, followUp }}
                         hideTasks
                       />
-                      {target && decisions.length > 0 && (
-                        <ComposerDecision target={target} agent={who} count={decisions.length}>
+                      {decisions.length > 0 && (
+                        <section
+                          className="aui-stack min-w-0"
+                          data-inline-decision=""
+                          aria-label={copy.conversation.activeRuns.decisions}
+                        >
                           <OpenInterrupts
                             turn={{ ...turn, interrupts: decisions, tasks: [] }}
                             offerAgent={capabilities?.approvalAgent}
                             copy={copy}
                           />
-                          {dockProblem && decisionProblem.message}
-                        </ComposerDecision>
+                          {problemByDecision && decisionProblem.message}
+                        </section>
                       )}
-                      {decisionProblem && !dockProblem && decisionProblem.message}
+                      {!settledTurn &&
+                        decisionProblem &&
+                        !problemByDecision &&
+                        decisionProblem.message}
                       <AgentChangeCards tasks={turn.tasks} />
                       {settledTurn && turn.needsConnection?.length ? (
                         <ConnectCards needs={turn.needsConnection} copy={copy} />

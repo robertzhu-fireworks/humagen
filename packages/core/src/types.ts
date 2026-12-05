@@ -84,6 +84,8 @@ export interface Task {
   sources?: Citation[];
   /** The approval gating this call, when status is `waiting` or `denied`. */
   interruptId?: string;
+  /** The parked question this tool step raised. */
+  questionId?: string;
   /**
    * A delegated run: another agent did this step. Surfaces draw it as that
    * agent, not as a tool call, and opening it emits `ActionId.openRun`.
@@ -130,8 +132,6 @@ export interface Approval {
    */
   summary: string;
   tool: string;
-  /** Exact tool step this approval holds, when the journal supplies it. */
-  callId?: string;
   /** Specific verb for the approve button, Title Case: "Roll Back", "Send Summary". */
   approveLabel?: string;
   /** Human-readable preview of exactly what will happen. Supplied by the tool; never raw JSON. */

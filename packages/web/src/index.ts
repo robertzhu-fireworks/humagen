@@ -4,7 +4,6 @@ export * from "./Alerts";
 export * from "./ArtifactPreview";
 export * from "./ChangeReview";
 export * from "./CodeEditor";
-export { ComposerDecision, ComposerDecisionsContext } from "./ComposerDecisions";
 export * from "./code-diff";
 export * from "./entryAgent";
 export * from "./FileBrowser";

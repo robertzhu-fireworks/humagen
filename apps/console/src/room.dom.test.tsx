@@ -328,17 +328,6 @@ test("a conversation's floating composer keeps usage in the footer and approval 
   assert.ok(!left.contains(ring), "the ring is on the right");
 });
 
-test("slash opens the approval settings without posting the draft", async () => {
-  room();
-  const composer = within(screen.getByRole("form", { name: "Message" })).getByRole("textbox");
-  fireEvent.change(composer, { target: { value: "/approval", selectionStart: 9 } });
-  const command = await screen.findByRole("option", { name: /\/approval/i });
-  fireEvent.mouseDown(command);
-  assert.equal((composer as HTMLTextAreaElement).value, "");
-  assert.ok(await screen.findByRole("radio", { name: /Manual/i }));
-  assert.equal(net?.seen.filter((r) => r.method === "POST").length, 0);
-});
-
 test("reopening the plus menu keeps pending and saved approval modes", async () => {
   const requested: string[] = [];
   let releaseAuto = () => {};
@@ -1406,14 +1395,11 @@ test("an expert's typed answer is posted in the room as their own message, and r
     questionRoom(forBilling, "priya", {
       "POST /api/threads/th-0123456789abcdef/messages": () => posted,
     });
-    const docked = await screen.findByRole("region", { name: "Needs your input" });
-    assert.equal(
-      within(screen.getByRole("log", { name: "Thread" })).queryByRole("button", {
-        name: defaultCopy.somethingElse,
-      }),
-      null,
+    const decision = await within(screen.getByRole("log", { name: "Thread" })).findByRole(
+      "region",
+      { name: "Needs your input" },
     );
-    const box = within(docked).getByRole("textbox", {
+    const box = within(decision).getByRole("textbox", {
       name: defaultCopy.conversation.replyPlaceholder,
     }) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "Only the duplicated line." } });

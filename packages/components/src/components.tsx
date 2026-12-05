@@ -69,8 +69,8 @@ import { toolsLine } from "./timeline";
 import { ChangedFiles, turnSettled } from "./turn-changes";
 import { FailedCommands, workSummary } from "./work";
 
-/** Open decisions shown with the composer have directly available reply controls. */
-export const ComposerDecisionControls = createContext(false);
+/** Conversation decisions can offer choices and reply fields directly. */
+export const DirectDecisionControls = createContext(false);
 
 interface WithCopy {
   copy?: Copy;
@@ -324,7 +324,7 @@ function ApprovalCardBase({
   url,
   copy = defaultCopy,
 }: ApprovalCardProps) {
-  const inComposer = useContext(ComposerDecisionControls);
+  const directControls = useContext(DirectDecisionControls);
   const compactWebDecision = useSurface().surface === "web" && !approval.budget;
   const { decision } = approval;
   const preview = approvalPreview(approval, copy);
@@ -371,6 +371,10 @@ function ApprovalCardBase({
   }
 
   if (decision.kind === "pending") {
+    const summary =
+      directControls && approval.tool === "file_write"
+        ? copy.conversation.activeRuns.writeFile
+        : approval.summary;
     const meta = [
       approval.actingAs ? copy.actingAs(approval.actingAs) : null,
       approval.actsForPerson ? copy.actsForPerson : null,
@@ -378,8 +382,8 @@ function ApprovalCardBase({
     ].filter((x): x is string => x !== null);
     return (
       <>
-        <Summary text={copy.approvalNeeded(approval.summary)} />
-        <Text text={`**${approval.summary}**`} />
+        <Summary text={copy.approvalNeeded(summary)} />
+        <Text text={`**${summary}**`} />
         <PreviewView preview={preview} {...(url ? { url } : {})} />
         {judged}
         <Actions blockId={`approval:${approval.id}:r${approval.revision ?? 0}`}>
@@ -403,7 +407,7 @@ function ApprovalCardBase({
           {approval.editable && !approval.actsForPerson && (
             <Button label={copy.edit} action={{ id: ActionId.edit, payload }} />
           )}
-          {!inComposer && !approval.budget && (
+          {!directControls && !approval.budget && (
             <Button label={copy.askApproval} action={{ id: ActionId.ask, payload }} />
           )}
           {approval.rememberable && (
@@ -607,7 +611,7 @@ function ClarificationCardBase({
   clarification,
   copy = defaultCopy,
 }: ClarificationCardProps) {
-  const inComposer = useContext(ComposerDecisionControls);
+  const directControls = useContext(DirectDecisionControls);
   const { answer, options, judgement } = clarification;
   // The approval agent's part, in Auto: an answer it gave, which the person
   // can tell from their own, or why it left the question for them.
@@ -695,7 +699,7 @@ function ClarificationCardBase({
       <Actions
         blockId={`clarification:${clarification.id}`}
         confirmChoice={
-          inComposer
+          directControls
             ? undefined
             : {
                 label: copy.conversation.answerChoice,
@@ -722,7 +726,7 @@ function ClarificationCardBase({
         {clarification.allowOther && (
           <Button
             label={copy.somethingElse}
-            textEntry={inComposer ? copy.conversation.replyPlaceholder : undefined}
+            textEntry={directControls ? copy.conversation.replyPlaceholder : undefined}
             action={{ id: ActionId.clarifyOther, payload: { turnId, target: clarification.id } }}
           />
         )}

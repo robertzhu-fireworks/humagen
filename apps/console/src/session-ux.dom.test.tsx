@@ -988,7 +988,7 @@ test("an empty composer says its own words, never the default agent's token, and
 });
 
 test("only a projected approval with its pending inline decision is hidden", async () => {
-  const { duplicatesInlineApproval } = await import("./SessionAlerts.tsx");
+  const { duplicatesInlineDecision } = await import("./SessionAlerts.tsx");
   const alert = { kind: "approval", action: "approve", run_id: "r1" } as never;
   const run = {
     id: "r1",
@@ -999,23 +999,23 @@ test("only a projected approval with its pending inline decision is hidden", asy
     question: { id: "q1", kind: "approval", prompt: "Write file?", tool: { name: "file_write" } },
   };
   const turns = [{ kind: "run", run }] as never;
-  assert.equal(duplicatesInlineApproval(alert, turns), true);
+  assert.equal(duplicatesInlineDecision(alert, turns), true);
   assert.equal(
-    duplicatesInlineApproval({ ...(alert as object), kind: "alert" } as never, turns),
+    duplicatesInlineDecision({ ...(alert as object), kind: "alert" } as never, turns),
     false,
   );
   assert.equal(
-    duplicatesInlineApproval({ ...(alert as object), run_id: "other" } as never, turns),
+    duplicatesInlineDecision({ ...(alert as object), run_id: "other" } as never, turns),
     false,
   );
   assert.equal(
-    duplicatesInlineApproval(alert, [
+    duplicatesInlineDecision(alert, [
       { kind: "run", run: { ...run, status: "completed" } },
     ] as never),
     false,
   );
   assert.equal(
-    duplicatesInlineApproval(alert, [
+    duplicatesInlineDecision(alert, [
       { kind: "run", run: { ...run, question: { id: "q1", kind: "reply", prompt: "Question?" } } },
     ] as never),
     false,
