@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"os"
+	"strings"
 	"testing"
 
 	"google.golang.org/genai"
@@ -57,9 +58,9 @@ func TestVertexBatchesAndNormalizes(t *testing.T) {
 
 func TestVertexReportsFailures(t *testing.T) {
 	calls := 0
-	v, _ := NewVertex(context.Background(), VertexConfig{Project: "p", Model: "m", Dimensions: 3, embed: fakeVertex(t, &calls, errors.New("quota"))})
-	if _, err := v.Embed(context.Background(), []string{"a"}); err == nil {
-		t.Fatal("no error")
+	v, _ := NewVertex(context.Background(), VertexConfig{Project: "p", Model: "m", Dimensions: 3, embed: fakeVertex(t, &calls, errors.New("echoed synthetic@example.invalid"))})
+	if _, err := v.Embed(context.Background(), []string{"a"}); !errors.Is(err, ErrEmbedding) || strings.Contains(err.Error(), "synthetic@example.invalid") {
+		t.Fatalf("unsafe provider error: %v", err)
 	}
 	if _, err := NewVertex(context.Background(), VertexConfig{}); err == nil {
 		t.Fatal("accepted no project")

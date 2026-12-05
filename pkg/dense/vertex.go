@@ -76,6 +76,8 @@ func NewVertex(ctx context.Context, cfg VertexConfig) (*Vertex, error) {
 		if err != nil {
 			return nil, fmt.Errorf("knowledge: vertex client: %w", err)
 		}
+		// Keep the ADC transport built by the SDK and bind requests to its configured destination.
+		client.ClientConfig().HTTPClient.CheckRedirect = refuseEmbeddingRedirect
 		v.embed = client.Models.EmbedContent
 	}
 	return v, nil
@@ -96,7 +98,10 @@ func (v *Vertex) Embed(ctx context.Context, texts []string) ([][]float32, error)
 		}
 		resp, err := v.embed(ctx, v.cfg.Model, contents, &genai.EmbedContentConfig{OutputDimensionality: &dims})
 		if err != nil {
-			return nil, fmt.Errorf("vertex embed: %w", err)
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, fmt.Errorf("%w: Vertex embedding request failed", ErrEmbedding)
 		}
 		if resp == nil || len(resp.Embeddings) != end-start {
 			got := 0

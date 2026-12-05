@@ -243,3 +243,45 @@ func TestVectorEncodingRoundTrips(t *testing.T) {
 		t.Fatal("accepted bad base64")
 	}
 }
+
+func TestUpstreamReadAndDeniedSearchSendNoEmbeddingInputs(t *testing.T) {
+	s := NewStore()
+	const query = "synthetic private search 000-00-0000"
+	_, err := s.Create("acme", "remote", "", "ana", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := SourceConfig{Mode: Indexed, Provider: "drive", Origin: "folder1", Owner: "ana"}
+	if _, err := s.Configure("acme", "remote", cfg, now); err != nil {
+		t.Fatal(err)
+	}
+	syncID, err := s.BeginSync("acme", "remote", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.CompleteSync("acme", "remote", syncID, []ImportDocument{{ID: "d1", Title: "Canary", Text: "Private passage synthetic@example.invalid"}}, "ana", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := hashing(64)
+	d := &denseIndex{embedder: e, model: e.Model()}
+	s.dense = d
+	if err := s.sweep(t.Context(), d); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Search("acme", []string{"remote"}, query, 1, ""); !errors.Is(err, ErrUpstreamRead) {
+		t.Fatal(err)
+	}
+	if _, err := s.SearchForScopes("acme", []string{"remote"}, query, 1, "", nil); !errors.Is(err, ErrNotFound) {
+		t.Fatal(err)
+	}
+	if _, err := s.Search("acme", []string{"absent"}, query, 1, ""); !errors.Is(err, ErrNotFound) {
+		t.Fatal(err)
+	}
+	if hits, err := s.Search("other", nil, query, 1, ""); err != nil || len(hits) != 0 {
+		t.Fatalf("empty corpus: %v, %v", hits, err)
+	}
+	if got := e.texts.Load(); got != 0 {
+		t.Fatalf("embedder received %d private texts", got)
+	}
+}

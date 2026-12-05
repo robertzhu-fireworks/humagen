@@ -52,9 +52,6 @@ func (s *Store) Search(tenant string, connectors []string, query string, limit i
 	if len(connectors) == 0 {
 		return []Hit{}, nil
 	}
-	// Embedded first: it may call a model.
-	qv, model := s.embedder().query(query)
-
 	names := slices.Clone(connectors)
 	slices.Sort(names)
 	names = slices.Compact(names)
@@ -103,15 +100,19 @@ func (s *Store) Search(tenant string, connectors []string, query string, limit i
 	}
 	byScore(lexical)
 	ranked := lexical
-	if qv != nil {
-		var near []scored
-		for _, e := range in {
-			if e.vec != nil && e.model == model {
-				near = append(near, scored{e, dot(qv, e.vec)})
+	index := s.embedder()
+	if index != nil && slices.ContainsFunc(in, func(e *entry) bool { return e.vec != nil && e.model == index.model }) {
+		qv, model := index.query(query)
+		if qv != nil {
+			var near []scored
+			for _, e := range in {
+				if e.vec != nil && e.model == model {
+					near = append(near, scored{e, dot(qv, e.vec)})
+				}
 			}
+			byScore(near)
+			ranked = fuse(lexical, near)
 		}
-		byScore(near)
-		ranked = fuse(lexical, near)
 	}
 	ranked = ranked[:min(len(ranked), limit)]
 	hits := make([]Hit, 0, len(ranked))
@@ -252,7 +253,7 @@ func (d *denseIndex) query(text string) ([]float32, string) {
 	defer cancel()
 	v, err := d.embedder.Embed(ctx, []string{text})
 	if err != nil || len(v) != 1 || len(v[0]) != d.embedder.Dimensions() {
-		d.log.Warn("catalog: query not embedded; searching lexically", "model", d.model, "err", err)
+		d.log.Warn("catalog: query not embedded; searching lexically", "model", d.model)
 		return nil, ""
 	}
 	return v[0], d.model
@@ -269,7 +270,7 @@ func (s *Store) index(ctx context.Context, d *denseIndex) {
 		case <-tick.C:
 		}
 		if err := s.sweep(ctx, d); err != nil && ctx.Err() == nil {
-			d.log.Warn("catalog: entries not embedded; will retry", "model", d.model, "err", err)
+			d.log.Warn("catalog: entries not embedded; will retry", "model", d.model)
 		}
 	}
 }

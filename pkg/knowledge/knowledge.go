@@ -1290,9 +1290,6 @@ func (s *Store) search(tenant string, names []string, query string, limit int, v
 	if limit <= 0 || limit > 50 {
 		limit = 8
 	}
-	// Embedded first: it may call a model. Nil is lexical only.
-	qv, model := s.embedder().query(query)
-
 	named := len(names)
 	if named == 0 {
 		srcs, _, err := s.sources(tenant)
@@ -1340,6 +1337,8 @@ func (s *Store) search(tenant string, names []string, query string, limit int, v
 
 	// BM25 over the selected passages.
 	const k1, b = 1.2, 0.75
+	index := s.embedder()
+	hasVector := false
 	var total, count int
 	df := map[string]int{}
 	for _, src := range in {
@@ -1347,6 +1346,7 @@ func (s *Store) search(tenant string, names []string, query string, limit int, v
 			if skip(p) {
 				continue
 			}
+			hasVector = hasVector || (index != nil && p.vec != nil && p.model == index.model)
 			total += p.n
 			count++
 			for _, t := range q {
@@ -1383,19 +1383,22 @@ func (s *Store) search(tenant string, names []string, query string, limit int, v
 	byScore(lexical)
 
 	ranked := lexical
-	if qv != nil {
-		// The dense arm sees exactly the passages the lexical arm may see.
-		var dense []scored
-		for _, src := range in {
-			for _, p := range src.passages {
-				if skip(p) || p.vec == nil || p.model != model {
-					continue
+	if hasVector {
+		qv, model := index.query(query)
+		if qv != nil {
+			// The dense arm sees exactly the passages the lexical arm may see.
+			var dense []scored
+			for _, src := range in {
+				for _, p := range src.passages {
+					if skip(p) || p.vec == nil || p.model != model {
+						continue
+					}
+					dense = append(dense, scored{src: src, p: p, score: dot(qv, p.vec)})
 				}
-				dense = append(dense, scored{src: src, p: p, score: dot(qv, p.vec)})
 			}
+			byScore(dense)
+			ranked = fuse(lexical, dense)
 		}
-		byScore(dense)
-		ranked = fuse(lexical, dense)
 	}
 	if len(ranked) > limit {
 		ranked = ranked[:limit]
