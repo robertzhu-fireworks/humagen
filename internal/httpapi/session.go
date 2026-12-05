@@ -20,8 +20,10 @@ import (
 )
 
 const (
-	sessionTTL = 8 * time.Hour
-	loginTTL   = 10 * time.Minute
+	sessionTTL                  = 8 * time.Hour
+	loginTTL                    = 10 * time.Minute
+	maxBrowserSessions           = 10_000
+	maxBrowserSessionsPerSubject = 16
 )
 
 // Authn authenticates requests using OIDC, Tailscale Serve, Identity-Aware
@@ -57,6 +59,55 @@ type Authn struct {
 type session struct {
 	who     auth.Principal
 	expires time.Time
+}
+
+// addSession sweeps expired sessions and bounds the live principal records
+// retained by this process. It is the one insertion path for browser sessions.
+func (a *Authn) addSession(id string, who auth.Principal, now time.Time) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.sessions == nil {
+		a.sessions = map[string]session{}
+	}
+	for id, s := range a.sessions {
+		if now.After(s.expires) {
+			delete(a.sessions, id)
+		}
+	}
+	a.sessions[id] = session{who: who, expires: now.Add(sessionTTL)}
+	a.trimSessions(id, maxBrowserSessionsPerSubject, func(s session) bool {
+		return s.who.Tenant == who.Tenant && s.who.Subject == who.Subject
+	})
+	a.trimSessions(id, maxBrowserSessions, func(session) bool { return true })
+}
+
+// trimSessions evicts the oldest matching sessions until at most limit
+// remain. keep is the session just issued to the browser. Equal expiries are
+// ordered by their random IDs so eviction does not depend on map iteration.
+// It is called with a.mu held.
+func (a *Authn) trimSessions(keep string, limit int, matches func(session) bool) {
+	for {
+		var oldestID string
+		var oldest session
+		count := 0
+		for id, s := range a.sessions {
+			if !matches(s) {
+				continue
+			}
+			count++
+			if id == keep {
+				continue
+			}
+			if oldestID == "" || s.expires.Before(oldest.expires) ||
+				(s.expires.Equal(oldest.expires) && id < oldestID) {
+				oldestID, oldest = id, s
+			}
+		}
+		if count <= limit || oldestID == "" {
+			return
+		}
+		delete(a.sessions, oldestID)
+	}
 }
 
 // login is one sign-in in flight, keyed by its state parameter.
@@ -241,12 +292,7 @@ func (a *Authn) handleCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := token()
-	a.mu.Lock()
-	if a.sessions == nil {
-		a.sessions = map[string]session{}
-	}
-	a.sessions[id] = session{who: who, expires: a.clock().Add(sessionTTL)}
-	a.mu.Unlock()
+	a.addSession(id, who, a.clock())
 	a.setCookie(w, "humagen_session", id, sessionTTL)
 	http.Redirect(w, r, l.returnTo, http.StatusFound)
 }
