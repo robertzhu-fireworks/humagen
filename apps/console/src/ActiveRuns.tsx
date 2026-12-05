@@ -1,7 +1,7 @@
 import { defaultCopy } from "@humagen/components";
 import { allTools, foldAll, type ResponseState, type ResponseTool } from "@humagen/core";
 import { ChevronRightIcon } from "@humagen/renderweb";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type Run, turnOf } from "./adapter.ts";
 import type { ThreadAsk } from "./api.ts";
 import { agentShown } from "./branding.ts";
@@ -19,6 +19,7 @@ interface ActiveRun {
   status: Status;
   question?: string;
   tool?: string;
+  hasDecision?: boolean;
 }
 
 const priority: Record<Status, number> = {
@@ -66,6 +67,7 @@ function rootRow(run: Run, asks?: ThreadAsk[]): ActiveRun {
           : run.text,
     status,
     question: approval?.id ?? question?.id,
+    hasDecision: !!(approval ?? question),
   };
 }
 
@@ -110,6 +112,7 @@ function callRows(root: string, state: ResponseState): ActiveRun[] {
           "",
         status,
         tool: approval?.id ?? input?.id,
+        hasDecision: !!(approval ?? input)?.question,
       },
     ];
   });
@@ -154,9 +157,11 @@ function reveal(root: ParentNode | null, row: ActiveRun) {
 export function ActiveRuns({
   runs,
   asks,
+  decisionTarget,
 }: {
   runs: Run[];
   asks?: ReadonlyMap<string, ThreadAsk[]>;
+  decisionTarget?: (node: HTMLElement | null) => void;
 }) {
   const active = runs.filter(live);
   const key = active.map((run) => `${run.id}:${run.status}`).join("|");
@@ -191,41 +196,98 @@ export function ActiveRuns({
   const rows = new Map(active.map((run) => [run.id, rootRow(run, asks?.get(run.id))]));
   for (const run of active)
     for (const call of calls.get(run.id) ?? []) if (!rows.has(call.id)) rows.set(call.id, call);
-  if (!rows.size) return null;
-  const ordered = [...rows.values()].sort((a, b) => priority[a.status] - priority[b.status]);
+  if (!rows.size && !decisionTarget) return null;
+  const ordered = [...rows.values()]
+    .filter((row) => !decisionTarget || !row.hasDecision)
+    .sort((a, b) => priority[a.status] - priority[b.status]);
   return (
-    <section className="min-w-0 rounded-aui-lg border border-aui-border bg-aui-bg px-2 py-1">
-      <p className="px-2 pt-1 font-medium text-aui-xs text-aui-muted">{words.label}</p>
-      <ul aria-label={words.label} className="aui-scroll max-h-[min(26dvh,12rem)] overflow-y-auto">
-        {ordered.map((row) => {
-          const agent = agentShown(row.agent);
-          return (
-            <li key={row.id}>
-              <button
-                type="button"
-                onClick={(event) => reveal(event.currentTarget.closest("[data-docked]"), row)}
-                className="grid min-h-9 w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 rounded-aui px-2 py-1 text-left hover:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent pointer-coarse:min-h-11"
-              >
-                <AgentMark name={row.agent} size={16} />
-                <span className="min-w-0">
-                  <span className="block truncate font-medium text-aui-xs text-aui-fg">
-                    {agent}
-                  </span>
-                  {row.task && (
-                    <span className="block truncate text-aui-xs text-aui-muted">{row.task}</span>
-                  )}
-                </span>
-                <span
-                  className={`text-aui-xs ${row.status === "approval" || row.status === "input" ? "text-aui-warn" : "text-aui-muted"}`}
-                >
-                  {words.status[row.status]}
-                </span>
-                <ChevronRightIcon aria-hidden size={12} className="text-aui-muted" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+    <section className="min-w-0 rounded-aui-lg border border-aui-border bg-aui-bg px-2 py-1 [&:not(:has(li,[data-composer-decision]))]:hidden">
+      {ordered.length > 0 && (
+        <>
+          <p className="px-2 pt-1 font-medium text-aui-xs text-aui-muted">{words.label}</p>
+          <ul
+            aria-label={words.label}
+            className="aui-scroll max-h-[min(26dvh,12rem)] overflow-y-auto"
+          >
+            {ordered.map((row) => {
+              const agent = agentShown(row.agent);
+              return (
+                <li key={row.id}>
+                  <button
+                    type="button"
+                    onClick={(event) => reveal(event.currentTarget.closest("[data-docked]"), row)}
+                    className="grid min-h-9 w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 rounded-aui px-2 py-1 text-left hover:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent pointer-coarse:min-h-11"
+                  >
+                    <AgentMark name={row.agent} size={16} />
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium text-aui-xs text-aui-fg">
+                        {agent}
+                      </span>
+                      {row.task && (
+                        <span className="block truncate text-aui-xs text-aui-muted">
+                          {row.task}
+                        </span>
+                      )}
+                    </span>
+                    <span
+                      className={`text-aui-xs ${row.status === "approval" || row.status === "input" ? "text-aui-warn" : "text-aui-muted"}`}
+                    >
+                      {words.status[row.status]}
+                    </span>
+                    <ChevronRightIcon aria-hidden size={12} className="text-aui-muted" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      {decisionTarget && <RunDecisions target={decisionTarget} />}
     </section>
+  );
+}
+
+function RunDecisions({ target }: { target: (node: HTMLElement | null) => void }) {
+  const list = useRef<HTMLElement>(null);
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    const node = list.current;
+    if (!node) return;
+    target(node);
+    const update = () =>
+      setCount(
+        Array.from(node.children).reduce(
+          (total, item) => total + Number(item.getAttribute("data-composer-decision")),
+          0,
+        ),
+      );
+    const observer = new MutationObserver(update);
+    observer.observe(node, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-composer-decision"],
+    });
+    update();
+    return () => {
+      observer.disconnect();
+      target(null);
+    };
+  }, [target]);
+  return (
+    <div>
+      {count > 0 && (
+        <output className="flex items-center gap-2 px-2 pt-1 font-medium text-aui-xs text-aui-fg">
+          {words.decisions}
+          {count > 1 && <span className="text-aui-muted">{count}</span>}
+        </output>
+      )}
+      <section
+        aria-label={words.decisions}
+        ref={list}
+        hidden={count === 0}
+        className="aui-scroll max-h-[min(34dvh,16rem)] divide-y divide-aui-border overflow-y-auto overscroll-contain max-sm:[&_[data-aui=fields]]:max-h-[4.5rem] max-sm:[&_[data-aui=fields]]:overflow-y-auto"
+      />
+    </div>
   );
 }

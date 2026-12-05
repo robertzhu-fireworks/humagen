@@ -89,6 +89,7 @@ import { ConversationActivity, ResponseActivityPanel } from "./ResponseActivity.
 import { RunFeedbackHost } from "./RunFeedback.tsx";
 import { useRunStop } from "./RunStop.tsx";
 import { useOnView, useRunTurn } from "./Runs.tsx";
+import { mentionsIn } from "./tags.ts";
 import { traceSource } from "./responseSource.ts";
 import { pullReview } from "./review-pins.ts";
 import { followRoom } from "./roomFollow.ts";
@@ -139,13 +140,7 @@ import {
 } from "./ui.tsx";
 import { useLiveVoice } from "./useLiveVoice.ts";
 import { useVoiceNotes } from "./useVoiceNotes.ts";
-import {
-  HandoffEvent,
-  postOnlyPick,
-  SessionHandoff,
-  unansweredLine,
-  WhoAnswersEvent,
-} from "./WhoAnswers.tsx";
+import { HandoffEvent, SessionHandoff, unansweredLine, WhoAnswersEvent } from "./WhoAnswers.tsx";
 import { SessionWorkbench } from "./Workbench.tsx";
 import { BrowserCard } from "./WorkbenchBrowserCard.tsx";
 import { Workspace } from "./Workspace.tsx";
@@ -274,12 +269,7 @@ function RoomComposer({
   footer,
   sessionAgents,
   commands,
-  postOnly,
-  onPostOnlySent,
 }: {
-  /** The next message is posted only (Composer's postOnly). */
-  postOnly?: boolean;
-  onPostOnlySent?: () => void;
   /**
    * Whether a "!" message may run its command here: null when it may, else
    * why not. Left out, "!" is plain text.
@@ -397,20 +387,6 @@ function RoomComposer({
       }
     }
   }, [runs, waiting, queue.running, queue.adopt, queue.turnEnded]);
-  // A message sent while Post Only is on is posted only, as it is sent, and
-  // turns it off: the choice is the message's, whenever it goes.
-  const only = (pick?: QueuedMessage["pick"]): QueuedMessage["pick"] => {
-    const out = postOnlyPick(!!postOnly, pick);
-    if (out.used) onPostOnlySent?.();
-    return out.pick;
-  };
-  const sent = {
-    ...queue,
-    send: (...[text, pick, uploads]: Parameters<typeof queue.send>) =>
-      queue.send(text, only(pick), uploads),
-    sendNow: (...[text, pick, uploads]: Parameters<typeof queue.sendNow>) =>
-      queue.sendNow(text, only(pick), uploads),
-  };
   return (
     <div className="flex flex-col gap-2">
       <Problem message={problem ?? session.problem} />
@@ -418,7 +394,7 @@ function RoomComposer({
       <Composer
         hasMessages={hasMessages}
         placeholder={placeholder}
-        queue={sent}
+        queue={queue}
         queuePlace={queuePlace}
         autoFocus={autoFocus}
         seed={seed}
@@ -786,6 +762,17 @@ function AnswerView({
                     timestamp={<MessageTime at={answeredAt(run)} />}
                     turn={ownsRun ? rated : { ...rated, needsConnection: undefined }}
                     copy={copyFor(ask)}
+                    decisionProblem={
+                      refused && stillAsks(shown, refused.question)
+                        ? {
+                            question: refused.question,
+                            message: <Problem message={refused.why} />,
+                          }
+                        : undefined
+                    }
+                    decisionAllowed={(i) =>
+                      !ask?.some((question) => question.question === i.id && !question.yours)
+                    }
                     itemActions={itemActions(run)}
                     capabilities={{ regenerate: false }}
                     onAskAgent={onAsk}
@@ -803,11 +790,6 @@ function AnswerView({
         <p role="status" className="text-aui-xs text-aui-muted">
           {answered.note}
         </p>
-      )}
-      {refused && stillAsks(shown, refused.question) && (
-        <div className="pl-11">
-          <Problem message={refused.why} />
-        </div>
       )}
     </article>
   );
@@ -1109,7 +1091,6 @@ export function ThreadRoom({
     setPage((p) => (p.thread.id === th.id ? { ...p, thread: { ...p.thread, approval } } : p));
   const place = usePlace(th);
   // The next message is posted only: chosen under the composer, cleared once sent.
-  const [postOnly, setPostOnly] = useState(false);
   // The root message: the first a person posted. Its sender and origin head the session.
   const rootMessage = turns.find((t) => t.message)?.message;
   const tags = useCompletion(
@@ -1122,6 +1103,7 @@ export function ThreadRoom({
   );
   // A thread names its starter as the platform names people elsewhere: by handle, which a subject holding an address is not.
   const started = th.created_by === me || (!!handle && th.created_by === handle);
+  const [decisions, setDecisions] = useState<HTMLElement | null>(null);
   const posts = canRun && !th.read_only && postsIn(projects, th.project);
   // A private conversation is published from its header by its starter, or
   // an owner of its project, as the server holds them to it.
@@ -1236,9 +1218,19 @@ export function ThreadRoom({
     // run does.
     const text = answer.body.action === "reply" ? answer.body.text : undefined;
     const run = turns.find((t) => t.run && t.run.id === answer.run)?.run;
+    const mentions = text
+      ? mentionsIn(
+          text,
+          agents.map(({ spec }) => spec.name),
+        )
+      : [];
     const done =
       text && run
-        ? coworking.post(id, { text, answers: { run: run.id, question: answer.question } })
+        ? coworking.post(id, {
+            text,
+            answers: { run: run.id, question: answer.question },
+            ...(mentions.length ? { mentions } : {}),
+          })
         : api.answer(answer);
     // A refusal is said under the question, where the words typed for it
     // are still in its box.
@@ -1281,13 +1273,6 @@ export function ThreadRoom({
     ),
   ];
   const hasSessionControls = !!page.whoAnswers && id.startsWith("s_");
-  if (hasSessionControls && page.whoAnswers?.mode !== "named") {
-    composerSettings.push({
-      id: "post-only",
-      label: postOnly ? defaultCopy.whoAnswers.cancelPostOnly : defaultCopy.whoAnswers.postOnly,
-      onSelect: () => setPostOnly(!postOnly),
-    });
-  }
   return (
     <SessionDetailsProvider panel={shownView.panel} onPanel={(panel) => openPanel(panel)}>
       <WorkbenchOpen.Provider value={openWorkbench}>
@@ -1476,7 +1461,8 @@ export function ThreadRoom({
                     label="Thread"
                     turns={wave}
                     focus={focus}
-                    initialApproval={initialApproval}
+                    initialApproval={posts ? undefined : initialApproval}
+                    decisionTarget={posts ? decisions : null}
                     footer={
                       <div
                         ref={dock}
@@ -1513,7 +1499,13 @@ export function ThreadRoom({
                         {canRun && !posts && (
                           <p className="text-aui-xs text-aui-muted">{words.viewerOnly}</p>
                         )}
-                        {posts && <ActiveRuns runs={sessionRuns} asks={activeAsks} />}
+                        {posts && (
+                          <ActiveRuns
+                            runs={sessionRuns}
+                            asks={activeAsks}
+                            decisionTarget={setDecisions}
+                          />
+                        )}
                         {posts && (
                           <RoomComposer
                             hasMessages={turns.some(
@@ -1528,20 +1520,9 @@ export function ThreadRoom({
                               turn.run && actedFor(turn.run) === me ? [turn.run] : [],
                             )}
                             thread={id}
-                            postOnly={postOnly}
-                            onPostOnlySent={() => setPostOnly(false)}
                             footer={
                               <ComposerFooter
-                                start={
-                                  <>
-                                    {footerStart}
-                                    {postOnly && (
-                                      <span data-session-post-only="">
-                                        {defaultCopy.whoAnswers.postOnlyOn}
-                                      </span>
-                                    )}
-                                  </>
-                                }
+                                start={footerStart}
                                 usage={
                                   <SessionUsageButton
                                     thread={id}
@@ -1557,8 +1538,21 @@ export function ThreadRoom({
                             tags={tags}
                             plus={{
                               // The draft's mentions are the + menu's agents.
-                              menu: (close, attach, leave, draft) => (
+                              shortcuts: [
+                                {
+                                  token: "agents",
+                                  hint: defaultCopy.chat.slashAgents,
+                                  pane: "agents",
+                                },
+                                {
+                                  token: "approval",
+                                  hint: defaultCopy.approvals.label,
+                                  pane: "approval",
+                                },
+                              ],
+                              menu: (close, attach, leave, draft, pane) => (
                                 <PlusMenu
+                                  initialPane={pane}
                                   onLeave={leave}
                                   agents={tags.agents}
                                   {...mentionPicks(draft, tags.agents, setSeed)}
@@ -2089,8 +2083,10 @@ export function ChannelPage({
           tags={tags}
           plus={{
             // The draft's mentions are the + menu's agents.
-            menu: (close, attach, leave, draft) => (
+            shortcuts: [{ token: "agents", hint: defaultCopy.chat.slashAgents, pane: "agents" }],
+            menu: (close, attach, leave, draft, pane) => (
               <PlusMenu
+                initialPane={pane}
                 agents={tags.agents}
                 {...mentionPicks(draft, tags.agents, setSeed)}
                 onAttach={attach}

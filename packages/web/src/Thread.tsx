@@ -6,6 +6,7 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
+import { ComposerDecisionsContext } from "./ComposerDecisions";
 import { LatestButton, useLatest } from "./Latest.tsx";
 import { TurnRail, type TurnRailEntry } from "./TurnRail";
 
@@ -32,6 +33,7 @@ export function Thread({
   busy = false,
   focus,
   initialApproval,
+  decisionTarget,
   footer,
 }: {
   /**
@@ -45,6 +47,7 @@ export function Thread({
   focus?: string;
   /** Latest actionable run on first open; an explicit message link takes precedence. */
   initialApproval?: { run: string; question: string };
+  decisionTarget?: HTMLElement | null;
   children: ReactNode;
   label?: string;
   className?: string;
@@ -167,7 +170,9 @@ export function Thread({
           ref={content}
           className={`aui-thread-turns flex flex-col gap-5 pt-4 ${docked ? "pb-[calc(var(--aui-thread-dock-h,8rem)+1.5rem)]" : "pb-12"} ${column ?? "px-1"}`}
         >
-          {children}
+          <ComposerDecisionsContext.Provider value={decisionTarget ?? null}>
+            {children}
+          </ComposerDecisionsContext.Provider>
         </div>
       </div>
       {docked && <ComposerDock ref={dock}>{footer}</ComposerDock>}

@@ -64,9 +64,13 @@ export function segments(text: string, hits: Hit[]): { text: string; hit: boolea
   return out;
 }
 
+/** A local composer action, optionally opening one of the shared menu panes. */
+export type ComposerShortcut = { token: string; hint: string; pane?: string };
+
 /** A command as the `/` menu shows it. */
 export interface Command {
   option: TagOption;
+  shortcut?: ComposerShortcut;
   /** The letters of its name the query matched. */
   nameHits: Hit[];
   /** The letters of its description the query matched. */
@@ -134,6 +138,7 @@ export function commandsFor(
   limit = 12,
   /** Commands this person used, newest first: they lead the list, and break ties in a search. */
   recent: readonly string[] = [],
+  shortcuts: readonly ComposerShortcut[] = [],
 ): Command[] {
   const skills = options.filter((o) => o.kind === "skill");
   const rest = text.slice(0, at.start) + text.slice(at.start + 1 + at.query.length);
@@ -164,6 +169,27 @@ export function commandsFor(
       i: recent.includes(option.token) ? recent.indexOf(option.token) - recent.length : i,
     });
   });
+  for (const shortcut of shortcuts) {
+    if (skills.some((skill) => skill.token === shortcut.token)) continue;
+    const name = fuzzy(shortcut.token, at.query);
+    const hint = at.query ? shortcut.hint.toLowerCase().indexOf(at.query.toLowerCase()) : -1;
+    if (!name && hint < 0) continue;
+    ranked.push({
+      c: {
+        option: {
+          kind: "skill",
+          label: shortcut.token,
+          token: shortcut.token,
+          hint: shortcut.hint,
+        },
+        shortcut,
+        nameHits: name?.hits ?? [],
+        hintHits: hint >= 0 ? [[hint, hint + at.query.length]] : [],
+      },
+      r: name?.score ?? 10,
+      i: -recent.length - shortcuts.length + shortcuts.indexOf(shortcut),
+    });
+  }
   return ranked
     .sort((a, b) => a.r - b.r || a.i - b.i)
     .slice(0, limit)

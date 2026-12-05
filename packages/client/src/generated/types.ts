@@ -3531,6 +3531,21 @@ export interface PersonProject {
   role: "member" | "owner";
 }
 
+/** Requirements an agent must meet before an automation can use it. */
+export interface AutomationRule {
+  /** Require a non-empty agent system prompt. */
+  require_instructions?: boolean;
+  /** Tool names that must be declared in the agent revision. */
+  required_tools?: string[];
+}
+
+/** Optional requirements for each automation. A settings write that omits the rules preserves them. */
+export interface AutomationRules {
+  title?: AutomationRule;
+  memory?: AutomationRule;
+  triage?: AutomationRule;
+}
+
 /** Workspace settings. The workspace default agent, which answers a
 message that tags none, is the root's `default`
 (`GET /api/projects/~/agents`).
@@ -3545,6 +3560,7 @@ export interface Settings {
   memory_agent: string;
   /** Labels each alert as it opens with a suggested cause, severity, next step and related alerts. It never resolves or changes an alert. Empty, the default, leaves the labelling to the rules alone. Empty too when it lives in a project the caller may not read. */
   triage_agent: string;
+  automation_rules?: AutomationRules;
   memory_auto_approve: boolean;
   workspace_name: string;
   /** Named, ordered lists of models with the errors that move a call from

@@ -371,6 +371,20 @@ func (p *Platform) SetSettingsBy(ctx context.Context, who auth.Principal, next S
 	if next.TriageAgent == "" && !seer.Agent(stored.TriageAgent) {
 		next.TriageAgent = stored.TriageAgent
 	}
+	// A writer who cannot see an assigned agent cannot change its requirements.
+	if next.AutomationRules != nil {
+		rules := *next.AutomationRules
+		if next.TitleAgent == stored.TitleAgent && stored.TitleAgent != "" && !seer.Agent(stored.TitleAgent) {
+			rules.Title = stored.AutomationRules.forHook(hookTitle)
+		}
+		if next.MemoryAgent == stored.MemoryAgent && stored.MemoryAgent != "" && !seer.Agent(stored.MemoryAgent) {
+			rules.Memory = stored.AutomationRules.forHook(hookMemory)
+		}
+		if next.TriageAgent == stored.TriageAgent && stored.TriageAgent != "" && !seer.Agent(stored.TriageAgent) {
+			rules.Triage = stored.AutomationRules.forHook(hookTriage)
+		}
+		next.AutomationRules = &rules
+	}
 	return p.setSettings(ctx, who.Tenant, next, seer.Agent)
 }
 

@@ -31,6 +31,7 @@ type Choice = { name: string; description?: string };
  */
 export function PlusMenu({
   agents,
+  initialPane,
   mentioned = [],
   onMention,
   onAttach,
@@ -42,6 +43,7 @@ export function PlusMenu({
 }: {
   /** The agents that may answer where the conversation lives. Null while they load. */
   agents: Choice[] | null;
+  initialPane?: string;
   /** The agents the draft mentions, each shown as picked. */
   mentioned?: string[];
   /** Mentions an agent in the draft, or takes its mention out when it is mentioned. */
@@ -160,6 +162,7 @@ export function PlusMenu({
   ];
   return (
     <ComposerPaneMenu
+      initialPane={initialPane}
       rows={[...rows, ...settings]}
       onClose={onClose}
       onKey={onKey}

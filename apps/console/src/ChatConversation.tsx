@@ -8,7 +8,7 @@ import {
   type railEntry,
   Thread,
 } from "@humagen/web";
-import { type Dispatch, type ReactNode, type SetStateAction, useMemo } from "react";
+import { type Dispatch, type ReactNode, type SetStateAction, useMemo, useState } from "react";
 import { ActiveRuns } from "./ActiveRuns.tsx";
 import { citationOf, type Run, turnOf } from "./adapter.ts";
 import { useAnswered, withAnswered } from "./answered.ts";
@@ -129,6 +129,9 @@ function TurnView({
                 timestamp={<MessageTime at={answeredAt(run)} />}
                 turn={rated}
                 copy={copyFor(ask)}
+                decisionAllowed={(i) =>
+                  !ask?.some((question) => question.question === i.id && !question.yours)
+                }
                 itemActions={itemActions(run)}
                 capabilities={{ regenerate: !refused }}
                 onAskAgent={onAsk}
@@ -243,6 +246,7 @@ export function RunsConversation({
   activityOpen: boolean;
 }) {
   const chatPlace = usePlace(room?.thread);
+  const [decisions, setDecisions] = useState<HTMLElement | null>(null);
   const onAction = (a: UiAction) => {
     if (a.id === ActionId.openReview && a.payload.target) {
       openPanel("workspace", reviewView(shownView, a.payload.target));
@@ -289,12 +293,17 @@ export function RunsConversation({
                 column="mx-auto w-full max-w-4xl px-4"
                 busy={tailWorking}
                 label="Conversation"
+                decisionTarget={composer ? decisions : null}
                 turns={wave}
                 footer={
                   composer && (
                     <>
                       <div className="mx-auto w-full max-w-4xl px-4 pb-2 empty:hidden">
-                        <ActiveRuns runs={path} asks={new Map(Object.entries(asks))} />
+                        <ActiveRuns
+                          runs={path}
+                          asks={new Map(Object.entries(asks))}
+                          decisionTarget={setDecisions}
+                        />
                       </div>
                       {composer}
                     </>

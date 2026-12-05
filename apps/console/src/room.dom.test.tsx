@@ -328,6 +328,17 @@ test("a conversation's floating composer keeps usage in the footer and approval 
   assert.ok(!left.contains(ring), "the ring is on the right");
 });
 
+test("slash opens the approval settings without posting the draft", async () => {
+  room();
+  const composer = within(screen.getByRole("form", { name: "Message" })).getByRole("textbox");
+  fireEvent.change(composer, { target: { value: "/approval", selectionStart: 9 } });
+  const command = await screen.findByRole("option", { name: /\/approval/i });
+  fireEvent.mouseDown(command);
+  assert.equal((composer as HTMLTextAreaElement).value, "");
+  assert.ok(await screen.findByRole("radio", { name: /Manual/i }));
+  assert.equal(net?.seen.filter((r) => r.method === "POST").length, 0);
+});
+
 test("reopening the plus menu keeps pending and saved approval modes", async () => {
   const requested: string[] = [];
   let releaseAuto = () => {};
@@ -1395,9 +1406,15 @@ test("an expert's typed answer is posted in the room as their own message, and r
     questionRoom(forBilling, "priya", {
       "POST /api/threads/th-0123456789abcdef/messages": () => posted,
     });
-    fireEvent.click(await screen.findByRole("button", { name: defaultCopy.somethingElse }));
-    const box = screen.getByRole("textbox", {
-      name: "Tell me what you need",
+    const docked = await screen.findByRole("region", { name: "Needs your input" });
+    assert.equal(
+      within(screen.getByRole("log", { name: "Thread" })).queryByRole("button", {
+        name: defaultCopy.somethingElse,
+      }),
+      null,
+    );
+    const box = within(docked).getByRole("textbox", {
+      name: defaultCopy.conversation.replyPlaceholder,
     }) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "Only the duplicated line." } });
     fireEvent.keyDown(box, { key: "Enter" });
@@ -1464,20 +1481,22 @@ test("an answer the platform refuses says why under the question, and keeps the 
       "POST /api/threads/th-0123456789abcdef/messages": () =>
         new Response(JSON.stringify({ error: "forbidden" }), { status: 403 }),
     });
-    fireEvent.click(await screen.findByRole("button", { name: defaultCopy.somethingElse }));
-    const box = screen.getByRole("textbox", {
-      name: "Tell me what you need",
-    }) as HTMLTextAreaElement;
+    const box = (await screen.findByRole("textbox", {
+      name: defaultCopy.conversation.replyPlaceholder,
+    })) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "Waive it in full." } });
     fireEvent.keyDown(box, { key: "Enter" });
-    const turn = document.getElementById("turn-r1") as HTMLElement;
+    const docked = screen.getByRole("region", { name: "Needs your input" });
     assert.ok(
-      await within(turn).findByText(defaultCopy.noPermission),
+      await within(docked).findByText(defaultCopy.noPermission),
       "the refusal is said with the question",
     );
-    fireEvent.click(screen.getByRole("button", { name: defaultCopy.somethingElse }));
     assert.equal(
-      (screen.getByRole("textbox", { name: "Tell me what you need" }) as HTMLTextAreaElement).value,
+      (
+        screen.getByRole("textbox", {
+          name: defaultCopy.conversation.replyPlaceholder,
+        }) as HTMLTextAreaElement
+      ).value,
       "Waive it in full.",
     );
   } finally {
@@ -1500,8 +1519,9 @@ const q2 = {
 
 /** Type words into the open question's box and send them. */
 function typeAnswer(words: string) {
-  fireEvent.click(screen.getByRole("button", { name: defaultCopy.somethingElse }));
-  const box = screen.getByRole("textbox", { name: "Tell me what you need" }) as HTMLTextAreaElement;
+  const box = screen.getByRole("textbox", {
+    name: defaultCopy.conversation.replyPlaceholder,
+  }) as HTMLTextAreaElement;
   fireEvent.change(box, { target: { value: words } });
   fireEvent.keyDown(box, { key: "Enter" });
 }
@@ -1529,7 +1549,7 @@ test("a typed answer answers the question on the card it was typed in, though th
     questionRoom(forBilling, "priya", {
       "POST /api/threads/th-0123456789abcdef/messages": () => posted,
     });
-    await screen.findByRole("button", { name: defaultCopy.somethingElse });
+    await screen.findByRole("textbox", { name: defaultCopy.conversation.replyPlaceholder });
     // q1 is answered and the run parks on q2, on its stream, before the
     // room reads the run again.
     act(() => {
@@ -1568,10 +1588,14 @@ test("a refusal said under a question goes once someone else settles it", async 
       "POST /api/threads/th-0123456789abcdef/messages": () =>
         new Response(JSON.stringify({ error: "forbidden" }), { status: 403 }),
     });
-    await screen.findByRole("button", { name: defaultCopy.somethingElse });
+    await screen.findByRole("textbox", { name: defaultCopy.conversation.replyPlaceholder });
     typeAnswer("Waive it in full.");
     const turn = document.getElementById("turn-r1") as HTMLElement;
-    assert.ok(await within(turn).findByText(defaultCopy.noPermission));
+    assert.ok(
+      await within(screen.getByRole("region", { name: "Needs your input" })).findByText(
+        defaultCopy.noPermission,
+      ),
+    );
     // Another billing expert answers, and ledger finishes.
     act(() => {
       live.send({ run: "r1", agent: "ledger", type: "run.accepted.v1" });
@@ -1591,7 +1615,7 @@ test("a refusal said under a question goes once someone else settles it", async 
     });
     await within(turn).findByText("I drafted credit note CN-0187.");
     assert.ok(
-      !within(turn).queryByText(defaultCopy.noPermission),
+      !screen.queryByText(defaultCopy.noPermission),
       "the refusal is not left under the settled question",
     );
   } finally {
@@ -1611,10 +1635,9 @@ test("the box for a typed answer grows with its words up to a few lines, then sc
   });
   try {
     questionRoom(forBilling);
-    fireEvent.click(await screen.findByRole("button", { name: defaultCopy.somethingElse }));
-    const box = screen.getByRole("textbox", {
-      name: "Tell me what you need",
-    }) as HTMLTextAreaElement;
+    const box = (await screen.findByRole("textbox", {
+      name: defaultCopy.conversation.replyPlaceholder,
+    })) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "one\ntwo\nthree" } });
     await waitFor(() => assert.equal(box.style.height, "64px"));
     assert.equal(box.style.overflowY, "hidden");
@@ -1633,7 +1656,7 @@ test("a question's buttons are one card with the question: the row carries no ut
   const restore = stubEventSource();
   try {
     questionRoom(forBilling);
-    await screen.findByRole("button", { name: defaultCopy.somethingElse });
+    await screen.findByRole("textbox", { name: defaultCopy.conversation.replyPlaceholder });
     const row = document.querySelector('fieldset[data-aui-block="clarification"]');
     assert.ok(row, "the question's row of actions");
     // A utility sits in a later layer than the card's rules, and would beat

@@ -130,6 +130,8 @@ export interface Approval {
    */
   summary: string;
   tool: string;
+  /** Exact tool step this approval holds, when the journal supplies it. */
+  callId?: string;
   /** Specific verb for the approve button, Title Case: "Roll Back", "Send Summary". */
   approveLabel?: string;
   /** Human-readable preview of exactly what will happen. Supplied by the tool; never raw JSON. */

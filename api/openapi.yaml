@@ -18454,6 +18454,28 @@ components:
           description: Their role there.
           type: string
           enum: [member, owner]
+    AutomationRule:
+      description: Requirements an agent must meet before an automation can use it.
+      type: object
+      properties:
+        require_instructions:
+          description: Require a non-empty agent system prompt.
+          type: boolean
+        required_tools:
+          description: Tool names that must be declared in the agent revision.
+          type: array
+          maxItems: 32
+          items: {type: string}
+    AutomationRules:
+      description: Optional requirements for each automation. A settings write that omits the rules preserves them.
+      type: object
+      properties:
+        title:
+          $ref: "#/components/schemas/AutomationRule"
+        memory:
+          $ref: "#/components/schemas/AutomationRule"
+        triage:
+          $ref: "#/components/schemas/AutomationRule"
     Settings:
       description: |
         Workspace settings. The workspace default agent, which answers a
@@ -18490,6 +18512,8 @@ components:
         triage_agent:
           description: Labels each alert as it opens with a suggested cause, severity, next step and related alerts. It never resolves or changes an alert. Empty, the default, leaves the labelling to the rules alone. Empty too when it lives in a project the caller may not read.
           type: string
+        automation_rules:
+          $ref: "#/components/schemas/AutomationRules"
         memory_auto_approve:
           type: boolean
         workspace_name:

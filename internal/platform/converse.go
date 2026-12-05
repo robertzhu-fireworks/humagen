@@ -76,7 +76,8 @@ type Settings struct {
 	// TriageAgent labels each alert as it opens with a probable cause, a
 	// severity, a next step and related alerts, as a suggestion only. Empty,
 	// the default, leaves it to the rules (alert_triage.go).
-	TriageAgent string `json:"triage_agent"`
+	TriageAgent     string           `json:"triage_agent"`
+	AutomationRules *AutomationRules `json:"automation_rules,omitempty"`
 	// WorkspaceName is what the workspace calls itself.
 	WorkspaceName string `json:"workspace_name"`
 	// ModelPolicies are the workspace's named lists of models, with when a
@@ -314,7 +315,26 @@ func (p *Platform) setSettings(ctx context.Context, tenant string, next Settings
 	}
 	// Each agent is kept by its own name, whatever spelling named it, as a
 	// home and a list are.
-	for _, name := range []*string{&next.TitleAgent, &next.MemoryAgent, &next.TriageAgent} {
+	if next.AutomationRules == nil {
+		next.AutomationRules = stored.AutomationRules
+	}
+	if r := next.AutomationRules; r != nil {
+		next.AutomationRules = &AutomationRules{Title: r.Title.normalized(), Memory: r.Memory.normalized(), Triage: r.Triage.normalized()}
+	}
+	for _, assignment := range []struct {
+		name     *string
+		previous string
+		hook     string
+	}{
+		{&next.TitleAgent, stored.TitleAgent, hookTitle},
+		{&next.MemoryAgent, stored.MemoryAgent, hookMemory},
+		{&next.TriageAgent, stored.TriageAgent, hookTriage},
+	} {
+		name := assignment.name
+		rule := next.AutomationRules.forHook(assignment.hook)
+		if len(rule.RequiredTools) > 32 {
+			return fmt.Errorf("%w: an automation rule can require at most 32 tools", ErrSettings)
+		}
 		if *name == "" {
 			continue
 		}
@@ -323,6 +343,14 @@ func (p *Platform) setSettings(ctx context.Context, tenant string, next Settings
 			return fmt.Errorf("%w: %q", ErrNoBaseline, *name)
 		}
 		*name = rev.Spec.Name
+		if err := rule.validate(
+			rev.Spec, stored.AutomationRules.forHook(assignment.hook), assignment.previous,
+		); err != nil {
+			if shown != nil && !shown(*name) {
+				return fmt.Errorf("%w: an assigned automation agent does not meet the requirements", ErrSettings)
+			}
+			return err
+		}
 	}
 	switch {
 	case next.History != HistoryRecent && next.History != HistoryNone:

@@ -1,3 +1,4 @@
+import type { AutomationRules } from "../../../packages/client/src/generated/types.ts";
 import { type AnswerRequest, answerPath } from "@humagen/adapter/question";
 import type {
   AgentHome,
@@ -595,6 +596,7 @@ export interface Settings {
   title_agent: string;
   memory_agent: string;
   triage_agent: string;
+  automation_rules?: AutomationRules;
   memory_auto_approve: boolean;
   workspace_name?: string;
   /** Named model lists agents run on with provider "policy". */

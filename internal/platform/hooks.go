@@ -512,6 +512,14 @@ func (p *Platform) startHook(ctx context.Context, turn runs.Run, agent, hook, ta
 		p.log.Warn("platform: housekeeping agent is missing", "hook", hook, "agent", agent)
 		return nil
 	}
+	cfg, err := p.settings.get(turn.Tenant)
+	if err != nil {
+		return err
+	}
+	if !cfg.AutomationRules.forHook(hook).allows(rev.Spec) {
+		p.log.Warn("platform: agent does not meet the automation requirements", "hook", hook, "agent", agent)
+		return nil
+	}
 	if rev.Spec.Provider == "offline" && !p.cfg.OfflineHooks {
 		return nil
 	}
