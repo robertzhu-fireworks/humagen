@@ -125,6 +125,8 @@ function chain(seen: Map<string, string>, file: string): string {
  * says what it did.
  * Raised by 1 kB for the composer's Talk Live button and the lazy live voice view's entry;
  * the view itself, its hook and its audio code are read only when a session opens it.
+ * Raised by 2.9 kB for the composer's inline approval and Talk Live choices,
+ * including accessible radio controls in the shared pane menu.
  * Raised by 1 kB for transition.ts, which numbers the reads in flight so a
  * change of screen waits on its own and not on every read there is.
  * Raised by 8.5 kB for what the console does with the first paint's mark
@@ -133,7 +135,7 @@ function chain(seen: Map<string, string>, file: string): string {
  * not reachable must be in the installed app's shell, or it could not load
  * when the server cannot be reached.
  */
-const HOME_SOURCE_BUDGET = 893_000;
+const HOME_SOURCE_BUDGET = 895_900;
 
 // main.tsx reads the console, the update prompt and the API once the branding is in.
 const main = join(src, "main.tsx");

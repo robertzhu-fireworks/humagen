@@ -188,7 +188,7 @@ export function ConversationPage({
             <button
               ref={projectRef}
               type="button"
-              className={`${headerIcon} ${views ? "max-md:hidden" : ""}`}
+              className={`${headerIcon} ${views ? "@max-[32.5rem]/conversation:hidden max-md:hidden" : ""}`}
               aria-label={people.label}
               title={people.label}
               onClick={(e) => openPeople(e.currentTarget)}

@@ -796,7 +796,6 @@ export function Chat({
       ? []
       : [
           approvalPane(
-            threadId ? (savingMode ?? (thread?.approval ? "auto" : "ask")) : pendingApproval,
             <ApprovalToggle
               inPane
               thread={thread}

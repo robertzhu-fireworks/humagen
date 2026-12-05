@@ -239,7 +239,7 @@ test("while anything runs, Send is Stop in the same place, and the microphone st
   }
 });
 
-test("the session's Stop shows while anything runs and stops it all; Esc in an empty box does too", () => {
+test("the session's Stop stops active work and Escape leaves it running", () => {
   const seen: Seen = { sent: [], now: [], stops: 0 };
   const { rerender } = render(<Bar busy={false} seen={seen} />);
   assert.equal(screen.queryByRole("button", { name: dock.stopAllLabel }), null);
@@ -248,7 +248,7 @@ test("the session's Stop shows while anything runs and stops it all; Esc in an e
   fireEvent.click(screen.getByRole("button", { name: dock.stopAllLabel }));
   assert.equal(seen.stops, 1);
   fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
-  assert.equal(seen.stops, 2);
+  assert.equal(seen.stops, 1);
 });
 
 test("the @ list opens on the popover layer, above the floating composer", async () => {

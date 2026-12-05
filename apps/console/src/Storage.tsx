@@ -2,6 +2,7 @@ import { defaultCopy } from "@humagen/components";
 import { ColumnsIcon, FileIcon, LayersIcon, ScrollTextIcon } from "@humagen/renderweb";
 import { useEffect, useState } from "react";
 import { ArtifactThumb } from "./ArtifactThumb.tsx";
+import { ApiError } from "./api.ts";
 import { AgentTag, ItemCard, itemGrid, Tag } from "./cards.tsx";
 import {
   bytes,
@@ -381,11 +382,17 @@ export function Storage({
     if (selectedId === undefined) setOwn(id);
     onSelect?.(id);
   };
-  const [versions, setVersions] = useState<Stored[] | null>(null);
+  const [resolved, setResolved] = useState<{
+    id: string;
+    versions: Stored[];
+    failed?: boolean;
+  } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const store = useStorage(filter, signal, via);
 
   const shown = store.files;
+  const matching = resolved?.id === selected ? resolved : null;
+  const versions = matching?.versions ?? null;
   // An older version, or one past the loaded pages, is found among its versions.
   const file =
     store.files.find((f) => f.id === selected) ?? versions?.find((v) => v.id === selected) ?? null;
@@ -394,13 +401,17 @@ export function Storage({
   const over = store.use ? overLimit(store.use) : false;
 
   useEffect(() => {
-    setVersions(null);
     if (!selected) return;
     let on = true;
     via
       .versions(selected)
-      .then((v) => on && setVersions(v))
-      .catch(() => on && setVersions([]));
+      .then((v) => on && setResolved({ id: selected, versions: v }))
+      .catch((error: unknown) => {
+        if (!on) return;
+        const unavailable =
+          error instanceof ApiError && (error.status === 404 || error.status === 403);
+        setResolved({ id: selected, versions: [], failed: !unavailable });
+      });
     return () => {
       on = false;
     };
@@ -506,6 +517,13 @@ export function Storage({
           onOpenThread={onOpenThread}
           onOpenArtifact={onOpenArtifact}
         />
+      )}
+      {selected && !file && matching && (
+        <Empty title={matching.failed ? words.openFailed : words.unavailable}>
+          <button type="button" className={textLink} onClick={() => setSelected(null)}>
+            {words.returnToList}
+          </button>
+        </Empty>
       )}
 
       <StoredList

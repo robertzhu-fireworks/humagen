@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ActionPolicies } from "./ActionPolicies.tsx";
 import { AgentControls } from "./AgentControls.tsx";
 import { AgentNetwork } from "./AgentNetwork.tsx";
@@ -21,13 +21,24 @@ const control = {
   updated_at: "2026-10-25T12:00:00Z",
 };
 
-test("pausing waits for the recorded control and sends its current version", async () => {
+test("workspace pause leaves reminder drafts for Save Changes", async () => {
   net = stubFetch({
     "GET /api/agent-controls": () => control,
     "PUT /api/agent-controls": (body) => ({ ...control, ...(body as object), version: 3 }),
   });
   render(<AgentControls canWrite />);
+  const reminder = await screen.findByLabelText<HTMLInputElement>(
+    "Remind about unanswered questions after (minutes)",
+  );
+  fireEvent.change(reminder, { target: { value: "47" } });
   fireEvent.click(await screen.findByRole("button", { name: "Pause All Agents" }));
+  assert.equal(
+    net.seen.some((request) => request.method === "PUT"),
+    false,
+  );
+  fireEvent.click(
+    within(await screen.findByRole("dialog")).getByRole("button", { name: "Pause All Agents" }),
+  );
   await screen.findByRole("button", { name: "Resume All Agents" });
   assert.deepEqual(net.seen.find((r) => r.method === "PUT")?.body, {
     paused: true,
@@ -35,6 +46,18 @@ test("pausing waits for the recorded control and sends its current version", asy
     stop_rules: "",
     version: 2,
   });
+  assert.equal(reminder.value, "47");
+  fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+  await waitFor(() =>
+    assert.deepEqual(net?.seen.filter((request) => request.method === "PUT").at(-1)?.body, {
+      paused: true,
+      manager: "",
+      stop_rules: "",
+      version: 3,
+      reminder_after_seconds: 2820,
+      blocked_reminder_after_seconds: 7200,
+    }),
+  );
 });
 
 test("a refused pause keeps accepting-work state and shows the server refusal", async () => {
@@ -45,8 +68,10 @@ test("a refused pause keeps accepting-work state and shows the server refusal", 
   });
   render(<AgentControls canWrite />);
   fireEvent.click(await screen.findByRole("button", { name: "Pause All Agents" }));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Pause All Agents" }));
   await screen.findByText("reload the version");
-  assert.ok(screen.getByRole("button", { name: "Pause All Agents" }));
+  assert.ok(within(dialog).getByRole("button", { name: "Pause All Agents" }));
   assert.ok(!screen.queryByRole("button", { name: "Resume All Agents" }));
 });
 

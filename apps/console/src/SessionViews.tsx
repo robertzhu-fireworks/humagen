@@ -70,7 +70,7 @@ const headerIcon = `inline-flex size-9 shrink-0 pointer-coarse:size-11 items-cen
 /**
  * The header's view controls, in a fixed order: Details, then Terminal,
  * Changes, Browser and Files, then More Views with the rest. Each is pressed
- * while its view is open, and pressing it again closes the pane. On a phone
+ * while its view is open, and pressing it again closes the pane. In a narrow header
  * only Details and More Views show, and the menu holds every view.
  */
 export function SessionViews({
@@ -94,6 +94,25 @@ export function SessionViews({
 }) {
   const shows = (v: SessionView) => !hidden.includes(v);
   const folded = useContext(PhoneFolded);
+  const group = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(() => window.innerWidth < 768);
+  useEffect(() => {
+    const header = group.current?.closest(".humagen-conversation-header");
+    if (!header) return;
+    const update = (width: number) =>
+      setCompact((width > 0 && width < 520) || window.innerWidth < 768);
+    const onResize = () => update(header.clientWidth);
+    onResize();
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) update(entry.contentRect.width);
+    });
+    observer.observe(header);
+    window.addEventListener("resize", onResize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
   // A control that cannot open says why when pressed, as a touch screen has no hover.
   const [said, setSaid] = useState<string>();
   useEffect(() => {
@@ -109,7 +128,12 @@ export function SessionViews({
   };
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would restyle the header; the group names the controls
-    <div role="group" aria-label={words.views} className="relative flex items-center gap-1">
+    <div
+      ref={group}
+      role="group"
+      aria-label={words.views}
+      className="relative flex items-center gap-1"
+    >
       <p
         role="status"
         data-testid="view-unavailable"
@@ -141,7 +165,7 @@ export function SessionViews({
             key={v}
             type="button"
             data-session-view={v}
-            className={`${headerIcon} max-md:hidden aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent`}
+            className={`${headerIcon} @max-[32.5rem]/conversation:hidden max-md:hidden aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent`}
             aria-label={words.view[v]}
             title={disabled[v] ?? words.view[v]}
             aria-description={disabled[v]}
@@ -163,9 +187,8 @@ export function SessionViews({
       >
         {(close) => (
           <div role="menu" aria-label={words.more} className="flex min-w-52 flex-col">
-            {[...PRIMARY_VIEWS, ...SECONDARY_VIEWS].filter(shows).map((v) => {
+            {[...(compact ? PRIMARY_VIEWS : []), ...SECONDARY_VIEWS].filter(shows).map((v) => {
               const Mark = icon[v];
-              const primary = (PRIMARY_VIEWS as readonly string[]).includes(v);
               const off = disabled[v];
               const body = (
                 <>
@@ -176,7 +199,7 @@ export function SessionViews({
                   </span>
                 </>
               );
-              const cls = `${menuRow()} ${primary ? "md:hidden" : ""}`;
+              const cls = menuRow();
               return (
                 <button
                   key={v}
@@ -195,22 +218,23 @@ export function SessionViews({
                 </button>
               );
             })}
-            {folded.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                role="menuitem"
-                data-folded-control={f.id}
-                className={`${menuRow()} md:hidden`}
-                onClick={() => {
-                  close();
-                  f.onSelect();
-                }}
-              >
-                <f.icon size={16} />
-                <span className="min-w-0 flex-1">{f.label}</span>
-              </button>
-            ))}
+            {compact &&
+              folded.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="menuitem"
+                  data-folded-control={f.id}
+                  className={menuRow()}
+                  onClick={() => {
+                    close();
+                    f.onSelect();
+                  }}
+                >
+                  <f.icon size={16} />
+                  <span className="min-w-0 flex-1">{f.label}</span>
+                </button>
+              ))}
           </div>
         )}
       </Popover>

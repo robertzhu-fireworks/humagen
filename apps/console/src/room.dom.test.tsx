@@ -321,9 +321,11 @@ test("a conversation's floating composer keeps usage in the footer and approval 
   );
   const left = footer.querySelector<HTMLElement>('[data-layer="composer-footer-start"]');
   assert.ok(left);
-  assert.equal(screen.queryByRole("button", { name: /^Approval mode/ }), null);
+  const approvalMode = { name: defaultCopy.approvals.label };
+  assert.equal(screen.queryByRole("radiogroup", approvalMode), null);
   fireEvent.click(screen.getByRole("button", { name: defaultCopy.chat.plus }));
-  assert.ok(await screen.findByRole("button", { name: /Approval mode.*Manual/ }));
+  const choices = await screen.findByRole("radiogroup", approvalMode);
+  assert.ok(within(choices).getByRole<HTMLInputElement>("radio", { name: "Manual" }).checked);
   const ring = within(footer).getByRole("button", { name: /Open usage$/ });
   assert.ok(!left.contains(ring), "the ring is on the right");
 });
@@ -348,36 +350,46 @@ test("reopening the plus menu keeps pending and saved approval modes", async () 
   const plus = screen.getByRole("button", { name: defaultCopy.chat.plus });
   const openApproval = async () => {
     fireEvent.click(plus);
-    fireEvent.click(await screen.findByRole("button", { name: /Approval mode/ }));
-    return screen.findByRole("menu", { name: defaultCopy.approvals.label });
+    return screen.findByRole("radiogroup", { name: defaultCopy.approvals.label });
   };
 
   let menu = await openApproval();
-  const auto = within(menu).getByRole("menuitemradio", { name: /^Auto/ });
+  const auto = within(menu).getByRole("radio", { name: "Auto" });
   fireEvent.click(auto);
   await waitFor(() => assert.deepEqual(requested, ["auto"]));
   fireEvent.keyDown(auto, { key: "Escape" });
-  const approval = await screen.findByRole("button", { name: /Approval mode.*Auto/ });
-  assert.equal(document.activeElement, approval);
-  fireEvent.keyDown(approval, { key: "Escape" });
   assert.equal(
     document.activeElement,
     within(screen.getByRole("form", { name: "Message" })).getByRole("textbox"),
   );
   menu = await openApproval();
-  assert.equal(
-    within(menu).getByRole("menuitemradio", { name: /^Auto/ }).getAttribute("aria-checked"),
-    "true",
-  );
-  const manual = within(menu).getByRole("menuitemradio", { name: /^Manual/ });
+  assert.equal(within(menu).getByRole<HTMLInputElement>("radio", { name: "Auto" }).checked, true);
+  const manual = within(menu).getByRole<HTMLInputElement>("radio", { name: "Manual" });
   assert.equal(manual.getAttribute("aria-disabled"), "true");
   fireEvent.click(manual);
   assert.deepEqual(requested, ["auto"]);
   releaseAuto();
   await waitFor(() => assert.equal(manual.getAttribute("aria-disabled"), null));
   fireEvent.click(manual);
-  await waitFor(() => assert.equal(manual.getAttribute("aria-checked"), "true"));
+  await waitFor(() => assert.equal(manual.checked, true));
   assert.deepEqual(requested, ["auto", "ask"]);
+});
+
+test("Talk Live radios toggle the composer control without changing workspace voice", async () => {
+  room({ "GET /api/voice": () => ({ live: true, max_bytes: 16000 }) });
+  const label = defaultCopy.liveVoice.open;
+  await screen.findByRole("button", { name: label });
+  fireEvent.click(screen.getByRole("button", { name: defaultCopy.chat.plus }));
+  const options = within(await screen.findByRole("radiogroup", { name: label }));
+  const on = options.getByRole<HTMLInputElement>("radio", { name: "On" });
+  const off = options.getByRole<HTMLInputElement>("radio", { name: "Off" });
+  assert.equal(on.checked, true);
+  fireEvent.click(off);
+  assert.equal(off.checked, true);
+  assert.equal(screen.queryByRole("button", { name: label }), null);
+  fireEvent.click(on);
+  assert.ok(screen.getByRole("button", { name: label }));
+  assert.ok(!net?.seen.some((request) => request.method === "PUT"));
 });
 
 test("the reader's messages sit on the right, everyone else's on the left under one name per run", async () => {

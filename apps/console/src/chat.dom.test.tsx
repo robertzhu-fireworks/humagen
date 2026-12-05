@@ -290,16 +290,11 @@ test("Home holds settings and approval mode in its composer and applies Auto onc
   assert.deepEqual(within(bar).queryAllByRole("button", { name: /project/i }), []);
   assert.ok(within(bar).getByRole("button", { name: defaultCopy.chat.plus }));
   const plusMenu = await settings();
-  pane(plusMenu, "approval");
-  // The control opens a menu of the modes; Auto is picked from it.
-  await screen.findByRole("menu", { name: "Approval mode" });
-  const auto = document.querySelector<HTMLElement>('[data-approval-option="auto"]');
-  assert.ok(auto, "the menu has no Auto row");
+  const approval = within(plusMenu).getByRole("radiogroup", { name: "Approval mode" });
+  const auto = within(approval).getByRole<HTMLInputElement>("radio", { name: "Auto" });
   fireEvent.click(auto);
-  assert.equal(auto.getAttribute("aria-checked"), "true");
+  assert.equal(auto.checked, true);
   fireEvent.keyDown(auto, { key: "Escape" });
-  assert.match(plusMenu.querySelector('[data-pane-row="approval"]')?.textContent ?? "", /Auto/);
-  fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
   assert.ok(!net?.seen.some((s) => s.method === "PUT"), "nothing is saved before the session");
   fireEvent.change(box(), { target: { value: "Plan the launch" } });
   fireEvent.keyDown(box(), { key: "Enter" });

@@ -1,11 +1,18 @@
 import { defaultCopy } from "@humagen/components";
 import { CheckIcon, FastForwardIcon, HandIcon } from "@humagen/renderweb";
-import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
+import {
+  type ComponentProps,
+  cloneElement,
+  type KeyboardEvent,
+  type ReactElement,
+  useEffect,
+  useState,
+} from "react";
 import { ApiError, api, coworking, type Revision, type Thread } from "./api.ts";
 import { floatNote } from "./Composer.tsx";
 import { useConfiguredProviders } from "./ModelChain.tsx";
 import { POLICY } from "./models.ts";
-import type { PaneMenuRow } from "./PaneMenu.tsx";
+import { type PaneMenuRow, PaneRadioRow } from "./PaneMenu.tsx";
 import { Popover } from "./ui.tsx";
 
 /** Keep the mode name large enough to tap at either label length. */
@@ -18,13 +25,14 @@ export type ApprovalMode = "ask" | "auto";
 /** The built-in that decides gated actions in a session set to Auto. */
 const APPROVER = "approver";
 
-export function approvalPane(mode: ApprovalMode, body: ReactNode): PaneMenuRow {
+export function approvalPane(
+  body: ReactElement<ComponentProps<typeof ApprovalToggle>>,
+): PaneMenuRow {
   const words = defaultCopy.approvals;
   return {
     id: "approval",
     label: words.label,
-    value: mode === "ask" ? words.ask : words.auto,
-    icon: <HandIcon size={16} className="text-aui-muted" />,
+    inline: cloneElement(body, { inline: true }),
     pane: { title: words.label, body },
   };
 }
@@ -77,8 +85,10 @@ export function ApprovalToggle({
   onSavingMode,
   disabled = false,
   inPane = false,
+  inline = false,
 }: {
   inPane?: boolean;
+  inline?: boolean;
   /** The initial mode is still loading. */
   disabled?: boolean;
   thread?: Pick<Thread, "id" | "approval">;
@@ -153,6 +163,31 @@ export function ApprovalToggle({
   };
 
   const modeName = mode === "ask" ? words.ask : words.auto;
+  if (inline)
+    return (
+      <div data-approval-mode={disabled ? "loading" : mode}>
+        <PaneRadioRow
+          label={words.label}
+          icon={<HandIcon size={16} className="text-aui-muted" />}
+          value={mode}
+          options={options.map((o) => ({
+            value: o.mode,
+            label: o.name,
+            hint: o.mode === "auto" && ready === false ? words.waiting : o.hint,
+          }))}
+          onChange={choose}
+          busy={disabled || savingMode !== undefined}
+        />
+        {(problem || someoneElse) && (
+          <p
+            role={problem ? "alert" : undefined}
+            className={`px-2.5 pb-1 text-aui-xs ${problem ? "text-aui-bad" : "text-aui-muted"}`}
+          >
+            {problem || words.chosenBy(someoneElse)}
+          </p>
+        )}
+      </div>
+    );
   if (disabled)
     return (
       <span className="inline-flex min-w-0 items-center gap-1" data-approval-mode="loading">
