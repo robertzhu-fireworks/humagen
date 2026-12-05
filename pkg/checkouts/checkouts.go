@@ -227,13 +227,15 @@ func (e *Entry) Close() error {
 func (c *Cache) Get(ctx context.Context, k Key, fill Fill) (*Entry, error) {
 	id := k.id()
 	for {
-		if e, err := c.open(id); err == nil {
+		c.mu.Lock()
+		if e, err := c.openLocked(id); err == nil {
+			c.mu.Unlock()
 			e.Cached = true
 			return e, nil
 		} else if !errors.Is(err, fs.ErrNotExist) {
+			c.mu.Unlock()
 			return nil, err
 		}
-		c.mu.Lock()
 		if f, ok := c.filling[id]; ok {
 			c.mu.Unlock()
 			select {
@@ -257,18 +259,18 @@ func (c *Cache) Get(ctx context.Context, k Key, fill Fill) (*Entry, error) {
 		f.gaveUp = f.err != nil && ctx.Err() != nil
 
 		c.mu.Lock()
+		var entry *Entry
+		if f.err == nil {
+			entry, f.err = c.openLocked(id)
+		}
 		delete(c.filling, id)
-		c.mu.Unlock()
 		close(f.done)
+		c.mu.Unlock()
 		if f.err != nil {
 			return nil, f.err
 		}
-		e, err := c.open(id)
-		if err != nil {
-			return nil, err
-		}
 		c.evict(k.Tenant)
-		return e, nil
+		return entry, nil
 	}
 }
 
@@ -301,10 +303,8 @@ func (c *Cache) TenantUsage(tenant string) int64 {
 	return total
 }
 
-// open holds the entry id on disk, if it is there.
-func (c *Cache) open(id string) (*Entry, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+// openLocked holds the entry on disk, with c.mu held.
+func (c *Cache) openLocked(id string) (*Entry, error) {
 	dir := filepath.Join(c.dir, id)
 	raw, err := os.ReadFile(filepath.Join(dir, metaFile))
 	if err != nil {
@@ -483,7 +483,7 @@ func (c *Cache) evict(tenant string) {
 	}
 	removed := map[string]bool{}
 	remove := func(h held) bool {
-		if removed[h.id] || c.inUse[h.id] > 0 || os.RemoveAll(filepath.Join(c.dir, h.id)) != nil {
+		if removed[h.id] || c.filling[h.id] != nil || c.inUse[h.id] > 0 || os.RemoveAll(filepath.Join(c.dir, h.id)) != nil {
 			return false
 		}
 		removed[h.id] = true

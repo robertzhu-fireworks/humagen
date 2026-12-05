@@ -137,16 +137,3 @@ export function WhoAnswersEvent({
 export function unansweredLine(m: { unanswered?: string }): string {
   return m.unanswered === "named" ? defaultCopy.whoAnswers.unanswered : "";
 }
-
-/**
- * The pick a message is sent with while Post Only is on: posted only, unless
- * it asks for a child session, which it keeps, and Post Only stays on for
- * the next message (`used` is false).
- */
-export function postOnlyPick<P extends { agent?: string; fresh?: boolean; label?: string }>(
-  postOnly: boolean,
-  pick: P | undefined,
-): { pick: P | { post_only: true } | undefined; used: boolean } {
-  if (!postOnly || pick?.agent) return { pick, used: false };
-  return { pick: { post_only: true }, used: true };
-}

@@ -61,13 +61,16 @@ import {
   Text,
   useSurface,
 } from "@humagen/primitives";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { AgentChangeCards } from "./agent-change";
 import { type Copy, defaultCopy } from "./copy";
 import { AnswerText, reviewCountLine, SubmittedReviewCard, submittedPoint } from "./review";
 import { toolsLine } from "./timeline";
 import { ChangedFiles, turnSettled } from "./turn-changes";
 import { FailedCommands, workSummary } from "./work";
+
+/** Conversation decisions can offer choices and reply fields directly. */
+export const DirectDecisionControls = createContext(false);
 
 interface WithCopy {
   copy?: Copy;
@@ -321,6 +324,7 @@ function ApprovalCardBase({
   url,
   copy = defaultCopy,
 }: ApprovalCardProps) {
+  const directControls = useContext(DirectDecisionControls);
   const compactWebDecision = useSurface().surface === "web" && !approval.budget;
   const { decision } = approval;
   const preview = approvalPreview(approval, copy);
@@ -367,6 +371,10 @@ function ApprovalCardBase({
   }
 
   if (decision.kind === "pending") {
+    const summary =
+      directControls && approval.tool === "file_write"
+        ? copy.conversation.activeRuns.writeFile
+        : approval.summary;
     const meta = [
       approval.actingAs ? copy.actingAs(approval.actingAs) : null,
       approval.actsForPerson ? copy.actsForPerson : null,
@@ -374,8 +382,8 @@ function ApprovalCardBase({
     ].filter((x): x is string => x !== null);
     return (
       <>
-        <Summary text={copy.approvalNeeded(approval.summary)} />
-        <Text text={`**${approval.summary}**`} />
+        <Summary text={copy.approvalNeeded(summary)} />
+        <Text text={`**${summary}**`} />
         <PreviewView preview={preview} {...(url ? { url } : {})} />
         {judged}
         <Actions blockId={`approval:${approval.id}:r${approval.revision ?? 0}`}>
@@ -399,7 +407,7 @@ function ApprovalCardBase({
           {approval.editable && !approval.actsForPerson && (
             <Button label={copy.edit} action={{ id: ActionId.edit, payload }} />
           )}
-          {!approval.budget && (
+          {!directControls && !approval.budget && (
             <Button label={copy.askApproval} action={{ id: ActionId.ask, payload }} />
           )}
           {approval.rememberable && (
@@ -603,6 +611,7 @@ function ClarificationCardBase({
   clarification,
   copy = defaultCopy,
 }: ClarificationCardProps) {
+  const directControls = useContext(DirectDecisionControls);
   const { answer, options, judgement } = clarification;
   // The approval agent's part, in Auto: an answer it gave, which the person
   // can tell from their own, or why it left the question for them.
@@ -689,10 +698,14 @@ function ClarificationCardBase({
       {judged}
       <Actions
         blockId={`clarification:${clarification.id}`}
-        confirmChoice={{
-          label: copy.conversation.answerChoice,
-          hint: copy.conversation.questionHint,
-        }}
+        confirmChoice={
+          directControls
+            ? undefined
+            : {
+                label: copy.conversation.answerChoice,
+                hint: copy.conversation.questionHint,
+              }
+        }
       >
         {options.map((o) => (
           <Button
@@ -704,16 +717,17 @@ function ClarificationCardBase({
             }}
           />
         ))}
-        {clarification.allowOther && (
-          <Button
-            label={copy.somethingElse}
-            action={{ id: ActionId.clarifyOther, payload: { turnId, target: clarification.id } }}
-          />
-        )}
         {clarification.allowUnsure && (
           <Button
             label={copy.unsure}
             action={{ id: ActionId.unsure, payload: { turnId, target: clarification.id } }}
+          />
+        )}
+        {clarification.allowOther && (
+          <Button
+            label={copy.somethingElse}
+            textEntry={directControls ? copy.conversation.replyPlaceholder : undefined}
+            action={{ id: ActionId.clarifyOther, payload: { turnId, target: clarification.id } }}
           />
         )}
       </Actions>
@@ -746,6 +760,87 @@ export function InterruptCard({
     />
   ) : (
     <ClarificationCard turnId={turnId} clarification={interrupt} copy={copy} />
+  );
+}
+
+/** The controls for questions still open in a turn. */
+export function OpenInterrupts({
+  turn,
+  viewer,
+  offerAgent,
+  copy = defaultCopy,
+}: { turn: Turn; viewer?: string; offerAgent?: boolean } & WithCopy) {
+  const owned = taskOwned(turn);
+  const open = turn.interrupts.filter(waitingOn);
+  const pendingApprovals = open.filter(
+    (i): i is ApprovalT => i.type === "approval" && i.decision.kind === "pending",
+  );
+  const runUrl = turn.sessionUrl ?? turn.source?.url;
+  return (
+    <>
+      {/* Gated tool rows hold their own controls on the web; Slack gets the cards. */}
+      {pendingApprovals.length > 1 && owned.size > 0 ? (
+        <Only surface="slack">
+          <ApprovalBatch
+            turnId={turn.id}
+            approvals={pendingApprovals}
+            viewer={viewer}
+            offerAgent={offerAgent}
+            {...(runUrl ? { url: runUrl } : {})}
+            copy={copy}
+          />
+        </Only>
+      ) : pendingApprovals.length > 1 ? (
+        <>
+          <ApprovalBatch
+            turnId={turn.id}
+            approvals={pendingApprovals}
+            viewer={viewer}
+            offerAgent={offerAgent}
+            {...(runUrl ? { url: runUrl } : {})}
+            copy={copy}
+          />
+          {open
+            .filter((i) => !pendingApprovals.includes(i as ApprovalT))
+            .map((i) => (
+              <InterruptCard
+                key={i.id}
+                turnId={turn.id}
+                interrupt={i}
+                viewer={viewer}
+                offerAgent={offerAgent}
+                {...(runUrl ? { url: runUrl } : {})}
+                copy={copy}
+              />
+            ))}
+        </>
+      ) : (
+        open.map((i) =>
+          owned.has(i.id) && i.type === "approval" && i.decision.kind === "pending" ? (
+            <Only key={i.id} surface="slack">
+              <InterruptCard
+                turnId={turn.id}
+                interrupt={i}
+                viewer={viewer}
+                offerAgent={offerAgent}
+                {...(runUrl ? { url: runUrl } : {})}
+                copy={copy}
+              />
+            </Only>
+          ) : (
+            <InterruptCard
+              key={i.id}
+              turnId={turn.id}
+              interrupt={i}
+              viewer={viewer}
+              offerAgent={offerAgent}
+              {...(runUrl ? { url: runUrl } : {})}
+              copy={copy}
+            />
+          ),
+        )
+      )}
+    </>
   );
 }
 
@@ -1184,14 +1279,8 @@ export function TurnView({
   streamed?: boolean;
 } & WithCopy) {
   const final = turn.status === "done";
-  const owned = taskOwned(turn);
-  // A question that was settled is part of how the answer came about, so it
-  // sits between the steps and the answer. One still open waits below it.
+  // Settled interruptions are part of the transcript.
   const settled = turn.interrupts.filter((i) => !waitingOn(i));
-  const open = turn.interrupts.filter(waitingOn);
-  const pendingApprovals = open.filter(
-    (i): i is ApprovalT => i.type === "approval" && i.decision.kind === "pending",
-  );
   const offerAgent = capabilities?.approvalAgent === true;
   // One link: the session, where a person goes to see the run. The source's own page
   // stands in only when there is no session.
@@ -1343,68 +1432,7 @@ export function TurnView({
       <Only surface="slack">
         <AgentChangeCards tasks={turn.tasks} />
       </Only>
-      {/* Gated tool rows hold their own controls on the web; Slack gets the cards. */}
-      {pendingApprovals.length > 1 && owned.size > 0 ? (
-        <Only surface="slack">
-          <ApprovalBatch
-            turnId={turn.id}
-            approvals={pendingApprovals}
-            viewer={viewer}
-            offerAgent={offerAgent}
-            {...(runUrl ? { url: runUrl } : {})}
-            copy={copy}
-          />
-        </Only>
-      ) : pendingApprovals.length > 1 ? (
-        <>
-          <ApprovalBatch
-            turnId={turn.id}
-            approvals={pendingApprovals}
-            viewer={viewer}
-            offerAgent={offerAgent}
-            {...(runUrl ? { url: runUrl } : {})}
-            copy={copy}
-          />
-          {open
-            .filter((i) => !pendingApprovals.includes(i as ApprovalT))
-            .map((i) => (
-              <InterruptCard
-                key={i.id}
-                turnId={turn.id}
-                interrupt={i}
-                viewer={viewer}
-                offerAgent={offerAgent}
-                {...(runUrl ? { url: runUrl } : {})}
-                copy={copy}
-              />
-            ))}
-        </>
-      ) : (
-        open.map((i) =>
-          owned.has(i.id) && i.type === "approval" && i.decision.kind === "pending" ? (
-            <Only key={i.id} surface="slack">
-              <InterruptCard
-                turnId={turn.id}
-                interrupt={i}
-                viewer={viewer}
-                offerAgent={offerAgent}
-                {...(runUrl ? { url: runUrl } : {})}
-                copy={copy}
-              />
-            </Only>
-          ) : (
-            <InterruptCard
-              key={i.id}
-              turnId={turn.id}
-              interrupt={i}
-              viewer={viewer}
-              offerAgent={offerAgent}
-              {...(runUrl ? { url: runUrl } : {})}
-              copy={copy}
-            />
-          ),
-        )
-      )}
+      <OpenInterrupts turn={turn} viewer={viewer} offerAgent={offerAgent} copy={copy} />
       {turn.notices.map((n) => (
         <NoticeView key={n.id} notice={n} copy={copy} />
       ))}

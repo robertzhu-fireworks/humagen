@@ -115,6 +115,8 @@ export interface ButtonProps {
   accessibilityLabel?: string;
   /** Name of a Checkboxes group whose selection is sent with this action. */
   collects?: string;
+  /** Show the text field in place of this button when the web host owns the reply. */
+  textEntry?: string;
 }
 
 /** A group of checkboxes whose selection rides along with a Button that names it in `collects`. */

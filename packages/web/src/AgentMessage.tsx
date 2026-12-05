@@ -1,8 +1,10 @@
 import {
   AnswerText,
   type Copy,
+  DirectDecisionControls,
   defaultCopy,
   linkCitations,
+  OpenInterrupts,
   reviewMarkdown,
   type TurnCapabilities,
   TurnView,
@@ -12,6 +14,7 @@ import {
   type ConnectionNeed,
   formatTokens,
   formatUsd,
+  type Interrupt,
   readLegacyReview,
   type Task,
   type Turn,
@@ -705,6 +708,9 @@ export function AgentMessage({
   activity: sayActivity = true,
   embedded = false,
   task,
+  decisionAllowed,
+  decisionProblem,
+  hasExternalDecision = false,
 }: {
   turn: Turn;
   /**
@@ -760,15 +766,39 @@ export function AgentMessage({
    * another agent called says what it was called for.
    */
   task?: ReactNode;
+  decisionAllowed?: (interrupt: Interrupt) => boolean;
+  decisionProblem?: { question: string; message: ReactNode };
+  hasExternalDecision?: boolean;
 }) {
+  const directDecisions = useContext(DirectDecisionControls);
+  const final = turn.status === "done";
+  const settledTurn = final || turn.status === "failed" || turn.status === "stopped";
+  const pending = directDecisions
+    ? turn.interrupts.filter((i) =>
+        i.type === "approval" ? i.decision.kind === "pending" : i.answer.kind === "pending",
+      )
+    : [];
+  const decisions = settledTurn
+    ? []
+    : pending.filter(
+        (i) => (i.type === "approval" || !i.forOthers) && (decisionAllowed?.(i) ?? true),
+      );
+  const hasDecision = directDecisions && (decisions.length > 0 || hasExternalDecision);
+  // A terminal event can reach the conversation before its last question closes.
+  const hidden = settledTurn ? pending : decisions;
+  const hiddenIds = new Set(hidden.map((i) => i.id));
+  const problemByDecision =
+    !settledTurn && decisionProblem && hiddenIds.has(decisionProblem.question);
+  const keepTask = (t: Task) => !hiddenIds.has(t.questionId ?? t.interruptId ?? "");
+  const inlineTurn = hidden.length
+    ? { ...turn, interrupts: turn.interrupts.filter((i) => !hiddenIds.has(i.id)) }
+    : turn;
   const inherited = useContext(ItemActionsContext);
   const inheritedStops = useContext(ItemStopsContext);
   const stops = itemStops ?? inheritedStops;
   const nameOf = useContext(AgentNameContext);
   const who = nameOf(turn.agent.name);
   const statusLine = `**${turn.agent.name}**: ${copy.status[turn.status]}`;
-  const final = turn.status === "done";
-  const settledTurn = final || turn.status === "failed" || turn.status === "stopped";
   const suppressed = useMemo(() => {
     const set = new Set([statusLine]);
     if (!disclaimer) set.add(turn.disclaimer ?? copy.disclaimer(turn.agent.name));
@@ -833,7 +863,7 @@ export function AgentMessage({
     ) : b.kind === "thought" ? (
       <Reasoning key={b.key} text={b.text} streaming={thinkingNow && b.last} />
     ) : b.kind === "tools" ? (
-      <ToolSteps key={b.key} turn={turn} tasks={b.tasks} copy={copy} />
+      <ToolSteps key={b.key} turn={inlineTurn} tasks={b.tasks.filter(keepTask)} copy={copy} />
     ) : (
       // Where the host does not hold the agent's own thread: the call as one line.
       <AgentCall key={b.key} task={b.task} caller={turn.agent.name} turnId={turn.id} copy={copy} />
@@ -914,7 +944,9 @@ export function AgentMessage({
             <span className="flex min-w-0 items-center gap-1.5 text-aui-2xs text-aui-muted">
               {activity ? (
                 <ShimmerVerb className="truncate">{activity}</ShimmerVerb>
-              ) : turn.status !== "done" && (sayActivity || !busy) ? (
+              ) : turn.status !== "done" &&
+                !(hasDecision && turn.status === "waiting") &&
+                (sayActivity || !busy) ? (
                 <>
                   <span aria-hidden className={`size-1.5 rounded-full ${dot[turn.status]}`} />
                   <span>{copy.status[turn.status]}</span>
@@ -926,17 +958,10 @@ export function AgentMessage({
                 {timestamp}
               </span>
             )}
-            {/* The agent's own Stop, in words at the top of its answer, beside the mark that also stops it. */}
-            {stop && (working(orb) || stop.pending) && (
-              <span className="ml-auto">
-                <ItemStopControl
-                  stop={{ what: who, onStop: stop.onStop, pending: stop.pending }}
-                  words={stopWords(copy)}
-                />
-              </span>
-            )}
             {/* Announce state changes, not every streamed token. */}
-            <output className="sr-only">{copy.status[turn.status]}</output>
+            <output className="sr-only">
+              {hasDecision && turn.status === "waiting" ? "" : copy.status[turn.status]}
+            </output>
           </header>
         )}
         {turn.reasoning && !turn.thoughts?.length && (
@@ -965,12 +990,30 @@ export function AgentMessage({
                       {before.nodes}
                       {before.handed && lastWords && <Speaker agent={turn.agent} />}
                       <TurnView
-                        turn={{ ...turn, text: tail }}
+                        turn={{ ...inlineTurn, text: tail }}
                         agentName={who}
                         copy={copy}
                         capabilities={{ ...capabilities, followUp }}
                         hideTasks
                       />
+                      {decisions.length > 0 && (
+                        <section
+                          className="aui-stack min-w-0"
+                          data-inline-decision=""
+                          aria-label={copy.conversation.activeRuns.decisions}
+                        >
+                          <OpenInterrupts
+                            turn={{ ...turn, interrupts: decisions, tasks: [] }}
+                            offerAgent={capabilities?.approvalAgent}
+                            copy={copy}
+                          />
+                          {problemByDecision && decisionProblem.message}
+                        </section>
+                      )}
+                      {!settledTurn &&
+                        decisionProblem &&
+                        !problemByDecision &&
+                        decisionProblem.message}
                       <AgentChangeCards tasks={turn.tasks} />
                       {settledTurn && turn.needsConnection?.length ? (
                         <ConnectCards needs={turn.needsConnection} copy={copy} />

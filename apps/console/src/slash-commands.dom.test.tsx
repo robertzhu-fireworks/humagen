@@ -80,6 +80,32 @@ test("/ opens the command menu of skills, each with its description and kind, th
   assert.equal(menu(), null);
 });
 
+test("a slash shortcut opens the shared menu without posting the draft", async () => {
+  const sent: string[] = [];
+  function Compose() {
+    const queue = useQueue({ onStart: (m) => sent.push(m.text), onInterrupt: () => {} });
+    return (
+      <Composer
+        placeholder="Message"
+        queue={queue}
+        tags={{ label: words.typeahead, options }}
+        plus={{
+          shortcuts: [{ token: "approval", hint: "Approval mode", pane: "approval" }],
+          menu: (_close, _attach, _leave, _draft, pane) => <p>Opened {pane}</p>,
+        }}
+      />
+    );
+  }
+  render(<Compose />);
+  const box = screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
+  fireEvent.change(box, { target: { value: "/approval" } });
+  const list = screen.getByRole("listbox", { name: words.commands });
+  fireEvent.mouseDown(within(list).getByRole("option", { name: /Approval mode/i }));
+  assert.ok(await screen.findByText("Opened approval"));
+  assert.equal(box.value, "");
+  assert.deepEqual(sent, []);
+});
+
 test("the composer is a multiline text box named Message that completes from a list", () => {
   const { box, type, menu } = setup();
   assert.equal(box.tagName, "TEXTAREA", "a textarea is multiline");

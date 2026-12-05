@@ -84,6 +84,8 @@ export interface Task {
   sources?: Citation[];
   /** The approval gating this call, when status is `waiting` or `denied`. */
   interruptId?: string;
+  /** The parked question this tool step raised. */
+  questionId?: string;
   /**
    * A delegated run: another agent did this step. Surfaces draw it as that
    * agent, not as a tool call, and opening it emits `ActionId.openRun`.

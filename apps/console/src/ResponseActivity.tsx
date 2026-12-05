@@ -1,4 +1,4 @@
-import { defaultCopy } from "@humagen/components";
+import { DirectDecisionControls, defaultCopy } from "@humagen/components";
 import {
   allTools,
   applyResponse,
@@ -319,6 +319,7 @@ function Ask({
   return (
     <fieldset
       aria-label={q.prompt}
+      data-run-question={tool.id}
       className="m-0 flex min-w-0 flex-col gap-2 rounded-aui border border-aui-border p-3"
     >
       <p className="text-aui-fg text-aui-sm">{q.prompt}</p>
@@ -330,6 +331,7 @@ function Ask({
         <form onSubmit={submit} className="flex min-w-0 flex-col gap-2">
           <textarea
             aria-label={words.yourReply}
+            placeholder={defaultCopy.conversation.replyPlaceholder}
             value={text}
             onChange={(e) => setText(e.target.value)}
             rows={2}
@@ -489,6 +491,7 @@ function Lane({
   // open while it works, waits on someone or failed, and closed once done.
   const focus = useContext(Focus);
   const inMessage = useContext(LaneInMessage);
+  const directDecisions = useContext(DirectDecisionControls);
   const [stopping, setStopping] = useState(false);
   const focused = !!tool && marks(tool, focus);
   const arrive = useArrive(focused);
@@ -635,7 +638,9 @@ function Lane({
       (b): b is ResponseTool =>
         b.type === "tool" && !b.hidden && b.kind !== "agent" && isAwaiting(b.status),
     );
-    // A step that waits on a person is drawn once, below, with its controls.
+    const decisions = directDecisions && messageId ? asks.filter((b) => b.question) : [];
+    const inline = asks.filter((b) => !decisions.includes(b));
+    // A step that waits on a person is drawn once, with its controls.
     const recorded = writingIn(
       turnOfCall(tool, (step) => asks.includes(step)),
       live,
@@ -672,6 +677,7 @@ function Lane({
     const message = (rated: Turn) => (
       <AgentMessage
         turn={rated}
+        hasExternalDecision={decisions.length > 0}
         task={task}
         disclaimer={false}
         activity={false}
@@ -695,6 +701,7 @@ function Lane({
         ref={arrive}
         data-testid="activity-lane"
         data-agent={agent}
+        data-call-run={run}
         data-focused={focused || undefined}
         data-delegated={delegated || undefined}
         aria-label={agent}
@@ -706,9 +713,12 @@ function Lane({
           {run ? <RunFeedbackHost turn={turn}>{message}</RunFeedbackHost> : message(turn)}
         </AgentTint>
         {tool.progress && running && <p className="text-aui-muted text-aui-xs">{tool.progress}</p>}
-        {asks.length > 0 && (
+        {decisions.map((step) => (
+          <Ask key={step.id} tool={step} messageId={messageId} onAnswered={onAnswered} />
+        ))}
+        {inline.length > 0 && (
           <ul className="flex flex-col gap-1.5">
-            {asks.map((b) => (
+            {inline.map((b) => (
               <ToolPart key={b.id} tool={b} messageId={messageId} onAnswered={onAnswered} />
             ))}
           </ul>

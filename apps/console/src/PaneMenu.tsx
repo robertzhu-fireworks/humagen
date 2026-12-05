@@ -77,6 +77,7 @@ export function PaneMenu({
   onKey,
   sheet = false,
   phoneHeading,
+  initialPane,
   anchor,
   className = "",
   ref,
@@ -99,6 +100,7 @@ export function PaneMenu({
   sheet?: boolean;
   /** The root heading and close action in a phone composer sheet. */
   phoneHeading?: string;
+  initialPane?: string;
   /** The control that opens a sheet: a press on it is not a press outside. */
   anchor?: RefObject<HTMLElement | null>;
   /** A press outside a sheet: put it away and leave focus where the press put it. */
@@ -108,7 +110,7 @@ export function PaneMenu({
   HTMLAttributes<HTMLDivElement>,
   "role" | "aria-label" | "tabIndex" | "onKeyDown" | "children"
 >) {
-  const [path, setPath] = useState<string[]>([]);
+  const [path, setPath] = useState<string[]>(() => (initialPane ? [initialPane] : []));
   // A sheet arrives whole; a menu on the bar slides its first rows in.
   const [direction, setDirection] = useState<"forward" | "back" | undefined>(
     sheet || phoneHeading ? undefined : "forward",
@@ -335,7 +337,7 @@ export function ComposerPaneMenu({
   onLeave,
   onClose,
   ...props
-}: Pick<Parameters<typeof PaneMenu>[0], "rows" | "onClose" | "onLeave" | "onKey">) {
+}: Pick<Parameters<typeof PaneMenu>[0], "rows" | "onClose" | "onLeave" | "onKey" | "initialPane">) {
   const panel = useRef<HTMLDivElement>(null);
   const phone = () => window.innerWidth < DRAWER_BELOW;
   const [place, setPlace] = useState(() => ({ up: false, max: 448, phone: phone() }));

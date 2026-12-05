@@ -832,8 +832,9 @@ export const defaultCopy = {
     platformAgents: {
       title: "Platform agents",
       workspace: "Workspace-created agents",
-      agent: "Role and agent",
-      model: "Model or profile",
+      assignments: "Agent assignments",
+      platformRoles: "Platform roles",
+      modelSettings: (agent: string) => `Model settings for ${agent}`,
       unconfigured: "Not configured",
       coordinator: "Coordinator",
       specialist: "Specialist",
@@ -847,7 +848,15 @@ export const defaultCopy = {
         "qa-reviewer": "QA review",
         "skill-runner": "Skills",
       },
-      automations: "Automation assignments",
+      automations: "Automations",
+      requirements: "Agent requirements",
+      requireInstructions: "Require agent instructions",
+      requiredTools: "Required tool names",
+      toolsHint: "Separate tool names with commas. The agent must declare every tool.",
+      saveRequirements: "Save requirements",
+      chooseEligible: "Choose an agent that meets these requirements or clear the assignment.",
+      assignmentPaused: "This agent no longer meets the requirements.",
+      tooManyTools: "Enter up to 32 tool names.",
       naming: {
         label: "Session naming",
         hint: "Names a session after its first turn.",
@@ -2134,6 +2143,18 @@ export const defaultCopy = {
   },
   conversation: {
     overview: "Overview",
+    activeRuns: {
+      label: "Active runs",
+      decisions: "Needs your input",
+      writeFile: "Write this file?",
+      status: {
+        approval: "Needs approval",
+        input: "Needs input",
+        working: "Working",
+        queued: "Queued",
+        waiting: "Waiting",
+      },
+    },
     askedAgents: (names: string[]) => `Asked ${names.join(", ")}`,
     overviewSections: {
       environment: "Environment",
@@ -2403,6 +2424,7 @@ export const defaultCopy = {
     askAgent: (agent: string) => `Ask ${agent}`,
     question: "Clarification",
     answerChoice: "Use This Answer",
+    replyPlaceholder: "Type a reply or @mention an agent",
     questionHint: "This answers the question. Approvals for actions remain separate.",
     artifactFailed: "The artifact could not be loaded.",
     artifactEmpty: "No deliverables have been saved in this conversation yet.",
@@ -4584,6 +4606,9 @@ export const defaultCopy = {
     } as Record<string, string>,
   },
   chat: {
+    slashAttach: "Attach files to this draft",
+    slashAgents: "Choose agents to mention",
+    slashAction: "Action",
     /** The + button, which opens the menu. */
     plus: "Add to conversation",
     /** The shortcut that opens it, said in its tooltip: Cmd+/ on a Mac, Ctrl+/ elsewhere. */

@@ -423,17 +423,13 @@ test("background work a step started is stopped from that step's line", async ()
   }
 });
 
-test("the working agent's own Stop is a word at the top of its answer", () => {
+test("the working agent has one Stop on its mark", () => {
   let stopped = 0;
   render(<ItemsFixture onAgentStop={() => stopped++} />);
   const header = screen.getByRole("article", { name: "lead message" }).querySelector("header");
   assert.ok(header);
-  // The mark stops it too (DES-025); the word is the one in plain sight.
-  const word = within(header)
-    .getAllByRole("button", { name: dock.stopLabel("lead") })
-    .find((b) => b.textContent?.trim() === dock.stop);
-  assert.ok(word);
-  fireEvent.click(word);
+  const stop = within(header).getByRole("button", { name: dock.stopLabel("lead") });
+  fireEvent.click(stop);
   assert.equal(stopped, 1);
 });
 

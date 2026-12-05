@@ -273,6 +273,24 @@ func TestAProjectsListsNameOnlyTheAgentsTheCallerMayRead(t *testing.T) {
 	}
 }
 
+func TestAutomationAssignmentsRequireEligibleAgents(t *testing.T) {
+	f := newFixture(t)
+	owner := f.machine(t, "acme", everything...)
+	want(t, f, owner, "POST", "/api/agents", helperSpec, http.StatusCreated)
+	const endpoint = "/api/settings"
+	want(t, f, owner, "PUT", endpoint,
+		`{"title_agent":"helper","automation_rules":{"title":{"require_instructions":true,"required_tools":["file_write"]}}}`,
+		http.StatusBadRequest)
+	want(t, f, owner, "PUT", endpoint,
+		`{"automation_rules":{"title":{"required_tools":[" file_write ","file_write"]}}}`, http.StatusOK)
+	want(t, f, owner, "PUT", endpoint, `{"title_agent":"helper"}`, http.StatusBadRequest)
+	raw, _ := read(t, f, owner, endpoint)
+	if !strings.Contains(raw, `"required_tools":["file_write"]`) {
+		t.Fatalf("the saved rule was lost or was not normalized: %s", raw)
+	}
+	want(t, f, owner, "PUT", endpoint, `{"title_agent":"helper","automation_rules":{}}`, http.StatusOK)
+}
+
 // The workspace's title and memory agents are shown only to who may read
 // them. A save that names none keeps one the writer is not shown, and naming
 // one they may not read answers as naming an agent that does not exist.

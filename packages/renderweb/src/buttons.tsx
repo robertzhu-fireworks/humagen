@@ -62,6 +62,7 @@ const MAX_REPLY_HEIGHT = 112;
 function InlineText({
   placeholder,
   label,
+  focus = true,
   value,
   onChange,
   onSend,
@@ -69,13 +70,16 @@ function InlineText({
 }: {
   placeholder: string;
   label: string;
+  focus?: boolean;
   value: string;
   onChange: (text: string) => void;
   onSend: (text: string) => void;
-  onCancel: () => void;
+  onCancel?: () => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => ref.current?.focus(), []);
+  useEffect(() => {
+    if (focus) ref.current?.focus();
+  }, [focus]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure whenever the text changes
   useLayoutEffect(() => {
     const el = ref.current;
@@ -97,7 +101,7 @@ function InlineText({
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
             if (value.trim()) onSend(value.trim());
-          } else if (e.key === "Escape") {
+          } else if (e.key === "Escape" && onCancel) {
             e.preventDefault();
             e.stopPropagation();
             onCancel();
@@ -125,6 +129,7 @@ export function Button({
   confirm,
   accessibilityLabel,
   collects,
+  textEntry,
 }: ButtonProps) {
   const onAction = useContext(ActionContext);
   const askConfirm = useContext(ConfirmContext);
@@ -174,6 +179,19 @@ export function Button({
         spec={confirm}
         onConfirm={() => fire()}
         onCancel={() => setInlineConfirm(false)}
+      />
+    );
+  }
+
+  if (textEntry) {
+    return (
+      <InlineText
+        placeholder={textEntry}
+        label={textEntry}
+        focus={false}
+        value={draft}
+        onChange={setDraft}
+        onSend={(text) => fire({ option: text, text })}
       />
     );
   }

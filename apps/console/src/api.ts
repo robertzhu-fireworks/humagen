@@ -12,6 +12,7 @@ import type {
   AnalyticsBucket,
   AnalyticsGroup,
   AuditRecord,
+  AutomationRules,
   Branding,
   ContextLoaded,
   ContinueImportedDocumentBody,
@@ -595,6 +596,7 @@ export interface Settings {
   title_agent: string;
   memory_agent: string;
   triage_agent: string;
+  automation_rules?: AutomationRules;
   memory_auto_approve: boolean;
   workspace_name?: string;
   /** Named model lists agents run on with provider "policy". */

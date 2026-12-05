@@ -110,14 +110,18 @@ export type SessionAttention = ReturnType<typeof useSessionAlerts>;
 /** How long Undo is offered after an alert changes. */
 export const UNDO_MS = 8000;
 
-/** Suppress only projected approvals whose run actually renders a pending approval. */
-export function duplicatesInlineApproval(alert: Alert, turns: ThreadTurn[]): boolean {
-  if (alert.kind !== "approval" || alert.action !== "approve" || !alert.run_id) return false;
+/** A projected alert already represented by the run's pending decision. */
+export function duplicatesInlineDecision(alert: Alert, turns: ThreadTurn[]): boolean {
+  const approval = alert.kind === "approval" && alert.action === "approve";
+  const clarification = alert.kind === "clarification" && alert.action === "answer";
+  if ((!approval && !clarification) || !alert.run_id) return false;
   const run = turns.find((turn) => turn.run?.id === alert.run_id)?.run;
   return (
     !!run &&
-    turnOf(run).interrupts.some(
-      (item) => item.type === "approval" && item.decision.kind === "pending",
+    turnOf(run).interrupts.some((item) =>
+      item.type === "approval"
+        ? approval && item.decision.kind === "pending"
+        : clarification && item.answer.kind === "pending",
     )
   );
 }

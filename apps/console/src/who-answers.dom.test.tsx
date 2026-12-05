@@ -4,13 +4,7 @@ import { defaultCopy } from "@humagen/components";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ThreadPage } from "./api.ts";
 import { stubFetch } from "./dom.ts";
-import {
-  HandoffEvent,
-  postOnlyPick,
-  SessionHandoff,
-  unansweredLine,
-  WhoAnswersEvent,
-} from "./WhoAnswers.tsx";
+import { HandoffEvent, SessionHandoff, unansweredLine, WhoAnswersEvent } from "./WhoAnswers.tsx";
 
 let net: ReturnType<typeof stubFetch> | undefined;
 afterEach(() => {
@@ -82,16 +76,4 @@ test("a change of who answers is one quiet line in the transcript", () => {
 test("a message nothing answered because no agent was named says so", () => {
   assert.equal(unansweredLine({ unanswered: "named" }), words.unanswered);
   assert.equal(unansweredLine({}), "");
-});
-
-test("post only takes the next message, never a child session's pick", () => {
-  assert.deepEqual(postOnlyPick(true, undefined), { pick: { post_only: true }, used: true });
-  assert.deepEqual(postOnlyPick(true, { agent: "helper", fresh: true }), {
-    pick: { agent: "helper", fresh: true },
-    used: false,
-  });
-  assert.deepEqual(postOnlyPick(false, { agent: "helper" }), {
-    pick: { agent: "helper" },
-    used: false,
-  });
 });

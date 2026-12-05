@@ -937,8 +937,13 @@ export function Chat({
         plus={
           threadId
             ? ({ agents: available }) => ({
-                menu: (close, attach, leave, draft) => (
+                shortcuts: [
+                  { token: "agents", hint: defaultCopy.chat.slashAgents, pane: "agents" },
+                  { token: "approval", hint: defaultCopy.approvals.label, pane: "approval" },
+                ],
+                menu: (close, attach, leave, draft, pane) => (
                   <PlusMenu
+                    initialPane={pane}
                     settings={approvalSettings}
                     onLeave={leave}
                     agents={available}

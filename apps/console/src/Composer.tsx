@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { productName, termsUrl } from "./branding.ts";
 import {
   type Command,
+  type ComposerShortcut,
   commandsFor,
   commandTokens,
   type Hit,
@@ -230,7 +231,14 @@ export function Composer({
    * mentions need not keep the draft itself and render again on every key.
    */
   plus?: {
-    menu: (close: () => void, attach: () => void, leave: () => void, draft: string) => ReactNode;
+    menu: (
+      close: () => void,
+      attach: () => void,
+      leave: () => void,
+      draft: string,
+      pane?: string,
+    ) => ReactNode;
+    shortcuts?: readonly ComposerShortcut[];
     chips?: ReactNode;
   };
 }) {
@@ -252,7 +260,9 @@ export function Composer({
   const form = useRef<HTMLFormElement>(null);
   const [menu, setMenu] = useState(false);
   const [menuEpoch, setMenuEpoch] = useState(0);
-  const showMenu = () => {
+  const [menuPane, setMenuPane] = useState<string>();
+  const showMenu = (pane?: string) => {
+    setMenuPane(pane);
     if (!menu) setMenuEpoch((epoch) => epoch + 1);
     setMenu(true);
   };
@@ -302,6 +312,9 @@ export function Composer({
           },
           undefined,
           recentCommands(),
+          plus && typing.start === 0
+            ? [{ token: "attach", hint: defaultCopy.chat.slashAttach }, ...(plus.shortcuts ?? [])]
+            : [],
         )
       : [];
   const shown =
@@ -364,6 +377,17 @@ export function Composer({
     caretAfter.current = next.caret;
     if (option.kind === "agent" && sessionAgents?.includes(option.token))
       setChooseSession(option.token);
+  };
+
+  const pickCommand = (command: Command) => {
+    if (!command.shortcut) return pickTag(command.option);
+    if (!typing) return;
+    const end = typing.start + 1 + typing.query.length;
+    change(value.slice(0, typing.start) + value.slice(end).trimStart());
+    caretAfter.current = typing.start;
+    setTyping(null);
+    if (command.shortcut.pane) showMenu(command.shortcut.pane);
+    else picker.current?.click();
   };
 
   const change = (next: string) => {
@@ -570,7 +594,9 @@ export function Composer({
         ((e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey) || e.key === "Tab")
       ) {
         e.preventDefault();
-        pickTag(option);
+        const command = commands[current];
+        if (command) pickCommand(command);
+        else pickTag(option);
         return;
       }
       if (e.key === "Escape") {
@@ -787,7 +813,7 @@ export function Composer({
                 onMouseDown={(e) => {
                   // Keep the text box's focus and caret while picking.
                   e.preventDefault();
-                  if (!c.disabled) pickTag(c.option);
+                  if (!c.disabled) pickCommand(c);
                 }}
                 className="flex pointer-coarse:min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-aui px-2.5 py-1.5 text-aui-sm text-aui-fg aria-disabled:cursor-default aria-disabled:text-aui-muted aria-selected:bg-aui-hover"
               >
@@ -799,7 +825,7 @@ export function Composer({
                     (c.option.hint && <Marked text={c.option.hint} hits={c.hintHits} />)}
                 </span>
                 <span className="shrink-0 text-aui-2xs text-aui-muted">
-                  {defaultCopy.threads.commandKind}
+                  {c.shortcut ? defaultCopy.chat.slashAction : defaultCopy.threads.commandKind}
                 </span>
               </li>
             ))}
@@ -880,6 +906,7 @@ export function Composer({
                   },
                   () => setMenu(false),
                   value,
+                  menuPane,
                 )}
               </div>
             )}
