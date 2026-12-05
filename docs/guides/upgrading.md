@@ -8,6 +8,12 @@ Existing runs, credentials, project memberships and account links keep their sto
 This version does not migrate them.
 Keep deployments with existing personal records on their current version until ownership migration is available.
 
+On a private database restore, run `humagen migrate ownership-inventory -tenant NAME`
+with `HUMAGEN_POSTGRES_URL` set to the restore. It reports candidate Tailscale
+references by store, including either generation of the Postgres run ledger.
+The counts can include historical text. Check encoded keys and encrypted records
+through their owning stores before planning a transfer.
+
 
 Steps an operator runs once, after a release that needs them.
 

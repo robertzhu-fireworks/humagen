@@ -1,0 +1,133 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"strings"
+	"text/tabwriter"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/urmzd/humagen/internal/runschema"
+	"github.com/urmzd/humagen/pkg/state"
+)
+
+type ownershipCount struct {
+	store   string
+	records int64
+	matches int64
+}
+
+func inventoryOwnership(ctx context.Context, args []string, out io.Writer, getenv func(string) string) error {
+	fs := flag.NewFlagSet("migrate ownership-inventory", flag.ContinueOnError)
+	fs.SetOutput(out)
+	tenant := fs.String("tenant", "", "the tenant to inventory on the restored database")
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return err
+	}
+	if strings.TrimSpace(*tenant) == "" || fs.NArg() != 0 {
+		return errors.New("ownership inventory requires -tenant NAME")
+	}
+	dsn := strings.TrimSpace(getenv(postgresURLEnv))
+	if dsn == "" {
+		return fmt.Errorf("ownership inventory requires $%s", postgresURLEnv)
+	}
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		// Connection parser errors may include the credential-bearing URL.
+		return fmt.Errorf("ownership inventory: invalid $%s", postgresURLEnv)
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return fmt.Errorf("ownership inventory: open database: %w", err)
+	}
+	defer pool.Close()
+	counts, err := countOwnershipReferences(ctx, pool, *tenant)
+	if err != nil {
+		return err
+	}
+	table := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(table, "STORE\tRECORDS\tTAILSCALE REFERENCES")
+	for _, count := range counts {
+		fmt.Fprintf(table, "%s\t%d\t%d\n", count.store, count.records, count.matches)
+	}
+	if err := table.Flush(); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(out, "Candidate references include historical text. Encoded keys and encrypted values may require store-specific inspection.")
+	return err
+}
+
+func countOwnershipReferences(ctx context.Context, pool *pgxpool.Pool, tenant string) ([]ownershipCount, error) {
+	const legacy = "tailscale:"
+	var counts []ownershipCount
+	err := pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{
+		IsoLevel:   pgx.RepeatableRead,
+		AccessMode: pgx.ReadOnly,
+	}, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT namespace, count(*), count(*) FILTER (
+			WHERE strpos(key, $2) > 0 OR position(convert_to($2, 'UTF8') IN value) > 0
+		) FROM `+state.TableName+` WHERE tenant = $1 GROUP BY namespace ORDER BY namespace`, tenant, legacy)
+		if err != nil {
+			return fmt.Errorf("inventory state: %w", err)
+		}
+		counts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (ownershipCount, error) {
+			var count ownershipCount
+			err := row.Scan(&count.store, &count.records, &count.matches)
+			count.store = "state/" + count.store
+			return count, err
+		})
+		if err != nil {
+			return err
+		}
+		if len(counts) == 0 {
+			return errors.New("ownership inventory found no state for this tenant")
+		}
+
+		// A restore can precede the orchestration table rename. Read both
+		// eras when present and scope records through their accepted run.
+		for _, tables := range [][2]string{
+			{"fiber_runs", "fiber_run_records"},
+			{runschema.RunsTable, runschema.RecordsTable},
+		} {
+			var installed bool
+			if err := tx.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", tables[0]).Scan(&installed); err != nil {
+				return err
+			}
+			if !installed {
+				continue
+			}
+			runTable := pgx.Identifier{tables[0]}.Sanitize()
+			recordTable := pgx.Identifier{tables[1]}.Sanitize()
+			sql := `WITH tenant_runs AS (
+				SELECT run_id, envelope FROM ` + runTable + ` WHERE envelope->>'tenant' = $1
+			)
+			SELECT $3::text, count(*), count(*) FILTER (WHERE strpos(envelope::text, $2) > 0) FROM tenant_runs
+			UNION ALL
+			SELECT $4::text, count(*), count(*) FILTER (WHERE strpos(record.envelope::text, $2) > 0)
+			FROM ` + recordTable + ` record JOIN tenant_runs USING (run_id)`
+			rows, err := tx.Query(ctx, sql, tenant, legacy, tables[0], tables[1])
+			if err != nil {
+				return fmt.Errorf("inventory %s: %w", tables[0], err)
+			}
+			ledger, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ownershipCount, error) {
+				var count ownershipCount
+				err := row.Scan(&count.store, &count.records, &count.matches)
+				return count, err
+			})
+			if err != nil {
+				return err
+			}
+			counts = append(counts, ledger...)
+		}
+		return nil
+	})
+	return counts, err
+}
