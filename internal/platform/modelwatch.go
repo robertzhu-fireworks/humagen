@@ -1,4 +1,4 @@
-package app
+package platform
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 	"github.com/urmzd/humagen/pkg/metrics"
 )
 
-// modelWatch reports each failed call of a model Humagen built: a Warn log
+// ModelFactories reports each failed call of a model Humagen built: a Warn log
 // line and a count in humagen_model_call_failures_total, with the
 // provider's name, the model and saige's error kind, never the error's
 // text, which may quote a provider's answer.
@@ -23,21 +23,27 @@ import (
 // unseen. saige's fallback chain is built inside flow/turn/native, which
 // takes no hook, so the members are watchedModel here instead: each failure is
 // reported once its retries are spent, which is when the chain moves on.
-type modelWatch struct {
-	log     *slog.Logger
-	metrics *metrics.Set
+type ModelFactories struct {
+	protection *ProtectedChat
+	log        *slog.Logger
+	metrics    *metrics.Set
+}
+
+// NewUnprotectedModels builds the named model factories for explicitly unprotected deployments.
+func NewUnprotectedModels(log *slog.Logger, m *metrics.Set) *ModelFactories {
+	return &ModelFactories{log: log, metrics: m}
 }
 
 // wrap returns p reporting its failures as the provider named name. A nil
 // watch returns p as it is.
-func (w *modelWatch) wrap(name string, p saigetypes.Provider) saigetypes.Provider {
+func (w *ModelFactories) wrap(name string, p saigetypes.Provider) saigetypes.Provider {
 	if w == nil || p == nil {
 		return p
 	}
 	return newWatchedModel(w, name, p)
 }
 
-func (w *modelWatch) failed(name, model string, err error) {
+func (w *ModelFactories) failed(name, model string, err error) {
 	if err == nil || errors.Is(err, context.Canceled) {
 		return
 	}
@@ -49,14 +55,14 @@ func (w *modelWatch) failed(name, model string, err error) {
 	w.metrics.ModelFailure(name, kind)
 }
 
-// watchedModel is a provider whose failed calls a modelWatch reports.
+// watchedModel is a provider whose failed calls a ModelFactories reports.
 type watchedModel struct {
 	wrapper.Base
-	watch *modelWatch
+	watch *ModelFactories
 	name  string
 }
 
-func newWatchedModel(w *modelWatch, name string, inner saigetypes.Provider) *watchedModel {
+func newWatchedModel(w *ModelFactories, name string, inner saigetypes.Provider) *watchedModel {
 	p := &watchedModel{watch: w, name: name}
 	p.Base = wrapper.NewBase(inner, func(next saigetypes.Provider) saigetypes.Provider { return newWatchedModel(w, name, next) })
 	return p

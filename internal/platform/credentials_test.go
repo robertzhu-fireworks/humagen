@@ -29,6 +29,7 @@ import (
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/inbox"
 	"github.com/urmzd/humagen/pkg/memory"
+	"github.com/urmzd/humagen/pkg/personctx"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/state/statetest"
 )
@@ -1233,5 +1234,36 @@ func TestWhatAPersonsCredentialReachedIsNotTaughtToASessionsNotes(t *testing.T) 
 	}
 	if got := notesOf(t, w.p.Memory, tenant, memory.ConversationOwner(private.Thread)); len(got) != 0 {
 		t.Fatalf("the session kept %+v", got)
+	}
+}
+
+func TestPrimarySignInRequiresProviderConsentForNewToolCredentials(t *testing.T) {
+	serverFixture := mcpfake.New(t)
+	p, err := platform.New(platform.Config{Workspace: t.TempDir(), RequirePrimaryPerson: true, Ext: platform.Extensions{
+		ToolProviders: []platform.ToolProviderSeed{{Provider: issues(serverFixture, toolprovider.ScopePerson, ""), Accept: serverFixture.Tools(t)}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = p.Close() })
+	id, err := p.People.SignIn(t.Context(), tenant, "https://accounts.google.com", "synthetic-subject")
+	if err != nil {
+		t.Fatal(err)
+	}
+	who := auth.Principal{Subject: id, Tenant: tenant, Kind: auth.User, Roles: []auth.Role{auth.Operator}}
+	for _, in := range []credentials.Input{{Value: "synthetic-secret"}, {Ref: "env:HUMAGEN_PERSON_ANA_ISSUES"}} {
+		if _, err := p.ConnectTool(t.Context(), who, "issues", in); !errors.Is(err, platform.ErrForbidden) {
+			t.Fatalf("manual enrollment = %v", err)
+		}
+	}
+	if _, ok, err := p.Credentials.Get(tenant, id, "issues"); err != nil || ok {
+		t.Fatalf("credential stored: %t, %v", ok, err)
+	}
+	server := personctx.ToolServer{Name: "issues", URL: "https://issues.example.com/mcp", Credential: "env:HUMAGEN_PERSON_ANA_ISSUES"}
+	if _, err := p.SetPersonContext(t.Context(), who, personctx.Input{ToolServers: []personctx.ToolServer{server}}); !errors.Is(err, platform.ErrForbidden) {
+		t.Fatalf("manual server enrollment: %v", err)
+	}
+	if _, err := p.BeginConnection(t.Context(), who, "drive"); !errors.Is(err, platform.ErrAccountInConsole) {
+		t.Fatalf("agent initiated consent: %v", err)
 	}
 }

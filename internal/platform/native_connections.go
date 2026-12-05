@@ -52,7 +52,7 @@ func GoogleToolProviders() []connectionauth.Provider {
 			continue
 		}
 		out = append(out, connectionauth.Provider{
-			Name: p.ID, Resource: p.Endpoint, Issuer: "https://accounts.google.com",
+			Name: p.ID, Resource: p.Endpoint, AccountKeysURL: "https://www.googleapis.com/oauth2/v3/certs", Issuer: "https://accounts.google.com",
 			AuthorizationURL: "https://accounts.google.com/o/oauth2/v2/auth", TokenURL: "https://oauth2.googleapis.com/token",
 			Offline: true, Scopes: googleToolScopes[p.ID],
 		})

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"github.com/urmzd/humagen/internal/platform"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -68,7 +69,7 @@ func TestAGroqModelIsOpenAIOnGroq(t *testing.T) {
 		t.Fatalf("openai took groq's defaults: %+v", b)
 	}
 	keys := credref.Resolver{LookupEnv: func(k string) (string, bool) { return "gsk", k == "GROQ_API_KEY" }}
-	if p, err := modelProvider("groq", "groq", b, keys)(native.Spec{Name: "a", Model: "llama-3.3-70b-versatile"}); err != nil || p == nil {
+	if p, err := (*platform.ModelFactories)(nil).DeclaredModel("groq", "groq", b, keys)(nil)(native.Spec{Name: "a", Model: "llama-3.3-70b-versatile"}); err != nil || p == nil {
 		t.Fatalf("groq: %v", err)
 	}
 	var key string
@@ -82,5 +83,15 @@ func TestAGroqModelIsOpenAIOnGroq(t *testing.T) {
 	probe := modelProbe("groq", spec.ModelDefaults("groq", spec.ModelBlock{BaseURL: srv.URL + "/v1"}), keys)
 	if err := probe(context.Background()); err != nil || key != "Bearer gsk" {
 		t.Fatalf("probe: %v %q", err, key)
+	}
+}
+
+func TestGuardSkipsVoiceExtensionConstruction(t *testing.T) {
+	var l loaded
+	l.cfg.System.Spec.Speech.Kind = "unknown-speech-extension"
+	l.cfg.System.Spec.Realtime.Kind = "unknown-realtime-extension"
+	tr, live, err := openVoice(t.Context(), Options{}, l, credref.Resolver{}, true)
+	if err != nil || tr != nil || live.On() {
+		t.Fatalf("guarded voice = %v, %v, %v", tr, live, err)
 	}
 }

@@ -1,0 +1,133 @@
+# Model data guard
+
+The API and workers send each embedding batch to an isolated CPU detector over mutual TLS. The guard checks the deployment's destination allow-list and blocks the full batch when it detects private text. A missing decision stops the provider call. Knowledge and catalog search can still use their lexical indexes.
+
+The guard uses OpenAI Privacy Filter Q4 and pattern checks. It verifies the model files and runs the synthetic recall cases before accepting traffic. The model runs entirely inside the pod. Each audit record contains the configured destination and category counts. Counts include token labels and pattern matches. They do not measure unique people or entities.
+
+## Prepare the deployment
+
+1. Use the `repository@sha256:…` reference from the **Publish tested guard** job in the Humagen release. This production image targets Linux AMD64.
+2. The release image includes the three pinned model files below. The guard verifies their SHA-256 hashes before serving. Set `modelClaim` only when supplying the same files through a read-only volume.
+3. Issue the server certificate for the guard Service DNS name. Create separate server and client TLS Secrets. Each Secret contains `tls.crt`, `tls.key`, and `ca.crt`. The server trusts only the workload client CA. The workloads trust only the guard server CA. Restart pods after rotating identities.
+4. Configure the chart values below. Set the image to the published SHA-256 digest. Use separate client and server TLS Secrets. Use exact provider destinations. The OpenAI-compatible embedder uses its full embeddings URL. Vertex uses its configured API base URL. The local hashing embedder uses `local:hashing`.
+5. Enforce Kubernetes NetworkPolicy in the cluster. The chart permits ingress from this release's API and workers. The guard has no outbound network access or mounted service account token.
+
+| Model artifact | Pinned source |
+| --- | --- |
+| Tokenizer | [tokenizer.json](https://huggingface.co/openai/privacy-filter/resolve/7ffa9a043d54d1be65afb281eddf0ffbe629385b/tokenizer.json) |
+| CPU graph | [model_q4.onnx](https://huggingface.co/openai/privacy-filter/resolve/7ffa9a043d54d1be65afb281eddf0ffbe629385b/onnx/model_q4.onnx) |
+| Weights | [model_q4.onnx_data](https://huggingface.co/openai/privacy-filter/resolve/7ffa9a043d54d1be65afb281eddf0ffbe629385b/onnx/model_q4.onnx_data) |
+
+```yaml
+dataGuard:
+  enabled: true
+  image: "<registry>/humagen-data-guard@sha256:<digest>"
+  policySecret: model-egress-policy
+  serverTLSSecret: guard-server
+  clientTLSSecret: guard-client
+  destinations:
+    - https://api.openai.com/v1/embeddings
+```
+
+The chart passes `-require-embedding-guard` and `-require-chat-guard` to the API and workers. Both workloads need binaries that accept these flags.
+
+## Chat requests
+
+Create the Secret named by `dataGuard.policySecret` with a `policy.json` key. Mount it only in the guard.
+Use the stored tenant and project names. The guard checks the mounted file on every request.
+A missing project, unreadable file, or invalid policy stops delivery.
+
+| Input | Permitted destination |
+| --- | --- |
+| Public text | An endpoint in the project's `public` list |
+| Text matching project categories | An endpoint permitted by every matching category |
+| Detected personal data, secrets, or tenant names | None |
+| Embedding input without a project | Local hashing when enabled for that tenant and free of detected private data |
+
+The example uses synthetic names. The phrase exception applies only to the tenant dictionary.
+The detector and secret patterns still inspect the complete text. Retries and fallbacks repeat all checks.
+
+```json
+{
+  "version": 2,
+  "tenants": {
+    "example": {
+      "names": {"moonbeam": ["moonbeam bridge"]},
+      "workspace": [],
+      "projects": {
+        "Research": {
+          "public": [
+            "https://models.example/v1/chat/completions",
+            "https://research.example/v1/chat/completions"
+          ],
+          "categories": {
+            "research": {
+              "terms": ["cirrus layer"],
+              "destinations": ["https://research.example/v1/chat/completions"]
+            },
+            "embargo": {"terms": ["early snow"], "destinations": []}
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+Version 2 supports up to 32 project categories and 128 terms per project.
+Each category may use a subset of the project's public destinations.
+An empty destination list blocks every request that matches that category.
+Mixed-category requests stop when the matching categories share no endpoint.
+The audit records project matches under `project_term` to keep category names and terms private.
+Existing version 1 policies continue to use their `restricted` list for all project terms.
+
+Include every project endpoint in the deployment allow-list. Restrict Secret access to people authorized to maintain the dictionary.
+Apply the matching guard and workload versions together. An older version cannot authorize a new client's request.
+
+Add each permitted chat endpoint to `dataGuard.destinations`. Use the final HTTPS URL, including its path. For example, an OpenAI Chat Completions deployment uses `https://api.openai.com/v1/chat/completions`. Each SDK attempt requires a fresh decision for its destination. The service checks the serialized request, including system instructions, conversation history, and tool definitions. Provider credentials stay in the SDK transport. Network providers inherited from environment variables require an explicit model declaration in guarded deployments.
+
+The supported text formats are Chat Completions, Responses with storage disabled, Anthropic Messages, and Google streaming generation. The guard rejects unknown formats, media blocks, hosted tools, and requests above the detector limits. Some tool conversations and long histories will stop. The exact public model identifier `claude-sonnet-4-6` has an exception in the request's top-level model field. User content receives the ordinary detector checks.
+
+IAP, OIDC, and Okta require a chat guard. Without a configured guard, these deployments can start, but external chat factories refuse to build. The protected registry accepts model descriptions and constructs the SDK providers. It rejects custom provider factories, routers and turn runtimes.
+
+The client requires a guard for every configured embedder under IAP, OIDC, or Okta. Other sign-in modes can enable it with the same two variables the chart sets, `HUMAGEN_DATA_GUARD_URL` and `HUMAGEN_DATA_GUARD_TLS`. The protected embedding slot accepts a guard wrapper for the built-in hashing, OpenAI-compatible or Vertex embedder.
+Custom embedding transports require a deployment that permits unguarded access. A separate model identifier forces guarded indexes to be rebuilt.
+
+## Verify with the actual detector
+
+```sh
+python3.12 -m venv /tmp/humagen-guard
+/tmp/humagen-guard/bin/pip install --only-binary=:all: --require-hashes -r deploy/data-guard/requirements.txt
+HUMAGEN_TEST_GUARD_PYTHON=/tmp/humagen-guard/bin/python \
+HUMAGEN_TEST_GUARD_MODEL=/path/to/model \
+go test -race -count=1 ./internal/dataguard ./internal/platform -run 'Test(OnlyExplicitGuard|OfflinePrivacyFilter|ChatGuardOnSDKRequests|GuardedFactories)'
+```
+
+The test exercises the provider call, the pinned model, mutual TLS, audit output, and a guard outage. The synthetic recall set covers selected examples. Production claims about missed PII require a representative labeled evaluation. Creator-only cryptography still needs integration. The application and detector currently see raw inputs in memory.
+
+Protected deployments block voice recordings, spoken answers, live voice, and browser dictation across all projects. Administrators can remove a saved voice credential while the policy blocks its use. Voice requires local recognition and guarded text before it can be enabled here.
+
+## Creator device vault
+
+The device vault is available to trusted clients through `@humagen/client/device-vault`. The deployed console and guard still process plaintext.
+Deliver the client independently of the deployment operator. An operator who controls its JavaScript can read plaintext during use.
+
+1. Obtain the tenant and person ID from the verified primary sign-in.
+2. Enroll a device-bound passkey on the trusted client's origin. Its authenticator must support user verification and the WebAuthn PRF extension.
+3. Call `createDeviceEnvelope` with the verified owner and enrolled credential ID. Keep the returned envelope in device-local storage.
+4. Call `sealVaultValue` with the envelope, category, full HMAC token and value. Send only the sealed row to storage.
+5. Use `openVaultValue` for a local reveal. Each reveal requires a fresh passkey assertion.
+
+Use `storeSealedValue` to upload a sealed row. Retry with the same seal after a connection failure.
+Use `readDeviceValue` to fetch that row and open it with the creator's passkey.
+Both endpoints require the person's primary sign-in and the corresponding run permission.
+The API derives the storage owner from that sign-in. A different ciphertext for an existing row returns HTTP 409.
+
+AES-256-GCM authenticates the origin, tenant, person, category and token for each value. Use fewer than 2³² seals per person key.
+The passkey PRF and HKDF-SHA-256 protect the random person key. [WebAuthn PRF extension](https://www.w3.org/TR/webauthn-3/#prf-extension)
+
+For optional paper recovery, call `createPaperRecovery` after the creator requests a copy. Anyone holding the printed key can recover this vault.
+Keep the printout and its print job outside deployment storage, logs and backups.
+Use `restorePaperRecovery` with the original owner, trusted origin and a replacement device-bound passkey.
+Verify an existing row before replacing the local envelope.
+Erasure requires destroying all envelope copies usable with surviving passkeys and every printed recovery copy.

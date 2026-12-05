@@ -19,7 +19,9 @@ import (
 	"github.com/urmzd/saige/flow/isolation"
 	"github.com/urmzd/saige/flow/runtime"
 
+	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/pkg/runs"
+	"github.com/urmzd/humagen/pkg/threads"
 )
 
 // Where a run's tools execute (RFC 0004, "The sandbox").
@@ -422,4 +424,45 @@ func (t *tail) String() string {
 		return "[earlier output cut]\n" + string(t.buf)
 	}
 	return string(t.buf)
+}
+
+// ModelEgressScope looks up committed placement for each model attempt.
+// A request without a recorded run has no project authorization.
+func (p *Platform) ModelEgressScope(ctx context.Context) egressscope.Scope {
+	claim, ok := isolation.RunFrom(ctx)
+	if !ok || p == nil {
+		return egressscope.Scope{}
+	}
+	req := claim.Request()
+	tenant := req.Tenant
+	r, err := p.Runs.Get(tenant, req.Run)
+	if err != nil || r.Tenant != tenant || r.Project == "" {
+		return egressscope.Scope{}
+	}
+	if p.cfg.RequirePrimaryPerson {
+		owner := r
+		if r.Parent != "" {
+			owner, err = p.Runs.Get(tenant, r.Root)
+			if err != nil || owner.Tenant != tenant || owner.Parent != "" || owner.Project != r.Project {
+				return egressscope.Scope{}
+			}
+		}
+		// A delegated run can process its root's data without acquiring its credentials.
+		if p.People.RequireActive(ctx, tenant, personOf(owner.Actor)) != nil {
+			return egressscope.Scope{}
+		}
+	}
+	if r.Thread != "" {
+		thread, err := p.Threads.Get(tenant, r.Thread)
+		// A standalone root run is its own thread and has no thread row.
+		standalone := r.Thread == r.ID && errors.Is(err, threads.ErrNotFound)
+		if !standalone && (err != nil || thread.Project != r.Project) {
+			return egressscope.Scope{}
+		}
+	}
+	return egressscope.Scope{Tenant: tenant, Project: r.Project}
+}
+
+func (p *Platform) modelQueryContext(ctx context.Context) context.Context {
+	return egressscope.TrackRun(ctx, p.ModelEgressScope)
 }

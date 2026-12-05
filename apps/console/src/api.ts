@@ -1024,7 +1024,11 @@ export type VoiceKind = {
   voices: string[];
   price: VoicePrice;
 };
-export type VoiceProviderView = { provider?: VoiceProvider; kinds: VoiceKind[] };
+export type VoiceProviderView = {
+  provider?: VoiceProvider;
+  kinds: VoiceKind[];
+  blocked_by_policy?: boolean;
+};
 export type VoiceCheck = { audio: string; media_type: string; heard: string; cost_micros: number };
 
 /** How long a read that has arrived may still serve a view that opens (`opening`). */
@@ -1753,7 +1757,10 @@ export const api = {
     },
   ) => call<Preferences>("PUT", "/api/preferences", p),
   /** What voice the workspace has: whether recordings are heard, voice mode, the largest recording. */
-  voice: () => opening<VoiceSettings & VoiceModeSettings>("/api/voice"),
+  voice: (fresh = false) =>
+    fresh
+      ? call<VoiceSettings & VoiceModeSettings>("GET", "/api/voice")
+      : opening<VoiceSettings & VoiceModeSettings>("/api/voice"),
   /** The workspace's voice provider, if any, and the kinds it can be. */
   voiceProvider: () => call<VoiceProviderView>("GET", "/api/voice/provider"),
   setVoiceProvider: (input: VoiceProviderInput) =>

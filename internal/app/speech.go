@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/spec"
 	"github.com/urmzd/humagen/pkg/speech"
@@ -36,4 +37,18 @@ func openSpeech(ctx context.Context, o Options, l loaded, keys credref.Resolver)
 		}
 		return t, nil
 	}
+}
+
+// openVoice creates no remote speech, realtime or extension clients when
+// audio cannot be inspected locally before release.
+func openVoice(ctx context.Context, o Options, l loaded, keys credref.Resolver, blocked bool) (speech.Transcriber, platform.Live, error) {
+	if blocked {
+		return nil, platform.Live{}, nil
+	}
+	tr, err := openSpeech(ctx, o, l, keys)
+	if err != nil {
+		return nil, platform.Live{}, err
+	}
+	live, err := openRealtime(ctx, o, l, keys)
+	return tr, live, err
 }

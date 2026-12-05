@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen/internal/egressscope"
 	dense "github.com/urmzd/humagen/pkg/dense"
 	"github.com/urmzd/humagen/pkg/state"
 )
@@ -283,5 +284,40 @@ func TestUpstreamReadAndDeniedSearchSendNoEmbeddingInputs(t *testing.T) {
 	}
 	if got := e.texts.Load(); got != 0 {
 		t.Fatalf("embedder received %d private texts", got)
+	}
+}
+
+func TestIndexRequiresCurrentSourceOwnerAuthorAndEditor(t *testing.T) {
+	for _, disabled := range []string{"", "source-owner", "author", "editor", "unknown-editor"} {
+		t.Run("disabled-"+disabled, func(t *testing.T) {
+			s := NewStore()
+			if _, err := s.Create("acme", "docs", "", "source-owner", now); err != nil {
+				t.Fatal(err)
+			}
+			doc, err := s.Add("acme", "docs", "Original", "", "Original words", "author", now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			editor := "editor"
+			if disabled == "unknown-editor" {
+				editor = "" // a revision saved before editor attribution
+			}
+			if _, err := s.ReplaceForScopeBy("acme", "docs", doc.ID, "Revised", "Revised words", doc.Digest, editor, now, nil); err != nil {
+				t.Fatal(err)
+			}
+			ctx := egressscope.WithIndexOwnerCheck(t.Context(), func(_ context.Context, tenant, owner string) error {
+				if tenant != "acme" || owner == disabled {
+					return errors.New("inactive")
+				}
+				return nil
+			})
+			e := hashing(64)
+			if err := s.sweep(ctx, &denseIndex{embedder: e, model: e.Model()}); err != nil {
+				t.Fatal(err)
+			}
+			if got := e.texts.Load(); (got == 1) != (disabled == "") || got > 1 {
+				t.Fatalf("index sent %d texts", got)
+			}
+		})
 	}
 }

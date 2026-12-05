@@ -153,3 +153,16 @@ test("someone who cannot manage connections is told so, with nothing to press", 
   await screen.findByText("Only someone who manages the workspace's connections can change voice.");
   assert.equal(screen.queryByRole("button"), null);
 });
+
+test("a blocked saved provider can be removed but cannot be tested or edited", async () => {
+  net = stubFetch({
+    "GET /api/voice/provider": () => ({ provider: openai, kinds, blocked_by_policy: true }),
+  });
+  render(<VoiceSettings canEdit />);
+  assert.ok(await screen.findByText("Blocked"));
+  assert.ok((screen.getByRole("button", { name: /Try Voice/i }) as HTMLButtonElement).disabled);
+  assert.ok((screen.getByRole("button", { name: /Edit/i }) as HTMLButtonElement).disabled);
+  assert.equal(screen.queryByRole("button", { name: /Set Up/i }), null);
+  fireEvent.click(screen.getByRole("button", { name: /Turn Off/i }));
+  assert.ok(screen.getByRole("button", { name: /Keep/i }));
+});

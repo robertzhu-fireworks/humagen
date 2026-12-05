@@ -11,7 +11,7 @@ import (
 // mention delivery does. Every later read still checks the signed-in principal.
 func (p *Platform) invitationReader(tenant, subject string) auth.Principal {
 	person := p.byPolicy(tenant, subject)
-	if p.People != nil {
+	if p.People != nil && !p.cfg.RequirePrimaryPerson {
 		if known, err := p.People.Get(tenant, subject); err == nil {
 			for _, role := range known.Roles {
 				if !slices.Contains(person.Roles, auth.Role(role)) {

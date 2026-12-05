@@ -15,6 +15,8 @@ import (
 
 	dense "github.com/urmzd/humagen/pkg/dense"
 	"github.com/urmzd/humagen/pkg/state"
+
+	"github.com/urmzd/humagen/internal/egressscope"
 )
 
 // Embedder turns text into vectors. It is fiber's, the same one
@@ -37,6 +39,11 @@ const (
 // fusion when an embedder is set. An empty selection finds nothing, never
 // the whole tenant. Connectors that do not exist are skipped.
 func (s *Store) Search(tenant string, connectors []string, query string, limit int) ([]Hit, error) {
+	return s.SearchContext(context.Background(), tenant, connectors, query, limit)
+}
+
+// SearchContext carries the requesting run’s placement to the query embedder.
+func (s *Store) SearchContext(ctx context.Context, tenant string, connectors []string, query string, limit int) ([]Hit, error) {
 	if len(query) > MaxQuery {
 		return nil, fmt.Errorf("%w: a query is at most %d bytes", ErrInvalid, MaxQuery)
 	}
@@ -102,7 +109,7 @@ func (s *Store) Search(tenant string, connectors []string, query string, limit i
 	ranked := lexical
 	index := s.embedder()
 	if index != nil && slices.ContainsFunc(in, func(e *entry) bool { return e.vec != nil && e.model == index.model }) {
-		qv, model := index.query(query)
+		qv, model := index.query(egressscope.Query(ctx, tenant), query)
 		if qv != nil {
 			var near []scored
 			for _, e := range in {
@@ -245,11 +252,11 @@ func (d *denseIndex) nudge() {
 	}
 }
 
-func (d *denseIndex) query(text string) ([]float32, string) {
+func (d *denseIndex) query(parent context.Context, text string) ([]float32, string) {
 	if d == nil {
 		return nil, ""
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), queryTimeout)
+	ctx, cancel := context.WithTimeout(parent, queryTimeout)
 	defer cancel()
 	v, err := d.embedder.Embed(ctx, []string{text})
 	if err != nil || len(v) != 1 || len(v[0]) != d.embedder.Dimensions() {
@@ -289,9 +296,16 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 		if err != nil {
 			return err
 		}
-		for _, c := range cs {
-			es, err := s.current(tenant, c.Name)
+		for _, listed := range cs {
+			c, version, err := s.connector(tenant, listed.Name)
 			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			es, err := s.entries(tenant, c.Name, c, version)
+			if errors.Is(err, state.ErrConflict) || errors.Is(err, ErrNotFound) {
 				continue
 			}
 			if err != nil {
@@ -312,15 +326,35 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 					texts[i] = Text(e.Entry)
 				}
 				bctx, cancel := context.WithTimeout(ctx, batchTimeout)
+				// Private metadata has no project publication authorizing remote embedding.
+				project := ""
+				if c.Published != nil && c.Published.By == c.Owner {
+					project = c.Project
+				}
+				bctx, ok := egressscope.IndexBatch(bctx, tenant, project, func() bool {
+					latest, _, err := s.connector(tenant, c.Name)
+					return err == nil && sameConnector(c, latest)
+				}, c.Owner)
+				if !ok {
+					cancel()
+					continue
+				}
 				vectors, err := d.embedder.Embed(bctx, texts)
+				current := egressscope.For(bctx).Tenant != ""
 				cancel()
+				if !current {
+					continue
+				}
+				if errors.Is(err, dense.ErrWithheld) {
+					continue
+				}
 				if err == nil && len(vectors) != len(texts) {
 					err = dense.ErrEmbedding
 				}
 				if err != nil {
 					return err
 				}
-				if err := s.keepVectors(tenant, c.Name, c.Generation, batch, d.model, vectors); err != nil {
+				if err := s.keepVectors(tenant, c, batch, d.model, vectors); err != nil {
 					return err
 				}
 			}
@@ -333,25 +367,24 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 	return err
 }
 
-// keepVectors writes a batch's vectors at the version of its connector,
-// unless the connector was crawled again since generation.
-func (s *Store) keepVectors(tenant, name string, generation int64, batch []*entry, model string, vectors [][]float32) error {
+// keepVectors commits only while the original crawl and publication still match.
+func (s *Store) keepVectors(tenant string, original Connector, batch []*entry, model string, vectors [][]float32) error {
 	return state.Retry(func() error {
-		c, version, err := s.connector(tenant, name)
+		c, version, err := s.connector(tenant, original.Name)
 		if errors.Is(err, ErrNotFound) {
 			return nil
 		}
 		if err != nil {
 			return err
 		}
-		if c.Generation != generation {
+		if !sameConnector(c, original) {
 			return nil
 		}
 		b := s.kept.Batch()
 		for i, e := range batch {
-			b.Put(tenant, vectorKey(name, e.Path), record{Vector: &vectorRecord{Model: model, Generation: generation, Data: encode(vectors[i])}})
+			b.Put(tenant, vectorKey(c.Name, e.Path), record{Vector: &vectorRecord{Model: model, Generation: c.Generation, Data: encode(vectors[i])}})
 		}
-		b.PutAt(tenant, connectorKey(name), record{Connector: &c}, version)
+		b.PutAt(tenant, connectorKey(c.Name), record{Connector: &c}, version)
 		return b.Commit()
 	})
 }

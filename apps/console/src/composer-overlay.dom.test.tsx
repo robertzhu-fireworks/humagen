@@ -161,6 +161,7 @@ function Bar({
   };
   return (
     <Composer
+      voice={{ maxBytes: 0, browserDictation: async () => true }}
       placeholder="Reply"
       queue={spy}
       tags={tags}

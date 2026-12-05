@@ -17,6 +17,10 @@
     "./types": {
       "types": "./src/generated/types.ts",
       "default": "./src/generated/types.ts"
+    },
+    "./device-vault": {
+      "types": "./dist/device-vault.d.ts",
+      "default": "./dist/device-vault.js"
     }
   },
   "files": [
@@ -25,10 +29,12 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "pnpm build && tsc -p test/tsconfig.json",
-    "test": "pnpm build && node --test --experimental-strip-types test/*.test.ts"
+    "test": "pnpm build && node --test --experimental-strip-types test/*.test.ts",
+    "test:device-vault": "pnpm build && node --test test/device-vault.browser.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.4",
+    "playwright-core": "1.56.1",
     "typescript": "^6.0.0"
   }
 }

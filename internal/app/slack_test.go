@@ -177,7 +177,7 @@ spec:
 		_ = logs.Close()
 	})
 
-	addr := serveFor(t, Options{slackDone: func(string, error) { close(appDone) }}, "-f", path, "-addr", "127.0.0.1:0", "-public-url", "https://humagen.example.ts.net")
+	addr := serveFor(t, Options{slackDone: func(string, error) { close(appDone) }}, "-development-tailscale-sign-in", "-f", path, "-addr", "127.0.0.1:0", "-public-url", "https://humagen.example.ts.net")
 	var url, token string
 	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 		if b, err := os.ReadFile(filepath.Join(appDir, "given")); err == nil {
@@ -482,7 +482,7 @@ func slackStandIn(t *testing.T, file string) (addr, token, client string) {
 			t.Error("the Slack app's goroutine did not end with the server")
 		}
 	})
-	served := serveFor(t, Options{slackDone: func(string, error) { close(appDone) }}, "-f", path, "-addr", "127.0.0.1:0", "-public-url", "https://humagen.example.ts.net")
+	served := serveFor(t, Options{slackDone: func(string, error) { close(appDone) }}, "-development-tailscale-sign-in", "-f", path, "-addr", "127.0.0.1:0", "-public-url", "https://humagen.example.ts.net")
 	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 		if b, err := os.ReadFile(filepath.Join(appDir, "given")); err == nil {
 			parts := strings.SplitN(string(b), "\n", 3)

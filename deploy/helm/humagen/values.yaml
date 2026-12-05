@@ -16,6 +16,8 @@
 # refused with it. Never set it on a cluster other people use.
 development:
   loopback: false
+  # Use the Tailscale proxy as a sign-in only on a local development cluster.
+  tailscaleSignIn: false
 
 # -- Replicas of the server. The stores read and write the database per
 # request, delivery and the observer share work through consumer groups, and
@@ -526,3 +528,14 @@ browser:
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+# The CPU privacy detector runs offline in a separate pod. The release image
+# includes the model. Set modelClaim for a read-only external model instead.
+dataGuard:
+  enabled: false
+  image: ""
+  modelClaim: ""
+  policySecret: ""
+  serverTLSSecret: ""
+  clientTLSSecret: ""
+  destinations: []

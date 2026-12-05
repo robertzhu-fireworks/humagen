@@ -133,7 +133,9 @@ func (p *Platform) BigQuerySetup(who auth.Principal) (BigQuerySetupView, error) 
 	}
 	if who.Can(auth.ClientsWrite) {
 		out.ADC = p.bigQueryADCScopes(who.Tenant)
-		out.CredentialRefs = append(out.CredentialRefs, p.ownStarts(who.Tenant, who.Subject)...)
+		if !p.cfg.RequirePrimaryPerson {
+			out.CredentialRefs = append(out.CredentialRefs, p.ownStarts(who.Tenant, who.Subject)...)
+		}
 	}
 	connectors, err := p.CatalogStore.Connectors(who.Tenant)
 	if err != nil {
@@ -162,7 +164,7 @@ func (p *Platform) bigQueryCredentialAllowed(who auth.Principal, in BigQuerySetu
 	case "oauth":
 		return p.ConnectionAuth != nil && p.ConnectionAuth.Available("bigquery")
 	case "reference":
-		return who.Can(auth.ClientsWrite) && p.refAllowed(who.Tenant, who.Subject, in.Credential.Ref)
+		return !p.cfg.RequirePrimaryPerson && who.Can(auth.ClientsWrite) && p.refAllowed(who.Tenant, who.Subject, in.Credential.Ref)
 	case "adc":
 		return who.Can(auth.ClientsWrite) && slices.ContainsFunc(p.bigQueryADCScopes(who.Tenant), func(s BigQueryADCScope) bool {
 			return s.Project == in.Project && (len(s.Datasets) == 0 || !slices.ContainsFunc(in.Datasets, func(d string) bool { return !slices.Contains(s.Datasets, d) }))

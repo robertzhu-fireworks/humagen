@@ -151,6 +151,9 @@ func (p *Platform) SetVoiceProvider(ctx context.Context, who auth.Principal, in 
 	if !who.Can(auth.ClientsWrite) {
 		return VoiceProvider{}, auth.ErrForbidden
 	}
+	if p.VoiceEgressBlocked() {
+		return VoiceProvider{}, fmt.Errorf("%w: the deployment data policy blocks voice", ErrVoiceProvider)
+	}
 	tenant := who.Tenant
 	for _, f := range []*string{&in.Kind, &in.Model, &in.SpeechModel, &in.Voice, &in.KeyRef, &in.Key} {
 		*f = strings.TrimSpace(*f)
@@ -274,6 +277,9 @@ func (p *Platform) voiceKey(tenant string, v VoiceProvider) func(context.Context
 
 // workspaceVoice builds the workspace's voice provider, if it has one.
 func (p *Platform) workspaceVoice(tenant string) (Voice, VoiceProvider, bool) {
+	if p.VoiceEgressBlocked() {
+		return nil, VoiceProvider{}, false
+	}
 	v, ok := p.VoiceProvider(tenant)
 	if !ok {
 		return nil, VoiceProvider{}, false

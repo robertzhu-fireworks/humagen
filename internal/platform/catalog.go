@@ -367,7 +367,7 @@ func (p *Platform) catalogSearchTool(req runtime.Request) saigetypes.Tool {
 				"query": "What you are looking for, such as churn by region, at most 1000 characters",
 				"limit": fmt.Sprintf("How many matches, 1 to %d. Defaults to 10", catalog.MaxHits),
 			}), "limit")},
-		Fn: func(_ context.Context, args map[string]any) (string, error) {
+		Fn: func(ctx context.Context, args map[string]any) (string, error) {
 			limit := 10
 			if l := numArg(args, "limit"); l != "" {
 				n, err := strconv.Atoi(l)
@@ -380,7 +380,7 @@ func (p *Platform) catalogSearchTool(req runtime.Request) saigetypes.Tool {
 			if err != nil {
 				return "", err
 			}
-			hits, err := p.CatalogStore.Search(req.Tenant, names, arg(args, "query"), limit)
+			hits, err := p.CatalogStore.SearchContext(p.modelQueryContext(ctx), req.Tenant, names, arg(args, "query"), limit)
 			if err != nil {
 				return "", err
 			}

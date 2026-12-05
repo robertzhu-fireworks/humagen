@@ -50,7 +50,7 @@ func TestRichResultRetainsOrderedMediaAndStructuredOutput(t *testing.T) {
 	if src.Inline[0] == 0 {
 		t.Fatal("media aliases the server-owned result buffer")
 	}
-	if !strings.Contains(textProjection(out), "image image/png") {
+	if !strings.Contains(TextProjection(out), "image image/png") {
 		t.Fatal("text-only callers cannot see that media was returned")
 	}
 }

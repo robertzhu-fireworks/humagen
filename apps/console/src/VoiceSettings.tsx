@@ -100,6 +100,9 @@ export function VoiceSettings({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <Problem message={problem} />
+      {view.blocked_by_policy && (
+        <p className="text-aui-sm text-aui-muted">The deployment data policy blocks voice.</p>
+      )}
       <ul
         aria-label={words.title}
         className="flex min-w-0 flex-col divide-y divide-aui-border rounded-aui-lg border border-aui-border"
@@ -122,7 +125,9 @@ export function VoiceSettings({ canEdit }: { canEdit: boolean }) {
               </div>
               {on ? (
                 <>
-                  <Pill tone="ok">{words.on}</Pill>
+                  <Pill tone={view.blocked_by_policy ? "neutral" : "ok"}>
+                    {view.blocked_by_policy ? "Blocked" : words.on}
+                  </Pill>
                   {canEdit &&
                     (confirming ? (
                       <span className="flex items-center gap-2">
@@ -142,12 +147,17 @@ export function VoiceSettings({ canEdit }: { canEdit: boolean }) {
                         <button
                           type="button"
                           className={button}
-                          disabled={check === "checking"}
+                          disabled={view.blocked_by_policy || check === "checking"}
                           onClick={tryVoice}
                         >
                           {check === "checking" ? words.trying : words.tryVoice}
                         </button>
-                        <button type="button" className={button} onClick={() => setEditing(k.kind)}>
+                        <button
+                          type="button"
+                          className={button}
+                          disabled={view.blocked_by_policy}
+                          onClick={() => setEditing(k.kind)}
+                        >
                           {words.edit}
                         </button>
                         <button
@@ -162,6 +172,7 @@ export function VoiceSettings({ canEdit }: { canEdit: boolean }) {
                 </>
               ) : (
                 canEdit &&
+                !view.blocked_by_policy &&
                 editing !== k.kind && (
                   <span className="flex items-center gap-2">
                     {current && (
@@ -184,7 +195,7 @@ export function VoiceSettings({ canEdit }: { canEdit: boolean }) {
         {check && check !== "checking" ? words.heard(check.heard) : ""}
       </output>
       <Problem message={checkProblem} />
-      {editing !== null && (
+      {editing !== null && !view.blocked_by_policy && (
         <VoiceForm
           key={editing}
           info={view.kinds.find((k) => k.kind === editing) as VoiceKind}

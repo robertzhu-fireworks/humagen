@@ -10,7 +10,8 @@ import type { VoiceTranscript } from "../../../packages/client/src/generated/typ
 export interface VoiceNotes {
   /** The largest recording the server takes. */
   maxBytes: number;
-  transcribe: (audio: Blob) => Promise<VoiceTranscript>;
+  browserDictation?: () => Promise<boolean>;
+  transcribe?: (audio: Blob) => Promise<VoiceTranscript>;
 }
 
 /** The longest a recording runs before it stops by itself. */

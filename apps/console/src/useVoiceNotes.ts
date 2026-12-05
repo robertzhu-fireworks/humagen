@@ -2,32 +2,49 @@ import { useEffect, useState } from "react";
 import { api } from "./api.ts";
 import type { VoiceNotes } from "./voice.ts";
 
-// Read once a page load, and again after an admin changes the workspace's
-// voice provider (forgetVoiceSettings).
-let settings: Promise<VoiceNotes | null> | undefined;
+const changed = new EventTarget();
 
-/** Reads the voice settings again on the next use: the voice provider changed. */
 export function forgetVoiceSettings() {
-  settings = undefined;
+  changed.dispatchEvent(new Event("change"));
 }
 
-/** Voice notes, once the server says they are on; undefined until then, or when they are off. */
-export function useVoiceNotes(): VoiceNotes | undefined {
-  const [voice, setVoice] = useState<VoiceNotes>();
+export function useVoiceSettings() {
+  const [settings, setSettings] = useState<Awaited<ReturnType<typeof api.voice>>>();
   useEffect(() => {
-    let live = true;
-    settings ??= api
-      .voice()
-      .then((s) =>
-        s.transcribe ? { maxBytes: s.max_bytes, transcribe: api.transcribeVoice } : null,
-      )
-      .catch(() => null);
-    void settings.then((v) => {
-      if (live && v) setVoice(v);
-    });
+    let revision = 0;
+    function read(fresh: boolean) {
+      const request = ++revision;
+      setSettings(undefined);
+      void api.voice(fresh).then(
+        (value) => {
+          if (revision === request) setSettings(value);
+        },
+        () => {},
+      );
+    }
+    const refresh = () => read(true);
+    read(false);
+    changed.addEventListener("change", refresh);
     return () => {
-      live = false;
+      revision++;
+      changed.removeEventListener("change", refresh);
     };
   }, []);
-  return voice;
+  return settings;
+}
+
+const browserDictation = () =>
+  api.voice(true).then(
+    (s) => s.browser_dictation === true,
+    () => false,
+  );
+
+export function useVoiceNotes(): VoiceNotes | undefined {
+  const settings = useVoiceSettings();
+  if (!settings) return;
+  return {
+    maxBytes: settings.max_bytes,
+    transcribe: settings.transcribe ? api.transcribeVoice : undefined,
+    browserDictation: settings.browser_dictation === true ? browserDictation : undefined,
+  };
 }

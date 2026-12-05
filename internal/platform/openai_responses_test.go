@@ -1,4 +1,4 @@
-package app
+package platform
 
 import (
 	"encoding/json"
@@ -18,7 +18,6 @@ import (
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/flow/turn/native"
 
-	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/spec"
 )
@@ -190,7 +189,7 @@ func TestAWorkloadIdentityResponsesModelSendsTheExchangedToken(t *testing.T) {
 // adapter refuses them before sending is a dead hop in every chain.
 func TestEveryBuiltinChainModelTakesARequestWithTools(t *testing.T) {
 	keys := credref.Resolver{LookupEnv: func(string) (string, bool) { return "k", true }}
-	for _, ref := range platform.BuiltinChain {
+	for _, ref := range BuiltinChain {
 		t.Run(ref.Provider+"/"+ref.Model, func(t *testing.T) {
 			srv, seen := bodiesSent(t)
 			b := spec.ModelBlock{Key: &spec.Ref{Ref: "env:K"}, BaseURL: srv.URL}

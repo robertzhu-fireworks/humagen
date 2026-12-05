@@ -1,5 +1,14 @@
 # Upgrading
 
+## Person IDs for IAP and OIDC
+
+New sign-ins use a tenant-specific `person:` ID. Existing subject grants prevent startup until replaced.
+A group mapping, domain grant, or grant to everyone also prevents startup.
+Existing runs, credentials, project memberships and account links keep their stored owners.
+This version does not migrate them.
+Keep deployments with existing personal records on their current version until ownership migration is available.
+
+
 Steps an operator runs once, after a release that needs them.
 
 ## Reviews are a tool call

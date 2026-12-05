@@ -2224,6 +2224,75 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "500": {$ref: "#/components/responses/ServerError"}
 
+  /api/me/tool-servers/review/{credential_id}:
+    post:
+      operationId: reviewPersonToolsWithCredential
+      parameters:
+        - name: credential_id
+          in: path
+          required: true
+          schema: {type: string}
+          description: Use this personal OAuth credential for this review.
+      tags: [credentials]
+      summary: Preview a personal server's tools with a selected credential
+      x-permission: runs:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PersonToolServer"}
+      responses:
+        "200":
+          description: The server with its current bounded tool list for approval.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PersonToolServer"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
+
+  /api/me/vault/rows:
+    post:
+      operationId: storeVaultRow
+      tags: [credentials]
+      summary: Store a device-encrypted value for the signed-in person
+      x-permission: runs:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/VaultWrite"}
+      responses:
+        "204": {description: Row stored.}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /api/me/vault/lookup:
+    post:
+      operationId: lookupVaultRow
+      tags: [credentials]
+      summary: Read a device-encrypted value for the signed-in person
+      x-permission: runs:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/VaultSelector"}
+      responses:
+        "200":
+          description: The device-sealed value.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/VaultCiphertext"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
   /api/me/context:
     get:
       operationId: getPersonContext
@@ -10662,8 +10731,7 @@ paths:
       description: |
         `transcribe` is whether a recording is turned into words: by the
         workspace's voice provider, else the System spec's speech kind.
-        Without either the console's microphone uses the browser's own
-        dictation. `speak` is whether voice mode is on, which takes a
+        The console can use browser dictation only when `browser_dictation` is true. `speak` is whether voice mode is on, which takes a
         workspace voice provider; `provider` is its kind. `max_bytes` is the
         largest recording `POST /api/voice/transcriptions` takes.
       x-permission: speech:write
@@ -10976,7 +11044,7 @@ paths:
       operationId: deleteVoiceProvider
       tags: [voice]
       summary: Turn the workspace's voice off
-      description: Forgets the provider and any key kept for it. Voice mode stops; the microphone falls back to the deployment's speech kind or the browser's dictation.
+      description: Forgets the provider and any key kept for it. Any remaining voice capability follows the deployment data policy.
       x-permission: clients:write
       responses:
         "204":
@@ -12477,6 +12545,37 @@ paths:
           "$ref": "#/components/responses/ServerError"
         '503':
           "$ref": "#/components/responses/Unavailable"
+  "/api/connections/{provider}/credentials/{credential_id}":
+    delete:
+      operationId: disconnectPersonalCredential
+      tags:
+      - sessions
+      summary: Disconnect one personal credential
+      x-permission: runs:write
+      x-destructive: true
+      x-idempotent: true
+      parameters:
+      - name: credential_id
+        in: path
+        required: true
+        schema: {type: string}
+        description: Opaque identifier of the personal credential to disconnect.
+      - name: provider
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Successful session operation
+        '401':
+          "$ref": "#/components/responses/Unauthorized"
+        '403':
+          "$ref": "#/components/responses/Forbidden"
+        '404':
+          "$ref": "#/components/responses/NotFound"
+        '500':
+          "$ref": "#/components/responses/ServerError"
   "/api/catalog/connectors/bigquery/setup":
     get:
       operationId: getBigQuerySetup
@@ -14914,6 +15013,12 @@ components:
       description: A list left out narrows nothing at its level; an empty list allows nothing. Tool servers and egress are default deny.
       type: object
       properties:
+        credentials:
+          description: Personal MCP credential IDs allowed by this project. Ancestor, workspace and person settings can narrow this list.
+          type: array
+          maxItems: 64
+          uniqueItems: true
+          items: {type: string, pattern: '^[A-Z2-7]{26,64}$'}
         tools:
           description: "Tool names an agent's tools may keep, at most 64."
           type: array
@@ -14977,6 +15082,28 @@ components:
           type: string
         oauth:
           type: string
+    VaultSelector:
+      type: object
+      additionalProperties: false
+      required: [category, token]
+      properties:
+        category: {type: string, pattern: "^[a-z][a-z0-9_-]{0,63}$"}
+        token: {type: string, pattern: "^[0-9a-f]{64}$"}
+    VaultCiphertext:
+      type: object
+      additionalProperties: false
+      required: [version, iv, ciphertext]
+      properties:
+        version: {type: integer, enum: [1]}
+        iv: {type: string, minLength: 16, maxLength: 16}
+        ciphertext: {type: string, minLength: 24, maxLength: 87404}
+    VaultWrite:
+      type: object
+      additionalProperties: false
+      required: [row, sealed]
+      properties:
+        row: {$ref: "#/components/schemas/VaultSelector"}
+        sealed: {$ref: "#/components/schemas/VaultCiphertext"}
     PersonContext:
       description: What one person brings to the runs that act for them.
       type: object
@@ -18070,8 +18197,9 @@ components:
     VoiceSettings:
       description: What voice a workspace has, and the largest recording taken.
       type: object
-      required: [transcribe, speak, max_bytes, live]
+      required: [browser_dictation, transcribe, speak, max_bytes, live]
       properties:
+        browser_dictation: {type: boolean, description: Browser speech recognition is permitted for this deployment.}
         transcribe: {type: boolean}
         speak: {type: boolean}
         provider: {type: string, enum: [groq, openai]}
@@ -18163,6 +18291,7 @@ components:
       type: object
       required: [kinds]
       properties:
+        blocked_by_policy: {type: boolean}
         provider: {$ref: "#/components/schemas/VoiceProvider"}
         kinds:
           type: array
@@ -20177,6 +20306,9 @@ components:
           type: string
           format: date-time
           description: When its text was last replaced. Absent if never.
+        updated_by:
+          type: string
+          description: The authenticated person who last replaced the text, when recorded.
         structure_bytes:
           type: integer
           minimum: 0
@@ -23605,6 +23737,10 @@ components:
       - connected
       - scope
       properties:
+        credentials:
+          type: array
+          items:
+            "$ref": "#/components/schemas/PersonalOAuthCredential"
         id:
           type: string
         name:
@@ -23690,10 +23826,24 @@ components:
           maxLength: 8192
           format: password
           writeOnly: true
+    PersonalOAuthCredential:
+      type: object
+      additionalProperties: false
+      required: [id, provider, label, account, resource]
+      properties:
+        id: {type: string}
+        provider: {type: string}
+        label: {type: string}
+        account: {type: string}
+        resource: {type: string}
     ConnectionAuthorizationInput:
       type: object
       additionalProperties: false
       properties:
+        label:
+          type: string
+          pattern: "^[a-z][a-z0-9-]{0,31}$"
+          description: Optional local nickname for a personal MCP credential.
         endpoint:
           type: string
         scope:

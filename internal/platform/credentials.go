@@ -233,7 +233,7 @@ func (p *Platform) slackSender(c clients.Client, team, user string) bool {
 // or a map says; the caller checks the team (slackSender).
 func (p *Platform) slackPerson(c clients.Client, id string) string {
 	id = strings.TrimSpace(id)
-	if c.Surface != clients.Slack || id == "" || c.Identity.Team == "" {
+	if p.cfg.RequirePrimaryPerson || c.Surface != clients.Slack || id == "" || c.Identity.Team == "" {
 		return ""
 	}
 	mapped, ok := p.slackMapped(c, id)
@@ -243,7 +243,7 @@ func (p *Platform) slackPerson(c clients.Client, id string) string {
 	if !ok {
 		return ""
 	}
-	return mapped
+	return p.activeSubject(c.Tenant, mapped)
 }
 
 // slackMapped is the one subject the people maps of the enabled Slack
@@ -315,7 +315,8 @@ func (p *Platform) ownStarts(tenant, subject string) []string {
 func (p *Platform) personCredential(_ context.Context, tenant string, prov toolprovider.Provider, actor event.Actor) (mcptools.PersonCredential, error) {
 	// Native source consent, and a warehouse login, is not consent to an
 	// MCP endpoint.
-	if strings.HasPrefix(prov.Name, "hsrc-") || strings.HasPrefix(prov.Name, "hcat-") {
+	// Primary deployments use provider-confirmed accounts from the project grant.
+	if p.cfg.RequirePrimaryPerson || strings.HasPrefix(prov.Name, "hsrc-") || strings.HasPrefix(prov.Name, "hcat-") {
 		return mcptools.PersonCredential{}, mcptools.ErrNoPersonCredential
 	}
 	person := actor.User
@@ -476,6 +477,8 @@ func (p *Platform) personScoped(ctx context.Context, tenant, name string) (toolp
 // not have.
 var ErrProviderNotFound = errors.New("platform: tool provider not found")
 
+var errCredentialConsent = fmt.Errorf("%w: this deployment requires provider consent to add a personal credential", ErrForbidden)
+
 // ConnectTool gives the caller's own credential for a person-scoped provider, in
 // place of the one they had. A person gives it for themselves only: the
 // route takes no subject, and a machine has no credentials of its own.
@@ -494,6 +497,10 @@ func (p *Platform) ConnectTool(ctx context.Context, who auth.Principal, provider
 	}
 	if who.Kind == auth.Machine {
 		return ToolCredential{}, fmt.Errorf("%w: a machine has no credentials of its own; each person connects theirs", ErrForbidden)
+	}
+	// A pasted secret or reference carries no proof of the provider account.
+	if p.cfg.RequirePrimaryPerson {
+		return ToolCredential{}, errCredentialConsent
 	}
 	if err := in.Check(); err != nil {
 		return ToolCredential{}, err
