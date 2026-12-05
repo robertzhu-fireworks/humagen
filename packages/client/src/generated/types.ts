@@ -4211,12 +4211,14 @@ export interface Artifact {
 
 export interface StorageShare {
   name: string;
+  /** Storage allocation charged to the scope; every artifact counts at least one byte. */
   bytes: number;
   count: number;
 }
 
 /** What the workspace has published, against what it is allowed. */
 export interface StorageUsage {
+  /** Storage allocation charged to the workspace; every artifact counts at least one byte. */
   used_bytes: number;
   count: number;
   /** The workspace's storage limit, or null when it has none. */
@@ -5059,7 +5061,7 @@ the scope to it. Only money priced in US dollars counts.
 what a spend limit cannot see.
  */
   max_tokens?: number;
-  /** Bytes. */
+  /** Published-file allocation bytes; every artifact counts at least one byte. */
   max_storage?: number;
   max_clients?: number;
   max_clients_per_surface?: number;
