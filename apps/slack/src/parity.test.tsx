@@ -542,8 +542,8 @@ const slackDecision: Offered[] = [
   },
 ];
 const webDecision: Offered[] = [
-  approveOffer,
   { id: ActionId.deny, label: defaultCopy.decline, name: decisionName(defaultCopy.declineAction) },
+  approveOffer,
   askOffer,
 ];
 
@@ -661,7 +661,7 @@ test("an approval's own verb is its approve button on both, and starts the name 
     webOffers(card)
       .slice(0, 2)
       .map((o) => o.id),
-    [ActionId.approve, ActionId.deny],
+    [ActionId.deny, ActionId.approve],
   );
 });
 

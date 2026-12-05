@@ -1,4 +1,4 @@
-import { defaultCopy } from "@humagen/components";
+import { approvalTitle, defaultCopy } from "@humagen/components";
 import { allTools, foldAll, type ResponseState, type ResponseTool } from "@humagen/core";
 import { ChevronRightIcon } from "@humagen/renderweb";
 import { useEffect, useState } from "react";
@@ -60,7 +60,7 @@ function rootRow(run: Run, asks?: ThreadAsk[]): ActiveRun {
     agent: run.agent,
     task:
       approval?.type === "approval"
-        ? approval.summary
+        ? approvalTitle(approval)
         : question?.type === "clarification"
           ? question.question
           : run.text,
@@ -132,7 +132,13 @@ function reveal(root: ParentNode | null, row: ActiveRun) {
             `[data-aui-block-id="batch:${CSS.escape(row.root)}:actions"]`,
         )
       : undefined;
-  const target = card?.closest<HTMLElement>("[data-inline-decision]") ?? card ?? call ?? turn;
+  const target =
+    card?.closest<HTMLElement>("[data-aui-decision]") ??
+    card?.querySelector<HTMLElement>("[data-aui-decision]") ??
+    card?.closest<HTMLElement>("[data-inline-decision]") ??
+    card ??
+    call ??
+    turn;
   const log = target.closest<HTMLElement>('[role="log"]');
   const dock = root?.querySelector<HTMLElement>('[data-layer="composer-dock"]');
   if (log && dock) {

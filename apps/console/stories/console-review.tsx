@@ -4,7 +4,7 @@ import "./console-review.css";
 type AuditRoute = { group: string; name: string; route: string };
 type Fixture = {
   origin: string;
-  paths: { session: string; approval: string; review: string };
+  paths: { session: string; approval: string; review: string; choice: string; reply: string };
 };
 type Manifest = { before: Fixture; after: Fixture; routes: AuditRoute[] };
 
@@ -28,6 +28,8 @@ const references = {
 
 const curated: AuditRoute[] = [
   { group: "Live design review", name: "File approval", route: "/messages/:approval" },
+  { group: "Live design review", name: "Yes or no question", route: "/messages/:choice" },
+  { group: "Live design review", name: "Written reply", route: "/messages/:reply" },
   { group: "Live design review", name: "Agent activity", route: "/messages/:session?panel=steps" },
   {
     group: "Live design review",
@@ -54,6 +56,8 @@ function appUrl(fixture: Fixture, route: string) {
       .replace(":session", fixture.paths.session)
       .replace(":approval", fixture.paths.approval)
       .replace(":review", fixture.paths.review)
+      .replace(":choice", fixture.paths.choice)
+      .replace(":reply", fixture.paths.reply)
       .replace("/agents/launch-helper", "/agents/screens-writer"),
     origin,
   ).href;
@@ -146,7 +150,7 @@ export function ConsoleReview({
     if (group) group.push(screen);
     else groups.set(screen.group, [screen]);
   }
-  const activeReference = selection.includes(":approval")
+  const activeReference = /:(approval|choice|reply)$/.test(selection)
     ? references.approval
     : selection.includes("bench=")
       ? references.layout

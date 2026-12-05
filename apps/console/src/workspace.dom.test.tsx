@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { defaultCopy, TurnView } from "@humagen/components";
+import { ClarificationCard, defaultCopy, TurnView } from "@humagen/components";
 import { ActionId, type Task, type Turn, type UiAction } from "@humagen/core";
 import { WebSurface } from "@humagen/renderweb";
 import { AgentMessage, useQueue } from "@humagen/web";
@@ -93,6 +93,36 @@ test("a tool waiting for approval opens its step line without animating", () => 
     "true",
   );
   assert.ok(screen.getByText("Waiting for approval"));
+});
+
+test("a Yes or No question displays two buttons and sends the clicked answer", () => {
+  const actions: UiAction[] = [];
+  render(
+    <WebSurface onAction={(action) => actions.push(action)}>
+      <ClarificationCard
+        turnId={turn.id}
+        clarification={{
+          type: "clarification",
+          id: "ship",
+          question: "Ship today?",
+          options: [
+            { id: "wait", label: "No" },
+            { id: "ship-today", label: "YES" },
+          ],
+          answer: { kind: "pending" },
+        }}
+      />
+    </WebSurface>,
+  );
+  assert.deepEqual(
+    screen.getAllByRole("button").map((button) => button.textContent),
+    ["No", "YES"],
+  );
+  assert.deepEqual(actions, []);
+  fireEvent.click(screen.getByRole("button", { name: "YES" }));
+  assert.deepEqual(actions, [
+    { id: ActionId.clarify, payload: { turnId: turn.id, target: "ship", option: "ship-today" } },
+  ]);
 });
 
 test("picking a clarification does not answer or approve until the explicit submit", () => {

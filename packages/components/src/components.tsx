@@ -42,6 +42,7 @@ import {
   Checkboxes,
   Code,
   Context,
+  type DecisionPanelProps,
   Divider,
   Feedback,
   Fields,
@@ -71,6 +72,18 @@ import { FailedCommands, workSummary } from "./work";
 
 /** Conversation decisions can offer choices and reply fields directly. */
 export const DirectDecisionControls = createContext(false);
+
+const DecisionPanel = overridable(
+  "DecisionPanel",
+  ({ heading, children, controls, meta }: DecisionPanelProps) => (
+    <>
+      {heading}
+      {children}
+      {controls}
+      {meta}
+    </>
+  ),
+);
 
 interface WithCopy {
   copy?: Copy;
@@ -183,7 +196,10 @@ function openedItems(label: string, value: unknown, depth: number): PreviewItem[
  * so an approver reads every value without a JSON dump of the whole call.
  * Characters that reorder text show as their code points.
  */
-export function approvalPreview(approval: Approval, copy: Copy = defaultCopy): ApprovalPreview {
+export function approvalPreview(
+  approval: Pick<Approval, "budget" | "preview" | "args">,
+  copy: Copy = defaultCopy,
+): ApprovalPreview {
   if (approval.budget) {
     const b = approval.budget;
     return {
@@ -249,6 +265,27 @@ export function shownInBatch(approval: Approval, copy: Copy = defaultCopy): bool
 function PreviewView({ preview, url }: { preview: ApprovalPreview; url?: string }) {
   if (preview.items.length === 0) return null;
   return <Fields items={preview.items} {...(url ? { url } : {})} />;
+}
+
+function fileWritePreview(preview: ApprovalPreview, copy: Copy): ApprovalPreview {
+  const path = preview.items.find((item) => item.label === "path");
+  if (!path) return preview;
+  return {
+    items: [
+      { ...path, label: copy.conversation.decisionCard.file },
+      ...preview.items
+        .filter((item) => item !== path)
+        .map((item) =>
+          item.label === "content"
+            ? { ...item, label: copy.conversation.decisionCard.contents, block: "text" as const }
+            : item,
+        ),
+    ],
+  };
+}
+
+export function approvalTitle(approval: Pick<Approval, "tool" | "summary">, copy = defaultCopy) {
+  return approval.tool === "file_write" ? copy.conversation.activeRuns.writeFile : approval.summary;
 }
 
 function withReason(line: string, reason?: string) {
@@ -325,9 +362,15 @@ function ApprovalCardBase({
   copy = defaultCopy,
 }: ApprovalCardProps) {
   const directControls = useContext(DirectDecisionControls);
-  const compactWebDecision = useSurface().surface === "web" && !approval.budget;
+  const web = useSurface().surface === "web";
+  const compactWebDecision = web && !approval.budget;
   const { decision } = approval;
-  const preview = approvalPreview(approval, copy);
+  const proposed = approvalPreview(approval, copy);
+  const fileWrite = web && approval.tool === "file_write";
+  const preview = fileWrite ? fileWritePreview(proposed, copy) : proposed;
+  const summary = directControls && web ? approvalTitle(approval, copy) : approval.summary;
+  const heading = <Text text={`**${summary}**`} />;
+  const detail = <PreviewView preview={preview} {...(url ? { url } : {})} />;
   // A run held at a limit is granted more or stopped, not approved or cancelled.
   const approveLabel = approval.budget
     ? copy.budgetHold.grant(approval.budget.grant)
@@ -337,6 +380,13 @@ function ApprovalCardBase({
   const allowed = viewer === undefined || canDecide(approval, viewer);
   const { judgement } = approval;
   const judged = judgement ? <JudgementView judgement={judgement} copy={copy} /> : null;
+  const evidence =
+    preview.items.length > 0 || judged ? (
+      <>
+        {detail}
+        {judged}
+      </>
+    ) : undefined;
   // When the approval agent decided, the record's note repeats its reason, which the
   // judgement already shows: the record keeps only who and when.
   const noted = (reason?: string) =>
@@ -345,36 +395,44 @@ function ApprovalCardBase({
   if (decision.kind === "asked") {
     // Asking halts the call; the agent answers, then the gate is raised again.
     return (
-      <>
-        <Text text={`**${approval.summary}**`} />
-        <PreviewView preview={preview} {...(url ? { url } : {})} />
-        {judged}
-        <Context
-          items={[`${copy.askedBy(decision.by, timeToken(decision.at))}: "${decision.question}"`]}
-        />
-      </>
+      <DecisionPanel
+        kind="approval"
+        state="pending"
+        heading={heading}
+        meta={
+          <Context
+            items={[`${copy.askedBy(decision.by, timeToken(decision.at))}: "${decision.question}"`]}
+          />
+        }
+      >
+        {evidence}
+      </DecisionPanel>
     );
   }
 
   if (decision.kind === "pending" && !allowed) {
     return (
-      <>
-        <Text text={`**${approval.summary}**`} />
-        <PreviewView preview={preview} {...(url ? { url } : {})} />
-        {judged}
-        <Actions blockId={`approval:${approval.id}:r${approval.revision ?? 0}`}>
-          <Button label={copy.askApproval} action={{ id: ActionId.ask, payload }} />
-        </Actions>
-        <Context items={[copy.notYours, ...(approval.actsForPerson ? [copy.actsForPerson] : [])]} />
-      </>
+      <DecisionPanel
+        kind="approval"
+        state="pending"
+        heading={heading}
+        controls={
+          <Actions blockId={`approval:${approval.id}:r${approval.revision ?? 0}`}>
+            <Button label={copy.askApproval} action={{ id: ActionId.ask, payload }} />
+          </Actions>
+        }
+        meta={
+          <Context
+            items={[copy.notYours, ...(approval.actsForPerson ? [copy.actsForPerson] : [])]}
+          />
+        }
+      >
+        {evidence}
+      </DecisionPanel>
     );
   }
 
   if (decision.kind === "pending") {
-    const summary =
-      directControls && approval.tool === "file_write"
-        ? copy.conversation.activeRuns.writeFile
-        : approval.summary;
     const meta = [
       approval.actingAs ? copy.actingAs(approval.actingAs) : null,
       approval.actsForPerson ? copy.actsForPerson : null,
@@ -383,83 +441,99 @@ function ApprovalCardBase({
     return (
       <>
         <Summary text={copy.approvalNeeded(summary)} />
-        <Text text={`**${summary}**`} />
-        <PreviewView preview={preview} {...(url ? { url } : {})} />
-        {judged}
-        <Actions blockId={`approval:${approval.id}:r${approval.revision ?? 0}`}>
-          <Button
-            label={approveLabel}
-            style={approval.destructive ? "danger" : "primary"}
-            action={{ id: ActionId.approve, payload }}
-            // A budget question's summary is long: its buttons say enough alone.
-            accessibilityLabel={
-              approval.budget ? undefined : `${approveLabel}: ${approval.summary}`
-            }
-            confirm={approval.destructive ? copy.confirmDestructive : undefined}
-          />
-          {compactWebDecision && (
-            <Button
-              label={copy.decline}
-              action={{ id: ActionId.deny, payload }}
-              accessibilityLabel={`${denyLabel}: ${approval.summary}`}
-            />
-          )}
-          {approval.editable && !approval.actsForPerson && (
-            <Button label={copy.edit} action={{ id: ActionId.edit, payload }} />
-          )}
-          {!directControls && !approval.budget && (
-            <Button label={copy.askApproval} action={{ id: ActionId.ask, payload }} />
-          )}
-          {approval.rememberable && (
-            <Button
-              label={copy.alwaysAllow(approval.tool)}
-              action={{ id: ActionId.remember, payload }}
-            />
-          )}
-          {!compactWebDecision && (
-            <Button
-              label={denyLabel}
-              action={{ id: ActionId.deny, payload }}
-              accessibilityLabel={approval.budget ? undefined : `${denyLabel}: ${approval.summary}`}
-            />
-          )}
-          {/* The conversation's mode, not this call: a menu, so it never reads as a decision. */}
-          {offerAgent && !approval.budget && (
-            <Menu
-              label={copy.moreOptions}
-              items={[
-                {
-                  label: copy.approvals.letAgentDecide,
-                  action: { id: ActionId.approvalMode, payload: { turnId, target: "auto" } },
-                },
-              ]}
-            />
-          )}
-        </Actions>
-        {meta.length > 0 && <Context items={meta} />}
+        <DecisionPanel
+          kind="approval"
+          state="pending"
+          status={copy.conversation.decisionCard.approval}
+          heading={heading}
+          meta={meta.length > 0 && <Context items={meta} />}
+          controls={
+            <Actions blockId={`approval:${approval.id}:r${approval.revision ?? 0}`}>
+              {compactWebDecision && (
+                <Button
+                  label={copy.decline}
+                  action={{ id: ActionId.deny, payload }}
+                  accessibilityLabel={`${denyLabel}: ${summary}`}
+                />
+              )}
+              <Button
+                label={approveLabel}
+                style={approval.destructive ? "danger" : "primary"}
+                action={{ id: ActionId.approve, payload }}
+                // A budget question's summary is long: its buttons say enough alone.
+                accessibilityLabel={approval.budget ? undefined : `${approveLabel}: ${summary}`}
+                confirm={approval.destructive ? copy.confirmDestructive : undefined}
+              />
+              {approval.editable && !approval.actsForPerson && (
+                <Button label={copy.edit} action={{ id: ActionId.edit, payload }} />
+              )}
+              {!directControls && !approval.budget && (
+                <Button label={copy.askApproval} action={{ id: ActionId.ask, payload }} />
+              )}
+              {approval.rememberable && (
+                <Button
+                  label={copy.alwaysAllow(approval.tool)}
+                  action={{ id: ActionId.remember, payload }}
+                />
+              )}
+              {!compactWebDecision && (
+                <Button
+                  label={denyLabel}
+                  action={{ id: ActionId.deny, payload }}
+                  accessibilityLabel={
+                    approval.budget ? undefined : `${denyLabel}: ${approval.summary}`
+                  }
+                />
+              )}
+              {/* The conversation's mode, not this call: a menu, so it never reads as a decision. */}
+              {offerAgent && !approval.budget && (
+                <Menu
+                  label={copy.moreOptions}
+                  items={[
+                    {
+                      label: copy.approvals.letAgentDecide,
+                      action: { id: ActionId.approvalMode, payload: { turnId, target: "auto" } },
+                    },
+                  ]}
+                />
+              )}
+            </Actions>
+          }
+        >
+          {evidence}
+        </DecisionPanel>
       </>
     );
   }
 
   if (decision.kind === "approved") {
+    const record = withReason(
+      copy.approvedBy(decision.by, timeToken(decision.at)),
+      noted(decision.reason),
+    );
+    if (web)
+      return (
+        <DecisionPanel
+          kind="approval"
+          state="recorded"
+          heading={heading}
+          meta={<Context items={[record]} />}
+          detailsLabel={copy.conversation.decisionCard.details}
+        >
+          {evidence}
+        </DecisionPanel>
+      );
     return (
       <>
         <Text text={`**${approval.summary}**`} />
         <PreviewView preview={preview} {...(url ? { url } : {})} />
         {judged}
-        <Context
-          items={[
-            withReason(
-              copy.approvedBy(decision.by, timeToken(decision.at)),
-              noted(decision.reason),
-            ),
-          ]}
-        />
+        <Context items={[record]} />
       </>
     );
   }
 
-  // Declined, timed out, or cancelled: keep the preview struck through, then the outcome.
+  // Record what happened when the action was not approved.
   const outcome = approval.budget
     ? copy.budgetHold.stopped
     : decision.kind === "denied"
@@ -467,6 +541,29 @@ function ApprovalCardBase({
       : decision.kind === "expired"
         ? copy.timedOut
         : copy.cancelled;
+  if (web) {
+    const record =
+      decision.kind === "denied"
+        ? withReason(
+            (approval.budget ? copy.budgetHold.stoppedBy : copy.declinedBy)(
+              decision.by,
+              timeToken(decision.at),
+            ),
+            noted(decision.reason),
+          )
+        : outcome;
+    return (
+      <DecisionPanel
+        kind="approval"
+        state="recorded"
+        heading={heading}
+        meta={<Context items={[record]} />}
+        detailsLabel={copy.conversation.decisionCard.details}
+      >
+        {evidence}
+      </DecisionPanel>
+    );
+  }
   return (
     <>
       <Text text={`~~${approval.summary}~~ ${outcome}`} />
@@ -539,59 +636,67 @@ function ApprovalBatchBase({
   return (
     <>
       <Summary text={copy.approvalNeeded(copy.batchTitle(approvals.length))} />
-      <Text text={`**${copy.batchTitle(listed.length)}**`} />
-      <Checkboxes
-        name={name}
-        options={listed.map((a) => ({
-          id: a.id,
-          label: a.summary,
-          description: batchLine(a, copy),
-        }))}
-        selected={listed.map((a) => a.id)}
-      />
-      <Actions blockId={`${name}:actions`}>
-        <Button
-          label={copy.approveSelected}
-          style="primary"
-          collects={name}
-          action={{ id: ActionId.approveSelected, payload: { turnId, target: name } }}
-        />
-        <Menu
-          label={copy.moreOptions}
-          items={[
-            {
-              label: copy.approveAll(listed.length),
-              action: {
-                id: ActionId.approveAll,
-                payload: { turnId, target: name, selection: listed.map((a) => a.id) },
-              },
-            },
-            // The conversation's mode, not these calls. A run held at a limit is the person's to decide.
-            ...(offerAgent && !approvals.some((a) => a.budget)
-              ? [
-                  {
-                    label: copy.approvals.letAgentDecide,
-                    action: { id: ActionId.approvalMode, payload: { turnId, target: "auto" } },
+      <DecisionPanel
+        kind="approval"
+        state="pending"
+        status={copy.conversation.decisionCard.approval}
+        heading={<Text text={`**${copy.batchTitle(listed.length)}**`} />}
+        meta={acting.length > 0 && <Context items={[copy.actsForPersonIn(acting)]} />}
+        controls={
+          <Actions blockId={`${name}:actions`}>
+            <Button
+              label={copy.approveSelected}
+              style="primary"
+              collects={name}
+              action={{ id: ActionId.approveSelected, payload: { turnId, target: name } }}
+            />
+            <Menu
+              label={copy.moreOptions}
+              items={[
+                {
+                  label: copy.approveAll(listed.length),
+                  action: {
+                    id: ActionId.approveAll,
+                    payload: { turnId, target: name, selection: listed.map((a) => a.id) },
                   },
-                ]
-              : []),
-            {
-              label: copy.denyAll,
-              action: {
-                id: ActionId.denyAll,
-                payload: { turnId, target: name, selection: listed.map((a) => a.id) },
-              },
-              danger: true,
-            },
-          ]}
+                },
+                // The conversation's mode, not these calls. A run held at a limit is the person's to decide.
+                ...(offerAgent && !approvals.some((a) => a.budget)
+                  ? [
+                      {
+                        label: copy.approvals.letAgentDecide,
+                        action: { id: ActionId.approvalMode, payload: { turnId, target: "auto" } },
+                      },
+                    ]
+                  : []),
+                {
+                  label: copy.denyAll,
+                  action: {
+                    id: ActionId.denyAll,
+                    payload: { turnId, target: name, selection: listed.map((a) => a.id) },
+                  },
+                  danger: true,
+                },
+              ]}
+            />
+            <Button
+              label={copy.declineSelected}
+              collects={name}
+              action={{ id: ActionId.deny, payload: { turnId, target: name } }}
+            />
+          </Actions>
+        }
+      >
+        <Checkboxes
+          name={name}
+          options={listed.map((a) => ({
+            id: a.id,
+            label: a.summary,
+            description: batchLine(a, copy),
+          }))}
+          selected={listed.map((a) => a.id)}
         />
-        <Button
-          label={copy.declineSelected}
-          collects={name}
-          action={{ id: ActionId.deny, payload: { turnId, target: name } }}
-        />
-      </Actions>
-      {acting.length > 0 && <Context items={[copy.actsForPersonIn(acting)]} />}
+      </DecisionPanel>
       {alone.length > 0 && <Context items={[copy.batchAlone(alone.length)]} />}
       {alone.map(card)}
     </>
@@ -599,6 +704,12 @@ function ApprovalBatchBase({
 }
 
 export type ClarificationCardProps = { turnId: string; clarification: Clarification } & WithCopy;
+
+export function isYesNoChoice(labels: readonly string[]): boolean {
+  if (labels.length !== 2) return false;
+  const choices = labels.map((label) => label.trim().toLowerCase());
+  return choices.includes("yes") && choices.includes("no");
+}
 
 /**
  * Clarifying choice: two to four unstyled options, each with a line of context, plus a way out.
@@ -612,6 +723,7 @@ function ClarificationCardBase({
   copy = defaultCopy,
 }: ClarificationCardProps) {
   const directControls = useContext(DirectDecisionControls);
+  const web = useSurface().surface === "web";
   const { answer, options, judgement } = clarification;
   // The approval agent's part, in Auto: an answer it gave, which the person
   // can tell from their own, or why it left the question for them.
@@ -627,6 +739,19 @@ function ClarificationCardBase({
       ]}
     />
   ) : null;
+  const record = (line: string, note?: ReactNode) => (
+    <DecisionPanel
+      kind="question"
+      state="recorded"
+      heading={<Text text={clarification.question} />}
+      meta={
+        <>
+          <Context items={[line]} />
+          {note}
+        </>
+      }
+    />
+  );
   if (answer.kind === "answered") {
     const picked = options.filter((o) => answer.optionIds.includes(o.id)).map((o) => o.label);
     // Words typed instead of a pick read as an answer, not a choice.
@@ -638,31 +763,13 @@ function ClarificationCardBase({
             picked.concat(answer.other ? [`"${answer.other}"`] : []).join(", "),
             timeToken(answer.at),
           );
-    return (
-      <>
-        <Text text={clarification.question} />
-        <Context items={[line]} />
-        {judged}
-      </>
-    );
+    return record(line, judged);
   }
   if (answer.kind === "unsure") {
-    return (
-      <>
-        <Text text={clarification.question} />
-        <Context items={[copy.unsureBy(answer.by, timeToken(answer.at))]} />
-      </>
-    );
+    return record(copy.unsureBy(answer.by, timeToken(answer.at)));
   }
   if (answer.kind === "declined") {
-    return (
-      <>
-        <Text text={clarification.question} />
-        <Context
-          items={[withReason(copy.declinedBy(answer.by, timeToken(answer.at)), answer.reason)]}
-        />
-      </>
-    );
+    return record(withReason(copy.declinedBy(answer.by, timeToken(answer.at)), answer.reason));
   }
   if (answer.kind === "expired" || answer.kind === "cancelled") {
     // Nobody answered: say what happened instead, with no way left to answer.
@@ -670,23 +777,19 @@ function ClarificationCardBase({
       answer.kind === "expired"
         ? (answer.note ?? copy.questionExpired)
         : copy.questionCancelled(answer.note);
-    return (
-      <>
-        <Text text={clarification.question} />
-        <Context items={[`${line} | ${timeToken(answer.at)}`]} />
-      </>
-    );
+    return record(`${line} | ${timeToken(answer.at)}`);
   }
   // Someone it is not for reads it, and is told whom it is for.
   if (clarification.forOthers) {
-    return (
-      <>
-        <Text text={clarification.question} />
-        <Context items={[clarification.forOthers]} />
-      </>
-    );
+    return record(clarification.forOthers);
   }
-  const described = options.filter((o) => o.description);
+  const immediate =
+    web &&
+    !clarification.allowOther &&
+    !clarification.allowUnsure &&
+    isYesNoChoice(options.map((option) => option.label));
+  const rows = web && directControls && !immediate;
+  const described = rows ? [] : options.filter((o) => o.description);
   const body = [
     `**${clarification.question}**`,
     ...described.map((o) => `• **${o.label}**: ${o.description}`),
@@ -694,43 +797,60 @@ function ClarificationCardBase({
   return (
     <>
       <Summary text={copy.inputNeeded(clarification.question)} />
-      <Text text={body} />
-      {judged}
-      <Actions
-        blockId={`clarification:${clarification.id}`}
-        confirmChoice={
-          directControls
-            ? undefined
-            : {
-                label: copy.conversation.answerChoice,
-                hint: copy.conversation.questionHint,
-              }
+      <DecisionPanel
+        kind="question"
+        state="pending"
+        status={copy.conversation.decisionCard.question}
+        heading={<Text text={body} />}
+        controls={
+          <Actions
+            blockId={`clarification:${clarification.id}`}
+            confirmChoice={
+              immediate || (directControls && !web) || (web && options.length === 0)
+                ? undefined
+                : {
+                    label: copy.conversation.answerChoice,
+                    hint: rows ? undefined : copy.conversation.questionHint,
+                    rows,
+                  }
+            }
+          >
+            {options.map((o) => (
+              <Button
+                key={o.id}
+                label={o.label}
+                description={rows ? o.description : undefined}
+                action={{
+                  id: ActionId.clarify,
+                  payload: { turnId, target: clarification.id, option: o.id },
+                }}
+              />
+            ))}
+            {clarification.allowUnsure && (
+              <Button
+                label={copy.unsure}
+                action={{ id: ActionId.unsure, payload: { turnId, target: clarification.id } }}
+              />
+            )}
+            {clarification.allowOther && (
+              <Button
+                label={copy.somethingElse}
+                textEntry={
+                  directControls && options.length === 0
+                    ? copy.conversation.replyPlaceholder
+                    : undefined
+                }
+                action={{
+                  id: ActionId.clarifyOther,
+                  payload: { turnId, target: clarification.id },
+                }}
+              />
+            )}
+          </Actions>
         }
       >
-        {options.map((o) => (
-          <Button
-            key={o.id}
-            label={o.label}
-            action={{
-              id: ActionId.clarify,
-              payload: { turnId, target: clarification.id, option: o.id },
-            }}
-          />
-        ))}
-        {clarification.allowUnsure && (
-          <Button
-            label={copy.unsure}
-            action={{ id: ActionId.unsure, payload: { turnId, target: clarification.id } }}
-          />
-        )}
-        {clarification.allowOther && (
-          <Button
-            label={copy.somethingElse}
-            textEntry={directControls ? copy.conversation.replyPlaceholder : undefined}
-            action={{ id: ActionId.clarifyOther, payload: { turnId, target: clarification.id } }}
-          />
-        )}
-      </Actions>
+        {judged}
+      </DecisionPanel>
     </>
   );
 }

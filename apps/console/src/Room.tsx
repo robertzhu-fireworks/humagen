@@ -121,7 +121,6 @@ import { sessionPage } from "./sessionAdapter.ts";
 import { type Alert, openAlert } from "./sessionCenter.ts";
 import { useSessionOptions } from "./sessionOptions.ts";
 import { useItemStops, useSessionBackground, useSessionStop } from "./stops.tsx";
-import { mentionsIn } from "./tags.ts";
 import { topicsOf } from "./topics.ts";
 import { mergeTurns } from "./turns.ts";
 import {
@@ -1224,18 +1223,11 @@ export function ThreadRoom({
     // run does.
     const text = answer.body.action === "reply" ? answer.body.text : undefined;
     const run = turns.find((t) => t.run && t.run.id === answer.run)?.run;
-    const mentions = text
-      ? mentionsIn(
-          text,
-          agents.map(({ spec }) => spec.name),
-        )
-      : [];
     const done =
       text && run
         ? coworking.post(id, {
             text,
             answers: { run: run.id, question: answer.question },
-            ...(mentions.length ? { mentions } : {}),
           })
         : api.answer(answer);
     // A refusal is said under the question, where the words typed for it

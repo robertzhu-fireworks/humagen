@@ -56,7 +56,7 @@ import { usageScreens } from "./observability.ts";
 import { screenOutput } from "./output.ts";
 import { replayScreens } from "./replay.ts";
 import { reviewScreens } from "./review.ts";
-import { seedSessionFixtures } from "./session-fixtures.ts";
+import { seedDecisionFixtures, seedSessionFixtures } from "./session-fixtures.ts";
 import { sessionScreens } from "./sessions.ts";
 import { sidebarParticipants } from "./sidebar-participants.ts";
 import { sidebarScroll } from "./sidebar-scroll.ts";
@@ -2204,6 +2204,7 @@ async function startReviewConsole(browserBuild: string) {
   try {
     const call = api(host.base);
     const fixtures = await seedSessionFixtures(call);
+    const questions = await seedDecisionFixtures(call);
     const port = await freePort();
     // Vite serves the console in the local Storybook frame. The normal Go
     // server keeps its frame policy, and the console still uses its own API.
@@ -2240,6 +2241,7 @@ async function startReviewConsole(browserBuild: string) {
               session: fixtures.work.id,
               approval: fixtures.approval.id,
               review: fixtures.review.id,
+              ...questions,
             },
           };
         }

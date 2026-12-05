@@ -22,6 +22,7 @@ import {
 } from "@humagen/core";
 import {
   ActionContext,
+  ActionsExtraContext,
   ChevronRightIcon,
   FeedbackPromptContext,
   GaugeIcon,
@@ -771,6 +772,7 @@ export function AgentMessage({
   hasExternalDecision?: boolean;
 }) {
   const directDecisions = useContext(DirectDecisionControls);
+  const extraActions = useContext(ActionsExtraContext);
   const final = turn.status === "done";
   const settledTurn = final || turn.status === "failed" || turn.status === "stopped";
   const pending = directDecisions
@@ -1002,12 +1004,34 @@ export function AgentMessage({
                           data-inline-decision=""
                           aria-label={copy.conversation.activeRuns.decisions}
                         >
-                          <OpenInterrupts
-                            turn={{ ...turn, interrupts: decisions, tasks: [] }}
-                            offerAgent={capabilities?.approvalAgent}
-                            copy={copy}
-                          />
-                          {problemByDecision && decisionProblem.message}
+                          <ActionsExtraContext.Provider
+                            value={(block) => {
+                              const extra = extraActions?.(block);
+                              if (!problemByDecision) return extra;
+                              const id = decisionProblem.question;
+                              const onCard =
+                                block === `clarification:${id}` ||
+                                block.startsWith(`approval:${id}:r`) ||
+                                (block === `batch:${turn.id}:actions` &&
+                                  decisions.some(
+                                    (item) => item.id === id && item.type === "approval",
+                                  ));
+                              return onCard ? (
+                                <>
+                                  {extra}
+                                  <div className="basis-full">{decisionProblem.message}</div>
+                                </>
+                              ) : (
+                                extra
+                              );
+                            }}
+                          >
+                            <OpenInterrupts
+                              turn={{ ...turn, interrupts: decisions, tasks: [] }}
+                              offerAgent={capabilities?.approvalAgent}
+                              copy={copy}
+                            />
+                          </ActionsExtraContext.Provider>
                         </section>
                       )}
                       {!settledTurn &&

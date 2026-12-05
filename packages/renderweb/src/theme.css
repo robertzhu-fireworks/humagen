@@ -406,38 +406,186 @@
   min-width: 6rem;
 }
 
-/* Interrupt cards: the prompt text, its preview, the buttons, and the meta line read as one card. */
-.aui-stack > [data-aui="text"]:has(+ [data-aui-block="approval"], + [data-aui-block="clarification"]),
-.aui-stack > [data-aui="text"]:has(+ [data-aui="fields"] + [data-aui-block="approval"]) {
+.aui-decision {
+  --decision-space: 0.875rem;
+  display: grid;
+  min-width: 0;
   border: 1px solid var(--aui-border);
-  border-bottom: 0;
-  border-radius: var(--radius-aui-lg) var(--radius-aui-lg) 0 0;
+  border-radius: var(--radius-aui-lg);
   background: var(--aui-surface);
-  padding: 0.625rem 0.75rem 0.125rem;
-  box-shadow: inset 2px 0 0 var(--aui-warn);
+  overflow-wrap: anywhere;
 }
-.aui-stack > [data-aui="fields"]:has(+ [data-aui-block="approval"]) {
-  margin-top: calc(-1 * var(--aui-gap));
-  border-inline: 1px solid var(--aui-border);
-  background: var(--aui-surface);
-  padding: 0.25rem 0.75rem 0.125rem;
-  box-shadow: inset 2px 0 0 var(--aui-warn);
+.aui-decision-heading {
+  display: grid;
+  gap: 0.25rem;
+  padding: var(--decision-space);
+  font-size: var(--text-aui-base);
+  font-weight: 600;
 }
-.aui-stack > [data-aui="text"] + [data-aui-block="approval"],
-.aui-stack > [data-aui="fields"] + [data-aui-block="approval"],
-.aui-stack > [data-aui="text"] + [data-aui-block="clarification"] {
-  margin-top: calc(-1 * var(--aui-gap));
+.aui-decision-status {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  color: var(--aui-muted);
+  font-size: var(--text-aui-xs);
+  font-weight: 500;
+}
+.aui-decision-status > span {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 100%;
+  background: var(--aui-warn);
+}
+[data-aui-decision="question"] .aui-decision-status > span {
+  background: var(--aui-info);
+}
+.aui-decision-content {
+  display: grid;
+  min-width: 0;
+  gap: 0.625rem;
+  padding: 0 var(--decision-space) var(--decision-space);
+}
+.aui-decision-content:empty {
+  display: none;
+}
+.aui-decision-content [data-aui="fields"] {
+  grid-template-columns: minmax(3rem, min(36%, 8rem)) minmax(0, 1fr);
+  row-gap: 0.25rem;
+}
+.aui-decision-content [data-aui="fields"] :is(dt, dd) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.aui-decision-content [data-aui="fields"] dd {
+  white-space: pre-wrap;
+}
+.aui-decision-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  min-width: 0;
+  padding: 0.625rem var(--decision-space);
+}
+[data-aui-decision="approval"][data-state="pending"] > .aui-decision-footer {
+  border-top: 1px solid var(--aui-border);
+}
+[data-aui-decision="approval"] .aui-decision-footer > [data-aui="actions"] {
+  margin-inline-start: auto;
+}
+[data-aui-decision="question"] .aui-decision-footer > [data-aui="actions"] {
+  width: 100%;
+}
+[data-aui-decision="question"] > .aui-decision-footer,
+.aui-decision[data-state="recorded"] > .aui-decision-footer {
+  padding-top: 0;
+}
+.aui-decision[data-state="recorded"] {
+  background: transparent;
+}
+.aui-decision[data-state="recorded"] > .aui-decision-heading {
+  padding-bottom: 0.375rem;
+}
+.aui-decision-details > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: fit-content;
+  min-height: 2rem;
+  margin: 0 var(--decision-space) 0.375rem;
+  border-radius: var(--radius-aui-sm);
+  color: var(--aui-muted);
+  cursor: pointer;
+  font-size: var(--text-aui-xs);
+  list-style: none;
+}
+.aui-decision-details > summary::-webkit-details-marker {
+  display: none;
+}
+.aui-decision-details > summary:hover {
+  color: var(--aui-fg);
+}
+.aui-decision-details[open] > summary > svg {
+  transform: rotate(90deg);
+}
+.aui-decision-option {
+  position: relative;
+  display: flex;
+  flex: 1 0 100%;
+  align-items: flex-start;
+  gap: 0.625rem;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.625rem;
   border: 1px solid var(--aui-border);
-  border-top: 0;
-  border-radius: 0 0 var(--radius-aui-lg) var(--radius-aui-lg);
-  background: var(--aui-surface);
-  padding: 0.5rem 0.75rem 0.625rem;
-  box-shadow: inset 2px 0 0 var(--aui-warn);
+  border-radius: var(--radius-aui);
+  cursor: pointer;
+  font-size: var(--text-aui-sm);
 }
-/* The meta line ("Will run as", "Expires") tucks under the card. */
-.aui-stack > [data-aui-block="approval"] + [data-aui="context"] {
-  margin-top: calc(-0.5 * var(--aui-gap));
-  padding-inline: 0.75rem;
+.aui-decision-option:hover {
+  background: var(--aui-hover);
+}
+.aui-decision-option:has(input:checked) {
+  border-color: var(--aui-ring);
+  background: var(--aui-hover);
+}
+.aui-decision-option:has(input:disabled) {
+  cursor: default;
+  opacity: 0.6;
+}
+.aui-decision-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.aui-decision-option:has(input:focus-visible),
+.aui-decision-details > summary:focus-visible,
+.aui-decision:focus-visible {
+  outline: 2px solid var(--aui-ring);
+  outline-offset: 2px;
+}
+.aui-decision-option-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: 0.1875rem;
+  border: 1px solid var(--aui-muted);
+  border-radius: 50%;
+}
+.aui-decision-option-mark > svg {
+  visibility: hidden;
+}
+.aui-decision-option input:checked + .aui-decision-option-mark {
+  border-color: var(--aui-fg);
+  background: var(--aui-fg);
+  color: var(--aui-bg);
+}
+.aui-decision-option input:checked + .aui-decision-option-mark > svg {
+  visibility: visible;
+}
+.aui-decision-option-description {
+  display: block;
+  color: var(--aui-muted);
+  font-size: var(--text-aui-xs);
+}
+.aui-decision-submit {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+@media (pointer: coarse) {
+  .aui-decision-option,
+  .aui-decision-details > summary {
+    min-height: 2.75rem;
+  }
 }
 
 /* Consecutive rows read as one list: a hairline between them, no gap. */
@@ -897,32 +1045,6 @@
 }
 
 @layer components {
-  /* ---------- Batch approval: title, checklist, and buttons as one card ---------- */
-  .aui-stack > [data-aui="text"]:has(+ [data-aui="checkboxes"]) {
-    border: 1px solid var(--aui-border);
-    border-bottom: 0;
-    border-radius: var(--radius-aui-lg) var(--radius-aui-lg) 0 0;
-    background: var(--aui-surface);
-    padding: 0.625rem 0.75rem 0;
-    box-shadow: inset 2px 0 0 var(--aui-warn);
-  }
-  .aui-stack > [data-aui="text"] + [data-aui="checkboxes"] {
-    margin-top: calc(-1 * var(--aui-gap));
-    border-inline: 1px solid var(--aui-border);
-    background: var(--aui-surface);
-    padding: 0.25rem 0.75rem 0.25rem 1rem;
-    box-shadow: inset 2px 0 0 var(--aui-warn);
-  }
-  .aui-stack > [data-aui="checkboxes"] + [data-aui-block="batch"] {
-    margin-top: calc(-1 * var(--aui-gap));
-    border: 1px solid var(--aui-border);
-    border-top: 0;
-    border-radius: 0 0 var(--radius-aui-lg) var(--radius-aui-lg);
-    background: var(--aui-surface);
-    padding: 0.375rem 0.75rem 0.625rem 1rem;
-    box-shadow: inset 2px 0 0 var(--aui-warn);
-  }
-
   /* Files stack into one list. */
   .aui-stack > [data-aui="file"] + [data-aui="file"] {
     margin-top: calc(-0.625 * var(--aui-gap));
