@@ -19257,14 +19257,20 @@ components:
       required: [name, bytes, count]
       properties:
         name: {type: string}
-        bytes: {type: integer, format: int64}
+        bytes:
+          description: Storage allocation charged to the scope; every artifact counts at least one byte.
+          type: integer
+          format: int64
         count: {type: integer}
     StorageUsage:
       description: What the workspace has published, against what it is allowed.
       type: object
       required: [used_bytes, count, limit_bytes, by_project, by_agent]
       properties:
-        used_bytes: {type: integer, format: int64}
+        used_bytes:
+          description: Storage allocation charged to the workspace; every artifact counts at least one byte.
+          type: integer
+          format: int64
         count: {type: integer}
         limit_bytes:
           description: The workspace's storage limit, or null when it has none.
@@ -20418,7 +20424,7 @@ components:
           type: integer
           format: int64
         max_storage:
-          description: Bytes.
+          description: Published-file allocation bytes; every artifact counts at least one byte.
           type: integer
           format: int64
         max_clients: {type: integer}
