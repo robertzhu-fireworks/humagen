@@ -1965,6 +1965,23 @@ not selected. Absent when none is selected.
   updated_at: string;
 }
 
+export interface ProjectActionItem {
+  id: string;
+  source_run: string;
+  thread: string;
+  title: string;
+  text: string;
+  agent?: string;
+  state?: string;
+  run_status?: string;
+  can_start: boolean;
+}
+
+export interface ProjectActionItems {
+  items: ProjectActionItem[];
+  next: string;
+}
+
 export interface ProjectRollup {
   project: string;
   since: string;
@@ -7604,6 +7621,10 @@ export interface ListRunEventsResponse {
 export interface ListThreadsResponse {
   threads: ThreadSummary[];
   next: string | null;
+}
+
+export interface AssignProjectActionItemBody {
+  agent: string;
 }
 
 export interface DiscoverWorkspaceResponse {

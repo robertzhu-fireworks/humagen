@@ -153,8 +153,6 @@ test("a workspace settings save never carries the router, so it cannot put back 
       onSection={noop}
       onPrefs={noop}
       onWorkspace={noop}
-      onOpenProjects={noop}
-      onOpenWorkspace={noop}
     />,
   );
   fireEvent.click(screen.getByRole("switch", { name: "Carry the conversation forward" }));

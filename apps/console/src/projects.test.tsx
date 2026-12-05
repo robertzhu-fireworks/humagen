@@ -342,7 +342,7 @@ test("the picker shows each project's path and kind, and searches its customer",
   assert.equal(projectLabel("Field", tree), "Field engineering");
 });
 
-test("settings no longer edit projects: the workspace section links to Projects and to the workspace itself", () => {
+test("workspace settings leave project navigation on the Projects page", () => {
   const me: Me = {
     principal: { subject: "ada", tenant: "acme", kind: "user", name: "Ada", roles: ["admin"] },
     permissions: ["agents:write"],
@@ -377,14 +377,11 @@ test("settings no longer edit projects: the workspace section links to Projects 
       onSection={noop}
       onPrefs={noop}
       onWorkspace={noop}
-      onOpenProjects={noop}
-      onOpenWorkspace={noop}
     />,
   );
   assert.doesNotMatch(out, /Add Project/);
   assert.doesNotMatch(out, /No projects yet/);
-  assert.match(out, /href="\/projects"[^>]*>Open Projects</);
-  assert.match(out, /href="\/projects\/~"[^>]*>Open the Workspace</);
+  assert.doesNotMatch(out, /Open Projects|Open the Workspace|Your workspace, your infrastructure/);
 });
 
 test("every kind of change in a project's history reads as words", () => {

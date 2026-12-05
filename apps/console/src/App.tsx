@@ -1782,8 +1782,6 @@ function Console({
                       onPrefs={setPrefs}
                       onWorkspace={setWorkspace}
                       projects={projectNames}
-                      onOpenProjects={() => go({ page: "projects" })}
-                      onOpenWorkspace={() => openProject("")}
                     />
                   )}
                 </>

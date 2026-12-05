@@ -34,6 +34,7 @@ import type {
   ArchiveThreadBody,
   Artifact,
   ArtifactSave,
+  AssignProjectActionItemBody,
   Assignment,
   AssignmentInput,
   AttachKnowledgeSourceBody,
@@ -213,6 +214,8 @@ import type {
   Preferences,
   PreviewJoinResponse,
   PreviewSourceLinkRulesResponse,
+  ProjectActionItem,
+  ProjectActionItems,
   ProjectAgentsInput,
   ProjectAgentsView,
   ProjectContext,
@@ -4874,6 +4877,54 @@ here too (429).
     let path = "/api/threads/{id}/messages";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     return this.rawRequest<ThreadPosted>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Each page scans the next 24 project threads. Duplicate next actions in a thread share one assignment. Use the returned cursor even when the current page has no items. */
+  async listProjectActionItems(name: string, before?: string, options?: RequestOptions): Promise<ProjectActionItems> {
+    let path = "/api/projects/{name}/action-items";
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (before !== undefined && before !== null) _q.set("before", String(before));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.request<ProjectActionItems>("GET", path, {
+      ...options,
+    });
+  }
+
+  async listProjectActionItemsRaw(name: string, before?: string, options?: RequestOptions): Promise<ApiResponse<ProjectActionItems>> {
+    let path = "/api/projects/{name}/action-items";
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (before !== undefined && before !== null) _q.set("before", String(before));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.rawRequest<ProjectActionItems>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** Send a recorded next action to an eligible agent in its source thread */
+  async assignProjectActionItem(name: string, run: string, body: AssignProjectActionItemBody, options?: RequestOptions): Promise<ProjectActionItem> {
+    let path = "/api/projects/{name}/action-items/{run}/assign";
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    path = path.replace("{run}", encodeURIComponent(String(run)));
+    return this.request<ProjectActionItem>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async assignProjectActionItemRaw(name: string, run: string, body: AssignProjectActionItemBody, options?: RequestOptions): Promise<ApiResponse<ProjectActionItem>> {
+    let path = "/api/projects/{name}/action-items/{run}/assign";
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    path = path.replace("{run}", encodeURIComponent(String(run)));
+    return this.rawRequest<ProjectActionItem>("POST", path, {
       body,
       contentType: "application/json",
       ...options,
