@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { VoiceProvider } from "./api.ts";
 import { stubFetch } from "./dom.ts";
-import { VoiceSettings } from "./VoiceSettings.tsx";
+import { type VoiceProvider, VoiceSettings } from "./VoiceSettings.tsx";
 
 // Workspace settings › Voice: the workspace's voice provider, off until set up.
 

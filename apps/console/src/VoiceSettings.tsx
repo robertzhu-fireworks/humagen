@@ -2,21 +2,62 @@ import { defaultCopy } from "@humagen/components";
 import { MicIcon } from "@humagen/renderweb";
 import { NativeSelect } from "@humagen/renderweb/ui/native-select";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import {
-  ApiError,
-  api,
-  type VoiceCheck,
-  type VoiceKind,
-  type VoiceKindName,
-  type VoicePrice,
-  type VoiceProvider,
-  type VoiceProviderInput,
-  type VoiceProviderView,
-} from "./api.ts";
+import { ApiError, call, type VoiceKindName } from "./api.ts";
 import { Pill } from "./cards.tsx";
 import { button, card, field, Label, Problem, primary } from "./ui.tsx";
 import { forgetVoiceSettings } from "./useVoiceNotes.ts";
 import { dollarsToMicros, microsToDollars } from "./voicePrice.ts";
+
+/** What a voice provider charges, in micro-USD. */
+type VoicePrice = {
+  hear_per_hour: number;
+  min_seconds: number;
+  speak_per_million_chars: number;
+};
+export type VoiceProvider = {
+  kind: VoiceKindName;
+  model: string;
+  speech_model: string;
+  voice: string;
+  price: VoicePrice;
+  key_ref?: string;
+  key_stored: boolean;
+  set_by: string;
+  set_at: string;
+};
+type VoiceProviderInput = {
+  kind: VoiceKindName;
+  model?: string;
+  speech_model?: string;
+  voice?: string;
+  price?: VoicePrice;
+  key_ref?: string;
+  key?: string;
+};
+type VoiceKind = {
+  kind: VoiceKindName;
+  model: string;
+  speech_model: string;
+  voice: string;
+  voices: string[];
+  price: VoicePrice;
+};
+type VoiceProviderView = {
+  provider?: VoiceProvider;
+  kinds: VoiceKind[];
+  blocked_by_policy?: boolean;
+};
+type VoiceCheck = { audio: string; media_type: string; heard: string; cost_micros: number };
+
+const voiceProviderAPI = {
+  /** The workspace's voice provider, if any, and the kinds it can be. */
+  voiceProvider: () => call<VoiceProviderView>("GET", "/api/voice/provider"),
+  setVoiceProvider: (input: VoiceProviderInput) =>
+    call<VoiceProvider>("PUT", "/api/voice/provider", input),
+  deleteVoiceProvider: () => call<void>("DELETE", "/api/voice/provider"),
+  /** Speaks a sample with the provider and hears it back. */
+  checkVoiceProvider: () => call<VoiceCheck>("POST", "/api/voice/provider/check"),
+};
 
 const words = defaultCopy.voiceSettings;
 const kindName = (kind: string) => words.kinds[kind] ?? kind;
@@ -46,7 +87,7 @@ export function VoiceSettings({ canEdit }: { canEdit: boolean }) {
   const player = useRef<HTMLAudioElement | null>(null);
 
   const load = useCallback(() => {
-    api
+    voiceProviderAPI
       .voiceProvider()
       .then(setView)
       .catch((e) =>
@@ -62,7 +103,7 @@ export function VoiceSettings({ canEdit }: { canEdit: boolean }) {
   const tryVoice = () => {
     setCheck("checking");
     setCheckProblem(null);
-    api
+    voiceProviderAPI
       .checkVoiceProvider()
       .then((c) => {
         setCheck(c);
@@ -81,7 +122,7 @@ export function VoiceSettings({ canEdit }: { canEdit: boolean }) {
   };
   const turnOff = () => {
     setProblem(null);
-    api
+    voiceProviderAPI
       .deleteVoiceProvider()
       .then(() => {
         setConfirming(false);
@@ -269,7 +310,7 @@ function VoiceForm({
     if (keyWay === "value" && key.trim()) input.key = key.trim();
     if (keyWay === "env" && keyRef.trim()) input.key_ref = keyRef.trim();
     setBusy(true);
-    api
+    voiceProviderAPI
       .setVoiceProvider(input)
       .then(onSaved)
       .catch((err) => setProblem(message(err, words.saveFailed)))
