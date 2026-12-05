@@ -70,7 +70,7 @@ func (p *Platform) sourceSearchTool(req runtime.Request) saigetypes.Tool {
 				mode = string(cfg.Mode)
 			}
 			if !src.RequiresUpstreamRead() && (src.Lifecycle == nil || src.Lifecycle.Mode != knowledge.Live) {
-				hits, err = p.Knowledge.SearchForScopes(req.Tenant, []string{name}, query, 8, "", map[string]*knowledge.SourceConfig{name: expected})
+				hits, err = p.Knowledge.SearchForScopesContext(p.modelQueryContext(ctx), req.Tenant, []string{name}, query, 8, "", map[string]*knowledge.SourceConfig{name: expected})
 				if err != nil {
 					return "", err
 				}

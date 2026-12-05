@@ -81,6 +81,9 @@ spec:
           args:
             - serve
             - -f=/etc/humagen/humagen.yaml
+            {{- if (default dict .Values.development).tailscaleSignIn }}
+            - -development-tailscale-sign-in
+            {{- end }}
             {{- if $loopback }}
             # Only kubectl port-forward (development) or the Tailscale proxy
             # container (tailscale) reaches the pod's loopback.
@@ -98,12 +101,22 @@ spec:
             {{- range .Values.extraArgs }}
             - {{ . | quote }}
             {{- end }}
+            {{- if (default dict .Values.dataGuard).enabled }}
+            - -require-embedding-guard
+            - -require-chat-guard
+            {{- end }}
           env:
             # The workspace lives under the user cache directory, on the volume.
             - name: HOME
               value: /var/lib/humagen
             - name: XDG_CACHE_HOME
               value: /var/lib/humagen/cache
+            {{- if (default dict .Values.dataGuard).enabled }}
+            - name: HUMAGEN_DATA_GUARD_URL
+              value: {{ printf "https://%s:8443" (include "humagen.dataGuardName" .) | quote }}
+            - name: HUMAGEN_DATA_GUARD_TLS
+              value: /var/run/humagen/guard-tls
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -160,6 +173,11 @@ spec:
             - name: config
               mountPath: /etc/humagen
               readOnly: true
+            {{- if (default dict .Values.dataGuard).enabled }}
+            - name: guard-client-tls
+              mountPath: /var/run/humagen/guard-tls
+              readOnly: true
+            {{- end }}
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -195,6 +213,12 @@ spec:
             name: {{ $fullname }}-tailscale-proxy
         - name: tailscale-state
           emptyDir: {}
+        {{- end }}
+        {{- if (default dict .Values.dataGuard).enabled }}
+        - name: guard-client-tls
+          secret:
+            secretName: {{ required "dataGuard.clientTLSSecret is required" .Values.dataGuard.clientTLSSecret }}
+            defaultMode: 0440
         {{- end }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}

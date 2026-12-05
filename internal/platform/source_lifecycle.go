@@ -96,6 +96,9 @@ func (p *Platform) ConnectSource(who auth.Principal, name, ref string) error {
 	if readErr != nil {
 		return knowledge.ErrNotFound
 	}
+	if p.cfg.RequirePrimaryPerson {
+		return errCredentialConsent
+	}
 	if who.Kind == auth.Machine || who.Subject == "" || !p.refAllowed(who.Tenant, who.Subject, ref) {
 		return errPersonRef
 	}

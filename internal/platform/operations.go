@@ -365,7 +365,13 @@ func (t *operationTool) ownApproval(c saigetypes.ToolCallPart) (native.ApprovalR
 	if t.decision() != operations.Ask {
 		return native.ApprovalRequest{}, false
 	}
-	return native.ApprovalRequest{Prompt: allowPrompt(ApprovalCall{Request: t.req, Tool: t.Definition().Name, Call: c}), Approvers: t.p.agentApprovers(t.req), SelfApproval: t.req.Definition.Spec.SelfApproval, ExpiresIn: policyApprovalWait}, true
+	q := ApprovalCall{Request: t.req, Tool: t.Definition().Name, Call: c}
+	if personal, ok := t.Tool.(*personServerTool); ok {
+		if _, named := personal.Tool.(*projectAccountTool); named {
+			return native.ApprovalRequest{Prompt: personal.approvalPrompt(q), Approvers: []string{personal.person}, SelfApproval: true, ExpiresIn: policyApprovalWait}, true
+		}
+	}
+	return native.ApprovalRequest{Prompt: allowPrompt(q), Approvers: t.p.agentApprovers(t.req), SelfApproval: t.req.Definition.Spec.SelfApproval, ExpiresIn: policyApprovalWait}, true
 }
 
 // policyApprovalWait is how long a call the action policy, or the caller's

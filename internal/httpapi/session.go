@@ -17,6 +17,8 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/authz"
+	"github.com/urmzd/humagen/pkg/people"
 )
 
 const (
@@ -36,8 +38,9 @@ type Authn struct {
 	// Dev, when set, is who every request is. It exists so the platform can
 	// be previewed before an identity provider is configured, and the server
 	// refuses to start with it on anything but a loopback address.
-	Dev   *auth.Principal
-	proxy *proxyAuth
+	Dev     *auth.Principal
+	proxy   *proxyAuth
+	primary *primarySignIn
 
 	Verifier *auth.Verifier
 	OAuth    *oauth2.Config
@@ -57,8 +60,9 @@ type Authn struct {
 }
 
 type session struct {
-	who     auth.Principal
-	expires time.Time
+	credentials map[string]credentialConsent
+	who         auth.Principal
+	expires     time.Time
 }
 
 // addSession sweeps expired sessions and bounds the live principal records
@@ -112,10 +116,12 @@ func (a *Authn) trimSessions(keep string, limit int, matches func(session) bool)
 
 // login is one sign-in in flight, keyed by its state parameter.
 type login struct {
-	nonce    string
-	verifier string
-	returnTo string
-	expires  time.Time
+	credential *credentialChallenge
+	started    time.Time
+	nonce      string
+	verifier   string
+	returnTo   string
+	expires    time.Time
 }
 
 // NewAuthn returns an authenticator for a verified identity provider.
@@ -184,8 +190,61 @@ func token() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
+// UsePrimarySignIn binds verified people to persistent IDs before they reach a route.
+func (a *Authn) UsePrimarySignIn(store *people.Store) {
+	issuer := ""
+	switch {
+	case a.Verifier != nil:
+		issuer = a.Verifier.Issuer()
+	case a.proxy != nil && a.proxy.reason == "iap":
+		issuer = "https://accounts.google.com"
+	}
+	a.primary = &primarySignIn{issuer: issuer, store: store}
+}
+
+type primarySignIn struct {
+	issuer string
+	store  *people.Store
+}
+
+func (a *Authn) bindPerson(ctx context.Context, who auth.Principal) (auth.Principal, error) {
+	if a.primary == nil {
+		return who, nil
+	}
+	if who.Kind == auth.Machine && !strings.HasPrefix(who.Subject, "person:") {
+		return who, nil
+	}
+	if who.Kind != auth.User || a.primary.store == nil {
+		return auth.Principal{}, auth.ErrUnauthenticated
+	}
+	issuer, subject := a.primary.issuer, who.Subject
+	if a.proxy != nil {
+		var ok bool
+		subject, ok = strings.CutPrefix(subject, "iap:accounts.google.com:")
+		if !ok {
+			return auth.Principal{}, auth.ErrUnauthenticated
+		}
+	}
+	id, err := a.primary.store.SignIn(ctx, who.Tenant, issuer, subject)
+	if err != nil {
+		return auth.Principal{}, err
+	}
+	policy := who.Policy()
+	person := auth.Principal{Subject: id, Tenant: who.Tenant, Kind: auth.User, Name: who.Name, Email: who.Email,
+		Roles: policy.Roles(authz.Identity{Tenant: who.Tenant, Subject: id})}
+	return person.WithPolicy(policy), nil
+}
+
 // Authenticate identifies the caller, or returns auth.ErrUnauthenticated.
 func (a *Authn) Authenticate(r *http.Request) (auth.Principal, error) {
+	who, err := a.verified(r)
+	if err != nil {
+		return auth.Principal{}, err
+	}
+	return a.bindPerson(r.Context(), who)
+}
+
+func (a *Authn) verified(r *http.Request) (auth.Principal, error) {
 	if a.Dev != nil {
 		return *a.Dev, nil
 	}
@@ -200,7 +259,14 @@ func (a *Authn) Authenticate(r *http.Request) (auth.Principal, error) {
 		if a.Verifier == nil {
 			return auth.Principal{}, auth.ErrUnauthenticated
 		}
-		return a.Verifier.Bearer(r.Context(), raw)
+		who, err := a.Verifier.Bearer(r.Context(), raw)
+		if err != nil {
+			return auth.Principal{}, err
+		}
+		if a.primary != nil && (who.Kind != auth.Machine || len(who.Scopes) == 0) {
+			return auth.Principal{}, auth.ErrUnauthenticated
+		}
+		return who, nil
 	}
 	c, err := r.Cookie(a.cookieName("humagen_session"))
 	if err != nil {
@@ -226,31 +292,32 @@ func (a *Authn) handleLogin(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusFound)
 		return
 	}
-	state, nonce, verifier := token(), token(), oauth2.GenerateVerifier()
+	http.Redirect(w, r, a.loginURL(w, login{returnTo: safeReturn(r.URL.Query().Get("return_to"))}), http.StatusFound)
+}
+
+// loginURL records the challenge before returning the configured issuer URL.
+func (a *Authn) loginURL(w http.ResponseWriter, l login) string {
+	state := token()
+	l.nonce, l.verifier = token(), oauth2.GenerateVerifier()
+	l.started = a.clock()
+	l.expires = l.started.Add(loginTTL)
 	a.mu.Lock()
 	if a.logins == nil {
 		a.logins = map[string]login{}
 	}
-	now := a.clock()
-	for k, l := range a.logins {
-		if now.After(l.expires) {
+	for k, old := range a.logins {
+		if !l.started.Before(old.expires) {
 			delete(a.logins, k)
 		}
 	}
-	a.logins[state] = login{
-		nonce: nonce, verifier: verifier,
-		returnTo: safeReturn(r.URL.Query().Get("return_to")),
-		expires:  now.Add(loginTTL),
-	}
+	a.logins[state] = l
 	a.mu.Unlock()
-
-	// The state also goes in a cookie, so the callback can tell that the
-	// browser finishing the flow is the browser that started it.
 	a.setCookie(w, "humagen_login", state, loginTTL)
-	http.Redirect(w, r, a.OAuth.AuthCodeURL(state,
-		oauth2.SetAuthURLParam("nonce", nonce),
-		oauth2.S256ChallengeOption(verifier),
-	), http.StatusFound)
+	opts := []oauth2.AuthCodeOption{oauth2.SetAuthURLParam("nonce", l.nonce), oauth2.S256ChallengeOption(l.verifier)}
+	if l.credential != nil {
+		opts = append(opts, oauth2.SetAuthURLParam("max_age", "0"), oauth2.SetAuthURLParam("prompt", "login"))
+	}
+	return a.OAuth.AuthCodeURL(state, opts...)
 }
 
 // handleCallback finishes a sign-in.
@@ -291,6 +358,14 @@ func (a *Authn) handleCallback(w http.ResponseWriter, r *http.Request) {
 		a.signInProblem(w, r, "unverified", "sign-in could not be verified", http.StatusForbidden)
 		return
 	}
+	if l.credential != nil {
+		a.finishCredentialChallenge(w, r, who, l.credential)
+		return
+	}
+	if _, err := a.bindPerson(r.Context(), who); err != nil {
+		http.Error(w, "sign-in could not be recorded", http.StatusServiceUnavailable)
+		return
+	}
 	id := token()
 	a.addSession(id, who, a.clock())
 	a.setCookie(w, "humagen_session", id, sessionTTL)
@@ -305,6 +380,9 @@ func (a *Authn) exchange(ctx context.Context, code string, l login) (auth.Princi
 	raw, _ := tok.Extra("id_token").(string)
 	if raw == "" {
 		return auth.Principal{}, errors.New("httpapi: provider returned no id token")
+	}
+	if l.credential != nil {
+		return a.Verifier.FreshIDToken(ctx, raw, l.nonce, l.started, a.clock())
 	}
 	return a.Verifier.IDToken(ctx, raw, l.nonce)
 }

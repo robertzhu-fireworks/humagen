@@ -52,6 +52,9 @@ func TestADocumentsTextIsReplacedInPlaceFromTheDigestItWasReadWith(t *testing.T)
 	// the other wrote stays.
 	text := "Refunds are issued within five days."
 	renamed := want(t, f, ana, "PUT", path+"/text", `{"title":"Refunds, renamed","text":"`+text+`","digest":"`+digest+`"}`, http.StatusOK)
+	if renamed["updated_by"] == nil || renamed["updated_by"] != doc["added_by"] {
+		t.Fatal("replacement did not record its authenticated editor")
+	}
 	if renamed["digest"] == digest || renamed["id"] != id {
 		t.Fatalf("a rename left the digest as it was: %v", renamed)
 	}

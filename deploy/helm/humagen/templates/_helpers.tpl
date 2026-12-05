@@ -64,13 +64,19 @@ development, is omitted the same way. */}}
 {{- $proxy := (($.Values.tailscale | default dict).proxy | default dict).enabled | default false -}}
 {{- if and $loopback (has $kind (list "dev" "mock")) -}}
 {{- else if and (eq $kind "tailscale") $proxy (not $loopback) -}}
+{{- if ne (($.Values.development | default dict).tailscaleSignIn | default false) true -}}
+{{- fail "Tailscale sign-in requires development.tailscaleSignIn=true on a local cluster; use IAP or OIDC for deployment sign-in" -}}
+{{- end -}}
 {{- else if eq $kind "tailscale" -}}
 {{- fail "system.spec.auth.kind=tailscale trusts the identity headers a proxy on the pod's loopback sets: turn on tailscale.proxy, a Tailscale proxy container in the pod, and leave development.loopback off" -}}
 {{- else if has $kind (list "dev" "mock") -}}
-{{- fail (printf "system.spec.auth.kind=%s trusts loopback and cannot serve a pod; use oidc, tailscale with tailscale.proxy, or development.loopback on a local cluster for dev and mock. An empty kind means dev" $kind) -}}
+{{- fail (printf "system.spec.auth.kind=%s trusts loopback and cannot serve a pod; use OIDC or enable development.loopback on a local cluster for dev and mock. An empty kind means dev" $kind) -}}
 {{- end -}}
-{{- if and $proxy (ne $kind "tailscale") -}}
-{{- fail "tailscale.proxy is only for system.spec.auth.kind=tailscale" -}}
+{{- if and (eq $kind "iap") (not $proxy) -}}
+{{- fail "IAP requires a proxy in the pod to forward signed requests to the loopback listener" -}}
+{{- end -}}
+{{- if and $proxy (not (has $kind (list "tailscale" "iap" "oidc"))) -}}
+{{- fail "the proxy requires IAP, OIDC, or explicit local Tailscale sign-in" -}}
 {{- end -}}
 {{/* The bus follows the stores: on Postgres, events go to a table on the
 same database. A bus kind set in the values wins. */}}
@@ -205,12 +211,12 @@ several platforms, browser.workspace says which. Empty when the browser is off.
 
 {{/*
 "true" when humagen listens on the pod's loopback only: development.loopback,
-or tailscale sign-in behind the proxy container. The kubelet cannot reach
+or the configured proxy container. The kubelet cannot reach
 that listener, so the probes run inside the pod.
 */}}
 {{- define "humagen.loopback" -}}
-{{- $kind := ((.Values.system | default dict).spec | default dict).auth | default dict | dig "kind" "" -}}
-{{- if or (((.Values.development | default dict).loopback) | default false) (eq $kind "tailscale") -}}true{{- end -}}
+{{- $proxy := ((.Values.tailscale | default dict).proxy | default dict).enabled | default false -}}
+{{- if or (((.Values.development | default dict).loopback) | default false) $proxy -}}true{{- end -}}
 {{- end -}}
 
 {{/* The blobs kind the spec selects; humagen's default is disk. */}}
@@ -325,4 +331,8 @@ state at tailscale.proxy.stateDir.
     {{- with $p.volumeMounts }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+{{- end -}}
+
+{{- define "humagen.dataGuardName" -}}
+{{ printf "%s-data-guard" (include "humagen.fullname" . | trunc 52 | trimSuffix "-") }}
 {{- end -}}

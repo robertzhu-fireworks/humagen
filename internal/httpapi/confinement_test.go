@@ -63,6 +63,7 @@ const repositorySkillImportPath = "/api/clients/{id}/repositories/{owner}/{repo}
 
 // hidden is what one workspace holds that an outsider must not see.
 type hidden struct {
+	credentialID            string
 	session, sessionMessage string
 	// sessionNote is a note the hidden session keeps for its agents.
 	sessionNote                                                   string
@@ -130,14 +131,17 @@ const slackMachine = "svc-slack-acme"
 
 func confined(t *testing.T) *fixture {
 	t.Helper()
-	return newFixtureWith(t, platform.Config{
-		OfflineHooks: true,
+	cfg, enroll := namedCredentialFixture(t)
+	f := newFixtureWith(t, platform.Config{
+		ConnectionAuth: cfg, OfflineHooks: true,
 		Ext: platform.Extensions{ToolProviders: []platform.ToolProviderSeed{{Provider: toolprovider.Provider{
 			Tenant: "acme", Name: canaryProvider, Transport: toolprovider.TransportHTTP,
 			Endpoint: "https://issues.example.com/mcp", CredentialScope: toolprovider.ScopePerson,
 		}}}},
 		CredentialRefs: map[string][]string{"acme": {"op://People/{subject}/"}},
 	})
+	enroll(f.p.ConnectionAuth, "acme", "00u-ana")
+	return f
 }
 
 // canaryProvider is the tool that acts as each person in acme. It is the
@@ -630,6 +634,9 @@ func (h hidden) unplaced(path, param string) bool {
 		// naming one names nothing the hidden workspace holds.
 		return true
 	}
+	if strings.Contains(path, "{credential_id}") {
+		return false
+	}
 	if h.private {
 		if strings.HasPrefix(path, "/api/sessions/") || strings.HasPrefix(path, "/api/messages/") {
 			return false
@@ -767,7 +774,12 @@ func (h hidden) value(path, param string) (string, bool) {
 		// A user id on the hidden client's surface; the client itself is
 		// what an outsider cannot find.
 		return "U01HIDDEN", prefix("/api/clients/")
+	case "credential_id":
+		return h.credentialID, h.credentialID != ""
 	case "provider":
+		if strings.Contains(path, "{credential_id}") {
+			return "notion", true
+		}
 		return h.provider, true
 	case "owner", "repo":
 		// A repository of the hidden client: the client is what is hidden,
@@ -1089,6 +1101,17 @@ func TestAnOutsiderChangesNothingHidden(t *testing.T) {
 
 func sweepWrites(t *testing.T, f *fixture, owner, outsider string, h hidden) {
 	t.Helper()
+	accounts, err := f.p.ConnectionAuth.Credentials(t.Context(), "acme", "00u-ana")
+	if err != nil || len(accounts) != 1 {
+		t.Fatalf("hidden OAuth accounts=%d, error=%v", len(accounts), err)
+	}
+	h.credentialID = accounts[0].ID
+	defer func() {
+		after, err := f.p.ConnectionAuth.Credentials(t.Context(), "acme", "00u-ana")
+		if err != nil || len(after) != 1 || after[0].ID != h.credentialID {
+			t.Error("an outsider changed the owner's credential", err)
+		}
+	}()
 	s := loadSpec(t)
 	norm := func(swaps map[string]string, v string) string {
 		for real, g := range swaps {
@@ -1131,6 +1154,8 @@ func sweepWrites(t *testing.T, f *fixture, owner, outsider string, h hidden) {
 			body = ""
 		}
 		switch op.path {
+		case "/api/me/tool-servers/review/{credential_id}":
+			body = `{"name":"notion","url":"https://mcp.notion.com/mcp","oauth":"notion"}`
 		case repositorySkillImportPath:
 			body = fmt.Sprintf(`{"project":%q,"sha":%q,"hash":%q}`, projects.RootAddress, strings.Repeat("a", 40), "sha256:"+strings.Repeat("a", 64))
 		case "/api/threads/{id}/files/content":

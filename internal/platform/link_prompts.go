@@ -173,7 +173,7 @@ func (p *Platform) consoleURL(path string) string {
 // configured, once per conversation.
 func (p *Platform) slackNotLinked(c clients.Client, team, user, channel, thread string) (string, bool) {
 	current, enabled := p.currentInstallation(c)
-	if !enabled || !p.ConnectionAuth.Available(SlackAccount) || current.Identity.Team == "" || team != current.Identity.Team || user == "" || channel == "" {
+	if p.cfg.RequirePrimaryPerson || !enabled || !p.ConnectionAuth.Available(SlackAccount) || current.Identity.Team == "" || team != current.Identity.Team || user == "" || channel == "" {
 		return "", false
 	}
 	if _, err := p.Accounts.Get(current.Tenant, accounts.Slack, team, user); !errors.Is(err, accounts.ErrNotFound) {
@@ -192,7 +192,7 @@ func (p *Platform) slackNotLinked(c clients.Client, team, user, channel, thread 
 // the console's address.
 func (p *Platform) slackNotConnected(c clients.Client, team string) string {
 	current, enabled := p.currentInstallation(c)
-	if !enabled || !p.ConnectionAuth.Available(SlackAccount) || current.Identity.Team == "" || team != current.Identity.Team {
+	if p.cfg.RequirePrimaryPerson || !enabled || !p.ConnectionAuth.Available(SlackAccount) || current.Identity.Team == "" || team != current.Identity.Team {
 		return ""
 	}
 	return p.slackLinkNote(current.Tenant)
@@ -219,7 +219,7 @@ type commenter interface {
 // request, and linked no account in the workspace, how to link one, once in
 // that conversation. It posts beside the delivery, which never waits on it.
 func (s *surface) promptGitHubLink(st *seat, c clients.Client, login string, id int64, repo string, number int) {
-	if st.commenter == nil || id <= 0 || login == "" || number <= 0 || !c.AllowsOutcomes() || !s.p.ConnectionAuth.Available(GitHubAccount) || s.p.githubLinked(c.Tenant, id) {
+	if s.p.cfg.RequirePrimaryPerson || st.commenter == nil || id <= 0 || login == "" || number <= 0 || !c.AllowsOutcomes() || !s.p.ConnectionAuth.Available(GitHubAccount) || s.p.githubLinked(c.Tenant, id) {
 		return
 	}
 	owner, name, ok := strings.Cut(repo, "/")

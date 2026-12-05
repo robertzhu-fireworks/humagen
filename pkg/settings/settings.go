@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -51,6 +52,7 @@ var Declared = []Setting{
 	{"models", Ceiling},
 	{"call_depth", Ceiling},
 	{"tool_servers", Ceiling},
+	{"credentials", Ceiling},
 	{"egress", Ceiling},
 	{"model", Preference},
 	{"compaction_tokens", Preference},
@@ -72,6 +74,9 @@ const (
 // Ceilings bound a run. A list left out (nil) narrows nothing at its level;
 // an empty list allows nothing. Each is held by the strictest level.
 type Ceilings struct {
+	// Credentials holds opaque personal MCP credential IDs. The platform
+	// requires an explicit list on the run's project. Other levels can narrow it.
+	Credentials []string `json:"credentials,omitzero"`
 	// Tools are the tool names an agent's tools may keep, as an agent's
 	// tools list writes them ("mcp:<name>" for a provider's group). A tool
 	// the agent grants and this does not list is taken away for the run.
@@ -116,7 +121,7 @@ type Layer struct {
 // IsZero reports whether the layer says nothing.
 func (l Layer) IsZero() bool {
 	c := l.Ceilings
-	return c.Tools == nil && c.Models == nil && c.CallDepth == nil && c.ToolServers == nil && c.Egress == nil && l.Preferences == (Preferences{})
+	return c.Credentials == nil && c.Tools == nil && c.Models == nil && c.CallDepth == nil && c.ToolServers == nil && c.Egress == nil && l.Preferences == (Preferences{})
 }
 
 // Resolved is what a chain of layers gives a run. Its ceilings are the
@@ -160,6 +165,7 @@ func Resolve(workspace Layer, below ...Layer) Resolved {
 // allow, in a's order, and the lower call depth. Neither is changed.
 func Tighten(a, b Ceilings) Ceilings {
 	return Ceilings{
+		Credentials: intersect(a.Credentials, b.Credentials),
 		Tools:       intersect(a.Tools, b.Tools),
 		Models:      intersectModels(a.Models, b.Models),
 		CallDepth:   lower(a.CallDepth, b.CallDepth),
@@ -347,10 +353,20 @@ func lower(a, b *int) *int {
 	return &v
 }
 
+var credentialID = regexp.MustCompile(`^[A-Z2-7]{26,64}$`)
+
 // Check reports whether a layer can be kept: bounded lists of well-formed,
 // distinct entries and values in range.
 func (l Layer) Check() error {
 	c, p := l.Ceilings, l.Preferences
+	if err := checkList("credentials", c.Credentials, func(id string) error {
+		if !credentialID.MatchString(id) {
+			return errors.New("expected an opaque credential ID")
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
 	if err := checkList("tools", c.Tools, func(string) error { return nil }); err != nil {
 		return err
 	}

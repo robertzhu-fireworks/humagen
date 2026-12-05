@@ -67,10 +67,20 @@ func NewHashing(dims int) *Hashing {
 var _ Embedder = (*Hashing)(nil)
 
 // Dimensions is the width chosen at construction.
+func (h *Hashing) Destination() string { return "local:hashing" }
+
 func (h *Hashing) Dimensions() int { return h.dims }
 
 // Model names the algorithm and its width, both of which decide the space.
 func (h *Hashing) Model() string { return fmt.Sprintf("orchestration-hashing-v1/%d", h.dims) }
+
+// EmbedChecked checks the whole request before hashing it.
+func (h *Hashing) EmbedChecked(ctx context.Context, texts []string, check func() error) ([][]float32, error) {
+	if err := check(); err != nil {
+		return nil, err
+	}
+	return h.Embed(ctx, texts)
+}
 
 // Embed hashes each text. It never fails except on a cancelled context.
 func (h *Hashing) Embed(ctx context.Context, texts []string) ([][]float32, error) {
@@ -213,13 +223,35 @@ func NewHTTP(cfg HTTPConfig) (*HTTP, error) {
 	}
 	// A redirect changes the configured destination and can replay the POST body.
 	bound := *client
-	bound.CheckRedirect = refuseEmbeddingRedirect
+	bindEmbeddingClient(&bound)
 	return &HTTP{url: base, cfg: cfg, client: &bound}, nil
 }
 
 func refuseEmbeddingRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
+func bindEmbeddingClient(client *http.Client) {
+	client.CheckRedirect = refuseEmbeddingRedirect
+	next := client.Transport
+	if next == nil {
+		next = http.DefaultTransport
+	}
+	client.Transport = embeddingTransport{next}
+}
+
+// Suppress automatic body replays below the caller's per-request check.
+type embeddingTransport struct{ next http.RoundTripper }
+
+func (t embeddingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	send := req.Clone(req.Context())
+	send.GetBody = nil
+	return t.next.RoundTrip(send)
+}
+
+func noEmbeddingCheck() error { return nil }
+
 // Dimensions is the configured width.
+func (h *HTTP) Destination() string { return h.url }
+
 func (h *HTTP) Dimensions() int { return h.cfg.Dimensions }
 
 // Model is the provider's model name. The endpoint is not part of it: the same
@@ -228,8 +260,17 @@ func (h *HTTP) Model() string { return h.cfg.Model }
 
 // Embed sends texts in batches and returns their vectors in order.
 func (h *HTTP) Embed(ctx context.Context, texts []string) ([][]float32, error) {
+	return h.EmbedChecked(ctx, texts, noEmbeddingCheck)
+}
+
+// EmbedChecked calls check before each provider batch. A check failure
+// discards the results from any earlier batches.
+func (h *HTTP) EmbedChecked(ctx context.Context, texts []string, check func() error) ([][]float32, error) {
 	out := make([][]float32, 0, len(texts))
 	for batch := range slices.Chunk(texts, h.cfg.BatchSize) {
+		if err := check(); err != nil {
+			return nil, err
+		}
 		vectors, err := h.batch(ctx, batch)
 		if err != nil {
 			return nil, err

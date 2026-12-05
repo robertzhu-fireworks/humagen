@@ -155,9 +155,10 @@ func owner(subject string) string { return "person/" + subject }
 // agree, and it does not need pkg/state's single-writer lock. A write that
 // fails changes nothing it reports.
 type Store struct {
-	st      state.Store
-	kept    *state.Table[Credential]
-	secrets Secrets
+	st          state.Store
+	kept        *state.Table[Credential]
+	secrets     Secrets
+	checkPerson func(context.Context, string, string) error
 }
 
 // namespace is where records are kept. Within a tenant:
@@ -193,6 +194,17 @@ func Open(st state.Store, secrets Secrets) (*Store, error) {
 		st = state.NewMemory()
 	}
 	return &Store{st: st, kept: state.NewTable[Credential](st, namespace), secrets: secrets}, nil
+}
+
+// RequirePerson installs the deployment's lifecycle check before serving requests.
+func (s *Store) RequirePerson(check func(context.Context, string, string) error) {
+	s.checkPerson = check
+}
+func (s *Store) active(tenant, subject string) error {
+	if s.checkPerson == nil {
+		return nil
+	}
+	return s.checkPerson(context.Background(), tenant, subject)
 }
 
 // count reads a person's count and its version: 0 when they have none yet,
@@ -319,6 +331,9 @@ func (s *Store) put(tenant, subject string, c Credential) error {
 // had. A value is kept in Secrets; a reference replaces a value the person
 // had, which is then forgotten.
 func (s *Store) Put(tenant, subject, provider string, in Input, at time.Time) (Credential, error) {
+	if err := s.active(tenant, subject); err != nil {
+		return Credential{}, err
+	}
 	if err := checkWho(tenant, subject, provider); err != nil {
 		return Credential{}, err
 	}
@@ -378,6 +393,9 @@ func (s *Store) forget(tenant, who, provider string) error {
 // Get returns a person's credential for a provider. ok is false when they
 // have none.
 func (s *Store) Get(tenant, subject, provider string) (Credential, bool, error) {
+	if err := s.active(tenant, subject); err != nil {
+		return Credential{}, false, err
+	}
 	it, err := s.kept.Lookup(tenant, key(subject, provider))
 	if errors.Is(err, state.ErrNotFound) {
 		return Credential{}, false, nil
@@ -391,6 +409,9 @@ func (s *Store) Get(tenant, subject, provider string) (Credential, bool, error) 
 // List returns a person's credentials by provider name, never more than
 // MaxPerPerson.
 func (s *Store) List(tenant, subject string) ([]Credential, error) {
+	if err := s.active(tenant, subject); err != nil {
+		return nil, err
+	}
 	out, err := s.mine(tenant, subject)
 	if err != nil {
 		return nil, err
@@ -450,6 +471,9 @@ func (s *Store) Delete(tenant, subject, provider string) error {
 // MarkUsed records credential resolution by an agent before exposing it to a
 // provider. It never reads or copies the secret, and fails closed on durability.
 func (s *Store) MarkUsed(tenant, subject, provider string, at time.Time) error {
+	if err := s.active(tenant, subject); err != nil {
+		return err
+	}
 	if err := checkWho(tenant, subject, provider); err != nil {
 		return err
 	}

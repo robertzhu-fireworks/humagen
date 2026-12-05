@@ -25,6 +25,7 @@ import (
 	"github.com/urmzd/humagen/pkg/auth/authtest"
 	"github.com/urmzd/humagen/pkg/call"
 	"github.com/urmzd/humagen/pkg/credref"
+	"github.com/urmzd/humagen/pkg/speech"
 )
 
 func env(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
@@ -113,6 +114,9 @@ func TestOktaAlias(t *testing.T) {
 	}
 	if a.Verifier == nil || a.OAuth.ClientID != "web" || a.OAuth.RedirectURL != "https://humagen.example.com/auth/callback" {
 		t.Fatalf("Okta did not use the OIDC flow: %+v", a)
+	}
+	if !slices.Equal(a.OAuth.Scopes, []string{"openid", "profile", "email"}) {
+		t.Fatalf("primary sign-in requested unexpected scopes: %v", a.OAuth.Scopes)
 	}
 }
 
@@ -477,6 +481,8 @@ func TestIAPRefusesGrantsBeyondSubjects(t *testing.T) {
 		return pol
 	}
 	for _, grant := range []string{
+		`grant viewer to anyone`,
+		`grant viewer to subject "iap:accounts.google.com:1"`,
 		`grant viewer to email domain "urmzd.com"`,
 		`grant outside to email domain "contractor.example"`,
 		`grant viewer to group "ops"`,
@@ -488,7 +494,7 @@ func TestIAPRefusesGrantsBeyondSubjects(t *testing.T) {
 			t.Errorf("%s: %v", grant, err)
 		}
 	}
-	for _, grant := range []string{`grant viewer to subject "iap:accounts.google.com:1"`, `grant viewer to anyone`} {
+	for _, grant := range []string{`grant viewer to subject "person:ABCDEFGHIJKLMNOPQRSTUVWXYZ"`} {
 		c := base
 		c.policy = policy(grant)
 		_, stop, err := newAuthn(t.Context(), c)
@@ -563,10 +569,63 @@ func TestIAPPolicyIsCheckedForEveryRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := serve(Options{}, append([]string{"-role=worker", "-admin-group=ops"}, args...), serveDefaults{})
-	if err == nil || !strings.Contains(err.Error(), "group mapped to a role") {
+	if err == nil || !strings.Contains(err.Error(), "group role mappings") {
 		t.Errorf("an explicit group flag: %v", err)
 	}
-	if err := checkIAPPolicy(auth.DefaultPolicy(), false); err != nil {
+	if err := checkPersonPolicy(auth.DefaultPolicy(), false); err != nil {
 		t.Errorf("the built-in policy, the group flags' defaults: %v", err)
+	}
+}
+
+func TestIAPDeploymentKeepsPersonAndVoiceProtectionTogether(t *testing.T) {
+	policy := filepath.Join(t.TempDir(), "policy")
+	if err := os.WriteFile(policy, []byte("role viewer { allow read on * }\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(policyEnv, policy)
+	running := make(chan *platform.Platform, 1)
+	o := Options{Platform: func(c *platform.Config) error {
+		c.RequirePrimaryPerson = false
+		c.Speech = &speech.Fake{Text: "synthetic"}
+		return nil
+	}, running: func(p *platform.Platform) { running <- p }}
+	addr := serveFor(t, o, "-auth=iap", "-iap-audience=/projects/1/global/backendServices/2", "-public-url=https://platform.example.com", "-addr=127.0.0.1:0")
+	p := <-running
+	who := auth.Principal{Tenant: "default", Kind: auth.User, Subject: "synthetic"}
+	if _, err := p.BeginConnection(t.Context(), who, "drive"); !errors.Is(err, platform.ErrAccountInConsole) {
+		t.Fatalf("agent enrollment = %v", err)
+	}
+	if v := p.Voice(who.Tenant); v.Transcribe || v.Speak || v.Live || v.BrowserDictation {
+		t.Fatalf("voice = %+v", v)
+	}
+	resp, err := http.Get("http://" + addr + "/api/me")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized || !strings.Contains(resp.Header.Get("Permissions-Policy"), "microphone=()") {
+		t.Fatalf("unauthenticated status = %d, permissions = %q", resp.StatusCode, resp.Header.Get("Permissions-Policy"))
+	}
+}
+
+func TestTailscaleSignInRequiresLocalDevelopment(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "local.yaml")
+	system := "api_version: humagen/v1\nkind: System\nspec:\n  auth: {kind: tailscale, tenant: {fixed: acme}}\n  server: {public_url: 'https://humagen.example.ts.net'}\n"
+	if err := os.WriteFile(path, []byte(system), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, from := range [][]string{{"-auth=tailscale"}, {"-f", path}} {
+		for _, role := range []string{"api", "worker", "all"} {
+			args := append([]string{"-role=" + role}, from...)
+			err := serve(Options{}, args, serveDefaults{})
+			if err == nil || !strings.Contains(err.Error(), "requires -development-tailscale-sign-in") {
+				t.Fatalf("%v: %v", args, err)
+			}
+		}
+	}
+	// Development opt-in must preserve the loopback restriction.
+	err := serve(Options{}, []string{"-f", path, "-development-tailscale-sign-in", "-addr=0.0.0.0:8080"}, serveDefaults{})
+	if err == nil || !strings.Contains(err.Error(), "loopback") {
+		t.Fatalf("development on a public address: %v", err)
 	}
 }

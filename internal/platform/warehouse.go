@@ -255,6 +255,9 @@ func (p *Platform) SetCatalogLogin(who auth.Principal, name string, in CatalogLo
 	if err != nil {
 		return err
 	}
+	if p.cfg.RequirePrimaryPerson {
+		return errCredentialConsent
+	}
 	if !typedLogin(c.System) {
 		return fmt.Errorf("%w: %s signs in with its connection, not a typed login", catalog.ErrInvalid, c.System)
 	}
@@ -321,7 +324,7 @@ func (p *Platform) loginToken(tenant, person string, c catalog.Connector) func(c
 			}
 			return token, nil
 		}
-		if !typedLogin(c.System) {
+		if p.cfg.RequirePrimaryPerson || !typedLogin(c.System) {
 			return "", errNoLogin
 		}
 		id := catalogLoginID(c)

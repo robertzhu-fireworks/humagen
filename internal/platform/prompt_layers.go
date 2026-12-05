@@ -107,3 +107,17 @@ func withPromptLayers(req runtime.Request) (runtime.Request, error) {
 func promptPreview(l prompts.Layer) ContextLayer {
 	return ContextLayer{Kind: l.Kind + "_instructions", From: l.From, Text: l.Text, Version: l.Version, Budget: prompts.MaxLayerChars, Used: utf8.RuneCountInString(l.Text), Sent: true, Unit: "characters"}
 }
+
+// chatRequestContext omits routing metadata from the model's request. The
+// durable trigger and the operation's authorization context keep these fields.
+func chatRequestContext(meta map[string]string) map[string]string {
+	out := maps.Clone(meta)
+	for _, key := range []string{
+		prompts.MetaRequestedAt, runs.MetaThread, runs.MetaPrev, runs.MetaAsk,
+		runs.MetaPicked, runs.MetaProject, runs.MetaChannel, runs.MetaMessage,
+		runs.MetaWithin, metaKeepsNotes,
+	} {
+		delete(out, key)
+	}
+	return out
+}

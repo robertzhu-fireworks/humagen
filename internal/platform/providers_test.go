@@ -1,4 +1,4 @@
-package app
+package platform
 
 import (
 	"cmp"
@@ -388,7 +388,7 @@ func TestANativeWebSearchReachesEachProvidersRequest(t *testing.T) {
 				b.BaseURL = ""
 				t.Setenv("GOOGLE_GEMINI_BASE_URL", srv.URL)
 			}
-			n := nativeModel(b, (*modelWatch)(nil).declaredModel(c.kind, c.kind, b, keys))
+			n := DeclaredNativeModel(b, (*ModelFactories)(nil).DeclaredModel(c.kind, c.kind, b, keys))
 			if !slices.Equal(n.Allowed, []string{spec.NativeWebSearch}) {
 				t.Fatalf("allowed = %v", n.Allowed)
 			}
@@ -443,32 +443,10 @@ func TestANativeWebSearchReachesEachProvidersRequest(t *testing.T) {
 	}
 	t.Run("openai", func(t *testing.T) {
 		b := spec.ModelBlock{Key: &spec.Ref{Ref: "env:K"}, NativeTools: []string{spec.NativeWebSearch}}
-		if _, err := (*modelWatch)(nil).declaredModel("openai", "openai", b, keys)(tools)(native.Spec{Name: "a", Model: "gpt-5"}); err == nil || !strings.Contains(err.Error(), "cannot send native tools") {
+		if _, err := (*ModelFactories)(nil).DeclaredModel("openai", "openai", b, keys)(tools)(native.Spec{Name: "a", Model: "gpt-5"}); err == nil || !strings.Contains(err.Error(), "cannot send native tools") {
 			t.Fatalf("the openai provider built with a native tool: %v", err)
 		}
 	})
-}
-
-// Only a declared block that allows a native tool is offered to the platform
-// as a native model: default deny.
-func TestOnlyABlockThatAllowsANativeToolIsANativeModel(t *testing.T) {
-	cfg := spec.Config{Platforms: []spec.Platform{{Metadata: spec.Metadata{Name: "default"}, Spec: spec.PlatformSpec{Models: []spec.Model{
-		{Slot: spec.Slot{Kind: "google", Block: json.RawMessage(`{"key": {"ref": "env:K"}, "native_tools": ["web_search"]}`)}, ModelShared: spec.ModelShared{Name: "gemini"}},
-		{Slot: spec.Slot{Kind: "anthropic", Block: json.RawMessage(`{"key": {"ref": "env:K"}}`)}, ModelShared: spec.ModelShared{Name: "claude"}},
-	}}}}}
-	ext, err := fileExtensions(t.Context(), Options{}, cfg, credref.Resolver{LookupEnv: func(string) (string, bool) { return "k", true }}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ext.Providers["gemini"] == nil || ext.Providers["claude"] == nil {
-		t.Fatalf("providers = %v", ext.ProviderNames())
-	}
-	if _, ok := ext.Native["claude"]; ok {
-		t.Fatal("a block that allows no native tool is a native model")
-	}
-	if n, ok := ext.Native["gemini"]; !ok || !slices.Equal(n.Allowed, []string{spec.NativeWebSearch}) {
-		t.Fatalf("native = %+v", ext.Native)
-	}
 }
 
 // A model with a workload identity sends no key. Its turns share one access
@@ -556,9 +534,6 @@ func TestEveryWorkloadIdentityKindBuilds(t *testing.T) {
 		b := spec.ModelBlock{WorkloadIdentity: &c.w}
 		if p, err := modelProvider(c.kind, c.kind, b, none)(native.Spec{Name: "a", Model: "m"}); err != nil || p == nil {
 			t.Errorf("%s: %v", name, err)
-		}
-		if modelProbe(c.kind, b, none) != nil {
-			t.Errorf("%s: a probe would check a key the model does not have", name)
 		}
 	}
 	// A block the spec would refuse fails when a turn asks for it.

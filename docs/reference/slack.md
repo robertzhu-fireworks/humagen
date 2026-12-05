@@ -271,7 +271,7 @@ credential and the people it answers for:
 ```
 
 Under `tailscale` or `iap` sign-in the app's subject is `slack-app:<team id>`, such as
-`slack-app:T0123ABCD`, and a mapped person is `tailscale:<login>` or `iap:<sub>`
+`slack-app:T0123ABCD`, and a mapped person is `tailscale:<login>` locally or a `person:` ID under IAP
 (see [security](../architecture/security.md#identity-aware-proxy-google-signs-people-in)).
 
 **How the cards are drawn.** In a message, the app uses Slack's own blocks

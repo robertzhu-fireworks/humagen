@@ -1,28 +1,8 @@
-import { useEffect, useState } from "react";
-import { api } from "./api.ts";
+import { useVoiceSettings } from "./useVoiceNotes.ts";
 
-// Read once a page load. Null: the person may not use voice.
-let settings: Promise<boolean | null> | undefined;
-
-/**
- * Live voice, for someone who may use voice: whether this server has a realtime provider.
- * Undefined until known, and for someone who may not use voice at all. Only a session's
- * room reads it, so it is not part of what Home loads.
- */
+/** Whether live voice is available. Omit the control when all voice modes are off. */
 export function useLiveVoice(): boolean | undefined {
-  const [live, setLive] = useState<boolean>();
-  useEffect(() => {
-    let mounted = true;
-    settings ??= api
-      .voice()
-      .then((s) => s.live === true)
-      .catch(() => null);
-    void settings.then((v) => {
-      if (mounted && v !== null) setLive(v);
-    });
-    return () => {
-      mounted = false;
-    };
-  }, []);
-  return live;
+  const s = useVoiceSettings();
+  if (s && (s.live || s.speak || s.transcribe || s.browser_dictation === true))
+    return s.live === true;
 }

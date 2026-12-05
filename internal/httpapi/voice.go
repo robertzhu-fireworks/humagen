@@ -72,6 +72,10 @@ func (s *Server) correctSpoken(w http.ResponseWriter, r *http.Request, who auth.
 }
 
 func (s *Server) hearInSession(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	if s.P.VoiceEgressBlocked() {
+		fail(w, http.StatusForbidden, "the deployment data policy blocks voice")
+		return
+	}
 	audio, err := io.ReadAll(r.Body)
 	var tooBig *http.MaxBytesError
 	switch {
@@ -145,12 +149,13 @@ func (s *Server) voiceRefused(w http.ResponseWriter, who auth.Principal, err err
 // voiceProviderView is the workspace's voice provider, if it has one, and
 // the kinds it can be, with their defaults.
 type voiceProviderView struct {
-	Provider *platform.VoiceProvider `json:"provider,omitempty"`
-	Kinds    []platform.VoiceKind    `json:"kinds"`
+	BlockedByPolicy bool                    `json:"blocked_by_policy,omitempty"`
+	Provider        *platform.VoiceProvider `json:"provider,omitempty"`
+	Kinds           []platform.VoiceKind    `json:"kinds"`
 }
 
 func (s *Server) getVoiceProvider(w http.ResponseWriter, _ *http.Request, who auth.Principal) {
-	out := voiceProviderView{Kinds: platform.VoiceKinds()}
+	out := voiceProviderView{Kinds: platform.VoiceKinds(), BlockedByPolicy: s.P.VoiceEgressBlocked()}
 	if v, has := s.P.VoiceProvider(who.Tenant); has {
 		out.Provider = &v
 	}
@@ -219,6 +224,10 @@ func (s *Server) getVoice(w http.ResponseWriter, _ *http.Request, who auth.Princ
 }
 
 func (s *Server) transcribeVoice(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	if s.P.VoiceEgressBlocked() {
+		fail(w, http.StatusForbidden, "the deployment data policy blocks voice")
+		return
+	}
 	audio, err := io.ReadAll(r.Body)
 	var tooBig *http.MaxBytesError
 	switch {

@@ -51,7 +51,7 @@ func recordRunWith(t *testing.T, p *Platform, tenant, agent, person string, th t
 		t.Fatal(err)
 	}
 	id := fmt.Sprintf("run-%d", n)
-	meta := map[string]string{runs.MetaThread: th.ID}
+	meta := map[string]string{runs.MetaThread: th.ID, runs.MetaProject: th.Project}
 	if pinned != nil {
 		if err := runctx.Pin(meta, *pinned); err != nil {
 			t.Fatal(err)

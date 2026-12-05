@@ -476,3 +476,7 @@ jobs:
           fi
       - name: Typecheck and test the client
         run: make client-check
+      - name: Verify device vault with Chrome and virtual passkeys
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: pnpm --filter @humagen/client run test:device-vault

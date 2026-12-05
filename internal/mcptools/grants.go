@@ -214,6 +214,32 @@ func (g *Grants) Expand(ctx context.Context, tenant, grant string) (tools []saig
 	if err != nil {
 		return nil, true, fmt.Errorf("mcptools: grant %q: %w", grant, err)
 	}
+	if who != nil {
+		actor, _ := event.ActorFrom(ctx)
+		check := func(callCtx context.Context) error {
+			if current, ok := event.ActorFrom(callCtx); ok && keyOf(current) != who.key {
+				return ErrNoPersonCredential
+			}
+			live, err := g.store.GetProvider(callCtx, tenant, p.Name)
+			if err != nil {
+				return err
+			}
+			if live.Version != p.Version || live.Scope() != toolprovider.ScopePerson {
+				return ErrHeldBack
+			}
+			cred, err := g.persons.ResolvePerson(callCtx, tenant, live, actor)
+			if err != nil {
+				return err
+			}
+			if !who.cred.same(cred) {
+				return ErrNoPersonCredential
+			}
+			return nil
+		}
+		for _, tool := range ts.byName {
+			tool.checkPerson = check
+		}
+	}
 	return ts.All(), true, nil
 }
 

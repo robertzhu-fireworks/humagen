@@ -29,6 +29,8 @@ import (
 	"time"
 
 	"github.com/urmzd/humagen/internal/a2apeer"
+	"github.com/urmzd/humagen/internal/dataguard"
+	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/spec"
 	"github.com/urmzd/humagen/pkg/toolprovider"
@@ -121,8 +123,10 @@ var ErrForbidden = errors.New("platform: forbidden")
 // Config is what a running platform needs. Nothing here reads the environment,
 // so a test can build a second platform in the same process.
 type Config struct {
-	A2APeers       map[string]spec.A2APeer
-	A2ACredentials credref.Resolver
+	// RequirePrimaryPerson checks the durable sign-in before releasing personal credentials.
+	RequirePrimaryPerson bool
+	A2APeers             map[string]spec.A2APeer
+	A2ACredentials       credref.Resolver
 	// PublicURL is the configured canonical console URL for trusted backlinks.
 	// It is not an input accepted from an agent or webhook.
 	PublicURL string
@@ -252,10 +256,15 @@ type Config struct {
 	Blobs blob.Store
 	// Embedder gives knowledge passages vectors for hybrid search, filled in
 	// the background while Run runs. Nil keeps search lexical.
-	Embedder knowledge.Embedder
+	Embedder *dataguard.Embedding
+	// UnprotectedEmbedder is available only when the deployment permits unguarded model access.
+	UnprotectedEmbedder   knowledge.Embedder
+	RequireEmbeddingGuard bool
 	// Speech transcribes voice notes when a message arrives, before the run
 	// it starts (TranscribeVoiceNotes). Nil transcribes nothing.
 	Speech speech.Transcriber
+	// BlockVoiceEgress disables audio and speech providers until the guard supports local recognition.
+	BlockVoiceEgress bool
 	// VoiceBuild builds a workspace's voice provider from its kind. Nil is
 	// speech.New: groq or openai.
 	VoiceBuild VoiceBuild
@@ -308,6 +317,8 @@ type Config struct {
 	// ModelKinds builds the providers workspaces set up. With Build nil no
 	// workspace provider can run.
 	ModelKinds ModelKinds
+	// ProtectedChat accepts the trusted chat registry for this deployment.
+	ProtectedChat *ProtectedChat
 	// ShipBuiltins gives every workspace the platform's agents, each on the
 	// model chain it ships with (BuiltinChain). The server sets it.
 	ShipBuiltins bool
@@ -369,6 +380,7 @@ type Platform struct {
 	// unknownTurns notes, once per conversation, that a turn before one
 	// could not be read (completionPersonData).
 	unknownTurns     sync.Map
+	vaultRows        state.Store
 	surfaceRecords   *surfaceRecords
 	ConnectionAuth   *connectionauth.Manager
 	GitHubInstall    *githubinstall.Manager
@@ -660,6 +672,23 @@ type Platform struct {
 
 // New assembles a platform. Nothing runs until Run is called.
 func New(cfg Config) (*Platform, error) {
+	if cfg.UnprotectedEmbedder != nil && (cfg.RequirePrimaryPerson || cfg.RequireEmbeddingGuard || cfg.Embedder != nil) {
+		return nil, errors.New("knowledge.embedder: custom platform embedder lacks the deployment guard")
+	}
+	if cfg.Embedder != nil && !cfg.Embedder.Configured() {
+		return nil, errors.New("knowledge.embedder: incomplete deployment guard")
+	}
+	if cfg.RequirePrimaryPerson || cfg.ProtectedChat != nil {
+		if err := cfg.ProtectedChat.configure(&cfg); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.BlockVoiceEgress {
+		cfg.Speech = nil
+		cfg.Live = Live{}
+		cfg.VoiceBuild = nil
+	}
+
 	if err := spec.CheckA2APeers(cfg.A2APeers); err != nil {
 		return nil, fmt.Errorf("platform: %w", err)
 	}
@@ -911,7 +940,7 @@ func (p *Platform) executor(groups runtime.ToolGroupSource) (turn.Runtime, error
 	if p.cfg.Runtime != nil {
 		inner := sandbox.Sandboxed(p.cfg.Runtime, sandbox.Plane{Control: plane, Tools: tools},
 			sandbox.WithReplicas(p.slots()), sandbox.WithLogger(p.log))
-		return callExecutor{inner: inner, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood, reviewed: p.reviewedTurn}, nil
+		return callExecutor{checkPerson: p.checkTurnPerson, inner: inner, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood, reviewed: p.reviewedTurn}, nil
 	}
 	exec, err := runtime.NewSandbox(plane, tools, p.Agents.Resolver(),
 		runtime.WithCatalog(p.operationsCatalog(p.cfg.Ext.catalog(p.registryTools()), groups)),
@@ -937,7 +966,7 @@ func (p *Platform) executor(groups runtime.ToolGroupSource) (turn.Runtime, error
 	if err != nil {
 		return nil, fmt.Errorf("platform: sandbox: %w", err)
 	}
-	return callExecutor{inner: exec, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood, reviewed: p.reviewedTurn}, nil
+	return callExecutor{protectedChat: p.cfg.ProtectedChat != nil, checkPerson: p.checkTurnPerson, inner: exec, resolve: p.resolveRevision, repository: p.loadRepositoryGuidance, bind: p.bindOperationContext, release: p.releaseTurn, mentioned: p.callMentioned, entry: p.entryTurn, hear: p.hearTurn, calledFailed: p.calledFailedForGood, reviewed: p.reviewedTurn}, nil
 }
 
 // Invoke accepts an event for the one agent it names and starts its run. The
@@ -1024,7 +1053,7 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	if err := pinInvokedRepositorySkills(&tag, requestedCommands); err != nil {
 		return runs.Run{}, err
 	}
-	if tag, err = p.pinRunContext(tag, edge, project, within); err != nil {
+	if tag, err = p.pinRunContext(ctx, tag, edge, project, within); err != nil {
 		return runs.Run{}, err
 	}
 	if err := p.admit(tag, edge, project, within, client); err != nil {
@@ -1699,8 +1728,16 @@ func (p *Platform) Run(ctx context.Context) error {
 	defer p.stopWakers()
 	// An image check started while the platform ran ends with it.
 	defer p.imageChecks.stop()
-	p.Knowledge.UseEmbedder(ctx, p.cfg.Embedder, p.log)
-	p.CatalogStore.UseEmbedder(ctx, p.cfg.Embedder, p.log)
+	indexCtx := ctx
+	if p.cfg.RequirePrimaryPerson {
+		indexCtx = egressscope.WithIndexOwnerCheck(ctx, p.People.RequireActive)
+	}
+	embedder := p.cfg.UnprotectedEmbedder
+	if p.cfg.Embedder != nil {
+		embedder = p.cfg.Embedder
+	}
+	p.Knowledge.UseEmbedder(indexCtx, embedder, p.log)
+	p.CatalogStore.UseEmbedder(indexCtx, embedder, p.log)
 
 	var wg sync.WaitGroup
 	errc := make(chan error, 8)
@@ -1852,6 +1889,9 @@ func (p *Platform) Run(ctx context.Context) error {
 				}
 			}
 		},
+	}
+	if p.cfg.RequirePrimaryPerson && p.ConnectionAuth != nil {
+		singletons["credential offboarding"] = p.runCredentialOffboarding
 	}
 	for _, t := range p.sinks.Triggers() {
 		// The clock fires schedules: once per deployment. Every other

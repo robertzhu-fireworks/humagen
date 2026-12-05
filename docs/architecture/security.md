@@ -8,7 +8,7 @@ Report vulnerabilities as described in [SECURITY.md](https://github.com/urmzd/hu
 | Caller | How it authenticates | What it gets |
 |--------|----------------------|--------------|
 | A person in a browser | OpenID Connect authorization code flow with PKCE, run by the server. The browser holds an opaque session cookie and never a token. | Roles, from the policy's grants |
-| A person through Tailscale Serve | Serve identity headers from a loopback peer at the configured HTTPS host | Roles, from subject or anyone grants |
+| A local development user through Tailscale Serve | Serve identity headers from a loopback peer at the configured HTTPS host | Roles, from subject or anyone grants |
 | A person in a CLI | An access token as `Authorization: Bearer` | Roles, from the policy's grants |
 | A machine | A client-credentials access token as `Authorization: Bearer` | Exactly the scopes on the token |
 | The Slack app the server starts, under Tailscale or IAP sign-in | A token the server made for it at start, as `Authorization: Bearer`, from a loopback peer on the machine listener only | Exactly the scopes the server gives it |
@@ -544,7 +544,7 @@ See [Okta session cookies](https://developer.okta.com/docs/guides/session-cookie
 
 ## Tailscale: no application sign-in
 
-Run Humagen behind [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve).
+For local development, run Humagen behind [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve).
 Serve authenticates the tailnet user on every request. No OIDC application or
 Humagen session cookie is needed.
 
@@ -559,7 +559,7 @@ grant admin to subject "tailscale:operator@example.com"
 
 ```sh
 export HUMAGEN_AUTHZ_POLICY=/etc/humagen/tailnet.authz
-humagen serve -auth=tailscale -addr 127.0.0.1:8080 \
+humagen serve -auth=tailscale -development-tailscale-sign-in -addr 127.0.0.1:8080 \
   -public-url https://humagen.your-tailnet.ts.net -tenant acme \
   -web apps/console/dist
 # In another terminal on the same host:
@@ -653,41 +653,92 @@ Humagen checks, on every request:
   a non-loopback listener, a non-HTTPS public URL, a malformed audience, or
   `-tenant-claim` in this mode.
 
-The policy receives the subject `iap:<sub>`, for example
-`iap:accounts.google.com:112233445566778899000`. `sub` is Google's id for the
-account. Google never gives it to another account, so a grant cannot pass to
-whoever later holds the same address, and a renamed address keeps its grants.
-The email is kept apart and is never the subject. IAP's assertion carries no
-display name, so a person's name is empty until they set one in their
-preferences.
+Humagen assigns a random person ID within the tenant on first sign-in.
+IAP and Google OIDC share one binding for the verified Google account.
+Other OIDC issuers have separate bindings. The binding stores the person ID under a digest of the issuer and subject.
+Email changes do not affect the binding. A sign-in alone grants no role.
 
-**Under IAP a grant names only a subject, or anyone.** The server refuses to
-start with a grant to an `email domain`, a `group` or a `claim`. A Slack
-click, a GitHub comment and a background run act for a person with no
-sign-in of theirs, so there the server knows only their subject. A grant
-that matched more, with an allow or a deny in its roles, would decide
-differently there than in the console. Decide who may sign in at all with
-IAP's IAM members (for example `domain:example.com`) and `-iap-domain`. IAP
-signs no groups: the group flags' defaults are not applied, and a group flag
-given on purpose (`-admin-group` and the others) or `auth.groups.roles` is
-refused. Every process role checks this, a worker too.
+IAP and OIDC policies grant roles to person IDs. The server and worker reject grants to raw subjects, groups, claims, domains or everyone.
+Explicit group mappings also prevent startup. For a new deployment:
 
-To grant someone a role:
+1. Admit the person through the identity provider.
+2. Have the person open `/api/me` and copy their `person:` subject.
+3. Verify the recipient before granting a role to that ID in the policy.
 
-1. Add them to IAP's members, so they can reach the console.
-2. Have them sign in once and open `/api/me`. Any signed-in person may read
-   it, with no role. Copy `subject`.
-3. Add the grant to the policy file and restart:
+To offboard a person immediately, disable their Cloud Identity account and disable their Humagen binding:
 
-```text
-role viewer { allow read on * }
-role admin { allow * on * }
-grant viewer to anyone
-grant admin to subject "iap:accounts.google.com:112233445566778899000"
+```sh
+humagen authz disable-person -tenant TENANT PERSON_ID
 ```
 
-No role is granted by default. `grant ... to anyone` reaches everyone IAP
-lets in.
+For automatic offboarding, enable the Google Directory job for the tenant. It checks Google every minute for suspended, archived and recently deleted accounts. It matches the Google account ID to an existing sign-in. Google uses the same ID in the Directory API and the sign-in token. [Google user ID tokens](https://docs.cloud.google.com/docs/authentication/token-types)
+
+1. Enable the Admin SDK and IAM Service Account Credentials APIs. Give a dedicated Google service account the **Users Read** directory privilege. [Google Directory roles](https://developers.google.com/workspace/admin/directory/v1/guides/manage-roles)
+2. Give the job's dedicated Kubernetes identity permission to generate access tokens for that Google service account. The job requests only the directory user read scope. [Short-lived credentials](https://docs.cloud.google.com/iam/docs/create-short-lived-credentials-direct)
+3. Provision a tenant-bound PostgreSQL login as described below. Supply its connection URL through the job's own Secret as `HUMAGEN_POSTGRES_URL`.
+4. Set the Helm values below. Replace each example value with the verified deployment value. Monitor failed or missing CronJob runs. Use the immediate command during a directory outage.
+
+```yaml
+googleDirectory:
+  enabled: true
+  tenant: example
+  customerID: C123example
+  serviceAccountName: directory-sync
+  reader: directory-reader@example-project.iam.gserviceaccount.com
+  postgresSecret: directory-sync-db
+```
+
+For a direct Cloud SQL connection, verify the database certificate.
+Create a ConfigMap with the instance's CA certificate under `ca.crt` and set `googleDirectory.postgresCAConfigMap` to its name.
+The job mounts this file at `/etc/humagen/directory-postgres/ca.crt`.
+For Cloud SQL with a unique per-instance CA, set `sslmode=verify-ca` and `sslrootcert=/etc/humagen/directory-postgres/ca.crt` in the job's PostgreSQL URL.
+For a shared CA, use `sslmode=verify-full` with the database's certificate DNS name. [Cloud SQL server identity verification](https://docs.cloud.google.com/sql/docs/postgres/configure-ssl-instance#server-identity-verification)
+
+**Provision the directory database login**
+
+Use PostgreSQL 17. Wait for Humagen to create `public.warp_state`.
+Run `psql -X -v ON_ERROR_STOP=1 -f internal/googledirectory/install.sql` in the Humagen database as the owner of that table.
+The SQL installs a function that can disable an existing Google sign-in and queue provider revocation. The login cannot read the state table.
+
+Create a fresh login for each tenant. Run the role commands as your database role administrator.
+Use SQL to create a PostgreSQL login on Cloud SQL, without the `cloudsqlsuperuser` membership assigned to built-in users created through the Cloud SQL API.
+
+```sql
+CREATE ROLE humagen_directory_example LOGIN NOINHERIT NOSUPERUSER
+    NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+\password humagen_directory_example
+```
+
+Run the following as the owner who installed the function.
+Replace `example` with the exact Humagen tenant configured in Helm.
+
+```sql
+BEGIN;
+INSERT INTO humagen_directory.tenant_logins (login_role, tenant)
+VALUES ('humagen_directory_example'::regrole::oid, 'example');
+GRANT USAGE ON SCHEMA humagen_directory TO humagen_directory_example;
+GRANT EXECUTE ON FUNCTION humagen_directory.disable_google_signin(text, text)
+TO humagen_directory_example;
+COMMIT;
+```
+
+Give the login database `CONNECT` if your deployment revokes it from `PUBLIC`.
+Keep the login out of other roles and keep application data and privileged functions private from `PUBLIC`.
+The job checks the login and its tenant before contacting Google.
+When retiring a job, stop the CronJob, remove the tenant assignment, revoke the grants, and drop the login.
+
+Directory changes take effect when Google reports the status and the job stores it. A partial scan preserves confirmed disablements. Missing accounts, renamed emails and restored accounts cannot change existing grants. A long outage can exceed Google's deleted-user retention period. [Directory user lists](https://developers.google.com/workspace/admin/directory/reference/rest/v1/users/list)
+
+Humagen checks the stored status when a browser reuses a session and when a worker requests a personal credential.
+Workspace OAuth tokens also depend on the person who granted consent.
+Disabling the binding prevents future use in Humagen. The elected leader checks disabled people at startup and every five minutes.
+For supported OAuth servers, it submits both refresh and access tokens to the issuer's RFC 7009 endpoint.
+Humagen retains the encrypted grant after a network failure and retries after restart.
+The worker reports counts for acknowledged grants, pending retries and grants requiring manual revocation.
+Connectors without a trusted grant-scoped revocation endpoint require provider-side action.
+Verify the affected account and the scope before revoking a native grant.
+Google revocation affects the account's grants across all OAuth clients in its project. [Google's revocation documentation](https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke)
+Requests already sent to a provider can finish.
 
 Readiness (`/readyz`) waits for a fresh key set from Google, since nobody can
 sign in without one; liveness (`/healthz`) does not.
@@ -983,8 +1034,7 @@ that kind.
 - No token revocation check beyond expiry, and no refresh. A session lasts 8
   hours.
 - No rate limiting.
-- No local accounts. Deployments can use Tailscale Serve identity or the
-  loopback development modes without configuring an OIDC application.
+- No local accounts. Hosted deployments use IAP or OIDC for primary sign-in. Local development can use Tailscale Serve identity.
 - The audit trail is the server log, not a store.
 - A call cannot yet narrow the callee's access to the caller's grant.
 - Sign-in has been tested against in-process issuers, not a live Okta org.

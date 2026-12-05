@@ -1,0 +1,79 @@
+import copy
+import json
+import unittest
+
+from chat import MAX_CHAT_TEXTS, chat_texts
+
+
+class ToolHistoryTests(unittest.TestCase):
+    def test_function_history_is_inspected(self):
+        for path, body in self.tool_histories():
+            with self.subTest(path=path):
+                texts = chat_texts(path, json.dumps(body))
+                self.assertIn("argument-value", texts)
+                self.assertIn("result-value", texts)
+
+    def test_tool_schema_fields_use_the_chat_item_budget(self):
+        path, body = self.tool_histories()[0]
+        properties = {f"field_{i}": {"type": "string"} for i in range(24)}
+        body["tools"] = [{"type": "function", "function": {
+            "name": "check_weather", "parameters": {"type": "object", "properties": properties},
+        }}]
+        texts = chat_texts(path, json.dumps(body))
+        self.assertGreater(len(texts), 64)
+        self.assertIn("field_23", texts)
+        self.assertIn("result-value", texts)
+
+        properties.update({f"extra_{i}": {"type": "string"} for i in range(MAX_CHAT_TEXTS)})
+        with self.assertRaises(ValueError):
+            chat_texts(path, json.dumps(body))
+
+    def test_media_in_tool_history_is_rejected(self):
+        chat, responses, anthropic, google = self.tool_histories()
+        chat[1]["messages"][1]["content"] = [{"type": "image_url", "image_url": {"url": "https://example.invalid/p.png"}}]
+        responses[1]["input"][1]["output"] = [{"type": "input_image", "image_url": "https://example.invalid/p.png"}]
+        anthropic[1]["messages"][1]["content"][0]["content"] = [{"type": "image", "source": {}}]
+        google[1]["contents"][1]["parts"][0]["functionResponse"]["parts"] = [{"fileData": {"fileUri": "gs://example/p.png"}}]
+        for path, body in (chat, responses, anthropic, google):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                chat_texts(path, json.dumps(body))
+
+    def test_unknown_malformed_and_hosted_calls_are_rejected(self):
+        chat, responses, anthropic, google = self.tool_histories()
+        duplicate = copy.deepcopy(chat)
+        call = duplicate[1]["messages"][0]["tool_calls"][0]
+        call["function"]["arguments"] = '{"day":"one","day":"two"}'
+        numeric = copy.deepcopy(responses)
+        numeric[1]["input"][1]["output"] = 123
+        chat[1]["messages"][0]["tool_calls"][0]["type"] = "custom"
+        responses[1]["input"][0]["type"] = "web_search_call"
+        anthropic[1]["messages"][0]["content"][0]["type"] = "server_tool_use"
+        google[1]["contents"][0]["parts"][0]["executableCode"] = {"code": "print(1)"}
+        for path, body in (duplicate, numeric, chat, responses, anthropic, google):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                chat_texts(path, json.dumps(body))
+
+    @staticmethod
+    def tool_histories():
+        args = {"day": "argument-value"}
+        call_id = "weather-call"
+        name = "check_weather"
+        result = "result-value"
+        return (
+            ("/v1/chat/completions", {"messages": [
+                {"role": "assistant", "tool_calls": [{"id": call_id, "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}]},
+                {"role": "tool", "tool_call_id": call_id, "content": result},
+            ]}),
+            ("/v1/responses", {"store": False, "input": [
+                {"type": "function_call", "call_id": call_id, "name": name, "arguments": json.dumps(args)},
+                {"type": "function_call_output", "call_id": call_id, "output": result},
+            ]}),
+            ("/v1/messages", {"messages": [
+                {"role": "assistant", "content": [{"type": "tool_use", "id": call_id, "name": name, "input": args}]},
+                {"role": "user", "content": [{"type": "tool_result", "tool_use_id": call_id, "content": [{"type": "text", "text": result}]}]},
+            ]}),
+            ("/v1beta/models/example:streamGenerateContent", {"contents": [
+                {"role": "model", "parts": [{"functionCall": {"name": name, "args": args}}]},
+                {"role": "user", "parts": [{"functionResponse": {"name": name, "response": {"result": result}}}]},
+            ]}),
+        )

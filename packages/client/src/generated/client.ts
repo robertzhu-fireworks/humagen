@@ -318,6 +318,9 @@ import type {
   ToolCredentialInput,
   ToolCredentials,
   UpdatePreferencesBody,
+  VaultCiphertext,
+  VaultSelector,
+  VaultWrite,
   Vitals,
   VoiceCheck,
   VoiceProvider,
@@ -2345,6 +2348,65 @@ address with the caller's bearer token.
   async reviewPersonToolsRaw(body: PersonToolServer, options?: RequestOptions): Promise<ApiResponse<PersonToolServer>> {
     const path = "/api/me/tool-servers/review";
     return this.rawRequest<PersonToolServer>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Preview a personal server's tools with a selected credential */
+  async reviewPersonToolsWithCredential(credentialId: string, body: PersonToolServer, options?: RequestOptions): Promise<PersonToolServer> {
+    let path = "/api/me/tool-servers/review/{credential_id}";
+    path = path.replace("{credential_id}", encodeURIComponent(String(credentialId)));
+    return this.request<PersonToolServer>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async reviewPersonToolsWithCredentialRaw(credentialId: string, body: PersonToolServer, options?: RequestOptions): Promise<ApiResponse<PersonToolServer>> {
+    let path = "/api/me/tool-servers/review/{credential_id}";
+    path = path.replace("{credential_id}", encodeURIComponent(String(credentialId)));
+    return this.rawRequest<PersonToolServer>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Store a device-encrypted value for the signed-in person */
+  async storeVaultRow(body: VaultWrite, options?: RequestOptions): Promise<void> {
+    const path = "/api/me/vault/rows";
+    await this.request<void>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async storeVaultRowRaw(body: VaultWrite, options?: RequestOptions): Promise<ApiResponse<void>> {
+    const path = "/api/me/vault/rows";
+    return this.rawRequest<void>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Read a device-encrypted value for the signed-in person */
+  async lookupVaultRow(body: VaultSelector, options?: RequestOptions): Promise<VaultCiphertext> {
+    const path = "/api/me/vault/lookup";
+    return this.request<VaultCiphertext>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async lookupVaultRowRaw(body: VaultSelector, options?: RequestOptions): Promise<ApiResponse<VaultCiphertext>> {
+    const path = "/api/me/vault/lookup";
+    return this.rawRequest<VaultCiphertext>("POST", path, {
       body,
       contentType: "application/json",
       ...options,
@@ -9290,8 +9352,7 @@ end; pass it back as `before`.
 
   /** `transcribe` is whether a recording is turned into words: by the
 workspace's voice provider, else the System spec's speech kind.
-Without either the console's microphone uses the browser's own
-dictation. `speak` is whether voice mode is on, which takes a
+The console can use browser dictation only when `browser_dictation` is true. `speak` is whether voice mode is on, which takes a
 workspace voice provider; `provider` is its kind. `max_bytes` is the
 largest recording `POST /api/voice/transcriptions` takes.
  */
@@ -9532,7 +9593,7 @@ and what each call costs is counted in the usage ledger.
     });
   }
 
-  /** Forgets the provider and any key kept for it. Voice mode stops; the microphone falls back to the deployment's speech kind or the browser's dictation. */
+  /** Forgets the provider and any key kept for it. Any remaining voice capability follows the deployment data policy. */
   async deleteVoiceProvider(options?: RequestOptions): Promise<void> {
     const path = "/api/voice/provider";
     await this.request<void>("DELETE", path, {
@@ -10523,6 +10584,25 @@ owns cannot be changed here and answers 409.
 
   async disconnectConnectionRaw(provider: string, options?: RequestOptions): Promise<ApiResponse<void>> {
     let path = "/api/connections/{provider}";
+    path = path.replace("{provider}", encodeURIComponent(String(provider)));
+    return this.rawRequest<void>("DELETE", path, {
+      ...options,
+    });
+  }
+
+  /** Disconnect one personal credential */
+  async disconnectPersonalCredential(credentialId: string, provider: string, options?: RequestOptions): Promise<void> {
+    let path = "/api/connections/{provider}/credentials/{credential_id}";
+    path = path.replace("{credential_id}", encodeURIComponent(String(credentialId)));
+    path = path.replace("{provider}", encodeURIComponent(String(provider)));
+    await this.request<void>("DELETE", path, {
+      ...options,
+    });
+  }
+
+  async disconnectPersonalCredentialRaw(credentialId: string, provider: string, options?: RequestOptions): Promise<ApiResponse<void>> {
+    let path = "/api/connections/{provider}/credentials/{credential_id}";
+    path = path.replace("{credential_id}", encodeURIComponent(String(credentialId)));
     path = path.replace("{provider}", encodeURIComponent(String(provider)));
     return this.rawRequest<void>("DELETE", path, {
       ...options,

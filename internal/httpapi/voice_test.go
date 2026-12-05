@@ -1,7 +1,11 @@
 package httpapi
 
 import (
+	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/realtime"
+	"github.com/urmzd/humagen/pkg/state"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -69,5 +73,64 @@ func TestWithoutSpeechTheConsoleHasNoVoiceNotes(t *testing.T) {
 	}
 	if res, _ := f.do(t, nil, "POST", "/api/voice/transcriptions", tok, webmVoice); res.StatusCode != http.StatusNotFound {
 		t.Fatalf("transcribing with speech off = %d", res.StatusCode)
+	}
+}
+
+func TestGuardBlocksExistingAndInjectedVoiceProviders(t *testing.T) {
+	store := state.NewMemory()
+	cfg := platform.Config{Backends: platform.Backends{State: store}}
+	original := newFixtureWith(t, cfg)
+	oldAdmin := original.person(t, "acme", "owner", "Owner", "humagen-admins")
+	want(t, original, oldAdmin, "PUT", "/api/voice/provider", `{"kind":"openai","key":"synthetic-test-value"}`, http.StatusOK)
+	fake := &speech.Fake{Text: "synthetic"}
+	live := &realtime.Fake{}
+	builds := &voiceBuilds{fake: fake}
+	cfg.BlockVoiceEgress, cfg.Speech, cfg.VoiceBuild = true, fake, builds.build
+	cfg.Live = platform.Live{Provider: live}
+	f := newFixtureWith(t, cfg)
+	admin := f.person(t, "acme", "owner", "Owner", "humagen-admins")
+	res, settings := f.do(t, nil, "GET", "/api/voice", admin, "")
+	if res.StatusCode != http.StatusOK || res.Header.Get("Permissions-Policy") != "microphone=(), on-device-speech-recognition=()" {
+		t.Fatalf("settings response = %d, %v", res.StatusCode, res.Header)
+	}
+	for _, capability := range []string{"transcribe", "speak", "live", "browser_dictation"} {
+		if settings[capability] != false {
+			t.Fatalf("voice settings = %v", settings)
+		}
+	}
+	view := want(t, f, admin, "GET", "/api/voice/provider", "", http.StatusOK)
+	if view["provider"] == nil || view["blocked_by_policy"] != true {
+		t.Fatalf("saved provider = %v", view)
+	}
+	want(t, f, admin, "POST", "/api/voice/transcriptions", webmVoice, http.StatusForbidden)
+	want(t, f, admin, "POST", "/api/voice/provider/check", "", http.StatusNotFound)
+	want(t, f, admin, "PUT", "/api/voice/provider", `{"kind":"groq","key":"unused"}`, http.StatusBadRequest)
+	id := liveSession(t, f, admin)
+	want(t, f, admin, "POST", "/api/sessions/"+id+"/voice/transcriptions", webmVoice, http.StatusForbidden)
+	if _, status := dialLive(t, f, admin, id); status != http.StatusConflict {
+		t.Fatalf("live status %d", status)
+	}
+	if received, _ := fake.Heard(); len(received) != 0 || len(builds.kinds) != 0 || len(live.Conns()) != 0 {
+		t.Fatal("blocked voice reached a provider")
+	}
+	if res, _ := f.do(t, nil, "DELETE", "/api/voice/provider", admin, ""); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("remove = %d", res.StatusCode)
+	}
+	if _, ok := f.p.VoiceProvider("acme"); ok {
+		t.Fatal("saved provider still present")
+	}
+}
+
+func TestGuardRefusesVoiceBeforeReadingRecording(t *testing.T) {
+	f := newFixtureWith(t, platform.Config{BlockVoiceEgress: true})
+	s := Server{P: f.p}
+	for _, handler := range []func(http.ResponseWriter, *http.Request, auth.Principal){s.hearInSession, s.transcribeVoice} {
+		body := strings.NewReader(webmVoice)
+		r := httptest.NewRequest("POST", "/", body)
+		w := httptest.NewRecorder()
+		handler(w, r, auth.Principal{})
+		if w.Code != http.StatusForbidden || body.Len() != len(webmVoice) {
+			t.Fatalf("status %d, %d bytes remain", w.Code, body.Len())
+		}
 	}
 }

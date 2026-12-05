@@ -25,6 +25,15 @@ fi
 
 "$helm" lint --strict "$chart" -f "$chart/ci/default-values.yaml"
 
+# The scheduled job's subcommand must exist in the release binary and refuse
+# to start without an explicit tenant, customer and reader.
+"$humagen" help | grep -F 'humagen authz'
+if "$humagen" authz sync-google-directory >"$work/directory-usage" 2>&1; then
+	echo "directory sync accepted an empty configuration" >&2
+	exit 1
+fi
+grep -F 'usage: humagen authz sync-google-directory -tenant' "$work/directory-usage"
+
 for values in "$chart"/ci/*.yaml "$root/deploy/flux/app/values.yaml" "$root/deploy/kind/values.yaml"; do
 	name=$(basename "$(dirname "$values")")-$(basename "$values" .yaml)
 	out="$work/$name.yaml"
@@ -62,9 +71,11 @@ refuse --set system.spec.auth.kind=dev
 # proxy container in the pod (ci/tailscale-values.yaml), never behind an
 # Ingress, never under development.loopback, and the proxy only for tailscale.
 refuse --set system.spec.auth.kind=tailscale
+refuse -f "$chart/ci/tailscale-values.yaml" --set development.tailscaleSignIn=false
+refuse -f "$chart/ci/tailscale-values.yaml" --set-string development.tailscaleSignIn=false
 refuse -f "$chart/ci/tailscale-values.yaml" --set ingress.enabled=true
 refuse -f "$chart/ci/tailscale-values.yaml" --set development.loopback=true
-refuse --set tailscale.proxy.enabled=true --set tailscale.proxy.image.repository=x --set tailscale.proxy.image.tag=1
+refuse --set system.spec.auth.kind=iap --set system.spec.auth.oidc=null
 # development.loopback lets dev sign-in through only on the pod's loopback,
 # never tailscale (no proxy in development), and never behind an Ingress.
 refuse -f "$root/deploy/kind/values.yaml" --set system.spec.auth.kind=tailscale
@@ -155,6 +166,88 @@ def system(docs):
 def platforms(docs):
     cm = next(d for d in docs if d["kind"] == "ConfigMap")
     return list(yaml.safe_load_all(cm["data"]["humagen.yaml"]))[1:]
+# Directory offboarding runs with its own identity and one database Secret.
+directory = ["--set", "googleDirectory.enabled=true", "--set", "system.spec.stores.kind=postgres",
+             "--set", "googleDirectory.customerID=C123", "--set", "googleDirectory.tenant=acme",
+             "--set", "googleDirectory.reader=reader@example.iam.gserviceaccount.com",
+             "--set", "googleDirectory.serviceAccountName=directory-sync", "--set", "googleDirectory.postgresSecret=sync-db"]
+assert "CronJob" not in kinds(render())
+job = next(d for d in render(*directory) if d["kind"] == "CronJob")
+assert job["spec"]["concurrencyPolicy"] == "Forbid"
+pod = job["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+assert pod["serviceAccountName"] == "directory-sync" and not pod["automountServiceAccountToken"]
+container = pod["containers"][0]
+assert container["args"] == ["authz", "sync-google-directory", "-tenant=acme", "-customer=C123",
+                             "-reader=reader@example.iam.gserviceaccount.com"]
+assert "envFrom" not in container
+assert container["env"] == [{"name": "HUMAGEN_POSTGRES_URL", "valueFrom": {
+    "secretKeyRef": {"name": "sync-db", "key": "HUMAGEN_POSTGRES_URL"}}}]
+assert "volumes" not in pod and "volumeMounts" not in container
+
+with_ca = render(*directory, "--set", "googleDirectory.postgresCAConfigMap=sync-db-ca")
+job = next(d for d in with_ca if d["kind"] == "CronJob")
+pod = job["spec"]["jobTemplate"]["spec"]["template"]["spec"]
+assert pod["volumes"] == [{"name": "directory-postgres-ca", "configMap": {
+    "name": "sync-db-ca", "items": [{"key": "ca.crt", "path": "ca.crt"}]}}]
+assert pod["containers"][0]["volumeMounts"] == [{"name": "directory-postgres-ca",
+    "mountPath": "/etc/humagen/directory-postgres", "readOnly": True}]
+for deployment in (d for d in with_ca if d["kind"] == "Deployment"):
+    volumes = deployment["spec"]["template"]["spec"].get("volumes", [])
+    assert all(v.get("configMap", {}).get("name") != "sync-db-ca" for v in volumes)
+
+for account in ["default", "humagen", "humagen-browser", "humagen-data-guard"]:
+    bad = subprocess.run([helm, "template", "humagen", chart, "-f", chart + "/ci/default-values.yaml",
+                          *directory, "--set", "googleDirectory.serviceAccountName=" + account], capture_output=True, text=True)
+    assert bad.returncode and "dedicated service account" in bad.stderr, bad.stderr
+
+bad = subprocess.run([helm, "template", "humagen", chart, "-f", chart + "/ci/default-values.yaml",
+                      *directory, "--set", "existingSecret=sync-db"], capture_output=True, text=True)
+assert bad.returncode and "dedicated PostgreSQL Secret" in bad.stderr, bad.stderr
+
+# A guard identity must be unique even when the app uses an existing account.
+guard_name = "humagen-data-guard"
+guard = ["--set", "dataGuard.enabled=true", "--set", "dataGuard.image=local/guard@sha256:" + "a" * 64,
+         "--set", "dataGuard.destinations[0]=local:hashing", "--set", "dataGuard.modelClaim=model",
+         "--set", "dataGuard.clientTLSSecret=client", "--set", "dataGuard.serverTLSSecret=server",
+         "--set", "dataGuard.policySecret=policy"]
+for setting, reason in [("dataGuard.image=local/guard:test", "SHA-256 digest"),
+                        ("dataGuard.serverTLSSecret=client", "distinct client and server TLS Secrets")]:
+    bad = subprocess.run([helm, "template", "humagen", chart, "-f", chart + "/ci/default-values.yaml",
+                          *guard, "--set", setting], capture_output=True, text=True)
+    assert bad.returncode and reason in bad.stderr, bad.stderr
+assert not any(d["metadata"]["name"] == guard_name for d in render())
+for claim in ["", "privacy-model"]:
+    resources = render(*guard, "--set-string", "dataGuard.modelClaim=" + claim)
+    pod = next(d for d in resources if d["kind"] == "Deployment" and d["metadata"]["name"] == guard_name)["spec"]["template"]["spec"]
+    volumes = [v["persistentVolumeClaim"] for v in pod["volumes"] if v["name"] == "model"]
+    mounts = [m for m in pod["containers"][0]["volumeMounts"] if m["mountPath"] == "/model"]
+    assert volumes == ([{"claimName": claim, "readOnly": True}] if claim else [])
+    assert mounts == ([{"name": "model", "mountPath": "/model", "readOnly": True}] if claim else [])
+guard_docs = render(*guard, "-f", chart + "/ci/scale-values.yaml")
+account = next(d for d in guard_docs if d["kind"] == "ServiceAccount" and d["metadata"]["name"] == guard_name)
+assert account["automountServiceAccountToken"] is False
+users = []
+for d in guard_docs:
+    if d["kind"] == "Deployment":
+        pod = d["spec"]["template"]["spec"]
+        if pod.get("serviceAccountName") == guard_name:
+            assert pod["automountServiceAccountToken"] is False
+            users.append(d["metadata"]["name"])
+        else:
+            container = pod["containers"][0]
+            assert {"-require-chat-guard", "-require-embedding-guard"} <= set(container["args"])
+            env = {e["name"]: e.get("value") for e in container["env"]}
+            assert env["HUMAGEN_DATA_GUARD_URL"] == "https://" + guard_name + ":8443"
+            mounts = {m["mountPath"]: m for m in container["volumeMounts"]}
+            client_mount = mounts[env["HUMAGEN_DATA_GUARD_TLS"]]
+            assert client_mount["readOnly"]
+            secrets = {v["name"]: v["secret"]["secretName"] for v in pod["volumes"] if "secret" in v}
+            assert secrets[client_mount["name"]] == "client" and "server" not in secrets.values()
+assert users == [guard_name], users
+bad = subprocess.run([helm, "template", "humagen", chart, "-f", chart + "/ci/default-values.yaml", *guard,
+                      "--set", "serviceAccount.create=false", "--set", "serviceAccount.name=" + guard_name], capture_output=True, text=True)
+assert bad.returncode and "different service account" in bad.stderr, bad.stderr
+
 # The browser: off, nothing of it is rendered; on, one pod only this
 # release's pods reach, and its tool server in the one workspace it is for.
 ON = ["--set", "browser.enabled=true", "--set", "browser.image.repository=registry.example.com/humagen-browser", "--set", "browser.image.tag=1"]
@@ -262,11 +355,37 @@ t = next(d for d in docs if d["kind"] == "ScaledObject")["spec"]["triggers"][0]
 assert t["metadata"]["connectionFromEnv"] == "HUMAGEN_POSTGRES_URL" and "authenticationRef" not in t, "keda connectionFromEnv: trigger"
 svc = next(d for d in docs if d["kind"] == "Service")
 assert all(not k.endswith("worker") for k in svc["spec"]["selector"].values()), "the Service selects workers"
+# Production uses the proxy only as a network hop. Both processes consume
+# the same typed IAP configuration without opting into development sign-in.
+iap = ["-f", chart + "/ci/scale-values.yaml", "-f", chart + "/ci/tailscale-values.yaml",
+       "--set", "development.tailscaleSignIn=false", "--set", "system.spec.auth.kind=iap",
+       "--set", "system.spec.auth.iap.audience=/projects/123/global/backendServices/456",
+       "--set", "system.spec.auth.iap.domain=withhumagen.com"]
+oidc = render("-f", chart + "/ci/tailscale-values.yaml", "--set", "development.tailscaleSignIn=false",
+              "--set", "system.spec.auth.kind=oidc", "--set-json",
+              'system.spec.auth.oidc={"issuer":"https://idp.example.com","client_id":"humagen","audience":"humagen"}')
+api = next(d for d in oidc if d["kind"] == "Deployment")["spec"]["template"]["spec"]["containers"][0]
+assert system(oidc)["spec"]["auth"]["kind"] == "oidc" and "-addr=127.0.0.1:8080" in api["args"]
+assert "-development-tailscale-sign-in" not in api["args"]
+docs = render(*iap)
+auth = system(docs)["spec"]["auth"]
+assert auth["kind"] == "iap" and auth["iap"]["domain"] == "withhumagen.com"
+assert auth["iap"]["audience"] == "/projects/123/global/backendServices/456"
+for workload in (d for d in docs if d["kind"] == "Deployment"):
+    args = workload["spec"]["template"]["spec"]["containers"][0]["args"]
+    assert "-development-tailscale-sign-in" not in args and "-f=/etc/humagen/humagen.yaml" in args
+    if "serve" in args:
+        assert "-addr=127.0.0.1:8080" in args, "the IAP listener must be on loopback"
+docs = render("-f", chart + "/ci/scale-values.yaml", "-f", chart + "/ci/tailscale-values.yaml")
+for workload in (d for d in docs if d["kind"] == "Deployment"):
+    args = workload["spec"]["template"]["spec"]["containers"][0]["args"]
+    assert "-development-tailscale-sign-in" in args, "local tailscale: API and worker need the development flag"
 docs = render("-f", chart + "/ci/tailscale-values.yaml")
 dep = next(d for d in docs if d["kind"] == "Deployment")
 names = [c["name"] for c in dep["spec"]["template"]["spec"]["containers"]]
 assert "tailscale-proxy" in names, "tailscale: no proxy container"
 c = dep["spec"]["template"]["spec"]["containers"][0]
+assert "-development-tailscale-sign-in" in c["args"], "local tailscale: missing development opt-in"
 assert "-addr=127.0.0.1:8080" in c["args"], "tailscale: humagen is not on loopback"
 assert c["readinessProbe"]["exec"]["command"][-1] == "http://127.0.0.1:8080/readyz", "tailscale: readiness path"
 svc = next(d for d in docs if d["kind"] == "Service")

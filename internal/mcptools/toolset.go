@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"slices"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -108,21 +109,32 @@ func grantName(g toolprovider.Grant) string {
 
 // callable is one accepted tool bound to a session and a grant.
 type callable struct {
-	session *Session
-	tool    toolprovider.Tool
-	grant   toolprovider.Grant
-	def     saigetypes.ToolDef
+	checkPerson func(context.Context) error
+	session     *Session
+	tool        toolprovider.Tool
+	grant       toolprovider.Grant
+	def         saigetypes.ToolDef
 }
 
 func newCallable(s *Session, t toolprovider.Tool, grant toolprovider.Grant) (*callable, error) {
+	def, err := ApprovedDefinition(s.provider.Name, t, s.logger)
+	if err != nil {
+		return nil, err
+	}
+	return &callable{session: s, tool: t, grant: grant, def: def}, nil
+}
+
+// ApprovedDefinition describes a reviewed tool without contacting the server.
+// A session must still confirm the approved schema before executing it.
+func ApprovedDefinition(provider string, t toolprovider.Tool, logger *slog.Logger) (saigetypes.ToolDef, error) {
 	params, stats, err := parameterSchema(t.InputSchema)
-	log := s.logger.With("tool", t.Name, "schema_hash", t.SchemaHash)
+	log := logger.With("tool", t.Name, "schema_hash", t.SchemaHash)
 	if err != nil {
 		// The schema itself goes to debug only: it can be large, and the
 		// error already names the location and the reason.
 		log.Warn("mcptools: input schema refused", "err", err)
 		log.Debug("mcptools: refused input schema", "schema", string(t.InputSchema))
-		return nil, fmt.Errorf("mcptools: tool %q of %q: %w", t.Name, s.provider.Name, err)
+		return saigetypes.ToolDef{}, fmt.Errorf("mcptools: tool %q of %q: %w", t.Name, provider, err)
 	}
 	if stats.Inlined > 0 {
 		log.Debug("mcptools: inlined $defs", "defs", stats.Defs, "refs", stats.Inlined)
@@ -131,13 +143,13 @@ func newCallable(s *Session, t toolprovider.Tool, grant toolprovider.Grant) (*ca
 	if t.Class.Effective() == toolprovider.ClassRead {
 		capability = saigetypes.ToolCapabilityRead
 	}
-	return &callable{session: s, tool: t, grant: grant, def: saigetypes.ToolDef{
-		Name:        toolprovider.QualifiedName(s.provider.Name, t.Name),
+	return saigetypes.ToolDef{
+		Name:        toolprovider.QualifiedName(provider, t.Name),
 		Volatile:    true,
 		Description: t.Description,
 		Parameters:  params,
 		Capability:  capability,
-	}}, nil
+	}, nil
 }
 
 func (c *callable) Definition() saigetypes.ToolDef { return c.def }
@@ -154,7 +166,7 @@ func (c *callable) ActsForPerson() bool {
 // as accepted, and only then calls it.
 func (c *callable) Execute(ctx context.Context, args map[string]any) (string, error) {
 	result, err := c.ExecuteRich(ctx, args)
-	return textProjection(result), err
+	return TextProjection(result), err
 }
 
 // ExecuteRich preserves the accepted server's ordered content. Credential
@@ -173,6 +185,11 @@ func (c *callable) execute(ctx context.Context, args map[string]any) (saigetypes
 	if !c.grant.Permits(c.tool.Class) {
 		return saigetypes.ToolResult{}, fmt.Errorf("%w: %q is a %s tool and the grant is %s",
 			ErrDenied, c.def.Name, c.tool.Class.Effective(), grantName(c.grant))
+	}
+	if c.checkPerson != nil {
+		if err := c.checkPerson(ctx); err != nil {
+			return saigetypes.ToolResult{}, err
+		}
 	}
 	offered, ok, err := c.session.current(ctx, c.tool.Name)
 	if err != nil {

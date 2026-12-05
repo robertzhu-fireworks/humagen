@@ -174,8 +174,11 @@ func (s *Server) Handlers() (public, machine http.Handler) {
 	mux.HandleFunc("DELETE /api/me/credentials/{provider}", s.authed(auth.RunsWrite, s.deleteToolCredential))
 	// What the caller brings to their own runs: reading it needs what
 	// reading runs does, and changing it what starting one does.
+	mux.HandleFunc("POST /api/me/vault/rows", s.authed(auth.RunsWrite, s.vaultRoute(s.storeVaultRow)))
+	mux.HandleFunc("POST /api/me/vault/lookup", s.authed(auth.RunsRead, s.vaultRoute(s.lookupVaultRow)))
 	mux.HandleFunc("GET /api/me/context", s.authed(auth.RunsRead, s.getPersonContext))
 	mux.HandleFunc("POST /api/me/tool-servers/review", s.authed(auth.RunsWrite, s.reviewPersonTools))
+	mux.HandleFunc("POST /api/me/tool-servers/review/{credential_id}", s.authed(auth.RunsWrite, s.reviewPersonTools))
 	mux.HandleFunc("PUT /api/me/context", s.authed(auth.RunsWrite, s.putPersonContext))
 	mux.HandleFunc("GET /api/agent-hues", s.authed(auth.RunsRead, s.agentHues))
 	// The deployment's status page: each component, checked at most every 30s.
@@ -215,6 +218,7 @@ func (s *Server) Handlers() (public, machine http.Handler) {
 	mux.HandleFunc("POST /api/connections/{provider}/callback", s.authed(auth.RunsWrite, s.completeConnection))
 	mux.HandleFunc("POST /api/connections/consents/end", s.authed(auth.RunsRead, s.endConsent))
 	mux.HandleFunc("DELETE /api/connections/{provider}", s.authed(auth.RunsWrite, s.disconnectConnection))
+	mux.HandleFunc("DELETE /api/connections/{provider}/credentials/{credential_id}", s.authed(auth.RunsWrite, s.disconnectConnection))
 	s.agentSetupRoutes(mux)
 	s.outcomeLearningRoutes(mux)
 	mux.HandleFunc("POST /api/agents", s.authed(auth.AgentsWrite, s.createAgent))
@@ -326,7 +330,7 @@ func (s *Server) Handlers() (public, machine http.Handler) {
 	// A cookie authenticates a browser without the page's consent, so a
 	// state-changing request from another origin is refused before it reaches
 	// a handler. Bearer callers are not browsers and are unaffected.
-	public = s.Metrics.HTTP(s.Log, headers(http.NewCrossOriginProtection().Handler(mux)))
+	public = s.Metrics.HTTP(s.Log, headers(http.NewCrossOriginProtection().Handler(mux), s.P.VoiceEgressBlocked()))
 	if s.Authn != nil {
 		machine = s.Authn.machineServer(mux, public)
 	}
@@ -334,9 +338,12 @@ func (s *Server) Handlers() (public, machine http.Handler) {
 }
 
 // headers sets the response headers every route should carry.
-func headers(next http.Handler) http.Handler {
+func headers(next http.Handler, blockVoice bool) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
+		if blockVoice {
+			h.Set("Permissions-Policy", "microphone=(), on-device-speech-recognition=()")
+		}
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Content-Security-Policy",

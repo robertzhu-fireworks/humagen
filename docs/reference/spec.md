@@ -471,6 +471,10 @@ share no word with the query and still puts an exact identifier first.
 | `openai` | `base_url`, `model`, `dimensions` (required), `key` | `key`, a reference, for any OpenAI-compatible `/embeddings` endpoint |
 | `vertex` | `project` (required), `location`, `model`, `dimensions` | Application Default Credentials: the VM's service account on GCE, `gcloud` credentials locally |
 
+IAP, OIDC, and Okta deployments require a data guard when they configure an embedder.
+The API and workers both verify the guard's decision before each batch.
+See the [model data guard deployment guide](../guides/model-data-guard.md).
+
 Vectors are stored beside the passages and read back at start. Changing the
 model or its dimensions computes them again; until then those passages rank
 lexically. If the embedder fails, writes still succeed and search is lexical.

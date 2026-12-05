@@ -46,8 +46,9 @@ type VertexConfig struct {
 // than it produces returns vectors that are not, and the dense arm compares
 // them by dot product.
 type Vertex struct {
-	cfg   VertexConfig
-	embed func(ctx context.Context, model string, contents []*genai.Content, config *genai.EmbedContentConfig) (*genai.EmbedContentResponse, error)
+	destination string
+	cfg         VertexConfig
+	embed       func(ctx context.Context, model string, contents []*genai.Content, config *genai.EmbedContentConfig) (*genai.EmbedContentResponse, error)
 }
 
 var _ Embedder = (*Vertex)(nil)
@@ -72,22 +73,35 @@ func NewVertex(ctx context.Context, cfg VertexConfig) (*Vertex, error) {
 	}
 	v := &Vertex{cfg: cfg, embed: cfg.embed}
 	if v.embed == nil {
-		client, err := genai.NewClient(ctx, &genai.ClientConfig{Project: cfg.Project, Location: cfg.Location, Backend: genai.BackendVertexAI})
+		attempts := int32(1)
+		client, err := genai.NewClient(ctx, &genai.ClientConfig{
+			Project: cfg.Project, Location: cfg.Location, Backend: genai.BackendVertexAI,
+			HTTPOptions: genai.HTTPOptions{RetryOptions: &genai.HTTPRetryOptions{Attempts: &attempts}},
+		})
 		if err != nil {
 			return nil, fmt.Errorf("knowledge: vertex client: %w", err)
 		}
-		// Keep the ADC transport built by the SDK and bind requests to its configured destination.
-		client.ClientConfig().HTTPClient.CheckRedirect = refuseEmbeddingRedirect
+		// Keep the SDK's ADC transport, and disallow redirects and replays.
+		bindEmbeddingClient(client.ClientConfig().HTTPClient)
+		v.destination = client.ClientConfig().HTTPOptions.BaseURL
 		v.embed = client.Models.EmbedContent
 	}
 	return v, nil
 }
+
+func (v *Vertex) Destination() string { return v.destination }
 
 func (v *Vertex) Dimensions() int { return v.cfg.Dimensions }
 
 func (v *Vertex) Model() string { return fmt.Sprintf("vertex/%s/%d", v.cfg.Model, v.cfg.Dimensions) }
 
 func (v *Vertex) Embed(ctx context.Context, texts []string) ([][]float32, error) {
+	return v.EmbedChecked(ctx, texts, noEmbeddingCheck)
+}
+
+// EmbedChecked calls check before each provider batch. A check failure
+// discards the results from any earlier batches.
+func (v *Vertex) EmbedChecked(ctx context.Context, texts []string, check func() error) ([][]float32, error) {
 	out := make([][]float32, 0, len(texts))
 	dims := int32(v.cfg.Dimensions)
 	for start := 0; start < len(texts); start += v.cfg.BatchSize {
@@ -95,6 +109,9 @@ func (v *Vertex) Embed(ctx context.Context, texts []string) ([][]float32, error)
 		contents := make([]*genai.Content, 0, end-start)
 		for _, t := range texts[start:end] {
 			contents = append(contents, genai.NewContentFromText(t, genai.RoleUser))
+		}
+		if err := check(); err != nil {
+			return nil, err
 		}
 		resp, err := v.embed(ctx, v.cfg.Model, contents, &genai.EmbedContentConfig{OutputDimensionality: &dims})
 		if err != nil {
