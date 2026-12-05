@@ -319,6 +319,7 @@ function Ask({
   return (
     <fieldset
       aria-label={q.prompt}
+      data-run-question={tool.id}
       className="m-0 flex min-w-0 flex-col gap-2 rounded-aui border border-aui-border p-3"
     >
       <p className="text-aui-fg text-aui-sm">{q.prompt}</p>
@@ -695,6 +696,7 @@ function Lane({
         ref={arrive}
         data-testid="activity-lane"
         data-agent={agent}
+        data-call-run={run}
         data-focused={focused || undefined}
         data-delegated={delegated || undefined}
         aria-label={agent}

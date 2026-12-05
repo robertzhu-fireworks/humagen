@@ -2134,6 +2134,16 @@ export const defaultCopy = {
   },
   conversation: {
     overview: "Overview",
+    activeRuns: {
+      label: "Active runs",
+      status: {
+        approval: "Needs approval",
+        input: "Needs input",
+        working: "Working",
+        queued: "Queued",
+        waiting: "Waiting",
+      },
+    },
     askedAgents: (names: string[]) => `Asked ${names.join(", ")}`,
     overviewSections: {
       environment: "Environment",

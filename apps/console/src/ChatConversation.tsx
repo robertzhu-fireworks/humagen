@@ -9,6 +9,7 @@ import {
   Thread,
 } from "@humagen/web";
 import { type Dispatch, type ReactNode, type SetStateAction, useMemo } from "react";
+import { ActiveRuns } from "./ActiveRuns.tsx";
 import { citationOf, type Run, turnOf } from "./adapter.ts";
 import { useAnswered, withAnswered } from "./answered.ts";
 import type { ProjectView, ThreadAsk, ThreadPage, ThreadSummary } from "./api.ts";
@@ -265,7 +266,7 @@ export function RunsConversation({
           }
           private={room?.thread.visibility === "private"}
           origin={<OriginButton place={chatPlace} />}
-          progress={sessionProgress(turns)}
+          progress={composer ? undefined : sessionProgress(turns)}
           location={
             chatPlace && <SessionPlace place={chatPlace} sender={path[0]?.actor?.display} />
           }
@@ -289,7 +290,16 @@ export function RunsConversation({
                 busy={tailWorking}
                 label="Conversation"
                 turns={wave}
-                footer={composer}
+                footer={
+                  composer && (
+                    <>
+                      <div className="mx-auto w-full max-w-4xl px-4 pb-2 empty:hidden">
+                        <ActiveRuns runs={path} asks={new Map(Object.entries(asks))} />
+                      </div>
+                      {composer}
+                    </>
+                  )
+                }
               >
                 {path.map((run, i) => (
                   <TurnView

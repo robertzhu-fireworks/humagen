@@ -212,18 +212,16 @@ export function traceSource(
         };
       }
       const follow = loader.follow;
-      const id = messageIdOf(run);
       let runs = new Set([run.id]);
       const ended = (t: MessageTrace) => ENDED.has(t.nodes[0]?.status ?? "");
       const again = () =>
-        loader.trace(id).then((t) => {
+        readTrace(run, loader).then((t) => {
           if (!live) return;
           runs = runsOf(t);
           onSnapshot(traceEvents(t));
           if (ended(t)) stop();
         });
-      loader
-        .trace(id)
+      readTrace(run, loader)
         .then((t) => {
           if (!live) return;
           runs = runsOf(t);
@@ -240,22 +238,24 @@ export function traceSource(
   };
 }
 
-// An ended run's trace does not change, so it is read once per page load.
+// The same trace read in flight serves both the transcript and the active run list.
+// An ended run's trace does not change, so it is kept for this page load.
 const read = new Map<string, Promise<MessageTrace>>();
 /** The ended runs' traces that have arrived, for a source to draw at once (`now`). */
 const known = new Map<string, MessageTrace>();
 
 export function readTrace(run: Run, loader: TraceLoader = traceLoader): Promise<MessageTrace> {
   const key = `${run.id}:${run.status}`;
-  const cache = loader === traceLoader && ENDED.has(run.status);
-  const cached = cache ? read.get(key) : undefined;
+  const shared = loader === traceLoader;
+  const cached = shared ? read.get(key) : undefined;
   if (cached) return cached;
   const trace = loader.trace(messageIdOf(run));
-  if (cache) {
+  if (shared) {
     read.set(key, trace);
     trace.then(
       (t) => {
-        known.set(key, t);
+        if (ENDED.has(run.status)) known.set(key, t);
+        else read.delete(key);
       },
       () => read.delete(key),
     );
@@ -292,7 +292,9 @@ const statusOf = (s: TraceNode["status"]) =>
         ? "stopped"
         : s === "parked"
           ? "awaiting_input"
-          : "running";
+          : s === "accepted"
+            ? "queued"
+            : "running";
 
 /** The first line of a brief, as an agent call's title: at most 60 characters. */
 export function titleOf(text: string): string {

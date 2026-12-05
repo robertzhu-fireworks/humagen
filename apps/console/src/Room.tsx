@@ -32,6 +32,7 @@ import {
   useQueue,
 } from "@humagen/web";
 import { Fragment, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { ActiveRuns } from "./ActiveRuns.tsx";
 import { type ApprovalMode, ApprovalToggle, approvalPane } from "./ApprovalToggle.tsx";
 import { AttachedDocument, opensAsDocument } from "./AttachedDocument.tsx";
 import { actedFor, citationOf, type Run, turnOf } from "./adapter.ts";
@@ -1161,6 +1162,10 @@ export function ThreadRoom({
   const asked = new Set(turns.flatMap((t) => (t.message?.answers ? [t.message.answers.run] : [])));
   // A run waiting on a person, such as an expert's answer, is shown still.
   const busy = turns.some((t) => t.run && isWorking(t.run.status));
+  const sessionRuns = turns.flatMap((turn) => (turn.run ? [turn.run] : []));
+  const activeAsks = new Map(
+    turns.flatMap((turn) => (turn.run ? [[turn.run.id, asksOf(turn)]] : [])),
+  );
   // A delegated call that failed is asked again as the next message, tagging
   // its own agent alone: other agents its brief names are words, not tags, so
   // Retry wakes nobody the call did not. A refusal is said under the
@@ -1296,7 +1301,7 @@ export function ThreadRoom({
               views={
                 <SessionViews
                   active={activeView}
-                  progress={sessionProgress(turns.flatMap((t) => (t.run ? [t.run] : [])))}
+                  progress={posts ? undefined : sessionProgress(sessionRuns)}
                   onOpen={openView}
                   onClose={() => openPanel()}
                   disabled={unavailable}
@@ -1508,6 +1513,7 @@ export function ThreadRoom({
                         {canRun && !posts && (
                           <p className="text-aui-xs text-aui-muted">{words.viewerOnly}</p>
                         )}
+                        {posts && <ActiveRuns runs={sessionRuns} asks={activeAsks} />}
                         {posts && (
                           <RoomComposer
                             hasMessages={turns.some(
@@ -1515,7 +1521,7 @@ export function ThreadRoom({
                             )}
                             queuePlace={queuePlace}
                             sessionAgents={page.sessionAgents}
-                            sessionRuns={turns.flatMap((turn) => (turn.run ? [turn.run] : []))}
+                            sessionRuns={sessionRuns}
                             background={background.items}
                             onBackgroundChanged={background.refresh}
                             runs={turns.flatMap((turn) =>
