@@ -2,15 +2,13 @@
 
 `examples/mail-calendar/humagen.yaml` runs a native agent, `mail-calendar`,
 on the person's own Gmail and Google Calendar connections. These are Google's
-Workspace tool servers, which a person connects in **Settings › Connections**
+Workspace tool servers, which a person connects in **Settings › Plugins**
 with the `gmail` and `google-calendar` presets
 ([connections](../reference/connections.md)). The agent is granted
 `person_tools`: the tools of the connections that person approved, and
 nothing else. No mail send, invitation or event deletion is asked of it.
 
-Before #383 this example used the Codex program's connected apps for Gmail and
-Contacts and the Claude Code program's Calendar tools. Those are gone. There is
-no Google Contacts preset, so the contacts reader is gone too.
+There is no Google Contacts preset.
 
 ## Configure and start
 
@@ -47,7 +45,7 @@ and `calendarmcp.googleapis.com`. Those are the only hosts a person's own tool
 server may be on here: the other Google presets are listed as unavailable and
 say which hosts are allowed, and Other MCP, which the presets list still
 offers, is refused for any other host. Then connect Gmail and
-Google Calendar in **Settings › Connections**, sign in with Google, review the
+Google Calendar in **Settings › Plugins**, sign in with Google, review the
 tools each server offers, and approve the list.
 
 ## Permission boundaries
@@ -102,6 +100,4 @@ host ceiling.
 The presets were checked against Google's published server metadata only.
 Signing in to a real Google account through them, the tools those servers
 offer, reading a message or attachment, and any calendar write have not been
-exercised. The earlier checks on 17 November 2026 ran on the removed Codex and
-Claude Code paths and say nothing about this one. Contacts, Outlook and another
-account are not covered.
+exercised. Contacts, Outlook and another account are not covered.

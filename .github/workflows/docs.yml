@@ -1,20 +1,23 @@
 name: Documentation
 
-# Builds the guide on pull requests that touch it, and on a push to main
-# uploads it to S3 behind CloudFront at docs.withhumagen.com. The bucket,
-# distribution and DOCS_AWS_* secrets come from urmzd/infra; the deploy is
-# skipped until DOCS_AWS_ROLE_ARN exists.
+# Builds the guide on pull requests that touch it or the API contract (the
+# API reference renders api/openapi.yaml through the docs/api/openapi.yaml
+# link), and on a push to main uploads it to S3 behind CloudFront at
+# docs.withhumagen.com. The bucket, distribution and DOCS_AWS_* secrets come
+# from urmzd/infra; the deploy is skipped until DOCS_AWS_ROLE_ARN exists.
 
 on:
   pull_request:
     paths:
       - docs/**
+      - api/openapi.yaml
       - zensical.toml
       - .github/workflows/docs.yml
   push:
     branches: [main]
     paths:
       - docs/**
+      - api/openapi.yaml
       - zensical.toml
       - .github/workflows/docs.yml
   workflow_dispatch:

@@ -1582,7 +1582,7 @@ picture are set on the app's page at api.slack.com.
 It calls Humagen's API with a credential for the server's sign-in. Under `dev` it
 needs none. Under `oidc` or `mock` it needs `humagen_client`: a machine client of
 the identity provider, whose access tokens the app gets with client credentials
-and renews as they expire, with the scopes [the API](api.md#authenticating-a-machine)
+and renews as they expire, with the scopes [the API](../api/index.md#authenticate-a-machine)
 lists for a Slack surface. `humagen_token` is a bearer token given as it is, for a
 token that does not expire; set one or the other. Under `tailscale` it needs
 none and takes none: a process cannot sign in through Tailscale Serve, so the

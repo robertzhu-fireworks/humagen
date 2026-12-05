@@ -2,19 +2,16 @@
 
 `examples/cloud-documents/humagen.yaml` runs a native agent, `documents`, on
 the person's own Google Docs and Google Drive connections. These are Google's
-Workspace tool servers, which a person connects in **Settings › Connections**
+Workspace tool servers, which a person connects in **Settings › Plugins**
 with the `google-docs` and `google-drive` presets
 ([connections](../reference/connections.md)). The agent is granted
 `person_tools`: the tools of the connections that person approved, and
 nothing else.
 
-Before #383 this example read Drive revision text through the Codex program's
-connected apps and applied an edit guarded by the expected Docs revision
-through the Claude Code program's Docs tools. Both are gone. Whether Google's
-servers offer revision history, or a write that fails when the document
-changed since a given revision, is what their tool lists say when the person
-connects. The agent is told to list its tools, say whether either exists, and
-report a revision it cannot read as unknown instead of substituting the
+Whether Google's servers offer revision history, or a write that fails when
+the document changed since a given revision, is what their tool lists say
+when the person connects. The agent is told to list its tools, say whether
+either exists, and report a revision it cannot read as unknown instead of substituting the
 current text.
 
 ## Configure and start
@@ -35,7 +32,7 @@ The workspace's `run.ceilings.tool_servers` lists `docsmcp.googleapis.com`
 and `drivemcp.googleapis.com`. Those are the only hosts a person's own tool
 server may be on here: the other Google presets are listed as unavailable, and
 Other MCP, which the presets list still offers, is refused for any other host.
-Connect Google Docs and Google Drive in **Settings › Connections**, sign in,
+Connect Google Docs and Google Drive in **Settings › Plugins**, sign in,
 review the tools each server offers, and approve the list. Each person
 consents to `documents` with `drive.readonly` for Docs, and to `drive` for
 Drive. Every tool its server does not mark read-only waits for the person's
@@ -77,6 +74,5 @@ host ceiling.
 
 The presets were checked against Google's published server metadata only.
 Signing in to a real Google account through them, which tools those servers
-offer, reading a revision and any edit have not been exercised. The earlier
-private-fixture checks of 17 November 2026 ran on the removed Codex and Claude
-Code paths and say nothing about this one. OneDrive is not covered.
+offer, reading a revision and any edit have not been exercised.
+OneDrive is not covered.

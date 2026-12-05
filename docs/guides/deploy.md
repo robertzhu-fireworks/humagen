@@ -129,7 +129,7 @@ spec you give it: set `sandbox` there for compose and kubernetes targets too.
 
 ### Upgrading: runc is refused by default
 
-saige's sandbox (sandbox v0.10.0 and later) refuses a runtime that shares the host's kernel. A spec
+Saige’s sandbox refuses a runtime that shares the host’s kernel. A spec
 with `sandbox.docker.runtime: runc` now logs `sandbox: docker is unavailable`
 and every tool that needs an instance refuses, until it also sets
 `insecure_development_runtime: true` (or the server gets
@@ -490,10 +490,10 @@ longer applies:
 To use your own values, copy `app/` into your fleet repository, edit
 `values.yaml` and point the `Kustomization`'s `path` at the copy (with a
 `sourceRef` to your fleet repository). Pin `ref` to a release tag rather than
-`main`. The `humagen-env` Secret is yours to create; with SOPS, commit it encrypted
-beside `values.yaml` and turn on the `decryption` block shown in the file. Once
-an image and chart are published to a registry, an `OCIRepository` can replace
-the `GitRepository`; nothing is published yet.
+`main`. The `humagen-env` Secret is yours to create. With SOPS, commit it encrypted
+beside `values.yaml` and turn on the `decryption` block shown in the file. Each
+release also publishes the chart to `oci://ghcr.io/urmzd/charts/humagen`, so an
+`OCIRepository` can replace the `GitRepository`.
 
 ## Local Kubernetes with kind
 
@@ -552,28 +552,13 @@ stopped until all deletion requests finish. If a remote delete fails with an
 unknown outcome, resolve it before restarting the writers. Objects younger
 than 24 hours are kept.
 
-## What has been checked
+## What CI checks
 
-The compose files pass `docker compose config`, and both compose specs pass
-`humagen config check`; the dev spec, with memory stores, was started with `humagen
-serve` and served the console. `make chart-check` passes: `helm lint --strict`,
-`kubeconform -strict` on the renders (the defaults with the required OIDC
-values, every option on in
-[`ci/full-values.yaml`](https://github.com/urmzd/humagen/blob/main/deploy/helm/humagen/ci/full-values.yaml), the worker, KEDA,
-autoscaler, disruption budgets and `gcs` blobs in
-[`ci/scale-values.yaml`](https://github.com/urmzd/humagen/blob/main/deploy/helm/humagen/ci/scale-values.yaml), tailscale behind
-its proxy in [`ci/tailscale-values.yaml`](https://github.com/urmzd/humagen/blob/main/deploy/helm/humagen/ci/tailscale-values.yaml),
-and the Flux and kind overrides; KEDA's ScaledObject and TriggerAuthentication
-are skipped, having no schema), `humagen config check` on each rendered
-`humagen.yaml`, the refusals (grace period too short, unparsable durations,
-server autoscaling above one replica, a worker without Postgres or a bucket,
-tailscale without its proxy or behind an Ingress), and the shape of each
-render (the claim only for disk blobs, the Postgres bus, `/readyz`, the
-probes' paths under loopback). The drain, `/readyz` and the worker have not
-been run in a cluster. The Flux
-manifests pass `kubeconform` after `kustomize build`. `config check` does not
-resolve references or read the files a spec names, so an unset variable or a
-missing file shows only at start. The image has not been built and run here (no
-Docker daemon), and nothing has been deployed to a cluster. The kind values render
-through `make chart-check`; `make kind` itself has not been run here. See the
-[status table](../architecture/overview.md#status).
+The Helm chart job runs `make chart-check` on every pull request:
+`helm lint --strict`, `kubeconform -strict` on the renders of the default
+values and of each file in
+[`deploy/helm/humagen/ci/`](https://github.com/urmzd/humagen/tree/main/deploy/helm/humagen/ci),
+`humagen config check` on each rendered `humagen.yaml`, and the same check on
+both compose specs. `config check` does not resolve references or read the
+files a spec names, so an unset variable or a missing file shows only at
+start.

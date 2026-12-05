@@ -38,8 +38,18 @@
 | [Read a cloud document and approve an edit](guides/cloud-documents.md) | Guide | A native agent on the person's own Google Docs and Drive connections, and what revision history depends on |
 | [Email notifications](guides/email-notifications.md) | Guide | Configure the outbound email notification relay |
 | [Upgrading](guides/upgrading.md) | Guide | Steps an operator runs once after a release, such as filing past work into sessions |
+| [Guides](guides/index.md) | Guide | Every task guide, grouped by what you want to do |
+| [Use Humagen with AI tools](ai/index.md) | AI | The Humagen MCP, agent skills, Agent2Agent and AG-UI, and which direction each one works in |
+| [The Humagen MCP](ai/mcp.md) | AI | `POST /api/mcp`: add it to Claude Code or another MCP client, its tools and their hints |
+| [Agent skills](ai/skills.md) | AI | The skills a coding agent loads to install, upgrade and diagnose Humagen |
+| [Agent2Agent](ai/a2a.md) | AI | Receive tasks from another agent, and send approved tasks to one |
+| [Use the API](api/index.md) | API | Base URL, sign-in and tokens, a first call, errors, paging and limits |
+| [API reference](api/reference/) | API | Every route with its permission, request, response and samples, rendered from `api/openapi.yaml` |
+| [Events](api/events.md) | API | The event envelope, every run event type, and observing a run with AG-UI |
+| [Conversations](api/conversations.md) | API | Agent sessions, and messages posted while an agent works |
+| [TypeScript client](api/client.md) | API | `@humagen/client`: streaming a run, and what the hand-written layer adds |
 | [The Humagen spec](reference/spec.md) | Reference | The System and Platform configuration documents |
-| [API contract](reference/api.md) | Reference | The OpenAPI contract, events, commands and the generated client |
+| [API contract](reference/api.md) | Reference | For contributors: how `api/openapi.yaml` stays true to the server, the rendered reference, and the commands |
 | [Authorization](reference/authorization.md) | Reference | The policy language: grammar, roles and grants |
 | [The public face](reference/extending.md) | Reference | What a program built on the `humagen` package can depend on, the record of it, and how a breaking change is caught |
 | [Metrics](reference/metrics.md) | Reference | Request, database and pool metrics, the Server-Timing header and the queries that find a slow read |

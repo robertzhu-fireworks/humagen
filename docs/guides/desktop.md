@@ -74,10 +74,7 @@ with the server's privileges, unconfined, for development only: its
 environment is empty (no `HOME` or other variables), and the shell's own
 default search path (`/usr/local/bin`, `/bin`, `/usr/bin` and the like) finds
 only commands installed there, so a tool under `/opt/homebrew/bin`, for
-example, is not found. `unisolated` refuses the shell. Before #383 this
-section pointed to the Claude Code and Codex programs and their allow rules
-for host commands; that path is gone, and no shipped profile replaces it with
-a confined one.
+example, is not found. `unisolated` refuses the shell.
 
 ## Real native acceptance
 

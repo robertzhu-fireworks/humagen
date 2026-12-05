@@ -48,4 +48,14 @@ The default local workspace keeps conversations in memory. To retain work across
 
 The [development configuration](https://github.com/urmzd/humagen/blob/main/examples/dev/humagen.yaml) defines a lead, a researcher and a writer. The lead’s `access.spawn` list names the two agents it can call. Read [how agent calls work](architecture/agent-calls.md) alongside the file, then use the [configuration reference](reference/spec.md) to change the models and permissions.
 
-Browse the [documentation index](catalog.md) for workflow guides, architecture, reference material and design records.
+## Where to go next
+
+| To | Read |
+|----|------|
+| Work in Slack or GitHub, give agents tools, keep work going | [Guides](guides/index.md) |
+| Run Humagen for a team | [Deploy](guides/deploy.md) |
+| Manage the workspace from Claude Code or another AI tool | [Use with AI](ai/index.md) |
+| Call Humagen from code | [Use the API](api/index.md) and the [API reference](api/reference/) |
+| Change models, sign-in and limits | [Configuration](reference/spec.md) |
+
+Every page is listed in the [documentation index](catalog.md).

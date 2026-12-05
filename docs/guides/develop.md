@@ -73,7 +73,7 @@ loads the extension pinned to the release its `go.mod` requires.
 [`examples/tilt/Tiltfile`](https://github.com/urmzd/humagen/blob/main/examples/tilt/Tiltfile) is a copy to start from:
 
 ```python
-v1alpha1.extension_repo(name = 'humagen', url = 'https://github.com/urmzd/humagen', ref = 'v0.38.0')
+v1alpha1.extension_repo(name = 'humagen', url = 'https://github.com/urmzd/humagen', ref = 'vX.Y.Z')
 v1alpha1.extension(name = 'humagen-dev', repo_name = 'humagen', repo_path = 'deploy/tilt/dev')
 load('ext://humagen-dev', 'humagen_dev')
 
@@ -119,15 +119,38 @@ Relative paths are from the Tiltfile that calls `humagen_dev`.
 | `strict_credentials` | `False` | `True` holds the API back while one is missing |
 | `extra_args` | none | More `humagen serve` flags; they win over the spec |
 
-### What has been checked
+## Preview the documentation
 
-The Tiltfiles were run with Tilt's functions stubbed out, to check the commands
-and dependencies they produce for the default, `--memory --mock` and
-`--spec ... --no-console`. The commands themselves were run: the build, `doctor`
-on no spec, on a spec with unset keys (fatal only with `strict_credentials`)
-and on a spec that does not check (fatal); the API and console through
-`run.sh`, the console's proxy answering `/api/me`; a second start on a held
-port refused with the holder named; and both stopped by `SIGTERM` with their
-ports free and no child left. Not run here: `tilt up` itself, and the Docker
-database (no Docker daemon), so conversations surviving a restart rests on the
-Postgres stores' own tests and on seeding being idempotent.
+The documentation workflow checks the guide on pull requests and publishes changes from `main` to [docs.withhumagen.com](https://docs.withhumagen.com/).
+
+Build the documentation from the repository root with [uv](https://docs.astral.sh/uv/). The static site is written to `site/`. The preview command prints the local address.
+
+```sh
+uvx --from zensical==0.1.2 zensical build
+uvx --from zensical==0.1.2 zensical serve
+```
+
+The guide's logo, fonts and colors live in `docs/brand/`, copied from the shared theme in [urmzd.com](https://github.com/urmzd/urmzd.com/tree/main/docs-site/public/brand), so a local preview shows the same theme as the published guide.
+
+The build also copies `api/openapi.yaml` through the `docs/api/openapi.yaml`
+link, and `docs/api/reference/index.html` renders it as the
+[API reference](../api/reference/). See [API contract](../reference/api.md#the-rendered-reference).
+
+## Record the README and site captures
+
+Start `make dev-live` with a model provider and run `make web`. Use the
+[examples](https://github.com/urmzd/humagen/tree/main/examples) to run a request, a parallel task, a task that pauses
+for approval, and a task with a saved result. Use public or example input
+files so the captures can be published. Leave the approval waiting.
+
+Pass the four resulting conversation IDs to the capture host:
+
+```sh
+SHOWCASE_SESSIONS='{"request":"s_…","parallel":"s_…","approval":"th-…","record":"th-…"}' make showcase-frames
+```
+
+With the host still running, run `teasr run` with teasr 0.24 or later.
+It writes the two themes and sizes for each chapter and the current Agents,
+Usage and Policies screens in `apps/site/src/assets/demo/`. The site and
+README share those images. Set `CHROMIUM` if the capture host should run an
+installed Chromium in place of Chrome.

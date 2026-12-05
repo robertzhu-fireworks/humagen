@@ -9,32 +9,81 @@ exclude_docs = "/assets/**"
 # self-hosted in brand/, so they load from the guide's own domain.
 extra_css = ["brand/zensical.css"]
 nav = [
-  { "Start here" = "README.md" },
-  { "Use the workspace" = [
-    { "Projects and people" = "architecture/company-workspace.md" },
-    { "Conversations" = "architecture/conversation-workspace.md" },
-    { "Session workbench" = "architecture/workbench.md" },
-    { "How agents call each other" = "architecture/agent-calls.md" },
-    { "GitHub and Slack" = "guides/integrations.md" },
-  ] },
-  { "Run Humagen" = [
+  { "Start" = [
+    { "Start here" = "README.md" },
     { "Install" = "guides/install.md" },
     { "How it fits together" = "guides/how-it-works.md" },
-    { "Develop" = "guides/develop.md" },
-    { "Deployment" = [
-      { "Overview" = "guides/deploy.md" },
-      { "Private Google Cloud VM" = "guides/deploy-gcp-vm.md" },
+  ] },
+  { "Guides" = [
+    { "All guides" = "guides/index.md" },
+    { "Use the workspace" = [
+      { "Projects and people" = "architecture/company-workspace.md" },
+      { "Conversations" = "architecture/conversation-workspace.md" },
+      { "Session workbench" = "architecture/workbench.md" },
+      { "How agents call each other" = "architecture/agent-calls.md" },
     ] },
+    { "Work where your team works" = [
+      { "Slack" = "guides/slack.md" },
+      { "GitHub" = "guides/github.md" },
+      { "Email notifications" = "guides/email-notifications.md" },
+      { "Voice notes" = "guides/voice.md" },
+      { "Attachments" = "guides/attachments.md" },
+    ] },
+    { "Give agents tools" = [
+      { "Browser" = "guides/browser.md" },
+      { "Mac desktop" = "guides/desktop.md" },
+      { "Mail and calendar" = "guides/mail-calendar.md" },
+      { "Cloud documents" = "guides/cloud-documents.md" },
+      { "BigQuery" = "guides/bigquery-connection.md" },
+      { "Public web research" = "guides/public-web.md" },
+    ] },
+    { "Keep work going" = [
+      { "Background work" = "guides/background.md" },
+      { "Schedules" = "guides/schedules-from-a-conversation.md" },
+      { "Session alerts" = "guides/session-alerts.md" },
+    ] },
+    { "Worked examples" = [
+      { "Refund path" = "guides/travel-refund.md" },
+      { "Chronology from records" = "guides/records-research.md" },
+      { "Reconcile exports" = "guides/finance-exports.md" },
+      { "Mixed evidence" = "guides/media-evidence.md" },
+    ] },
+  ] },
+  { "Deploy" = [
+    { "Overview" = "guides/deploy.md" },
+    { "Private Google Cloud VM" = "guides/deploy-gcp-vm.md" },
+    { "Upgrading" = "guides/upgrading.md" },
     { "Build a distribution" = "guides/distribution.md" },
-    { "Architecture" = "architecture/overview.md" },
+  ] },
+  { "Use with AI" = [
+    { "Overview" = "ai/index.md" },
+    { "The Humagen MCP" = "ai/mcp.md" },
+    { "Agent skills" = "ai/skills.md" },
+    { "Agent2Agent" = "ai/a2a.md" },
+  ] },
+  { "API" = [
+    { "Use the API" = "api/index.md" },
+    { "API reference" = "api/reference/" },
+    { "Events" = "api/events.md" },
+    { "Conversations" = "api/conversations.md" },
+    { "TypeScript client" = "api/client.md" },
   ] },
   { "Reference" = [
     { "Configuration" = "reference/spec.md" },
     { "Commands" = "reference/cli.md" },
-    { "HTTP API" = "reference/api.md" },
     { "Permissions" = "reference/authorization.md" },
-    { "The public face" = "reference/extending.md" },
+    { "Connections" = "reference/connections.md" },
+    { "Clients" = "reference/clients.md" },
+    { "Slack delivery" = "reference/slack.md" },
+    { "GitHub delivery" = "reference/github.md" },
     { "Metrics" = "reference/metrics.md" },
+  ] },
+  { "Internals" = [
+    { "Architecture" = "architecture/overview.md" },
+    { "Develop" = "guides/develop.md" },
+    { "CI and release" = "guides/ci-and-release.md" },
+    { "API contract" = "reference/api.md" },
+    { "The public face" = "reference/extending.md" },
     { "Documentation index" = "catalog.md" },
   ] },
 ]
@@ -43,7 +92,7 @@ nav = [
 font = false
 logo = "brand/logo-mark.svg"
 favicon = "brand/favicon.svg"
-features = ["content.code.copy", "navigation.footer", "search.highlight"]
+features = ["content.code.copy", "navigation.footer", "navigation.tabs", "search.highlight"]
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"

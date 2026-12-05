@@ -7,10 +7,14 @@ info:
     name: Apache-2.0
     identifier: Apache-2.0
   description: |
-    The JSON API, the event stream and the sign-in routes served by
-    `internal/httpapi`. This file is the contract every surface codes against.
+    The JSON API, the event stream and the sign-in routes of a Humagen
+    workspace. To sign in, make a first call, and read errors, paging and
+    limits, start with [Use the API](https://docs.withhumagen.com/api/).
+
+    This file is the contract every surface codes against:
     `internal/httpapi/openapi_test.go` fails when it and the server disagree,
-    and `packages/client` is generated from it. See `docs/reference/api.md`.
+    and `packages/client` is generated from it
+    ([API contract](https://docs.withhumagen.com/reference/api/)).
 
     ## Rules that hold for every `/api` route
 
@@ -39,22 +43,30 @@ servers:
     description: A local server started with `make dev`.
 tags:
   - name: connections
+    x-displayName: Connections
     description: Personal authorizations and installed service connections.
   - name: sessions
+    x-displayName: Sessions
     description: Continuing conversations with one agent and their child sessions.
   - name: messages
+    x-displayName: Messages
     description: One way in for every surface; people's messages from an origin, under the root session of its place.
   - name: health
+    x-displayName: Health
     description: Liveness.
   - name: auth
+    x-displayName: Sign-in
     description: Browser sign-in and sign-out.
   - name: session
+    x-displayName: Caller
     description: Who the caller is.
   - name: background
+    x-displayName: Background work
     description: |
       The caller's own background work: watches, goals and tasks an agent keeps
       at for them, started by the agent's tools (docs/guides/background.md).
   - name: credentials
+    x-displayName: Credentials
     description: |
       The caller's own credentials for the tools that act as them: MCP tool
       providers whose credential scope is `person`. A run reaches such a
@@ -64,18 +76,25 @@ tags:
       stored in the secrets store client secrets are kept in and never
       answered back. Every route acts on the caller and takes no subject.
   - name: agents
+    x-displayName: Agents
     description: Agent definitions, their revisions and what they remember.
   - name: runs
+    x-displayName: Runs
     description: Runs, the calls between them, and what each recorded.
   - name: threads
+    x-displayName: Threads
     description: Conversations, which are trees of runs.
   - name: events
+    x-displayName: Event stream
     description: The live event stream.
   - name: inbox
+    x-displayName: Inbox
     description: Messages that want a person's attention, and resolving them.
   - name: schedules
+    x-displayName: Schedules
     description: Cron schedules that raise runs.
   - name: projects
+    x-displayName: Projects
     description: |
       The workspace's tree of projects. The workspace itself is the root,
       written `~` in a path, and every other project sits under it, at most
@@ -84,35 +103,59 @@ tags:
       every agent answering in it or below it is sent. Its limits hold
       everything below it.
   - name: people
+    x-displayName: People
     description: |
       The directory: who is in the workspace, by name, handle, picture and
       roles, from sign-ins, the Slack people a client maps and the policy's
       subject grants. No email address is shown: a subject that holds one
       is left out, and subjects are not searched.
   - name: voice
+    x-displayName: Voice
     description: |
       Voice notes from the console: whether the deployment transcribes
       them, and a recording's words. A voice note posted from a surface,
       such as a Slack audio clip, is transcribed as the message is posted,
       with the same speech kind (docs/guides/voice.md).
   - name: settings
+    x-displayName: Workspace settings
     description: Workspace settings.
   - name: preferences
+    x-displayName: Preferences
     description: The caller's own settings and picture.
   - name: artifacts
+    x-displayName: Artifacts
     description: Files agents published, and how much is stored.
   - name: observe
+    x-displayName: Analytics and journal
     description: Analytics and the journal.
   - name: alerts
+    x-displayName: Alerts
     description: Alert rules and the alerts they fired.
   - name: evals
+    x-displayName: Evals
     description: Deterministic eval suites and their runs.
   - name: knowledge
+    x-displayName: Knowledge
     description: Knowledge sources, documents and search.
   - name: billing
+    x-displayName: Limits and usage
     description: Limits (policies) and usage against them.
   - name: clients
+    x-displayName: Clients
     description: The Slack apps and GitHub installations a workspace answers through.
+x-tagGroups:
+  - name: Conversations
+    tags: [sessions, messages, threads, runs, events, inbox, background]
+  - name: Agents
+    tags: [agents, schedules, evals]
+  - name: Projects and knowledge
+    tags: [projects, knowledge, artifacts]
+  - name: Workspace
+    tags: [settings, people, clients, billing, alerts, observe]
+  - name: You
+    tags: [session, preferences, credentials, connections, voice]
+  - name: Sign-in and health
+    tags: [auth, health]
 security:
   - bearerToken: []
   - sessionCookie: []
@@ -2508,7 +2551,7 @@ paths:
       operationId: getAgentHues
       x-permission: runs:read
       tags: [agents]
-      summary: Resolve hues for explicitly named readable agents
+      summary: Resolve hues for named agents in the workspace
       description: Requires runs:read. Hidden and missing agents are both omitted. Never enumerates names.
       parameters:
         - name: names
@@ -2542,7 +2585,7 @@ paths:
       operationId: getProjectAgentHues
       x-permission: projects:read
       tags: [agents]
-      summary: Resolve hues for explicitly named readable agents
+      summary: Resolve hues for named agents in a project
       description: Requires projects:read. Hidden and missing agents are both omitted. Never enumerates names.
       parameters:
         - name: names
@@ -3647,7 +3690,7 @@ paths:
     put:
       operationId: editAgentMemory
       tags: [agents]
-      summary: Correct a visible memory while retaining its provenance
+      summary: Correct an agent's memory, keeping its provenance
       x-permission: agents:write
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
@@ -3742,7 +3785,7 @@ paths:
     put:
       operationId: editPersonalMemory
       tags: [agents]
-      summary: Correct a visible memory while retaining its provenance
+      summary: Correct your own memory, keeping its provenance
       x-permission: runs:write
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
@@ -9858,7 +9901,7 @@ paths:
     put:
       operationId: editProjectMemory
       tags: [agents]
-      summary: Correct a visible memory while retaining its provenance
+      summary: Correct a project's memory, keeping its provenance
       x-permission: projects:write
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
@@ -12300,7 +12343,7 @@ paths:
       operationId: checkConnection
       tags:
       - connections
-      summary: Check currently granted connection access
+      summary: Check the access your connection grants
       x-permission: runs:write
       parameters:
       - name: provider
@@ -12333,7 +12376,7 @@ paths:
       operationId: checkClientConnection
       tags:
       - connections
-      summary: Check currently granted connection access
+      summary: Check the access a client's connection grants
       x-permission: clients:write
       parameters:
       - name: id

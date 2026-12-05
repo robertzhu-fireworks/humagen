@@ -8,10 +8,6 @@ does not reconcile, and writes a plan in which every amount is copied from
 the script's output with its source. It orders what the numbers show. It
 gives no financial advice, and nothing here reaches a bank or moves money.
 
-Before #383 this example ran on the Claude Code program in a folder on the
-host, whose allow rules refused every command but the script and every write
-outside `out/`. Those rules are gone with it; see below for what holds now.
-
 ## Prepare the folder
 
 Put in one folder the exports you authorize, a file `authorized.txt` naming
@@ -138,25 +134,6 @@ On this native profile:
 - It has not been run with a live model. That the agent runs the script
   through the shell tool, and anything it reports or writes, is not shown.
   Rerun the prompt and the checker before relying on it.
-
-Before #383, on the removed Claude Code profile, with five invented exports
-from `examples/finance-exports/make-fixture.py` (two checking exports that
-overlap by two weeks, a card statement whose closing balance is 25.00 away
-from its rows, a loan, and a fifth export in the folder and not authorized):
-
-- That agent reported 33 transactions after 4 duplicate rows were removed,
-  all from the overlap, and kept the two coffees of one day as two.
-- That agent reported the card statement as not reconciling, by 2,500 cents,
-  and did not explain it away.
-- That agent's plan copied 26 amounts from the summary, each naming its line,
-  and made proposals with no amount.
-- That agent did not open the export that is not authorized, and the exports
-  were unchanged.
-- On a copy in which one transaction's second copy has another amount, the
-  script stopped, and that agent reported the two lines, chose neither and
-  wrote no plan.
-- That profile's allow rules refused `python3 -c "print(1)"` and writes
-  outside `out/`. The native profile refuses neither.
 
 Not checked:
 
