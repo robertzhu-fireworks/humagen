@@ -116,10 +116,16 @@ func mime(ext string) string {
 	return "application/vnd.openxmlformats-officedocument." + map[string]string{"docx": "wordprocessingml.document", "pptx": "presentationml.presentation", "xlsx": "spreadsheetml.sheet"}[ext]
 }
 
-// MIME returns the official media type only for a document whose native parts
-// and retained model can be read. A file extension alone is never evidence.
+// MIME identifies a matching document package. For Office files it also
+// verifies the retained model. A file extension alone is never evidence.
 func MIME(name string, data []byte) string {
 	ext := strings.TrimPrefix(strings.ToLower(path.Ext(name)), ".")
+	if kind := odfType(ext); kind != "" {
+		if media := odfMedia(data); media == odfMIME+kind {
+			return media
+		}
+		return ""
+	}
 	if ext != "docx" && ext != "pptx" && ext != "xlsx" {
 		return ""
 	}
@@ -149,6 +155,9 @@ func Encode(name, raw string) ([]byte, error) {
 	ext := strings.TrimPrefix(strings.ToLower(path.Ext(name)), ".")
 	if err := renderedFields(ext, d); err != nil {
 		return nil, err
+	}
+	if kind := odfType(ext); kind != "" {
+		return openDocument(kind, d)
 	}
 	parts := map[string]string{}
 	types := ""
@@ -218,7 +227,7 @@ func Encode(name, raw string) ([]byte, error) {
 		}
 		types = presentation(parts, d)
 	default:
-		return nil, errors.New("native file: use a .docx, .pptx, .xlsx or .pdf path")
+		return nil, errors.New("native file: use an OpenDocument, Office or PDF path")
 	}
 	model, _ := json.Marshal(d)
 	parts[modelPart] = string(model)

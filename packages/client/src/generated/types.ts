@@ -2322,6 +2322,13 @@ export interface ThreadAnnouncement {
   at: string;
 }
 
+export interface MessageReaction {
+  emoji: string;
+  by: string;
+  kind: "person" | "agent";
+  mine?: boolean;
+}
+
 /** One turn of a thread, a person's message, an agent's run, or the announcement the thread was started from, which comes first. */
 export interface ThreadTurn {
   kind: "message" | "run" | "announcement";
@@ -7621,6 +7628,12 @@ export interface ListRunEventsResponse {
 export interface ListThreadsResponse {
   threads: ThreadSummary[];
   next: string | null;
+}
+
+export interface PutMessageReactionBody {
+  turn: string;
+  emoji: "👍" | "👀" | "🎉" | "❤️" | "✅" | "🚩";
+  present: boolean;
 }
 
 export interface AssignProjectActionItemBody {

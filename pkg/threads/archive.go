@@ -117,6 +117,19 @@ func (s *Store) Purge(tenantName, id, by string, at time.Time) error {
 		for n := 1; n <= next.Head; n++ {
 			w.del(tenantName, messageKey(id, n))
 		}
+		for after := ""; ; {
+			page, next, err := s.kept.List(tenantName, state.Query{Prefix: reactionKey(id, ""), After: after, Limit: state.MaxList})
+			if err != nil {
+				return err
+			}
+			for _, item := range page {
+				w.del(tenantName, item.Key)
+			}
+			if next == "" {
+				break
+			}
+			after = next
+		}
 		when := at
 		next.Archive = next.Archive.clone()
 		next.Archive.Deleted, next.Archive.DeletedBy = &when, by

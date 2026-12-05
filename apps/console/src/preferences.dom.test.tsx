@@ -398,7 +398,8 @@ test("a refused project pin rolls back and says so beside the project", async ()
   fireEvent.click(await screen.findByRole("button", { name: "Pin project Launch" }));
   await screen.findByText("Could not pin. Try again.");
   assert.ok(screen.getByRole("button", { name: "Pin project Launch" }));
-  assert.ok(!screen.queryByRole("link", { name: "Launch" }));
+  assert.ok(screen.getByRole("link", { name: "Launch" }));
+  assert.equal(screen.queryByRole("region", { name: "Pinned" }), null);
 });
 
 test("overlapping project and conversation saves keep both lists", async () => {

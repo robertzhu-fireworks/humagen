@@ -3803,9 +3803,21 @@ export const defaultCopy = {
     makeNew: "Make something new",
     /** One per file an agent writes natively. `ask` is the request the chat bar starts with. */
     starters: [
-      { label: "Document", format: "Word, .docx", ask: "Create a document (.docx) about " },
-      { label: "Slides", format: "PowerPoint, .pptx", ask: "Create a slide deck (.pptx) about " },
-      { label: "Sheet", format: "Excel, .xlsx", ask: "Create a spreadsheet (.xlsx) of " },
+      {
+        label: "Document",
+        format: ".odt",
+        ask: "Create an editable document (.odt) about ",
+      },
+      {
+        label: "Slides",
+        format: ".odp",
+        ask: "Create an editable slide deck (.odp) about ",
+      },
+      {
+        label: "Sheet",
+        format: ".ods",
+        ask: "Create an editable spreadsheet (.ods) of ",
+      },
       { label: "Report", format: "PDF", ask: "Create a PDF report about " },
     ],
   },

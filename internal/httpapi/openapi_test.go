@@ -2599,6 +2599,30 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		c.settled(acme, obj(rs[0])["id"].(string))
 	}
 	threadPath := "/api/threads/" + tid
+	reactPath := "/api/threads/{id}/reactions"
+	reactions := threadPath + "/reactions"
+	c.call(ana, "PUT", reactPath, reactions, `{"turn":"m-1","emoji":"🚩","present":true}`, http.StatusNoContent)
+	c.call(ana, "PUT", reactPath, reactions, `{"turn":"m-1","emoji":"🚩","present":true}`, http.StatusNoContent)
+	if got := c.call(ana, "GET", reactPath, reactions+"?turn=m-1", "", http.StatusOK).field("m-1"); len(sliceOf(got)) != 1 || obj(sliceOf(got)[0])["mine"] != true {
+		t.Errorf("reaction duplicate or attribution: %v", got)
+	}
+	c.call(ana, "PUT", reactPath, reactions, `{"turn":"m-1","emoji":"🚩","present":false}`, http.StatusNoContent)
+	c.call(ana, "PUT", reactPath, reactions, `{"turn":"m-1","emoji":"🚩"}`, http.StatusBadRequest)
+	c.call(ana, "PUT", reactPath, reactions, `{"turn":"m-999","emoji":"🚩","present":true}`, http.StatusNotFound)
+	c.call(ana, "GET", reactPath, reactions+"?turn=", "", http.StatusBadRequest)
+	c.call(ana, "GET", reactPath, "/api/threads/th-0000000000000000/reactions?turn=m-1", "", http.StatusNotFound)
+
+	actionList := "/api/projects/{name}/action-items"
+	actionAssign := actionList + "/{run}/assign"
+	seedProjectAction(t, f, "Field", "00u-ana", "contract-action", threads.Shared, "Confirm the launch date.")
+	actionRoot := "/api/projects/Field/action-items"
+	c.call(ana, "GET", actionList, actionRoot, "", http.StatusOK)
+	c.call(ana, "GET", actionList, actionRoot+"?before=nonsense", "", http.StatusBadRequest)
+	c.call(ana, "GET", actionList, "/api/projects/NoSuchProject/action-items", "", http.StatusNotFound)
+	c.call(ana, "POST", actionAssign, actionRoot+"/contract-action/assign", `{"agent":"helper"}`, http.StatusOK)
+	c.call(ana, "POST", actionAssign, actionRoot+"/contract-action/assign", `{"agent":"unused"}`, http.StatusConflict)
+	c.call(ana, "POST", actionAssign, actionRoot+"/contract-action/assign", `{"agent":18}`, http.StatusBadRequest)
+	c.call(ana, "POST", actionAssign, actionRoot+"/missing/assign", `{"agent":"helper"}`, http.StatusNotFound)
 	// A conversation that has runs stays in its project.
 	c.call(ana, "POST", share, threadPath+"/share", `{"project":"~"}`, http.StatusConflict)
 	c.call(acme, "GET", "/api/threads", "/api/threads?project=Field&channel=renewals", "", http.StatusOK)
@@ -3093,7 +3117,10 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		"/api/inbox/{id}/deliveries/{client}": {"id": mid, "client": "app"},
 		"/api/projects/{name}/channels":       {"name": "Field"}, "/api/projects/{name}/channels/{channel}": {"name": "Field", "channel": "renewals"},
 		"/api/projects/{name}/experts": {"name": "Field"}, "/api/projects/{name}/knowledge": {"name": "Field"}, "/api/projects/{name}/corpora": {"name": "Field"}, "/api/projects/{name}/skills": {"name": "Field"}, "/api/threads/{id}": {"id": tid},
-		"/api/threads/{id}/messages": {"id": tid}, "/api/threads/{id}/participants": {"id": tid},
+		"/api/threads/{id}/reactions":                    {"id": tid},
+		"/api/projects/{name}/action-items":              {"name": "Field"},
+		"/api/projects/{name}/action-items/{run}/assign": {"name": "Field", "run": "contract-action"},
+		"/api/threads/{id}/messages":                     {"id": tid}, "/api/threads/{id}/participants": {"id": tid},
 		"/api/threads/{id}/share":       {"id": tid},
 		"/api/threads/{id}/publication": {"id": draftID},
 		"/api/threads/{id}/fork":        {"id": tid}, "/api/threads/{id}/bring-back": {"id": tid},
@@ -3131,7 +3158,9 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		"/api/me/credentials/{provider}":             `{"ref":"op://People/svc/issues"}`,
 		"/api/projects/{name}/channels":              `{"name":"x"}`, "/api/projects/{name}/channels/{channel}": `{"version":1}`,
 		"/api/projects/{name}/experts": `{"version":1,"experts":[]}`, "/api/projects/{name}/knowledge": `{"version":1,"knowledge":[]}`, "/api/projects/{name}/corpora": `{"version":1,"corpora":[]}`, "/api/projects/{name}/skills": `{"version":1,"skills":[]}`, "/api/threads/{id}": `{"version":1}`,
-		"/api/threads/{id}/messages": `{"text":"x"}`, "/api/threads/{id}/participants": `{"version":1}`,
+		"/api/threads/{id}/reactions":                    `{"turn":"m-1","emoji":"🚩","present":true}`,
+		"/api/projects/{name}/action-items/{run}/assign": `{"agent":"helper"}`,
+		"/api/threads/{id}/messages":                     `{"text":"x"}`, "/api/threads/{id}/participants": `{"version":1}`,
 		"/api/threads/{id}/fork": `{"through":"m-1"}`, "/api/threads/{id}/bring-back": `{"run":"r00000000000000000000000000000000"}`,
 		"/api/threads/{id}/share": `{}`, "/api/threads/{id}/marks": `{"read":true}`, "/api/threads/{id}/approval": `{"mode":"ask"}`, "/api/threads/{id}/who-answers": `{"mode":"agent"}`, "/api/sessions/{id}/handoff": `{"agent":"helper"}`,
 		"/api/projects/{name}/members": `{"version":1,"members":[{"who":"*","role":"member"}]}`, "/api/projects/{name}/move": `{"version":1,"parent":""}`,

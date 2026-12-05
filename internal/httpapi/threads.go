@@ -37,7 +37,38 @@ func (s *Server) threadRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/threads/{id}/share", s.authed(auth.RunsWrite, s.seenThread(s.shareThread)))
 	mux.HandleFunc("PUT /api/threads/{id}/approval", s.authed(auth.RunsWrite, s.seenThread(s.putApprovalMode)))
 	mux.HandleFunc("PUT /api/threads/{id}/who-answers", s.authed(auth.RunsWrite, s.seenThread(s.putWhoAnswers)))
+	mux.HandleFunc("GET /api/threads/{id}/reactions", s.authed(auth.RunsRead, s.seenThread(s.getMessageReactions)))
+	mux.HandleFunc("PUT /api/threads/{id}/reactions", s.authed(auth.RunsWrite, s.seenThread(s.reactToTurn)))
 	s.archiveRoutes(mux)
+}
+
+func (s *Server) getMessageReactions(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	out, err := s.P.MessageReactions(who, r.PathValue("id"), r.URL.Query()["turn"])
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	ok(w, http.StatusOK, out)
+}
+
+func (s *Server) reactToTurn(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	var input struct {
+		Turn    string `json:"turn"`
+		Emoji   string `json:"emoji"`
+		Present *bool  `json:"present"`
+	}
+	if !decode(w, r, &input) {
+		return
+	}
+	if input.Present == nil {
+		fail(w, http.StatusBadRequest, "present is required")
+		return
+	}
+	if err := s.P.SetMessageReaction(who, r.PathValue("id"), input.Turn, input.Emoji, "", *input.Present); err != nil {
+		s.problem(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // answers is who answers an untagged message in a place, and where that is

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -798,6 +799,10 @@ func (s *Server) projectRollup(w http.ResponseWriter, r *http.Request, who auth.
 
 func (s *Server) projectActionItems(w http.ResponseWriter, r *http.Request, who auth.Principal) {
 	items, err := s.P.ProjectActions(who, r.PathValue("name"), r.URL.Query().Get("before"))
+	if errors.Is(err, runs.ErrCursor) {
+		fail(w, http.StatusBadRequest, "before is not a cursor this server issued")
+		return
+	}
 	if err != nil {
 		s.problem(w, err)
 		return

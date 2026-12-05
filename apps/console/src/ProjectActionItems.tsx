@@ -12,13 +12,22 @@ import type {
   ProjectActionItems as Page,
   ProjectActionItem,
 } from "../../../packages/client/src/generated/types.ts";
-import { api } from "./api.ts";
+import { api, call, projectPath } from "./api.ts";
 import { availableOf } from "./availability.ts";
 import { agentShown } from "./branding.ts";
 import { href } from "./route.ts";
 import { AgentMark, Problem, SkeletonRows } from "./ui.tsx";
 
 const words = defaultCopy.projects.actionItems;
+
+function actionItemsPath(project: string) {
+  return `/api/projects/${projectPath(project)}/action-items`;
+}
+
+function readActionItems(project: string, before?: string) {
+  const query = before ? `?${new URLSearchParams({ before })}` : "";
+  return call<Page>("GET", `${actionItemsPath(project)}${query}`);
+}
 
 function statusOf(item: ProjectActionItem) {
   switch (item.state) {
@@ -85,8 +94,11 @@ function AssignAction({
         if (!agent || sending) return;
         setSending(true);
         setProblem("");
-        api
-          .startProjectAction(project, item.source_run, agent)
+        call<ProjectActionItem>(
+          "POST",
+          `${actionItemsPath(project)}/${encodeURIComponent(item.source_run)}/assign`,
+          { agent },
+        )
           .then(onStarted)
           .catch((error) => {
             setProblem(error instanceof Error ? error.message : words.sendFailed);
@@ -139,8 +151,7 @@ export function ProjectActionItems({
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick and reads refresh recorded run outcomes.
   useEffect(() => {
     let live = true;
-    api
-      .projectActionItems(project)
+    readActionItems(project)
       .then((result) => {
         if (live) {
           setPage(result);
@@ -160,8 +171,7 @@ export function ProjectActionItems({
     const cursor = page.next;
     setProblem("");
     setLoadingMore(true);
-    api
-      .projectActionItems(project, cursor)
+    readActionItems(project, cursor)
       .then((next) => {
         setPage((current) => {
           if (!current || current.next !== cursor) return current;

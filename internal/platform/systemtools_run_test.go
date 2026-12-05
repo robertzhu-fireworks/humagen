@@ -22,6 +22,8 @@ import (
 // read from its name. The registry declares the same one for each: moving
 // the declaration into the registry changed no tool's category.
 var namedCategories = map[string]operations.Category{
+	ToolListMessageReacts:    operations.ReadContext,
+	ToolReactToMessage:       operations.Other,
 	"add_recorded_eval_case": operations.Other, "agent": operations.CallAgents, "alert_create": operations.Other, "alert_resolve": operations.Other,
 	"apply_agent_change": operations.Other, "apply_workspace_prompt": operations.Other, "ask_person": operations.Other, "call_agent": operations.CallAgents,
 	"catalog_query": operations.ReadContext, "catalog_search": operations.ReadContext, "connect_connection": operations.Other, "corpus_query": operations.ReadContext,

@@ -40,8 +40,6 @@ import type {
   PersonContextInput,
   PersonToolServer,
   PlacementPreview,
-  ProjectActionItem,
-  ProjectActionItems,
   ProjectAgentsInput,
   ProjectAgentsView,
   ProjectChange,
@@ -1171,17 +1169,6 @@ export const api = {
     input: { snapshot: string; scope?: LibraryScope; decision: number; text: string },
   ) => call<GeneratedNote>("POST", `/api/runs/${encodeURIComponent(id)}/decision-memory`, input),
 
-  projectActionItems: (name: string, before?: string) =>
-    call<ProjectActionItems>(
-      "GET",
-      `${projectAt(name)}/action-items${before ? `?${new URLSearchParams({ before })}` : ""}`,
-    ),
-  startProjectAction: (name: string, source: string, agent: string) =>
-    call<ProjectActionItem>(
-      "POST",
-      `${projectAt(name)}/action-items/${encodeURIComponent(source)}/assign`,
-      { agent },
-    ),
   projectRollup: (name: string) => call<ProjectRollup>("GET", `${projectAt(name)}/rollup`),
 
   agentControl: (agent = "") =>

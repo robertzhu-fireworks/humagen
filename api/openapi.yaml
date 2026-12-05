@@ -5259,6 +5259,63 @@ paths:
         "413": {$ref: "#/components/responses/TooLarge"}
         "429": {$ref: "#/components/responses/TooMany"}
         "500": {$ref: "#/components/responses/ServerError"}
+  /api/threads/{id}/reactions:
+    get:
+      operationId: getMessageReactions
+      tags: [threads]
+      summary: Read reactions on visible turns in a thread
+      x-permission: runs:read
+      parameters:
+        - {$ref: "#/components/parameters/ThreadID"}
+        - name: turn
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 100
+            items: {type: string, maxLength: 128}
+      responses:
+        "200":
+          description: Reactions grouped by turn ID.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items: {$ref: "#/components/schemas/MessageReaction"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
+    put:
+      operationId: putMessageReaction
+      tags: [threads]
+      summary: Add or remove your reaction on a turn
+      x-permission: runs:write
+      parameters:
+        - {$ref: "#/components/parameters/ThreadID"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [turn, emoji, present]
+              properties:
+                turn: {type: string, maxLength: 128}
+                emoji: {type: string, enum: ["👍", "👀", "🎉", "❤️", "✅", "🚩"]}
+                present: {type: boolean}
+      responses:
+        "204": {description: The desired reaction state is saved.}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "500": {$ref: "#/components/responses/ServerError"}
   /api/threads/{id}/messages:
     post:
       operationId: postThreadMessage
@@ -5362,7 +5419,6 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409": {$ref: "#/components/responses/Conflict"}
-        "429": {$ref: "#/components/responses/TooMany"}
         "500": {$ref: "#/components/responses/ServerError"}
   /api/projects/{name}/rollup:
     get:
@@ -16576,6 +16632,14 @@ components:
           description: Withdrawn for everyone. Its subject and text are then absent.
           type: boolean
         at: {type: string, format: date-time}
+    MessageReaction:
+      type: object
+      required: [emoji, by, kind]
+      properties:
+        emoji: {type: string}
+        by: {type: string}
+        kind: {type: string, enum: [person, agent]}
+        mine: {type: boolean}
     ThreadTurn:
       description: One turn of a thread, a person's message, an agent's run, or the announcement the thread was started from, which comes first.
       type: object

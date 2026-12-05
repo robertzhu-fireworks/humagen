@@ -1,5 +1,7 @@
 import { defaultCopy } from "@humagen/components";
 import { CheckIcon, ClockIcon } from "@humagen/renderweb";
+import { Button } from "@humagen/renderweb/ui/button";
+import { Modal } from "@humagen/web";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { TriageDetail } from "./AlertTriage.tsx";
 import { type AlertRuleConfig, api } from "./api.ts";
@@ -18,7 +20,6 @@ import {
 import {
   ago,
   button,
-  Confirm,
   MoreMenu,
   Page,
   Problem,
@@ -113,6 +114,8 @@ export function AlertsPage({
   const [busy, setBusy] = useState(false);
   const [undo, setUndo] = useState<Alert[]>([]);
   const [remove, setRemove] = useState<AlertRuleConfig>();
+  const [deleting, setDeleting] = useState(false);
+  const [deleteProblem, setDeleteProblem] = useState<string>();
   const key = JSON.stringify({
     state: route.state ?? "open",
     mine: route.mine === false ? "false" : "true",
@@ -198,6 +201,26 @@ export function AlertsPage({
       },
       (e) => setProblem(failure(e)),
     );
+  };
+  const closeDelete = () => {
+    if (deleting) return;
+    setRemove(undefined);
+    setDeleteProblem(undefined);
+  };
+  const deleteRule = async (name: string) => {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteProblem(undefined);
+    try {
+      await api.deleteAlertRule(name);
+      setRemove(undefined);
+      refresh();
+      onChanged();
+    } catch (error) {
+      setDeleteProblem(failure(error));
+    } finally {
+      setDeleting(false);
+    }
   };
   const [reviewing, setReviewing] = useState<string>();
   // Review opens a session that starts with the agent's recap of the alert.
@@ -552,15 +575,29 @@ export function AlertsPage({
         </>
       )}
       {remove && (
-        <Confirm
-          question={`Delete ${remove.name}? This standing alert will stop watching for changes.`}
-          action="Delete"
-          onKeep={() => setRemove(undefined)}
-          onConfirm={() => {
-            action(api.deleteAlertRule(remove.name));
-            setRemove(undefined);
-          }}
-        />
+        <Modal compact title={`Delete ${remove.name}?`} onClose={closeDelete}>
+          <div className="flex min-w-0 flex-col gap-4 p-5">
+            <div className="flex flex-col gap-1.5">
+              <p className="break-words text-aui-lg font-medium">Delete {remove.name}?</p>
+              <p className="text-aui-sm text-aui-muted">
+                This standing alert will stop watching for changes.
+              </p>
+            </div>
+            {deleteProblem && <Problem message={deleteProblem} />}
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="outline" disabled={deleting} onClick={closeDelete}>
+                {defaultCopy.confirm.keep}
+              </Button>
+              <Button
+                variant="destructive"
+                disabled={deleting}
+                onClick={() => void deleteRule(remove.name)}
+              >
+                {deleting ? "Deleting…" : "Delete"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
     </Page>
   );

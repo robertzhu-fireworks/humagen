@@ -124,6 +124,8 @@ func (p *Platform) registerRunTools() error {
 		reads(SystemTool{Name: ToolArtifactRead, Category: read, Run: of(p.artifactReadTool)}),
 		reads(SystemTool{Name: ToolArtifactList, Category: read, Run: of(p.artifactListTool)}),
 		{Name: ToolOutcome, Category: other, Run: file(ToolOutcome)},
+		reads(SystemTool{Name: ToolListMessageReacts, Category: read, Run: of(p.listMessageReactionsTool)}),
+		{Name: ToolReactToMessage, Category: other, Idempotent: true, Run: of(p.reactToMessageTool)},
 		// A GitHub run that started as a reply becomes a review
 		// (start_review.go).
 		{Name: ToolStartReview, Category: other, Run: acting(p.startReviewTool)},

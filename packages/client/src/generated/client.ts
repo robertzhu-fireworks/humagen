@@ -195,6 +195,7 @@ import type {
   MessageCreated,
   MessageFeedbackInput,
   MessageNode,
+  MessageReaction,
   MessageTrace,
   MessagesInput,
   ModelNativeTools,
@@ -242,6 +243,7 @@ import type {
   PromoteMemoryBody,
   PublishThreadSummaryBody,
   PutClientCapabilitiesBodyPart2,
+  PutMessageReactionBody,
   QueryJournalResponse,
   QuestionAnswer,
   Readiness,
@@ -4832,6 +4834,52 @@ then owns it.
     let path = "/api/threads/{id}";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     return this.rawRequest<Thread>("PUT", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Read reactions on visible turns in a thread */
+  async getMessageReactions(id: string, turn?: string[], options?: RequestOptions): Promise<Record<string, MessageReaction[]>> {
+    let path = "/api/threads/{id}/reactions";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    const _q = new URLSearchParams();
+    if (turn !== undefined && turn !== null) { for (const _v of turn) _q.append("turn", String(_v)); }
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.request<Record<string, MessageReaction[]>>("GET", path, {
+      ...options,
+    });
+  }
+
+  async getMessageReactionsRaw(id: string, turn?: string[], options?: RequestOptions): Promise<ApiResponse<Record<string, MessageReaction[]>>> {
+    let path = "/api/threads/{id}/reactions";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    const _q = new URLSearchParams();
+    if (turn !== undefined && turn !== null) { for (const _v of turn) _q.append("turn", String(_v)); }
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.rawRequest<Record<string, MessageReaction[]>>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** Add or remove your reaction on a turn */
+  async putMessageReaction(id: string, body: PutMessageReactionBody, options?: RequestOptions): Promise<void> {
+    let path = "/api/threads/{id}/reactions";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    await this.request<void>("PUT", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async putMessageReactionRaw(id: string, body: PutMessageReactionBody, options?: RequestOptions): Promise<ApiResponse<void>> {
+    let path = "/api/threads/{id}/reactions";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<void>("PUT", path, {
       body,
       contentType: "application/json",
       ...options,

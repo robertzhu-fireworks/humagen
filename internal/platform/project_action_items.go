@@ -50,7 +50,7 @@ func actionOf(run runs.Run) (ProjectActionItem, bool) {
 func (p *Platform) ProjectActions(who auth.Principal, project, before string) (ProjectActionItems, error) {
 	project = projects.NameOf(project)
 	seer := p.Seer(who).Snapshot()
-	if !who.Can(auth.ProjectsRead) || !who.Can(auth.RunsRead) || !seer.Project(project) {
+	if !who.Can(auth.ProjectsRead) || !who.Can(auth.RunsRead) || !p.HasProject(who.Tenant, project) || !seer.Project(project) {
 		return ProjectActionItems{}, projects.ErrNotFound
 	}
 	recs, next, err := p.threadPage(who.Tenant, runs.ThreadQuery{Projects: []string{project}, Before: before, Limit: 24}, seer, nil)
