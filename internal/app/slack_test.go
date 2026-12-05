@@ -297,7 +297,7 @@ func TestTheServerMintsOneCredentialForEachSlackApp(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Contains(env, "HUMAGEN_TOKEN="+app.token) || !slices.Contains(env, "HUMAGEN_TOKEN="+app.token) {
+		if !slices.Contains(env, "HUMAGEN_TOKEN="+app.token) {
 			t.Errorf("%s: the app's environment has no token", app.tenant)
 		}
 		r := httptest.NewRequest("GET", "http://127.0.0.1:8080/api/me", nil)

@@ -449,10 +449,6 @@ func deployKubernetes(ctx context.Context, cfg spec.Config, b spec.Kubernetes, o
 	if err != nil {
 		return err
 	}
-	helmScope := []string{"-n", ns}
-	if b.Context != "" {
-		helmScope = append(helmScope, "--kube-context", b.Context)
-	}
 	dir := outDir
 	if dir == "" {
 		if dir, err = os.MkdirTemp("", "humagen-deploy-"); err != nil {
