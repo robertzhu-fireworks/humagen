@@ -1,5 +1,18 @@
 # Changelog
 
+<!-- sr:release 0.257.2 -->
+## 0.257.2 (2026-12-05)
+
+### Bug Fixes
+
+- **egress**: preserve audit decisions under load ([3d0384e](https://github.com/urmzd/humagen/commit/3d0384e3c299c15c734412730561a5d9afd981d5))
+- **artifacts**: bound allocation and record retention ([a8a687a](https://github.com/urmzd/humagen/commit/a8a687ab1a23877f160a024d30fe08c3ab3fe44d))
+- **slack**: verify machine principals for delegation ([ac37707](https://github.com/urmzd/humagen/commit/ac3770787bd1370d362081f9163e656157008a33))
+- **privacy**: gate personal MCP reads after private context ([1029501](https://github.com/urmzd/humagen/commit/1029501c686829cfaafd5f4fd72a8181850c7025))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.257.1...v0.257.2)
+
+
 <!-- sr:release 0.257.0 -->
 ## 0.257.0 (2026-12-04)
 
