@@ -1,13 +1,7 @@
 import { defaultCopy } from "@humagen/components";
 import { ActionId, type UiAction } from "@humagen/core";
-import { ForkIcon, WebSurface } from "@humagen/renderweb";
-import {
-  AgentMessage,
-  AgentNameContext,
-  messageActionButton,
-  type railEntry,
-  Thread,
-} from "@humagen/web";
+import { WebSurface } from "@humagen/renderweb";
+import { AgentMessage, AgentNameContext, type railEntry, Thread } from "@humagen/web";
 import { type Dispatch, type ReactNode, type SetStateAction, useMemo } from "react";
 import { ActiveRuns } from "./ActiveRuns.tsx";
 import { citationOf, type Run, turnOf } from "./adapter.ts";
@@ -22,6 +16,7 @@ import { ConversationInfo, ConversationPage } from "./ConversationShell.tsx";
 import { Deliverables, revisionPrompt } from "./Deliverables.tsx";
 import { GitHubTab, reviewView } from "./GitHubTab.tsx";
 import { itemActions } from "./itemActions.tsx";
+import { MessageReactions, useMessageReactions } from "./MessageReactions.tsx";
 import { AnswerRefs, CallThreads, OriginRef } from "./MessageRefs.tsx";
 import { MessageTime } from "./MessageTime.tsx";
 import { OutcomeActions } from "./OutcomeActions.tsx";
@@ -246,6 +241,10 @@ export function RunsConversation({
   activityOpen: boolean;
 }) {
   const chatPlace = usePlace(room?.thread);
+  const reactions = useMessageReactions(
+    threadId,
+    path.filter((run) => run.status === "completed").map((run) => run.id),
+  );
   const onAction = (a: UiAction) => {
     if (a.id === ActionId.openReview && a.payload.target) {
       openPanel("workspace", reviewView(shownView, a.payload.target));
@@ -314,20 +313,23 @@ export function RunsConversation({
                     }
                     canStop={canRun && !room?.thread.read_only}
                     actions={
-                      !room?.thread.read_only && run.status === "completed" ? (
+                      run.status === "completed" ? (
                         <>
-                          <OutcomeActions run={run} canWrite={canLearn} />
-                          {canRun && forkActions?.onFork && (
-                            <button
-                              type="button"
-                              className={messageActionButton}
-                              aria-label={defaultCopy.forking.fromHere}
-                              title={defaultCopy.forking.fromHere}
-                              onClick={() => forkActions.onFork?.(run.id)}
-                            >
-                              <ForkIcon size={16} />
-                            </button>
+                          {!room?.thread.read_only && (
+                            <OutcomeActions run={run} canWrite={canLearn} />
                           )}
+                          <MessageReactions
+                            id={run.id}
+                            items={reactions.items[run.id]}
+                            canReact={canRun && !room?.thread.read_only}
+                            onChange={reactions.change}
+                            forkLabel={defaultCopy.forking.fromHere}
+                            onFork={
+                              canRun && !room?.thread.read_only && forkActions?.onFork
+                                ? () => forkActions.onFork?.(run.id)
+                                : undefined
+                            }
+                          />
                         </>
                       ) : undefined
                     }

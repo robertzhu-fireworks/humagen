@@ -683,9 +683,11 @@ test("Projects groups by project, folds an empty one to No conversations, and ca
   assert.equal(list.getAllByRole("link", { name: /^Launch task/ }).length, 5);
   fireEvent.click(list.getByRole("button", { name: "See All (7)" }));
   assert.equal(list.getAllByRole("link", { name: /^Launch task/ }).length, 7);
-  const ops = list.getByText("Ops").closest("details");
-  assert.equal(ops?.open, false, "an empty project starts folded");
-  assert.match(ops?.textContent ?? "", /No conversations/);
+  assert.equal(list.getByRole("link", { name: /^Ops$/ }).getAttribute("href"), "/projects/Ops");
+  const toggle = list.getByRole("button", { name: "Expand Ops conversations" });
+  assert.equal(toggle.getAttribute("aria-expanded"), "false", "an empty project starts folded");
+  fireEvent.click(toggle);
+  assert.ok(list.getByText("No conversations"));
 });
 
 test("a project group that rendered before its rows arrived opens when they do, unless the reader folded it", async () => {
@@ -701,12 +703,14 @@ test("a project group that rendered before its rows arrived opens when they do, 
   await view("Projects");
   const list = within(await screen.findByRole("list", { name: "Projects" }));
   await list.findByRole("link", { name: /^Ops review/ });
-  const ops = list.getByText("Ops").closest("details");
-  await waitFor(() => assert.equal(ops?.open, true, "rows arriving open their group"));
-  fireEvent.click(ops?.querySelector("summary") as HTMLElement);
-  if (ops) ops.open = false;
-  fireEvent(ops as HTMLElement, new Event("toggle"));
-  await waitFor(() => assert.equal(ops?.open, false, "a group the reader folded stays folded"));
+  const toggle = list.getByRole("button", { name: "Collapse Ops conversations" });
+  assert.equal(toggle.getAttribute("aria-expanded"), "true", "rows arriving open their group");
+  fireEvent.click(toggle);
+  assert.equal(
+    toggle.getAttribute("aria-expanded"),
+    "false",
+    "a group the reader folded stays folded",
+  );
 });
 
 /** Every list and item in the sidebar holds something: no empty block takes up room. */

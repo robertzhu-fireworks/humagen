@@ -51,6 +51,7 @@ import { FilterSelect, itemGrid, Tag } from "./cards.tsx";
 import { inWords, presets } from "./cron.ts";
 import { DataTable } from "./DataTable.tsx";
 import { age } from "./format.ts";
+import { ProjectActionItems } from "./ProjectActionItems.tsx";
 import { ProjectPeople } from "./ProjectTabs.tsx";
 import {
   cardsOf,
@@ -2170,14 +2171,32 @@ export function ProjectPage({
                 <aside aria-label={here.side} className="min-w-0 @3xl:col-start-2 @3xl:row-start-1">
                   {setup}
                 </aside>
-                <div className="min-w-0 @3xl:col-start-1 @3xl:row-start-1">
+                <div className="flex min-w-0 flex-col gap-6 @3xl:col-start-1 @3xl:row-start-1">
+                  {can("runs:read") && (
+                    <ProjectActionItems
+                      key={p.name}
+                      project={p.name}
+                      tick={tick}
+                      onOpenThread={onOpenThread}
+                    />
+                  )}
                   <Recents project={p.name} tick={tick} onOpen={onOpenThread} />
                 </div>
               </div>
             ) : (
-              <aside aria-label={here.side} className="min-w-0">
-                {setup}
-              </aside>
+              <>
+                <aside aria-label={here.side} className="min-w-0">
+                  {setup}
+                </aside>
+                {can("runs:read") && (
+                  <ProjectActionItems
+                    key={p.name}
+                    project={p.name}
+                    tick={tick}
+                    onOpenThread={onOpenThread}
+                  />
+                )}
+              </>
             )}
           </div>
         </div>

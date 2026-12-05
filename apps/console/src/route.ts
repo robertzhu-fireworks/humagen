@@ -89,7 +89,6 @@ export type SettingsSection =
   | "limits"
   | "voice"
   | "connections"
-  | "access"
   | "deletions";
 export const SETTINGS_SECTIONS: SettingsSection[] = [
   "notifications",
@@ -102,7 +101,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   "limits",
   "voice",
   "connections",
-  "access",
   "deletions",
 ];
 
@@ -531,9 +529,7 @@ export function href(r: Route): string {
           ? "/settings/notifications"
           : r.section === "agents"
             ? "/agents"
-            : r.section === "privacy"
-              ? "/settings/access"
-              : "/settings/profile";
+            : "/settings/profile";
     case "new": {
       const q = new URLSearchParams();
       if (r.project !== undefined) q.set("project", r.project === "" ? "~" : r.project);
@@ -717,7 +713,7 @@ function legacy(q: URLSearchParams): Route | null {
     case "limits":
       return { page: "settings", section: v };
     case "access":
-      return { page: "settings", section: "access" };
+      return { page: "settings", section: "profile" };
     case "settings":
       return { page: "settings", section: "profile" };
     default:

@@ -637,3 +637,7 @@ test("Automations has one address, and its old ones (Scheduled, its Background t
   assert.deepEqual(at("/scheduled/background"), { page: "automations" });
   assert.deepEqual(at("/scheduled/other"), { page: "automations" });
 });
+
+test("old Access links resolve to the personal profile", () => {
+  assert.deepEqual(parse("/settings/access"), { page: "settings", section: "profile" });
+});

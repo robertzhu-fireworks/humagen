@@ -356,14 +356,6 @@ export function PersonalPreferences({
                       <ChevronRightIcon aria-hidden="true" />
                     </a>
                   </Button>
-                  <section className="rounded-aui-lg border border-aui-border p-4">
-                    <h2 className="text-sm font-medium">
-                      {defaultCopy.preferences.ownershipTitle}
-                    </h2>
-                    <p className="mt-1 text-sm leading-6 text-aui-muted">
-                      {defaultCopy.preferences.ownershipDescription}
-                    </p>
-                  </section>
                 </div>
               )}
               <div className="flex justify-end border-t border-aui-border pt-4">

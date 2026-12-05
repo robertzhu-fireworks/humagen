@@ -35,7 +35,7 @@ import {
   ZapIcon,
 } from "@humagen/renderweb";
 import { Separator } from "@humagen/renderweb/ui/separator";
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import {
   coworking,
   type Me,
@@ -45,7 +45,7 @@ import {
 } from "./api.ts";
 import { BrandMark } from "./BrandMark.tsx";
 import { agentShown, type Branding, servedBranding } from "./branding.ts";
-import { Pill } from "./cards.tsx";
+import { follow, Pill } from "./cards.tsx";
 import {
   age,
   GROUP_ROWS,
@@ -236,66 +236,61 @@ function PinButton({
   );
 }
 
-/**
- * A project's conversations under a header that folds them. The header is
- * set in the foreground's weight so it reads above its rows, which carry the
- * icons. The chevron says which way it is. A group opens itself when the
- * open conversation is in it, and when rows arrive in one that started empty
- * unless the reader folded it; while folded over the open conversation the
- * header carries the selection, so where you are never disappears.
- */
 function ProjectGroup({
   title,
+  to,
+  active,
+  onSelect,
   holdsCurrent,
-  startsOpen = true,
+  startsOpen,
   children,
 }: {
   title: string;
+  to: string;
+  active: boolean;
+  onSelect: () => void;
   holdsCurrent: boolean;
-  /** A project with nothing loaded in it starts folded. */
-  startsOpen?: boolean;
+  startsOpen: boolean;
   children: ReactNode;
 }) {
-  // What the reader chose by folding or unfolding, null until they do.
   const [chosen, setChosen] = useState<boolean | null>(null);
+  const content = useId();
   useEffect(() => {
     if (holdsCurrent) setChosen(true);
   }, [holdsCurrent]);
   const open = chosen ?? startsOpen;
   return (
-    <details
-      open={open}
-      onToggle={(e) => {
-        if (e.currentTarget.open !== open) setChosen(e.currentTarget.open);
-      }}
-    >
-      <summary
-        aria-current={!open && holdsCurrent ? "true" : undefined}
-        className="flex min-h-8 pointer-coarse:min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-aui pr-12 pl-2.5 text-aui-xs font-semibold text-aui-fg transition-colors hover:bg-aui-hover/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg/50 aria-[current]:bg-aui-hover [&::-webkit-details-marker]:hidden"
-      >
-        <svg
-          aria-hidden="true"
-          focusable="false"
-          width={12}
-          height={12}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2.25}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={`shrink-0 text-aui-muted transition-transform duration-150 motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+    <>
+      <div className="flex min-w-0 items-center rounded-aui pr-10 pointer-coarse:pr-12">
+        <button
+          type="button"
+          aria-label={`${open ? "Collapse" : "Expand"} ${title} conversations`}
+          aria-expanded={open}
+          aria-controls={content}
+          onClick={() => setChosen(!open)}
+          className="grid min-h-8 w-7 shrink-0 place-items-center rounded-aui text-aui-muted hover:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg/50 pointer-coarse:min-h-11 pointer-coarse:w-10"
         >
-          <path d="M9 6l6 6-6 6" />
-        </svg>
-        <span className="min-w-0 flex-1 truncate">{title}</span>
-      </summary>
-      {children}
-    </details>
+          <ChevronRightIcon
+            size={12}
+            aria-hidden
+            className={`transition-transform motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+          />
+        </button>
+        <a
+          href={to}
+          onClick={(event) => follow(event, onSelect)}
+          aria-current={active ? "page" : !open && holdsCurrent ? "true" : undefined}
+          className="block min-h-8 flex-1 truncate rounded-aui px-1.5 py-2 text-aui-xs font-semibold text-aui-fg hover:bg-aui-hover/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg/50 aria-[current]:bg-aui-hover pointer-coarse:min-h-11 pointer-coarse:py-3"
+        >
+          {title}
+        </a>
+      </div>
+      <div id={content} hidden={!open}>
+        {children}
+      </div>
+    </>
   );
 }
-
-/** The one-time tip that teaches search; dismissed once per person (pkg/marks). */
 
 /**
  * A conversation row's link: its title on the first line, when it moved and
@@ -1682,6 +1677,10 @@ export function Sidebar({
                     const inGroup = recentRows.filter((t) => (t.project || "~") === project);
                     const all = expanded.has(project);
                     const rows = all ? inGroup : inGroup.slice(0, GROUP_ROWS);
+                    const destination = {
+                      page: "project",
+                      name: project === "~" ? "" : project,
+                    } as const;
                     return (
                       <li
                         key={project}
@@ -1689,6 +1688,9 @@ export function Sidebar({
                       >
                         <ProjectGroup
                           title={projectTitle(project)}
+                          to={href(destination)}
+                          active={route.page === "project" && route.name === destination.name}
+                          onSelect={() => go(destination)}
                           startsOpen={inGroup.length > 0}
                           holdsCurrent={inGroup.some(isCurrent)}
                         >

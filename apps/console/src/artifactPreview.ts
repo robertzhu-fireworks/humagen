@@ -104,6 +104,167 @@ export function csvPreview(text: string): Extract<FilePreview, { kind: "table" }
   return { kind: "table", rows, truncated };
 }
 
+const ODF = "urn:oasis:names:tc:opendocument:xmlns:";
+const odfOffice = `${ODF}office:1.0`;
+const odfTextNS = `${ODF}text:1.0`;
+const odfTableNS = `${ODF}table:1.0`;
+const odfDraw = `${ODF}drawing:1.0`;
+const odfPresentation = `${ODF}presentation:1.0`;
+
+function odfText(element: Element): string {
+  const stack: Node[] = [];
+  const values: string[] = [];
+  let remaining = MAX_TEXT;
+  for (let child = element.lastChild; child; child = child.previousSibling) stack.push(child);
+  while (stack.length && remaining) {
+    const node = stack.pop() as Node;
+    for (let child = node.lastChild; child; child = child.previousSibling) stack.push(child);
+    let value = "";
+    if (node.nodeType === 3) value = node.nodeValue ?? "";
+    else {
+      const child = node as Element;
+      if (child.namespaceURI !== odfTextNS) continue;
+      if (child.localName === "s") {
+        const count = Number(child.getAttributeNS(odfTextNS, "c")) || 1;
+        value = " ".repeat(Math.min(remaining, Math.max(0, count)));
+      } else if (child.localName === "tab") value = "\t";
+      else if (child.localName === "line-break") value = "\n";
+    }
+    values.push(value.slice(0, remaining));
+    remaining -= Math.min(remaining, value.length);
+  }
+  return values.join("");
+}
+
+function odfParagraphs(root: Element): string[] {
+  return [...root.getElementsByTagNameNS(odfTextNS, "p")].reduce<string[]>((lines, p) => {
+    if (lines.length < 500) {
+      const text = odfText(p);
+      if (text) lines.push(text);
+    }
+    return lines;
+  }, []);
+}
+
+function odfRows(table: Element): Extract<FilePreview, { kind: "table" }> {
+  const rows: string[][] = [];
+  let truncated = false;
+  let budget = MAX_TEXT;
+  for (const node of table.getElementsByTagNameNS(odfTableNS, "table-row")) {
+    let parent = node.parentElement;
+    while (parent && !(parent.namespaceURI === odfTableNS && parent.localName === "table")) {
+      parent = parent.parentElement;
+    }
+    if (parent !== table) continue;
+    if (rows.length >= MAX_ROWS || budget <= 0) {
+      truncated = true;
+      break;
+    }
+    const row: string[] = [];
+    for (const cell of node.children) {
+      if (
+        cell.namespaceURI !== odfTableNS ||
+        !["table-cell", "covered-table-cell"].includes(cell.localName)
+      )
+        continue;
+      const value =
+        odfParagraphs(cell).join("\n") ||
+        cell.getAttributeNS(odfOffice, "string-value") ||
+        cell.getAttributeNS(odfOffice, "value") ||
+        "";
+      const many = Math.max(
+        1,
+        Number(cell.getAttributeNS(odfTableNS, "number-columns-repeated")) || 1,
+      );
+      for (let i = 0; i < many; i++) {
+        if (row.length >= MAX_COLUMNS || (budget <= 0 && value)) {
+          truncated = true;
+          break;
+        }
+        row.push(value.slice(0, budget));
+        budget -= Math.min(budget, value.length);
+      }
+    }
+    const many = Math.max(1, Number(node.getAttributeNS(odfTableNS, "number-rows-repeated")) || 1);
+    const copies = Math.min(many, MAX_ROWS - rows.length);
+    const size = row.reduce((sum, value) => sum + value.length, 0);
+    for (let n = 0; n < copies; n++) {
+      if (n > 0 && size > budget) {
+        truncated = true;
+        break;
+      }
+      rows.push(row);
+      if (n > 0) budget -= size;
+    }
+    truncated ||= many > copies;
+  }
+  return { kind: "table", rows, truncated };
+}
+
+function openDocumentPreview(doc: Document, kind: string): FilePreview {
+  const body = doc.getElementsByTagNameNS(odfOffice, kind)[0];
+  if (!body) throw new Error("The OpenDocument file has no readable body.");
+  if (kind === "spreadsheet") {
+    const sheets = body.getElementsByTagNameNS(odfTableNS, "table");
+    if (!sheets[0]) throw new Error("No worksheet could be read from this spreadsheet.");
+    const preview = odfRows(sheets[0]);
+    return { ...preview, truncated: preview.truncated || sheets.length > 1 };
+  }
+  let used = 0;
+  let truncated = false;
+  const limit = (value: string) => {
+    const kept = value.slice(0, Math.max(0, MAX_TEXT - used));
+    used += kept.length;
+    truncated ||= kept.length < value.length;
+    return kept;
+  };
+  if (kind === "presentation") {
+    const pages = [...body.getElementsByTagNameNS(odfDraw, "page")];
+    truncated = pages.length > MAX_SLIDES;
+    const slides = pages.slice(0, MAX_SLIDES).map((page) => {
+      const notes = [...page.children].find(
+        (node) => node.namespaceURI === odfPresentation && node.localName === "notes",
+      );
+      const lines = [...page.children].filter((node) => node !== notes).flatMap(odfParagraphs);
+      return {
+        title: limit(lines.shift() || page.getAttributeNS(odfDraw, "name") || "Untitled slide"),
+        paragraphs: lines.map(limit),
+        notes: notes ? odfParagraphs(notes).map(limit) : [],
+      };
+    });
+    return { kind: "presentation", slides, truncated };
+  }
+  const blocks: DocumentBlock[] = [];
+  const paragraphs: string[] = [];
+  for (const child of body.children) {
+    if (used >= MAX_TEXT || blocks.length >= 500) {
+      truncated = true;
+      break;
+    }
+    if (child.namespaceURI === odfTableNS && child.localName === "table") {
+      const table = odfRows(child);
+      blocks.push({ kind: "table", rows: table.rows.map((row) => row.map(limit)) });
+      truncated ||= table.truncated;
+    } else {
+      const values =
+        child.namespaceURI === odfTextNS && ["h", "p"].includes(child.localName)
+          ? [odfText(child)]
+          : odfParagraphs(child);
+      for (const text of values) {
+        if (!text) continue;
+        if (blocks.length >= 500) {
+          truncated = true;
+          break;
+        }
+        const kept = limit(text);
+        blocks.push({ kind: "paragraph", text: kept });
+        paragraphs.push(kept);
+      }
+    }
+  }
+  return { kind: "document", paragraphs, blocks, truncated };
+}
+
 /** Parse data only. Office XML, formulas, links and macros are never executed. */
 export function previewOf(bytes: Uint8Array, title: string, mime: string): FilePreview {
   if (bytes.length > MAX_PREVIEW_BYTES)
@@ -112,11 +273,19 @@ export function previewOf(bytes: Uint8Array, title: string, mime: string): FileP
     );
   const ext = title.split(".").at(-1)?.toLowerCase();
   if (ext === "csv" || mime === "text/csv") return csvPreview(new TextDecoder().decode(bytes));
-  if (ext === "pptx" || ext === "docx" || ext === "xlsx") {
+  const odfKind =
+    ext === "odt"
+      ? "text"
+      : ext === "ods"
+        ? "spreadsheet"
+        : ext === "odp"
+          ? "presentation"
+          : undefined;
+  if (odfKind || ext === "pptx" || ext === "docx" || ext === "xlsx") {
     let expanded = 0;
     const files = unzipSync(bytes, {
       filter: (file) => {
-        if (!/\.(xml|rels)$/i.test(file.name)) return false;
+        if (odfKind ? file.name !== "content.xml" : !/\.(xml|rels)$/i.test(file.name)) return false;
         expanded += file.originalSize;
         if (expanded > MAX_EXPANDED || file.originalSize > MAX_XML)
           throw new Error(
@@ -125,6 +294,7 @@ export function previewOf(bytes: Uint8Array, title: string, mime: string): FileP
         return true;
       },
     });
+    if (odfKind) return openDocumentPreview(xml(files["content.xml"]), odfKind);
     if (ext === "docx") {
       const doc = xml(files["word/document.xml"]);
       const body = doc.getElementsByTagNameNS(WORD, "body")[0];

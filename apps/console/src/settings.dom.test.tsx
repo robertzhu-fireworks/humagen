@@ -58,8 +58,6 @@ function page(
       onSection={noop}
       onPrefs={onPrefs}
       onWorkspace={noop}
-      onOpenProjects={noop}
-      onOpenWorkspace={noop}
     />
   );
 }
@@ -207,7 +205,6 @@ const everySection: SettingsSection[] = [
   "limits",
   "voice",
   "connections",
-  "access",
   "deletions",
 ];
 
@@ -466,4 +463,15 @@ test("the profile turns skill suggestions on, saving the rest of the person's se
   await waitFor(() => assert.ok(sent));
   assert.deepEqual(sent?.personal, { ...personal, suggest_skills: true });
   assert.equal(sent?.display_name, "Ada");
+});
+
+test("Profile contains access and permissions without an administration page", () => {
+  net = stubFetch({});
+  render(page(saved, "read"));
+  const access = screen.getByRole("region", { name: "Access" });
+  const disclosure = access.querySelector("details");
+  assert.equal(disclosure?.open, false);
+  assert.ok(within(access).getByText("Signed in as"));
+  assert.ok(within(access).getByText("Permissions"));
+  assert.equal(screen.queryByRole("link", { name: "Access" }), null);
 });

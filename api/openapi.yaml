@@ -5259,6 +5259,63 @@ paths:
         "413": {$ref: "#/components/responses/TooLarge"}
         "429": {$ref: "#/components/responses/TooMany"}
         "500": {$ref: "#/components/responses/ServerError"}
+  /api/threads/{id}/reactions:
+    get:
+      operationId: getMessageReactions
+      tags: [threads]
+      summary: Read reactions on visible turns in a thread
+      x-permission: runs:read
+      parameters:
+        - {$ref: "#/components/parameters/ThreadID"}
+        - name: turn
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 100
+            items: {type: string, maxLength: 128}
+      responses:
+        "200":
+          description: Reactions grouped by turn ID.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items: {$ref: "#/components/schemas/MessageReaction"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
+    put:
+      operationId: putMessageReaction
+      tags: [threads]
+      summary: Add or remove your reaction on a turn
+      x-permission: runs:write
+      parameters:
+        - {$ref: "#/components/parameters/ThreadID"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [turn, emoji, present]
+              properties:
+                turn: {type: string, maxLength: 128}
+                emoji: {type: string, enum: ["👍", "👀", "🎉", "❤️", "✅", "🚩"]}
+                present: {type: boolean}
+      responses:
+        "204": {description: The desired reaction state is saved.}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "413": {$ref: "#/components/responses/TooLarge"}
+        "500": {$ref: "#/components/responses/ServerError"}
   /api/threads/{id}/messages:
     post:
       operationId: postThreadMessage
@@ -5312,6 +5369,57 @@ paths:
         "429": {$ref: "#/components/responses/TooMany"}
         "500": {$ref: "#/components/responses/ServerError"}
         "503": {$ref: "#/components/responses/Unavailable"}
+  /api/projects/{name}/action-items:
+    get:
+      operationId: listProjectActionItems
+      tags: [projects]
+      summary: Read recorded next actions from readable project conversations
+      description: Each page scans the next 24 project threads. Duplicate next actions in a thread share one assignment. Use the returned cursor even when the current page has no items.
+      x-permission: runs:read
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: before, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: Next actions and their current assignment states.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProjectActionItems"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /api/projects/{name}/action-items/{run}/assign:
+    post:
+      operationId: assignProjectActionItem
+      tags: [projects]
+      summary: Send a recorded next action to an eligible agent in its source thread
+      x-permission: runs:write
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: run, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [agent]
+              properties:
+                agent: {type: string}
+      responses:
+        "200":
+          description: Action item with its assignment state.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ProjectActionItem"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
   /api/projects/{name}/rollup:
     get:
       operationId: getProjectRollup
@@ -16001,6 +16109,27 @@ components:
           description: When anything last happened in it.
           type: string
           format: date-time
+    ProjectActionItem:
+      type: object
+      required: [id, source_run, thread, title, text, can_start]
+      properties:
+        id: {type: string}
+        source_run: {type: string}
+        thread: {type: string}
+        title: {type: string}
+        text: {type: string}
+        agent: {type: string}
+        state: {type: string}
+        run_status: {type: string}
+        can_start: {type: boolean}
+    ProjectActionItems:
+      type: object
+      required: [items, next]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/ProjectActionItem"}
+        next: {type: string}
     ProjectRollup:
       type: object
       additionalProperties: false
@@ -16503,6 +16632,14 @@ components:
           description: Withdrawn for everyone. Its subject and text are then absent.
           type: boolean
         at: {type: string, format: date-time}
+    MessageReaction:
+      type: object
+      required: [emoji, by, kind]
+      properties:
+        emoji: {type: string}
+        by: {type: string}
+        kind: {type: string, enum: [person, agent]}
+        mine: {type: boolean}
     ThreadTurn:
       description: One turn of a thread, a person's message, an agent's run, or the announcement the thread was started from, which comes first.
       type: object

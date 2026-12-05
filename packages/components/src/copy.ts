@@ -877,9 +877,6 @@ export const defaultCopy = {
     openFor: (name: string) => `Preferences for ${name}`,
     /** Said after the name the account button shows, to say what it opens. */
     open: "preferences",
-    ownershipTitle: "Your workspace, your infrastructure",
-    ownershipDescription:
-      "Deploy Humagen internally to control your workspace data, storage and access in your own environment.",
     typeface: "Typeface",
     typefaceDescription:
       "IBM Plex Sans for reading. IBM Plex Mono for files and technical details.",
@@ -3806,9 +3803,21 @@ export const defaultCopy = {
     makeNew: "Make something new",
     /** One per file an agent writes natively. `ask` is the request the chat bar starts with. */
     starters: [
-      { label: "Document", format: "Word, .docx", ask: "Create a document (.docx) about " },
-      { label: "Slides", format: "PowerPoint, .pptx", ask: "Create a slide deck (.pptx) about " },
-      { label: "Sheet", format: "Excel, .xlsx", ask: "Create a spreadsheet (.xlsx) of " },
+      {
+        label: "Document",
+        format: ".odt",
+        ask: "Create an editable document (.odt) about ",
+      },
+      {
+        label: "Slides",
+        format: ".odp",
+        ask: "Create an editable slide deck (.odp) about ",
+      },
+      {
+        label: "Sheet",
+        format: ".ods",
+        ask: "Create an editable spreadsheet (.ods) of ",
+      },
       { label: "Report", format: "PDF", ask: "Create a PDF report about " },
     ],
   },
@@ -5050,6 +5059,29 @@ export const defaultCopy = {
   },
   /** The project tree: its kinds, where a project sits, and what a person does with one. */
   projects: {
+    actionItems: {
+      title: "Action items",
+      empty: "Next actions from project conversations appear here.",
+      source: "Source conversation",
+      assign: "Assign",
+      agent: "Choose an agent",
+      send: "Send to agent",
+      unavailable: "No agents are available for this project.",
+      failed: "Could not load action items.",
+      agentsFailed: "Could not load available agents.",
+      sendFailed: "Could not start the assignment.",
+      more: "Load older conversations",
+      completed: "Results",
+      status: {
+        open: "Open",
+        ready: "Ready to start",
+        active: "In progress",
+        waiting: "Needs input",
+        blocked: "Blocked",
+        done: "Result ready",
+        cancelled: "Cancelled",
+      },
+    },
     companyName: "Workspace",
     personalTitle: "Personal",
     companyStart: "Start in the workspace",

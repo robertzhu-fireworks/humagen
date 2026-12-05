@@ -290,11 +290,11 @@ func isText(mime string) bool {
 func kindOf(mime, name string) artifacts.Kind {
 	ext := strings.ToLower(path.Ext(name))
 	switch {
-	case strings.Contains(mime, "wordprocessingml.document"):
+	case strings.Contains(mime, "wordprocessingml.document") || mime == "application/vnd.oasis.opendocument.text":
 		return artifacts.Document
-	case strings.Contains(mime, "presentationml.presentation"):
+	case strings.Contains(mime, "presentationml.presentation") || mime == "application/vnd.oasis.opendocument.presentation":
 		return artifacts.Presentation
-	case strings.Contains(mime, "spreadsheetml.sheet"):
+	case strings.Contains(mime, "spreadsheetml.sheet") || mime == "application/vnd.oasis.opendocument.spreadsheet":
 		return artifacts.Spreadsheet
 	case mime == "application/pdf":
 		return artifacts.PDF
@@ -420,7 +420,7 @@ var fileExtension = regexp.MustCompile(`^\.[A-Za-z][A-Za-z0-9]{0,15}$`)
 // officeName reports whether a file's name is an Office document's.
 func officeName(name string) bool {
 	switch strings.ToLower(path.Ext(name)) {
-	case ".docx", ".pptx", ".xlsx":
+	case ".docx", ".pptx", ".xlsx", ".odt", ".odp", ".ods":
 		return true
 	}
 	return false
@@ -917,7 +917,7 @@ func (p *Platform) fileTool(name string, req runtime.Request, action func(event.
 			})
 	case ToolFileWrite:
 		return tool(ToolFileWrite,
-			"Write a file in this conversation's working directory, replacing it if it exists. For editable Office output use format=native with a .docx, .pptx, .xlsx or .pdf path and JSON content: {title?, paragraphs?:string[], slides?:[{title,body:string[],notes?,sources?:string[]}], rows?:string[][], sources?:string[]}. DOCX supports title, paragraphs, rows and sources; PPTX supports title, slides and sources; XLSX supports rows only; PDF supports title and sources with either paragraphs/rows or slides. Unsupported meaningful fields are rejected. Wait for a successful file_write before dependent file_read or publish calls; do not batch dependent calls in parallel. Max 100 slides, 1000 rows, 100 columns, 500 paragraphs, 32000 bytes per text, 1 MB JSON. PDF uses Windows-1252 text and refuses unsupported characters instead of dropping them. Other formats use plain text. Publish with publish_artifact to give it to the person.",
+			"Write a file in this conversation's working directory, replacing it if it exists. Use format=native with an OpenDocument (.odt, .odp, .ods), Office (.docx, .pptx, .xlsx) or PDF path and JSON content: {title?, paragraphs?:string[], slides?:[{title,body:string[],notes?,sources?:string[]}], rows?:string[][], sources?:string[]}. Documents support title, paragraphs, rows and sources; presentations support title, slides and sources; spreadsheets support rows only; PDF supports title and sources with either paragraphs/rows or slides. Unsupported meaningful fields are rejected. Wait for a successful file_write before dependent file_read or publish calls; do not batch dependent calls in parallel. Max 100 slides, 1000 rows, 100 columns, 500 paragraphs, 32000 bytes per text, 1 MB JSON. PDF uses Windows-1252 text and refuses unsupported characters instead of dropping them. Other formats use plain text. Publish with publish_artifact to give it to the person.",
 			schema([]string{"path", "content"}, map[string]string{"path": "Relative path, such as report.md or data/q3.csv", "content": "The whole file content; for format=native, the complete revision JSON", "format": "native for editable DOCX, PPTX, XLSX or PDF; omit for text"}),
 			func(ctx context.Context, args map[string]any) (string, error) {
 				_, _, area, err := where(ctx)

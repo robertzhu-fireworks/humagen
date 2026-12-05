@@ -34,6 +34,7 @@ import type {
   ArchiveThreadBody,
   Artifact,
   ArtifactSave,
+  AssignProjectActionItemBody,
   Assignment,
   AssignmentInput,
   AttachKnowledgeSourceBody,
@@ -194,6 +195,7 @@ import type {
   MessageCreated,
   MessageFeedbackInput,
   MessageNode,
+  MessageReaction,
   MessageTrace,
   MessagesInput,
   ModelNativeTools,
@@ -213,6 +215,8 @@ import type {
   Preferences,
   PreviewJoinResponse,
   PreviewSourceLinkRulesResponse,
+  ProjectActionItem,
+  ProjectActionItems,
   ProjectAgentsInput,
   ProjectAgentsView,
   ProjectContext,
@@ -239,6 +243,7 @@ import type {
   PromoteMemoryBody,
   PublishThreadSummaryBody,
   PutClientCapabilitiesBodyPart2,
+  PutMessageReactionBody,
   QueryJournalResponse,
   QuestionAnswer,
   Readiness,
@@ -4835,6 +4840,52 @@ then owns it.
     });
   }
 
+  /** Read reactions on visible turns in a thread */
+  async getMessageReactions(id: string, turn?: string[], options?: RequestOptions): Promise<Record<string, MessageReaction[]>> {
+    let path = "/api/threads/{id}/reactions";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    const _q = new URLSearchParams();
+    if (turn !== undefined && turn !== null) { for (const _v of turn) _q.append("turn", String(_v)); }
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.request<Record<string, MessageReaction[]>>("GET", path, {
+      ...options,
+    });
+  }
+
+  async getMessageReactionsRaw(id: string, turn?: string[], options?: RequestOptions): Promise<ApiResponse<Record<string, MessageReaction[]>>> {
+    let path = "/api/threads/{id}/reactions";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    const _q = new URLSearchParams();
+    if (turn !== undefined && turn !== null) { for (const _v of turn) _q.append("turn", String(_v)); }
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.rawRequest<Record<string, MessageReaction[]>>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** Add or remove your reaction on a turn */
+  async putMessageReaction(id: string, body: PutMessageReactionBody, options?: RequestOptions): Promise<void> {
+    let path = "/api/threads/{id}/reactions";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    await this.request<void>("PUT", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async putMessageReactionRaw(id: string, body: PutMessageReactionBody, options?: RequestOptions): Promise<ApiResponse<void>> {
+    let path = "/api/threads/{id}/reactions";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<void>("PUT", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
   /** Posted as the caller, or as the person `act_as` names through a
 client that maps them, as for `startThread`, and each run it starts
 acts for that person. What it starts follows the tag rules of
@@ -4874,6 +4925,54 @@ here too (429).
     let path = "/api/threads/{id}/messages";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     return this.rawRequest<ThreadPosted>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Each page scans the next 24 project threads. Duplicate next actions in a thread share one assignment. Use the returned cursor even when the current page has no items. */
+  async listProjectActionItems(name: string, before?: string, options?: RequestOptions): Promise<ProjectActionItems> {
+    let path = "/api/projects/{name}/action-items";
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (before !== undefined && before !== null) _q.set("before", String(before));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.request<ProjectActionItems>("GET", path, {
+      ...options,
+    });
+  }
+
+  async listProjectActionItemsRaw(name: string, before?: string, options?: RequestOptions): Promise<ApiResponse<ProjectActionItems>> {
+    let path = "/api/projects/{name}/action-items";
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    const _q = new URLSearchParams();
+    if (before !== undefined && before !== null) _q.set("before", String(before));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.rawRequest<ProjectActionItems>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** Send a recorded next action to an eligible agent in its source thread */
+  async assignProjectActionItem(name: string, run: string, body: AssignProjectActionItemBody, options?: RequestOptions): Promise<ProjectActionItem> {
+    let path = "/api/projects/{name}/action-items/{run}/assign";
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    path = path.replace("{run}", encodeURIComponent(String(run)));
+    return this.request<ProjectActionItem>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async assignProjectActionItemRaw(name: string, run: string, body: AssignProjectActionItemBody, options?: RequestOptions): Promise<ApiResponse<ProjectActionItem>> {
+    let path = "/api/projects/{name}/action-items/{run}/assign";
+    path = path.replace("{name}", encodeURIComponent(String(name)));
+    path = path.replace("{run}", encodeURIComponent(String(run)));
+    return this.rawRequest<ProjectActionItem>("POST", path, {
       body,
       contentType: "application/json",
       ...options,

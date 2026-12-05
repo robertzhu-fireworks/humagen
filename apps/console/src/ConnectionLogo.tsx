@@ -1,4 +1,7 @@
-// Brand marks for connection presets, from Simple Icons (CC0 1.0). Drawn in
+// Granola’s spiral is from the wordmark at https://www.granola.ai/.
+import granolaMark from "./marks/granola.svg?url";
+
+// Brand marks for connection presets, primarily from Simple Icons (CC0 1.0). Drawn in
 // the current text color so they sit quietly beside the name in both themes.
 const paths: Record<string, string> = {
   slack:
@@ -37,7 +40,17 @@ const alias: Record<string, string> = { "google-drive": "drive" };
 
 /** A service's mark, or its initial when no mark is bundled. */
 export function ConnectionLogo({ id, name }: { id: string; name: string }) {
-  const d = paths[id] ?? paths[alias[id] ?? ""] ?? paths[id.replace(/-mcp$/, "")];
+  const mark = paths[id] ? id : (alias[id] ?? id.replace(/-mcp$/, ""));
+  if (mark === "granola") {
+    return (
+      <span
+        aria-hidden="true"
+        className="size-6 shrink-0 bg-current"
+        style={{ mask: `url(${granolaMark}) center / contain no-repeat` }}
+      />
+    );
+  }
+  const d = paths[mark];
   if (!d) {
     return (
       <span

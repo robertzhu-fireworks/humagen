@@ -3536,7 +3536,7 @@ test("private source history publishes only a reviewed summary and stale consent
   assert.equal(net.seen.filter((request) => request.method === "POST").length, 2);
 });
 
-test("human and completed-agent fork actions share the Copy and Reply footer", async () => {
+test("human and completed-agent fork actions are in their message menus", async () => {
   const points: string[] = [];
   net = stubFetch({
     [`GET /api/threads/${page.thread.id}`]: () => page,
@@ -3569,11 +3569,11 @@ test("human and completed-agent fork actions share the Copy and Reply footer", a
     name: defaultCopy.conversation.messageActions,
   });
   assert.ok(within(actions).getByRole("button", { name: defaultCopy.conversation.copyMessage }));
-  fireEvent.click(within(actions).getByRole("button", { name: defaultCopy.forking.fromHere }));
+  fireEvent.click(within(actions).getByRole("button", { name: "More message actions" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: defaultCopy.forking.fromHere }));
   const agent = screen.getByRole("article", { name: "Answered by Helper" });
-  // Fork sits in the answer's row, never behind More actions.
-  assert.equal(within(agent).queryByRole("button", { name: "More actions" }), null);
-  fireEvent.click(within(agent).getByRole("button", { name: defaultCopy.forking.fromHere }));
+  fireEvent.click(within(agent).getByRole("button", { name: "More message actions" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: defaultCopy.forking.fromHere }));
   assert.deepEqual(points, ["m-1", "r1"]);
 });
 

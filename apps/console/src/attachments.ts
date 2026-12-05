@@ -5,7 +5,8 @@ const MAX_TEXT_BYTES = 200 * 1024;
 const MAX_BYTES = 25 * 1024 * 1024;
 const TEXT_EXT =
   /\.(txt|md|markdown|csv|tsv|json|ya?ml|toml|xml|html?|css|log|sql|sh|py|go|rs|ts|tsx|js|jsx|java|rb|c|h|cpp)$/i;
-const MEDIA_EXT = /\.(png|jpe?g|gif|webp|wav|mp3|m4a|ogg|webm|mp4|mov|pdf|docx|pptx|xlsx)$/i;
+const MEDIA_EXT =
+  /\.(png|jpe?g|gif|webp|wav|mp3|m4a|ogg|webm|mp4|mov|pdf|docx|pptx|xlsx|odt|odp|ods)$/i;
 export interface Attached {
   id: string;
   name: string;

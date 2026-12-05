@@ -2,6 +2,7 @@ import { defaultCopy } from "@humagen/components";
 import {
   BellIcon,
   BrainIcon,
+  ChevronRightIcon,
   GaugeIcon,
   LayersIcon,
   MicIcon,
@@ -11,7 +12,6 @@ import {
   PaletteIcon,
   PlugIcon,
   ServerIcon,
-  ShieldIcon,
   SunIcon,
   TrashIcon,
   UserIcon,
@@ -80,8 +80,6 @@ export function Settings({
   onSection,
   onPrefs,
   onWorkspace,
-  onOpenProjects,
-  onOpenWorkspace,
   onNavigate,
 }: {
   me: Me;
@@ -98,9 +96,6 @@ export function Settings({
   onSection: (next: Section) => void;
   onPrefs: (next: Preferences) => void;
   onWorkspace: (next: Workspace) => void;
-  onOpenProjects: () => void;
-  /** Opens the workspace's own project, where its instructions and notes are. */
-  onOpenWorkspace: () => void;
   onNavigate?: (route: Route) => void;
 }) {
   const setSection = onSection;
@@ -300,6 +295,54 @@ export function Settings({
                   </SettingsFormRow>
                 </section>
               )}
+              <section
+                id="access"
+                aria-labelledby="personal-access"
+                className="border-t border-aui-border pt-4"
+              >
+                <h2 id="personal-access" className="font-medium text-aui-base">
+                  Access
+                </h2>
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 py-3 text-aui-sm">
+                  <dt className="text-aui-muted">Signed in as</dt>
+                  <dd className="break-words text-aui-fg">
+                    {who.email || who.name || who.subject}
+                  </dd>
+                  {workspace?.workspace_name && (
+                    <>
+                      <dt className="text-aui-muted">Workspace</dt>
+                      <dd className="break-words text-aui-fg">{workspace.workspace_name}</dd>
+                    </>
+                  )}
+                  <dt className="text-aui-muted">Roles</dt>
+                  <dd className="break-words text-aui-fg">
+                    {who.roles?.length ? who.roles.join(", ") : "None"}
+                  </dd>
+                  {who.subject === "dev" && (
+                    <>
+                      <dt className="text-aui-muted">Sign-in</dt>
+                      <dd className="text-aui-fg">Local development mode</dd>
+                    </>
+                  )}
+                </dl>
+                {me.permissions.length > 0 && (
+                  <details className="group/permissions border-t border-aui-border">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-sm py-2 text-aui-sm text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent">
+                      Permissions
+                      <ChevronRightIcon
+                        size={16}
+                        aria-hidden
+                        className="text-aui-muted transition-transform group-open/permissions:rotate-90"
+                      />
+                    </summary>
+                    <ul className="grid gap-x-6 gap-y-1 pb-2 text-aui-sm text-aui-muted sm:grid-cols-2">
+                      {[...new Set(me.permissions.map((p) => doing[p] ?? p))].map((label) => (
+                        <li key={label}>{label}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+              </section>
             </>
           )}
 
@@ -334,17 +377,6 @@ export function Settings({
                 {/* Not a description of the page: why every control on it is off. */}
                 {!canAdmin && <p className={pageLede}>Only an admin can change these.</p>}
               </header>
-              <section className="flex items-start gap-3 rounded-aui-lg border border-aui-border bg-aui-surface p-4">
-                <ServerIcon size={20} className="mt-0.5 shrink-0 text-aui-muted" />
-                <div className="min-w-0">
-                  <h2 className="text-aui-sm font-medium">
-                    {defaultCopy.preferences.ownershipTitle}
-                  </h2>
-                  <p className="mt-1 text-aui-xs leading-5 text-aui-muted">
-                    {defaultCopy.preferences.ownershipDescription}
-                  </p>
-                </div>
-              </section>
               {!workspace ? null : (
                 <>
                   <WorkspaceAgentSettings
@@ -394,31 +426,6 @@ export function Settings({
                       />
                     </SettingsFormRow>
                   </section>
-
-                  {/* Projects have their own page. The workspace is the top of their tree. */}
-                  <section className={`${card} flex flex-col gap-3`} aria-label="Projects">
-                    <h3 className="text-aui-sm font-medium text-aui-fg">Projects</h3>
-                    <p className="text-aui-xs text-aui-muted">
-                      Projects are made and changed on their own page. The workspace is the top of
-                      the tree: its instructions and notes reach every agent.
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <a
-                        href={href({ page: "projects" })}
-                        className={button}
-                        onClick={follow(onOpenProjects)}
-                      >
-                        Open Projects
-                      </a>
-                      <a
-                        href={href({ page: "project", name: "", tab: "inbox" })}
-                        className={button}
-                        onClick={follow(onOpenWorkspace)}
-                      >
-                        Open the Workspace
-                      </a>
-                    </div>
-                  </section>
                 </>
               )}
             </>
@@ -443,47 +450,6 @@ export function Settings({
 
           {section === "connections" && (
             <ClientSettings canWrite={me.permissions.includes("clients:write")} />
-          )}
-
-          {section === "access" && (
-            <>
-              <header className="pb-2">
-                <h1 className={pageTitle}>Access</h1>
-              </header>
-              <section className={`${card} flex flex-col gap-2`}>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-aui-sm">
-                  <dt className="text-aui-muted">Signed in as</dt>
-                  <dd className="text-aui-fg">{who.email || who.name || who.subject}</dd>
-                  <dt className="text-aui-muted">Workspace</dt>
-                  <dd className="text-aui-fg">
-                    {workspace?.workspace_name || defaultCopy.projects.workspace}
-                  </dd>
-                  <dt className="text-aui-muted">Roles</dt>
-                  <dd className="text-aui-fg">
-                    {who.roles?.length ? who.roles.join(", ") : "None"}
-                  </dd>
-                  <dt className="text-aui-muted">Sign-in</dt>
-                  <dd className="text-aui-fg">
-                    {who.subject === "dev"
-                      ? "Dev mode. No sign-in, and everyone on this machine is an admin."
-                      : "Through your identity provider"}
-                  </dd>
-                </dl>
-              </section>
-              <section className={`${card} flex flex-col gap-2`}>
-                <h3 className="text-aui-sm font-medium text-aui-fg">You may</h3>
-                <ul className="flex flex-wrap gap-1.5">
-                  {me.permissions.map((p) => (
-                    <li
-                      key={p}
-                      className="rounded-full border border-aui-border px-2 py-0.5 text-aui-xs text-aui-muted"
-                    >
-                      {doing[p] || "Additional workspace access"}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            </>
           )}
         </div>
       </div>
@@ -538,7 +504,6 @@ export function SettingsNav({
         { id: "images", label: defaultCopy.images.title, icon: <LayersIcon size={16} /> },
         { id: "limits", label: "Limits", icon: <GaugeIcon size={16} /> },
         { id: "voice", label: defaultCopy.voiceSettings.title, icon: <MicIcon size={16} /> },
-        { id: "access", label: "Access", icon: <ShieldIcon size={16} /> },
         ...(canGovern
           ? [
               {

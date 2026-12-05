@@ -23,17 +23,17 @@ func wordParagraph(s string) string {
 func renderedFields(ext string, d Document) error {
 	unsupported := false
 	switch ext {
-	case "docx":
+	case "docx", "odt":
 		unsupported = len(d.Slides) > 0
-	case "pptx":
+	case "pptx", "odp":
 		unsupported = len(d.Paragraphs) > 0 || len(d.Rows) > 0
-	case "xlsx":
+	case "xlsx", "ods":
 		unsupported = d.Title != "" || len(d.Paragraphs) > 0 || len(d.Slides) > 0 || len(d.Sources) > 0
 	case "pdf":
 		unsupported = len(d.Slides) > 0 && (len(d.Paragraphs) > 0 || len(d.Rows) > 0)
 	}
 	if unsupported {
-		return fmt.Errorf("native file: %s cannot render this field combination; DOCX accepts title, paragraphs, rows and sources; PPTX accepts title, slides and sources; XLSX accepts rows only; PDF accepts title and sources with paragraphs/rows or slides", ext)
+		return fmt.Errorf("native file: %s cannot render this field combination; Documents accept title, paragraphs, rows and sources; Presentations accept title, slides and sources; Spreadsheets accept rows only; PDF accepts title and sources with paragraphs/rows or slides", ext)
 	}
 	return nil
 }
@@ -84,6 +84,30 @@ func validateRevision(data []byte, d Document) error {
 		expected, err := Encode("file.pdf", string(raw))
 		if err != nil || !bytes.Equal(expected, data) {
 			return errors.New("native file: retained revision differs from the saved PDF; download the original")
+		}
+		return nil
+	}
+	if media := odfMedia(data); media != "" {
+		expected, err := openDocument(strings.TrimPrefix(media, odfMIME), d)
+		differs := errors.New("native file: retained revision differs from the saved OpenDocument; download the original")
+		if err != nil {
+			return differs
+		}
+		visible, err := officeParts(expected)
+		if err != nil {
+			return err
+		}
+		saved, err := officeParts(data)
+		if err != nil {
+			return err
+		}
+		if len(visible) != len(saved) {
+			return differs
+		}
+		for name, part := range visible {
+			if !bytes.Equal(part, saved[name]) {
+				return differs
+			}
 		}
 		return nil
 	}
@@ -189,6 +213,9 @@ func visibleText(name string, data []byte) (string, error) {
 	parts, err := officeParts(data)
 	if err != nil {
 		return "", err
+	}
+	if odfType(strings.TrimPrefix(strings.ToLower(path.Ext(name)), ".")) != "" {
+		return odfVisibleText(parts["content.xml"])
 	}
 	keys := []string{}
 	switch strings.ToLower(path.Ext(name)) {

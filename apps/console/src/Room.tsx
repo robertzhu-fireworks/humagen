@@ -11,7 +11,6 @@ import {
   ActionsExtraContext,
   BellIcon,
   BringBackIcon,
-  ForkIcon,
   GitHubRefKindsContext,
   githubRefKinds,
   WebSurface,
@@ -78,6 +77,7 @@ import { ForkContext, ImportContext } from "./ForkConversation.tsx";
 import { GitHubTab, reviewView } from "./GitHubTab.tsx";
 import { HumanActivityList, HumanActivityNote } from "./humanActivity.tsx";
 import { itemActions } from "./itemActions.tsx";
+import { MessageReactions, useMessageReactions } from "./MessageReactions.tsx";
 import { AnswerRefs, CallThreads } from "./MessageRefs.tsx";
 import { MessageTime } from "./MessageTime.tsx";
 import { OutcomeActions } from "./OutcomeActions.tsx";
@@ -906,6 +906,12 @@ export function ThreadRoom({
   // Every turn read so far, oldest first. A refresh reads the newest page,
   // which moves on as the thread grows; the turns it no longer holds stay.
   const [turns, setTurns] = useState<ThreadTurn[]>(initial.turns);
+  const reactions = useMessageReactions(
+    id,
+    turns.flatMap((turn) =>
+      turn.message ? [turn.message.id] : turn.run?.status === "completed" ? [turn.run.id] : [],
+    ),
+  );
   // Only on first open; subsequent arrivals and manual scrolling keep their usual behavior.
   const [initialApproval] = useState(
     () =>
@@ -1626,17 +1632,18 @@ export function ThreadRoom({
                             focused={focus === t.message.id}
                             fromWeb={place?.kind !== "console" && t.message.via === "console"}
                             actions={
-                              posts && forkActions?.onFork && !th.session?.side ? (
-                                <button
-                                  type="button"
-                                  className={messageActionButton}
-                                  aria-label={defaultCopy.forking.fromHere}
-                                  title={defaultCopy.forking.fromHere}
-                                  onClick={() => forkActions.onFork?.(t.message!.id)}
-                                >
-                                  <ForkIcon size={16} />
-                                </button>
-                              ) : undefined
+                              <MessageReactions
+                                id={t.message.id}
+                                items={reactions.items[t.message.id]}
+                                canReact={posts}
+                                onChange={reactions.change}
+                                forkLabel={defaultCopy.forking.fromHere}
+                                onFork={
+                                  posts && forkActions?.onFork && !th.session?.side
+                                    ? () => forkActions.onFork?.(t.message!.id)
+                                    : undefined
+                                }
+                              />
                             }
                           />
                         ) : t.run ? (
@@ -1660,9 +1667,11 @@ export function ThreadRoom({
                             background={background.items}
                             onBackgroundChanged={background.refresh}
                             actions={
-                              !th.read_only && t.run.status === "completed" ? (
+                              t.run.status === "completed" ? (
                                 <>
-                                  <OutcomeActions run={t.run} canWrite={canLearn} />
+                                  {!th.read_only && (
+                                    <OutcomeActions run={t.run} canWrite={canLearn} />
+                                  )}
                                   {posts && th.session?.side && forkActions?.onBringBack && (
                                     <button
                                       type="button"
@@ -1674,17 +1683,18 @@ export function ThreadRoom({
                                       <BringBackIcon size={16} />
                                     </button>
                                   )}
-                                  {posts && !th.session?.side && forkActions?.onFork && (
-                                    <button
-                                      type="button"
-                                      className={messageActionButton}
-                                      aria-label={defaultCopy.forking.fromHere}
-                                      title={defaultCopy.forking.fromHere}
-                                      onClick={() => forkActions.onFork?.(t.run!.id)}
-                                    >
-                                      <ForkIcon size={16} />
-                                    </button>
-                                  )}
+                                  <MessageReactions
+                                    id={t.run.id}
+                                    items={reactions.items[t.run.id]}
+                                    canReact={posts}
+                                    onChange={reactions.change}
+                                    forkLabel={defaultCopy.forking.fromHere}
+                                    onFork={
+                                      posts && !th.session?.side && forkActions?.onFork
+                                        ? () => forkActions.onFork?.(t.run!.id)
+                                        : undefined
+                                    }
+                                  />
                                 </>
                               ) : undefined
                             }

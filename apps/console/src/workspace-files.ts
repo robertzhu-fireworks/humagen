@@ -107,10 +107,14 @@ export const workspaceConflictUrl = (thread: string, run: string, conflict: stri
   `${at(thread)}/conflict?${new URLSearchParams({ path, run, conflict })}`;
 
 const OFFICE = "application/vnd.openxmlformats-officedocument";
+const ODF = "application/vnd.oasis.opendocument";
 const DOCUMENT_TYPES: Record<string, string> = {
   docx: `${OFFICE}.wordprocessingml.document`,
   pptx: `${OFFICE}.presentationml.presentation`,
   xlsx: `${OFFICE}.spreadsheetml.sheet`,
+  odt: `${ODF}.text`,
+  odp: `${ODF}.presentation`,
+  ods: `${ODF}.spreadsheet`,
   pdf: "application/pdf",
   png: "image/png",
   jpg: "image/jpeg",

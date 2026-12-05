@@ -61,6 +61,8 @@ publish_artifact | runs | publish_artifacts |  | policy
 artifact_read | runs | read_context | idempotent,parallel,read-only | policy
 artifact_list | runs | read_context | idempotent,parallel,read-only | policy
 record_outcome | runs | other |  | policy
+list_message_reactions | runs | read_context | idempotent,parallel,read-only | policy
+react_to_message | runs | other | idempotent | policy
 start_review | runs | other |  | policy
 submit_review | runs | other |  | policy
 shell | runs | write_files | destructive | policy

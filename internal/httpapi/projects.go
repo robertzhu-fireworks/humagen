@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -36,6 +37,8 @@ func (s *Server) projectRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/projects/{name}", s.authed(auth.ProjectsRead, s.seenProject(s.getProject)))
 	mux.HandleFunc("PUT /api/projects/{name}", s.authed(auth.ProjectsWrite, s.seenProject(s.updateProject)))
 	mux.HandleFunc("DELETE /api/projects/{name}", s.authed(auth.ProjectsWrite, s.seenProject(s.deleteProject)))
+	mux.HandleFunc("GET /api/projects/{name}/action-items", s.authed(auth.RunsRead, s.seenProject(s.projectActionItems)))
+	mux.HandleFunc("POST /api/projects/{name}/action-items/{run}/assign", s.authed(auth.RunsWrite, s.seenProject(s.startProjectAction)))
 	mux.HandleFunc("GET /api/projects/{name}/rollup", s.authed(auth.ProjectsRead, s.seenProject(s.projectRollup)))
 	mux.HandleFunc("GET /api/projects/{name}/history", s.authed(auth.ProjectsRead, s.seenProject(s.projectHistory)))
 	mux.HandleFunc("GET /api/projects/{name}/memory", s.authed(auth.ProjectsRead, s.seenProject(s.projectMemory)))
@@ -792,4 +795,32 @@ func (s *Server) projectRollup(w http.ResponseWriter, r *http.Request, who auth.
 		return
 	}
 	ok(w, http.StatusOK, result)
+}
+
+func (s *Server) projectActionItems(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	items, err := s.P.ProjectActions(who, r.PathValue("name"), r.URL.Query().Get("before"))
+	if errors.Is(err, runs.ErrCursor) {
+		fail(w, http.StatusBadRequest, "before is not a cursor this server issued")
+		return
+	}
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	ok(w, http.StatusOK, items)
+}
+
+func (s *Server) startProjectAction(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	var body struct {
+		Agent string `json:"agent"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	item, err := s.P.StartProjectAction(r.Context(), who, r.PathValue("name"), r.PathValue("run"), body.Agent)
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	ok(w, http.StatusOK, item)
 }
