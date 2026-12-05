@@ -126,8 +126,13 @@ The API derives the storage owner from that sign-in. A different ciphertext for 
 AES-256-GCM authenticates the origin, tenant, person, category and token for each value. Use fewer than 2³² seals per person key.
 The passkey PRF and HKDF-SHA-256 protect the random person key. [WebAuthn PRF extension](https://www.w3.org/TR/webauthn-3/#prf-extension)
 
+For two-passkey recovery, enroll two recovery passkeys on separate authenticators.
+Call `createPasskeyPairRecovery` with the local envelope and both credential IDs. Keep the returned record outside the deployment.
+Call `restorePasskeyPairRecovery` with that record and a replacement passkey. Both recovery passkeys require user verification.
+The client checks that their credential IDs differ. The creator chooses separate physical authenticators.
+
 For optional paper recovery, call `createPaperRecovery` after the creator requests a copy. Anyone holding the printed key can recover this vault.
 Keep the printout and its print job outside deployment storage, logs and backups.
 Use `restorePaperRecovery` with the original owner, trusted origin and a replacement device-bound passkey.
 Verify an existing row before replacing the local envelope.
-Erasure requires destroying all envelope copies usable with surviving passkeys and every printed recovery copy.
+Erasure requires destroying all usable device envelopes, two-passkey recovery records and printed recovery copies.

@@ -594,6 +594,8 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
   settings sheets. [Design requirements](../reference/design-requirements.md)
   record the browser captures.
 
+- The device vault supports recovery with two distinct verified passkeys or a printed recovery key. [Creator device vault](../guides/model-data-guard.md#creator-device-vault)
+
 - The model data guard checks project destinations on each chat and embedding attempt.
   Protected chat accepts model descriptions. Its registry builds each SDK provider with the guard transport.
   The protected embedding slot requires a concrete guard wrapper at compile time.
