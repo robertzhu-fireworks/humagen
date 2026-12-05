@@ -1,0 +1,44 @@
+@font-face{font-family:"IBM Plex Sans";src:url("../../brand/ibm-plex-sans-latin-wght-normal.woff2") format("woff2");font-weight:100 700;font-display:swap}
+:root{color-scheme:dark;font:16px/1.45 "IBM Plex Sans",system-ui,sans-serif;--page:#161616;--panel:#1b1b1b;--fill:#252525;--rule:#373737;--ink:#f6f6f6;--muted:#b4b4b4;--focus:#adcbff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink)}
+a{color:inherit}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.top{height:67px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:var(--page);z-index:2}
+.brand{display:inline-flex;align-items:center;gap:9px;text-decoration:none;font-weight:600;font-size:17px}
+.mark{width:23px;height:23px;background:currentColor;mask:url("../../brand/logo-mark.svg") center/contain no-repeat}
+.controls{display:flex;gap:10px}
+.segment{display:flex;gap:3px;background:#101010;border:1px solid var(--rule);border-radius:9px;padding:3px}
+.segment button{background:transparent;border:0;border-radius:5px;font-size:13px;padding:5px 12px;color:var(--muted)}
+.segment button[aria-pressed=true]{color:var(--ink);background:#303030}
+.review{display:grid;grid-template-columns:198px minmax(0,1fr);max-width:1900px;margin:0 auto}
+.rail{border-right:1px solid var(--rule);padding:20px 12px 26px;align-self:start;position:sticky;top:67px;max-height:calc(100dvh - 67px);overflow:auto}
+.rail nav{display:grid;gap:17px}
+.rail h2{font-size:11px;margin:0 9px 5px;color:var(--muted);font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.rail a{display:block;text-decoration:none;color:var(--muted);font-size:13px;padding:6px 9px;border-radius:6px}
+.rail a:hover,.rail a[aria-current=page]{background:var(--fill);color:var(--ink)}
+main{padding:36px 28px 20px;min-width:0}
+.intro{margin:0 0 25px}
+.eyebrow{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 7px;font-weight:600}
+h1{font-size:clamp(28px,3.2vw,46px);line-height:1.08;letter-spacing:-.033em;margin:0}
+.intro p:last-child{color:var(--muted);margin:10px 0 0;max-width:70ch}
+.comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.panel{min-width:0;overflow:hidden;border:1px solid var(--rule);background:var(--panel);border-radius:12px}
+.panel header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-bottom:1px solid var(--rule)}
+.panel h2{font-size:14px;margin:0;font-weight:600}
+.panel header a,.reset{font-size:12px;color:var(--muted)}
+.panel-actions{display:flex;align-items:center;gap:10px}
+.reset{background:transparent;border:0;padding:2px}
+.stage{position:relative;overflow:hidden;width:100%;background:#0e0e0e;display:grid;place-items:start center}
+.stage img{display:block;height:auto;max-width:100%;object-fit:contain;object-position:top;max-height:100%}
+iframe{display:block;border:0;position:absolute;top:0;left:50%;transform:translateX(-50%) scale(var(--zoom,1));transform-origin:top center;background:#101010}
+.panel-note{font-size:13px;color:var(--muted);padding:0 14px;margin:12px 0;min-height:1.45em}
+.route-picker{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;padding:10px 14px 0;color:var(--muted);font-size:12px}
+.route-picker[hidden]{display:none}
+select{width:100%;border:1px solid var(--rule);background:var(--fill);padding:6px 8px;border-radius:6px}
+.small-nav{display:none}
+footer{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:10px;margin:22px 0 0}
+@media(max-width:970px){.review{grid-template-columns:1fr}.rail{display:none}.small-nav{display:grid;grid-template-columns:auto minmax(0,300px);align-items:center;gap:10px;margin-bottom:16px;color:var(--muted);font-size:13px}}
+@media(max-width:610px){.top{height:60px;padding:0 13px}.controls{gap:6px}.segment button{padding-inline:7px;font-size:12px}main{padding:24px 12px}.comparison{grid-template-columns:1fr}.intro{margin-bottom:15px}.intro p:last-child{font-size:14px}}
