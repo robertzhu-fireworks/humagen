@@ -72,20 +72,29 @@ func countOwnershipReferences(ctx context.Context, pool *pgxpool.Pool, tenant st
 		IsoLevel:   pgx.RepeatableRead,
 		AccessMode: pgx.ReadOnly,
 	}, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT namespace, count(*), count(*) FILTER (
-			WHERE strpos(key, $2) > 0 OR position(convert_to($2, 'UTF8') IN value) > 0
-		) FROM `+state.TableName+` WHERE tenant = $1 GROUP BY namespace ORDER BY namespace`, tenant, legacy)
-		if err != nil {
-			return fmt.Errorf("inventory state: %w", err)
-		}
-		counts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (ownershipCount, error) {
-			var count ownershipCount
-			err := row.Scan(&count.store, &count.records, &count.matches)
-			count.store = "state/" + count.store
-			return count, err
-		})
-		if err != nil {
-			return err
+		for _, source := range []struct{ table, prefix string }{
+			{"warp_state", "legacy-state/"},
+			{state.TableName, "state/"},
+		} {
+			installed, err := ownershipTablePresent(ctx, tx, source.table)
+			if err != nil {
+				return err
+			}
+			if !installed {
+				continue
+			}
+			table := pgx.Identifier{source.table}.Sanitize()
+			rows, err := tx.Query(ctx, `SELECT $3::text || namespace, count(*), count(*) FILTER (
+				WHERE strpos(key, $2) > 0 OR position(convert_to($2, 'UTF8') IN value) > 0
+			) FROM `+table+` WHERE tenant = $1 GROUP BY namespace ORDER BY namespace`, tenant, legacy, source.prefix)
+			if err != nil {
+				return fmt.Errorf("inventory %s: %w", source.table, err)
+			}
+			batch, err := pgx.CollectRows(rows, scanOwnershipCount)
+			if err != nil {
+				return err
+			}
+			counts = append(counts, batch...)
 		}
 		if len(counts) == 0 {
 			return errors.New("ownership inventory found no state for this tenant")
@@ -97,8 +106,8 @@ func countOwnershipReferences(ctx context.Context, pool *pgxpool.Pool, tenant st
 			{"fiber_runs", "fiber_run_records"},
 			{runschema.RunsTable, runschema.RecordsTable},
 		} {
-			var installed bool
-			if err := tx.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", tables[0]).Scan(&installed); err != nil {
+			installed, err := ownershipTablePresent(ctx, tx, tables[0])
+			if err != nil {
 				return err
 			}
 			if !installed {
@@ -117,11 +126,7 @@ func countOwnershipReferences(ctx context.Context, pool *pgxpool.Pool, tenant st
 			if err != nil {
 				return fmt.Errorf("inventory %s: %w", tables[0], err)
 			}
-			ledger, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ownershipCount, error) {
-				var count ownershipCount
-				err := row.Scan(&count.store, &count.records, &count.matches)
-				return count, err
-			})
+			ledger, err := pgx.CollectRows(rows, scanOwnershipCount)
 			if err != nil {
 				return err
 			}
@@ -130,4 +135,16 @@ func countOwnershipReferences(ctx context.Context, pool *pgxpool.Pool, tenant st
 		return nil
 	})
 	return counts, err
+}
+
+func ownershipTablePresent(ctx context.Context, tx pgx.Tx, table string) (bool, error) {
+	var installed bool
+	err := tx.QueryRow(ctx, "SELECT to_regclass($1) IS NOT NULL", table).Scan(&installed)
+	return installed, err
+}
+
+func scanOwnershipCount(row pgx.CollectableRow) (ownershipCount, error) {
+	var count ownershipCount
+	err := row.Scan(&count.store, &count.records, &count.matches)
+	return count, err
 }

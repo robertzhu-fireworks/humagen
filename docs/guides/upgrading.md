@@ -10,7 +10,7 @@ Keep deployments with existing personal records on their current version until o
 
 On a private database restore, run `humagen migrate ownership-inventory -tenant NAME`
 with `HUMAGEN_POSTGRES_URL` set to the restore. It reports candidate Tailscale
-references by store, including either generation of the Postgres run ledger.
+references by store, including the legacy and current state and run ledger tables.
 The counts can include historical text. Check encoded keys and encrypted records
 through their owning stores before planning a transfer.
 

@@ -46,6 +46,10 @@ func TestOwnershipInventoryScopesLegacyAndCurrentStoresToTenant(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `
+		CREATE TABLE warp_state (LIKE humagen_state INCLUDING ALL);
+		INSERT INTO warp_state (namespace,tenant,key,value) VALUES
+			('threads','acme','t:old','{"created_by":"tailscale:old@example.test"}'),
+			('threads','other','t:unrelated','{"created_by":"tailscale:other@example.test"}');
 		CREATE TABLE fiber_runs (LIKE orchestration_runs INCLUDING ALL);
 		CREATE TABLE fiber_run_records (LIKE orchestration_run_records INCLUDING ALL);
 		INSERT INTO fiber_runs VALUES
@@ -66,6 +70,7 @@ func TestOwnershipInventoryScopesLegacyAndCurrentStoresToTenant(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []ownershipCount{
+		{store: "legacy-state/threads", records: 1, matches: 1},
 		{store: "state/prefs", records: 1, matches: 1},
 		{store: "state/threads", records: 2, matches: 1},
 		{store: "fiber_runs", records: 1, matches: 1},
@@ -78,5 +83,14 @@ func TestOwnershipInventoryScopesLegacyAndCurrentStoresToTenant(t *testing.T) {
 	}
 	if _, err := countOwnershipReferences(ctx, pool, "missing"); err == nil {
 		t.Fatal("an empty tenant returned an inventory")
+	}
+
+	// A restore from before the rename has no current state table yet.
+	if _, err := pool.Exec(ctx, "ALTER TABLE humagen_state RENAME TO fixture_current_state"); err != nil {
+		t.Fatal(err)
+	}
+	legacyOnly, err := countOwnershipReferences(ctx, pool, "acme")
+	if err != nil || len(legacyOnly) == 0 || legacyOnly[0] != want[0] {
+		t.Fatalf("legacy restore inventory = %+v, %v", legacyOnly, err)
 	}
 }
