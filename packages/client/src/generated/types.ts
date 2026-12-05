@@ -6659,6 +6659,8 @@ export interface BrowserElement {
 export interface SessionImage {
   /** "default" for the deployment's own, else the workspace image's id. */
   id: string;
+  /** Default repositories selected with this environment. */
+  repos?: string[];
   name: string;
   /** The reference as it was added. */
   ref: string;
@@ -6689,6 +6691,8 @@ export interface SessionOptions {
 /** An image a workspace added for its sessions to run in. */
 export interface WorkspaceImage {
   id: string;
+  /** Default repositories selected with this environment. */
+  repos?: string[];
   name: string;
   ref: string;
   /** The reference pinned, repo@sha256:..., by the last check that passed. Sessions run it. */
@@ -6715,6 +6719,8 @@ export interface WorkspaceImages {
 
 /** An image to add. */
 export interface ImageInput {
+  /** Default repositories selected with this environment. */
+  repos?: string[];
   name: string;
   /** A reference on a registry the deployment allows, "ghcr.io/acme/agent:1.4". */
   ref: string;

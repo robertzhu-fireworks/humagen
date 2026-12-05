@@ -5621,7 +5621,7 @@ export const defaultCopy = {
     /** What the session was set up with before its first message. */
     image: "Image",
     imageSub: (ref: string, sandbox: string) => [ref, sandbox].filter(Boolean).join(" · "),
-    manageImages: "Manage images",
+    manageImages: "Manage environments",
     chosenRepo: "Chosen repository",
     /** The header's Terminal and Browser, when they cannot open, and why. */
     unavailable: {
@@ -5646,7 +5646,7 @@ export const defaultCopy = {
    * where its tools run, and the repositories it works in.
    */
   sessionSetup: {
-    image: "Image",
+    image: "Environment",
     defaultImage: "Default",
     /** The default image, said on the control under the composer. */
     defaultImageValue: "Default image",
@@ -5655,13 +5655,13 @@ export const defaultCopy = {
     cold: "Starts on first use",
     checking: "Checking",
     failed: "Failed",
-    manage: "Manage Images",
+    manage: "Manage environments",
   },
   /** Settings → Images: the images a workspace's sessions may run in. */
   images: {
-    title: "Images",
-    empty: "No images of your own yet",
-    add: "Add Image",
+    title: "Environments",
+    empty: "No custom environments yet",
+    add: "New environment",
     name: "Name",
     namePlaceholder: "Agent tools",
     ref: "Image",
@@ -5678,9 +5678,9 @@ export const defaultCopy = {
       `Last check failed: ${problem}. Sessions still run it as pinned.`,
     checkAgain: "Check Again",
     remove: "Remove",
-    off: "This deployment runs only its default image.",
-    defaultRow: "Default",
-    defaultSub: (ref: string) => `Everyone's image · ${ref}`,
+    off: "No workspace image registry is configured.",
+    defaultRow: "Platform default",
+    defaultSub: (ref: string) => ref,
     pinned: (digest: string) => `Pinned ${digest}`,
   },
 

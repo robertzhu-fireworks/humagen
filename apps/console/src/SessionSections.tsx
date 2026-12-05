@@ -289,6 +289,7 @@ export function EnvironmentSection({
   const files = boxes?.session.files;
   const options = useSessionOptions();
   const image = chosenImage(chosen?.image, options);
+  const managesImages = !!options?.imageRegistries?.length;
   return (
     <Section label={defaultCopy.details.environment} testId="environment">
       <Row
@@ -296,8 +297,10 @@ export function EnvironmentSection({
         mark={<LayersIcon size={16} />}
         label={image.name}
         sub={words.imageSub(image.pin, options?.sandbox ?? "")}
-        value={<SettingsIcon size={14} aria-label={words.manageImages} />}
-        href={href({ page: "settings", section: "images" })}
+        value={
+          managesImages ? <SettingsIcon size={14} aria-label={words.manageImages} /> : undefined
+        }
+        href={managesImages ? href({ page: "settings", section: "images" }) : undefined}
       />
       <Row
         testId="panel-sandbox"

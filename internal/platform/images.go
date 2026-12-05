@@ -109,8 +109,9 @@ var ErrImages = errors.New("platform: this deployment runs only its default imag
 
 // ImageInput is what a person sends to add an image.
 type ImageInput struct {
-	Name string `json:"name"`
-	Ref  string `json:"ref"`
+	Name  string   `json:"name"`
+	Ref   string   `json:"ref"`
+	Repos []string `json:"repos,omitempty"`
 	// Credential is the registry's pull secret ("user:token"), kept apart
 	// from the image and never shown again. Empty pulls anonymously.
 	Credential string `json:"credential,omitempty"`
@@ -127,9 +128,10 @@ type ImageChange struct {
 
 // SessionImage is one image a session may run in, as SessionOptions offers it.
 type SessionImage struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Ref  string `json:"ref"`
+	ID    string   `json:"id"`
+	Name  string   `json:"name"`
+	Ref   string   `json:"ref"`
+	Repos []string `json:"repos,omitempty"`
 	// Digest is Ref pinned, once its check resolved it.
 	Digest  string        `json:"digest,omitempty"`
 	Status  images.Status `json:"status"`
@@ -197,7 +199,7 @@ func (p *Platform) SessionImages(who auth.Principal) ([]SessionImage, error) {
 	}
 	for _, img := range own {
 		img = p.shownImage(img)
-		out = append(out, SessionImage{ID: img.ID, Name: img.Name, Ref: img.Ref, Digest: img.Digest, Status: img.Status, Problem: img.Problem, Warm: img.Warm})
+		out = append(out, SessionImage{ID: img.ID, Name: img.Name, Ref: img.Ref, Repos: img.Repos, Digest: img.Digest, Status: img.Status, Problem: img.Problem, Warm: img.Warm})
 	}
 	return out, nil
 }
@@ -231,8 +233,25 @@ func (p *Platform) AddImage(ctx context.Context, who auth.Principal, in ImageInp
 	if len(in.Credential) > MaxImageCredential || strings.ContainsAny(in.Credential, "\r\n\x00") {
 		return images.Image{}, fmt.Errorf("%w: a credential is one line of at most %d bytes", images.ErrInvalid, MaxImageCredential)
 	}
+	if len(in.Repos) > threads.MaxSessionRepos {
+		return images.Image{}, fmt.Errorf("%w: at most %d repositories", images.ErrInvalid, threads.MaxSessionRepos)
+	}
+	repos := []string{}
+	if len(in.Repos) > 0 {
+		allowed := p.tenantRepos(ctx, who.Tenant)
+		for _, selected := range in.Repos {
+			repo := strings.TrimSpace(selected)
+			if !slices.Contains(allowed, repo) {
+				return images.Image{}, fmt.Errorf("%w: repository not available", images.ErrInvalid)
+			}
+			if !slices.Contains(repos, repo) {
+				repos = append(repos, repo)
+			}
+		}
+	}
+
 	img := images.Image{
-		ID: images.NewID(), Name: in.Name, Ref: in.Ref, Warm: in.Warm,
+		ID: images.NewID(), Name: in.Name, Ref: in.Ref, Repos: repos, Warm: in.Warm,
 		Credential: in.Credential != "", CreatedBy: who.Subject, CreatedAt: time.Now().UTC(),
 	}
 	if img.Credential {

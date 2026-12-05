@@ -205,6 +205,22 @@ test("a new session runs the Default image until a ready one of the workspace's 
   assert.match(row(await open(), "image").textContent ?? "", /Agent tools/);
 });
 
+test("selecting an environment applies its default repositories", async () => {
+  const seen: SessionSetup[] = [];
+  const given = {
+    ...options,
+    images: options.images.map((image) =>
+      image.id === "img_a" ? { ...image, repos: [options.repos[0]!] } : image,
+    ),
+  };
+  render(<Settings seen={seen} given={given} />);
+  const menu = await open();
+  fireEvent.click(row(menu, "image"));
+  const group = await within(menu).findByRole("radiogroup", { name: words.image });
+  fireEvent.click(within(group).getByRole("radio", { name: /Agent tools/ }));
+  assert.deepEqual(seen.at(-1), { image: "img_a", repos: given.images[1]?.repos });
+});
+
 test("the image picker ends with a way to manage images where the workspace may add them", async () => {
   render(<Settings seen={[]} />);
   let menu = await open();

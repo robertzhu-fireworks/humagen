@@ -10,6 +10,7 @@ export interface SessionImage {
   /** "default" is the deployment's own. */
   id: string;
   name: string;
+  repos?: string[];
   ref: string;
   /** The reference pinned, repo@sha256:..., once its check resolved it. */
   digest?: string;

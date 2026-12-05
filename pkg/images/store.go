@@ -21,6 +21,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -77,8 +78,9 @@ const (
 
 // Image is one image a workspace added.
 type Image struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID    string   `json:"id"`
+	Name  string   `json:"name"`
+	Repos []string `json:"repos,omitempty"`
 	// Ref is the reference as it was added.
 	Ref string `json:"ref"`
 	// Digest is Ref pinned, repo@sha256:..., once a check resolved it: the
@@ -362,7 +364,7 @@ func (s *Store) Update(tenant, id string, fn func(Image) Image) (Image, error) {
 				next.Problem = next.Problem[:len(next.Problem)-1]
 			}
 		}
-		if next == cur {
+		if reflect.DeepEqual(next, cur) {
 			out = cur
 			return nil, state.ErrUnchanged
 		}
