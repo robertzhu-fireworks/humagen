@@ -1344,7 +1344,13 @@ func (p *Platform) carryOut(ctx context.Context, poster auth.Principal, tenant s
 	if len(routed) < 2 {
 		mode = ""
 	}
-	d := threads.Decide(threads.Input{Mentions: m.Mentions, Reply: reply, PostOnly: postOnly, TagsOnly: tagsOnly, Routed: routed, Mode: mode, Default: def, Unavailable: unavailable, WhoAnswers: whoAnswersFor(th, via, m.Heard)})
+	answerMode := whoAnswersFor(th, via, m.Heard)
+	if answerMode == threads.AnswersDecide && p.entryRoot(ctx, tenant, th, p.cfg.EntryAgent) {
+		// A saved automatic mode on a coordinator session still goes through
+		// its coordinator. Specialists participate only when it calls them.
+		answerMode = threads.AnswersAgent
+	}
+	d := threads.Decide(threads.Input{Mentions: m.Mentions, Reply: reply, PostOnly: postOnly, TagsOnly: tagsOnly, Routed: routed, Mode: mode, Default: def, Unavailable: unavailable, WhoAnswers: answerMode})
 	out := Posted{Runs: []runs.Run{}, Notified: []string{}, Refused: []threads.Mention{}, Rule: d.Rule, Reason: d.Reason}
 	mentions := d.Mentions
 	// The runs a message starts act for the person who posted it, and for

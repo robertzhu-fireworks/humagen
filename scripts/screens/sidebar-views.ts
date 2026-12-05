@@ -251,10 +251,9 @@ export function composerChrome(conversation: string): Scene[] {
       path: "/",
       act: async (page) => {
         assert.equal(await page.locator("[data-home-above]").count(), 0);
-        await page
-          .locator(".humagen-home")
-          .getByRole("button", { name: /^Approval mode: / })
-          .waitFor();
+        await page.locator(".humagen-home [data-plus-button]").click();
+        await page.locator('[data-pane-row="approval"]').waitFor();
+        await page.keyboard.press("Escape");
         assert.equal(await page.getByRole("button", { name: /^Select project/ }).count(), 0);
       },
     },
@@ -263,15 +262,8 @@ export function composerChrome(conversation: string): Scene[] {
       path: `/conversations/${conversation}`,
       // The menu open: Ask and Auto under their heading, each with its one line.
       act: async (page) => {
-        const mobile = page.getByRole("button", { name: "Session settings", exact: true });
-        await page.locator('form[aria-label="Message"] textarea').waitFor();
-        if (await mobile.isVisible()) {
-          await mobile.click();
-          await page.getByRole("button", { name: "Who answers", exact: true }).waitFor();
-          await page.getByRole("button", { name: "Approval mode", exact: true }).click();
-        } else {
-          await page.getByRole("button", { name: /^Approval mode: / }).click();
-        }
+        await page.locator("[data-plus-button]").click();
+        await page.locator('[data-pane-row="approval"]').click();
         await page.getByRole("menu", { name: "Approval mode" }).waitFor();
       },
     },

@@ -1,10 +1,11 @@
 import { defaultCopy } from "@humagen/components";
 import { CheckIcon, FastForwardIcon, HandIcon } from "@humagen/renderweb";
-import { type KeyboardEvent, useEffect, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import { ApiError, api, coworking, type Revision, type Thread } from "./api.ts";
 import { floatNote } from "./Composer.tsx";
 import { useConfiguredProviders } from "./ModelChain.tsx";
 import { POLICY } from "./models.ts";
+import type { PaneMenuRow } from "./PaneMenu.tsx";
 import { Popover } from "./ui.tsx";
 
 /** Keep the mode name large enough to tap at either label length. */
@@ -16,6 +17,17 @@ export type ApprovalMode = "ask" | "auto";
 
 /** The built-in that decides gated actions in a session set to Auto. */
 const APPROVER = "approver";
+
+export function approvalPane(mode: ApprovalMode, body: ReactNode): PaneMenuRow {
+  const words = defaultCopy.approvals;
+  return {
+    id: "approval",
+    label: words.label,
+    value: mode === "ask" ? words.ask : words.auto,
+    icon: <HandIcon size={16} className="text-aui-muted" />,
+    pane: { title: words.label, body },
+  };
+}
 
 let approverRead: Promise<Revision | null> | null = null;
 
@@ -64,9 +76,9 @@ export function ApprovalToggle({
   savingMode,
   onSavingMode,
   disabled = false,
-  inlineClose,
+  inPane = false,
 }: {
-  inlineClose?: () => void;
+  inPane?: boolean;
   /** The initial mode is still loading. */
   disabled?: boolean;
   thread?: Pick<Thread, "id" | "approval">;
@@ -117,7 +129,7 @@ export function ApprovalToggle({
     { mode: "auto", name: words.auto, hint: words.autoHint },
   ];
   const keys = (close: () => void) => (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape" || (!inlineClose && e.key === "Tab")) {
+    if (e.key === "Escape" || e.key === "Tab") {
       e.preventDefault();
       e.stopPropagation();
       close();
@@ -154,12 +166,12 @@ export function ApprovalToggle({
         </button>
       </span>
     );
-  const menu = (close: () => void) => (
+  const menu = (close?: () => void) => (
     <div
       role="menu"
       aria-label={words.label}
       aria-busy={savingMode !== undefined}
-      onKeyDown={keys(close)}
+      onKeyDown={close ? keys(close) : undefined}
       className="flex flex-col"
     >
       <p aria-hidden className="px-2.5 pt-1 pb-1.5 text-aui-xs text-aui-muted">
@@ -176,11 +188,12 @@ export function ApprovalToggle({
             aria-checked={on}
             aria-disabled={savingMode !== undefined || undefined}
             // biome-ignore lint/a11y/noAutofocus: an opened menu takes focus on its current row.
-            autoFocus={on}
+            autoFocus={!inPane && on}
+            data-pane-item={inPane ? "choice" : undefined}
             data-approval-option={o.mode}
             onClick={() => {
               if (savingMode) return;
-              if (!inlineClose) close();
+              close?.();
               choose(o.mode);
             }}
             className="flex min-h-11 w-full items-start gap-2.5 rounded-aui px-2.5 py-2 text-left outline-none hover:bg-aui-hover focus-visible:bg-aui-hover"
@@ -212,11 +225,11 @@ export function ApprovalToggle({
   );
   return (
     <div
-      className={inlineClose ? "block" : "inline-flex min-w-0 items-center gap-1"}
+      className={inPane ? "block" : "inline-flex min-w-0 items-center gap-1"}
       data-approval-mode={mode}
     >
-      {inlineClose ? (
-        menu(inlineClose)
+      {inPane ? (
+        menu()
       ) : (
         <Popover
           align="right"
@@ -229,7 +242,7 @@ export function ApprovalToggle({
         </Popover>
       )}
       {problem && (
-        <span role="alert" className={inlineClose ? "block px-2.5 text-aui-xs" : floatNote}>
+        <span role="alert" className={inPane ? "block px-2.5 text-aui-xs" : floatNote}>
           <span className="text-aui-bad">{problem}</span>
         </span>
       )}

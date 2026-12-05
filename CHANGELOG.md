@@ -1,5 +1,37 @@
 # Changelog
 
+<!-- sr:release 0.257.0 -->
+## 0.257.0 (2026-12-04)
+
+### Features
+
+- **console**: clarify usage, agent settings and feedback (#741) ([602f58b](https://github.com/urmzd/humagen/commit/602f58bec87fe6ab1e491325986d4ffb7d5e6905))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.256.1...v0.257.0)
+
+
+## 0.256.1 (2026-12-04)
+
+### Bug Fixes
+
+- **console**: land the splash title with the mark (#724) ([1d20d07](https://github.com/urmzd/humagen/commit/1d20d07d70514c343e60f32a919553001a97036a))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.256.0...v0.256.1)
+
+
+## 0.256.0 (2026-12-04)
+
+### Features
+
+- add evidence-based default agent workflows (#716) ([1f4ace5](https://github.com/urmzd/humagen/commit/1f4ace5f1b71ffa173b6c1a7f3f061fc27abe5f4))
+
+### Bug Fixes
+
+- use linked GitHub identity and clarify Slack alerts (#714) ([05f0852](https://github.com/urmzd/humagen/commit/05f08524119470541679e1836ffa57f15b964b95))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.255.0...v0.256.0)
+
+
 ## 0.255.0 (2026-12-04)
 
 ### Features
