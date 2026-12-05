@@ -14,9 +14,9 @@ import (
 	"github.com/urmzd/humagen/pkg/settings"
 	"github.com/urmzd/saige/agent/agenttest"
 	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/flow/event"
-	turnrt "github.com/urmzd/saige/flow/turn"
-	"github.com/urmzd/saige/flow/turn/native"
+	"github.com/urmzd/saige/orchestration/event"
+	turnrt "github.com/urmzd/saige/orchestration/turn"
+	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
 // A Runtime in the configuration runs every turn in place of the native one,

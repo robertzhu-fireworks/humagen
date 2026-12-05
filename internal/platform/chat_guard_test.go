@@ -22,7 +22,7 @@ import (
 	"github.com/urmzd/humagen/pkg/spec"
 	"github.com/urmzd/saige/agent/provider/fallback"
 	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/flow/turn/native"
+	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
 func TestGuardedFactoriesRequireGuardBeforeReadingKeys(t *testing.T) {

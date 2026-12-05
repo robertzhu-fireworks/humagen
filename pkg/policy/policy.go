@@ -147,8 +147,9 @@ type Policy struct {
 	// that may be used in the period. It counts every call, priced or not, so
 	// it is the bound that holds when spend cannot be known.
 	MaxTokens int64 `json:"max_tokens,omitempty"`
-	// MaxStorage is the most bytes of published files the scope may hold. It
-	// is a standing total, not a rate, so the period does not apply to it.
+	// MaxStorage is the most bytes of published-file allocation the scope may
+	// hold. Every artifact counts at least one byte. It is a standing total,
+	// not a rate, so the period does not apply to it.
 	MaxStorage int64 `json:"max_storage,omitempty"`
 	// MaxClients is the most external clients the workspace may have, and
 	// MaxClientsPerSurface the most on any one surface. They are standing

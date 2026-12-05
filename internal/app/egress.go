@@ -14,11 +14,11 @@ import (
 	"github.com/urmzd/saige/sandbox/isolate/egress"
 
 	"github.com/urmzd/humagen/pkg/spec"
-	"github.com/urmzd/saige/flow/isolation"
-	poolleaser "github.com/urmzd/saige/flow/isolation/isolate"
+	"github.com/urmzd/saige/orchestration/isolation"
+	poolleaser "github.com/urmzd/saige/orchestration/isolation/isolate"
 )
 
-// The egress gate (docs/reference/spec.md, Egress): playscape's forward
+// The egress gate (docs/reference/spec.md, Egress): sandbox's forward
 // proxy, served by this process, and a sandbox instance's only way out.
 // The leaser grants each lease the hosts its run's egress ceiling allows;
 // this file starts the gate and carries its decisions to the audit log.
@@ -61,14 +61,19 @@ type runningGate struct {
 // startEgress listens on g.Listen now, so a port in use fails the start,
 // and serves the gate there until stop. Instances reach it at g.Address,
 // or where it listens when that is empty.
-func startEgress(g spec.EgressGate, decisions *egressLog, log *slog.Logger) (runningGate, error) {
-	gate := egress.New(egress.Config{AllowNonPublic: g.AllowNonPublic, OnDecision: decisions.add})
+func startEgress(ctx context.Context, g spec.EgressGate, decisions *egressLog, log *slog.Logger) (runningGate, error) {
 	ln, err := net.Listen("tcp", g.Listen)
 	if err != nil {
 		return runningGate{}, fmt.Errorf("egress: gate: %w", err)
 	}
+	gateCtx, cancelGate := context.WithCancel(ctx)
+	gate := egress.New(egress.Config{
+		AllowNonPublic: g.AllowNonPublic,
+		OnDecision:     func(d egress.Decision) { decisions.add(gateCtx, d) },
+	})
 	srv := &http.Server{Handler: gate, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
+		defer cancelGate()
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 			log.Error("egress: the gate stopped: instances have no way out", "error", err)
 		}
@@ -76,6 +81,7 @@ func startEgress(g spec.EgressGate, decisions *egressLog, log *slog.Logger) (run
 	addr := cmp.Or(g.Address, ln.Addr().String())
 	log.Info("egress: gate listening", "listen", ln.Addr().String(), "address", addr, "network", g.Network)
 	stop := func() {
+		cancelGate()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(ctx)
@@ -83,14 +89,13 @@ func startEgress(g spec.EgressGate, decisions *egressLog, log *slog.Logger) (run
 	return runningGate{egress: &poolleaser.Egress{Gate: gate, Address: addr}, stop: stop}, nil
 }
 
-// egressLog carries the gate's decisions to the audit log. The gate must
-// not block, so a decision waits in a bounded queue and one that finds it
-// full is counted and dropped, and the count is logged.
+// egressLog carries the gate's decisions to the audit log. Its bounded queue
+// applies backpressure to the gate when the audit log falls behind, so a full
+// queue cannot discard a decision and its attribution.
 type egressLog struct {
-	log     *slog.Logger
-	queue   chan egressDecision
-	dropped atomic.Int64
-	leaser  atomic.Pointer[granter]
+	log    *slog.Logger
+	queue  chan egressDecision
+	leaser atomic.Pointer[granter]
 }
 
 // granter finds the request an egress grant was made for.
@@ -119,8 +124,9 @@ func (e *egressLog) from(l granter) {
 }
 
 // add is the gate's OnDecision. It finds the run the decision's grant was
-// made for while the lease is still out.
-func (e *egressLog) add(d egress.Decision) {
+// made for while the lease is still out. Stopping the gate releases calls
+// waiting for a consumer that may already have stopped.
+func (e *egressLog) add(ctx context.Context, d egress.Decision) {
 	if e == nil {
 		return
 	}
@@ -130,8 +136,8 @@ func (e *egressLog) add(d egress.Decision) {
 	}
 	select {
 	case e.queue <- x:
-	default:
-		e.dropped.Add(1)
+	case <-ctx.Done():
+		e.log.Warn("egress: a decision was not audited during shutdown", "run", x.req.Run, "host", d.Host)
 	}
 }
 
@@ -142,9 +148,6 @@ func (e *egressLog) run(ctx context.Context, record func(isolation.Request, egre
 		case <-ctx.Done():
 			return
 		case x := <-e.queue:
-			if n := e.dropped.Swap(0); n > 0 {
-				e.log.Warn("egress: decisions were not audited: the queue was full", "dropped", n)
-			}
 			if !x.known {
 				// No grant: a token that was never valid or was revoked.
 				e.log.Warn("egress: a request with no valid grant was refused", "method", x.d.Method, "host", x.d.Host, "port", x.d.Port, "reason", x.d.Reason)

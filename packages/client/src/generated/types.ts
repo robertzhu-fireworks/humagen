@@ -2294,7 +2294,7 @@ export interface ThreadAnnouncement {
   id: string;
   /** Who posted it. `system` is Humagen itself, as for a release's notes. */
   kind: "person" | "agent" | "system";
-  /** The person's handle, the agent's name, or `humagen` for what Humagen posted itself (`warp` in records written before the rename). */
+  /** The person's handle, the agent's name, or `humagen` for what Humagen posted itself. */
   by: string;
   /** What the person is called. Absent for an agent and for Humagen itself (`system`). */
   name?: string;
@@ -3809,7 +3809,7 @@ export interface InboxFrom {
   kind: string;
   /** The agent, the rule or the part of the system, and a person's subject. A mention, a thread's artefact, names its poster as threads do, by handle, and never by subject. */
   name: string;
-  /** What a person who sent it is called, their name, else their handle, never a subject that holds an address. Set on a person's, and to `Humagen` on what the product posted itself (a `system` sender named `humagen`, or `warp` in records written before the rename). A mention's poster is called what their message is called now. */
+  /** What a person who sent it is called, their name, else their handle, never a subject that holds an address. Set on a person's, and to `Humagen` on what the product posted itself (a `system` sender named `humagen`). A mention's poster is called what their message is called now. */
   display?: string;
   /** The person who published an agent's draft, by subject. Absent on what an agent posted itself. */
   approved_by?: string;
@@ -4232,12 +4232,14 @@ export interface Artifact {
 
 export interface StorageShare {
   name: string;
+  /** Storage allocation charged to the scope; every artifact counts at least one byte. */
   bytes: number;
   count: number;
 }
 
 /** What the workspace has published, against what it is allowed. */
 export interface StorageUsage {
+  /** Storage allocation charged to the workspace; every artifact counts at least one byte. */
   used_bytes: number;
   count: number;
   /** The workspace's storage limit, or null when it has none. */
@@ -5082,7 +5084,7 @@ the scope to it. Only money priced in US dollars counts.
 what a spend limit cannot see.
  */
   max_tokens?: number;
-  /** Bytes. */
+  /** Published-file allocation bytes; every artifact counts at least one byte. */
   max_storage?: number;
   max_clients?: number;
   max_clients_per_surface?: number;
@@ -5239,7 +5241,7 @@ export interface SecretRef {
   ref?: string;
 }
 
-/** A secret as a caller writes it, as a value or as an `env:HUMAGEN_*` reference (`env:WARP_*`, the prefix before the rename, still works). Leave both out to keep the one held. */
+/** A secret as a caller writes it, as a value or as an `env:HUMAGEN_*` reference. Leave both out to keep the one held. */
 export interface SecretInput {
   value?: string;
   ref?: string;

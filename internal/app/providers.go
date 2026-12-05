@@ -4,12 +4,13 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"net/http"
+	"strings"
+
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/spec"
-	"github.com/urmzd/saige/flow/turn/native"
-	"net/http"
-	"strings"
+	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
 // workspaceProbe checks a provider a workspace set up, spending no tokens

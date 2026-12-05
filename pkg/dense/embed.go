@@ -72,7 +72,7 @@ func (h *Hashing) Destination() string { return "local:hashing" }
 func (h *Hashing) Dimensions() int { return h.dims }
 
 // Model names the algorithm and its width, both of which decide the space.
-func (h *Hashing) Model() string { return fmt.Sprintf("fiber-hashing-v1/%d", h.dims) }
+func (h *Hashing) Model() string { return fmt.Sprintf("orchestration-hashing-v1/%d", h.dims) }
 
 // EmbedChecked checks the whole request before hashing it.
 func (h *Hashing) EmbedChecked(ctx context.Context, texts []string, check func() error) ([][]float32, error) {

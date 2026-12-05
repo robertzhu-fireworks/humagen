@@ -11,6 +11,16 @@ Keep deployments with existing personal records on their current version until o
 
 Steps an operator runs once, after a release that needs them.
 
+## Saige orchestration imports
+
+Update the Saige imports in programs that build on Humagen. Import the connector,
+event, and turn types from `github.com/urmzd/saige/orchestration/...`.
+Use that same package path for bus, runtime, and isolation types.
+
+Rebuild programs that implement `humagen.Peer` or register a bus, model, sandbox,
+or tool source. See the [changelog](https://github.com/urmzd/humagen/blob/main/CHANGELOG.md) for the
+configuration and storage changes.
+
 ## Reviews are a tool call
 
 From this release a run reviews by calling `submit_review`; Humagen no

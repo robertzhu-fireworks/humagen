@@ -19,7 +19,7 @@ import (
 	"github.com/urmzd/humagen/internal/egressscope"
 )
 
-// Embedder turns text into vectors. It is fiber's, the same one
+// Embedder turns text into vectors. It is orchestration's, the same one
 // pkg/knowledge uses, so the System spec's knowledge.embedder serves both.
 type Embedder = dense.Embedder
 

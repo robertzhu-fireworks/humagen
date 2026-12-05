@@ -10,7 +10,7 @@ import (
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/metrics"
 	"github.com/urmzd/humagen/pkg/spec"
-	"github.com/urmzd/saige/flow/turn/native"
+	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
 // ProtectedChat holds model descriptions. Only the platform builds their SDK providers.
