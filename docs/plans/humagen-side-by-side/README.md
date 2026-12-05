@@ -48,7 +48,7 @@ The fixture command starts two isolated local services and seeds the same scenar
 
 The decision card puts the request, proposed change, and actions in the conversation. Active runs opens the specific request. File approvals show the destination and preserve the proposed contents line by line. The receipt keeps the decision separate from the tool’s result.
 
-Choices start empty, support the arrow keys, and submit through **Send Answer**. Written answers accept `@agent` references. After a failed send, the draft stays in the card and the person can retry.
+A Yes or No question sends the answer as soon as the person clicks. Other choices start empty, support the arrow keys, and submit through **Send Answer**. Written answers accept `@agent` references. After a failed send, the draft stays in the card and the person can retry.
 
 Use the fixture command above with `f3db0615135944f20849f058bef31b036eca61b0` as the baseline checkout to reproduce this comparison. Both consoles use the same approval, Yes or No question, and written question. [Human in the loop pattern](https://aiuxplayground.com/pattern/human-in-the-loop)
 
@@ -59,6 +59,8 @@ Use the fixture command above with `f3db0615135944f20849f058bef31b036eca61b0` as
 | [Written reply](http://127.0.0.1:6006/?path=/story/humagen-live-comparison--written-reply) | [View](decision-evidence/written-reply-dark-desktop.webp) | [View](decision-evidence/written-reply-light-desktop.webp) | [View](decision-evidence/written-reply-dark-phone.webp) | [View](decision-evidence/written-reply-light-phone.webp) |
 
 [Approved proposal](decision-evidence/approved-action.webp) · [Declined proposal](decision-evidence/declined-approval.webp) · [Recorded choice](decision-evidence/recorded-choice.webp) · [Recorded reply](decision-evidence/recorded-reply.webp) · [Failed reply with draft](decision-evidence/reply-error.webp)
+
+The Yes or No screenshots compare the one-click card with the previous draft at `0c4f91a205cfc53d638a537b87629f1af0ad05e6`.
 
 ## Design concept archive
 

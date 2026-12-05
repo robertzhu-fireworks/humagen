@@ -452,6 +452,33 @@ test("a question asked in Activity sends only the option explicitly submitted", 
   assert.equal(within(ask).queryByRole("radio", { name: "eu-west" }), null, "answered once");
 });
 
+test("a Yes or No question in Activity sends the clicked answer immediately", async () => {
+  const net = stubFetch({ "POST /api/messages/s_root/answer": () => ({}) });
+  restore = net.restore;
+  render(
+    <ResponseActivityPanel
+      source={replaySource(
+        "binary",
+        traceEvents(asking({ prompt: "Ship today?", options: ["Yes", "No"] })),
+      )}
+      onClose={() => {}}
+    />,
+  );
+  const ask = await screen.findByRole("region", { name: "Ship today?" });
+  assert.deepEqual(
+    within(ask)
+      .getAllByRole("button")
+      .map((button) => button.textContent),
+    ["Yes", "No"],
+  );
+  fireEvent.click(within(ask).getByRole("button", { name: "No" }));
+  assert.ok(await within(ask).findByText(words.answerSent));
+  assert.deepEqual(
+    net.seen.filter((r) => r.method === "POST").map((r) => r.body),
+    [{ tool_use_id: htu(R1, 3), answer: { action: "choose", choice: "No" } }],
+  );
+});
+
 test("a question that takes words is answered with a reply", async () => {
   const net = stubFetch({ "POST /api/messages/s_root/answer": () => ({}) });
   restore = net.restore;

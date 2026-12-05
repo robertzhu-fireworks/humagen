@@ -3,6 +3,7 @@ import {
   approvalTitle,
   DirectDecisionControls,
   defaultCopy,
+  isYesNoChoice,
 } from "@humagen/components";
 import {
   allTools,
@@ -299,6 +300,7 @@ function Ask({
     : (q.choices ?? []);
   // A question with no options to pick from takes words.
   const replies = !approval && options.length === 0;
+  const immediate = !approval && isYesNoChoice(options);
   type Body =
     | { action: "approve" | "deny" }
     | { action: "choose"; choice: string }
@@ -352,7 +354,22 @@ function Ask({
       </button>
     </div>
   );
-  const questionForm = !approval && (
+  const yesNoButtons = immediate && (
+    <div data-aui="actions" className="flex flex-wrap gap-2" aria-busy={busy}>
+      {options.map((option) => (
+        <button
+          key={option}
+          type="button"
+          disabled={unavailable}
+          onClick={() => void send({ action: "choose", choice: option })}
+          className={buttonClass()}
+        >
+          {option}
+        </button>
+      ))}
+    </div>
+  );
+  const questionForm = !approval && !immediate && (
     <form
       data-aui="actions"
       onSubmit={submit}
@@ -401,7 +418,7 @@ function Ask({
         status={
           sent ? undefined : approval ? copy.decisionCard.approval : copy.decisionCard.question
         }
-        controls={!sent && (approvalButtons || questionForm)}
+        controls={!sent && (approvalButtons || yesNoButtons || questionForm)}
         meta={
           sent ? (
             <p className="text-aui-muted text-aui-xs" role="status">

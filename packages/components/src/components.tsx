@@ -705,6 +705,12 @@ function ApprovalBatchBase({
 
 export type ClarificationCardProps = { turnId: string; clarification: Clarification } & WithCopy;
 
+export function isYesNoChoice(labels: readonly string[]): boolean {
+  if (labels.length !== 2) return false;
+  const choices = labels.map((label) => label.trim().toLowerCase());
+  return choices.includes("yes") && choices.includes("no");
+}
+
 /**
  * Clarifying choice: two to four unstyled options, each with a line of context, plus a way out.
  * Slack draws it as its own container block (renderslack `native.tsx`).
@@ -777,7 +783,12 @@ function ClarificationCardBase({
   if (clarification.forOthers) {
     return record(clarification.forOthers);
   }
-  const rows = web && directControls;
+  const immediate =
+    web &&
+    !clarification.allowOther &&
+    !clarification.allowUnsure &&
+    isYesNoChoice(options.map((option) => option.label));
+  const rows = web && directControls && !immediate;
   const described = rows ? [] : options.filter((o) => o.description);
   const body = [
     `**${clarification.question}**`,
@@ -795,7 +806,7 @@ function ClarificationCardBase({
           <Actions
             blockId={`clarification:${clarification.id}`}
             confirmChoice={
-              (directControls && !web) || (web && options.length === 0)
+              immediate || (directControls && !web) || (web && options.length === 0)
                 ? undefined
                 : {
                     label: copy.conversation.answerChoice,
