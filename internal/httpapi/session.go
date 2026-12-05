@@ -20,8 +20,8 @@ import (
 )
 
 const (
-	sessionTTL                  = 8 * time.Hour
-	loginTTL                    = 10 * time.Minute
+	sessionTTL                   = 8 * time.Hour
+	loginTTL                     = 10 * time.Minute
 	maxBrowserSessions           = 10_000
 	maxBrowserSessionsPerSubject = 16
 )
