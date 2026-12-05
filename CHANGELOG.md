@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.258.1 -->
+## 0.258.1 (2026-12-05)
+
+### Bug Fixes
+
+- **site**: give the opening one action (#710) ([d7be506](https://github.com/urmzd/humagen/commit/d7be50654deba54e06b084ae52b020e2aca1bc05))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.258.0...v0.258.1)
+
+
 <!-- sr:release 0.258.0 -->
 ## 0.258.0 (2026-12-05)
 
