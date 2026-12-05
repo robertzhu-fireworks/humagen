@@ -358,7 +358,7 @@ test("Stroke: waiting never animates, in markup or in the stylesheet", () => {
   );
 });
 
-test("waiting on a person is the warning amber in the stylesheets, never the accent or an agent's hue", () => {
+test("run waiting and approval use warning amber, and questions use the info color", () => {
   const rulesOf = (file: string) =>
     [...readFileSync(new URL(file, import.meta.url), "utf8").matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(
       ([, selector = "", body = ""]) => ({ selector, body }),
@@ -369,17 +369,16 @@ test("waiting on a person is the warning amber in the stylesheets, never the acc
   );
   assert.equal(edge.length, 1);
   assert.match(edge[0]?.body ?? "", /--humagen-stroke-color:\s*var\(--aui-warn\)/);
-  // The rail down an approval, a question and a batch of approvals.
-  const rails = rulesOf("../../../packages/renderweb/src/theme.css").filter(
-    ({ selector, body }) =>
-      /data-aui-block="(approval|clarification|batch)"|data-aui="checkboxes"/.test(selector) &&
-      /(background|box-shadow):[^;]*var\(--aui-(accent|warn)\)/.test(body),
+  const decision = rulesOf("../../../packages/renderweb/src/theme.css");
+  const approval = decision.find(
+    ({ selector }) => selector.trim() === ".aui-decision-status > span",
   );
-  assert.equal(rails.length, 6, "three parts of a card, and three of a batch");
-  for (const { selector, body } of rails) {
-    assert.match(body, /box-shadow:\s*inset 2px 0 0 var\(--aui-warn\)/, selector.trim());
-    assert.doesNotMatch(body, /var\(--aui-accent\)/, selector.trim());
-  }
+  const question = decision.find(
+    ({ selector }) =>
+      selector.trim() === '[data-aui-decision="question"] .aui-decision-status > span',
+  );
+  assert.match(approval?.body ?? "", /background:\s*var\(--aui-warn\)/);
+  assert.match(question?.body ?? "", /background:\s*var\(--aui-info\)/);
 });
 
 test("parseDollars: amounts become micro-USD", () => {
