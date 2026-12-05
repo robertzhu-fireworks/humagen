@@ -665,11 +665,69 @@ Explicit group mappings also prevent startup. For a new deployment:
 2. Have the person open `/api/me` and copy their `person:` subject.
 3. Verify the recipient before granting a role to that ID in the policy.
 
-To offboard a person, disable their Cloud Identity account and run the following command against the deployment database:
+To offboard a person immediately, disable their Cloud Identity account and disable their Humagen binding:
 
 ```sh
 humagen authz disable-person -tenant TENANT PERSON_ID
 ```
+
+For automatic offboarding, enable the Google Directory job for the tenant. It checks Google every minute for suspended, archived and recently deleted accounts. It matches the Google account ID to an existing sign-in. Google uses the same ID in the Directory API and the sign-in token. [Google user ID tokens](https://docs.cloud.google.com/docs/authentication/token-types)
+
+1. Enable the Admin SDK and IAM Service Account Credentials APIs. Give a dedicated Google service account the **Users Read** directory privilege. [Google Directory roles](https://developers.google.com/workspace/admin/directory/v1/guides/manage-roles)
+2. Give the job's dedicated Kubernetes identity permission to generate access tokens for that Google service account. The job requests only the directory user read scope. [Short-lived credentials](https://docs.cloud.google.com/iam/docs/create-short-lived-credentials-direct)
+3. Provision a tenant-bound PostgreSQL login as described below. Supply its connection URL through the job's own Secret as `HUMAGEN_POSTGRES_URL`.
+4. Set the Helm values below. Replace each example value with the verified deployment value. Monitor failed or missing CronJob runs. Use the immediate command during a directory outage.
+
+```yaml
+googleDirectory:
+  enabled: true
+  tenant: example
+  customerID: C123example
+  serviceAccountName: directory-sync
+  reader: directory-reader@example-project.iam.gserviceaccount.com
+  postgresSecret: directory-sync-db
+```
+
+For a direct Cloud SQL connection, verify the database certificate.
+Create a ConfigMap with the instance's CA certificate under `ca.crt` and set `googleDirectory.postgresCAConfigMap` to its name.
+The job mounts this file at `/etc/humagen/directory-postgres/ca.crt`.
+For Cloud SQL with a unique per-instance CA, set `sslmode=verify-ca` and `sslrootcert=/etc/humagen/directory-postgres/ca.crt` in the job's PostgreSQL URL.
+For a shared CA, use `sslmode=verify-full` with the database's certificate DNS name. [Cloud SQL server identity verification](https://docs.cloud.google.com/sql/docs/postgres/configure-ssl-instance#server-identity-verification)
+
+**Provision the directory database login**
+
+Use PostgreSQL 17. Wait for Humagen to create `public.warp_state`.
+Run `psql -X -v ON_ERROR_STOP=1 -f internal/googledirectory/install.sql` in the Humagen database as the owner of that table.
+The SQL installs a function that can disable an existing Google sign-in and queue provider revocation. The login cannot read the state table.
+
+Create a fresh login for each tenant. Run the role commands as your database role administrator.
+Use SQL to create a PostgreSQL login on Cloud SQL, without the `cloudsqlsuperuser` membership assigned to built-in users created through the Cloud SQL API.
+
+```sql
+CREATE ROLE humagen_directory_example LOGIN NOINHERIT NOSUPERUSER
+    NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+\password humagen_directory_example
+```
+
+Run the following as the owner who installed the function.
+Replace `example` with the exact Humagen tenant configured in Helm.
+
+```sql
+BEGIN;
+INSERT INTO humagen_directory.tenant_logins (login_role, tenant)
+VALUES ('humagen_directory_example'::regrole::oid, 'example');
+GRANT USAGE ON SCHEMA humagen_directory TO humagen_directory_example;
+GRANT EXECUTE ON FUNCTION humagen_directory.disable_google_signin(text, text)
+TO humagen_directory_example;
+COMMIT;
+```
+
+Give the login database `CONNECT` if your deployment revokes it from `PUBLIC`.
+Keep the login out of other roles and keep application data and privileged functions private from `PUBLIC`.
+The job checks the login and its tenant before contacting Google.
+When retiring a job, stop the CronJob, remove the tenant assignment, revoke the grants, and drop the login.
+
+Directory changes take effect when Google reports the status and the job stores it. A partial scan preserves confirmed disablements. Missing accounts, renamed emails and restored accounts cannot change existing grants. A long outage can exceed Google's deleted-user retention period. [Directory user lists](https://developers.google.com/workspace/admin/directory/reference/rest/v1/users/list)
 
 Humagen checks the stored status when a browser reuses a session and when a worker requests a personal credential.
 Workspace OAuth tokens also depend on the person who granted consent.
@@ -680,7 +738,7 @@ The worker reports counts for acknowledged grants, pending retries and grants re
 Connectors without a trusted grant-scoped revocation endpoint require provider-side action.
 Verify the affected account and the scope before revoking a native grant.
 Google revocation affects the account's grants across all OAuth clients in its project. [Google's revocation documentation](https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke)
-Requests already sent to a provider can finish. Cloud Identity suspension alone does not yet update Humagen's stored status.
+Requests already sent to a provider can finish.
 
 Readiness (`/readyz`) waits for a fresh key set from Google, since nobody can
 sign in without one; liveness (`/healthz`) does not.

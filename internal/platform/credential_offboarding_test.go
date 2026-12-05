@@ -5,17 +5,37 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen/internal/googledirectory"
+	"github.com/urmzd/humagen/internal/googledirectory/directorytest"
 	"github.com/urmzd/humagen/pkg/people"
 	"github.com/urmzd/humagen/pkg/state"
+	directory "google.golang.org/api/admin/directory/v1"
+	"google.golang.org/api/option"
 )
 
 func TestRunningLeaderRevokesBothProviderConfirmedAccounts(t *testing.T) {
+	const tenant = "tenant"
+	t.Run("memory", func(t *testing.T) {
+		st := state.NewMemory()
+		disable := func(ctx context.Context, subject string) error {
+			return people.DisableBoundSignIn(ctx, st, tenant, "https://accounts.google.com", subject)
+		}
+		checkRunningLeaderRevokesBothAccounts(t, st, disable)
+	})
+	t.Run("postgres", func(t *testing.T) {
+		st, _, job := directorytest.Postgres(t, "../googledirectory/install.sql", tenant)
+		checkRunningLeaderRevokesBothAccounts(t, st, directorytest.Disabler(t, job, tenant))
+	})
+}
+
+func checkRunningLeaderRevokesBothAccounts(t *testing.T, st state.Store, disable googledirectory.DisableSignIn) {
 	cfg, sign := projectTestConsent(t)
 	const endpoint = "https://identity.example/revoke"
 	cfg.Providers[0].RevocationURL = endpoint
@@ -31,7 +51,6 @@ func TestRunningLeaderRevokesBothProviderConfirmedAccounts(t *testing.T) {
 		received <- r.PostForm.Get("token")
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("")), Header: http.Header{}}, nil
 	})
-	st := state.NewMemory()
 	p, err := New(Config{Workspace: t.TempDir(), RequirePrimaryPerson: true, Backends: Backends{Shared: st}, ConnectionAuth: cfg})
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +62,7 @@ func TestRunningLeaderRevokesBothProviderConfirmedAccounts(t *testing.T) {
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	id, err := p.People.SignIn(ctx, "tenant", "verified-issuer", "alice")
+	id, err := p.People.SignIn(ctx, "tenant", "https://accounts.google.com", "12345")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +80,20 @@ func TestRunningLeaderRevokesBothProviderConfirmedAccounts(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err = people.DisableSignIn(ctx, st, "tenant", id); err != nil {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("showDeleted") == "true" {
+			_, _ = io.WriteString(w, "{}")
+			return
+		}
+		_, _ = io.WriteString(w, `{"users":[{"id":"12345","customerId":"C123","suspended":true}]}`)
+	}))
+	defer server.Close()
+	svc, err := directory.NewService(ctx, option.WithEndpoint(server.URL+"/"), option.WithoutAuthentication())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = googledirectory.Reconcile(ctx, svc, disable, "C123"); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)

@@ -6,11 +6,42 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strings"
+	"unicode"
 
 	"github.com/urmzd/humagen/pkg/state"
 )
 
 type disabledPerson struct{ Tenant, Person string }
+
+// DisableBoundSignIn applies an identity provider's disablement to an existing
+// binding. It never enrolls a directory user who has not signed in.
+func DisableBoundSignIn(ctx context.Context, st state.Store, tenant, issuer, subject string) error {
+	if st == nil || tenant == "" || issuer == "" || subject == "" || strings.ContainsFunc(issuer, unicode.IsControl) || strings.ContainsFunc(subject, unicode.IsControl) {
+		return ErrInvalid
+	}
+	key := signInKey(issuer, subject)
+	return state.Retry(func() error {
+		rec, err := st.Lookup(ctx, signInNamespace, tenant, key)
+		if errors.Is(err, state.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		var binding signInBinding
+		if json.Unmarshal(rec.Value, &binding) == nil && ValidPersonID(binding.ID) {
+			return DisableSignIn(ctx, st, tenant, binding.ID)
+		}
+		// Bindings predating lifecycle records store only the person ID.
+		if json.Unmarshal(rec.Value, &binding.ID) != nil || !ValidPersonID(binding.ID) {
+			return ErrInvalid
+		}
+		raw, _ := json.Marshal(binding)
+		return st.Write(ctx, signInNamespace, state.PutAt(tenant, key, raw, rec.Version),
+			state.Create(tenant, binding.ID, []byte(`"disabled"`)), disabledMarker(tenant, binding.ID))
+	})
+}
 
 func disabledMarker(tenant, person string) state.Op {
 	key := sha256.Sum256([]byte(tenant + "\x00" + person))

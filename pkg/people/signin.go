@@ -20,8 +20,7 @@ func (s *Store) SignIn(ctx context.Context, tenant, issuer, subject string) (str
 	if tenant == "" || issuer == "" || subject == "" || strings.ContainsFunc(issuer, unicode.IsControl) || strings.ContainsFunc(subject, unicode.IsControl) {
 		return "", ErrInvalid
 	}
-	digest := sha256.Sum256([]byte(issuer + "\x00" + subject))
-	key := hex.EncodeToString(digest[:])
+	key := signInKey(issuer, subject)
 	ctx, cancel := context.WithTimeout(ctx, state.Timeout)
 	defer cancel()
 	var personID string
@@ -66,6 +65,11 @@ func ValidPersonID(id string) bool {
 
 type signInBinding struct {
 	ID string `json:"id"`
+}
+
+func signInKey(issuer, subject string) string {
+	digest := sha256.Sum256([]byte(issuer + "\x00" + subject))
+	return hex.EncodeToString(digest[:])
 }
 
 const signInNamespace = "person_signins"
