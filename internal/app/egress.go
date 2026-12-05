@@ -83,14 +83,13 @@ func startEgress(g spec.EgressGate, decisions *egressLog, log *slog.Logger) (run
 	return runningGate{egress: &poolleaser.Egress{Gate: gate, Address: addr}, stop: stop}, nil
 }
 
-// egressLog carries the gate's decisions to the audit log. The gate must
-// not block, so a decision waits in a bounded queue and one that finds it
-// full is counted and dropped, and the count is logged.
+// egressLog carries the gate's decisions to the audit log. Its bounded queue
+// applies backpressure to the gate when the audit log falls behind, so a full
+// queue cannot discard a decision and its attribution.
 type egressLog struct {
-	log     *slog.Logger
-	queue   chan egressDecision
-	dropped atomic.Int64
-	leaser  atomic.Pointer[granter]
+	log    *slog.Logger
+	queue  chan egressDecision
+	leaser atomic.Pointer[granter]
 }
 
 // granter finds the request an egress grant was made for.
@@ -128,11 +127,7 @@ func (e *egressLog) add(d egress.Decision) {
 	if l := e.leaser.Load(); l != nil && d.Grant != "" {
 		x.req, x.known = (*l).Granted(d.Grant)
 	}
-	select {
-	case e.queue <- x:
-	default:
-		e.dropped.Add(1)
-	}
+	e.queue <- x
 }
 
 // run records decisions with record until ctx ends.
@@ -142,9 +137,6 @@ func (e *egressLog) run(ctx context.Context, record func(isolation.Request, egre
 		case <-ctx.Done():
 			return
 		case x := <-e.queue:
-			if n := e.dropped.Swap(0); n > 0 {
-				e.log.Warn("egress: decisions were not audited: the queue was full", "dropped", n)
-			}
 			if !x.known {
 				// No grant: a token that was never valid or was revoked.
 				e.log.Warn("egress: a request with no valid grant was refused", "method", x.d.Method, "host", x.d.Host, "port", x.d.Port, "reason", x.d.Reason)
