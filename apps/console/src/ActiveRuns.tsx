@@ -208,16 +208,15 @@ export function ActiveRuns({
               <button
                 type="button"
                 aria-label={[agent, row.task, words.status[row.status]].filter(Boolean).join(" ")}
-                title={needsDecision ? row.task : undefined}
                 onClick={(event) => reveal(event.currentTarget.closest("[data-docked]"), row)}
                 className="grid min-h-7 w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 rounded-aui px-2 py-1 text-left hover:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent pointer-coarse:min-h-11"
               >
                 <AgentMark name={row.agent} size={16} />
                 <span className="flex min-w-0 items-baseline gap-2">
-                  <span className="shrink-0 max-w-[45%] truncate font-medium text-aui-xs text-aui-fg">
+                  <span className="shrink-0 max-w-[55%] truncate font-medium text-aui-xs text-aui-fg">
                     {agent}
                   </span>
-                  {row.task && !needsDecision && (
+                  {row.task && (
                     <span className="min-w-0 truncate text-aui-xs text-aui-muted" title={row.task}>
                       {row.task}
                     </span>

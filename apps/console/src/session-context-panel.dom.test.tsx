@@ -45,7 +45,15 @@ const findSessionMenu = () => waitFor(sessionMenu);
 const words = defaultCopy.sessionPanel;
 const thread = "th-panel";
 
-afterEach(() => cleanup());
+const initialWidth = window.innerWidth;
+function setWidth(width: number) {
+  Object.defineProperty(window, "innerWidth", { value: width, configurable: true, writable: true });
+  fireEvent(window, new Event("resize"));
+}
+afterEach(() => {
+  cleanup();
+  setWidth(initialWidth);
+});
 
 const run = (over: Partial<Run>): Run =>
   ({
@@ -657,8 +665,7 @@ test("More Views holds Artifacts and Background Tasks; steps, search and side ch
   const items = within(menu)
     .getAllByRole("menuitem")
     .map((i) => i.getAttribute("data-session-view"));
-  // The primary views are in the menu too, shown there only on a phone.
-  assert.deepEqual(items, ["terminal", "changes", "browser", "files", "artifacts", "background"]);
+  assert.deepEqual(items, ["artifacts", "background"]);
   // What a turn did is in the turn itself: there is no Progress, Search or Side Chat to open.
   for (const gone of [/Progress/, /Search/, /Side Chat/])
     assert.equal(within(menu).queryByRole("menuitem", { name: gone }), null);
@@ -670,6 +677,7 @@ test("More Views holds Artifacts and Background Tasks; steps, search and side ch
 });
 
 test("on a phone, More Views also lists the header's People, which the header hides there", async () => {
+  setWidth(390);
   const chosen: string[] = [];
   render(
     <PhoneFolded.Provider
@@ -683,8 +691,7 @@ test("on a phone, More Views also lists the header's People, which the header hi
   fireEvent.click(screen.getByRole("button", { name: words.more }));
   const menu = await screen.findByRole("menu", { name: words.more });
   const people = within(menu).getByRole("menuitem", { name: "People" });
-  // Shown on a phone only: a wider header draws People itself.
-  assert.match(people.className, /\bmd:hidden\b/);
+  assert.ok(within(menu).getByRole("menuitem", { name: words.view.terminal }));
   fireEvent.click(people);
   assert.deepEqual(chosen, ["people"]);
   // The menu closed and gave focus back to its button.
@@ -712,6 +719,7 @@ test("People remembers the control that opened it when a pointer click leaves fo
   fireEvent.click(direct);
   assert.ok(opener.current === direct, "focus would return to a different button");
 
+  setWidth(390);
   const more = screen.getByRole("button", { name: words.more });
   fireEvent.click(more);
   fireEvent.click(await screen.findByRole("menuitem", { name: defaultCopy.threads.share }));

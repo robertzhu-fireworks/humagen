@@ -21,6 +21,7 @@
  * override sizes with comma-separated WIDTHxHEIGHT values; SCREENS_COLOR_SCHEME
  * accepts light (default) or dark for explicit responsive/theme acceptance.
  * SCREENS_SHOWCASE_ONLY=1 exports from an existing complete passing legacy report.
+ * SCREENS_REVIEW_BASELINE starts two isolated seeded consoles for Storybook.
  * Canonical runs write incremental reports plus metadata identifying the tested SHA;
  * only metadata.complete=true represents the entire requested width/state set.
  */
@@ -1433,12 +1434,13 @@ const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 /** humagen with seeded agents, no sign-in and nothing kept, in a directory of its own. */
 async function startHumagen(
   port: number,
+  browserBuild = web,
 ): Promise<{ base: string; proc: ChildProcess; dir: string; closeModel: () => Promise<void> }> {
-  if (!existsSync(bin))
+  if (suite !== "sessions" && !existsSync(bin))
     throw new Error(`No humagen binary at ${bin}. Run make build, or set HUMAGEN_BIN.`);
-  if (!existsSync(join(web, "index.html")))
+  if (!existsSync(join(browserBuild, "index.html")))
     throw new Error(
-      `No built console at ${web}. Run pnpm --filter @humagen/console build, or set HUMAGEN_WEB.`,
+      `No built console at ${browserBuild}. Run pnpm --filter @humagen/console build, or set HUMAGEN_WEB.`,
     );
   const dir = mkdtempSync(join(tmpdir(), "humagen-screens-"));
   // The canonical review fixture uses the normal host with an in-memory GitHub
@@ -1492,7 +1494,7 @@ spec:
       "-state=memory",
       "-storage=memory",
       `-addr=127.0.0.1:${port}`,
-      `-web=${web}`,
+      `-web=${browserBuild}`,
       // The fixture's file tools run on this host, as they did before the
       // sandbox; CI has Docker but not gVisor.
       "-sandbox=unisolated",
@@ -2190,7 +2192,112 @@ async function exportShowcase(browser: Browser, base: string): Promise<void> {
   }
 }
 
+async function startReviewConsole(browserBuild: string) {
+  const host = await startHumagen(await freePort(), browserBuild);
+  let preview: ChildProcess | undefined;
+  const close = async () => {
+    preview?.kill();
+    host.proc.kill();
+    await host.closeModel();
+    rmSync(host.dir, { recursive: true, force: true });
+  };
+  try {
+    const call = api(host.base);
+    const fixtures = await seedSessionFixtures(call);
+    const port = await freePort();
+    // Vite serves the console in the local Storybook frame. The normal Go
+    // server keeps its frame policy, and the console still uses its own API.
+    preview = spawn(
+      "pnpm",
+      [
+        "exec",
+        "vite",
+        "preview",
+        "--host",
+        "127.0.0.1",
+        "--port",
+        String(port),
+        "--strictPort",
+        "--outDir",
+        browserBuild,
+      ],
+      {
+        cwd: join(repo, "apps/console"),
+        env: { ...process.env, HUMAGEN_API: host.base },
+        stdio: "inherit",
+      },
+    );
+    const origin = `http://127.0.0.1:${port}`;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (preview.exitCode !== null)
+        throw new Error(`Console preview exited with ${preview.exitCode}`);
+      try {
+        if ((await fetch(`${origin}/api/me`)).ok) {
+          return {
+            origin,
+            close,
+            paths: {
+              session: fixtures.work.id,
+              approval: fixtures.approval.id,
+              review: fixtures.review.id,
+            },
+          };
+        }
+      } catch {
+        // The console is starting.
+      }
+      await sleep(100);
+    }
+    throw new Error(`Console preview did not start at ${origin}`);
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+async function serveReview(baseline: string) {
+  assert.equal(suite, "sessions", "Storybook review uses canonical session fixtures");
+  const dir = resolve(repo, "node_modules/.cache/humagen-storybook");
+  mkdirSync(dir, { recursive: true });
+  const manifest = join(dir, "review.json");
+  const inventory = readFileSync(
+    join(repo, "docs/plans/humagen-experience-audit-2026-12-04/routes.csv"),
+    "utf8",
+  );
+  const routes = [
+    ...inventory.matchAll(/^(agents|conversation|library|settings|work),([\w-]+),(\/[^,\r\n]*),/gm),
+  ].map(([, group, name, route]) => ({ group, name, route }));
+  const before = await startReviewConsole(resolve(baseline));
+  try {
+    const after = await startReviewConsole(web);
+    try {
+      writeFileSync(
+        manifest,
+        JSON.stringify({
+          before: { origin: before.origin, paths: before.paths },
+          after: { origin: after.origin, paths: after.paths },
+          routes,
+        }),
+      );
+      console.log(`Storybook fixtures ready at ${manifest}`);
+      await new Promise<void>((done) => {
+        process.once("SIGINT", done);
+        process.once("SIGTERM", done);
+      });
+    } finally {
+      rmSync(manifest, { force: true });
+      await after.close();
+    }
+  } finally {
+    await before.close();
+  }
+}
+
 async function main(): Promise<void> {
+  if (process.env.SCREENS_REVIEW_BASELINE) {
+    await serveReview(process.env.SCREENS_REVIEW_BASELINE);
+    return;
+  }
   if (showcase && only.length)
     throw new Error("SCREENS_SHOWCASE requires every screen; unset SCREENS_ONLY.");
   // Only a folder this script wrote, or a new one, is cleared.

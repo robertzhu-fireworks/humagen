@@ -26,7 +26,9 @@ const words = defaultCopy.workbench;
 // The one tab look (ui.tsx), a step larger: a tab's name here is read at a
 // glance beside a terminal or a browser, and nothing in the workbench is set
 // under 14px.
-const benchTab = tabItem.replace("text-aui-sm", "text-aui-base");
+const benchTab = tabItem
+  .replace("text-aui-sm", "text-aui-base")
+  .replace("aria-selected:border-aui-accent", "aria-selected:border-aui-fg");
 
 /**
  * The session's workbench: the pane Details opens, as tabs. Details is the

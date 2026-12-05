@@ -118,7 +118,7 @@ export type ComposerSeed =
  * deployment transcribes them) or dictate. Enter sends and
  * Shift+Enter adds a line. While anything in the session runs, Enter queues
  * the message behind it, Cmd+Enter (Ctrl+Enter) sends it now (the work in
- * flight stops for it), and Stop, or Esc with nothing typed, stops
+ * flight stops for it), and the Stop button stops
  * everything running in the session. The box itself says none of this: a
  * message that waits is shown at the end of the conversation, with Send now.
  */
@@ -162,7 +162,7 @@ export function Composer({
   hold?: (draft: string, files: number) => string | null;
   /**
    * Everything running in the session, whoever started it. While anything
-   * runs the bar shows Stop, which (as Esc in an empty box does) stops all of
+   * runs the bar shows Stop, which stops all of
    * it; without this, only the reply to this person's last message counts.
    */
   stopAll?: { busy: boolean; pending: boolean; onStop: () => void };
@@ -604,12 +604,6 @@ export function Composer({
         setTyping(null);
         return;
       }
-    }
-    // Esc with nothing typed stops everything at work in the session.
-    if (e.key === "Escape" && !value && running && !stopping) {
-      e.preventDefault();
-      stopEverything();
-      return;
     }
     // Enter sends, behind whatever is running; Cmd+Enter (Ctrl+Enter) sends now, stopping it.
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {

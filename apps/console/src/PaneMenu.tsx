@@ -10,6 +10,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useId,
   useRef,
   useState,
 } from "react";
@@ -52,6 +53,8 @@ export interface PaneMenuRow {
   /** Whether a chevron ends the row. Left out, a row that opens a pane has one. */
   chevron?: boolean;
   pane?: PaneMenuPane;
+  /** A setting that can be changed in the menu without opening a pane. */
+  inline?: ReactNode;
   /** What a row without a pane does. */
   onSelect?: () => void;
   /** A line under the row, such as why it cannot change. */
@@ -61,6 +64,61 @@ export interface PaneMenuRow {
 /** One row of a pane menu, and of the choices a pane lists. */
 export const paneMenuRow =
   "flex min-h-9 pointer-coarse:min-h-11 w-full min-w-0 items-center gap-2.5 rounded-aui px-2.5 py-2 text-left text-aui-sm text-aui-fg hover:bg-aui-hover focus-visible:outline-2 focus-visible:outline-aui-accent aria-checked:bg-aui-hover disabled:cursor-default disabled:text-aui-muted disabled:hover:bg-transparent";
+
+export function PaneRadioRow<Value extends string>({
+  label,
+  icon,
+  value,
+  options,
+  onChange,
+  busy,
+}: {
+  label: string;
+  icon?: ReactNode;
+  value: Value;
+  options: readonly { value: Value; label: string; hint?: string; disabled?: boolean }[];
+  onChange: (value: Value) => void;
+  busy?: boolean;
+}) {
+  const id = useId();
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      aria-busy={busy}
+      className="flex min-h-9 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2.5 py-1"
+    >
+      <span className="flex min-w-0 items-center gap-2.5 text-aui-sm">
+        <span aria-hidden className="shrink-0">
+          {icon}
+        </span>
+        {label}
+      </span>
+      <div className="flex shrink-0 items-center gap-0.5 rounded-aui border border-aui-border bg-aui-surface p-0.5">
+        {options.map((option) => (
+          <label key={option.value} title={option.hint} className="relative">
+            <input
+              data-pane-item="choice"
+              type="radio"
+              name={id}
+              value={option.value}
+              checked={option.value === value}
+              disabled={option.disabled}
+              aria-disabled={busy || undefined}
+              onChange={() => {
+                if (!busy) onChange(option.value);
+              }}
+              className="peer sr-only"
+            />
+            <span className="flex min-h-8 items-center rounded-aui-sm px-2 text-aui-xs text-aui-muted hover:bg-aui-hover peer-checked:bg-aui-hover peer-checked:font-medium peer-checked:text-aui-fg peer-focus-visible:outline-2 peer-focus-visible:outline-aui-ring peer-disabled:opacity-50 pointer-coarse:min-h-11">
+              {option.label}
+            </span>
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 const ITEM = "[data-pane-item]:not(:disabled)";
 const SHEET =
@@ -167,7 +225,7 @@ export function PaneMenu({
         : [...menu.querySelectorAll<HTMLElement>("[data-pane-row]")].find(
             (item) => item.dataset.paneRow === from,
           );
-    if (row) row.focus();
+    if (row) (row.querySelector<HTMLElement>("input:checked:not(:disabled)") ?? row).focus();
     else if (key === "") (menu.querySelector<HTMLElement>(ITEM) ?? menu).focus();
     else (menu.querySelector<HTMLElement>("input") ?? backButton.current)?.focus();
   }, [key]);
@@ -202,7 +260,7 @@ export function PaneMenu({
       back();
       return;
     }
-    const field = panel.current?.querySelector<HTMLInputElement>("input");
+    const field = panel.current?.querySelector<HTMLInputElement>('input:not([type="radio"])');
     if (pane?.ownKeys) {
       if (pressed === "ArrowDown" && target === backButton.current) {
         event.preventDefault();
@@ -241,19 +299,25 @@ export function PaneMenu({
   const list = (items: PaneMenuRow[], root: boolean) =>
     items.map((row) => (
       <Fragment key={row.id}>
-        <button
-          type="button"
-          data-pane-item="action"
-          data-pane-row={row.id}
-          aria-haspopup={row.pane && root ? "dialog" : undefined}
-          className={paneMenuRow}
-          onClick={() => (row.pane ? open(row.id) : row.onSelect?.())}
-        >
-          {row.icon}
-          <span className="min-w-0 flex-1">{row.label}</span>
-          {row.value && <span className="truncate text-aui-xs text-aui-muted">{row.value}</span>}
-          {(row.chevron ?? !!row.pane) && <ChevronRightIcon size={16} className="text-aui-muted" />}
-        </button>
+        {row.inline ? (
+          <div data-pane-row={row.id}>{row.inline}</div>
+        ) : (
+          <button
+            type="button"
+            data-pane-item="action"
+            data-pane-row={row.id}
+            aria-haspopup={row.pane && root ? "dialog" : undefined}
+            className={paneMenuRow}
+            onClick={() => (row.pane ? open(row.id) : row.onSelect?.())}
+          >
+            {row.icon}
+            <span className="min-w-0 flex-1">{row.label}</span>
+            {row.value && <span className="truncate text-aui-xs text-aui-muted">{row.value}</span>}
+            {(row.chevron ?? !!row.pane) && (
+              <ChevronRightIcon size={16} className="text-aui-muted" />
+            )}
+          </button>
+        )}
         {row.note && <p className="px-2.5 pb-2 text-aui-xs text-aui-muted">{row.note}</p>}
       </Fragment>
     ));

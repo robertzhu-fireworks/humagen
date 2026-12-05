@@ -153,162 +153,140 @@ export function WorkspaceAgentSettings({
     { label: words.title, agents: platform },
     { label: words.workspace, agents: workspace },
   ];
+  const roleOrder: readonly string[] = [words.coordinator, words.roles.approver];
+  const platformRow = (agent: Revision) => {
+    const { spec } = agent;
+    const id = `workspace-platform-${spec.name}`;
+    const name = agentShown(spec.name);
+    const route: Route = { page: "agent", name: spec.name, tab: "model" };
+    return (
+      <SettingsFormRow key={spec.name} id={id} label={role(agent)} link>
+        <Button
+          asChild
+          variant="outline"
+          className="h-auto min-h-9 w-full min-w-0 justify-start gap-2 px-3 py-2 text-left font-normal focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg focus-visible:ring-0"
+        >
+          <a
+            id={id}
+            href={href(route)}
+            aria-label={words.modelSettings(name)}
+            onClick={(event) => {
+              if (
+                !onNavigate ||
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return;
+              event.preventDefault();
+              onNavigate(route);
+            }}
+          >
+            <AgentMark name={spec.name} size={16} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate">{name}</span>
+              <span className="block truncate text-aui-xs text-aui-muted" title={spec.model}>
+                {spec.model || words.unconfigured}
+              </span>
+            </span>
+            <ChevronRightIcon className="size-4 opacity-60" />
+          </a>
+        </Button>
+      </SettingsFormRow>
+    );
+  };
   return (
     <section aria-labelledby="agent-assignments" className="min-w-0">
       <h2 id="agent-assignments" className="mb-3 font-medium text-aui-base">
         {words.assignments}
       </h2>
-      {platform.length > 0 && (
-        <section aria-labelledby="platform-roles" className="mb-3">
-          <h3
-            id="platform-roles"
-            className="border-b border-aui-border pb-2 text-aui-xs font-medium text-aui-muted"
-          >
-            {words.platformRoles}
-          </h3>
-          {platform
-            .slice()
-            .sort(
-              (a, b) =>
-                Number(role(b) === words.coordinator) - Number(role(a) === words.coordinator),
-            )
-            .map((agent) => {
-              const { spec } = agent;
-              const id = `workspace-platform-${spec.name}`;
-              const name = agentShown(spec.name);
-              const route: Route = { page: "agent", name: spec.name, tab: "model" };
-              return (
-                <SettingsFormRow key={spec.name} id={id} label={role(agent)} link>
-                  <Button
-                    asChild
-                    variant="outline"
-                    className="h-auto min-h-9 w-full min-w-0 justify-start gap-2 px-3 py-2 text-left font-normal focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg focus-visible:ring-0"
-                  >
-                    <a
-                      id={id}
-                      href={href(route)}
-                      aria-label={words.modelSettings(name)}
-                      onClick={(event) => {
-                        if (
-                          !onNavigate ||
-                          event.button !== 0 ||
-                          event.metaKey ||
-                          event.ctrlKey ||
-                          event.shiftKey ||
-                          event.altKey
-                        )
-                          return;
-                        event.preventDefault();
-                        onNavigate(route);
-                      }}
-                    >
-                      <AgentMark name={spec.name} size={16} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate">{name}</span>
-                        <span
-                          className="block truncate text-aui-xs text-aui-muted"
-                          title={spec.model}
-                        >
-                          {spec.model || words.unconfigured}
-                        </span>
-                      </span>
-                      <ChevronRightIcon className="size-4 opacity-60" />
-                    </a>
-                  </Button>
-                </SettingsFormRow>
-              );
-            })}
-        </section>
+      {roleOrder.flatMap((name) =>
+        platform.filter((agent) => role(agent) === name).map(platformRow),
       )}
-      <section aria-labelledby="automation-assignments">
-        <h3
-          id="automation-assignments"
-          className="border-b border-aui-border pb-2 text-aui-xs font-medium text-aui-muted"
-        >
-          {words.automations}
-        </h3>
-        {assignments.map(({ key, id, copy }) => {
-          const control = `workspace-${id}-agent`;
-          const configured = value[key];
-          const rule = value.automation_rules?.[id];
-          const current = agents.find(({ spec }) => spec.name === configured);
-          const choices = groups.map((group) => ({
-            ...group,
-            agents: group.agents.filter((agent) => eligible(agent, rule) || agent === current),
-          }));
-          return (
-            <SettingsFormRow key={key} id={control} label={copy.label} description={copy.hint}>
-              <div className="min-w-0 rounded-md border border-input bg-aui-surface">
-                <Select
-                  value={configured || "none:"}
-                  disabled={!canEdit}
-                  onValueChange={(name) => onSave({ [key]: name === "none:" ? "" : name })}
-                >
-                  <SelectTrigger
-                    id={control}
-                    aria-describedby={`${control}-hint`}
-                    className="w-full min-w-0 rounded-b-none border-0 px-3 shadow-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg focus-visible:ring-0 dark:bg-transparent"
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent align="start">
-                    <SelectItem value="none:">{copy.none}</SelectItem>
-                    {configured && !agents.some(({ spec }) => spec.name === configured) && (
-                      <SelectItem value={configured}>{configured}</SelectItem>
-                    )}
-                    {choices
-                      .filter((group) => group.agents.length > 0)
-                      .map((group) => (
-                        <SelectGroup key={group.label}>
-                          <SelectLabel>{group.label}</SelectLabel>
-                          {group.agents.map((agent) => (
-                            <SelectItem
-                              key={agent.spec.name}
-                              value={agent.spec.name}
-                              disabled={!eligible(agent, rule)}
-                            >
-                              <AgentMark name={agent.spec.name} size={16} />
-                              {agentShown(agent.spec.name)}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      ))}
-                  </SelectContent>
-                </Select>
-                {current && !eligible(current, rule) && (
-                  <p className="px-3 pb-2 text-aui-xs text-aui-muted">{words.assignmentPaused}</p>
-                )}
-                <Requirements
-                  key={JSON.stringify(rule)}
+      {assignments.map(({ key, id, copy }) => {
+        const control = `workspace-${id}-agent`;
+        const configured = value[key];
+        const rule = value.automation_rules?.[id];
+        const current = agents.find(({ spec }) => spec.name === configured);
+        const choices = groups.map((group) => ({
+          ...group,
+          agents: group.agents.filter((agent) => eligible(agent, rule) || agent === current),
+        }));
+        return (
+          <SettingsFormRow key={key} id={control} label={copy.label} description={copy.hint}>
+            <div className="min-w-0 rounded-md border border-input bg-aui-surface">
+              <Select
+                value={configured || "none:"}
+                disabled={!canEdit}
+                onValueChange={(name) => onSave({ [key]: name === "none:" ? "" : name })}
+              >
+                <SelectTrigger
                   id={control}
-                  saved={rule}
-                  agent={current}
-                  canEdit={canEdit}
-                  onSave={(next) =>
-                    onSave({ automation_rules: { ...value.automation_rules, [id]: next } })
-                  }
-                />
-              </div>
-            </SettingsFormRow>
-          );
-        })}
-        {value.memory_agent && (
-          <SettingsFormRow
-            id="workspace-memory-approve"
-            label={words.memoryReview.label}
-            description={words.memoryReview.hint}
-            compact
-          >
-            <Switch
-              id="workspace-memory-approve"
-              aria-describedby="workspace-memory-approve-hint"
-              checked={value.memory_auto_approve}
-              disabled={!canEdit}
-              onCheckedChange={(on) => onSave({ memory_auto_approve: on })}
-            />
+                  aria-describedby={`${control}-hint`}
+                  className="w-full min-w-0 rounded-b-none border-0 px-3 shadow-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg focus-visible:ring-0 dark:bg-transparent"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="start">
+                  <SelectItem value="none:">{copy.none}</SelectItem>
+                  {configured && !agents.some(({ spec }) => spec.name === configured) && (
+                    <SelectItem value={configured}>{configured}</SelectItem>
+                  )}
+                  {choices
+                    .filter((group) => group.agents.length > 0)
+                    .map((group) => (
+                      <SelectGroup key={group.label}>
+                        <SelectLabel>{group.label}</SelectLabel>
+                        {group.agents.map((agent) => (
+                          <SelectItem
+                            key={agent.spec.name}
+                            value={agent.spec.name}
+                            disabled={!eligible(agent, rule)}
+                          >
+                            <AgentMark name={agent.spec.name} size={16} />
+                            {agentShown(agent.spec.name)}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    ))}
+                </SelectContent>
+              </Select>
+              {current && !eligible(current, rule) && (
+                <p className="px-3 pb-2 text-aui-xs text-aui-muted">{words.assignmentPaused}</p>
+              )}
+              <Requirements
+                key={JSON.stringify(rule)}
+                id={control}
+                saved={rule}
+                agent={current}
+                canEdit={canEdit}
+                onSave={(next) =>
+                  onSave({ automation_rules: { ...value.automation_rules, [id]: next } })
+                }
+              />
+            </div>
           </SettingsFormRow>
-        )}
-      </section>
+        );
+      })}
+      {value.memory_agent && (
+        <SettingsFormRow
+          id="workspace-memory-approve"
+          label={words.memoryReview.label}
+          description={words.memoryReview.hint}
+          compact
+        >
+          <Switch
+            id="workspace-memory-approve"
+            aria-describedby="workspace-memory-approve-hint"
+            checked={value.memory_auto_approve}
+            disabled={!canEdit}
+            onCheckedChange={(on) => onSave({ memory_auto_approve: on })}
+          />
+        </SettingsFormRow>
+      )}
+      {platform.filter((agent) => !roleOrder.includes(role(agent))).map(platformRow)}
     </section>
   );
 }

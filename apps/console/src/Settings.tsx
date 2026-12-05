@@ -386,10 +386,7 @@ export function Settings({
                     onSave={saveWorkspace}
                     onNavigate={onNavigate}
                   />
-                  <section aria-labelledby="workspace-context">
-                    <h2 id="workspace-context" className="font-medium text-aui-sm">
-                      {defaultCopy.preferences.platformAgents.context}
-                    </h2>
+                  <div className="border-t border-aui-border">
                     <SettingsFormRow
                       id="workspace-history"
                       label="Carry the conversation forward"
@@ -425,7 +422,7 @@ export function Settings({
                         }}
                       />
                     </SettingsFormRow>
-                  </section>
+                  </div>
                 </>
               )}
             </>

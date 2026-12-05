@@ -833,7 +833,6 @@ export const defaultCopy = {
       title: "Platform agents",
       workspace: "Workspace-created agents",
       assignments: "Agent assignments",
-      platformRoles: "Platform roles",
       modelSettings: (agent: string) => `Model settings for ${agent}`,
       unconfigured: "Not configured",
       coordinator: "Coordinator",
@@ -848,7 +847,6 @@ export const defaultCopy = {
         "qa-reviewer": "QA review",
         "skill-runner": "Skills",
       },
-      automations: "Automations",
       requirements: "Agent requirements",
       requireInstructions: "Require agent instructions",
       requiredTools: "Required tool names",
@@ -872,7 +870,6 @@ export const defaultCopy = {
         label: "Keep personal notes automatically",
         hint: "Shared notes still need approval. Notes containing personal data are refused.",
       },
-      context: "Conversation context",
     },
     openFor: (name: string) => `Preferences for ${name}`,
     /** Said after the name the account button shows, to say what it opens. */
@@ -3801,6 +3798,9 @@ export const defaultCopy = {
   /** The Artifacts page: what agents published, and tiles that start a new one. */
   artifactsPage: {
     makeNew: "Make something new",
+    unavailable: "Artifact unavailable",
+    returnToList: "Back to Artifacts",
+    openFailed: "The artifact could not be opened.",
     /** One per file an agent writes natively. `ask` is the request the chat bar starts with. */
     starters: [
       {
@@ -4536,6 +4536,7 @@ export const defaultCopy = {
   liveVoice: {
     /** The composer's button that opens live voice, and its tooltip. */
     open: "Talk Live",
+    enableInSettings: "Enable in Voice settings",
     /** The view's name, for assistive technology and its header. */
     title: "Live voice",
     /** The one large line that says what is happening. */

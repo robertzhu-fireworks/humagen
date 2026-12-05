@@ -1,6 +1,52 @@
 # Humagen side-by-side design review
 
-[Open the local gallery](http://127.0.0.1:4754/docs/plans/humagen-side-by-side/) · [Experience audit](../humagen-experience-audit-2026-12-04/README.md) · [AI UX Playground cross-check](../humagen-experience-audit-2026-12-04/ai-ux-playground.md)
+## Live comparison
+
+Storybook opens the baseline and updated console builds with matching fixture data. Use **Screen** to explore the audited routes and **Viewport** to compare desktop and phone widths. Both builds follow the browser’s color scheme. **Open console** opens either build at full size.
+
+| Compare | What to try |
+| --- | --- |
+| [Composer controls](http://127.0.0.1:6006/?path=/story/humagen-live-comparison--composer-controls) | Open **+**. Change **Approval mode** directly. **Talk Live** includes an enable link when the deployment has no voice provider. |
+| [File approval](http://127.0.0.1:6006/?path=/story/humagen-live-comparison--file-approval) | Select the pending run to jump to the approval in the conversation. |
+| [Agent activity](http://127.0.0.1:6006/?path=/story/humagen-live-comparison--agent-activity) and [Workbench](http://127.0.0.1:6006/?path=/story/humagen-live-comparison--workbench) | Inspect activity in context. Switch Workbench to 1024 pixels to try the compact header. |
+| [Agent assignments](http://127.0.0.1:6006/?path=/story/humagen-live-comparison--agent-assignments) | Find Coordinator, Approval, and automation assignments at the top of one list. Open an agent’s settings or requirements from its row. |
+| [Workspace controls](http://127.0.0.1:6006/?path=/story/humagen-live-comparison--workspace-controls) | Edit a reminder and pause agents. The reminder stays in the form until you save it. |
+| [Unavailable artifact](http://127.0.0.1:6006/?path=/story/humagen-live-comparison--unavailable-artifact) | Open a missing artifact and return to the list. |
+
+Build both consoles from their respective checkouts. The baseline in this review is `be16d3aa183fd617be5c39a04314ce27f641ece7`.
+
+```sh
+# Run in the baseline checkout
+pnpm --filter @humagen/console exec vite build --outDir /tmp/humagen-review-before
+
+# Run in the updated checkout
+pnpm --filter @humagen/console exec vite build --outDir /tmp/humagen-review-after
+SCREENS_REVIEW_BASELINE=/tmp/humagen-review-before HUMAGEN_WEB=/tmp/humagen-review-after \
+  node --experimental-strip-types scripts/screens/run.ts
+
+# Start Storybook in another terminal after the fixtures are ready
+pnpm --filter @humagen/console storybook
+```
+
+The fixture command starts two isolated local services and seeds the same scenarios in both. Keep it running while using Storybook. Changes made in a panel apply only to that panel’s local service.
+
+### Live screenshots
+
+| Screen | Desktop dark | Desktop light | Phone dark | Phone light |
+| --- | --- | --- | --- | --- |
+| Composer controls | [View](live-evidence/composer-controls-dark-desktop.webp) | [View](live-evidence/composer-controls-light-desktop.webp) | [View](live-evidence/composer-controls-dark-phone.webp) | [View](live-evidence/composer-controls-light-phone.webp) |
+| File approval | [View](live-evidence/file-approval-dark-desktop.webp) | [View](live-evidence/file-approval-light-desktop.webp) | [View](live-evidence/file-approval-dark-phone.webp) | [View](live-evidence/file-approval-light-phone.webp) |
+| Agent activity | [View](live-evidence/agent-activity-dark-desktop.webp) | [View](live-evidence/agent-activity-light-desktop.webp) | [View](live-evidence/agent-activity-dark-phone.webp) | [View](live-evidence/agent-activity-light-phone.webp) |
+| Workbench | [View](live-evidence/workbench-dark-desktop.webp) | [View](live-evidence/workbench-light-desktop.webp) | [View](live-evidence/workbench-dark-phone.webp) | [View](live-evidence/workbench-light-phone.webp) |
+| Agent assignments | [View](live-evidence/agent-assignments-dark-desktop.webp) | [View](live-evidence/agent-assignments-light-desktop.webp) | [View](live-evidence/agent-assignments-dark-phone.webp) | [View](live-evidence/agent-assignments-light-phone.webp) |
+| Workspace controls | [View](live-evidence/workspace-controls-dark-desktop.webp) | [View](live-evidence/workspace-controls-light-desktop.webp) | [View](live-evidence/workspace-controls-dark-phone.webp) | [View](live-evidence/workspace-controls-light-phone.webp) |
+| Unavailable artifact | [View](live-evidence/unavailable-artifact-dark-desktop.webp) | [View](live-evidence/unavailable-artifact-light-desktop.webp) | [View](live-evidence/unavailable-artifact-dark-phone.webp) | [View](live-evidence/unavailable-artifact-light-phone.webp) |
+
+[Workbench at 1024 pixels](live-evidence/workbench-split.webp) · [Pause confirmation](live-evidence/workspace-confirmation.webp)
+
+## Design concept archive
+
+[Open the concept gallery](http://127.0.0.1:4754/docs/plans/humagen-side-by-side/) · [Experience audit](../humagen-experience-audit-2026-12-04/README.md) · [AI UX Playground cross-check](../humagen-experience-audit-2026-12-04/ai-ux-playground.md)
 
 **Review 24 proposed layouts against captured screens.** Choose a design area, then switch the width and theme. Use **Audited view** to select a related current screen. Open either panel at full size when you need to read its details.
 
@@ -18,7 +64,7 @@
 | Settings | Agent assignments, pause and policies, personal settings, environments, apps, usage and audit | Pending review |
 | Connected surfaces | Public website and Slack receipts | Pending review |
 
-## Screenshots
+### Concept screenshots
 
 - [Session comparisons](evidence/session.webp)
 - [Projects and navigation comparisons](evidence/projects.webp)
@@ -27,7 +73,7 @@
 - [Phone approval comparison](evidence/approval-phone.webp)
 - [Gallery on a phone](evidence/gallery-mobile.webp)
 
-## Open from a checkout
+### Open the archive from a checkout
 
 From the repository root, start a local server and open the gallery URL. The representative captures work from a fresh checkout.
 

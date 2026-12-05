@@ -73,6 +73,59 @@ const btn = (style?: string): React.CSSProperties => ({
   fontSize: 13,
 });
 
+function ActionElement({ element }: { element: Any }) {
+  const label =
+    element.placeholder?.text ?? (element.type === "overflow" ? "More actions" : "Select");
+  if (element.type === "button") {
+    return (
+      <button
+        type="button"
+        style={btn(element.style)}
+        title={element.confirm ? "Asks for confirmation" : undefined}
+      >
+        {element.text.text}
+      </button>
+    );
+  }
+  if (element.type === "overflow" || element.type === "static_select") {
+    return (
+      <select aria-label={label} style={btn()} defaultValue={element.initial_option?.value ?? ""}>
+        <option value="" disabled>
+          {label}
+        </option>
+        {element.options?.map((option: Any) => (
+          <option key={option.value} value={option.value}>
+            {option.text.text}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  if (element.type === "checkboxes" || element.type === "radio_buttons") {
+    const radio = element.type === "radio_buttons";
+    return (
+      <fieldset>
+        <legend>{radio ? "Choose one" : "Choose options"}</legend>
+        {element.options?.map((option: Any) => (
+          <label key={option.value}>
+            <input
+              type={radio ? "radio" : "checkbox"}
+              name={radio ? element.action_id : undefined}
+              defaultChecked={
+                radio
+                  ? option.value === element.initial_option?.value
+                  : element.initial_options?.some((initial: Any) => initial.value === option.value)
+              }
+            />
+            {option.text.text}
+          </label>
+        ))}
+      </fieldset>
+    );
+  }
+  return <span>{label}</span>;
+}
+
 function BlockView({ b }: { b: Any }) {
   switch (b.type) {
     case "header":
@@ -121,15 +174,8 @@ function BlockView({ b }: { b: Any }) {
     case "actions":
       return (
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {b.elements.map((e: Any) => (
-            <button
-              key={e.action_id}
-              type="button"
-              style={btn(e.style)}
-              title={e.confirm ? "Asks for confirmation" : undefined}
-            >
-              {e.text.text}
-            </button>
+          {b.elements.map((element: Any) => (
+            <ActionElement key={element.action_id} element={element} />
           ))}
         </div>
       );

@@ -1644,7 +1644,9 @@ export function Sidebar({
                         : "No session matches these filters."
                       : pinnedRows.length > 0 || participatedRows.length > 0
                         ? "No other sessions yet."
-                        : "Your sessions appear here. Start with New."}
+                        : can("runs:write")
+                          ? "Your sessions appear here. Start with New."
+                          : "Your sessions appear here."}
                   </li>
                 )}
                 {view === "flat" && recentRows.map((t) => row(t))}

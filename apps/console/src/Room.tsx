@@ -75,15 +75,15 @@ import { deriveTitle } from "./conversationList.ts";
 import { Deliverables, revisionPrompt } from "./Deliverables.tsx";
 import { useDockArrival } from "./dockArrival.ts";
 import { ForkContext, ImportContext } from "./ForkConversation.tsx";
-import { MessageReactions, useMessageReactions } from "./MessageReactions.tsx";
 import { GitHubTab, reviewView } from "./GitHubTab.tsx";
 import { HumanActivityList, HumanActivityNote } from "./humanActivity.tsx";
 import { itemActions } from "./itemActions.tsx";
+import { MessageReactions, useMessageReactions } from "./MessageReactions.tsx";
 import { AnswerRefs, CallThreads } from "./MessageRefs.tsx";
 import { MessageTime } from "./MessageTime.tsx";
 import { OutcomeActions } from "./OutcomeActions.tsx";
+import { PaneRadioRow } from "./PaneMenu.tsx";
 import { PersonMark } from "./PersonMark.tsx";
-import { paneMenuRow } from "./PaneMenu.tsx";
 import { mentionPicks, PlusMenu } from "./Plus.tsx";
 import { LiveVoiceView } from "./pages.ts";
 import { openPane } from "./pane.ts";
@@ -91,7 +91,6 @@ import { ConversationActivity, ResponseActivityPanel } from "./ResponseActivity.
 import { RunFeedbackHost } from "./RunFeedback.tsx";
 import { useRunStop } from "./RunStop.tsx";
 import { useOnView, useRunTurn } from "./Runs.tsx";
-import { mentionsIn } from "./tags.ts";
 import { traceSource } from "./responseSource.ts";
 import { pullReview } from "./review-pins.ts";
 import { followRoom } from "./roomFollow.ts";
@@ -122,6 +121,7 @@ import { sessionPage } from "./sessionAdapter.ts";
 import { type Alert, openAlert } from "./sessionCenter.ts";
 import { useSessionOptions } from "./sessionOptions.ts";
 import { useItemStops, useSessionBackground, useSessionStop } from "./stops.tsx";
+import { mentionsIn } from "./tags.ts";
 import { topicsOf } from "./topics.ts";
 import { mergeTurns } from "./turns.ts";
 import {
@@ -271,12 +271,14 @@ function RoomComposer({
   footer,
   sessionAgents,
   commands,
+  liveVoiceEnabled,
 }: {
   /**
    * Whether a "!" message may run its command here: null when it may, else
    * why not. Left out, "!" is plain text.
    */
   commands?: string | null;
+  liveVoiceEnabled?: boolean;
   runs?: Run[];
   /** Every run in the session, whoever asked for it: the composer's Stop stops them all. */
   sessionRuns?: Run[];
@@ -313,7 +315,6 @@ function RoomComposer({
   const [draft, setDraft] = useState("");
   // People's messages never wait for an agent: each is posted as it is sent.
   const voice = useVoiceNotes();
-  const live = useLiveVoice();
   const [talking, setTalking] = useState<{ fallback?: () => void }>();
   const session = useSessionStop({
     session: thread,
@@ -354,7 +355,7 @@ function RoomComposer({
           queue.reject();
         });
     },
-    // Stop, Esc and a message sent now stop everything in the session, not
+    // Stop and a message sent now stop everything in the session, not
     // only the reply to this person's last message.
     onInterrupt: () => {
       if (thread) void stopAll();
@@ -406,7 +407,9 @@ function RoomComposer({
         sessionAgents={sessionAgents}
         plus={plus}
         voice={voice}
-        onLiveVoice={thread && live === true ? (fallback) => setTalking({ fallback }) : undefined}
+        onLiveVoice={
+          thread && liveVoiceEnabled ? (fallback) => setTalking({ fallback }) : undefined
+        }
         footer={footer}
         note={commands !== undefined && commandHint(draft, commands)}
         hold={(text, files) => commandHold(text, files, commands)}
@@ -416,11 +419,11 @@ function RoomComposer({
             : undefined
         }
       />
-      {talking && thread && live === true && (
+      {talking && thread && liveVoiceEnabled && (
         <LiveVoiceView
           session={thread}
           agent={sessionRuns.at(-1)?.agent ?? tags.defaultAgent}
-          live={live === true}
+          live={liveVoiceEnabled}
           onFallback={talking.fallback}
           onEnd={() => setTalking(undefined)}
         />
@@ -1263,9 +1266,10 @@ export function ThreadRoom({
   const runs = turns.flatMap((turn) => (turn.run ? [turn.run] : []));
   const usageVersion = `${runs.length}:${runs.filter((run) => isWorking(run.status)).length}`;
   const duplex = useLiveVoice();
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const talkLive = duplex === true && voiceEnabled;
   const composerSettings = [
     approvalPane(
-      approvalSaving ?? (th.approval ? "auto" : "ask"),
       <ApprovalToggle
         inPane
         thread={th}
@@ -1275,24 +1279,38 @@ export function ThreadRoom({
         onSavingMode={setApprovalSaving}
       />,
     ),
-    ...(duplex === false
+    ...(duplex !== undefined
       ? [
           {
             id: "live-voice-settings",
             label: defaultCopy.liveVoice.open,
-            icon: <AudioLinesIcon size={16} className="text-aui-muted" />,
-            value: "Off",
-            pane: {
-              body: (
-                <a
-                  className={paneMenuRow}
-                  data-pane-item="action"
-                  href={href({ page: "settings", section: "voice" })}
-                >
-                  Enable in Voice settings
-                </a>
-              ),
-            },
+            inline: (
+              <>
+                <PaneRadioRow
+                  label={defaultCopy.liveVoice.open}
+                  icon={<AudioLinesIcon size={16} className="text-aui-muted" />}
+                  value={talkLive ? "on" : "off"}
+                  options={[
+                    { value: "off", label: defaultCopy.liveVoice.pill.off },
+                    {
+                      value: "on",
+                      label: defaultCopy.voiceSettings.on,
+                      disabled: !duplex,
+                    },
+                  ]}
+                  onChange={(value) => setVoiceEnabled(value === "on")}
+                />
+                {!duplex && (
+                  <a
+                    className="ml-10 inline-flex min-h-9 items-center rounded-aui px-1 text-aui-xs text-aui-muted underline focus-visible:outline-2 focus-visible:outline-aui-accent"
+                    data-pane-item="action"
+                    href={href({ page: "settings", section: "voice" })}
+                  >
+                    {defaultCopy.liveVoice.enableInSettings}
+                  </a>
+                )}
+              </>
+            ),
           },
         ]
       : []),
@@ -1539,6 +1557,7 @@ export function ThreadRoom({
                               turn.run && actedFor(turn.run) === me ? [turn.run] : [],
                             )}
                             thread={id}
+                            liveVoiceEnabled={talkLive}
                             footer={
                               <ComposerFooter
                                 start={footerStart}
