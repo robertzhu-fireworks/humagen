@@ -115,13 +115,26 @@ func countOwnershipReferences(ctx context.Context, pool *pgxpool.Pool, tenant st
 			}
 			runTable := pgx.Identifier{tables[0]}.Sanitize()
 			recordTable := pgx.Identifier{tables[1]}.Sanitize()
-			sql := `WITH tenant_runs AS (
-				SELECT run_id, envelope FROM ` + runTable + ` WHERE envelope->>'tenant' = $1
+			// Saige stores Input and Output as JSON-encoded byte slices.
+			// The accepted trigger in Input is the tenant authority for both rows.
+			sql := `WITH inputs AS (
+				SELECT run_id, envelope, decode(envelope->>'Input', 'base64') AS input
+				FROM ` + runTable + `
+			), tenant_runs AS (
+				SELECT run_id, envelope, input FROM inputs
+				WHERE convert_from(input, 'UTF8')::jsonb #>> '{trigger,tenant}' = $1
+			), marker AS (
+				SELECT convert_to($2, 'UTF8') AS bytes
 			)
-			SELECT $3::text, count(*), count(*) FILTER (WHERE strpos(envelope::text, $2) > 0) FROM tenant_runs
+			SELECT $3::text, count(*), count(*) FILTER (
+				WHERE strpos(envelope::text, $2) > 0 OR position(bytes IN input) > 0
+					OR position(bytes IN decode(envelope->>'Output', 'base64')) > 0
+			) FROM tenant_runs CROSS JOIN marker
 			UNION ALL
-			SELECT $4::text, count(*), count(*) FILTER (WHERE strpos(record.envelope::text, $2) > 0)
-			FROM ` + recordTable + ` record JOIN tenant_runs USING (run_id)`
+			SELECT $4::text, count(*), count(*) FILTER (
+				WHERE strpos(record.envelope::text, $2) > 0
+					OR position(bytes IN decode(record.envelope->>'Output', 'base64')) > 0
+			) FROM ` + recordTable + ` record JOIN tenant_runs USING (run_id) CROSS JOIN marker`
 			rows, err := tx.Query(ctx, sql, tenant, legacy, tables[0], tables[1])
 			if err != nil {
 				return fmt.Errorf("inventory %s: %w", tables[0], err)

@@ -52,16 +52,29 @@ func TestOwnershipInventoryScopesLegacyAndCurrentStoresToTenant(t *testing.T) {
 			('threads','other','t:unrelated','{"created_by":"tailscale:other@example.test"}');
 		CREATE TABLE fiber_runs (LIKE orchestration_runs INCLUDING ALL);
 		CREATE TABLE fiber_run_records (LIKE orchestration_run_records INCLUDING ALL);
-		INSERT INTO fiber_runs VALUES
-			('old', 'succeeded', '{"tenant":"acme","actor":"tailscale:old@example.test"}', now()),
-			('outside', 'succeeded', '{"tenant":"other","actor":"tailscale:other@example.test"}', now());
-		INSERT INTO fiber_run_records VALUES
-			('old', 'result', '{"subject":"tailscale:old@example.test"}'),
-			('outside', 'result', '{"subject":"tailscale:other@example.test"}');
+		INSERT INTO fiber_runs
+			SELECT id, 'succeeded', jsonb_build_object(
+				'Input', encode(convert_to(input, 'UTF8'), 'base64')
+			), now()
+			FROM (VALUES
+				('old', '{"trigger":{"tenant":"acme","subject":"tailscale:old@example.test"}}'),
+				('outside', '{"trigger":{"tenant":"other","subject":"tailscale:other@example.test"}}')
+			) AS fixture(id,input);
+		INSERT INTO fiber_run_records
+			SELECT id, 'result', jsonb_build_object(
+				'Output', encode(convert_to(output, 'UTF8'), 'base64')
+			)
+			FROM (VALUES
+				('old', '{"subject":"tailscale:old@example.test"}'),
+				('outside', '{"subject":"tailscale:other@example.test"}')
+			) AS fixture(id,output);
 		INSERT INTO orchestration_runs VALUES
-			('new', 'succeeded', '{"tenant":"acme","actor":"person:ABCDEFGHIJKLMNOPQRSTUVWXYZ"}', now());
+			('new', 'succeeded', jsonb_build_object(
+				'Input', encode(convert_to('{"trigger":{"tenant":"acme","subject":"person:ABCDEFGHIJKLMNOPQRSTUVWXYZ"}}', 'UTF8'), 'base64'),
+				'Output', NULL
+			), now());
 		INSERT INTO orchestration_run_records VALUES
-			('new', 'result', '{"subject":"person:ABCDEFGHIJKLMNOPQRSTUVWXYZ"}');
+			('new', 'result', '{"Output":null}');
 	`); err != nil {
 		t.Fatal(err)
 	}
