@@ -1,10 +1,12 @@
 import { defaultCopy } from "@humagen/components";
 import { LayersIcon, PlusIcon } from "@humagen/renderweb";
+import { Modal } from "@humagen/web";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { ApiError, call } from "./api.ts";
 import { Pill, type Tone } from "./cards.tsx";
+import { EnvironmentRecipe } from "./EnvironmentRecipe.tsx";
 import { forgetSessionOptions } from "./sessionOptions.ts";
-import { button, field, Label, Problem, primary } from "./ui.tsx";
+import { button, field, Label, Problem, primary, Segmented } from "./ui.tsx";
 
 const words = defaultCopy.images;
 
@@ -12,6 +14,7 @@ const words = defaultCopy.images;
 export interface WorkspaceImage {
   id: string;
   name: string;
+  repos?: string[];
   ref: string;
   digest?: string;
   status: "checking" | "ready" | "failed";
@@ -38,12 +41,14 @@ export interface ImagesApi {
     name: string;
     ref: string;
     credential?: string;
+    repos?: string[];
     warm?: boolean;
   }) => Promise<WorkspaceImage>;
   change: (id: string, change: { warm?: boolean; check?: boolean }) => Promise<WorkspaceImage>;
   remove: (id: string) => Promise<void>;
   /** The deployment's own image, as the session options name it. */
   defaultRef: () => Promise<string>;
+  availableRepos?: () => Promise<string[]>;
 }
 
 export const imagesApi: ImagesApi = {
@@ -52,6 +57,8 @@ export const imagesApi: ImagesApi = {
   change: (id, change) =>
     call<WorkspaceImage>("PATCH", `/api/images/${encodeURIComponent(id)}`, change),
   remove: (id) => call<void>("DELETE", `/api/images/${encodeURIComponent(id)}`),
+  availableRepos: () =>
+    call<{ repos: string[] }>("GET", "/api/sessions/options").then((options) => options.repos),
   defaultRef: () =>
     call<{ images: { default: boolean; ref: string }[] }>("GET", "/api/sessions/options").then(
       (o) => o.images.find((i) => i.default)?.ref ?? "",
@@ -93,6 +100,9 @@ export function ImageSettings({
   const [defaultRef, setDefaultRef] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [tab, setTab] = useState<"registry" | "setup">("registry");
+  const [repos, setRepos] = useState<string[] | null>(null);
+  const [repoProblem, setRepoProblem] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -108,6 +118,24 @@ export function ImageSettings({
   useEffect(() => {
     api.defaultRef().then(setDefaultRef, () => setDefaultRef(""));
   }, [api]);
+
+  useEffect(() => {
+    if (!adding || !api.availableRepos) return;
+    let live = true;
+    setRepos(null);
+    setRepoProblem(false);
+    api.availableRepos().then(
+      (list) => {
+        if (live) setRepos(list);
+      },
+      () => {
+        if (live) setRepoProblem(true);
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [adding, api]);
 
   const checking = data?.images.some((i) => i.status === "checking" || i.rechecking) ?? false;
   useEffect(() => {
@@ -150,6 +178,9 @@ export function ImageSettings({
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="truncate font-medium text-aui-fg text-aui-sm">{img.name}</span>
               <span className="truncate text-aui-muted text-aui-xs">{img.ref}</span>
+              {!!img.repos?.length && (
+                <span className="truncate text-aui-muted text-aui-xs">{img.repos.join(", ")}</span>
+              )}
               {shortDigest(img.digest) && (
                 <span className="truncate font-mono text-aui-2xs text-aui-muted">
                   {words.pinned(shortDigest(img.digest))}
@@ -227,19 +258,47 @@ export function ImageSettings({
           )}
           {canEdit &&
             (adding ? (
-              <AddImage
-                registries={registries}
-                onCancel={() => setAdding(false)}
-                onAdd={(input) =>
-                  api.add(input).then(() => {
-                    setAdding(false);
-                    changed();
-                  })
-                }
-              />
+              <Modal compact title={words.add} onClose={() => setAdding(false)}>
+                <div className="flex min-w-0 flex-col gap-4 overflow-y-auto p-5 [--ring:var(--aui-fg)]">
+                  <h3 className="text-aui-lg font-medium">{words.add}</h3>
+                  <Segmented
+                    label="Environment source"
+                    value={tab}
+                    options={[
+                      { id: "registry", label: "Registry image" },
+                      { id: "setup", label: "Setup script" },
+                    ]}
+                    onChange={setTab}
+                  />
+                  <div hidden={tab !== "registry"}>
+                    <AddImage
+                      registries={registries}
+                      repos={repos}
+                      repoProblem={repoProblem}
+                      onCancel={() => setAdding(false)}
+                      onAdd={(input) =>
+                        api.add(input).then(() => {
+                          setAdding(false);
+                          changed();
+                        })
+                      }
+                    />
+                  </div>
+                  {tab === "setup" && (
+                    <EnvironmentRecipe defaultRef={defaultRef} registries={registries} />
+                  )}
+                </div>
+              </Modal>
             ) : (
               <div>
-                <button type="button" className={button} onClick={() => setAdding(true)}>
+                <button
+                  type="button"
+                  className={button}
+                  onClick={() => {
+                    setTab("registry");
+                    setAdding(true);
+                  }}
+                >
                   <PlusIcon size={16} />
                   {words.add}
                 </button>
@@ -253,14 +312,19 @@ export function ImageSettings({
 
 function AddImage({
   registries,
+  repos,
+  repoProblem,
   onAdd,
   onCancel,
 }: {
   registries: string[];
+  repos: string[] | null;
+  repoProblem: boolean;
   onAdd: (input: {
     name: string;
     ref: string;
     credential?: string;
+    repos?: string[];
     warm?: boolean;
   }) => Promise<void>;
   onCancel: () => void;
@@ -269,6 +333,8 @@ function AddImage({
   const [ref, setRef] = useState("");
   const [credential, setCredential] = useState("");
   const [warm, setWarm] = useState(false);
+  const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const submit = (e: FormEvent) => {
@@ -280,16 +346,13 @@ function AddImage({
       ref: ref.trim(),
       ...(credential ? { credential } : {}),
       ...(warm ? { warm } : {}),
+      ...(selectedRepos.length ? { repos: selectedRepos } : {}),
     })
       .catch((err) => setProblem(said(err, "The image could not be added.")))
       .finally(() => setBusy(false));
   };
   return (
-    <form
-      onSubmit={submit}
-      aria-label={words.add}
-      className="flex min-w-0 flex-col gap-3 rounded-aui-lg border border-aui-border p-3"
-    >
+    <form onSubmit={submit} aria-label={words.add} className="flex min-w-0 flex-col gap-3">
       <Label text={words.name}>
         <input
           className={field}
@@ -312,6 +375,52 @@ function AddImage({
           onChange={(e) => setRef(e.currentTarget.value)}
         />
       </Label>
+      {repos?.length || repoProblem ? (
+        <fieldset className="flex min-w-0 flex-col gap-2">
+          <legend className="text-aui-sm">Default repositories</legend>
+          {repoProblem ? (
+            <Problem message="Could not load repositories." />
+          ) : (
+            <>
+              <input
+                className={field}
+                type="search"
+                aria-label="Search repositories"
+                value={query}
+                onChange={(event) => setQuery(event.currentTarget.value)}
+              />
+              <div className="max-h-36 overflow-y-auto rounded-aui border border-aui-border p-2">
+                {repos
+                  ?.filter(
+                    (repo) =>
+                      selectedRepos.includes(repo) ||
+                      repo.toLowerCase().includes(query.trim().toLowerCase()),
+                  )
+                  .map((repo) => (
+                    <label
+                      className="flex min-h-9 items-center gap-2 break-all text-aui-sm"
+                      key={repo}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedRepos.includes(repo)}
+                        disabled={selectedRepos.length >= 10 && !selectedRepos.includes(repo)}
+                        onChange={(event) =>
+                          setSelectedRepos(
+                            event.currentTarget.checked
+                              ? [...selectedRepos, repo]
+                              : selectedRepos.filter((name) => name !== repo),
+                          )
+                        }
+                      />
+                      {repo}
+                    </label>
+                  ))}
+              </div>
+            </>
+          )}
+        </fieldset>
+      ) : null}
       <Label text={words.credential} hint={words.credentialHint}>
         <input
           className={field}
@@ -321,6 +430,12 @@ function AddImage({
           onChange={(e) => setCredential(e.currentTarget.value)}
         />
       </Label>
+      <a
+        href="/settings/plugins"
+        className="self-start text-aui-xs text-aui-muted underline underline-offset-2"
+      >
+        Manage personal connections
+      </a>
       <label className="flex items-start gap-2 text-aui-sm">
         <input
           type="checkbox"

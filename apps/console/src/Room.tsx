@@ -9,6 +9,7 @@ import {
 } from "@humagen/core";
 import {
   ActionsExtraContext,
+  AudioLinesIcon,
   BellIcon,
   BringBackIcon,
   GitHubRefKindsContext,
@@ -82,6 +83,7 @@ import { AnswerRefs, CallThreads } from "./MessageRefs.tsx";
 import { MessageTime } from "./MessageTime.tsx";
 import { OutcomeActions } from "./OutcomeActions.tsx";
 import { PersonMark } from "./PersonMark.tsx";
+import { paneMenuRow } from "./PaneMenu.tsx";
 import { mentionPicks, PlusMenu } from "./Plus.tsx";
 import { LiveVoiceView } from "./pages.ts";
 import { openPane } from "./pane.ts";
@@ -311,8 +313,6 @@ function RoomComposer({
   const [draft, setDraft] = useState("");
   // People's messages never wait for an agent: each is posted as it is sent.
   const voice = useVoiceNotes();
-  // Live voice, in a session, for someone who may use voice: with no realtime
-  // provider its view says so and offers the voice note.
   const live = useLiveVoice();
   const [talking, setTalking] = useState<{ fallback?: () => void }>();
   const session = useSessionStop({
@@ -406,9 +406,7 @@ function RoomComposer({
         sessionAgents={sessionAgents}
         plus={plus}
         voice={voice}
-        onLiveVoice={
-          thread && live !== undefined ? (fallback) => setTalking({ fallback }) : undefined
-        }
+        onLiveVoice={thread && live === true ? (fallback) => setTalking({ fallback }) : undefined}
         footer={footer}
         note={commands !== undefined && commandHint(draft, commands)}
         hold={(text, files) => commandHold(text, files, commands)}
@@ -418,7 +416,7 @@ function RoomComposer({
             : undefined
         }
       />
-      {talking && thread && (
+      {talking && thread && live === true && (
         <LiveVoiceView
           session={thread}
           agent={sessionRuns.at(-1)?.agent ?? tags.defaultAgent}
@@ -1264,6 +1262,7 @@ export function ThreadRoom({
         : undefined;
   const runs = turns.flatMap((turn) => (turn.run ? [turn.run] : []));
   const usageVersion = `${runs.length}:${runs.filter((run) => isWorking(run.status)).length}`;
+  const duplex = useLiveVoice();
   const composerSettings = [
     approvalPane(
       approvalSaving ?? (th.approval ? "auto" : "ask"),
@@ -1276,6 +1275,27 @@ export function ThreadRoom({
         onSavingMode={setApprovalSaving}
       />,
     ),
+    ...(duplex === false
+      ? [
+          {
+            id: "live-voice-settings",
+            label: defaultCopy.liveVoice.open,
+            icon: <AudioLinesIcon size={16} className="text-aui-muted" />,
+            value: "Off",
+            pane: {
+              body: (
+                <a
+                  className={paneMenuRow}
+                  data-pane-item="action"
+                  href={href({ page: "settings", section: "voice" })}
+                >
+                  Enable in Voice settings
+                </a>
+              ),
+            },
+          },
+        ]
+      : []),
   ];
   const hasSessionControls = !!page.whoAnswers && id.startsWith("s_");
   return (
