@@ -829,6 +829,42 @@ export const defaultCopy = {
   },
 
   preferences: {
+    platformAgents: {
+      title: "Platform agents",
+      workspace: "Workspace-created agents",
+      agent: "Role and agent",
+      model: "Model or profile",
+      unconfigured: "Not configured",
+      coordinator: "Coordinator",
+      specialist: "Specialist",
+      roles: {
+        approver: "Approval",
+        "humagen-writer": "Writing",
+        "humagen-analyst": "Analysis",
+        "code-reviewer": "Code review",
+        "security-reviewer": "Security review",
+        "architect-reviewer": "Architecture review",
+        "qa-reviewer": "QA review",
+        "skill-runner": "Skills",
+      },
+      automations: "Automation assignments",
+      naming: {
+        label: "Session naming",
+        hint: "Names a session after its first turn.",
+        none: "No agent",
+      },
+      memory: { label: "Memory", hint: "Proposes notes after a turn.", none: "No agent" },
+      triage: {
+        label: "Alert triage",
+        hint: "Suggests a cause and next step for new alerts.",
+        none: "Use rules",
+      },
+      memoryReview: {
+        label: "Keep personal notes automatically",
+        hint: "Shared notes still need approval. Notes containing personal data are refused.",
+      },
+      context: "Conversation context",
+    },
     openFor: (name: string) => `Preferences for ${name}`,
     /** Said after the name the account button shows, to say what it opens. */
     open: "preferences",
@@ -3570,6 +3606,12 @@ export const defaultCopy = {
   budgetBody: (used: string, limit: string, period?: string, needs?: string) =>
     `${used} of ${limit} used${period ? ` this ${period}` : ""}.${needs ? ` This run needs ${needs} more.` : ""}`,
   noPermission: "You can read this, but you don't have permission to act on it.",
+  inboxActionUnavailable: "This inbox item is unavailable in Slack. Open your Humagen inbox.",
+  inboxActionFailed: "The inbox item could not be updated. Try again.",
+  openConnections: "Open Connections",
+  openAlerts: "Open Alerts",
+  connectionSettingsHint: "Open Settings → Connections in Humagen.",
+  connectionAlertClosed: (title: string) => `${title} · Alert closed`,
   /**
    * What a person sees in place of the console when they are signed in and no
    * rule grants them a role: the product's name, one line, and the way out.
@@ -3580,11 +3622,10 @@ export const defaultCopy = {
      * place: it says so, and says who gives them one. A deployment that has
      * more to promise says its own, as "splash.soon" in branding.copy.
      */
-    soon: "You do not have a role in this workspace yet. Ask an admin for one.",
-    signedInAs: (name: string) => `Signed in as ${name}.`,
+    soon: "You’re signed in. A workspace admin needs to grant you access.",
     signOut: "Sign Out",
-    /** The line under the name once a person has signed out, with the way back in at the foot. */
-    signedOut: "You are signed out.",
+    /** The line under the name when there is no session, with Sign In at the foot. */
+    signedOut: "You’re not signed in.",
     signIn: "Sign In",
     /** In place of the console when the server cannot be reached, with a way to try again. */
     unreachable: "The platform is not reachable. Check your connection, then try again.",
@@ -4019,7 +4060,7 @@ export const defaultCopy = {
       dismiss: "Dismiss",
     },
   },
-  /** A conversation's approval mode, a text control under the composer (DES-057, DES-079). */
+  /** A conversation's approval mode, under the composer's + menu (DES-057, DES-079). */
   approvals: {
     /** The menu's heading, and the control's name for assistive technology. */
     label: "Approval mode",
@@ -4048,8 +4089,8 @@ export const defaultCopy = {
       `${who} set this thread to Manual. A person approves every gated action again.`,
   },
   /**
-   * Who answers a session's messages that tag no agent, as quiet text under
-   * the composer, with a menu of the three modes, a one-message escape and a
+   * Who answers a session's messages that tag no agent, with a menu of the
+   * three modes, a one-message escape and a
    * handoff to another agent (DES-093).
    */
   whoAnswers: {
@@ -4057,7 +4098,7 @@ export const defaultCopy = {
     label: "Who answers",
     /** The question over the menu's rows. */
     question: "Who answers messages that tag no agent?",
-    /** The text under the composer, in each mode. */
+    /** The current value of the Who answers row, in each mode. */
     agent: (agent: string) => `@${agent} answers`,
     decide: "Agents decide",
     named: "Only when named",
@@ -4075,6 +4116,7 @@ export const defaultCopy = {
     byDefault: "The default for this session.",
     /** The one-message escape, and what the text under the composer says while it is on. */
     postOnly: "Post the next message only",
+    cancelPostOnly: "Cancel Post Only",
     postOnlyHint: "No agent answers it, unless it tags one.",
     postOnlyOn: "Next message: posted only",
     /** The handoff's row, and the agents it lists. */
@@ -4090,7 +4132,7 @@ export const defaultCopy = {
     changed: (who: string, to: string) =>
       `${who} set who answers to ${to === "agent" ? "the session's agent" : to === "decide" ? "Agents decide" : "Only when named"}`,
     /** Under a message nothing answered because it named no agent. */
-    unanswered: "Nobody answers untagged messages here; tag an agent or change Who answers.",
+    unanswered: "This session only runs named agents. Mention one to ask it.",
   },
   /** Over Home's chat bar: the person's own project, where a conversation in no project is filed (DES-057). */
   noProject: "No project",
@@ -5592,6 +5634,12 @@ export const defaultCopy = {
    */
   workbench: {
     tabs: "Workbench",
+    coordination: {
+      title: "Who coordinates",
+      default: "Workspace default",
+      hint: "Gathers context for untagged requests and calls the specialists it needs.",
+      specialists: "Specialist threads",
+    },
     tab: {
       details: "Details",
       browser: "Browser",

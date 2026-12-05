@@ -13,13 +13,16 @@ export const BOOT_ID = "boot";
  */
 export const CARD_MARK = "clamp(6rem, 4rem + 6vw, 8.5rem)";
 
+/** The name's size and distance from the mark, as fractions of the mark's size. */
+export const CARD_NAME = 0.46;
+export const CARD_NAME_GAP = 0.09;
+
 /**
  * How far above the page's centre a title card's mark stands: half of what
- * stands under it (the name 0.36 mark below it and 0.54 mark tall, then 1.5rem
- * and the line's two lines of 1.5rem). The first paint's mark lands there, so
- * a card continues from its last frame and nothing jumps.
+ * stands under it (the name and its gap, then 1rem and two lines of 1.5rem).
+ * The first paint's mark lands there so the card can continue from it.
  */
-export const CARD_LIFT = "calc(var(--splash-mark) * 0.45 + 2.25rem)";
+export const CARD_LIFT = `calc(var(--splash-mark) * ${(CARD_NAME + CARD_NAME_GAP) / 2} + 2rem)`;
 
 /** How long the overlay takes to go, in milliseconds. */
 export const BOOT_LEAVE_MS = 160;

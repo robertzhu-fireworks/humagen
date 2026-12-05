@@ -211,8 +211,13 @@ func NewHTTP(cfg HTTPConfig) (*HTTP, error) {
 	if client == nil {
 		client = &http.Client{Timeout: DefaultHTTPTimeout}
 	}
-	return &HTTP{url: base, cfg: cfg, client: client}, nil
+	// A redirect changes the configured destination and can replay the POST body.
+	bound := *client
+	bound.CheckRedirect = refuseEmbeddingRedirect
+	return &HTTP{url: base, cfg: cfg, client: &bound}, nil
 }
+
+func refuseEmbeddingRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
 // Dimensions is the configured width.
 func (h *HTTP) Dimensions() int { return h.cfg.Dimensions }
@@ -259,7 +264,7 @@ func (h *HTTP) batch(ctx context.Context, texts []string) ([][]float32, error) {
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.url, bytes.NewReader(raw))
 	if err != nil {
-		return nil, fmt.Errorf("knowledge: embedding request: %w", err)
+		return nil, fmt.Errorf("%w: invalid embedding endpoint", ErrEmbedding)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
@@ -269,23 +274,27 @@ func (h *HTTP) batch(ctx context.Context, texts []string) ([][]float32, error) {
 
 	resp, err := h.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("knowledge: embedding request to %s: %w", h.url, err)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("%w: embedding transport failed", ErrEmbedding)
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		// The provider can echo input or credentials in its body and status text.
+		return nil, fmt.Errorf("%w: embedding HTTP status %d", ErrEmbedding, resp.StatusCode)
+	}
 	payload, err := io.ReadAll(io.LimitReader(resp.Body, maxEmbeddingResponse))
 	if err != nil {
-		return nil, fmt.Errorf("knowledge: read embedding response: %w", err)
-	}
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		// The provider's message is the only thing that says whether this
-		// was a bad key, an unknown model or a rate limit, so it is kept,
-		// shortened. The request, which holds the key, is not.
-		return nil, fmt.Errorf("knowledge: embedding request to %s: %s: %s", h.url, resp.Status, snippet(payload))
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("%w: read embedding response", ErrEmbedding)
 	}
 
 	var decoded embeddingResponse
 	if err := json.Unmarshal(payload, &decoded); err != nil {
-		return nil, fmt.Errorf("knowledge: decode embedding response: %w", err)
+		return nil, fmt.Errorf("%w: decode embedding response", ErrEmbedding)
 	}
 	if len(decoded.Data) != len(texts) {
 		return nil, fmt.Errorf("knowledge: embedding response has %d vectors for %d inputs", len(decoded.Data), len(texts))
@@ -305,16 +314,4 @@ func (h *HTTP) batch(ctx context.Context, texts []string) ([][]float32, error) {
 		out[d.Index] = d.Embedding
 	}
 	return out, nil
-}
-
-func snippet(b []byte) string {
-	const limit = 300
-	s := strings.Join(strings.Fields(string(b)), " ")
-	if len(s) > limit {
-		s = strings.ToValidUTF8(s[:limit], "") + "..."
-	}
-	if s == "" {
-		return "(empty body)"
-	}
-	return s
 }

@@ -1,7 +1,7 @@
 import { defaultCopy } from "@humagen/components";
 import type { HumanActivityInput, HumanActivityRecord, ResponseState } from "@humagen/core";
 import { DiffIcon, ListChecksIcon, MonitorIcon, TerminalIcon } from "@humagen/renderweb";
-import { type ComponentType, createContext, useContext } from "react";
+import { type ComponentType, createContext, type ReactNode, useContext } from "react";
 import type { Run } from "./adapter.ts";
 import { lazyView } from "./lazy.tsx";
 import type { PaneTab } from "./pane.ts";
@@ -58,6 +58,8 @@ export interface WorkbenchTabProps extends WorkbenchSession {
   openWorkspace?: (tab: PaneTab) => void;
   /** What the session was set up with before its first message: its environment and repositories. */
   chosen?: { environment?: string; repos?: string[] };
+  handoff?: ReactNode;
+  specialists?: readonly { id: string; agent: string }[];
   /**
    * Records something the reader did by hand in the tab. It shows above the
    * composer and goes with their next message; nothing is sent before that.

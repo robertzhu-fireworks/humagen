@@ -289,13 +289,17 @@ test("Home holds settings and approval mode in its composer and applies Auto onc
   const bar = screen.getByRole("form", { name: "Message" });
   assert.deepEqual(within(bar).queryAllByRole("button", { name: /project/i }), []);
   assert.ok(within(bar).getByRole("button", { name: defaultCopy.chat.plus }));
-  fireEvent.click(within(bar).getByRole("button", { name: "Approval mode: Manual" }));
+  const plusMenu = await settings();
+  pane(plusMenu, "approval");
   // The control opens a menu of the modes; Auto is picked from it.
   await screen.findByRole("menu", { name: "Approval mode" });
   const auto = document.querySelector<HTMLElement>('[data-approval-option="auto"]');
   assert.ok(auto, "the menu has no Auto row");
   fireEvent.click(auto);
-  assert.ok(within(bar).getByRole("button", { name: "Approval mode: Auto" }));
+  assert.equal(auto.getAttribute("aria-checked"), "true");
+  fireEvent.keyDown(auto, { key: "Escape" });
+  assert.match(plusMenu.querySelector('[data-pane-row="approval"]')?.textContent ?? "", /Auto/);
+  fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
   assert.ok(!net?.seen.some((s) => s.method === "PUT"), "nothing is saved before the session");
   fireEvent.change(box(), { target: { value: "Plan the launch" } });
   fireEvent.keyDown(box(), { key: "Enter" });
@@ -1558,7 +1562,7 @@ test("composer only, as a project's page draws it: no greeting, its own words, a
   assert.deepEqual(started?.body, { project: "Globex", text: "Draft the renewal note" });
 });
 
-test("the project picked in the settings menu files the first message there, and the composer keeps its approval control during the transition", async () => {
+test("the project picked in the settings menu files the first message there, and the composer keeps its plus control during the transition", async () => {
   const { opened } = openChat(workspace("lead"), {
     projects: [globex],
     personalProject: "Personal",
@@ -1582,7 +1586,7 @@ test("the project picked in the settings menu files the first message there, and
   // What the conversation's loading screen draws in the bar's place: the bar and its footer together.
   const left_behind = takeDeparture();
   assert.ok(left_behind, "Home remembered its bar as it left");
-  assert.match(left_behind.html, /data-approval-mode=/);
+  assert.match(left_behind.html, /data-plus-button/);
   assert.doesNotMatch(left_behind.html, /data-layer="ai-notice"/);
   assert.match(left_behind.html, /humagen-composer-row/);
 });

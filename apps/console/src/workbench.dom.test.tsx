@@ -69,6 +69,32 @@ const tab = (id: WorkbenchTab["id"], more: Partial<WorkbenchTab> = {}): Workbenc
   view: id === "details" ? DetailsTab : Probe,
   ...more,
 });
+test("Workbench links to each specialist's own conversation", () => {
+  render(
+    <SessionWorkbench
+      runs={[]}
+      thread={thread}
+      view={{ panel: "details" }}
+      onView={() => {}}
+      onClose={() => {}}
+      tabs={[tab("details")]}
+      specialists={[
+        { id: "s_ops", agent: "ops" },
+        { id: "s_cost", agent: "cost-analyst" },
+      ]}
+    />,
+  );
+  const list = screen.getByRole("list", { name: words.coordination.specialists });
+  assert.equal(
+    within(list).getByRole("link", { name: "Ops" }).getAttribute("href"),
+    "/messages/s_ops",
+  );
+  assert.equal(
+    within(list).getByRole("link", { name: "Cost Analyst" }).getAttribute("href"),
+    "/messages/s_cost",
+  );
+});
+
 const fake: WorkbenchTab[] = [
   tab("details"),
   tab("browser", { available: () => false }),

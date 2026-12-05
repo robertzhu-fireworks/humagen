@@ -1,13 +1,15 @@
 package platform
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
 	"github.com/urmzd/humagen/pkg/library"
+	"github.com/urmzd/humagen/pkg/projects"
 )
 
-// Every workspace starts with skill-creator and agent-creator, published, so
+// Every workspace starts with the shipped skills, published, so
 // the chat bar's / menu has commands before anyone writes a skill. It follows the shipped
 // text until a person revises it, and a platform that ships nothing adds none.
 func TestBuiltinSkillsShipOnceAndYieldToAPersonsRevision(t *testing.T) {
@@ -33,8 +35,8 @@ func TestBuiltinSkillsShipOnceAndYieldToAPersonsRevision(t *testing.T) {
 		names = append(names, d.Name)
 	}
 	slices.Sort(names)
-	if err != nil || !slices.Equal(names, []string{"agent-creator", "skill-creator"}) {
-		t.Fatalf("published = %v, %v; want agent-creator and skill-creator", names, err)
+	if want := []string{"agent-creator", "recover-context", "skill-creator", "verify-work", "write-handoff"}; err != nil || !slices.Equal(names, want) {
+		t.Fatalf("published = %v, %v; want %v", names, err, want)
 	}
 
 	// A person's revision is theirs: the next start leaves it as they wrote it.
@@ -57,5 +59,62 @@ func TestBuiltinSkillsShipOnceAndYieldToAPersonsRevision(t *testing.T) {
 	}
 	if history, err := bare.SkillLibrary.History("acme", scope, "skill-creator"); err != nil || len(history) != 0 {
 		t.Fatalf("a platform that ships nothing has %d revisions, %v; want none", len(history), err)
+	}
+}
+
+func TestBuiltinSkillsKeepAFullWorkspaceUsable(t *testing.T) {
+	p, _ := configured(t, Config{ShipBuiltins: true})
+	scope := library.Scope{Kind: "workspace"}
+	for i := range library.MaxSkills {
+		skill := library.Definition{Skill: projects.Skill{
+			Name:         fmt.Sprintf("workspace-skill-%d", i),
+			Description:  "A skill from before the upgrade.",
+			Instructions: "Read the attached files.",
+		}}
+		if _, err := p.SkillLibrary.Draft("acme", "ana", scope, skill, 0, nil, p.now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := p.EnsureBuiltins(t.Context(), "acme"); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := p.SkillLibrary.List("acme", scope)
+	if err != nil || len(got) != library.MaxSkills {
+		t.Fatalf("library has %d skills, %v; want %d", len(got), err, library.MaxSkills)
+	}
+	for _, skill := range got {
+		if skill.By != "ana" {
+			t.Fatalf("skill %s was replaced by %s", skill.Name, skill.By)
+		}
+	}
+}
+
+func TestBuiltinSkillsKeepASkillAtItsRevisionLimit(t *testing.T) {
+	p, _ := configured(t, Config{ShipBuiltins: true})
+	const tenant = "acme"
+	scope := library.Scope{Kind: "workspace"}
+	previous := library.Definition{Skill: projects.Skill{
+		Name:         "verify-work",
+		Description:  "Check the saved work.",
+		Instructions: "Read the saved file and check the result.",
+	}}
+	for i := range library.MaxVersions {
+		r, err := p.SkillLibrary.Draft(tenant, builtinSkillOwner, scope, previous, i, nil, p.now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := p.publishBuiltinSkill(tenant, scope, r.Name, r.Version); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := p.EnsureBuiltins(t.Context(), tenant); err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err := p.SkillLibrary.Published(tenant, scope, previous.Name)
+	if err != nil || !ok || got.Version != library.MaxVersions || got.Instructions != previous.Instructions {
+		t.Fatalf("published at capacity: version=%d, instructions=%q, found=%v, err=%v", got.Version, got.Instructions, ok, err)
+	}
+	if _, ok, err := p.SkillLibrary.Published(tenant, scope, "write-handoff"); err != nil || !ok {
+		t.Fatalf("later skill was not seeded: found=%v, err=%v", ok, err)
 	}
 }

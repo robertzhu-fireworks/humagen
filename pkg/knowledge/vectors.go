@@ -94,7 +94,7 @@ func (d *denseIndex) query(text string) ([]float32, string) {
 	defer cancel()
 	v, err := d.embedder.Embed(ctx, []string{text})
 	if err != nil || len(v) != 1 || len(v[0]) != d.embedder.Dimensions() {
-		d.log.Warn("knowledge: query not embedded; searching lexically", "model", d.model, "err", err)
+		d.log.Warn("knowledge: query not embedded; searching lexically", "model", d.model)
 		return nil, ""
 	}
 	return v[0], d.model
@@ -112,7 +112,7 @@ func (s *Store) index(ctx context.Context, d *denseIndex) {
 		}
 		if err := s.sweep(ctx, d); err != nil && ctx.Err() == nil {
 			// Left for the next sweep; search stays lexical for these passages.
-			d.log.Warn("knowledge: passages not embedded; will retry", "model", d.model, "err", err)
+			d.log.Warn("knowledge: passages not embedded; will retry", "model", d.model)
 		}
 	}
 }
@@ -139,6 +139,10 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 			if err != nil {
 				return err
 			}
+			// This background worker has no reader's upstream authorization.
+			if src.RequiresUpstreamRead() {
+				continue
+			}
 			for _, doc := range src.docs {
 				var texts []string
 				pending := false
@@ -153,6 +157,13 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 				}
 				if ctx.Err() != nil {
 					return errStop
+				}
+				latest, _, err := s.meta(tenant, meta.Name)
+				if errors.Is(err, ErrNotFound) || err == nil && latest.RequiresUpstreamRead() {
+					break
+				}
+				if err != nil {
+					return err
 				}
 				bctx, cancel := context.WithTimeout(ctx, batchTimeout)
 				vectors, err := d.embedder.Embed(bctx, texts)
@@ -190,6 +201,9 @@ func (s *Store) keepVectors(tenant, name string, seq int64, texts []string, mode
 		}
 		if err != nil {
 			return err
+		}
+		if src.RequiresUpstreamRead() {
+			return nil
 		}
 		have, err := s.kept.Lookup(tenant, textKey(name, seq))
 		if errors.Is(err, state.ErrNotFound) {

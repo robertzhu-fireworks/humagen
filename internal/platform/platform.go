@@ -1359,7 +1359,17 @@ func (p *Platform) call(ctx context.Context, tenant, runID string, req call.Requ
 	if _, err := p.recordHandoff(parent, req, tag, prepared); err != nil {
 		return runs.Run{}, err
 	}
+	var finish func(bool)
+	if coordinatorCall, _ := ctx.Value(specialistCallKey{}).(bool); coordinatorCall && p.isEntry(rev) {
+		ctx, finish, err = p.specialistSession(ctx, parent, req, runtime.RunID(tenant, tag.ID))
+		if err != nil {
+			return runs.Run{}, err
+		}
+	}
 	child, err := p.Invoke(ctx, tag)
+	if finish != nil {
+		finish(err == nil)
+	}
 	if err != nil {
 		return runs.Run{}, err
 	}

@@ -75,6 +75,7 @@ func (p *Platform) agentTool(parent runtime.Request, report func(event.Action) e
 				return "", errors.New("agent calls are not available here")
 			}
 			ctx = context.WithValue(ctx, agentCallReportKey{}, report)
+			ctx = context.WithValue(ctx, specialistCallKey{}, true)
 			out, err := def.Call(ctx, SystemCall{Who: p.runPrincipal(run.Tenant, run.Actor), Message: message, Run: parent.RunID, ToolUseID: id}, raw)
 			if err != nil {
 				return "", err

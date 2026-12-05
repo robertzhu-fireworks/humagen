@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defaultCopy } from "@humagen/components";
-import { MarkIntro } from "@humagen/web/MarkIntro";
+import { MarkIntro, markIntroRest } from "@humagen/web/MarkIntro";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { Me } from "./api.ts";
 import { CARD_LIFT, CARD_MARK } from "./boot.ts";
 import { bootMarkup } from "./bootPage.ts";
 import { brandCopy, servedBranding } from "./branding.ts";
@@ -15,11 +14,6 @@ import { SignedOut, TitleCard } from "./TitleCard.tsx";
 // The signed-out card plays its intro once the code is read, as the console reads it on Sign Out.
 await TitleIntro.preload();
 
-const nell = {
-  principal: { subject: "mock-nobody", tenant: "default", kind: "user", name: "Nell Nobody" },
-  permissions: [],
-  first_admin: false,
-} as unknown as Me;
 const noop = () => {};
 /** Every stylesheet the page carries. */
 const styles = (html: string) =>
@@ -36,7 +30,7 @@ const classesOf = (html: string, cls: string) =>
 const acme = { ...servedBranding("Acme"), logo: "/branding/logo", logo_alt: "Acme" };
 
 const splash = () =>
-  renderToStaticMarkup(<Splash me={nell} branding={servedBranding("Humagen")} onSignOut={noop} />);
+  renderToStaticMarkup(<Splash branding={servedBranding("Humagen")} onSignOut={noop} />);
 const signedOut = (props: Partial<Parameters<typeof SignedOut>[0]> = {}) =>
   renderToStaticMarkup(
     <SignedOut branding={servedBranding("Humagen")} signIn="/auth/login" {...props} />,
@@ -53,7 +47,7 @@ test("the splash names the product, says its one line, and offers the way out", 
   assert.match(html, /<h1[^>]*>Humagen<\/h1>/);
   assert.equal((html.match(/<h1/g) ?? []).length, 1, "the name is one heading, not two");
   assert.ok(text(html).includes(defaultCopy.splash.soon), "the line is not on the page");
-  assert.match(text(html), /Signed in as Nell Nobody\./);
+  assert.doesNotMatch(text(html), /Signed in as/);
   assert.match(html, /<button[^>]*>Sign Out<\/button>/);
 });
 
@@ -99,23 +93,27 @@ test("the way out or in is at the foot from the first frame, not after the act",
   assert.match(text(signedOut()), /Sign In/);
 });
 
-test("the name is revealed by a line that is drawn and then turns over", () => {
+test("the name arrives with the cubes and lands before the subtitle", () => {
   const html = splash();
   const css = styles(html).join("\n");
-  // The line is not read aloud, and is not on the page without the reveal's motion.
-  assert.match(html, /<span aria-hidden="true" class="splash-rule [^"]*\bopacity-0\b[^"]*"/);
-  // It is drawn first, and the name turns up as it turns over: both at one moment.
-  const drawn = Number(css.match(/splash-rule 520ms [^)]*\) (\d+)ms/)?.[1]);
-  const edge = Number(css.match(/splash-edge 620ms [^)]*\) (\d+)ms/)?.[1]);
-  const flip = Number(css.match(/splash-flip 620ms [^)]*\) (\d+)ms/)?.[1]);
-  assert.ok(drawn + 520 <= edge, `the line turns at ${edge}, before it is drawn at ${drawn + 520}`);
-  assert.equal(edge, flip, "the line and the name turn at different moments");
+  assert.doesNotMatch(html, /splash-rule|splash-flip|splash-name-mask|splash-name-panels/);
+  assert.match(
+    html,
+    /aria-hidden="true" class="splash-name-soft [^"]*hidden[^"]*motion-safe:block[^"]*"/,
+  );
+  const [, duration, start] = css.match(/splash-arrive (\d+)ms [^)]*\) (\d+)ms/) ?? [];
+  const [, settleDuration, settleStart] = css.match(/splash-settle (\d+)ms [^)]*\) (\d+)ms/) ?? [];
+  const subtitle = Number(css.match(/splash-rise \d+ms [^)]*\) (\d+)ms/)?.[1]);
+  assert.equal(Number(start), markIntroRest);
+  assert.equal(start, settleStart);
+  assert.equal(duration, settleDuration);
+  assert.ok(Number(start) + Number(duration) < subtitle);
 });
 
 test("nothing moves on the splash for someone who asked for less motion", () => {
   for (const html of [splash(), signedOut()]) {
     // The reveal's own stylesheet; the act's is MarkIntro's, checked with it (mark-acts.test.ts).
-    const block = styles(html).find((b) => b.includes("splash-rule")) ?? "";
+    const block = styles(html).find((b) => b.includes("splash-arrive")) ?? "";
     const query = "@media (prefers-reduced-motion: no-preference) {";
     const start = block.indexOf(query);
     assert.ok(start >= 0);
@@ -135,13 +133,17 @@ test("a card that waits on a person after the intro moves nothing at all", () =>
     markless: signedOut({ markless: true }),
   })) {
     assert.equal(styles(html).length, 0, `${name} carries a stylesheet`);
-    assert.doesNotMatch(html, /splash-(rule|name|soon|foot)/, `${name} has a part that moves`);
+    assert.doesNotMatch(
+      html,
+      /class="(?:[^"]*\s)?splash-(?:card|name(?:-flight|-soft)?|soon)(?=[\s"])/,
+      `${name} has a part that moves`,
+    );
   }
 });
 
 test("a workspace with its own logo shows that logo, still, and never Humagen's mark", () => {
   for (const [name, html] of Object.entries({
-    splash: renderToStaticMarkup(<Splash me={nell} branding={acme} onSignOut={noop} />),
+    splash: renderToStaticMarkup(<Splash branding={acme} onSignOut={noop} />),
     signedOut: signedOut({ branding: acme }),
   })) {
     assert.match(html, /<img[^>]*src="\/branding\/logo"/, `${name} has no logo`);
@@ -161,7 +163,7 @@ test("a logo fills the mark's place: an SVG at its size, a raster no larger than
     for (const html of [
       signedOut({ branding: b }),
       unreachable(b),
-      renderToStaticMarkup(<Splash me={nell} branding={b} onSignOut={noop} />),
+      renderToStaticMarkup(<Splash branding={b} onSignOut={noop} />),
     ]) {
       // In the mark's own place, centred, in its own proportions.
       assert.match(
@@ -211,21 +213,6 @@ test("a logo that cannot be drawn leaves its place empty, never Humagen's mark",
   }
 });
 
-test("a person with no name is named by their address, then by their subject", () => {
-  const by = (principal: object) =>
-    text(
-      renderToStaticMarkup(
-        <Splash
-          me={{ ...nell, principal: { ...nell.principal, name: undefined, ...principal } } as Me}
-          branding={servedBranding("Humagen")}
-          onSignOut={noop}
-        />,
-      ),
-    );
-  assert.match(by({ email: "nell@example.test" }), /Signed in as nell@example\.test\./);
-  assert.match(by({}), /Signed in as mock-nobody\./);
-});
-
 test("signed out, the card says so and the way back in is there from the start", () => {
   const html = signedOut({ signIn: "/auth/login?return_to=%2F" });
   assert.match(html, /<h1[^>]*>Humagen<\/h1>/);
@@ -248,7 +235,7 @@ test("every title card stands on one centre line, at one size and one spacing", 
     page: html.match(/<main class="([^"]*)" style="([^"]*)"/)?.slice(1),
     mark: html.match(/<span class="(grid size-\[var\(--splash-mark\)\][^"]*)"/)?.[1],
     name: classesOf(html, "text-\\[calc")
-      .replace(/\bsplash-name\b/, "")
+      .replace(/^splash-name\s+/, "")
       .trim(),
     line: html
       .match(/<p class="([^"]*)"/)?.[1]
