@@ -89,7 +89,6 @@ import { ConversationActivity, ResponseActivityPanel } from "./ResponseActivity.
 import { RunFeedbackHost } from "./RunFeedback.tsx";
 import { useRunStop } from "./RunStop.tsx";
 import { useOnView, useRunTurn } from "./Runs.tsx";
-import { mentionsIn } from "./tags.ts";
 import { traceSource } from "./responseSource.ts";
 import { pullReview } from "./review-pins.ts";
 import { followRoom } from "./roomFollow.ts";
@@ -120,6 +119,7 @@ import { sessionPage } from "./sessionAdapter.ts";
 import { type Alert, openAlert } from "./sessionCenter.ts";
 import { useSessionOptions } from "./sessionOptions.ts";
 import { useItemStops, useSessionBackground, useSessionStop } from "./stops.tsx";
+import { mentionsIn } from "./tags.ts";
 import { topicsOf } from "./topics.ts";
 import { mergeTurns } from "./turns.ts";
 import {
