@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.259.0 -->
+## 0.259.0 (2026-12-05)
+
+### Features
+
+- **console**: clarify run decisions and Workspace assignments (#759) ([6f2bcc9](https://github.com/urmzd/humagen/commit/6f2bcc90680c0e6ef5c21e23f2b7eed7fbd982cc))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.258.1...v0.259.0)
+
+
 <!-- sr:release 0.258.1 -->
 ## 0.258.1 (2026-12-05)
 
