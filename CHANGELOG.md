@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.257.1 -->
+## 0.257.1 (2026-12-05)
+
+### Bug Fixes
+
+- **privacy**: check source eligibility before embedding data (#719) ([d31517d](https://github.com/urmzd/humagen/commit/d31517db25730aa843c5ee4adb6615b28b03773d))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.257.0...v0.257.1)
+
+
 <!-- sr:release 0.257.0 -->
 ## 0.257.0 (2026-12-04)
 
