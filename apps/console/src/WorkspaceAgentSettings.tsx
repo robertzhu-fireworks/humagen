@@ -22,7 +22,6 @@ import { useState } from "react";
 import type { AutomationRule } from "../../../packages/client/src/generated/types.ts";
 import type { Revision, Settings } from "./api.ts";
 import { agentShown } from "./branding.ts";
-import { DataTable } from "./DataTable.tsx";
 import { href, type Route } from "./route.ts";
 import { SettingsFormRow } from "./SettingsFormRow.tsx";
 import { AgentMark } from "./ui.tsx";
@@ -81,19 +80,19 @@ function Requirements({
         ? words.chooseEligible
         : undefined;
   return (
-    <Collapsible className="group/requirements">
+    <Collapsible className="group/requirements w-full border-t border-aui-border">
       <CollapsibleTrigger asChild>
         <Button
           variant="ghost"
           size="sm"
-          className="-ml-2 focus-visible:border-aui-fg focus-visible:ring-0"
+          className="w-full min-w-0 justify-between rounded-t-none px-3 font-normal text-aui-muted group-data-[state=open]/requirements:rounded-b-none hover:text-aui-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg focus-visible:ring-0"
         >
-          <ChevronRightIcon className="transition-transform group-data-[state=open]/requirements:rotate-90" />
           {words.requirements}
+          <ChevronRightIcon className="size-4 opacity-60 transition-transform group-data-[state=open]/requirements:rotate-90" />
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className="flex flex-col gap-3 rounded-aui border border-aui-border p-3">
+        <div className="flex flex-col gap-3 border-t border-aui-border p-3">
           <div className="flex items-center justify-between gap-3">
             <Label htmlFor={`${id}-instructions`}>{words.requireInstructions}</Label>
             <Switch
@@ -155,55 +154,79 @@ export function WorkspaceAgentSettings({
     { label: words.workspace, agents: workspace },
   ];
   return (
-    <>
+    <section aria-labelledby="agent-assignments" className="min-w-0">
+      <h2 id="agent-assignments" className="mb-3 font-medium text-aui-base">
+        {words.assignments}
+      </h2>
       {platform.length > 0 && (
-        <section className="min-w-0">
-          <h2 className="mb-2 font-medium text-aui-sm">{words.title}</h2>
-          <DataTable
-            label={words.title}
-            rows={platform.sort(
+        <section aria-labelledby="platform-roles" className="mb-3">
+          <h3
+            id="platform-roles"
+            className="border-b border-aui-border pb-2 text-aui-xs font-medium text-aui-muted"
+          >
+            {words.platformRoles}
+          </h3>
+          {platform
+            .slice()
+            .sort(
               (a, b) =>
                 Number(role(b) === words.coordinator) - Number(role(a) === words.coordinator),
-            )}
-            rowKey={({ spec }) => spec.name}
-            columns={[
-              {
-                name: words.agent,
-                cell: (agent) => (
-                  <span className="flex min-w-0 items-center gap-2">
-                    <AgentMark name={agent.spec.name} size={16} />
-                    <span className="min-w-0">
-                      <span className="block truncate">{role(agent)}</span>
-                      <span className="block truncate text-aui-xs text-aui-muted">
-                        {agentShown(agent.spec.name)}
-                      </span>
-                    </span>
-                  </span>
-                ),
-              },
-              {
-                name: words.model,
-                cell: ({ spec }) => (
-                  <span className="block max-w-32 truncate sm:max-w-56" title={spec.model}>
-                    {spec.model || words.unconfigured}
-                  </span>
-                ),
-              },
-            ]}
-            link={({ spec }) => {
+            )
+            .map((agent) => {
+              const { spec } = agent;
+              const id = `workspace-platform-${spec.name}`;
+              const name = agentShown(spec.name);
               const route: Route = { page: "agent", name: spec.name, tab: "model" };
-              return {
-                href: href(route),
-                onOpen: onNavigate ? () => onNavigate(route) : undefined,
-              };
-            }}
-          />
+              return (
+                <SettingsFormRow key={spec.name} id={id} label={role(agent)} link>
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="h-auto min-h-9 w-full min-w-0 justify-start gap-2 px-3 py-2 text-left font-normal focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg focus-visible:ring-0"
+                  >
+                    <a
+                      id={id}
+                      href={href(route)}
+                      aria-label={words.modelSettings(name)}
+                      onClick={(event) => {
+                        if (
+                          !onNavigate ||
+                          event.button !== 0 ||
+                          event.metaKey ||
+                          event.ctrlKey ||
+                          event.shiftKey ||
+                          event.altKey
+                        )
+                          return;
+                        event.preventDefault();
+                        onNavigate(route);
+                      }}
+                    >
+                      <AgentMark name={spec.name} size={16} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{name}</span>
+                        <span
+                          className="block truncate text-aui-xs text-aui-muted"
+                          title={spec.model}
+                        >
+                          {spec.model || words.unconfigured}
+                        </span>
+                      </span>
+                      <ChevronRightIcon className="size-4 opacity-60" />
+                    </a>
+                  </Button>
+                </SettingsFormRow>
+              );
+            })}
         </section>
       )}
       <section aria-labelledby="automation-assignments">
-        <h2 id="automation-assignments" className="font-medium text-aui-sm">
+        <h3
+          id="automation-assignments"
+          className="border-b border-aui-border pb-2 text-aui-xs font-medium text-aui-muted"
+        >
           {words.automations}
-        </h2>
+        </h3>
         {assignments.map(({ key, id, copy }) => {
           const control = `workspace-${id}-agent`;
           const configured = value[key];
@@ -215,7 +238,7 @@ export function WorkspaceAgentSettings({
           }));
           return (
             <SettingsFormRow key={key} id={control} label={copy.label} description={copy.hint}>
-              <div className="flex min-w-0 flex-col items-start gap-1">
+              <div className="min-w-0 rounded-md border border-input bg-aui-surface">
                 <Select
                   value={configured || "none:"}
                   disabled={!canEdit}
@@ -224,7 +247,7 @@ export function WorkspaceAgentSettings({
                   <SelectTrigger
                     id={control}
                     aria-describedby={`${control}-hint`}
-                    className="w-full min-w-0 focus-visible:border-aui-fg focus-visible:ring-0"
+                    className="w-full min-w-0 rounded-b-none border-0 px-3 shadow-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg focus-visible:ring-0 dark:bg-transparent"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -253,7 +276,7 @@ export function WorkspaceAgentSettings({
                   </SelectContent>
                 </Select>
                 {current && !eligible(current, rule) && (
-                  <p className="text-aui-xs text-aui-muted">{words.assignmentPaused}</p>
+                  <p className="px-3 pb-2 text-aui-xs text-aui-muted">{words.assignmentPaused}</p>
                 )}
                 <Requirements
                   key={JSON.stringify(rule)}
@@ -286,6 +309,6 @@ export function WorkspaceAgentSettings({
           </SettingsFormRow>
         )}
       </section>
-    </>
+    </section>
   );
 }

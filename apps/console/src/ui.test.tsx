@@ -377,7 +377,7 @@ test("waiting on a person is the warning amber in the stylesheets, never the acc
   );
   assert.equal(rails.length, 6, "three parts of a card, and three of a batch");
   for (const { selector, body } of rails) {
-    assert.match(body, /var\(--aui-warn\)/, selector.trim());
+    assert.match(body, /box-shadow:\s*inset 2px 0 0 var\(--aui-warn\)/, selector.trim());
     assert.doesNotMatch(body, /var\(--aui-accent\)/, selector.trim());
   }
 });

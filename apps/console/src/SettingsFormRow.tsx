@@ -10,6 +10,7 @@ export const settingHint = "text-aui-sm text-aui-muted";
 export function SettingsFormRow({
   id,
   label,
+  link = false,
   description,
   icon,
   compact,
@@ -17,6 +18,8 @@ export function SettingsFormRow({
 }: {
   id: string;
   label: string;
+  /** Use plain text when the control is a link, which cannot have a form label. */
+  link?: boolean;
   description?: string;
   icon?: ReactNode;
   compact?: boolean;
@@ -29,9 +32,13 @@ export function SettingsFormRow({
       <div className="flex min-w-0 flex-1 items-start gap-3">
         {icon && <span className="mt-1 shrink-0 text-aui-muted">{icon}</span>}
         <div className="min-w-0">
-          <Label htmlFor={id} className={`min-h-7 ${settingName}`}>
-            {label}
-          </Label>
+          {link ? (
+            <p className={`flex min-h-7 items-center ${settingName}`}>{label}</p>
+          ) : (
+            <Label htmlFor={id} className={`min-h-7 ${settingName}`}>
+              {label}
+            </Label>
+          )}
           {description && (
             <p id={`${id}-hint`} className={`mt-1 max-w-[60ch] ${settingHint}`}>
               {description}
