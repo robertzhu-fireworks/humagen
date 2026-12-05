@@ -683,10 +683,7 @@ test("Projects groups by project, folds an empty one to No conversations, and ca
   assert.equal(list.getAllByRole("link", { name: /^Launch task/ }).length, 5);
   fireEvent.click(list.getByRole("button", { name: "See All (7)" }));
   assert.equal(list.getAllByRole("link", { name: /^Launch task/ }).length, 7);
-  assert.equal(
-    list.getByRole("link", { name: /^Ops$/ }).getAttribute("href"),
-    "/projects/Ops",
-  );
+  assert.equal(list.getByRole("link", { name: /^Ops$/ }).getAttribute("href"), "/projects/Ops");
   const toggle = list.getByRole("button", { name: "Expand Ops conversations" });
   assert.equal(toggle.getAttribute("aria-expanded"), "false", "an empty project starts folded");
   fireEvent.click(toggle);

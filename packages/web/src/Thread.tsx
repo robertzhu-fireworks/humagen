@@ -1,3 +1,4 @@
+import { DirectDecisionControls } from "@humagen/components";
 import {
   forwardRef,
   type ReactNode,
@@ -6,7 +7,6 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import { DirectDecisionControls } from "@humagen/components";
 import { LatestButton, useLatest } from "./Latest.tsx";
 import { TurnRail, type TurnRailEntry } from "./TurnRail";
 
