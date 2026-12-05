@@ -791,6 +791,10 @@ func (h hidden) value(path, param string) (string, bool) {
 		return "p1", true
 	case "question":
 		return "q1", true
+	case "run":
+		if prefix("/api/projects/{name}/action-items/") {
+			return h.run, h.run != ""
+		}
 	case "pad":
 		return h.scratchpad, true
 	case "mid":
