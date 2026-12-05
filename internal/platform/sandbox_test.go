@@ -319,6 +319,32 @@ func TestStorageLimit(t *testing.T) {
 	}
 }
 
+func TestStorageLimitChargesEmptyPublications(t *testing.T) {
+	p := start(t, call.Limits{})
+	_, req := turn(t, p, "api-1", "")
+	if _, err := p.Policies.Put(tenant, policy.Policy{
+		Scope: policy.Scope{Kind: policy.Tenant}, Period: policy.Day, MaxStorage: 2, Action: policy.Block,
+	}, "test", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"empty-a.txt", "empty-b.txt", "empty-c.txt"} {
+		if _, err := use(t, p, req, platform.ToolFileWrite, map[string]any{"path": name, "content": ""}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"empty-a.txt", "empty-b.txt"} {
+		if _, err := use(t, p, req, platform.ToolPublish, map[string]any{"path": name}); err != nil {
+			t.Fatalf("publish %s = %v", name, err)
+		}
+	}
+	if _, err := use(t, p, req, platform.ToolPublish, map[string]any{"path": "empty-c.txt"}); !errors.Is(err, platform.ErrStorage) {
+		t.Fatalf("third empty publish = %v, want storage limit", err)
+	}
+	if u := artifactUsage(t, p, tenant); u.Bytes != 2 || u.Count != 2 {
+		t.Fatalf("empty publication usage = %+v", u)
+	}
+}
+
 func TestSandboxRetention(t *testing.T) {
 	p := start(t, call.Limits{})
 	old, oldReq := turn(t, p, "api-1", "")
