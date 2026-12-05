@@ -38,7 +38,7 @@ func (s *Server) threadRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/threads/{id}/approval", s.authed(auth.RunsWrite, s.seenThread(s.putApprovalMode)))
 	mux.HandleFunc("PUT /api/threads/{id}/who-answers", s.authed(auth.RunsWrite, s.seenThread(s.putWhoAnswers)))
 	mux.HandleFunc("GET /api/threads/{id}/reactions", s.authed(auth.RunsRead, s.seenThread(s.getMessageReactions)))
-	mux.HandleFunc("PUT /api/threads/{id}/reactions", s.authed(auth.RunsWrite, s.seenThread(s.reactToTurn)))
+	mux.HandleFunc("PUT /api/threads/{id}/reactions", s.authed(auth.RunsWrite, s.reactToTurn))
 	s.archiveRoutes(mux)
 }
 
@@ -52,6 +52,11 @@ func (s *Server) getMessageReactions(w http.ResponseWriter, r *http.Request, who
 }
 
 func (s *Server) reactToTurn(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	id := r.PathValue("id")
+	if !s.P.SeesThread(who, id) {
+		notFound(w)
+		return
+	}
 	var input struct {
 		Turn    string `json:"turn"`
 		Emoji   string `json:"emoji"`
@@ -64,7 +69,7 @@ func (s *Server) reactToTurn(w http.ResponseWriter, r *http.Request, who auth.Pr
 		fail(w, http.StatusBadRequest, "present is required")
 		return
 	}
-	if err := s.P.SetMessageReaction(who, r.PathValue("id"), input.Turn, input.Emoji, "", *input.Present); err != nil {
+	if err := s.P.SetMessageReaction(who, id, input.Turn, input.Emoji, "", *input.Present); err != nil {
 		s.problem(w, err)
 		return
 	}
