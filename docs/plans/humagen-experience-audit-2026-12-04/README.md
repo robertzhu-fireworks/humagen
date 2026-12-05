@@ -6,6 +6,8 @@ December 4, 2026 · Console, shared components, public site, and Slack preview
 
 This is the baseline for the [experience plan](../2026-12-humagen-experience.md). It follows the console from New through projects, sessions, decisions, and results. The [route inventory](routes.csv) identifies 120 route cases and their rendered headings. The [component inventory](components.csv) lists 929 JSX and component-factory definitions with source locations. It includes the console, shared packages, Slack preview, and public site. Component entries include shells and icons as well as standalone controls.
 
+The [AI UX Playground cross-check](ai-ux-playground.md) maps published patterns and skill checks to the observed Humagen screens.
+
 ## Findings to fix first
 
 | Priority | Observed | Change and acceptance |
