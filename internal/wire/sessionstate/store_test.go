@@ -11,10 +11,10 @@ import (
 	"github.com/urmzd/humagen/internal/wire/sessionstate"
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/state/statetest"
-	"github.com/urmzd/saige/flow/event"
-	"github.com/urmzd/saige/flow/session"
-	"github.com/urmzd/saige/flow/thread"
-	"github.com/urmzd/saige/flow/thread/threadtest"
+	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/saige/orchestration/session"
+	"github.com/urmzd/saige/orchestration/thread"
+	"github.com/urmzd/saige/orchestration/thread/threadtest"
 )
 
 func TestJournalConformance(t *testing.T) {
@@ -72,6 +72,40 @@ func testUsageAndBudgetReceiptsSurviveDuplicateLateChildren(t *testing.T, st sta
 		t.Fatalf("rewritten receipt: %v", err)
 	}
 }
+func TestSpecialistReservationAllowsOneTurnPerAgentAcrossReplicas(t *testing.T) {
+	statetest.Each(t, func(t *testing.T, open func(*testing.T) state.Store) {
+		db := open(t)
+		first, second := sessionstate.New(db), sessionstate.New(db)
+		ctx := t.Context()
+		const tenant = "workspace"
+		parent, err := first.Open(ctx, tenant, session.Open{Parent: "console://brief", Agent: "lead"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		child, err := first.Open(ctx, tenant, session.Open{Parent: parent.ID, Agent: "writer", Label: "specialist"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var group sync.WaitGroup
+		var accepted atomic.Int64
+		for i, store := range []*sessionstate.Store{first, second} {
+			group.Go(func() {
+				id := fmt.Sprintf("call-%d", i)
+				err := store.ReserveSpecialist(ctx, tenant, parent.ID, id, child.ID, id)
+				if err == nil {
+					accepted.Add(1)
+				} else if !errors.Is(err, session.ErrLimit) {
+					t.Errorf("reserving %s: %v", id, err)
+				}
+			})
+		}
+		group.Wait()
+		if accepted.Load() != 1 {
+			t.Fatalf("%d concurrent calls entered the specialist thread, want 1", accepted.Load())
+		}
+	})
+}
+
 func TestSessionIdentityAndAdmissionAcrossReplicas(t *testing.T) {
 	statetest.Each(t, func(t *testing.T, open func(*testing.T) state.Store) {
 		testSessionIdentityAndAdmissionAcrossReplicas(t, open(t))

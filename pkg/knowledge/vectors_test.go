@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen/internal/egressscope"
 	dense "github.com/urmzd/humagen/pkg/dense"
 	"github.com/urmzd/humagen/pkg/state"
 )
@@ -241,5 +242,82 @@ func TestVectorEncodingRoundTrips(t *testing.T) {
 	}
 	if _, ok := decodeVector("!!"); ok {
 		t.Fatal("accepted bad base64")
+	}
+}
+
+func TestUpstreamReadAndDeniedSearchSendNoEmbeddingInputs(t *testing.T) {
+	s := NewStore()
+	const query = "synthetic private search 000-00-0000"
+	_, err := s.Create("acme", "remote", "", "ana", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := SourceConfig{Mode: Indexed, Provider: "drive", Origin: "folder1", Owner: "ana"}
+	if _, err := s.Configure("acme", "remote", cfg, now); err != nil {
+		t.Fatal(err)
+	}
+	syncID, err := s.BeginSync("acme", "remote", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.CompleteSync("acme", "remote", syncID, []ImportDocument{{ID: "d1", Title: "Canary", Text: "Private passage synthetic@example.invalid"}}, "ana", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := hashing(64)
+	d := &denseIndex{embedder: e, model: e.Model()}
+	s.dense = d
+	if err := s.sweep(t.Context(), d); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Search("acme", []string{"remote"}, query, 1, ""); !errors.Is(err, ErrUpstreamRead) {
+		t.Fatal(err)
+	}
+	if _, err := s.SearchForScopes("acme", []string{"remote"}, query, 1, "", nil); !errors.Is(err, ErrNotFound) {
+		t.Fatal(err)
+	}
+	if _, err := s.Search("acme", []string{"absent"}, query, 1, ""); !errors.Is(err, ErrNotFound) {
+		t.Fatal(err)
+	}
+	if hits, err := s.Search("other", nil, query, 1, ""); err != nil || len(hits) != 0 {
+		t.Fatalf("empty corpus: %v, %v", hits, err)
+	}
+	if got := e.texts.Load(); got != 0 {
+		t.Fatalf("embedder received %d private texts", got)
+	}
+}
+
+func TestIndexRequiresCurrentSourceOwnerAuthorAndEditor(t *testing.T) {
+	for _, disabled := range []string{"", "source-owner", "author", "editor", "unknown-editor"} {
+		t.Run("disabled-"+disabled, func(t *testing.T) {
+			s := NewStore()
+			if _, err := s.Create("acme", "docs", "", "source-owner", now); err != nil {
+				t.Fatal(err)
+			}
+			doc, err := s.Add("acme", "docs", "Original", "", "Original words", "author", now)
+			if err != nil {
+				t.Fatal(err)
+			}
+			editor := "editor"
+			if disabled == "unknown-editor" {
+				editor = "" // a revision saved before editor attribution
+			}
+			if _, err := s.ReplaceForScopeBy("acme", "docs", doc.ID, "Revised", "Revised words", doc.Digest, editor, now, nil); err != nil {
+				t.Fatal(err)
+			}
+			ctx := egressscope.WithIndexOwnerCheck(t.Context(), func(_ context.Context, tenant, owner string) error {
+				if tenant != "acme" || owner == disabled {
+					return errors.New("inactive")
+				}
+				return nil
+			})
+			e := hashing(64)
+			if err := s.sweep(ctx, &denseIndex{embedder: e, model: e.Model()}); err != nil {
+				t.Fatal(err)
+			}
+			if got := e.texts.Load(); (got == 1) != (disabled == "") || got > 1 {
+				t.Fatalf("index sent %d texts", got)
+			}
+		})
 	}
 }

@@ -33,7 +33,7 @@ build:
 VERSION ?= dev
 COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo none)
 release-build:
-	pnpm --filter @humagen/console --filter @humagen/slack build
+	pnpm --filter @humagen/console --filter humagen-slack build
 	rm -rf internal/console/dist && cp -R apps/console/dist internal/console/dist
 	rm -rf internal/slackapp/dist && mkdir -p internal/slackapp/dist && cp apps/slack/dist/main.mjs internal/slackapp/dist/
 	CGO_ENABLED=0 go build -trimpath -tags "embedconsole embedslack" \
@@ -43,12 +43,12 @@ release-build:
 test:
 	go test ./... -race
 
-# The fiber upgrade test against Postgres (pgvector) from the compose
+# The orchestration upgrade test against Postgres (pgvector) from the compose
 # integration profile. Without this variable it skips. flow's own backend
 # suites run in github.com/urmzd/saige.
 integration:
-	$(COMPOSE) --profile integration up -d --wait fiber-postgres
-	FLOW_POSTGRES_TEST_URL=postgres://fiber:fiber@localhost:$${FLOW_POSTGRES_PORT:-5433}/fiber?sslmode=disable \
+	$(COMPOSE) --profile integration up -d --wait orchestration-postgres
+	HUMAGEN_RUNS_POSTGRES_TEST_URL=postgres://orchestration:orchestration@localhost:$${HUMAGEN_RUNS_POSTGRES_PORT:-5433}/orchestration?sslmode=disable \
 	go test -race -count=1 ./internal/legacy/...
 
 lint:

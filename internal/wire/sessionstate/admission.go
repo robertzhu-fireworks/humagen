@@ -7,7 +7,7 @@ import (
 	"slices"
 
 	"github.com/urmzd/humagen/pkg/state"
-	"github.com/urmzd/saige/flow/session"
+	"github.com/urmzd/saige/orchestration/session"
 )
 
 var _ session.AdmissionStore = (*Store)(nil)
@@ -74,6 +74,33 @@ func (s *Store) Reserve(ctx context.Context, tenant, parent, call, child string,
 		return append(rows, session.Reservation{Call: call, Child: child}), nil
 	})
 }
+
+// ReserveSpecialist keeps one active turn per specialist session across workers.
+func (s *Store) ReserveSpecialist(ctx context.Context, tenant, parent, call, child, run string) error {
+	c, err := s.Get(ctx, tenant, child)
+	if err != nil {
+		return err
+	}
+	if c.Key.Parent != parent || call == "" || run == "" {
+		return session.ErrInvalid
+	}
+	return s.updateReservations(ctx, tenant, parent, func(rows []session.Reservation) ([]session.Reservation, error) {
+		for _, row := range rows {
+			if row.Child != child {
+				continue
+			}
+			if row.Call == call && row.Run == run {
+				return rows, nil
+			}
+			return nil, session.ErrLimit
+		}
+		if len(rows) >= 64 {
+			return nil, session.ErrLimit
+		}
+		return append(rows, session.Reservation{Call: call, Child: child, Run: run}), nil
+	})
+}
+
 func (s *Store) BindReservation(ctx context.Context, tenant, parent, call, run string) error {
 	if run == "" {
 		return session.ErrInvalid

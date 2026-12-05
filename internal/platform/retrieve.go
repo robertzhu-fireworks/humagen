@@ -11,9 +11,9 @@ import (
 
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/operations"
-	"github.com/urmzd/saige/flow/event"
-	"github.com/urmzd/saige/flow/runtime"
-	"github.com/urmzd/saige/flow/turn/native"
+	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/saige/orchestration/runtime"
+	"github.com/urmzd/saige/orchestration/turn/native"
 
 	"github.com/urmzd/humagen/pkg/knowledge"
 )
@@ -22,7 +22,7 @@ import (
 const passagesPerTurn = 6
 
 // knowledgeFor grounds a turn in the workspace's knowledge: the sources the
-// agent's pinned revision names, searched in the run's own tenant. fiber
+// agent's pinned revision names, searched in the run's own tenant. orchestration
 // calls it once per run, so a run never reads another tenant's corpus. An
 // agent that names no sources retrieves nothing.
 func (p *Platform) knowledgeFor(tenant string, sources []string) native.Retriever {
@@ -92,7 +92,7 @@ type retriever struct {
 }
 
 // Retrieve finds the passages a turn's input matches and assembles them as
-// the prompt fiber prepends, each labelled so the citations it emits line up
+// the prompt orchestration prepends, each labelled so the citations it emits line up
 // with what the model saw.
 func (r retriever) Retrieve(ctx context.Context, query string) (out *ragtypes.AssembledContext, err error) {
 	input := query
@@ -133,7 +133,10 @@ func (r retriever) Retrieve(ctx context.Context, query string) (out *ragtypes.As
 	if len(names) == 0 {
 		return nil, nil
 	}
-	hits, err := r.store.SearchForScopes(r.tenant, names, query, passagesPerTurn, "", r.expected)
+	if r.p != nil {
+		ctx = r.p.modelQueryContext(ctx)
+	}
+	hits, err := r.store.SearchForScopesContext(ctx, r.tenant, names, query, passagesPerTurn, "", r.expected)
 
 	switch {
 	case errors.Is(err, knowledge.ErrInvalid), errors.Is(err, knowledge.ErrNotFound):

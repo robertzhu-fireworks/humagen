@@ -32,6 +32,7 @@ var (
 	ErrInvalid  = errors.New("library: invalid")
 	ErrNotFound = errors.New("library: not found")
 	ErrConflict = errors.New("library: version conflict")
+	ErrCapacity = fmt.Errorf("%w: skill library capacity reached", ErrInvalid)
 )
 
 type Scope struct {
@@ -453,7 +454,7 @@ func (s *Store) draft(tenant, by string, scope Scope, d Definition, expected int
 				return err
 			}
 			if count >= MaxSkills {
-				return ErrInvalid
+				return ErrCapacity
 			}
 			if cv == 0 {
 				var scopes int
@@ -462,7 +463,7 @@ func (s *Store) draft(tenant, by string, scope Scope, d Definition, expected int
 					return err
 				}
 				if scopes >= MaxScopes {
-					return ErrInvalid
+					return ErrCapacity
 				}
 				o.put(tenant, scopesKey, scopes+1, sv)
 			}

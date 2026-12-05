@@ -13,7 +13,7 @@ import (
 	"github.com/urmzd/humagen/pkg/journal"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
-	"github.com/urmzd/saige/flow/event"
+	"github.com/urmzd/saige/orchestration/event"
 )
 
 // A message's trace is what ran to answer it, one node per run. For a
@@ -194,13 +194,23 @@ func (p *Platform) MessageTrace(ctx context.Context, who auth.Principal, id stri
 		message = strings.TrimPrefix(message, "pick-")
 		if m, err := p.Threads.Message(who.Tenant, th.ID, message); err == nil {
 			nodes = t.person(m)
-		} else if r, err := p.Runs.Get(who.Tenant, message); err == nil && r.Thread == th.ID {
+		} else if r, err := p.Runs.Get(who.Tenant, message); err == nil && t.inSession(r) {
 			nodes = t.agent(r)
 		} else {
 			return MessageTrace{}, threads.ErrNotFound
 		}
 	}
 	return MessageTrace{Message: id, Nodes: nonNil(nodes), Hidden: t.hidden, Truncated: t.truncated}, nil
+}
+
+// inSession accepts a run in the requested session or a specialist it called.
+func (t *tracer) inSession(r runs.Run) bool {
+	if r.Thread == t.root.ID {
+		return true
+	}
+	child, err := t.p.Threads.Get(t.who.Tenant, r.Thread)
+	return err == nil && child.Session != nil && child.Session.Parent == t.root.ID &&
+		child.Session.Label == specialistLabel
 }
 
 // tracer reads one trace for one reader: what it has worked out about each

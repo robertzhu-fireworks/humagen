@@ -1,7 +1,6 @@
 import { defaultCopy } from "@humagen/components";
 import {
   BellIcon,
-  BotIcon,
   BrainIcon,
   GaugeIcon,
   LayersIcon,
@@ -37,12 +36,10 @@ import { ImageSettings } from "./ImageSettings.tsx";
 import { ModelProviderSettings } from "./ModelProviders.tsx";
 import { PersonalPreferences } from "./PersonalPreferences.tsx";
 import type { PrefsRead } from "./preferences.ts";
-import { RouterSettings } from "./RouterSettings.tsx";
 import { href, type Route, type SettingsSection } from "./route.ts";
 import { SettingsFormRow, settingHint, settingName } from "./SettingsFormRow.tsx";
 import { Avatar, linked, workspaceSettingsRoute } from "./settingsLinks.tsx";
 import {
-  agentOptions,
   button,
   card,
   dropPointerFocus,
@@ -56,6 +53,7 @@ import {
   useStrip,
 } from "./ui.tsx";
 import { VoiceSettings } from "./VoiceSettings.tsx";
+import { WorkspaceAgentSettings } from "./WorkspaceAgentSettings.tsx";
 
 export type Section = SettingsSection;
 
@@ -63,8 +61,6 @@ export type Section = SettingsSection;
 export { Avatar, workspaceSettingsRoute };
 
 /** A plain link's click: in place on a plain click, left to the browser on a modified one. */
-const triageWords = defaultCopy.attention.triage;
-
 const follow = (go: () => void) => (e: MouseEvent<HTMLAnchorElement>) => {
   if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
@@ -351,98 +347,21 @@ export function Settings({
               </section>
               {!workspace ? null : (
                 <>
-                  <section>
-                    <SettingsFormRow
-                      id="workspace-title-agent"
-                      label="Title agent"
-                      icon={<BotIcon size={18} />}
-                      description="After a conversation's first turn, this agent is asked to name it. It needs a real model: nothing happens on the offline provider."
-                    >
-                      <NativeSelect
-                        id="workspace-title-agent"
-                        aria-label="Naming agent"
-                        aria-describedby="workspace-title-agent-hint"
-                        value={workspace.title_agent}
-                        disabled={!canAdmin}
-                        onChange={(event) => saveWorkspace({ title_agent: event.target.value })}
-                      >
-                        {agentOptions(
-                          agents.map((a) => a.spec.name),
-                          "None",
-                        ).map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                    </SettingsFormRow>
-                    <SettingsFormRow
-                      id="workspace-memory-agent"
-                      label="Memory agent"
-                      icon={<BrainIcon size={18} />}
-                      description="After each turn, this agent is asked what the answering agent should remember. What it writes is shown on that agent's Memory tab, where anyone who can edit the agent can remove it."
-                    >
-                      <NativeSelect
-                        id="workspace-memory-agent"
-                        aria-describedby="workspace-memory-agent-hint"
-                        value={workspace.memory_agent}
-                        disabled={!canAdmin}
-                        onChange={(event) => saveWorkspace({ memory_agent: event.target.value })}
-                      >
-                        {agentOptions(
-                          agents.map((a) => a.spec.name),
-                          "None",
-                        ).map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                    </SettingsFormRow>
-                    <SettingsFormRow
-                      id="workspace-memory-approve"
-                      label="Keep what the memory agent writes without asking"
-                      description="Off, every note it writes waits for a person to approve it. On, notes for the workspace and company projects still wait for someone who can govern projects. Notes that carry personal data are refused either way."
-                      compact
-                    >
-                      <SettingSwitch
-                        id="workspace-memory-approve"
-                        aria-describedby="workspace-memory-approve-hint"
-                        checked={workspace.memory_auto_approve}
-                        disabled={!canAdmin || !workspace.memory_agent}
-                        onCheckedChange={(on) => saveWorkspace({ memory_auto_approve: on })}
-                      />
-                    </SettingsFormRow>
-                    <SettingsFormRow
-                      id="workspace-triage-agent"
-                      label={triageWords.setting}
-                      icon={<BellIcon size={18} />}
-                      description={triageWords.settingDescription}
-                    >
-                      <NativeSelect
-                        id="workspace-triage-agent"
-                        aria-describedby="workspace-triage-agent-hint"
-                        value={workspace.triage_agent}
-                        disabled={!canAdmin}
-                        onChange={(event) => saveWorkspace({ triage_agent: event.target.value })}
-                      >
-                        {agentOptions(
-                          agents.map((a) => a.spec.name),
-                          triageWords.none,
-                        ).map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </NativeSelect>
-                    </SettingsFormRow>
-                  </section>
-
-                  <section>
+                  <WorkspaceAgentSettings
+                    agents={agents}
+                    value={workspace}
+                    canEdit={canAdmin}
+                    onSave={saveWorkspace}
+                    onNavigate={onNavigate}
+                  />
+                  <section aria-labelledby="workspace-context">
+                    <h2 id="workspace-context" className="font-medium text-aui-sm">
+                      {defaultCopy.preferences.platformAgents.context}
+                    </h2>
                     <SettingsFormRow
                       id="workspace-history"
                       label="Carry the conversation forward"
-                      description="Send the agent answering the next turn what was said before it. Off sends only the new message."
+                      description="Include recent messages when starting the next turn."
                       compact
                     >
                       <SettingSwitch
@@ -456,7 +375,7 @@ export function Settings({
                     <SettingsFormRow
                       id="workspace-history-limit"
                       label="Keep at most (characters)"
-                      description="When a conversation is longer, the oldest turns are left out of what the agent is sent. They are dropped, not summarized, and stay on record."
+                      description="Older messages stay on record and are left out of the next turn."
                     >
                       <Input
                         id="workspace-history-limit"
@@ -475,13 +394,6 @@ export function Settings({
                       />
                     </SettingsFormRow>
                   </section>
-
-                  <RouterSettings
-                    router={workspace.router}
-                    canEdit={canAdmin && me.permissions.includes("clients:write")}
-                    onSaved={(router) => onWorkspace({ ...workspace, router })}
-                    onProblem={setProblem}
-                  />
 
                   {/* Projects have their own page. The workspace is the top of their tree. */}
                   <section className={`${card} flex flex-col gap-3`} aria-label="Projects">

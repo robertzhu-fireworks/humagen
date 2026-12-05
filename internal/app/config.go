@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"maps"
 	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strconv"
@@ -17,10 +18,10 @@ import (
 	"time"
 
 	"github.com/urmzd/humagen/pkg/toolprovider"
-	"github.com/urmzd/saige/flow/bus"
-	"github.com/urmzd/saige/flow/event"
-	"github.com/urmzd/saige/flow/runtime"
-	"github.com/urmzd/saige/flow/turn/native"
+	"github.com/urmzd/saige/orchestration/bus"
+	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/saige/orchestration/runtime"
+	"github.com/urmzd/saige/orchestration/turn/native"
 
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/internal/platform"
@@ -367,12 +368,12 @@ func checkReplicas(replicas int, broker bus.Bus) error {
 
 // fileExtensions are the Platform documents' models and tools, as the
 // platform takes them.
-func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credref.Resolver, watch *modelWatch) (platform.Extensions, error) {
+func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credref.Resolver, watch *platform.ModelFactories, protected *platform.ProtectedChat) (platform.Extensions, error) {
 	ext := platform.Extensions{Providers: map[string]native.ProviderFunc{}, Probes: map[string]platform.Probe{}}
 	for _, p := range cfg.Platforms {
 		tenant := p.Metadata.Name
 		for _, m := range p.Spec.Models {
-			if _, done := ext.Providers[m.Name]; done {
+			if _, done := ext.Probes[m.Name]; done || ext.Providers[m.Name] != nil {
 				continue // the same model, declared by another workspace
 			}
 			switch m.Kind {
@@ -382,16 +383,23 @@ func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credre
 					return ext, err
 				}
 				b = spec.ModelDefaults(m.Kind, b)
-				build := watch.declaredModel(m.Kind, m.Name, b, keys)
-				ext.Providers[m.Name] = build(nil)
-				if len(b.NativeTools) > 0 {
-					if ext.Native == nil {
-						ext.Native = map[string]platform.NativeModel{}
+				if protected != nil {
+					protected.Declare(m.Kind, m.Name, b, keys)
+				} else {
+					build := watch.DeclaredModel(m.Kind, m.Name, b, keys)
+					ext.Providers[m.Name] = build(nil)
+					if len(b.NativeTools) > 0 {
+						if ext.Native == nil {
+							ext.Native = map[string]platform.NativeModel{}
+						}
+						ext.Native[m.Name] = platform.DeclaredNativeModel(b, build)
 					}
-					ext.Native[m.Name] = nativeModel(b, build)
 				}
 				ext.Probes[m.Name] = modelProbe(m.Kind, b, keys)
 			default:
+				if protected != nil {
+					return ext, fmt.Errorf("model %q: custom providers lack a guarded transport", m.Name)
+				}
 				fn, err := build[native.ProviderFunc](ctx, o, spec.SlotModels, m.Slot)
 				if err != nil {
 					return ext, err
@@ -877,7 +885,7 @@ func configCmd(o Options, args []string, out io.Writer) error {
 		return err
 	}
 	if len(paths) == 0 {
-		def, err := defaultSpec(o.notes)
+		def, err := defaultSpec()
 		if err != nil {
 			return err
 		}
@@ -904,7 +912,7 @@ func configCmd(o Options, args []string, out io.Writer) error {
 		}
 		var unset []string
 		for _, v := range c.env {
-			if _, ok := c.values[v]; !ok && legacy.Getenv(v) == "" {
+			if _, ok := c.values[v]; !ok && os.Getenv(v) == "" {
 				unset = append(unset, v)
 			}
 		}
@@ -939,11 +947,7 @@ func machineWarnings(cfg spec.Config) []string {
 		}
 		scopes := s.HumagenClient.Scopes
 		has := func(p auth.Permission) bool {
-			return slices.Contains(scopes, auth.ScopePrefix+string(p)) || slices.Contains(scopes, legacy.ScopePrefix+string(p))
-		}
-		if slices.ContainsFunc(scopes, func(sc string) bool { return strings.HasPrefix(sc, legacy.ScopePrefix) }) {
-			out = append(out, fmt.Sprintf("platform %q: the Slack app's humagen_client asks for scopes under %s, the old prefix, which still works; change them to %s once your identity provider defines those",
-				p.Metadata.Name, legacy.ScopePrefix, auth.ScopePrefix))
+			return slices.Contains(scopes, auth.ScopePrefix+string(p))
 		}
 		if has(auth.RunsRead) && !has(auth.ProjectsRead) {
 			out = append(out, fmt.Sprintf("platform %q: the Slack app's humagen_client has %s%s but not %s%s, so it lists no projects; add %s%s (see docs/reference/authorization.md)",
@@ -953,8 +957,7 @@ func machineWarnings(cfg spec.Config) []string {
 	return out
 }
 
-// loadSpec is spec.Load, noting each name from before the rename the files
-// still use.
+// loadSpec reads the spec and reports its configuration notes.
 func loadSpec(o Options, paths ...string) (spec.Config, error) {
 	cfg, err := spec.Load(paths...)
 	for _, n := range cfg.Notes {
@@ -964,15 +967,21 @@ func loadSpec(o Options, paths ...string) (spec.Config, error) {
 }
 
 // specPath is the spec start and setup read and write when no file is named:
-// humagen.yaml in HUMAGEN_HOME, else in the user config directory, or the old
-// old file where a release before the rename kept it (legacy.SpecFile).
-func specPath(n *legacy.Notes) (string, error) {
-	return legacy.SpecFile(os.Getenv, os.UserConfigDir, n)
+// humagen.yaml in HUMAGEN_HOME or the user config directory.
+func specPath() (string, error) {
+	if home := strings.TrimSpace(os.Getenv("HUMAGEN_HOME")); home != "" {
+		return filepath.Join(home, "humagen.yaml"), nil
+	}
+	base, err := os.UserConfigDir()
+	if err != nil {
+		base = "."
+	}
+	return filepath.Join(base, "humagen", "humagen.yaml"), nil
 }
 
 // defaultSpec is specPath when the file is there, else "".
-func defaultSpec(n *legacy.Notes) (string, error) {
-	path, err := specPath(n)
+func defaultSpec() (string, error) {
+	path, err := specPath()
 	if err != nil {
 		return "", err
 	}

@@ -11,8 +11,8 @@ import (
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/call"
 	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/flow/event"
-	"github.com/urmzd/saige/flow/runtime"
+	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/saige/orchestration/runtime"
 )
 
 // The agent tool, as a run calls it: one tool call brings in another agent
@@ -75,6 +75,7 @@ func (p *Platform) agentTool(parent runtime.Request, report func(event.Action) e
 				return "", errors.New("agent calls are not available here")
 			}
 			ctx = context.WithValue(ctx, agentCallReportKey{}, report)
+			ctx = context.WithValue(ctx, specialistCallKey{}, true)
 			out, err := def.Call(ctx, SystemCall{Who: p.runPrincipal(run.Tenant, run.Actor), Message: message, Run: parent.RunID, ToolUseID: id}, raw)
 			if err != nil {
 				return "", err

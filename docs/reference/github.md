@@ -500,7 +500,7 @@ id.
 A review is a tool call, `submit_review`; it is never read from an answer.
 Runs stored before the tool answered with a review in their text, in
 `humagen.review.v2` or the two formats before it (`humagen.github.review.v1`,
-and `warp.github.review.v1` from before the rename). Those answers stay
+and `humagen.github.review.v1`). Those answers stay
 readable through one read-only path in `internal/legacy`
 (`legacy.ReviewAnswer`, pinned by `TestStoredReviewAnswersStayReadable`): the
 console still draws them as a review card, saves them as their JSON and takes
@@ -780,7 +780,7 @@ to the client for the agent, review nothing, and refuse cross-surface reads.
 
 Set `HUMAGEN_GITHUB_CHECKS=true` with a GitHub App token that has Checks write
 permission ([GitHub check-run API](https://docs.github.com/en/rest/checks/runs)).
-Each PR run gets a `fiber/<agent>` check on its pinned head SHA.
+Each PR run gets a `orchestration/<agent>` check on its pinned head SHA.
 The check shows queued/running state, tools and the final review. Failed runs or
 review errors yield failure; invalid structured reports require action. Other
 completed turns are neutral: completion alone does not prove tests passed.
@@ -1181,10 +1181,9 @@ in `[humagen]`. Its body links the verified source issue or PR; issue links use
 `.github/workflows`.
 
 The requester must have a verified GitHub identity with current repository write
-permission. For console/Slack requests, `github.people` maps their workspace
-subject to a GitHub login; ambiguous mappings deny. A linked account is not
-read here: a link keeps the login only for display, and a login can be
-renamed and taken by someone else, so it cannot vouch for write permission. An explicit cross-surface
+permission. For console or Slack requests, Humagen checks the linked GitHub user
+ID against the collaborator permission GitHub returns for its current login.
+`github.people` remains a fallback for a requester without a link. An explicit cross-surface
 repository write grant is also required. Creating a fix PR asks for human approval
 by default. Only explicit allow policies for both `write_files` and
 `external_messages` skip that approval; a deny in either category wins.

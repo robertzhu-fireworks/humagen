@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 
-	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/pkg/authz"
 )
 
@@ -137,6 +137,9 @@ func NewVerifier(ctx context.Context, cfg OIDCConfig) (*Verifier, error) {
 	}, nil
 }
 
+// Issuer identifies the authority used for discovery and token verification.
+func (v *Verifier) Issuer() string { return v.cfg.Issuer }
+
 // Policy is what the verifier assigns roles with: the configured policy plus
 // the GroupRoles grants.
 func (v *Verifier) Policy() *Policy { return v.policy }
@@ -147,12 +150,33 @@ func (v *Verifier) Provider() *oidc.Provider { return v.provider }
 // IDToken verifies a sign-in's ID token and returns the person. nonce must be
 // the value this server sent with the authorization request.
 func (v *Verifier) IDToken(ctx context.Context, raw, nonce string) (Principal, error) {
+	return v.verifyIDToken(ctx, raw, nonce, time.Time{}, time.Time{})
+}
+
+// FreshIDToken also requires the issuer to attest a new authentication for
+// this challenge. Token issue time alone does not establish user presence.
+func (v *Verifier) FreshIDToken(ctx context.Context, raw, nonce string, started, now time.Time) (Principal, error) {
+	if started.IsZero() || now.Before(started) {
+		return Principal{}, ErrUnauthenticated
+	}
+	return v.verifyIDToken(ctx, raw, nonce, started, now)
+}
+
+func (v *Verifier) verifyIDToken(ctx context.Context, raw, nonce string, started, now time.Time) (Principal, error) {
 	tok, err := v.id.Verify(ctx, raw)
 	if err != nil {
 		return Principal{}, fmt.Errorf("%w: %v", ErrUnauthenticated, err)
 	}
 	if nonce == "" || tok.Nonce != nonce {
 		return Principal{}, fmt.Errorf("%w: nonce mismatch", ErrUnauthenticated)
+	}
+	if !started.IsZero() {
+		var fresh struct {
+			AuthTime int64 `json:"auth_time"`
+		}
+		if err := tok.Claims(&fresh); err != nil || fresh.AuthTime < started.Unix() || fresh.AuthTime > now.Unix() {
+			return Principal{}, fmt.Errorf("%w: sign-in freshness could not be verified", ErrUnauthenticated)
+		}
 	}
 	var claims map[string]any
 	if err := tok.Claims(&claims); err != nil {
@@ -185,13 +209,9 @@ func (v *Verifier) Bearer(ctx context.Context, raw string) (Principal, error) {
 	// the roles the policy grants them, not the built-in policy's.
 	p := Principal{Subject: tok.Subject, Tenant: tenant, Kind: Machine, Name: str(claims["cid"]), policy: v.policy}
 	for _, s := range scopes(claims) {
-		// The old prefix is still honoured: the identity provider mints the
-		// token, so its scopes change when its operator renames them.
 		name, ok := strings.CutPrefix(s, ScopePrefix)
 		if !ok {
-			if name, ok = strings.CutPrefix(s, legacy.ScopePrefix); !ok {
-				continue
-			}
+			continue
 		}
 		for _, perm := range Permissions() {
 			if string(perm) == name {

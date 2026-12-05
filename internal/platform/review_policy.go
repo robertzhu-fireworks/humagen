@@ -13,8 +13,8 @@ import (
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/integrations/github"
 	"github.com/urmzd/humagen/pkg/runs"
-	transport "github.com/urmzd/saige/flow/connectors/github"
-	"github.com/urmzd/saige/flow/event"
+	transport "github.com/urmzd/saige/orchestration/connectors/github"
+	"github.com/urmzd/saige/orchestration/event"
 )
 
 // reviewGrant is what the host says of the run a GitHub review answers for,
@@ -157,14 +157,14 @@ func (p *Platform) mappedAsker(c clients.Client, login string, id int64) bool {
 	if who, found := p.githubLinkFound(c.Tenant, id); found {
 		return who != ""
 	}
-	return c.GitHub.People[login] != "" || slices.ContainsFunc(c.GitHub.Askers, func(a string) bool { return strings.EqualFold(a, login) })
+	return (!p.cfg.RequirePrimaryPerson && c.GitHub.People[login] != "") || slices.ContainsFunc(c.GitHub.Askers, func(a string) bool { return strings.EqualFold(a, login) })
 }
 
 // reviewPeople are the logins a review's co-authors are read against, each
 // with the address it maps them by: the client's people map, and the asker
 // by the person who linked their GitHub user id, when one did.
 func (p *Platform) reviewPeople(c clients.Client, asker string, id int64) map[string]string {
-	if c.GitHub == nil {
+	if p.cfg.RequirePrimaryPerson || c.GitHub == nil {
 		return nil
 	}
 	linked := ""

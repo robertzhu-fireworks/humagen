@@ -12,7 +12,7 @@ import (
 	"time"
 
 	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/flow/turn/native"
+	"github.com/urmzd/saige/orchestration/turn/native"
 
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
@@ -205,7 +205,14 @@ func (p *Platform) resolveProvider(ref string) (native.ProviderFunc, bool) {
 // workspace's own when a turn names its workspaceRef. Humagen builds its own
 // turn runtime, so the resolver is passed here as well as to flow.
 func (p *Platform) nativeOptions() []native.Option {
-	return slices.Concat(stepLimitOptions(), p.cfg.Ext.agentOptions(), []native.Option{native.WithProviderResolver(p.resolveProvider)})
+	opts := stepLimitOptions()
+	if p.cfg.ConfiguredModelsOnly {
+		deny := func(native.Spec) (saigetypes.Provider, error) {
+			return nil, errors.New("model: declare a provider before running it")
+		}
+		opts = append(opts, native.WithProvider(native.ProviderOpenAI, deny), native.WithProvider(native.ProviderAnthropic, deny))
+	}
+	return slices.Concat(opts, p.cfg.Ext.agentOptions(), []native.Option{native.WithProviderResolver(p.resolveProvider)})
 }
 
 // block is the provider as the server's model kinds read it. The key is

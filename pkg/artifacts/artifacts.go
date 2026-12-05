@@ -127,14 +127,21 @@ func CleanTitle(title string) (string, error) {
 // Index holds every tenant's artifacts. It reads and writes them per
 // request and holds none in memory.
 type Index struct {
-	st state.Store
+	st     state.Store
+	limits artifactLimits
+}
+
+type artifactLimits struct {
+	tenant   int
+	project  int
+	retained int
 }
 
 // The namespace and its keys. The tenant is the shard key; within it:
 //
 //	next                   the order counter and the legacy cursor boundary
-//	artifact/<order>       an artifact, by private publication order, or the
-//	                       tombstone a deleted one leaves for cursors
+//	artifact/<order>       an artifact, by private publication order, or a
+//	                       deleted cursor's bounded-retention tombstone
 //	id/<id>                the order of an artifact's id
 //	file/<hash>            the live versions of one file: a title in a
 //	                       conversation
@@ -155,10 +162,22 @@ const (
 const (
 	// MaxVersions is the most live versions one file holds.
 	MaxVersions = 200
+	// A byte policy is optional, so the index also bounds the metadata a
+	// tenant or one of its projects can make with distinct, empty files.
+	maxTenantArtifacts  = 10_000
+	maxProjectArtifacts = 5_000
+	// Deleted opaque cursors are useful across page requests, but not forever.
+	// This leaves a larger history window than the live-artifact allowance.
+	maxRetainedArtifacts        = 20_000
+	maxTombstonesPerPublication = state.MaxList / 2
 	// maxScan is the most records one Page reads looking for a full page.
 	// A page that reaches it is returned short, with a cursor to go on.
 	maxScan = 5 * state.MaxList
 )
+
+var defaultArtifactLimits = artifactLimits{
+	tenant: maxTenantArtifacts, project: maxProjectArtifacts, retained: maxRetainedArtifacts,
+}
 
 // stored is one record: an artifact, or a tenant's id counter.
 type stored struct {
@@ -198,17 +217,28 @@ type fileVersion struct {
 // usageRecord is what a tenant holds: by place, a project and the projects
 // it was within when published, and by agent.
 type usageRecord struct {
-	Bytes  int64             `json:"bytes"`
-	Count  int               `json:"count"`
-	Places map[string]*place `json:"places,omitempty"`
-	Agents map[string]*Share `json:"agents,omitempty"`
+	Bytes         int64                  `json:"bytes"`
+	Allocated     int64                  `json:"allocated_bytes,omitempty"`
+	Count         int                    `json:"count"`
+	Retained      int                    `json:"retained,omitempty"`
+	RetainedKnown bool                   `json:"retained_known,omitempty"`
+	Places        map[string]*place      `json:"places,omitempty"`
+	Agents        map[string]*usageShare `json:"agents,omitempty"`
 }
 
 type place struct {
-	Project string   `json:"project,omitempty"`
-	Within  []string `json:"within,omitempty"`
-	Bytes   int64    `json:"bytes"`
-	Count   int      `json:"count"`
+	Project   string   `json:"project,omitempty"`
+	Within    []string `json:"within,omitempty"`
+	Bytes     int64    `json:"bytes"`
+	Allocated int64    `json:"allocated_bytes,omitempty"`
+	Count     int      `json:"count"`
+}
+
+type usageShare struct {
+	Name      string `json:"name"`
+	Bytes     int64  `json:"bytes"`
+	Allocated int64  `json:"allocated_bytes,omitempty"`
+	Count     int    `json:"count"`
 }
 
 func placeKey(project string, within []string) string {
@@ -217,9 +247,26 @@ func placeKey(project string, within []string) string {
 	return hex.EncodeToString(h[:12])
 }
 
-// add counts an artifact in, or out with sign -1.
+// normalize gives usage kept by an older release a conservative allocation.
+// It may undercount old mixed-size records, but every existing artifact and
+// every later publication is still charged at least one byte.
+func (u *usageRecord) normalize() {
+	u.Allocated = max(u.Allocated, u.Bytes, int64(u.Count))
+	for _, p := range u.Places {
+		p.Allocated = max(p.Allocated, p.Bytes, int64(p.Count))
+	}
+	for _, s := range u.Agents {
+		s.Allocated = max(s.Allocated, s.Bytes, int64(s.Count))
+	}
+}
+
+// add counts an artifact in, or out with sign -1. Empty artifacts consume a
+// minimum allocation because their blob and index objects are not free.
 func (u *usageRecord) add(a Artifact, sign int) {
+	u.normalize()
+	allocated := max(a.Size, int64(1))
 	u.Bytes += int64(sign) * a.Size
+	u.Allocated += int64(sign) * allocated
 	u.Count += sign
 	if u.Places == nil {
 		u.Places = map[string]*place{}
@@ -231,25 +278,28 @@ func (u *usageRecord) add(a Artifact, sign int) {
 		u.Places[k] = p
 	}
 	p.Bytes += int64(sign) * a.Size
+	p.Allocated += int64(sign) * allocated
 	p.Count += sign
 	if p.Count <= 0 {
 		delete(u.Places, k)
 	}
 	if a.Agent != "" {
 		if u.Agents == nil {
-			u.Agents = map[string]*Share{}
+			u.Agents = map[string]*usageShare{}
 		}
 		s := u.Agents[a.Agent]
 		if s == nil {
-			s = &Share{Name: a.Agent}
+			s = &usageShare{Name: a.Agent}
 			u.Agents[a.Agent] = s
 		}
 		s.Bytes += int64(sign) * a.Size
+		s.Allocated += int64(sign) * allocated
 		s.Count += sign
 		if s.Count <= 0 {
 			delete(u.Agents, a.Agent)
 		}
 	}
+	u.normalize()
 }
 
 func seqOf(id string) int {
@@ -281,16 +331,16 @@ func NewIndex() *Index {
 // Open returns an index that keeps its records in st. A nil st is a
 // state.Store in memory.
 //
-// New identities are random. Private publication order and cursor tombstones
-// are durable; legacy identifiers and blob paths remain unchanged. The first
-// time any process opens the index, records kept before ids, files and usage
-// had their own keys are given them, once; a process that opens it at the
-// same time writes the same, or finds them written.
+// New identities are random. Private publication order and retained cursor
+// tombstones are durable; legacy identifiers and blob paths remain unchanged.
+// The first time any process opens the index, records kept before ids, files
+// and usage had their own keys are given them, once; a process that opens it
+// at the same time writes the same, or finds them written.
 func Open(st state.Store) (*Index, error) {
 	if st == nil {
 		st = state.NewMemory()
 	}
-	x := &Index{st: st}
+	x := &Index{st: st, limits: defaultArtifactLimits}
 	if err := x.index(); err != nil {
 		return nil, fmt.Errorf("artifacts: load: %w", err)
 	}
@@ -315,6 +365,114 @@ func (x *Index) read(ctx context.Context, tenant, key string, v any) (int64, err
 		return 0, fmt.Errorf("%q: %w", key, err)
 	}
 	return r.Version, nil
+}
+
+func (x *Index) retainedCount(ctx context.Context, tenant string) (int, error) {
+	after, total := "", 0
+	for {
+		recs, next, err := x.st.List(ctx, namespace, tenant, state.Query{Prefix: recordPrefix, After: after, Limit: state.MaxList})
+		if err != nil {
+			return 0, err
+		}
+		total += len(recs)
+		if next == "" {
+			return total, nil
+		}
+		after = next
+	}
+}
+
+// oldestTombstones returns the oldest retained opaque cursors. Live records
+// are never selected, even when they precede a tombstone.
+func (x *Index) oldestTombstones(ctx context.Context, tenant string, need int) ([]state.Record, error) {
+	after := ""
+	var out []state.Record
+	for len(out) < need {
+		recs, next, err := x.st.List(ctx, namespace, tenant, state.Query{Prefix: recordPrefix, After: after, Limit: state.MaxList})
+		if err != nil {
+			return nil, err
+		}
+		for _, rec := range recs {
+			var r stored
+			if err := json.Unmarshal(rec.Value, &r); err != nil {
+				return nil, fmt.Errorf("%q: %w", rec.Key, err)
+			}
+			if r.Artifact == nil && r.CursorID != "" {
+				out = append(out, rec)
+				if len(out) == need {
+					break
+				}
+			}
+		}
+		if len(out) == need || next == "" {
+			return out, nil
+		}
+		after = next
+	}
+	return out, nil
+}
+
+func (x *Index) ensureRetained(ctx context.Context, tenant string, u *usageRecord) error {
+	if u.RetainedKnown {
+		return nil
+	}
+	n, err := x.retainedCount(ctx, tenant)
+	if err != nil {
+		return err
+	}
+	u.Retained, u.RetainedKnown = n, true
+	return nil
+}
+
+func (x *Index) allowsPublication(u usageRecord, a Artifact) error {
+	if u.Count >= x.limits.tenant {
+		return fmt.Errorf("%w: a tenant keeps at most %d live artifacts", ErrInvalid, x.limits.tenant)
+	}
+	projects := append([]string{a.Project}, a.Within...)
+	for _, project := range projects {
+		if project == "" {
+			continue
+		}
+		count := 0
+		for _, p := range u.Places {
+			if p.Project == project || slices.Contains(p.Within, project) {
+				count += p.Count
+			}
+		}
+		if count >= x.limits.project {
+			return fmt.Errorf("%w: project %q keeps at most %d live artifacts", ErrInvalid, project, x.limits.project)
+		}
+	}
+	return nil
+}
+
+// compactForPublication expires old deleted cursors in a bounded batch. A
+// history at the limit loses one before the new record arrives; an oversized
+// history from an older release shrinks on every publication. The deletes and
+// the new artifact commit with the same usage-record condition, so concurrent
+// publishers cannot grow the retained count past its starting point.
+func (x *Index) compactForPublication(ctx context.Context, tenant string, u *usageRecord) ([]state.Op, error) {
+	if u.Retained < x.limits.retained {
+		return nil, nil
+	}
+	need := min(u.Retained-x.limits.retained+1, maxTombstonesPerPublication)
+	tombstones, err := x.oldestTombstones(ctx, tenant, need)
+	if err != nil {
+		return nil, err
+	}
+	if len(tombstones) != need {
+		return nil, fmt.Errorf("%w: artifact history keeps at most %d records", ErrInvalid, x.limits.retained)
+	}
+	ops := make([]state.Op, 0, 2*len(tombstones))
+	for _, rec := range tombstones {
+		var r stored
+		if err := json.Unmarshal(rec.Value, &r); err != nil {
+			return nil, fmt.Errorf("%q: %w", rec.Key, err)
+		}
+		ops = append(ops, state.DeleteAt(tenant, rec.Key, rec.Version), state.Delete(tenant, idKey(r.CursorID)))
+	}
+	u.Retained -= len(tombstones)
+	return ops, nil
 }
 
 // put returns the op that writes v under key at version, created when it
@@ -430,7 +588,7 @@ func (x *Index) index() error {
 		files := map[string]*fileRecord{}
 		var fileKeys []string
 		latest := map[string]int{}
-		u := usageRecord{}
+		u := usageRecord{Retained: len(t.records), RetainedKnown: true}
 		for i, it := range items {
 			fk := fileKey(it.a.Thread, it.a.Title)
 			f := files[fk]
@@ -588,6 +746,17 @@ func (x *Index) publish(tenantName string, a Artifact, identity, after string) (
 		if err != nil {
 			return err
 		}
+		u.normalize()
+		if err := x.ensureRetained(ctx, tenantName, &u); err != nil {
+			return err
+		}
+		if err := x.allowsPublication(u, a); err != nil {
+			return err
+		}
+		ops, err := x.compactForPublication(ctx, tenantName, &u)
+		if err != nil {
+			return err
+		}
 		b := a
 		b.Version = 1
 		for _, v := range file.Versions {
@@ -602,7 +771,6 @@ func (x *Index) publish(tenantName string, a Artifact, identity, after string) (
 		if n, ok := seq(b.ID); ok {
 			legacyMax = max(legacyMax, n)
 		}
-		var ops []state.Op
 		if identity != "" {
 			ops = append(ops, put(tenantName, saveKey(identity), b.ID, saveVersion))
 		}
@@ -621,6 +789,7 @@ func (x *Index) publish(tenantName string, a Artifact, identity, after string) (
 		}
 		file.Versions = append(file.Versions, fileVersion{Order: b.order, Version: b.Version})
 		u.add(b, 1)
+		u.Retained++
 		ops = append(ops,
 			put(tenantName, nextKey, stored{Next: b.order, Opaque: true, LegacyMax: legacyMax}, nv),
 			put(tenantName, b.record, stored{Order: b.order, Artifact: &storedArtifact{Artifact: b, Key: b.Key, Within: b.Within, SearchText: b.SearchText}}, state.Missing),
@@ -721,11 +890,16 @@ func (x *Index) Delete(tenantName, id string) (Artifact, error) {
 		if err != nil {
 			return err
 		}
+		u.normalize()
+		if err := x.ensureRetained(ctx, tenantName, &u); err != nil {
+			return err
+		}
 		var ops []state.Op
 		// Keep the private boundary for opaque cursors after deletion. Legacy
 		// cursors resolve numerically within the pre-opaque watermark as before.
 		if _, legacy := seq(id); legacy {
 			ops = append(ops, state.DeleteAt(tenantName, a.record, rv), state.Delete(tenantName, idKey(id)))
+			u.Retained--
 		} else {
 			ops = append(ops, put(tenantName, a.record, stored{Order: a.order, CursorID: id}, rv))
 		}
@@ -813,10 +987,11 @@ func seq(id string) (int, bool) {
 
 // Page returns one page of a tenant's artifacts, newest first, and the cursor
 // for the page after it. Only the latest version of each file is listed. Ids
-// resolve to private durable order, so a page neither repeats nor skips
-// when something is published or deleted between pages. A page reads at most
-// maxScan records: one that finds fewer than its limit by then is returned
-// short, with a cursor to go on from.
+// resolve to private durable order while retained, so a page neither repeats
+// nor skips when something is published or deleted between nearby page
+// requests. An expired cursor is invalid. A page reads at most maxScan records:
+// one that finds fewer than its limit by then is returned short, with a cursor
+// to go on from.
 func (x *Index) Page(tenantName string, q Query) ([]Artifact, string, error) {
 	limit := q.Limit
 	if limit <= 0 {
@@ -895,7 +1070,7 @@ func (x *Index) Page(tenantName string, q Query) ([]Artifact, string, error) {
 
 // cursor resolves the id a page goes on before to its order: a legacy id
 // numerically, within the boundary before ids were opaque, and any other
-// through its id key, which a deleted artifact keeps.
+// through its id key, which a deleted artifact keeps for the retention window.
 func (x *Index) cursor(ctx context.Context, tenantName, id string) (int, error) {
 	if n, legacy := seq(id); legacy {
 		var next stored
@@ -922,14 +1097,16 @@ func (x *Index) cursor(ctx context.Context, tenantName, id string) (int, error) 
 	return e.Order, nil
 }
 
-// Share is how much of a tenant's storage one project or agent holds.
+// Share is how much of a tenant's storage allocation one project or agent
+// holds. Every artifact occupies at least one byte of allocation.
 type Share struct {
 	Name  string `json:"name"`
 	Bytes int64  `json:"bytes"`
 	Count int    `json:"count"`
 }
 
-// Usage is what a tenant has stored, every version counted.
+// Usage is what a tenant has stored, every version counted and every artifact
+// charged at least one byte.
 type Usage struct {
 	Bytes     int64   `json:"used_bytes"`
 	Count     int     `json:"count"`
@@ -947,6 +1124,7 @@ func (x *Index) usage(tenantName string) (usageRecord, error) {
 	if _, err := x.read(ctx, tenantName, usageKey, &u); err != nil {
 		return usageRecord{}, fmt.Errorf("artifacts: read: %w", err)
 	}
+	u.normalize()
 	return u, nil
 }
 
@@ -957,7 +1135,7 @@ func (x *Index) Usage(tenantName string) (Usage, error) {
 	if err != nil {
 		return Usage{}, err
 	}
-	u := Usage{Bytes: r.Bytes, Count: r.Count}
+	u := Usage{Bytes: r.Allocated, Count: r.Count}
 	projects := map[string]*Share{}
 	for _, p := range r.Places {
 		if p.Project == "" {
@@ -966,8 +1144,12 @@ func (x *Index) Usage(tenantName string) (Usage, error) {
 		if projects[p.Project] == nil {
 			projects[p.Project] = &Share{Name: p.Project}
 		}
-		projects[p.Project].Bytes += p.Bytes
+		projects[p.Project].Bytes += p.Allocated
 		projects[p.Project].Count += p.Count
+	}
+	agents := map[string]*Share{}
+	for name, s := range r.Agents {
+		agents[name] = &Share{Name: name, Bytes: s.Allocated, Count: s.Count}
 	}
 	flat := func(m map[string]*Share) []Share {
 		out := make([]Share, 0, len(m))
@@ -982,13 +1164,13 @@ func (x *Index) Usage(tenantName string) (Usage, error) {
 		})
 		return out
 	}
-	u.ByProject, u.ByAgent = flat(projects), flat(r.Agents)
+	u.ByProject, u.ByAgent = flat(projects), flat(agents)
 	return u, nil
 }
 
-// UsedUnder returns the bytes filed in a project or below it: in one of
-// names, which is the project's subtree as the tree holds it now, or in any
-// project that was below it when the file was published, deleted since or
+// UsedUnder returns the storage allocation filed in a project or below it: in
+// one of names, which is the project's subtree as the tree holds it now, or in
+// any project that was below it when the file was published, deleted since or
 // not.
 func (x *Index) UsedUnder(tenantName, project string, names []string) (int64, error) {
 	r, err := x.usage(tenantName)
@@ -998,25 +1180,26 @@ func (x *Index) UsedUnder(tenantName, project string, names []string) (int64, er
 	var n int64
 	for _, p := range r.Places {
 		if slices.Contains(names, p.Project) || slices.Contains(p.Within, project) {
-			n += p.Bytes
+			n += p.Allocated
 		}
 	}
 	return n, nil
 }
 
-// Used returns the bytes a tenant holds, or one of its projects when named.
+// Used returns the storage allocation a tenant holds, or one of its projects
+// when named.
 func (x *Index) Used(tenantName, project string) (int64, error) {
 	r, err := x.usage(tenantName)
 	if err != nil {
 		return 0, err
 	}
 	if project == "" {
-		return r.Bytes, nil
+		return r.Allocated, nil
 	}
 	var n int64
 	for _, p := range r.Places {
 		if p.Project == project {
-			n += p.Bytes
+			n += p.Allocated
 		}
 	}
 	return n, nil

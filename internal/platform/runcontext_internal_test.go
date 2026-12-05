@@ -7,9 +7,9 @@ import (
 	"testing"
 
 	"github.com/urmzd/humagen/internal/wire"
-	"github.com/urmzd/saige/flow/event"
-	"github.com/urmzd/saige/flow/runtime"
-	"github.com/urmzd/saige/flow/turn/native"
+	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/saige/orchestration/runtime"
+	"github.com/urmzd/saige/orchestration/turn/native"
 
 	"github.com/urmzd/humagen/pkg/call"
 
@@ -114,7 +114,7 @@ func TestARetrySeesThePinnedContext(t *testing.T) {
 	if err := p.SetRunSettings("acme", runsettings.Layer{Preferences: runsettings.Preferences{Model: "anthropic/b"}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	tag, err := p.pinRunContext(retryTag(), callRoot(), "", nil)
+	tag, err := p.pinRunContext(t.Context(), retryTag(), callRoot(), "", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -67,10 +67,20 @@ func NewHashing(dims int) *Hashing {
 var _ Embedder = (*Hashing)(nil)
 
 // Dimensions is the width chosen at construction.
+func (h *Hashing) Destination() string { return "local:hashing" }
+
 func (h *Hashing) Dimensions() int { return h.dims }
 
 // Model names the algorithm and its width, both of which decide the space.
-func (h *Hashing) Model() string { return fmt.Sprintf("fiber-hashing-v1/%d", h.dims) }
+func (h *Hashing) Model() string { return fmt.Sprintf("orchestration-hashing-v1/%d", h.dims) }
+
+// EmbedChecked checks the whole request before hashing it.
+func (h *Hashing) EmbedChecked(ctx context.Context, texts []string, check func() error) ([][]float32, error) {
+	if err := check(); err != nil {
+		return nil, err
+	}
+	return h.Embed(ctx, texts)
+}
 
 // Embed hashes each text. It never fails except on a cancelled context.
 func (h *Hashing) Embed(ctx context.Context, texts []string) ([][]float32, error) {
@@ -211,10 +221,37 @@ func NewHTTP(cfg HTTPConfig) (*HTTP, error) {
 	if client == nil {
 		client = &http.Client{Timeout: DefaultHTTPTimeout}
 	}
-	return &HTTP{url: base, cfg: cfg, client: client}, nil
+	// A redirect changes the configured destination and can replay the POST body.
+	bound := *client
+	bindEmbeddingClient(&bound)
+	return &HTTP{url: base, cfg: cfg, client: &bound}, nil
 }
 
+func refuseEmbeddingRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+func bindEmbeddingClient(client *http.Client) {
+	client.CheckRedirect = refuseEmbeddingRedirect
+	next := client.Transport
+	if next == nil {
+		next = http.DefaultTransport
+	}
+	client.Transport = embeddingTransport{next}
+}
+
+// Suppress automatic body replays below the caller's per-request check.
+type embeddingTransport struct{ next http.RoundTripper }
+
+func (t embeddingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	send := req.Clone(req.Context())
+	send.GetBody = nil
+	return t.next.RoundTrip(send)
+}
+
+func noEmbeddingCheck() error { return nil }
+
 // Dimensions is the configured width.
+func (h *HTTP) Destination() string { return h.url }
+
 func (h *HTTP) Dimensions() int { return h.cfg.Dimensions }
 
 // Model is the provider's model name. The endpoint is not part of it: the same
@@ -223,8 +260,17 @@ func (h *HTTP) Model() string { return h.cfg.Model }
 
 // Embed sends texts in batches and returns their vectors in order.
 func (h *HTTP) Embed(ctx context.Context, texts []string) ([][]float32, error) {
+	return h.EmbedChecked(ctx, texts, noEmbeddingCheck)
+}
+
+// EmbedChecked calls check before each provider batch. A check failure
+// discards the results from any earlier batches.
+func (h *HTTP) EmbedChecked(ctx context.Context, texts []string, check func() error) ([][]float32, error) {
 	out := make([][]float32, 0, len(texts))
 	for batch := range slices.Chunk(texts, h.cfg.BatchSize) {
+		if err := check(); err != nil {
+			return nil, err
+		}
 		vectors, err := h.batch(ctx, batch)
 		if err != nil {
 			return nil, err
@@ -259,7 +305,7 @@ func (h *HTTP) batch(ctx context.Context, texts []string) ([][]float32, error) {
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.url, bytes.NewReader(raw))
 	if err != nil {
-		return nil, fmt.Errorf("knowledge: embedding request: %w", err)
+		return nil, fmt.Errorf("%w: invalid embedding endpoint", ErrEmbedding)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json")
@@ -269,23 +315,27 @@ func (h *HTTP) batch(ctx context.Context, texts []string) ([][]float32, error) {
 
 	resp, err := h.client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("knowledge: embedding request to %s: %w", h.url, err)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("%w: embedding transport failed", ErrEmbedding)
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		// The provider can echo input or credentials in its body and status text.
+		return nil, fmt.Errorf("%w: embedding HTTP status %d", ErrEmbedding, resp.StatusCode)
+	}
 	payload, err := io.ReadAll(io.LimitReader(resp.Body, maxEmbeddingResponse))
 	if err != nil {
-		return nil, fmt.Errorf("knowledge: read embedding response: %w", err)
-	}
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		// The provider's message is the only thing that says whether this
-		// was a bad key, an unknown model or a rate limit, so it is kept,
-		// shortened. The request, which holds the key, is not.
-		return nil, fmt.Errorf("knowledge: embedding request to %s: %s: %s", h.url, resp.Status, snippet(payload))
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, fmt.Errorf("%w: read embedding response", ErrEmbedding)
 	}
 
 	var decoded embeddingResponse
 	if err := json.Unmarshal(payload, &decoded); err != nil {
-		return nil, fmt.Errorf("knowledge: decode embedding response: %w", err)
+		return nil, fmt.Errorf("%w: decode embedding response", ErrEmbedding)
 	}
 	if len(decoded.Data) != len(texts) {
 		return nil, fmt.Errorf("knowledge: embedding response has %d vectors for %d inputs", len(decoded.Data), len(texts))
@@ -305,16 +355,4 @@ func (h *HTTP) batch(ctx context.Context, texts []string) ([][]float32, error) {
 		out[d.Index] = d.Embedding
 	}
 	return out, nil
-}
-
-func snippet(b []byte) string {
-	const limit = 300
-	s := strings.Join(strings.Fields(string(b)), " ")
-	if len(s) > limit {
-		s = strings.ToValidUTF8(s[:limit], "") + "..."
-	}
-	if s == "" {
-		return "(empty body)"
-	}
-	return s
 }

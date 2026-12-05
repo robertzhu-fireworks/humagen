@@ -18,8 +18,8 @@ import (
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/spec"
-	"github.com/urmzd/saige/flow/isolation"
-	poolleaser "github.com/urmzd/saige/flow/isolation/isolate"
+	"github.com/urmzd/saige/orchestration/isolation"
+	poolleaser "github.com/urmzd/saige/orchestration/isolation/isolate"
 )
 
 // sandboxFlags say where a run's tools execute (docs/reference/spec.md,
@@ -100,7 +100,7 @@ func openSandbox(ctx context.Context, o Options, l loaded, f sandboxFlags, log *
 		cfg := poolleaser.Config{Image: "local"}
 		stop := none
 		if gated {
-			g, err := startEgress(gateCfg, decisions, log)
+			g, err := startEgress(ctx, gateCfg, decisions, log)
 			if err != nil {
 				return isolation.Sandbox{}, none, fmt.Errorf("sandbox: local: %w", err)
 			}
@@ -156,7 +156,7 @@ func openSandbox(ctx context.Context, o Options, l loaded, f sandboxFlags, log *
 			if err := dockerEgress(gateCfg); err != nil {
 				return isolation.Sandbox{}, none, fmt.Errorf("sandbox: docker: %w", err)
 			}
-			g, err := startEgress(gateCfg, decisions, log)
+			g, err := startEgress(ctx, gateCfg, decisions, log)
 			if err != nil {
 				return isolation.Sandbox{}, none, fmt.Errorf("sandbox: docker: %w", err)
 			}
@@ -225,7 +225,7 @@ func closer(l interface{ Close(context.Context) error }) func() {
 	}
 }
 
-// warnWriter logs what playscape writes, such as its warning that a
+// warnWriter logs what sandbox writes, such as its warning that a
 // runtime shares the host's kernel, as a warning.
 type warnWriter struct {
 	log     *slog.Logger

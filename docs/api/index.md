@@ -29,7 +29,7 @@ site to generate a client in another language.
 |--------|------------|
 | A local server with development sign-in (`make dev`, `-auth=dev`) | None. Every request is the same admin. The server refuses this mode off loopback. |
 | A browser | The `humagen_session` cookie that sign-in at `/auth/login` sets. |
-| A person on the command line | An OIDC access token from your identity provider: `Authorization: Bearer <token>`. Roles come from the token's groups claim. |
+| A person on the command line | An OIDC access token from your identity provider: `Authorization: Bearer <token>`. With primary sign-in, roles come from grants to the verified person ID. |
 | A machine | An OIDC client-credentials access token. It may do exactly what its `humagen:<permission>` scopes allow. |
 
 Humagen issues no API keys of its own. Get the access token from the identity

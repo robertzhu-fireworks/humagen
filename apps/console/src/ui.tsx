@@ -14,12 +14,12 @@ import { AgentInitials, AgentOrb, type OrbState, usePresence } from "@humagen/we
 import { createPortal } from "react-dom";
 import { agentHue, requestAgentHue, subscribeHues } from "./agentHues.ts";
 import { agentShown, brandShown } from "./branding.ts";
-import { builtinAgentKey } from "./legacy.ts";
 
 export { Presence, usePresence } from "@humagen/web";
 
 import { buttonVariants } from "@humagen/renderweb/ui/button";
 import { inputClass } from "@humagen/renderweb/ui/input";
+import { NativeSelect } from "@humagen/renderweb/ui/native-select";
 import {
   type CSSProperties,
   createContext,
@@ -525,20 +525,20 @@ function SectionLayout({ sections, children }: { sections: PageSections; childre
             </li>
           ))}
         </ul>
-        <label className="md:hidden">
-          <span className="sr-only">{sections.label}</span>
-          <select
+        <div className="md:hidden">
+          <NativeSelect
+            aria-label={sections.label}
             value={sections.value}
             onChange={(e) => sections.onChange(e.target.value)}
-            className="h-11 w-full rounded-aui border border-aui-border bg-transparent px-3 text-aui-sm text-aui-fg"
+            className="h-11 rounded-aui bg-transparent text-aui-sm text-aui-fg"
           >
             {sections.items.map((i) => (
               <option key={i.id} value={i.id}>
                 {i.count ? `${i.label} (${i.count})` : i.label}
               </option>
             ))}
-          </select>
-        </label>
+          </NativeSelect>
+        </div>
       </nav>
       <section aria-label={open?.label} className="flex min-w-0 flex-1 flex-col gap-6">
         {children}
@@ -794,8 +794,17 @@ function useAgentHue(name: string): number | undefined {
 export function hueOf(name: string): number {
   const assigned = agentHue(name);
   if (assigned !== undefined) return assigned;
+  // Use the same preferred colors as the server's agent color store.
+  switch (name) {
+    case "humagen-writer":
+      return 120;
+    case "humagen-analyst":
+      return 240;
+    case "humagen":
+      return 30;
+  }
   let h = 186;
-  for (const c of builtinAgentKey(name)) h = (h * 31 + c.charCodeAt(0)) % 1000003;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 1000003;
   return (h % AGENT_HUES) * (360 / AGENT_HUES);
 }
 

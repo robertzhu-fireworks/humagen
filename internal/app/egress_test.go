@@ -15,7 +15,7 @@ import (
 	"github.com/urmzd/saige/sandbox/isolate/egress"
 
 	"github.com/urmzd/humagen/pkg/spec"
-	"github.com/urmzd/saige/flow/isolation"
+	"github.com/urmzd/saige/orchestration/isolation"
 )
 
 func sandboxArgs(t *testing.T, args ...string) sandboxFlags {
@@ -124,16 +124,96 @@ func TestTheGateIsRefusedWhereItCouldNotWork(t *testing.T) {
 	}
 }
 
-// The gate never waits on the audit log: past the queue's bound a decision
-// is counted and dropped.
-func TestTheGateNeverWaitsOnTheAuditLog(t *testing.T) {
+type egressTestGranter map[string]isolation.Request
+
+func (g egressTestGranter) Granted(id string) (isolation.Request, bool) {
+	req, ok := g[id]
+	return req, ok
+}
+
+// When the audit queue reaches its bound, the gate waits for capacity and
+// the decision that crossed the bound keeps its run attribution.
+func TestTheGateBackpressuresWithoutDroppingAuditDecisions(t *testing.T) {
 	e := newEgressLog(slog.New(slog.DiscardHandler))
-	for range maxEgressQueue + 5 {
-		e.add(egress.Decision{Host: "x"})
+	req := isolation.Request{Tenant: "acme", Run: "r1"}
+	e.from(egressTestGranter{"grant": req})
+	for range maxEgressQueue {
+		e.add(t.Context(), egress.Decision{Grant: "grant", Host: "queued.example"})
 	}
-	if n := e.dropped.Load(); n != 5 {
-		t.Fatalf("dropped %d, want 5", n)
+
+	added := make(chan struct{})
+	want := egress.Decision{Grant: "grant", Method: "CONNECT", Host: "preserved.example", Port: 443, Allowed: true}
+	go func() {
+		e.add(t.Context(), want)
+		close(added)
+	}()
+	select {
+	case <-added:
+		t.Fatal("a decision passed a full audit queue without backpressure")
+	case <-time.After(10 * time.Millisecond):
 	}
+
+	type recorded struct {
+		req isolation.Request
+		d   egress.Decision
+	}
+	got := make(chan recorded, maxEgressQueue+1)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go e.run(ctx, func(req isolation.Request, d egress.Decision) error {
+		got <- recorded{req: req, d: d}
+		return nil
+	})
+
+	select {
+	case <-added:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the waiting decision did not enter the audit queue")
+	}
+	preserved := false
+	deadline := time.After(5 * time.Second)
+	for range maxEgressQueue + 1 {
+		select {
+		case x := <-got:
+			if x.req.Tenant != req.Tenant || x.req.Run != req.Run {
+				t.Fatalf("decision attributed to %+v, want tenant %q run %q", x.req, req.Tenant, req.Run)
+			}
+			if x.d.Host == want.Host {
+				if x.d.Grant != want.Grant || x.d.Method != want.Method || x.d.Port != want.Port || x.d.Allowed != want.Allowed {
+					t.Fatalf("preserved decision = %+v, want %+v", x.d, want)
+				}
+				preserved = true
+			}
+		case <-deadline:
+			t.Fatal("an audit decision was lost at the queue bound")
+		}
+	}
+	if !preserved {
+		t.Fatal("the decision that waited for audit capacity was not recorded")
+	}
+}
+
+func TestStoppingTheGateReleasesAnAuditProducer(t *testing.T) {
+	e := newEgressLog(slog.New(slog.DiscardHandler))
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	for range maxEgressQueue {
+		e.add(ctx, egress.Decision{})
+	}
+	added := make(chan struct{})
+	go func() {
+		e.add(ctx, egress.Decision{})
+		close(added)
+	}()
+	cancel()
+	select {
+	case <-added:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a producer stayed blocked after the gate stopped")
+	}
+}
+
+func TestANilEgressLogDropsTheDecision(t *testing.T) {
 	var nilLog *egressLog
-	nilLog.add(egress.Decision{}) // a sandbox opened with no log drops them
+	nilLog.add(t.Context(), egress.Decision{}) // a sandbox opened with no log drops them
 }

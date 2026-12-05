@@ -10,7 +10,7 @@ import type { Run } from "./adapter.ts";
 import type { BackgroundTask } from "./api.ts";
 import { Composer } from "./Composer.tsx";
 import { stubFetch } from "./dom.ts";
-import { ComposerFooter, limitsFor, ringOf, UsageRing } from "./SessionUsage.tsx";
+import { ComposerFooter, limitsFor, meterReading, SessionUsageButton } from "./SessionUsage.tsx";
 import { stoppedCall, useItemStops, useSessionStop } from "./stops.tsx";
 
 afterEach(cleanup);
@@ -161,6 +161,7 @@ function Bar({
   };
   return (
     <Composer
+      voice={{ maxBytes: 0, browserDictation: async () => true }}
       placeholder="Reply"
       queue={spy}
       tags={tags}
@@ -479,7 +480,7 @@ test("the usage popover is one grid of names and values, then each limit with wh
     "GET /api/usage": () => ({ scopes: [scope()] }),
   });
   try {
-    render(<UsageRing thread="s1" project="Launch" agents={["lead"]} version={1} />);
+    render(<SessionUsageButton thread="s1" project="Launch" agents={["lead"]} version={1} />);
     const ring = await screen.findByRole("button", { name: /Context: 30% used/ });
     assert.equal(ring.dataset.tone, "plain", "colorless while nothing is near");
     const pop = open();
@@ -513,7 +514,7 @@ test("usage loads as skeleton bars, and with no limits says so", async () => {
     "GET /api/usage": () => ({ scopes: [] }),
   });
   try {
-    render(<UsageRing thread="s1" agents={[]} version={1} />);
+    render(<SessionUsageButton thread="s1" agents={[]} version={1} />);
     const pop = open();
     assert.ok(within(pop).getAllByRole("status", { name: dock.usage.loading }).length > 0);
     answer(usage());
@@ -541,7 +542,7 @@ test("near a limit the ring takes a color and says which; over it the popover sa
     }),
   });
   try {
-    render(<UsageRing thread="s1" agents={["lead"]} version={1} />);
+    render(<SessionUsageButton thread="s1" agents={["lead"]} version={1} />);
     const ring = await screen.findByRole("button", { name: /Agent lead Daily runs: 100% used/ });
     assert.equal(ring.dataset.tone, "over");
     const pop = open();
@@ -564,7 +565,7 @@ test("usage that cannot be read offers Retry, and a reader without billing sees 
         : new Response(JSON.stringify({ error: "no" }), { status: 403 }),
   });
   try {
-    render(<UsageRing thread="s1" agents={[]} version={1} />);
+    render(<SessionUsageButton thread="s1" agents={[]} version={1} />);
     const pop = open();
     const retry = await within(pop).findByRole("button", { name: dock.usage.retry });
     fail = false;
@@ -582,7 +583,7 @@ test("Esc puts the usage popover away and gives focus back to the ring", async (
     "GET /api/usage": () => ({ scopes: [] }),
   });
   try {
-    render(<UsageRing thread="s1" agents={[]} version={1} />);
+    render(<SessionUsageButton thread="s1" agents={[]} version={1} />);
     const ring = await screen.findByRole("button", { name: /Open usage$/ });
     const pop = open();
     assert.equal(document.activeElement, pop, "focus moves into the popover");
@@ -600,7 +601,7 @@ test("an Escape that is part of composing text leaves the usage popover open", a
     "GET /api/usage": () => ({ scopes: [] }),
   });
   try {
-    render(<UsageRing thread="s1" agents={[]} version={1} />);
+    render(<SessionUsageButton thread="s1" agents={[]} version={1} />);
     const ring = await screen.findByRole("button", { name: /Open usage$/ });
     const pop = open();
     // Escape here ends an input method's composition; it is not the reader putting the popover away.
@@ -615,7 +616,7 @@ test("an Escape that is part of composing text leaves the usage popover open", a
   }
 });
 
-test("limitsFor keeps the limits that hold this session, fullest first; ringOf prefers a limit near its end", () => {
+test("limitsFor keeps the limits that hold this session, fullest first; meterReading prefers a limit near its end", () => {
   const rows = limitsFor(
     [
       scope({ tokens: { used: 100, limit: 1000 } }),
@@ -634,9 +635,9 @@ test("limitsFor keeps the limits that hold this session, fullest first; ringOf p
     ["Project Launch", "Workspace", "Workspace"],
   );
   assert.equal(rows[0]?.near, true);
-  const ring = ringOf(usage() as never, rows);
+  const ring = meterReading(usage() as never, rows);
   assert.equal(ring?.what, "Project Launch Monthly runs");
-  assert.equal(ringOf(usage() as never, [])?.what, dock.usage.context);
+  assert.equal(meterReading(usage() as never, [])?.what, dock.usage.context);
   // A scope over one of its limits does not make its other measures over.
   const mixed = limitsFor(
     [

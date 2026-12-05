@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/urmzd/saige/flow/event"
-	"github.com/urmzd/saige/flow/turn/native"
+	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/saige/orchestration/turn/native"
 
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/internal/wire"
@@ -21,7 +21,7 @@ import (
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
 	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/flow/runtime"
+	"github.com/urmzd/saige/orchestration/runtime"
 )
 
 // ActionDecision tightens existing grants. An unspecified rule grants nothing.
@@ -230,7 +230,7 @@ func (c *operationsCatalog) Lookup(name string) (saigetypes.Tool, error) {
 }
 func (c *operationsCatalog) ToolGroup(name string) (native.ToolGroup, error) {
 	if c.groups != nil {
-		// The sandbox's execution context is rebuilt inside playscape. Derive
+		// The sandbox's execution context is rebuilt inside sandbox. Derive
 		// identity only from this run's durable tag (or its admission record),
 		// never from a process context or another person's active turn.
 		var actor event.Actor
@@ -365,7 +365,13 @@ func (t *operationTool) ownApproval(c saigetypes.ToolCallPart) (native.ApprovalR
 	if t.decision() != operations.Ask {
 		return native.ApprovalRequest{}, false
 	}
-	return native.ApprovalRequest{Prompt: allowPrompt(ApprovalCall{Request: t.req, Tool: t.Definition().Name, Call: c}), Approvers: t.p.agentApprovers(t.req), SelfApproval: t.req.Definition.Spec.SelfApproval, ExpiresIn: policyApprovalWait}, true
+	q := ApprovalCall{Request: t.req, Tool: t.Definition().Name, Call: c}
+	if personal, ok := t.Tool.(*personServerTool); ok {
+		if _, named := personal.Tool.(*projectAccountTool); named {
+			return native.ApprovalRequest{Prompt: personal.approvalPrompt(q), Approvers: []string{personal.person}, SelfApproval: true, ExpiresIn: policyApprovalWait}, true
+		}
+	}
+	return native.ApprovalRequest{Prompt: allowPrompt(q), Approvers: t.p.agentApprovers(t.req), SelfApproval: t.req.Definition.Spec.SelfApproval, ExpiresIn: policyApprovalWait}, true
 }
 
 // policyApprovalWait is how long a call the action policy, or the caller's

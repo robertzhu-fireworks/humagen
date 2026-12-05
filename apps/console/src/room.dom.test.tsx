@@ -302,7 +302,7 @@ test("a shared thread shows people by name and agents by theirs and where it is 
   assert.deepEqual(opened, ["Globex/renewals"]);
 });
 
-test("a conversation's composer floats over it with its footer, the usage ring on the right; the approval mode is in the bar, as on Home", async () => {
+test("a conversation's floating composer keeps usage in the footer and approval in the plus menu", async () => {
   room({
     "GET /api/threads/th-0123456789abcdef/usage": () => ({
       runs: 0,
@@ -321,18 +321,14 @@ test("a conversation's composer floats over it with its footer, the usage ring o
   );
   const left = footer.querySelector<HTMLElement>('[data-layer="composer-footer-start"]');
   assert.ok(left);
-  // One place for the approval mode on every screen (DES-096): before Send, in the bar.
-  assert.equal(within(footer).queryByRole("button", { name: /^Approval mode/ }), null);
-  assert.ok(
-    within(screen.getByRole("form", { name: "Message" })).getByRole("button", {
-      name: /^Approval mode/,
-    }),
-  );
+  assert.equal(screen.queryByRole("button", { name: /^Approval mode/ }), null);
+  fireEvent.click(screen.getByRole("button", { name: defaultCopy.chat.plus }));
+  assert.ok(await screen.findByRole("button", { name: /Approval mode.*Manual/ }));
   const ring = within(footer).getByRole("button", { name: /Open usage$/ });
   assert.ok(!left.contains(ring), "the ring is on the right");
 });
 
-test("reopening mobile settings keeps pending and saved approval modes", async () => {
+test("reopening the plus menu keeps pending and saved approval modes", async () => {
   const requested: string[] = [];
   let releaseAuto = () => {};
   const autoReply = new Promise<void>((resolve) => {
@@ -349,13 +345,10 @@ test("reopening mobile settings keeps pending and saved approval modes", async (
       };
     },
   });
-  const gear = within(screen.getByRole("group", { name: defaultCopy.dock.footer })).getByRole(
-    "button",
-    { name: defaultCopy.dock.settings },
-  );
+  const plus = screen.getByRole("button", { name: defaultCopy.chat.plus });
   const openApproval = async () => {
-    fireEvent.click(gear);
-    fireEvent.click(await screen.findByRole("button", { name: defaultCopy.approvals.label }));
+    fireEvent.click(plus);
+    fireEvent.click(await screen.findByRole("button", { name: /Approval mode/ }));
     return screen.findByRole("menu", { name: defaultCopy.approvals.label });
   };
 
@@ -364,8 +357,12 @@ test("reopening mobile settings keeps pending and saved approval modes", async (
   fireEvent.click(auto);
   await waitFor(() => assert.deepEqual(requested, ["auto"]));
   fireEvent.keyDown(auto, { key: "Escape" });
-  await waitFor(() =>
-    assert.equal(screen.queryByRole("dialog", { name: defaultCopy.dock.settings }), null),
+  const approval = await screen.findByRole("button", { name: /Approval mode.*Auto/ });
+  assert.equal(document.activeElement, approval);
+  fireEvent.keyDown(approval, { key: "Escape" });
+  assert.equal(
+    document.activeElement,
+    within(screen.getByRole("form", { name: "Message" })).getByRole("textbox"),
   );
   menu = await openApproval();
   assert.equal(
@@ -378,9 +375,8 @@ test("reopening mobile settings keeps pending and saved approval modes", async (
   assert.deepEqual(requested, ["auto"]);
   releaseAuto();
   await waitFor(() => assert.equal(manual.getAttribute("aria-disabled"), null));
-  await screen.findByRole("button", { name: "Approval mode: Auto" });
   fireEvent.click(manual);
-  await screen.findByRole("button", { name: "Approval mode: Manual" });
+  await waitFor(() => assert.equal(manual.getAttribute("aria-checked"), "true"));
   assert.deepEqual(requested, ["auto", "ask"]);
 });
 
@@ -1306,13 +1302,13 @@ test("release notes seed a thread from humagen itself, with no person's or agent
   assert.ok(screen.getByRole("heading", { name: "What's new in Humagen 0.16.0" }));
 });
 
-test("release notes posted before the rename, by warp, are from Humagen too", async () => {
+test("release notes posted before the rename, by humagen, are from Humagen too", async () => {
   seededRoom(
     seeded({
       id: "m-11",
       kind: "system",
-      by: "warp",
-      subject: "What's new in warp 0.15.0",
+      by: "humagen",
+      subject: "What's new in humagen 0.15.0",
       text: "- Inbox",
       at,
     }),

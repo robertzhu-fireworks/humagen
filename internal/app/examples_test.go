@@ -14,10 +14,10 @@ import (
 
 	"github.com/urmzd/saige/agent/provider/fallback"
 	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/flow/attachment"
-	"github.com/urmzd/saige/flow/attachment/resolve"
-	"github.com/urmzd/saige/flow/blob"
-	"github.com/urmzd/saige/flow/turn/native"
+	"github.com/urmzd/saige/orchestration/attachment"
+	"github.com/urmzd/saige/orchestration/attachment/resolve"
+	"github.com/urmzd/saige/orchestration/blob"
+	"github.com/urmzd/saige/orchestration/turn/native"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/wire"
@@ -167,7 +167,7 @@ func exampleChains(t *testing.T) map[string]saigetypes.Provider {
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
-		ext, err := fileExtensions(context.Background(), Options{}, cfg, credref.Default, nil)
+		ext, err := fileExtensions(context.Background(), Options{}, cfg, credref.Default, nil, nil)
 		if err != nil {
 			t.Fatalf("%s: %v", path, err)
 		}
@@ -291,7 +291,7 @@ func TestMediaEvidenceAgentHearsAudio(t *testing.T) {
 	}
 
 	// The trap itself: the same agent with a fallback that cannot hear.
-	anthropic, err := modelProvider("anthropic", "anthropic", spec.ModelBlock{}, credref.Default)(native.Spec{Name: "a", Model: "claude-sonnet-5-5"})
+	anthropic, err := (*platform.ModelFactories)(nil).DeclaredModel("anthropic", "anthropic", spec.ModelBlock{}, credref.Default)(nil)(native.Spec{Name: "a", Model: "claude-sonnet-5-5"})
 	if err != nil {
 		t.Fatal(err)
 	}

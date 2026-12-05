@@ -17,7 +17,7 @@ import (
 	"github.com/urmzd/humagen/internal/mcptools"
 	"github.com/urmzd/humagen/pkg/toolprovider"
 	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/flow/event"
+	"github.com/urmzd/saige/orchestration/event"
 )
 
 // The credentials in play. Each must reach the server only for its owner,
@@ -473,5 +473,25 @@ func TestAPersonCredentialNeverPrintsItsSecret(t *testing.T) {
 	}
 	if got := (mcptools.PersonCredential{Ref: "vault:people/u-bob"}).String(); got != "vault:people/u-bob" {
 		t.Errorf("a reference prints as %q", got)
+	}
+}
+
+func TestHeldPersonToolRechecksCredentialBeforeCallingProvider(t *testing.T) {
+	w := newPersonWorld(t)
+	tools, _, err := w.grants.Expand(as(ana), tenant, "mcp:fake")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tool := member(t, tools, "fake__echo_auth")
+	before := len(w.auth.all())
+	if _, err := tool.Execute(as(bob), nil); !errors.Is(err, mcptools.ErrNoPersonCredential) {
+		t.Fatalf("changed actor: %v", err)
+	}
+	w.people.set(ana.User, mcptools.PersonCredential{})
+	if _, err := tool.Execute(as(ana), nil); !errors.Is(err, mcptools.ErrNoPersonCredential) {
+		t.Fatalf("disconnected credential: %v", err)
+	}
+	if after := len(w.auth.all()); after != before {
+		t.Fatalf("sent %d provider requests after access changed", after-before)
 	}
 }

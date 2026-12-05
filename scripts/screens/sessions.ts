@@ -29,25 +29,6 @@ export interface SessionScreen {
 
 const composer = (page: Page) => page.locator('form[aria-label="Message"] textarea');
 
-/** The session's who-answers control under the composer, by what it says. */
-const whoAnswers = (page: Page, says: string) =>
-  page.getByRole("button", { name: `${defaultCopy.whoAnswers.label}: ${says}`, exact: true });
-
-const mobileSettings = (page: Page) =>
-  page
-    .getByRole("group", { name: defaultCopy.dock.footer, exact: true })
-    .getByRole("button", { name: defaultCopy.dock.settings, exact: true });
-
-async function openWhoAnswers(page: Page, says: string, mode: string) {
-  if (await mobileSettings(page).isVisible()) {
-    await mobileSettings(page).click();
-    await page.getByRole("button", { name: defaultCopy.whoAnswers.label, exact: true }).click();
-    await page.locator(`[data-who-option="${mode}"][aria-checked="true"]`).waitFor();
-  } else {
-    await whoAnswers(page, says).click();
-  }
-}
-
 async function readySession(page: Page): Promise<void> {
   await composer(page).waitFor();
   // The Details button says how many calls are running ("Details, 1 working").
@@ -736,11 +717,8 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       path: session,
       act: async (page) => {
         await readySession(page);
-        const controls = page
-          .locator(".humagen-composer-row > button")
-          .or(page.locator('[data-layer="usage-ring"]'))
-          .or(mobileSettings(page));
-        await page.locator('[data-layer="usage-ring"]').waitFor();
+        const controls = page.locator(".humagen-composer-row > button");
+        await page.locator('[data-layer="usage-meter"]').waitFor();
         const measure = (buttons: Element[]) => ({
           target: matchMedia("(pointer: coarse)").matches ? 44 : 32,
           buttons: buttons.map((button) => {
@@ -757,24 +735,8 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
           if (icon)
             assert.deepEqual(icon, { width: 18, height: 18 }, "Composer icons share a size");
         }
-        const mode = page.getByRole("button", { name: /^Approval mode: / });
-        if (await mobileSettings(page).isVisible()) {
-          assert.equal(
-            await mode.count(),
-            0,
-            "the settings control replaces the mobile mode button",
-          );
-          assert.equal(await page.getByRole("button", { name: /^Who answers:/ }).count(), 0);
-        } else {
-          assert.equal(await mode.count(), 1, "the composer has one approval mode button");
-          assert.match((await mode.innerText()).trim(), /^(Manual|Auto)$/);
-          const { target, buttons } = await mode.evaluateAll(measure);
-          const [button] = buttons;
-          assert.ok(button);
-          assert.equal(button.height, target, "the mode matches the other controls' height");
-          assert.ok(button.width >= target, "the mode has a full hit target");
-          assert.equal(button.icon, undefined, "the mode button shows only its name");
-        }
+        assert.equal(await page.getByRole("button", { name: /^Approval mode:/ }).count(), 0);
+        assert.equal(await page.getByRole("button", { name: /^Who answers:/ }).count(), 0);
         // An answer shows its steps and called agents in itself: nothing under it opens them again.
         assert.equal(
           await page.getByTestId("worked").count(),
@@ -783,36 +745,22 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         );
       },
     },
-    // DES-093: who answers a session's untagged messages, as quiet text under the composer.
     {
-      name: "composer-who-answers",
+      name: "workbench-coordinator",
       path: `/messages/${ids.whoAgent.id}`,
       act: async (page) => {
         await readySession(page);
-        await openWhoAnswers(page, "@screens-writer answers", "agent");
-        const menu = page.getByRole("menu", { name: defaultCopy.whoAnswers.label, exact: true });
-        await menu.getByRole("menuitemradio", { name: /Agents decide/ }).waitFor();
-        await menu.locator("[data-hand-to]").first().waitFor();
+        await page.getByRole("button", { name: /^Details(?:,|$)/ }).click();
+        await page
+          .getByRole("region", { name: defaultCopy.workbench.coordination.title })
+          .waitFor();
       },
     },
     {
-      name: "composer-who-answers-decide",
-      path: `/messages/${ids.whoDecide.id}`,
-      act: async (page) => {
-        await readySession(page);
-        if (await mobileSettings(page).isVisible())
-          await openWhoAnswers(page, defaultCopy.whoAnswers.decide, "decide");
-        else await whoAnswers(page, defaultCopy.whoAnswers.decide).waitFor();
-      },
-    },
-    {
-      name: "composer-who-answers-named",
+      name: "session-legacy-routing",
       path: `/messages/${ids.whoNamed.id}`,
       act: async (page) => {
         await readySession(page);
-        if (await mobileSettings(page).isVisible())
-          await openWhoAnswers(page, defaultCopy.whoAnswers.named, "named");
-        else await whoAnswers(page, defaultCopy.whoAnswers.named).waitFor();
         await page.locator("[data-unanswered]").first().waitFor();
         await page.locator('[data-who-answers-change="named"]').waitFor();
       },
@@ -822,16 +770,10 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       path: `/messages/${ids.whoAgent.id}`,
       act: async (page) => {
         await readySession(page);
-        await openWhoAnswers(page, "@screens-writer answers", "agent");
-        await page
-          .getByRole("menuitemcheckbox", { name: new RegExp(defaultCopy.whoAnswers.postOnly) })
-          .click();
-        if (await mobileSettings(page).isVisible()) {
-          await page.keyboard.press("Escape");
-          await page.locator("[data-session-post-only]").waitFor();
-        } else {
-          await whoAnswers(page, defaultCopy.whoAnswers.postOnlyOn).waitFor();
-        }
+        await page.locator("[data-plus-button]").click();
+        await page.locator('[data-pane-row="post-only"]').click();
+        await page.keyboard.press("Escape");
+        await page.locator("[data-session-post-only]").waitFor();
       },
     },
     {
@@ -840,12 +782,12 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       act: async (page) => {
         await readySession(page);
         await page.locator('[data-handoff="screens-reader"]').waitFor();
-        if (await mobileSettings(page).isVisible()) {
-          await openWhoAnswers(page, "@screens-reader answers", "agent");
-          await page.getByRole("menuitemradio", { name: /screens-reader/ }).waitFor();
-        } else {
-          await whoAnswers(page, "@screens-reader answers").waitFor();
-        }
+        await page.getByRole("button", { name: /^Details(?:,|$)/ }).click();
+        await page.getByText(defaultCopy.whoAnswers.handOff, { exact: true }).click();
+        await page
+          .getByRole("button", { name: /^Hand to @/ })
+          .first()
+          .waitFor();
       },
     },
     {

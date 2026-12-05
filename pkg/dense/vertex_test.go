@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math"
 	"os"
+	"strings"
 	"testing"
 
 	"google.golang.org/genai"
@@ -55,11 +56,37 @@ func TestVertexBatchesAndNormalizes(t *testing.T) {
 	}
 }
 
+func TestVertexRequiresAFreshCheckForEveryBatch(t *testing.T) {
+	calls := 0
+	v, err := NewVertex(t.Context(), VertexConfig{
+		Project: "p", Model: "m", Dimensions: 3, BatchSize: 2,
+		embed: fakeVertex(t, &calls, nil),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unavailable := errors.New("no guard decision")
+	checks := 0
+	got, err := v.EmbedChecked(t.Context(), []string{"a", "b", "c"}, func() error {
+		if checks != calls {
+			t.Fatalf("check %d followed %d provider calls", checks+1, calls)
+		}
+		checks++
+		if checks == 2 {
+			return unavailable
+		}
+		return nil
+	})
+	if !errors.Is(err, unavailable) || got != nil || checks != 2 || calls != 1 {
+		t.Fatalf("vectors %v, error %v, guard checks %d, provider calls %d", got, err, checks, calls)
+	}
+}
+
 func TestVertexReportsFailures(t *testing.T) {
 	calls := 0
-	v, _ := NewVertex(context.Background(), VertexConfig{Project: "p", Model: "m", Dimensions: 3, embed: fakeVertex(t, &calls, errors.New("quota"))})
-	if _, err := v.Embed(context.Background(), []string{"a"}); err == nil {
-		t.Fatal("no error")
+	v, _ := NewVertex(context.Background(), VertexConfig{Project: "p", Model: "m", Dimensions: 3, embed: fakeVertex(t, &calls, errors.New("echoed synthetic@example.invalid"))})
+	if _, err := v.Embed(context.Background(), []string{"a"}); !errors.Is(err, ErrEmbedding) || strings.Contains(err.Error(), "synthetic@example.invalid") {
+		t.Fatalf("unsafe provider error: %v", err)
 	}
 	if _, err := NewVertex(context.Background(), VertexConfig{}); err == nil {
 		t.Fatal("accepted no project")

@@ -24,6 +24,8 @@ import (
 
 	"github.com/urmzd/humagen/internal/branding"
 	"github.com/urmzd/humagen/internal/console"
+	"github.com/urmzd/humagen/internal/dataguard"
+	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/internal/httpapi"
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/internal/platform"
@@ -35,6 +37,7 @@ import (
 	"github.com/urmzd/humagen/pkg/blob"
 	"github.com/urmzd/humagen/pkg/call"
 	"github.com/urmzd/humagen/pkg/credref"
+	"github.com/urmzd/humagen/pkg/knowledge"
 	"github.com/urmzd/humagen/pkg/metrics"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/rooms"
@@ -100,6 +103,8 @@ const usage = `usage: humagen start [-f PATH] [flags]     run the platform here;
        humagen config check|print -f PATH check a spec, or print it with every default
        humagen config copy-keys           list the console's text branding.copy may replace
        humagen slack manifest [flags]     print the Slack app manifest
+       humagen authz disable-person -tenant TENANT PERSON_ID
+       humagen authz sync-google-directory -tenant TENANT -customer CUSTOMER_ID -reader READER_SERVICE_ACCOUNT
        humagen authz check FILE | authz explain [flags] PERMISSION
        humagen version`
 
@@ -117,14 +122,10 @@ type sys struct {
 	Arg0    string
 }
 
-// execute is Execute over s. Before any command runs, a setting under its
-// old WARP_ name is copied to its HUMAGEN_ one and each old name in use is
-// noted on stderr, so every command, and a program built on humagen, reads
+// execute dispatches a Humagen command.
 // one set of names.
 func execute(o Options, args []string, s sys) int {
 	o.notes = legacy.NewNotes(s.Stderr)
-	legacy.FromCommand(s.Arg0, o.notes)
-	legacy.AdoptEnv(s.Environ(), s.Setenv, o.notes)
 	err := run(o, args)
 	// Help asked for is printed by the flag set, and is not a failure.
 	if errors.Is(err, flag.ErrHelp) {
@@ -231,6 +232,9 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if authDefault == "" {
 		authDefault = "oidc"
 	}
+	requireChatGuard := fs.Bool("require-chat-guard", false, "require a verified data guard decision for every chat request")
+	requireEmbeddingGuard := fs.Bool("require-embedding-guard", false, "require a verified data guard decision for every configured embedding provider")
+	localTailscale := fs.Bool("development-tailscale-sign-in", false, "allow local development sign-in through Tailscale Serve on loopback")
 	authMode := fs.String("auth", authDefault, `who may call: "oidc" (or "okta") for SSO; "tailscale" behind local Tailscale Serve; "iap" behind Google Cloud Identity-Aware Proxy; "mock" for the loopback development identity provider; "dev" for a loopback preview with no sign-in`)
 	tenant := fs.String("tenant", "default", "tenant every caller is confined to, unless -tenant-claim is set")
 	tenantClaim := fs.String("tenant-claim", "", "token claim that carries the caller's tenant")
@@ -247,7 +251,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 	iapAudience := fs.String("iap-audience", "", "with -auth=iap, the aud IAP signs for: /projects/<number>/global/backendServices/<id>. Empty reads HUMAGEN_IAP_AUDIENCE")
 	iapDomain := fs.String("iap-domain", "", "with -auth=iap, the only Google Workspace or Cloud Identity domain (the hd claim) let in. Empty lets in whoever IAP lets through")
 	mockPersonas := fs.String("mock-personas", "", `with -auth=mock, a JSON file of {"people": [...], "machines": [...]} to sign in as. Empty means the built-in set`)
-	publicURL := fs.String("public-url", or(strings.TrimSpace(legacy.Getenv(publicURLEnv)), "http://localhost:8080"), "where browsers reach this server. The default is $"+publicURLEnv+" when that is set")
+	publicURL := fs.String("public-url", or(strings.TrimSpace(os.Getenv(publicURLEnv)), "http://localhost:8080"), "where browsers reach this server. The default is $"+publicURLEnv+" when that is set")
 	webDir := fs.String("web", d.web, "directory of a built web console to serve")
 	entryAgent := fs.String("entry-agent", "humagen", "the workspace's entry agent, which owns each root session that names nobody")
 	maxDepth := fs.Int("max-depth", 4, "deepest an agent-to-agent call may land")
@@ -330,6 +334,9 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if err := fs.Parse(append(file.args, args...)); err != nil {
 		return err
 	}
+	if *authMode == "tailscale" && !*localTailscale {
+		return errors.New("-auth=tailscale requires -development-tailscale-sign-in for local development; configure IAP or OIDC for deployment sign-in")
+	}
 	role, err := processRole(*roleFlag, args, d.role)
 	if err != nil {
 		return err
@@ -384,15 +391,14 @@ func serve(o Options, args []string, d serveDefaults) error {
 		return err
 	}
 	maps.Copy(groupRoles, file.roles)
-	if *authMode == "iap" {
+	primarySignIn := *authMode == "iap" || *authMode == "oidc" || *authMode == "okta"
+	if primarySignIn {
 		explicit := len(file.roles) > 0
 		fs.Visit(func(f *flag.Flag) { explicit = explicit || strings.HasSuffix(f.Name, "-group") })
-		if err := checkIAPPolicy(pol, explicit); err != nil {
+		if err := checkPersonPolicy(pol, explicit); err != nil {
 			return err
 		}
-	}
-	if *authMode == "oidc" || *authMode == "okta" {
-		noteOldGroups(groupRoles, o.notes)
+		groupRoles = nil
 	}
 	ac := authConfig{
 		mode: *authMode, addr: *addr, publicURL: *publicURL,
@@ -421,10 +427,6 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if err != nil {
 		return err
 	}
-	// A variable a grant names that is set only under its old name is noted.
-	for _, names := range refs {
-		legacy.NoteNamed(os.LookupEnv, names, o.notes)
-	}
 	people, err := personRefs(*personRefsFlag)
 	if err != nil {
 		return err
@@ -443,15 +445,21 @@ func serve(o Options, args []string, d serveDefaults) error {
 		return err
 	}
 	defer closeSandbox()
-	embedder, err := openEmbedder(ctx, o, file, getenv)
+	guardURL := getenv("HUMAGEN_DATA_GUARD_URL")
+	guardedEmbedding := *requireEmbeddingGuard || primarySignIn || guardURL != ""
+	var embedder *dataguard.Embedding
+	var unprotectedEmbedder knowledge.Embedder
+	if guardedEmbedding {
+		embedder, err = openProtectedEmbedder(ctx, file, getenv)
+	} else {
+		unprotectedEmbedder, err = openUnprotectedEmbedder(ctx, o, file, getenv)
+	}
 	if err != nil {
 		return err
 	}
-	transcriber, err := openSpeech(ctx, o, file, keys)
-	if err != nil {
-		return err
-	}
-	live, err := openRealtime(ctx, o, file, keys)
+	guardedChat := *requireChatGuard || guardURL != "" || primarySignIn
+	blockVoice := guardedChat || *requireEmbeddingGuard
+	transcriber, live, err := openVoice(ctx, o, file, keys, blockVoice)
 	if err != nil {
 		return err
 	}
@@ -463,8 +471,27 @@ func serve(o Options, args []string, d serveDefaults) error {
 	// cases, options for the rest. Keys are references, read when used.
 	// Every failed model call is logged and counted, so a turn that falls
 	// back to its next model is seen (modelWatch).
-	watch := &modelWatch{log: log, metrics: counted}
-	fromFile, err := fileExtensions(ctx, o, file.cfg, keys, watch)
+	var scopePlatform atomic.Pointer[platform.Platform]
+	var watch *platform.ModelFactories
+	var protectedChat *platform.ProtectedChat
+	modelKinds := platform.ModelKinds{Probe: workspaceProbe}
+	if guardedChat {
+		var client *dataguard.Client
+		if guardURL != "" {
+			client, err = dataguard.NewClient(guardURL, getenv("HUMAGEN_DATA_GUARD_TLS"))
+			if err != nil {
+				return err
+			}
+		}
+		protectedChat = platform.NewProtectedChat(client, func(ctx context.Context) egressscope.Scope { return scopePlatform.Load().ModelEgressScope(ctx) }, log, counted)
+	} else {
+		watch = platform.NewUnprotectedModels(log, counted)
+		modelKinds.Build, modelKinds.BuildNative = watch.WorkspaceModel, watch.WorkspaceNativeModel
+	}
+	if guardedChat && (len(o.Ext.Providers) != 0 || len(o.Ext.Native) != 0) {
+		return fmt.Errorf("model: custom providers lack a guarded transport")
+	}
+	fromFile, err := fileExtensions(ctx, o, file.cfg, keys, watch, protectedChat)
 	if err != nil {
 		return err
 	}
@@ -521,19 +548,20 @@ func serve(o Options, args []string, d serveDefaults) error {
 		}
 	}()
 	cfg := platform.Config{
-		A2APeers:       file.cfg.System.Spec.A2APeers,
-		A2ACredentials: keys,
-		AgentTracing:   tracePipelines.Agents,
-		PublicURL:      *publicURL,
-		GitHubLinks:    spec.GitHubLinksPublished(*githubLinks, *authMode, *publicURL),
-		ConnectionAuth: connectionAuth,
-		GitHubInstall:  githubInstall,
-		Email:          emailConfiguration(file.cfg.System, *publicURL, keys),
-		Wording:        brand.Wording,
-		Backends:       backends,
+		RequirePrimaryPerson: primarySignIn,
+		A2APeers:             file.cfg.System.Spec.A2APeers,
+		A2ACredentials:       keys,
+		AgentTracing:         tracePipelines.Agents,
+		PublicURL:            *publicURL,
+		GitHubLinks:          spec.GitHubLinksPublished(*githubLinks, *authMode, *publicURL),
+		ConnectionAuth:       connectionAuth,
+		GitHubInstall:        githubInstall,
+		Email:                emailConfiguration(file.cfg.System, *publicURL, keys),
+		Wording:              brand.Wording,
+		Backends:             backends,
 		// A client may keep its secrets in this process's environment, under
 		// the names the operator gave its tenant.
-		Env:        legacy.LookupEnv,
+		Env:        os.LookupEnv,
 		SecretRefs: refs,
 		// People's own tool credentials: references from where the
 		// operator allows, values where the workspace keeps them.
@@ -547,10 +575,11 @@ func serve(o Options, args []string, d serveDefaults) error {
 		// administrators add in the console.
 		ConfiguredModelsOnly: true,
 		ShipBuiltins:         true,
-		ModelKinds:           platform.ModelKinds{Build: watch.workspaceModel, Probe: workspaceProbe, BuildNative: watch.workspaceNativeModel},
+		ModelKinds:           modelKinds,
 		DeclaredKinds:        declaredKinds(file.cfg),
 		Blobs:                blobs,
 		Embedder:             embedder,
+		UnprotectedEmbedder:  unprotectedEmbedder,
 		Speech:               transcriber,
 		Live:                 live,
 		Connectors:           connectors,
@@ -583,10 +612,25 @@ func serve(o Options, args []string, d serveDefaults) error {
 			return err
 		}
 	}
+	// A protected embedder is the concrete wrapper constructed above. Extensions
+	// may turn it off, but cannot replace it with a different transport.
+	if guardedEmbedding && cfg.Embedder != nil && cfg.Embedder != embedder {
+		return fmt.Errorf("knowledge.embedder: custom platform embedder lacks the deployment guard")
+	}
+	if guardedChat && (len(cfg.AgentOptions) != 0 || cfg.Runtime != nil) {
+		return fmt.Errorf("model: custom turn execution lacks a guarded transport")
+	}
+	if protectedChat != nil {
+		cfg.ProtectedChat = protectedChat
+	}
+	cfg.RequireEmbeddingGuard = cfg.RequireEmbeddingGuard || guardedEmbedding
+	cfg.RequirePrimaryPerson = cfg.RequirePrimaryPerson || primarySignIn
+	cfg.BlockVoiceEgress = cfg.BlockVoiceEgress || blockVoice
 	p, err := platform.New(cfg)
 	if err != nil {
 		return err
 	}
+	scopePlatform.Store(p)
 	defer func() { _ = p.Close() }()
 	go egressDecisions.run(ctx, p.AuditEgress)
 	for _, path := range list(*agentSpecs) {
@@ -599,7 +643,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 			return fmt.Errorf("agent spec %s: %w", path, err)
 		}
 		if spec.Model == "YOUR_MODEL_ID" {
-			spec.Model = legacy.Getenv("HUMAGEN_AGENT_MODEL")
+			spec.Model = os.Getenv("HUMAGEN_AGENT_MODEL")
 		}
 		if spec.Model == "" {
 			return fmt.Errorf("agent spec %s needs a model or HUMAGEN_AGENT_MODEL", path)
@@ -635,6 +679,9 @@ func serve(o Options, args []string, d serveDefaults) error {
 	postReleaseNotes(p, file.cfg, release.Running(o.Version.Version), o.Changelog, log)
 	// After the agents, so an agent the file or the seed names keeps its
 	// name and a person whose handle would be it gets a suffix.
+	if primarySignIn && authn != nil {
+		authn.UsePrimarySignIn(p.People)
+	}
 	seeGranted(p, *tenant, ac.claimed(), pol, log)
 	extensions, err := fileRunners(ctx, o, file.cfg)
 	if err != nil {

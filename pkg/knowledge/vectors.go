@@ -13,9 +13,11 @@ import (
 
 	dense "github.com/urmzd/humagen/pkg/dense"
 	"github.com/urmzd/humagen/pkg/state"
+
+	"github.com/urmzd/humagen/internal/egressscope"
 )
 
-// Embedder turns text into vectors. It is fiber's, so every embedder fiber
+// Embedder turns text into vectors. It is orchestration's, so every embedder orchestration
 // has (hashing, OpenAI-compatible HTTP, Vertex AI) works here.
 type Embedder = dense.Embedder
 
@@ -28,7 +30,7 @@ const (
 	// retryEvery is how often the indexer looks again after a failure, or for
 	// work a missed nudge left behind.
 	retryEvery = 5 * time.Minute
-	// rrfK is reciprocal rank fusion's constant, as fiber's hybrid store uses:
+	// rrfK is reciprocal rank fusion's constant, as orchestration's hybrid store uses:
 	// it keeps the top of one list from drowning the other.
 	rrfK = 60
 	// denseCandidates bounds how many vector matches join the fusion.
@@ -86,15 +88,15 @@ func (d *denseIndex) nudge() {
 
 // query embeds a search query. It returns nil when there is no embedder or
 // the call fails, and search is then lexical.
-func (d *denseIndex) query(text string) ([]float32, string) {
+func (d *denseIndex) query(parent context.Context, text string) ([]float32, string) {
 	if d == nil {
 		return nil, ""
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), queryTimeout)
+	ctx, cancel := context.WithTimeout(parent, queryTimeout)
 	defer cancel()
 	v, err := d.embedder.Embed(ctx, []string{text})
 	if err != nil || len(v) != 1 || len(v[0]) != d.embedder.Dimensions() {
-		d.log.Warn("knowledge: query not embedded; searching lexically", "model", d.model, "err", err)
+		d.log.Warn("knowledge: query not embedded; searching lexically", "model", d.model)
 		return nil, ""
 	}
 	return v[0], d.model
@@ -112,7 +114,7 @@ func (s *Store) index(ctx context.Context, d *denseIndex) {
 		}
 		if err := s.sweep(ctx, d); err != nil && ctx.Err() == nil {
 			// Left for the next sweep; search stays lexical for these passages.
-			d.log.Warn("knowledge: passages not embedded; will retry", "model", d.model, "err", err)
+			d.log.Warn("knowledge: passages not embedded; will retry", "model", d.model)
 		}
 	}
 }
@@ -139,6 +141,10 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 			if err != nil {
 				return err
 			}
+			// This background worker has no reader's upstream authorization.
+			if src.RequiresUpstreamRead() {
+				continue
+			}
 			for _, doc := range src.docs {
 				var texts []string
 				pending := false
@@ -154,16 +160,46 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 				if ctx.Err() != nil {
 					return errStop
 				}
+				latest, _, err := s.meta(tenant, meta.Name)
+				if errors.Is(err, ErrNotFound) || err == nil && latest.RequiresUpstreamRead() {
+					break
+				}
+				if err != nil {
+					return err
+				}
+				project, owner := "", src.CreatedBy
+				if src.Lifecycle != nil {
+					project, owner = src.Lifecycle.Project, src.Lifecycle.Owner
+				}
+				owners := []string{owner, doc.AddedBy}
+				if doc.UpdatedAt != nil {
+					owners = append(owners, doc.UpdatedBy)
+				}
 				bctx, cancel := context.WithTimeout(ctx, batchTimeout)
+				bctx, ok := egressscope.IndexBatch(bctx, tenant, project, func() bool {
+					latest, _, err := s.meta(tenant, meta.Name)
+					return err == nil && sameIndexSource(src.Source, latest)
+				}, owners...)
+				if !ok {
+					cancel()
+					continue
+				}
 				vectors, err := d.embedder.Embed(bctx, texts)
+				current := egressscope.For(bctx).Tenant != ""
 				cancel()
+				if !current {
+					continue
+				}
+				if errors.Is(err, dense.ErrWithheld) {
+					continue
+				}
 				if err == nil && len(vectors) != len(texts) {
 					err = dense.ErrEmbedding
 				}
 				if err != nil {
 					return fmt.Errorf("source %s: %w", meta.Name, err)
 				}
-				if err := s.keepVectors(tenant, meta.Name, src.seqs[doc.ID], texts, d.model, vectors); err != nil {
+				if err := s.keepVectors(tenant, src.Source, src.seqs[doc.ID], texts, d.model, vectors); err != nil {
 					return err
 				}
 			}
@@ -176,9 +212,20 @@ func (s *Store) sweep(ctx context.Context, d *denseIndex) error {
 	return err
 }
 
+func sameIndexSource(a, b Source) bool {
+	if a.ID != b.ID || a.ContentVersion != b.ContentVersion || a.CreatedBy != b.CreatedBy || b.RequiresUpstreamRead() {
+		return false
+	}
+	if a.Lifecycle == nil || b.Lifecycle == nil {
+		return a.Lifecycle == b.Lifecycle
+	}
+	return a.Lifecycle.Equal(b.Lifecycle.SourceConfig)
+}
+
 // keepVectors writes a document's vectors at the version of its source,
 // unless its text changed or it left while they were computed.
-func (s *Store) keepVectors(tenant, name string, seq int64, texts []string, model string, vectors [][]float32) error {
+func (s *Store) keepVectors(tenant string, original Source, seq int64, texts []string, model string, vectors [][]float32) error {
+	name := original.Name
 	rec := &vectorRecord{Model: model, Data: make([]string, len(vectors))}
 	for i, v := range vectors {
 		rec.Data[i] = encodeVector(v)
@@ -190,6 +237,9 @@ func (s *Store) keepVectors(tenant, name string, seq int64, texts []string, mode
 		}
 		if err != nil {
 			return err
+		}
+		if !sameIndexSource(original, src) {
+			return nil
 		}
 		have, err := s.kept.Lookup(tenant, textKey(name, seq))
 		if errors.Is(err, state.ErrNotFound) {

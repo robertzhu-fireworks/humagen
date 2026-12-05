@@ -1,5 +1,59 @@
 # Changelog
 
+## Unreleased
+
+### Breaking changes
+
+- Stop reading Warp environment variables, config paths, spec fields, scopes, built-in handles, and app settings. Use `HUMAGEN_*`, `humagen.yaml`, `humagen/v1`, and `humagen:*`.
+- Use Humagen names for the Compose and Flux examples, image paths, the state table, and runtime metadata. The state table is now `humagen_state`. Workspace settings still use the `settings` namespace.
+- Use Saige's `orchestration` packages in place of the old Flow imports. The orchestration namespace replaces Fiber in tables, events, and run records.
+- Drain runs and stop workers before changing versions. Existing databases and volumes need an offline cutover before reuse. A fresh installation uses the new names directly.
+
+<!-- sr:release 0.257.0 -->
+## 0.257.0 (2026-12-04)
+
+### Features
+
+- **console**: clarify usage, agent settings and feedback (#741) ([602f58b](https://github.com/urmzd/humagen/commit/602f58bec87fe6ab1e491325986d4ffb7d5e6905))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.256.1...v0.257.0)
+
+
+## 0.256.1 (2026-12-04)
+
+### Bug Fixes
+
+- **console**: land the splash title with the mark (#724) ([1d20d07](https://github.com/urmzd/humagen/commit/1d20d07d70514c343e60f32a919553001a97036a))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.256.0...v0.256.1)
+
+
+## 0.256.0 (2026-12-04)
+
+### Features
+
+- add evidence-based default agent workflows (#716) ([1f4ace5](https://github.com/urmzd/humagen/commit/1f4ace5f1b71ffa173b6c1a7f3f061fc27abe5f4))
+
+### Bug Fixes
+
+- use linked GitHub identity and clarify Slack alerts (#714) ([05f0852](https://github.com/urmzd/humagen/commit/05f08524119470541679e1836ffa57f15b964b95))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.255.0...v0.256.0)
+
+
+## 0.255.0 (2026-12-04)
+
+### Features
+
+- **slack**: publish the Slack app bundle to npm as humagen-slack (#713) ([96286ba](https://github.com/urmzd/humagen/commit/96286ba27cfb04dd4d2a83cde489791adafea6f0))
+
+### Misc
+
+- **files**: verify durable working files across a restart (#712) ([0247c36](https://github.com/urmzd/humagen/commit/0247c36e36aaeb4baacd1f957a85047f764e04b7))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.254.1...v0.255.0)
+
+
 ## 0.254.1 (2026-12-03)
 
 ### Bug Fixes

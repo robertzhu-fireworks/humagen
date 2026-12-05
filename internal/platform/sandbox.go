@@ -23,9 +23,9 @@ import (
 	"unicode/utf8"
 
 	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/flow/event"
-	"github.com/urmzd/saige/flow/isolation"
-	"github.com/urmzd/saige/flow/runtime"
+	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/saige/orchestration/isolation"
+	"github.com/urmzd/saige/orchestration/runtime"
 
 	"github.com/urmzd/humagen/internal/textindex"
 	"github.com/urmzd/humagen/pkg/alerts"
@@ -531,6 +531,9 @@ func (p *Platform) publishFrom(ctx context.Context, area fileArea, pub Publicati
 // toward the project's limit and every ancestor's (within, pinned with the
 // file), and a project's use is what its whole subtree holds.
 func (p *Platform) storageAllows(tenant string, tree *projects.Tree, project string, within []string, agent string, size int64, saveIdentity string) (*artifacts.Artifact, error) {
+	// Even empty content allocates a blob object and artifact metadata. Usage
+	// applies the same minimum, so repeated empty publications consume quota.
+	size = max(size, int64(1))
 	pols, err := p.Policies.For(tenant, chainOf(project, within), agent, "")
 	if err != nil {
 		return nil, err

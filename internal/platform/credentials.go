@@ -11,8 +11,8 @@ import (
 
 	"github.com/urmzd/humagen/internal/mcptools"
 	"github.com/urmzd/humagen/pkg/toolprovider"
-	"github.com/urmzd/saige/flow/event"
-	"github.com/urmzd/saige/flow/runtime"
+	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/saige/orchestration/runtime"
 
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/internal/wire"
@@ -31,7 +31,7 @@ import (
 // A person-scoped tool provider (toolprovider.ScopePerson) is reached with the
 // credential of the person a run acts for, and with nothing when they have
 // none: it names no shared credential, so there is none to fall back to.
-// fiber decides when to ask. On every turn that expands a grant of such a
+// orchestration decides when to ask. On every turn that expands a grant of such a
 // provider it reads the actor on the run's record, never anything the turn
 // says, and asks personCredential for theirs. humagen decides who that actor is,
 // once, when the run is accepted, by setting the actor's User to the person's
@@ -233,7 +233,7 @@ func (p *Platform) slackSender(c clients.Client, team, user string) bool {
 // or a map says; the caller checks the team (slackSender).
 func (p *Platform) slackPerson(c clients.Client, id string) string {
 	id = strings.TrimSpace(id)
-	if c.Surface != clients.Slack || id == "" || c.Identity.Team == "" {
+	if p.cfg.RequirePrimaryPerson || c.Surface != clients.Slack || id == "" || c.Identity.Team == "" {
 		return ""
 	}
 	mapped, ok := p.slackMapped(c, id)
@@ -243,7 +243,7 @@ func (p *Platform) slackPerson(c clients.Client, id string) string {
 	if !ok {
 		return ""
 	}
-	return mapped
+	return p.activeSubject(c.Tenant, mapped)
 }
 
 // slackMapped is the one subject the people maps of the enabled Slack
@@ -308,14 +308,15 @@ func (p *Platform) ownStarts(tenant, subject string) []string {
 }
 
 // personCredential is the credential the person a run acts for holds for a
-// person-scoped provider. It is fiber's PersonResolver: it is asked on every
+// person-scoped provider. It is orchestration's PersonResolver: it is asked on every
 // expansion, and answers with the person's own or with nothing. The rules
 // are checked here as well as when the credential was given, so one the
 // workspace no longer allows is not used, however it was kept.
 func (p *Platform) personCredential(_ context.Context, tenant string, prov toolprovider.Provider, actor event.Actor) (mcptools.PersonCredential, error) {
 	// Native source consent, and a warehouse login, is not consent to an
 	// MCP endpoint.
-	if strings.HasPrefix(prov.Name, "hsrc-") || strings.HasPrefix(prov.Name, "hcat-") {
+	// Primary deployments use provider-confirmed accounts from the project grant.
+	if p.cfg.RequirePrimaryPerson || strings.HasPrefix(prov.Name, "hsrc-") || strings.HasPrefix(prov.Name, "hcat-") {
 		return mcptools.PersonCredential{}, mcptools.ErrNoPersonCredential
 	}
 	person := actor.User
@@ -476,6 +477,8 @@ func (p *Platform) personScoped(ctx context.Context, tenant, name string) (toolp
 // not have.
 var ErrProviderNotFound = errors.New("platform: tool provider not found")
 
+var errCredentialConsent = fmt.Errorf("%w: this deployment requires provider consent to add a personal credential", ErrForbidden)
+
 // ConnectTool gives the caller's own credential for a person-scoped provider, in
 // place of the one they had. A person gives it for themselves only: the
 // route takes no subject, and a machine has no credentials of its own.
@@ -494,6 +497,10 @@ func (p *Platform) ConnectTool(ctx context.Context, who auth.Principal, provider
 	}
 	if who.Kind == auth.Machine {
 		return ToolCredential{}, fmt.Errorf("%w: a machine has no credentials of its own; each person connects theirs", ErrForbidden)
+	}
+	// A pasted secret or reference carries no proof of the provider account.
+	if p.cfg.RequirePrimaryPerson {
+		return ToolCredential{}, errCredentialConsent
 	}
 	if err := in.Check(); err != nil {
 		return ToolCredential{}, err

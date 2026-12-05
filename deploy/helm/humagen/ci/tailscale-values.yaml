@@ -1,5 +1,7 @@
 # Values for `deploy/helm/check.sh`: tailscale sign-in behind the Tailscale
 # proxy container in the pod, with humagen on the pod's loopback.
+development:
+  tailscaleSignIn: true
 system:
   spec:
     server:

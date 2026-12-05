@@ -271,7 +271,7 @@ credential and the people it answers for:
 ```
 
 Under `tailscale` or `iap` sign-in the app's subject is `slack-app:<team id>`, such as
-`slack-app:T0123ABCD`, and a mapped person is `tailscale:<login>` or `iap:<sub>`
+`slack-app:T0123ABCD`, and a mapped person is `tailscale:<login>` locally or a `person:` ID under IAP
 (see [security](../architecture/security.md#identity-aware-proxy-google-signs-people-in)).
 
 **How the cards are drawn.** In a message, the app uses Slack's own blocks
@@ -282,7 +282,8 @@ Under `tailscale` or `iap` sign-in the app's subject is `slack-app:<team id>`, s
 | One approval | `card`: "Approval needed" as its title; the whole action, its preview and the approval agent's line as its body; who may act or the record as its subtext | Approve, Ask and Decline on the card. Edit, Always Allow and **Set this thread to Auto** in a row under it |
 | Several approvals | A line, then a `carousel` with one card for each | Each card decides its own call. A menu with **Set this thread to Auto** under the carousel |
 | A question | `container`: "Input needed" as its title, the whole question first | One button for each option, I'm Not Sure, and a field for an answer of the reader's own that sends on Enter. A question with no options keeps Something Else, which opens the reply form |
-| An inbox alert | `card`: the service and its state as its title, its status as its subtitle, what is wrong as its body | Acknowledge and Snooze on the card, Open Rule under it |
+| A private connection alert | One line names the service that needs to reconnect | Open Connections. When the alert closes, its message shows the closed state. |
+| Other inbox alerts | `card`: the service and its state as its title, its status as its subtitle, what is wrong as its body | Actions the app can perform. In a private message, use the alert's console destination. |
 
 Slack shows a card's or a container's title on one line, so the title only
 names the kind of card, and what is being approved or asked is in the body,
@@ -844,7 +845,7 @@ asks for:
 3. The session is set to `active`.
 
 The model call in flight is cancelled. The run ends with `run.stopped.v1`,
-and fiber's sink edits the run's message to keep what the agent had said,
+and orchestration's sink edits the run's message to keep what the agent had said,
 marked stopped with the reason underneath. From the press until that event,
 nothing the run still publishes sets the session back to working, and the
 `active` it reports on ending is where the session stays. A run whose turn
@@ -863,7 +864,7 @@ A follow-up mention in the thread is answered by a new run. Slack mentions do
 not carry the thread's history in Humagen today, so that run is not sent the
 stopped turn. A conversation in the console is: see
 [Stopping a run](../architecture/overview.md#stopping-a-run). Carrying a Slack thread's
-history needs fiber's thread journal (`runtime.WithThreads`), which records a
+history needs orchestration's thread journal (`runtime.WithThreads`), which records a
 stopped turn with its partial answer and a fixed marker.
 
 A press reaches only the runs its own client raised. Two apps answering in one

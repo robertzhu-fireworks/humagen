@@ -45,7 +45,7 @@ tools the MCP lists.
 
 So a change to a route, a handler's answer or a type's JSON fields is a change
 to `api/openapi.yaml` in the same commit, followed by `make client`. A new
-event type registered in saige's `flow/event` catalog needs its variant in `RunEvent` and
+event type registered in orchestration's catalog needs its variant in `RunEvent` and
 `EventType` too.
 
 Validation uses [`santhosh-tekuri/jsonschema`](https://github.com/santhosh-tekuri/jsonschema),

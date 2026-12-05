@@ -15,13 +15,14 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/urmzd/humagen/internal/mcptools"
 	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/connectionauth"
 	"github.com/urmzd/humagen/pkg/personctx"
 	"github.com/urmzd/humagen/pkg/threads"
 	"github.com/urmzd/humagen/pkg/toolprovider"
 	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/flow/event"
-	"github.com/urmzd/saige/flow/runtime"
-	"github.com/urmzd/saige/flow/turn/native"
+	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/saige/orchestration/runtime"
+	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
 const personToolsGrant = "mcp:person_tools:write"
@@ -66,10 +67,16 @@ func (p *Platform) personToolResolver() mcptools.Resolver {
 
 type personBearer struct {
 	secret mcptools.Secret
+	check  func(context.Context) error
 	next   http.RoundTripper
 }
 
 func (t personBearer) RoundTrip(r *http.Request) (*http.Response, error) {
+	if t.check != nil {
+		if err := t.check(r.Context()); err != nil {
+			return nil, err
+		}
+	}
 	r = r.Clone(r.Context())
 	if !t.secret.Empty() {
 		r.Header.Set("Authorization", "Bearer "+t.secret.Reveal())
@@ -84,6 +91,12 @@ func (t personBearer) RoundTrip(r *http.Request) (*http.Response, error) {
 // DiscoverPersonTools previews a bounded tool list for the authenticated
 // caller. Saving that list is the person's explicit approval.
 func (p *Platform) DiscoverPersonTools(ctx context.Context, who auth.Principal, server personctx.ToolServer) ([]toolprovider.Tool, error) {
+	return p.ReviewPersonTools(ctx, who, server, "")
+}
+
+// ReviewPersonTools reviews a server using the signed-in person's selected
+// credential. This selection applies only to their interactive review.
+func (p *Platform) ReviewPersonTools(ctx context.Context, who auth.Principal, server personctx.ToolServer, credentialID string) ([]toolprovider.Tool, error) {
 	if who.Kind == auth.Machine {
 		return nil, ErrForbidden
 	}
@@ -97,19 +110,59 @@ func (p *Platform) DiscoverPersonTools(ctx context.Context, who auth.Principal, 
 	if !resolved.Ceilings.AllowsToolServer(server.Host()) {
 		return nil, fmt.Errorf("%w: %s", ErrForbidden, p.toolHostRefusal(resolved.Ceilings.ToolServers))
 	}
+	if p.cfg.RequirePrimaryPerson && server.Credential != "" {
+		return nil, errCredentialConsent
+	}
 	if server.Credential != "" && !p.refAllowed(who.Tenant, who.Subject, server.Credential) {
 		return nil, fmt.Errorf("%w: %w", personctx.ErrInvalid, errPersonRef)
 	}
-	return p.discoverPersonToolsFor(ctx, who.Tenant, who.Subject, server)
+	return p.discoverPersonalServer(ctx, who.Tenant, who.Subject, server, credentialID)
 }
 
 func (p *Platform) discoverPersonToolsFor(ctx context.Context, tenant, person string, server personctx.ToolServer) ([]toolprovider.Tool, error) {
+	return p.discoverPersonalServer(ctx, tenant, person, server, "")
+}
+
+func (p *Platform) discoverPersonalServer(ctx context.Context, tenant, person string, server personctx.ToolServer, credentialID string) ([]toolprovider.Tool, error) {
+	if p.cfg.RequirePrimaryPerson {
+		// Saved contexts can predate the provider-confirmed account requirement.
+		if server.Credential != "" || (server.OAuth != "" && credentialID == "") {
+			return nil, errCredentialConsent
+		}
+		if err := p.People.RequireActive(ctx, tenant, person); err != nil {
+			return nil, err
+		}
+	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	// Snapshot consent before resolving the bearer used by discovery.
 	oauthClient := p.personOAuthHTTPClient(tenant, person, server)
 	var secret mcptools.Secret
-	if server.OAuth != "" {
+	var check func(context.Context) error
+	if credentialID != "" {
+		if server.Credential != "" || server.OAuth == "" || strings.HasPrefix(server.OAuth, "workspace-") {
+			return nil, personctx.ErrInvalid
+		}
+		current := func(ctx context.Context) (string, error) {
+			return p.ConnectionAuth.CredentialToken(ctx, tenant, person, server.OAuth, server.URL, credentialID)
+		}
+		value, err := current(ctx)
+		if err != nil {
+			return nil, err
+		}
+		secret = mcptools.NewSecret(value)
+		// Each request must still have the same grant. A rotated token starts
+		// a fresh review so the response filter covers every bearer sent.
+		check = func(ctx context.Context) error {
+			live, err := current(ctx)
+			if err != nil || live != secret.Reveal() {
+				return connectionauth.ErrReconnect
+			}
+			return nil
+		}
+		// Named accounts do not share the legacy provider-wide health record.
+		oauthClient = p.personHTTPClient()
+	} else if server.OAuth != "" {
 		var err error
 		secret, err = p.personalOAuth(ctx, tenant, person, server)
 		if err != nil {
@@ -123,7 +176,7 @@ func (p *Platform) discoverPersonToolsFor(ctx context.Context, tenant, person st
 			return nil, errors.New("personal tool credential could not be resolved")
 		}
 	}
-	client := &http.Client{Transport: personBearer{secret: secret, next: oauthClient.Transport}, Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := &http.Client{Transport: personBearer{secret: secret, check: check, next: oauthClient.Transport}, Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	cs, err := mcp.NewClient(&mcp.Implementation{Name: "humagen", Version: "1"}, nil).Connect(ctx, &mcp.StreamableClientTransport{Endpoint: server.URL, HTTPClient: client, DisableStandaloneSSE: true, MaxRetries: -1, MaxEventSize: 1 << 20}, nil)
 	if err != nil {
 		return nil, errors.New("your MCP could not be reached")
@@ -150,6 +203,11 @@ func (p *Platform) discoverPersonToolsFor(ctx context.Context, tenant, person st
 			t.Class = toolprovider.ClassRead
 		}
 		out = append(out, t)
+	}
+	if check != nil {
+		if err := check(ctx); err != nil {
+			return nil, err
+		}
 	}
 	if raw, err := json.Marshal(out); err != nil || (!secret.Empty() && strings.Contains(string(raw), secret.Reveal())) {
 		return nil, errors.New("personal tool list contains credential material")
@@ -196,18 +254,18 @@ func (p *Platform) personalToolGroup(ctx context.Context, req runtime.Request, a
 	if err := p.aloneWith(req, person); err != nil {
 		return native.ToolGroup{}, err
 	}
-	out := []saigetypes.Tool{}
+	var out []saigetypes.Tool
+	var notes []string
 	for _, server := range c.ToolServers {
 		if server.Tools == nil || !c.Settings.Ceilings.AllowsToolServer(server.Host()) {
 			continue
 		}
-		// Revocation or a new approval after admission invalidates the old snapshot.
+		// The run pinned the list without input schemas. The person's own
+		// copy carries them, provided they have not revoked or changed it.
 		own, err := p.PersonContexts.Get(req.Tenant, person)
 		if err != nil {
 			return native.ToolGroup{}, err
 		}
-		// The run pinned the list without input schemas (personctx.Pinned).
-		// The person's own copy, the same list, carries them.
 		at := slices.IndexFunc(own.ToolServers, func(s personctx.ToolServer) bool {
 			return s.Name == server.Name && s.URL == server.URL && s.Credential == server.Credential && s.OAuth == server.OAuth && samePersonTools(s.Tools, server.Tools)
 		})
@@ -215,44 +273,90 @@ func (p *Platform) personalToolGroup(ctx context.Context, req runtime.Request, a
 			continue
 		}
 		approved := own.ToolServers[at].Tools
-		offered, err := p.discoverPersonToolsFor(ctx, req.Tenant, person, server)
+		if p.cfg.RequirePrimaryPerson && server.OAuth != "" {
+			if strings.HasPrefix(server.OAuth, "workspace-") {
+				continue
+			}
+			named, err := p.projectAccountTools(ctx, req, person, server, approved, c.Settings.Ceilings.Credentials)
+			if err != nil {
+				return native.ToolGroup{}, err
+			}
+			out = append(out, named...)
+			continue
+		}
+		tools, err := p.connectPersonalTools(ctx, req, person, server, approved)
 		if err != nil {
-			return native.ToolGroup{}, err
+			if ctx.Err() != nil {
+				return native.ToolGroup{}, ctx.Err()
+			}
+			note := personServerUnavailable(server, err)
+			notes = append(notes, note)
+			p.log.Warn("platform: personal tools skipped", "server", server.Name, "reason", note)
+			continue
 		}
-		if !samePersonTools(server.Tools, offered) {
-			return native.ToolGroup{}, fmt.Errorf("%w: %s tool list changed; approve it again in Customize", mcptools.ErrHeldBack, server.Name)
-		}
-		prov := toolprovider.Provider{Tenant: req.Tenant, Name: "person-" + server.Name, Transport: toolprovider.TransportHTTP, Endpoint: server.URL}
-		opts := []mcptools.Option{mcptools.WithResolver(p.personToolResolver()), mcptools.WithHTTPClient(p.personOAuthHTTPClient(req.Tenant, person, server))}
-		if server.OAuth != "" {
-			prov.CredentialScope = toolprovider.ScopePerson
-			source := mcptools.NewTokenSource(func(ctx context.Context) (mcptools.Secret, error) {
-				return p.personalOAuth(ctx, req.Tenant, person, server)
-			})
-			opts = append(opts, mcptools.WithPersonCredential(mcptools.PersonCredential{Source: source}))
-		}
-		if server.Credential != "" {
-			prov.CredentialScope = toolprovider.ScopePerson
-			opts = append(opts, mcptools.WithPersonCredential(mcptools.PersonCredential{Ref: server.Credential}))
-		}
-		session, err := mcptools.Connect(ctx, prov, opts...)
-		if err != nil {
-			return native.ToolGroup{}, err
-		}
-		tools, err := session.Toolset(ctx, toolprovider.Snapshot{Tenant: req.Tenant, Provider: prov.Name, Tools: approved}, toolprovider.GrantWrite)
-		if err != nil {
-			_ = session.Close()
-			return native.ToolGroup{}, err
-		}
-		go func() { <-ctx.Done(); _ = session.Close() }()
-		for _, tool := range tools.All() {
-			out = append(out, &personServerTool{Tool: tool, p: p, req: req, server: server, person: person})
-		}
+		out = append(out, tools...)
 	}
 	if len(out) == 0 {
-		return native.ToolGroup{}, &notOffered{err: errNoPersonTools, note: personToolsNote}
+		note := personToolsNote
+		if len(notes) > 0 {
+			note = strings.Join(notes, " ")
+		}
+		return native.ToolGroup{}, &notOffered{err: errNoPersonTools, note: note}
 	}
 	return native.ToolGroup{Name: personToolsGrant, Tools: out}, nil
+}
+
+func personServerUnavailable(server personctx.ToolServer, err error) string {
+	name := server.Name
+	if display, ok := connectionAlertName(server.OAuth); ok {
+		name = display
+	}
+	switch {
+	case errors.Is(err, connectionauth.ErrReconnect):
+		return name + " needs to reconnect in Settings > Connections."
+	case errors.Is(err, mcptools.ErrHeldBack):
+		return "Approve the updated " + name + " tool list in Settings > Connections."
+	default:
+		return name + " tools are unavailable."
+	}
+}
+
+func (p *Platform) connectPersonalTools(ctx context.Context, req runtime.Request, person string, server personctx.ToolServer, approved []toolprovider.Tool) ([]saigetypes.Tool, error) {
+	offered, err := p.discoverPersonToolsFor(ctx, req.Tenant, person, server)
+	if err != nil {
+		return nil, err
+	}
+	if !samePersonTools(server.Tools, offered) {
+		return nil, mcptools.ErrHeldBack
+	}
+	prov := toolprovider.Provider{Tenant: req.Tenant, Name: "person-" + server.Name, Transport: toolprovider.TransportHTTP, Endpoint: server.URL}
+	opts := []mcptools.Option{mcptools.WithResolver(p.personToolResolver()), mcptools.WithHTTPClient(p.personOAuthHTTPClient(req.Tenant, person, server))}
+	if server.OAuth != "" {
+		prov.CredentialScope = toolprovider.ScopePerson
+		source := mcptools.NewTokenSource(func(ctx context.Context) (mcptools.Secret, error) {
+			return p.personalOAuth(ctx, req.Tenant, person, server)
+		})
+		opts = append(opts, mcptools.WithPersonCredential(mcptools.PersonCredential{Source: source}))
+	}
+	if server.Credential != "" {
+		prov.CredentialScope = toolprovider.ScopePerson
+		opts = append(opts, mcptools.WithPersonCredential(mcptools.PersonCredential{Ref: server.Credential}))
+	}
+	session, err := mcptools.Connect(ctx, prov, opts...)
+	if err != nil {
+		return nil, err
+	}
+	tools, err := session.Toolset(ctx, toolprovider.Snapshot{Tenant: req.Tenant, Provider: prov.Name, Tools: approved}, toolprovider.GrantWrite)
+	if err != nil {
+		_ = session.Close()
+		return nil, err
+	}
+	context.AfterFunc(ctx, func() { _ = session.Close() })
+	out := make([]saigetypes.Tool, 0, len(approved))
+	for _, tool := range tools.All() {
+		out = append(out, &personServerTool{Tool: tool, p: p, req: req, server: server, person: person})
+	}
+	return out, nil
 }
 
 // personServerTool is one tool of a server a person connected, checked
@@ -272,9 +376,20 @@ type personServerTool struct {
 func (t *personServerTool) declaration() SystemTool {
 	d := SystemTool{Name: t.Definition().Name, ActsForPerson: true}
 	if t.Definition().Capability != saigetypes.ToolCapabilityRead {
-		d.Approval = ToolApproval{Mode: ApprovalAlways, Approvers: []string{t.person}, SelfApproval: true, Expires: 24 * time.Hour, Prompt: allowPrompt}
+		d.Approval = ToolApproval{Mode: ApprovalAlways, Approvers: []string{t.person}, SelfApproval: true, Expires: 24 * time.Hour, Prompt: t.approvalPrompt}
 	}
 	return d
+}
+
+func (t *personServerTool) approvalPrompt(q ApprovalCall) string {
+	if named, ok := t.Tool.(*projectAccountTool); ok {
+		selector, _ := q.Call.Arguments["account"].(string)
+		if cred, ok := named.selectedAccount(selector); ok {
+			return fmt.Sprintf("Allow %s to use %s with account %s (%s)?", q.Request.Agent(), q.Tool, cred.Label, cred.ID)
+		}
+		return "The requested account is unavailable. Reject this call."
+	}
+	return allowPrompt(q)
 }
 
 // aloneWith refuses a person's own tools unless that person alone reads the
@@ -349,25 +464,40 @@ func (p *Platform) othersPosted(tenant, thread, person string) (bool, error) {
 }
 
 func (t *personServerTool) checkCurrent(ctx context.Context) error {
-	// The conversation may have been shared, or joined, since the tools
-	// were offered.
-	if err := t.p.aloneWith(t.req, t.person); err != nil {
+	if err := t.p.requireApprovedPersonServer(ctx, t.req, t.person, t.server); err != nil {
 		return err
 	}
-	own, err := t.p.PersonContexts.Get(t.req.Tenant, t.person)
-	if err != nil {
-		return err
-	}
-	if !slices.ContainsFunc(own.ToolServers, func(s personctx.ToolServer) bool {
-		return s.Name == t.server.Name && s.URL == t.server.URL && s.Credential == t.server.Credential && s.OAuth == t.server.OAuth && samePersonTools(s.Tools, t.server.Tools)
-	}) {
-		return mcptools.ErrHeldBack
+	if _, named := t.Tool.(*projectAccountTool); named {
+		return nil
 	}
 	offered, err := t.p.discoverPersonToolsFor(ctx, t.req.Tenant, t.person, t.server)
 	if err != nil {
 		return err
 	}
 	if !samePersonTools(offered, t.server.Tools) {
+		return mcptools.ErrHeldBack
+	}
+	return nil
+}
+
+func (p *Platform) requireApprovedPersonServer(ctx context.Context, req runtime.Request, person string, server personctx.ToolServer) error {
+	if p.cfg.RequirePrimaryPerson {
+		if err := p.People.RequireActive(ctx, req.Tenant, person); err != nil {
+			return err
+		}
+	}
+	// The conversation may have been shared, or joined, since the tools
+	// were offered.
+	if err := p.aloneWith(req, person); err != nil {
+		return err
+	}
+	own, err := p.PersonContexts.Get(req.Tenant, person)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(own.ToolServers, func(s personctx.ToolServer) bool {
+		return s.Name == server.Name && s.URL == server.URL && s.Credential == server.Credential && s.OAuth == server.OAuth && samePersonTools(s.Tools, server.Tools)
+	}) {
 		return mcptools.ErrHeldBack
 	}
 	return nil

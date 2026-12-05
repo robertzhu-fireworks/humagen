@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/urmzd/saige/flow/event"
+	"github.com/urmzd/saige/orchestration/event"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/wire"
@@ -694,7 +694,7 @@ func (s *Server) replaceDocument(w http.ResponseWriter, r *http.Request, who aut
 		s.problem(w, fmt.Errorf("%w: managed copies are changed by Refresh Copy", knowledge.ErrInvalid))
 		return
 	}
-	doc, err := s.P.Knowledge.ReplaceForScope(who.Tenant, r.PathValue("name"), r.PathValue("id"), body.Title, body.Text, *body.Digest, time.Now(), sourceConfigOf(src))
+	doc, err := s.P.Knowledge.ReplaceForScopeBy(who.Tenant, r.PathValue("name"), r.PathValue("id"), body.Title, body.Text, *body.Digest, who.Subject, time.Now(), sourceConfigOf(src))
 	if err != nil {
 		s.problem(w, err)
 		return

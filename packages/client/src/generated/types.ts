@@ -1371,6 +1371,8 @@ export interface RunSettings {
 
 /** A list left out narrows nothing at its level; an empty list allows nothing. Tool servers and egress are default deny. */
 export interface RunCeilings {
+  /** Personal MCP credential IDs allowed by this project. Ancestor, workspace and person settings can narrow this list. */
+  credentials?: string[];
   /** Tool names an agent's tools may keep, at most 64. */
   tools?: string[];
   /** Models a run may call, each `provider/model` or `provider/*`, at most 64. */
@@ -1408,6 +1410,22 @@ export interface PersonToolServer {
   /** A reference (`env:`, `keychain:` or `op://`) under one of the person's own starts. */
   credential?: string;
   oauth?: string;
+}
+
+export interface VaultSelector {
+  category: string;
+  token: string;
+}
+
+export interface VaultCiphertext {
+  version: 1;
+  iv: string;
+  ciphertext: string;
+}
+
+export interface VaultWrite {
+  row: VaultSelector;
+  sealed: VaultCiphertext;
 }
 
 /** What one person brings to the runs that act for them. */
@@ -2276,7 +2294,7 @@ export interface ThreadAnnouncement {
   id: string;
   /** Who posted it. `system` is Humagen itself, as for a release's notes. */
   kind: "person" | "agent" | "system";
-  /** The person's handle, the agent's name, or `humagen` for what Humagen posted itself (`warp` in records written before the rename). */
+  /** The person's handle, the agent's name, or `humagen` for what Humagen posted itself. */
   by: string;
   /** What the person is called. Absent for an agent and for Humagen itself (`system`). */
   name?: string;
@@ -3325,6 +3343,8 @@ export type AgentHome = { agent: string } & AgentPlace;
 
 /** What voice a workspace has, and the largest recording taken. */
 export interface VoiceSettings {
+  /** Browser speech recognition is permitted for this deployment. */
+  browser_dictation: boolean;
   transcribe: boolean;
   speak: boolean;
   provider?: "groq" | "openai";
@@ -3403,6 +3423,7 @@ export interface VoiceKind {
 }
 
 export interface VoiceProviderView {
+  blocked_by_policy?: boolean;
   provider?: VoiceProvider;
   kinds: VoiceKind[];
 }
@@ -3788,7 +3809,7 @@ export interface InboxFrom {
   kind: string;
   /** The agent, the rule or the part of the system, and a person's subject. A mention, a thread's artefact, names its poster as threads do, by handle, and never by subject. */
   name: string;
-  /** What a person who sent it is called, their name, else their handle, never a subject that holds an address. Set on a person's, and to `Humagen` on what the product posted itself (a `system` sender named `humagen`, or `warp` in records written before the rename). A mention's poster is called what their message is called now. */
+  /** What a person who sent it is called, their name, else their handle, never a subject that holds an address. Set on a person's, and to `Humagen` on what the product posted itself (a `system` sender named `humagen`). A mention's poster is called what their message is called now. */
   display?: string;
   /** The person who published an agent's draft, by subject. Absent on what an agent posted itself. */
   approved_by?: string;
@@ -4211,12 +4232,14 @@ export interface Artifact {
 
 export interface StorageShare {
   name: string;
+  /** Storage allocation charged to the scope; every artifact counts at least one byte. */
   bytes: number;
   count: number;
 }
 
 /** What the workspace has published, against what it is allowed. */
 export interface StorageUsage {
+  /** Storage allocation charged to the workspace; every artifact counts at least one byte. */
   used_bytes: number;
   count: number;
   /** The workspace's storage limit, or null when it has none. */
@@ -4879,6 +4902,8 @@ export interface KnowledgeDocument {
   digest?: string;
   /** When its text was last replaced. Absent if never. */
   updated_at?: string;
+  /** The authenticated person who last replaced the text, when recorded. */
+  updated_by?: string;
   /** The size, as JSON, of the imported session's structure kept with this revision. Absent for a document no import wrote, or one edited since. */
   structure_bytes?: number;
   /** The digest of the imported session's structure, recorded by the write that kept the structure with this revision and removed by an ordinary edit. Absent when `structure_bytes` is, and also on a document whose structure an earlier release kept, until it is imported again. With `digest`, it is what `POST /api/knowledge/{name}/documents/{id}/continue` pins. A recorded digest does not by itself make the structure trusted; the continuation checks it again. */
@@ -5059,7 +5084,7 @@ the scope to it. Only money priced in US dollars counts.
 what a spend limit cannot see.
  */
   max_tokens?: number;
-  /** Bytes. */
+  /** Published-file allocation bytes; every artifact counts at least one byte. */
   max_storage?: number;
   max_clients?: number;
   max_clients_per_surface?: number;
@@ -5216,7 +5241,7 @@ export interface SecretRef {
   ref?: string;
 }
 
-/** A secret as a caller writes it, as a value or as an `env:HUMAGEN_*` reference (`env:WARP_*`, the prefix before the rename, still works). Leave both out to keep the one held. */
+/** A secret as a caller writes it, as a value or as an `env:HUMAGEN_*` reference. Leave both out to keep the one held. */
 export interface SecretInput {
   value?: string;
   ref?: string;
@@ -6959,6 +6984,7 @@ export interface ConnectionDetail {
 }
 
 export interface ConnectionPreset {
+  credentials?: PersonalOAuthCredential[];
   id: string;
   name: string;
   kind: string;
@@ -7000,7 +7026,17 @@ export interface ConnectionRegistration {
   client_secret?: string;
 }
 
+export interface PersonalOAuthCredential {
+  id: string;
+  provider: string;
+  label: string;
+  account: string;
+  resource: string;
+}
+
 export interface ConnectionAuthorizationInput {
+  /** Optional local nickname for a personal MCP credential. */
+  label?: string;
   endpoint?: string;
   scope?: "person" | "workspace";
   registration?: ConnectionRegistration;

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/urmzd/saige/flow/attachment"
-	filesblob "github.com/urmzd/saige/flow/blob"
+	"github.com/urmzd/saige/orchestration/attachment"
+	filesblob "github.com/urmzd/saige/orchestration/blob"
 
 	"github.com/urmzd/humagen/pkg/speech"
 	"github.com/urmzd/humagen/pkg/threads"
@@ -117,6 +117,7 @@ var ErrNotAudio = errors.New("platform: the recording is not audio")
 
 // VoiceSettings is what the console needs to offer voice.
 type VoiceSettings struct {
+	BrowserDictation bool `json:"browser_dictation"`
 	// Transcribe is whether a recording is turned into words here: by the
 	// workspace's voice provider or the deployment's speech kind.
 	Transcribe bool `json:"transcribe"`
@@ -136,7 +137,7 @@ type VoiceSettings struct {
 
 // Voice says what voice a workspace has.
 func (p *Platform) Voice(tenant string) VoiceSettings {
-	out := VoiceSettings{MaxBytes: MaxRecordingBytes}
+	out := VoiceSettings{MaxBytes: MaxRecordingBytes, BrowserDictation: !p.VoiceEgressBlocked()}
 	if live := p.cfg.Live; live.On() {
 		out.Live, out.LiveMaxSeconds, out.LiveMaxMicros = true, int(live.MaxDuration/time.Second), live.MaxMicros
 	}
@@ -177,3 +178,7 @@ func (p *Platform) TranscribeRecording(ctx context.Context, tenant string, audio
 	h.meter(p, speechUse{tenant: tenant}, heard.Duration)
 	return VoiceTranscript{Text: clipRunes(heard.Text, threads.MaxText), Language: heard.Language}, nil
 }
+
+// VoiceEgressBlocked applies to every project until a local recognition path
+// can turn audio into text for the project's guard.
+func (p *Platform) VoiceEgressBlocked() bool { return p.cfg.BlockVoiceEgress }

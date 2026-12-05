@@ -22,8 +22,8 @@ import (
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/threads"
-	"github.com/urmzd/saige/flow/event"
-	"github.com/urmzd/saige/flow/session"
+	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/saige/orchestration/session"
 )
 
 // SessionInput selects one agent's continuing conversation. Parent is a session
@@ -546,10 +546,8 @@ func attentionOf(q inbox.QuestionPart) (what, kind string) {
 //
 // It reports the run, not the reader's notifications: a reader who hid,
 // snoozed or deleted their copy of the message is still whom the run waits
-// on, so no reader's marks are read. A question a called agent's run raised
-// is filed under the session that called it, so it counts there. Only
-// sessions of the page, which the reader was already found to read, are
-// asked about.
+// on, so no reader's marks are read. Questions for readable specialist
+// threads also count on their parent session.
 //
 // The cost is one statement, whatever the inbox holds and however many
 // sessions are asked about (inbox.Store.Asking: the tenant's newest
@@ -559,7 +557,7 @@ func attentionOf(q inbox.QuestionPart) (what, kind string) {
 // no question here may still wait on the reader, and its row must say it
 // waits without saying on whom (ThreadSummary.WaitingUnknown). A reader who
 // may not write runs is asked nothing and nothing is read.
-func (p *Platform) openQuestions(who auth.Principal, sessions []string) (asks map[string][]inbox.QuestionPart, known bool) {
+func (p *Platform) openQuestions(who auth.Principal, sessions []string, specialists map[string]string) (asks map[string][]inbox.QuestionPart, known bool) {
 	if !who.Can(auth.RunsWrite) || len(sessions) == 0 {
 		return nil, true
 	}
@@ -569,6 +567,7 @@ func (p *Platform) openQuestions(who auth.Principal, sessions []string) (asks ma
 		return nil, false
 	}
 	reader := readerOf(who)
+	seer := p.Seer(who).Snapshot()
 	asks = map[string][]inbox.QuestionPart{}
 	for _, m := range msgs {
 		for _, part := range m.Parts {
@@ -577,6 +576,9 @@ func (p *Platform) openQuestions(who auth.Principal, sessions []string) (asks ma
 			}
 			if _, err := p.mayAnswer(who, reader, m, *part.Question); err == nil {
 				asks[m.Source.Thread] = append(asks[m.Source.Thread], *part.Question)
+				if parent := specialists[m.Source.Thread]; parent != "" && seer.Agent(m.Source.Agent) && seer.Session(m.Source.Thread) {
+					asks[parent] = append(asks[parent], *part.Question)
+				}
 			}
 		}
 	}
@@ -686,12 +688,28 @@ func (p *Platform) summarizeSessions(who auth.Principal, rows []sessionRow, plac
 	// Whom the rows that wait on a person wait on is read once for all of
 	// them (openQuestions), and not at all when none waits.
 	var waiting []string
+	specialists := map[string]string{}
+	admissions, _ := p.Sessions.(session.AdmissionStore)
 	for _, row := range rows {
 		if row.kept.Waiting > 0 || slices.ContainsFunc(turns[row.head.ID], func(r runs.Run) bool { return r.Status == runs.Parked }) {
 			waiting = append(waiting, row.head.ID)
 		}
+		th := row.head.Thread
+		if admissions == nil || !who.Can(auth.RunsWrite) || th.Session == nil || th.Session.Agent != p.cfg.EntryAgent || threads.SessionParent(th.Session.Parent) {
+			continue
+		}
+		claims, err := admissions.Reservations(context.Background(), who.Tenant, th.ID)
+		if err != nil {
+			continue
+		}
+		for _, claim := range claims {
+			if isSpecialistReservation(claim.Call) {
+				waiting = append(waiting, claim.Child)
+				specialists[claim.Child] = th.ID
+			}
+		}
 	}
-	asks, known := p.openQuestions(who, waiting)
+	asks, known := p.openQuestions(who, waiting, specialists)
 	out := make([]SessionSummary, len(rows))
 	for i, row := range rows {
 		message, said := last[row.head.ID]

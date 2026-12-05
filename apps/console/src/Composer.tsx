@@ -176,7 +176,7 @@ export function Composer({
   /**
    * Voice notes, when the deployment transcribes them: the microphone
    * records, and the words come back into the draft, marked, to read and
-   * send. Without it the microphone dictates with the browser's recognizer.
+   * send. Browser dictation needs separate permission.
    */
   voice?: VoiceNotes;
   /** Opens live voice, given the microphone to fall back to. */
@@ -283,8 +283,9 @@ export function Composer({
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [menu]);
-  const records = voice !== undefined && canRecord();
-  const canDictate = records || recognizer() !== undefined;
+  const records = voice?.transcribe !== undefined && canRecord();
+  const canDictate =
+    records || (voice?.browserDictation !== undefined && recognizer() !== undefined);
 
   const [typing, setTyping] = useState<Typing | null>(null);
   const [active, setActive] = useState(0);
@@ -473,7 +474,6 @@ export function Composer({
 
   useEffect(
     () => () => {
-      speech.current?.stop();
       // Leaving the page drops a recording in progress, and frees the microphone.
       const r = recorder.current;
       if (r) {
@@ -602,7 +602,8 @@ export function Composer({
   // A voice note: record until stopped (or MAX_RECORDING_MS), then send the
   // recording to be transcribed and put its words, marked, after the draft.
   const record = async () => {
-    if (!voice || transcribing) return;
+    const transcribe = voice?.transcribe;
+    if (!voice || !transcribe || transcribing) return;
     if (recording) return recorder.current?.stop();
     let stream: MediaStream;
     try {
@@ -636,8 +637,7 @@ export function Composer({
       }
       setTranscribing(true);
       setNotice(defaultCopy.voice.transcribing);
-      voice
-        .transcribe(audio)
+      transcribe(audio)
         .then((t) => {
           change(withVoiceNote(input.current?.value ?? "", t));
           setNotice(null);
@@ -656,11 +656,22 @@ export function Composer({
     r.start(1000);
   };
 
-  const dictate = () => {
+  const dictationRequest = useRef(0);
+  useEffect(
+    () => () => {
+      dictationRequest.current++;
+      speech.current?.stop();
+    },
+    [voice?.browserDictation],
+  );
+
+  const dictate = async () => {
     if (records) return void record();
     if (listening) return speech.current?.stop();
     const Speech = recognizer();
-    if (!Speech) return;
+    if (!Speech || !voice?.browserDictation) return;
+    const request = ++dictationRequest.current;
+    if (!(await voice.browserDictation()) || request !== dictationRequest.current) return;
     const r = new Speech();
     r.continuous = true;
     r.interimResults = false;

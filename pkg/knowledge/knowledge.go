@@ -17,6 +17,7 @@
 package knowledge
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -31,6 +32,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/pkg/state"
 )
 
@@ -116,6 +118,7 @@ type Document struct {
 	Digest string `json:"digest,omitempty"`
 	// UpdatedAt is when its text was last replaced. Nil is never.
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+	UpdatedBy string     `json:"updated_by,omitempty"`
 	// StructureBytes is the size, as JSON, of the imported session's
 	// structure kept with this revision (imported.go): zero for a document
 	// no import wrote, or one edited since. A source's are bounded together
@@ -869,6 +872,11 @@ func (s *Store) ReplaceForScope(tenant, name, id, title, text, digest string, at
 	return s.replace(tenant, name, id, title, text, digest, at, expected, nil, "")
 }
 
+// ReplaceForScopeBy records the authenticated editor of the replacement text.
+func (s *Store) ReplaceForScopeBy(tenant, name, id, title, text, digest, by string, at time.Time, expected *SourceConfig) (Document, error) {
+	return s.replace(tenant, name, id, title, text, digest, at, expected, nil, by)
+}
+
 // replace replaces a document's title and text, and in the same write its
 // structure: with session as by asserts it when one is given, and otherwise
 // by marking the one kept edited.
@@ -950,6 +958,7 @@ func (s *Store) replace(tenant, name, id, title, text, digest string, at time.Ti
 		}
 		doc := row.doc
 		stamp := at
+		doc.UpdatedBy = by
 		doc.Title, doc.Bytes, doc.Passages, doc.Digest, doc.UpdatedAt = title, len(text), len(texts), Digest(title, text), &stamp
 		var structure *importedRecord
 		if session != nil {
@@ -1266,18 +1275,23 @@ func (s *Store) update(tenant, name string, change func(*Source) error) (Source,
 // source through a saved view instead: what that view leaves out, rather than
 // what is left out now.
 func (s *Store) Search(tenant string, names []string, query string, limit int, variant string) ([]Hit, error) {
-	return s.search(tenant, names, query, limit, variant, nil, false)
+	return s.search(context.Background(), tenant, names, query, limit, variant, nil, false)
 }
 
 // SearchForScopes checks every authorized source snapshot it searches.
 // An empty selection searches nothing, never the entire tenant.
 func (s *Store) SearchForScopes(tenant string, names []string, query string, limit int, variant string, expected map[string]*SourceConfig) ([]Hit, error) {
+	return s.SearchForScopesContext(context.Background(), tenant, names, query, limit, variant, expected)
+}
+
+// SearchForScopesContext preserves the requesting run's placement for the query embedder.
+func (s *Store) SearchForScopesContext(ctx context.Context, tenant string, names []string, query string, limit int, variant string, expected map[string]*SourceConfig) ([]Hit, error) {
 	if len(names) == 0 {
 		return []Hit{}, nil
 	}
-	return s.search(tenant, names, query, limit, variant, expected, true)
+	return s.search(ctx, tenant, names, query, limit, variant, expected, true)
 }
-func (s *Store) search(tenant string, names []string, query string, limit int, variant string, expected map[string]*SourceConfig, guard bool) ([]Hit, error) {
+func (s *Store) search(ctx context.Context, tenant string, names []string, query string, limit int, variant string, expected map[string]*SourceConfig, guard bool) ([]Hit, error) {
 	if len(query) > 1000 {
 		return nil, fmt.Errorf("%w: search query is at most 1000 bytes", ErrInvalid)
 	}
@@ -1290,9 +1304,6 @@ func (s *Store) search(tenant string, names []string, query string, limit int, v
 	if limit <= 0 || limit > 50 {
 		limit = 8
 	}
-	// Embedded first: it may call a model. Nil is lexical only.
-	qv, model := s.embedder().query(query)
-
 	named := len(names)
 	if named == 0 {
 		srcs, _, err := s.sources(tenant)
@@ -1340,6 +1351,8 @@ func (s *Store) search(tenant string, names []string, query string, limit int, v
 
 	// BM25 over the selected passages.
 	const k1, b = 1.2, 0.75
+	index := s.embedder()
+	hasVector := false
 	var total, count int
 	df := map[string]int{}
 	for _, src := range in {
@@ -1347,6 +1360,7 @@ func (s *Store) search(tenant string, names []string, query string, limit int, v
 			if skip(p) {
 				continue
 			}
+			hasVector = hasVector || (index != nil && p.vec != nil && p.model == index.model)
 			total += p.n
 			count++
 			for _, t := range q {
@@ -1383,19 +1397,22 @@ func (s *Store) search(tenant string, names []string, query string, limit int, v
 	byScore(lexical)
 
 	ranked := lexical
-	if qv != nil {
-		// The dense arm sees exactly the passages the lexical arm may see.
-		var dense []scored
-		for _, src := range in {
-			for _, p := range src.passages {
-				if skip(p) || p.vec == nil || p.model != model {
-					continue
+	if hasVector {
+		qv, model := index.query(egressscope.Query(ctx, tenant), query)
+		if qv != nil {
+			// The dense arm sees exactly the passages the lexical arm may see.
+			var dense []scored
+			for _, src := range in {
+				for _, p := range src.passages {
+					if skip(p) || p.vec == nil || p.model != model {
+						continue
+					}
+					dense = append(dense, scored{src: src, p: p, score: dot(qv, p.vec)})
 				}
-				dense = append(dense, scored{src: src, p: p, score: dot(qv, p.vec)})
 			}
+			byScore(dense)
+			ranked = fuse(lexical, dense)
 		}
-		byScore(dense)
-		ranked = fuse(lexical, dense)
 	}
 	if len(ranked) > limit {
 		ranked = ranked[:limit]

@@ -5,7 +5,7 @@ import type { Branding } from "./api.ts";
 
 export type { Branding };
 
-/** The page's own name, which the server writes into index.html from the deployment's branding. */
+/** The deployment name from index.html. */
 function servedName(): string {
   if (typeof document === "undefined") return "Humagen";
   const meta = document.querySelector<HTMLMetaElement>('meta[name="application-name"]');
@@ -18,11 +18,7 @@ function served(meta: string): string | null {
   return document.querySelector<HTMLMetaElement>(`meta[name="${meta}"]`)?.content || null;
 }
 
-/**
- * What the console calls itself before the workspace's branding is read: the
- * deployment's name, and its logo when it has one, at the address that serves
- * it to anyone (internal/branding, publicLogo).
- */
+/** Deployment branding served before workspace branding loads. */
 export function servedBranding(name = servedName()): Branding {
   return {
     name,
@@ -72,12 +68,7 @@ function httpsAddress(address: string | null | undefined): string | null {
 /** The entry agent's own name, and the name people see it by, once branding is applied. */
 let entry = { agent: "", name: "" };
 
-/**
- * Remember the workspace's entry agent and the name it is shown by. Empty
- * forgets it. Every mark is told too (`configureEntryAgent`): the entry
- * agent's face is the product's mark, or the workspace's `logo` when it has
- * one.
- */
+/** Use the workspace brand and logo for the entry agent. */
 export function setEntryAgent(
   agent: string,
   name: string,
@@ -86,6 +77,9 @@ export function setEntryAgent(
   entry = { agent, name };
   configureEntryAgent({ agent, name, logo });
 }
+
+/** The platform agent installed to coordinate work by default. */
+export const workspaceCoordinator = () => entry.agent || "humagen";
 
 /** The name the workspace typed for its entry agent, when `name` is that agent. */
 function entryName(name: string): string {

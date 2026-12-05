@@ -75,15 +75,6 @@ func TestTheSlackAppIsGivenOnlyWhatItNeeds(t *testing.T) {
 		"HUMAGEN_OIDC_CLIENT_SECRET": "the-apps-secret", "HUMAGEN_OIDC_SCOPES": "humagen:runs:read humagen:runs:write",
 		"HUMAGEN_OIDC_AUDIENCE": "humagen",
 	}
-	// Each of the app's own settings also under its old name, for an app
-	// directory from before the rename, which reads only those; the new app
-	// is told they are copies and notes nothing.
-	for k, v := range maps.Clone(want) {
-		if rest, ok := strings.CutPrefix(k, "HUMAGEN_"); ok {
-			want["WARP_"+rest] = v
-		}
-	}
-	want["HUMAGEN_OLD_NAMES_COPIED"] = "1"
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s = %q, want %q", k, got[k], v)
@@ -177,7 +168,7 @@ spec:
 		_ = logs.Close()
 	})
 
-	addr := serveFor(t, Options{slackDone: func(string, error) { close(appDone) }}, "-f", path, "-addr", "127.0.0.1:0", "-public-url", "https://humagen.example.ts.net")
+	addr := serveFor(t, Options{slackDone: func(string, error) { close(appDone) }}, "-development-tailscale-sign-in", "-f", path, "-addr", "127.0.0.1:0", "-public-url", "https://humagen.example.ts.net")
 	var url, token string
 	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 		if b, err := os.ReadFile(filepath.Join(appDir, "given")); err == nil {
@@ -306,7 +297,7 @@ func TestTheServerMintsOneCredentialForEachSlackApp(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !slices.Contains(env, "HUMAGEN_TOKEN="+app.token) || !slices.Contains(env, "WARP_TOKEN="+app.token) {
+		if !slices.Contains(env, "HUMAGEN_TOKEN="+app.token) {
 			t.Errorf("%s: the app's environment has no token", app.tenant)
 		}
 		r := httptest.NewRequest("GET", "http://127.0.0.1:8080/api/me", nil)
@@ -434,7 +425,7 @@ func TestTheSlackAppIsToldItsClientOnlyWhenTheServerKeepsOne(t *testing.T) {
 		t.Fatalf("with no record kept: %v", got)
 	}
 	app.client = "slack-app-t0123acme"
-	if got := names(); !slices.Equal(got, []string{"HUMAGEN_CLIENT=slack-app-t0123acme", "WARP_CLIENT=slack-app-t0123acme"}) {
+	if got := names(); !slices.Equal(got, []string{"HUMAGEN_CLIENT=slack-app-t0123acme"}) {
 		t.Fatalf("with a record kept: %v", got)
 	}
 	if got := slackMachine("tailscale", spec.Slack{Team: "T1"}); got != "slack-app:T1" {
@@ -482,7 +473,7 @@ func slackStandIn(t *testing.T, file string) (addr, token, client string) {
 			t.Error("the Slack app's goroutine did not end with the server")
 		}
 	})
-	served := serveFor(t, Options{slackDone: func(string, error) { close(appDone) }}, "-f", path, "-addr", "127.0.0.1:0", "-public-url", "https://humagen.example.ts.net")
+	served := serveFor(t, Options{slackDone: func(string, error) { close(appDone) }}, "-development-tailscale-sign-in", "-f", path, "-addr", "127.0.0.1:0", "-public-url", "https://humagen.example.ts.net")
 	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 		if b, err := os.ReadFile(filepath.Join(appDir, "given")); err == nil {
 			parts := strings.SplitN(string(b), "\n", 3)

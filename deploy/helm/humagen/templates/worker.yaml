@@ -53,16 +53,29 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           args:
             - worker
-            - -f=/etc/warp/humagen.yaml
+            - -f=/etc/humagen/humagen.yaml
+            {{- if (default dict .Values.development).tailscaleSignIn }}
+            - -development-tailscale-sign-in
+            {{- end }}
             {{- $drainArgs | nindent 12 }}
             {{- range ($w.extraArgs | default list) }}
             - {{ . | quote }}
             {{- end }}
+            {{- if (default dict .Values.dataGuard).enabled }}
+            - -require-embedding-guard
+            - -require-chat-guard
+            {{- end }}
           env:
             - name: HOME
-              value: /var/lib/warp
+              value: /var/lib/humagen
             - name: XDG_CACHE_HOME
-              value: /var/lib/warp/cache
+              value: /var/lib/humagen/cache
+            {{- if (default dict .Values.dataGuard).enabled }}
+            - name: HUMAGEN_DATA_GUARD_URL
+              value: {{ printf "https://%s:8443" (include "humagen.dataGuardName" .) | quote }}
+            - name: HUMAGEN_DATA_GUARD_TLS
+              value: /var/run/humagen/guard-tls
+            {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -83,12 +96,17 @@ spec:
             {{- toYaml ($w.resources | default dict) | nindent 12 }}
           volumeMounts:
             - name: data
-              mountPath: /var/lib/warp
+              mountPath: /var/lib/humagen
             - name: tmp
               mountPath: /tmp
             - name: config
-              mountPath: /etc/warp
+              mountPath: /etc/humagen
               readOnly: true
+            {{- if (default dict .Values.dataGuard).enabled }}
+            - name: guard-client-tls
+              mountPath: /var/run/humagen/guard-tls
+              readOnly: true
+            {{- end }}
             {{- with .Values.extraVolumeMounts }}
             {{- toYaml . | nindent 12 }}
             {{- end }}
@@ -106,6 +124,12 @@ spec:
         - name: config
           configMap:
             name: {{ $fullname }}
+        {{- if (default dict .Values.dataGuard).enabled }}
+        - name: guard-client-tls
+          secret:
+            secretName: {{ required "dataGuard.clientTLSSecret is required" .Values.dataGuard.clientTLSSecret }}
+            defaultMode: 0440
+        {{- end }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

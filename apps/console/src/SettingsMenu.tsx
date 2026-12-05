@@ -218,10 +218,12 @@ export function SettingsMenu({
   connectHref,
   maxRepos = 10,
   prompts,
+  settings = [],
   onAttach,
   onLeave,
   onClose,
 }: SessionSettingsProps & {
+  settings?: PaneMenuRow[];
   prompts?: { items: Starter[]; choose: (item: Starter) => void };
   onAttach: () => void;
   onLeave?: () => void;
@@ -459,6 +461,11 @@ export function SettingsMenu({
     });
   }
   return (
-    <ComposerPaneMenu rows={rows} onClose={onClose} onLeave={onLeave} data-session-settings-menu />
+    <ComposerPaneMenu
+      rows={[...rows, ...settings]}
+      onClose={onClose}
+      onLeave={onLeave}
+      data-session-settings-menu
+    />
   );
 }

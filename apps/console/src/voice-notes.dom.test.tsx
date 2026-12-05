@@ -177,3 +177,29 @@ test("without voice notes from the server, the microphone dictates as before", (
   setup(undefined);
   assert.equal(screen.queryByRole("button", { name: words.record }), null);
 });
+
+test("browser recognition requires current server permission before it starts", async () => {
+  const g = globalThis as Record<string, unknown>;
+  let starts = 0;
+  g.SpeechRecognition = class {
+    start() {
+      starts++;
+    }
+    stop() {}
+  };
+  try {
+    setup();
+    assert.equal(screen.queryByRole("button", { name: "Dictate" }), null);
+    cleanup();
+    let allowed = false;
+    setup({ maxBytes: 0, browserDictation: async () => allowed });
+    const mic = screen.getByRole("button", { name: "Dictate" });
+    await act(async () => fireEvent.click(mic));
+    assert.equal(starts, 0);
+    allowed = true;
+    await act(async () => fireEvent.click(mic));
+    assert.equal(starts, 1);
+  } finally {
+    delete g.SpeechRecognition;
+  }
+});

@@ -1,0 +1,36 @@
+# The spec compose.dev.yaml mounts at /etc/humagen in place of ../config: the same
+# workspace, with development sign-in and Postgres on the host's loopback.
+# -auth=dev signs every request in as admin and listens only on loopback.
+api_version: humagen/v1
+kind: System
+metadata:
+  name: humagen-dev
+  display_name: Humagen
+spec:
+  server:
+    addr: 127.0.0.1:8080
+    public_url: http://localhost:8080
+  auth:
+    kind: dev
+  stores:
+    kind: postgres
+    postgres: {url: {ref: env:HUMAGEN_POSTGRES_URL}}
+  blobs:
+    kind: disk
+    # With the s3 profile, MinIO is on the host's loopback:
+    # kind: s3
+    # s3: {bucket: humagen, endpoint: "http://127.0.0.1:9000", path_style: true,
+    #      access_key: {ref: env:HUMAGEN_S3_ACCESS_KEY_ID}, secret_key: {ref: env:HUMAGEN_S3_SECRET_ACCESS_KEY}}
+  sandbox:
+    # Where a run's tools execute (docs/reference/spec.md#sandbox). The
+    # container has no Docker socket and no sandbox host, so docker
+    # would make every file tool refuse: unisolated runs tools in this
+    # container, as before the sandbox, and refuses the shell. For an
+    # instance per run, run the binary on the host instead (make dev).
+    kind: unisolated
+---
+api_version: humagen/v1
+kind: Platform
+metadata:
+  name: default
+spec: {}

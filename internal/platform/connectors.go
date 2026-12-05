@@ -16,11 +16,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/urmzd/saige/flow/address"
-	"github.com/urmzd/saige/flow/connector"
-	"github.com/urmzd/saige/flow/event"
-	"github.com/urmzd/saige/flow/runtime"
-	"github.com/urmzd/saige/flow/turn/native"
+	"github.com/urmzd/saige/orchestration/address"
+	"github.com/urmzd/saige/orchestration/connector"
+	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/saige/orchestration/runtime"
+	"github.com/urmzd/saige/orchestration/turn/native"
 
 	"github.com/urmzd/humagen/internal/repoguidance"
 	"github.com/urmzd/humagen/internal/wire"
@@ -37,7 +37,7 @@ import (
 
 // Clients on a surface.
 //
-// fiber's connector registry holds one connector per address scheme, and a
+// orchestration's connector registry holds one connector per address scheme, and a
 // workspace may have several Slack apps or GitHub installations, as may every
 // other workspace in the process. So the platform registers one surface per
 // scheme and keeps the clients behind it:
@@ -83,7 +83,7 @@ type verifier interface {
 }
 
 // maxWebhookBody bounds a request before anything has verified it. It matches
-// fiber's own bound, which the client's connector applies again.
+// orchestration's own bound, which the client's connector applies again.
 const maxWebhookBody = 4 << 20
 
 // seat is one client on a surface: its record as it was when the connector was
@@ -128,7 +128,7 @@ type seat struct {
 }
 
 // surface is every client of one address scheme, in every tenant. It is the
-// one connector fiber's registry and router see for that scheme.
+// one connector orchestration's registry and router see for that scheme.
 type surface struct {
 	name string
 	p    *Platform
@@ -448,6 +448,9 @@ func slackTeamOf(c clients.Client, tag event.Envelope) bool {
 // client's own connector maps a Slack user to: the roles the workspace's
 // policy grants that subject, and nothing a sign-in would add.
 func (p *Platform) byPolicy(tenant, subject string) auth.Principal {
+	if p.activeSubject(tenant, subject) == "" {
+		return auth.Principal{}
+	}
 	pol := p.cfg.Policy
 	if pol == nil {
 		pol = auth.DefaultPolicy()
@@ -782,8 +785,7 @@ func (s *surface) hand(st *seat, w http.ResponseWriter, r *http.Request, body []
 			// review or a pull request from anyone else starts nothing at
 			// all; an issue from them still meets the client's own rules,
 			// which are written to read issues, but asks no agent.
-			linked := func(_ string, id int64) (string, bool) { return s.p.githubLinkFound(current.Tenant, id) }
-			if _, allowed, why := current.GitHubAskerResolved(kind, body, linked); !allowed {
+			if _, allowed, why := s.p.githubAsker(current, kind, body); !allowed {
 				if kind != "issues" {
 					s.logIgnored(r, body, &current, http.StatusOK, why)
 					w.WriteHeader(http.StatusOK)
@@ -818,7 +820,7 @@ func (s *surface) hand(st *seat, w http.ResponseWriter, r *http.Request, body []
 					}
 				}
 				if repo, number, ok := current.MentionOnPullRequest(kind, body); ok {
-					by, _, _ := current.GitHubAskerResolved(kind, body, linked)
+					by, _, _ := s.p.githubAsker(current, kind, body)
 					if err := s.p.resumeAutoReview(current, repo, number, by, clients.GitHubAskerID(kind, body)); err != nil {
 						http.Error(w, "automatic review could not resume", http.StatusServiceUnavailable)
 						return

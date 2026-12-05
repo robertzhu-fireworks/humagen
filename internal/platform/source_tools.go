@@ -13,7 +13,7 @@ import (
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
 	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/flow/runtime"
+	"github.com/urmzd/saige/orchestration/runtime"
 )
 
 // sourceSearchTool is source_search for one turn. It does not grant the tool:
@@ -70,7 +70,7 @@ func (p *Platform) sourceSearchTool(req runtime.Request) saigetypes.Tool {
 				mode = string(cfg.Mode)
 			}
 			if !src.RequiresUpstreamRead() && (src.Lifecycle == nil || src.Lifecycle.Mode != knowledge.Live) {
-				hits, err = p.Knowledge.SearchForScopes(req.Tenant, []string{name}, query, 8, "", map[string]*knowledge.SourceConfig{name: expected})
+				hits, err = p.Knowledge.SearchForScopesContext(p.modelQueryContext(ctx), req.Tenant, []string{name}, query, 8, "", map[string]*knowledge.SourceConfig{name: expected})
 				if err != nil {
 					return "", err
 				}
