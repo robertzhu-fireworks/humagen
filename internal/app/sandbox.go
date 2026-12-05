@@ -100,7 +100,7 @@ func openSandbox(ctx context.Context, o Options, l loaded, f sandboxFlags, log *
 		cfg := poolleaser.Config{Image: "local"}
 		stop := none
 		if gated {
-			g, err := startEgress(gateCfg, decisions, log)
+			g, err := startEgress(ctx, gateCfg, decisions, log)
 			if err != nil {
 				return isolation.Sandbox{}, none, fmt.Errorf("sandbox: local: %w", err)
 			}
@@ -156,7 +156,7 @@ func openSandbox(ctx context.Context, o Options, l loaded, f sandboxFlags, log *
 			if err := dockerEgress(gateCfg); err != nil {
 				return isolation.Sandbox{}, none, fmt.Errorf("sandbox: docker: %w", err)
 			}
-			g, err := startEgress(gateCfg, decisions, log)
+			g, err := startEgress(ctx, gateCfg, decisions, log)
 			if err != nil {
 				return isolation.Sandbox{}, none, fmt.Errorf("sandbox: docker: %w", err)
 			}
