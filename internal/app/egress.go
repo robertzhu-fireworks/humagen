@@ -61,14 +61,19 @@ type runningGate struct {
 // startEgress listens on g.Listen now, so a port in use fails the start,
 // and serves the gate there until stop. Instances reach it at g.Address,
 // or where it listens when that is empty.
-func startEgress(g spec.EgressGate, decisions *egressLog, log *slog.Logger) (runningGate, error) {
-	gate := egress.New(egress.Config{AllowNonPublic: g.AllowNonPublic, OnDecision: decisions.add})
+func startEgress(ctx context.Context, g spec.EgressGate, decisions *egressLog, log *slog.Logger) (runningGate, error) {
 	ln, err := net.Listen("tcp", g.Listen)
 	if err != nil {
 		return runningGate{}, fmt.Errorf("egress: gate: %w", err)
 	}
+	gateCtx, cancelGate := context.WithCancel(ctx)
+	gate := egress.New(egress.Config{
+		AllowNonPublic: g.AllowNonPublic,
+		OnDecision:     func(d egress.Decision) { decisions.add(gateCtx, d) },
+	})
 	srv := &http.Server{Handler: gate, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
+		defer cancelGate()
 		if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 			log.Error("egress: the gate stopped: instances have no way out", "error", err)
 		}
@@ -76,6 +81,7 @@ func startEgress(g spec.EgressGate, decisions *egressLog, log *slog.Logger) (run
 	addr := cmp.Or(g.Address, ln.Addr().String())
 	log.Info("egress: gate listening", "listen", ln.Addr().String(), "address", addr, "network", g.Network)
 	stop := func() {
+		cancelGate()
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(ctx)
@@ -118,8 +124,9 @@ func (e *egressLog) from(l granter) {
 }
 
 // add is the gate's OnDecision. It finds the run the decision's grant was
-// made for while the lease is still out.
-func (e *egressLog) add(d egress.Decision) {
+// made for while the lease is still out. Stopping the gate releases calls
+// waiting for a consumer that may already have stopped.
+func (e *egressLog) add(ctx context.Context, d egress.Decision) {
 	if e == nil {
 		return
 	}
@@ -127,7 +134,11 @@ func (e *egressLog) add(d egress.Decision) {
 	if l := e.leaser.Load(); l != nil && d.Grant != "" {
 		x.req, x.known = (*l).Granted(d.Grant)
 	}
-	e.queue <- x
+	select {
+	case e.queue <- x:
+	case <-ctx.Done():
+		e.log.Warn("egress: a decision was not audited during shutdown", "run", x.req.Run, "host", d.Host)
+	}
 }
 
 // run records decisions with record until ctx ends.

@@ -138,13 +138,13 @@ func TestTheGateBackpressuresWithoutDroppingAuditDecisions(t *testing.T) {
 	req := isolation.Request{Tenant: "acme", Run: "r1"}
 	e.from(egressTestGranter{"grant": req})
 	for range maxEgressQueue {
-		e.add(egress.Decision{Grant: "grant", Host: "queued.example"})
+		e.add(t.Context(), egress.Decision{Grant: "grant", Host: "queued.example"})
 	}
 
 	added := make(chan struct{})
 	want := egress.Decision{Grant: "grant", Method: "CONNECT", Host: "preserved.example", Port: 443, Allowed: true}
 	go func() {
-		e.add(want)
+		e.add(t.Context(), want)
 		close(added)
 	}()
 	select {
@@ -193,7 +193,27 @@ func TestTheGateBackpressuresWithoutDroppingAuditDecisions(t *testing.T) {
 	}
 }
 
+func TestStoppingTheGateReleasesAnAuditProducer(t *testing.T) {
+	e := newEgressLog(slog.New(slog.DiscardHandler))
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	for range maxEgressQueue {
+		e.add(ctx, egress.Decision{})
+	}
+	added := make(chan struct{})
+	go func() {
+		e.add(ctx, egress.Decision{})
+		close(added)
+	}()
+	cancel()
+	select {
+	case <-added:
+	case <-time.After(5 * time.Second):
+		t.Fatal("a producer stayed blocked after the gate stopped")
+	}
+}
+
 func TestANilEgressLogDropsTheDecision(t *testing.T) {
 	var nilLog *egressLog
-	nilLog.add(egress.Decision{}) // a sandbox opened with no log drops them
+	nilLog.add(t.Context(), egress.Decision{}) // a sandbox opened with no log drops them
 }
