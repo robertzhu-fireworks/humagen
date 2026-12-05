@@ -1858,6 +1858,7 @@ export function ThreadRoom({
                   )}
                   origin={referenceOfPlace(place)}
                   canPost={posts}
+                  browserAvailable={Object.hasOwn(unavailable, "browser") && !unavailable.browser}
                   view={shownView}
                   onView={(next) => openPanel("details", next)}
                   files={sessionFiles}

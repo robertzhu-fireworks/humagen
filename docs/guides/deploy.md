@@ -122,6 +122,11 @@ the host. Choose one:
 | `docker` | An instance per run. Humagen needs a daemon. Giving it the Docker socket is root on that host, so run it only where the host exists to run sandboxes, never on a shared Kubernetes node. With `host` and `tls_dir`, it drives a daemon on a separate sandbox host over TLS instead, and needs no socket |
 | `local` | Host processes in Humagen's container, not isolated. Development only |
 
+Docker starts a sandbox when a run needs a tool. It removes the sandbox when the
+run releases it. The host keeps image layers and fetches a verified workspace
+image by digest on a cache miss. An image update applies to the next run that
+leases it. Saved workspace files and conversation history stay with the session.
+
 A Kubernetes driver that runs each run's instance as its own pod is not
 built yet
 ([status](../architecture/overview.md#status)). `humagen deploy` deploys the

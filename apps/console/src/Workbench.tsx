@@ -44,6 +44,7 @@ export function SessionWorkbench({
   uploads,
   origin,
   canPost = false,
+  browserAvailable,
   view,
   onView,
   leaving,
@@ -64,6 +65,7 @@ export function SessionWorkbench({
   origin?: Ref;
   /** Whether the reader may post here. */
   canPost?: boolean;
+  browserAvailable?: boolean;
   /** The conversation's view: the open tab and its selection are read from it. */
   view: ConversationView;
   /** Shows a view of this pane: another tab, a selection, the pane filling the page. */
@@ -93,7 +95,15 @@ export function SessionWorkbench({
   });
   const { record } = useHumanActivity(thread);
   const panel = useId();
-  const session: WorkbenchSession = { thread, runs, responses, guidance, summary, canPost };
+  const session: WorkbenchSession = {
+    thread,
+    runs,
+    responses,
+    guidance,
+    summary,
+    canPost,
+    browserAvailable,
+  };
   const shown = workbenchTabs(session, view.bench, tabs);
   const active = activeBench(view, shown);
   if (!active) return null;

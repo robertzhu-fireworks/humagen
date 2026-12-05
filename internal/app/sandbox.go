@@ -131,7 +131,7 @@ func openSandbox(ctx context.Context, o Options, l loaded, f sandboxFlags, log *
 		var cfg poolleaser.Config
 		if l.cfg.System.Spec.Sandbox.Kind == "docker" {
 			b, _ := spec.Block[spec.DockerSandbox](l.cfg.System.Spec.Sandbox)
-			cfg.Pool = isolate.PoolConfig{Warm: b.Warm, Max: b.Max}
+			cfg.Pool = isolate.PoolConfig{Max: b.Max}
 		}
 		cfg.Image = *f.image
 		if cfg.Image == "" {
@@ -170,8 +170,7 @@ func openSandbox(ctx context.Context, o Options, l loaded, f sandboxFlags, log *
 			stop()
 			return isolation.Sandbox{Leaser: unavailable{err: fmt.Errorf("sandbox %s is unavailable: %w", name, err)}, Name: name}, none, nil
 		}
-		// The deployment's image has its pool; a workspace's image is kept
-		// warm only while it is told to be (imageLeaser).
+		// Every Docker sandbox starts on demand and has a shared admission limit.
 		leaser, err := newImageLeaser(d, cfg)
 		if err != nil {
 			stop()

@@ -6,7 +6,7 @@ import { ApiError, call } from "./api.ts";
 import { Pill, type Tone } from "./cards.tsx";
 import { EnvironmentRecipe } from "./EnvironmentRecipe.tsx";
 import { forgetSessionOptions } from "./sessionOptions.ts";
-import { button, field, Label, Problem, primary, Segmented } from "./ui.tsx";
+import { button, field, Label, Problem, pageTitle, primary, Segmented } from "./ui.tsx";
 
 const words = defaultCopy.images;
 
@@ -22,7 +22,6 @@ export interface WorkspaceImage {
   problem?: string;
   /** A ready image is being checked again. */
   rechecking?: boolean;
-  warm?: boolean;
   credential?: boolean;
   createdBy: string;
   createdAt: string;
@@ -42,9 +41,8 @@ export interface ImagesApi {
     ref: string;
     credential?: string;
     repos?: string[];
-    warm?: boolean;
   }) => Promise<WorkspaceImage>;
-  change: (id: string, change: { warm?: boolean; check?: boolean }) => Promise<WorkspaceImage>;
+  change: (id: string, change: { check: boolean }) => Promise<WorkspaceImage>;
   remove: (id: string) => Promise<void>;
   /** The deployment's own image, as the session options name it. */
   defaultRef: () => Promise<string>;
@@ -85,7 +83,7 @@ const POLL_MS = 2000;
 /**
  * Settings → Images: the deployment's default, which everyone has, then the
  * workspace's own, each checked when added. Someone who may change clients
- * adds, keeps warm, checks again and removes; anyone else reads.
+ * adds, checks for updates and removes; anyone else reads.
  */
 export function ImageSettings({
   canEdit,
@@ -151,113 +149,125 @@ export function ImageSettings({
   const act = (p: Promise<unknown>, fallback: string) =>
     p.then(changed).catch((e) => setProblem(said(e, fallback)));
 
-  if (data === null) return <Problem message={problem} />;
-  const registries = data.registries;
+  const registries = data?.registries ?? [];
   const row = "flex min-w-0 flex-wrap items-center gap-3 px-3 py-2.5";
 
   return (
-    <div className="flex min-w-0 flex-col gap-3" data-testid="image-settings">
+    <div className="flex min-w-0 flex-col gap-4" data-testid="image-settings">
+      <header className="flex flex-wrap items-center justify-between gap-2 pb-2">
+        <h1 className={`${pageTitle} max-sm:text-[1.625rem]`}>{words.title}</h1>
+        {canEdit && registries.length > 0 && (
+          <button
+            type="button"
+            className={`${primary} ml-auto shrink-0`}
+            onClick={() => {
+              setTab("registry");
+              setAdding(true);
+            }}
+          >
+            <PlusIcon size={16} />
+            {words.add}
+          </button>
+        )}
+      </header>
       <Problem message={problem} />
-      <ul
-        aria-label={words.title}
-        className="flex min-w-0 flex-col divide-y divide-aui-border rounded-aui-lg border border-aui-border"
-      >
-        <li className={row} data-image="default">
-          <LayersIcon size={16} className="shrink-0 text-aui-muted" />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate font-medium text-aui-fg text-aui-sm">{words.defaultRow}</span>
-            <span className="truncate text-aui-muted text-aui-xs">
-              {words.defaultSub(defaultRef || "…")}
-            </span>
-          </div>
-          <Pill tone="ok">{words.status.ready}</Pill>
-        </li>
-        {data.images.map((img) => (
-          <li key={img.id} className={row} data-image={img.id} data-status={img.status}>
+      {data && (
+        <ul
+          aria-label={words.title}
+          className="flex min-w-0 flex-col divide-y divide-aui-border rounded-aui-lg border border-aui-border"
+        >
+          <li className={row} data-image="default">
             <LayersIcon size={16} className="shrink-0 text-aui-muted" />
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate font-medium text-aui-fg text-aui-sm">{img.name}</span>
-              <span className="truncate text-aui-muted text-aui-xs">{img.ref}</span>
-              {!!img.repos?.length && (
-                <span className="truncate text-aui-muted text-aui-xs">{img.repos.join(", ")}</span>
-              )}
-              {shortDigest(img.digest) && (
-                <span className="truncate font-mono text-aui-2xs text-aui-muted">
-                  {words.pinned(shortDigest(img.digest))}
-                </span>
-              )}
-              {img.problem && (
-                <span className="break-words text-aui-bad text-aui-xs" data-testid="image-problem">
-                  {img.status === "ready" ? words.stillRuns(img.problem) : img.problem}
-                </span>
-              )}
+              <span className="truncate font-medium text-aui-fg text-aui-sm">
+                {words.defaultRow}
+              </span>
+              <span className="truncate text-aui-muted text-aui-xs">
+                {words.defaultSub(defaultRef || "…")}
+              </span>
             </div>
-            {img.rechecking ? (
-              <Pill tone="neutral">{words.rechecking}</Pill>
-            ) : (
-              <Pill tone={tone[img.status]}>{words.status[img.status]}</Pill>
-            )}
-            {canEdit &&
-              (confirming === img.id ? (
-                <span className="flex items-center gap-2">
-                  <button type="button" className={button} onClick={() => setConfirming(null)}>
-                    Keep
-                  </button>
-                  <button
-                    type="button"
-                    className={primary}
-                    onClick={() => {
-                      setConfirming(null);
-                      act(api.remove(img.id), "The image could not be removed.");
-                    }}
-                  >
-                    {words.remove} {img.name}
-                  </button>
-                </span>
-              ) : (
-                <span className="flex flex-wrap items-center gap-1">
-                  <label className="inline-flex min-h-9 items-center gap-1.5 px-2 text-aui-xs text-aui-muted">
-                    <input
-                      type="checkbox"
-                      checked={!!img.warm}
-                      onChange={(e) =>
-                        act(
-                          api.change(img.id, { warm: e.currentTarget.checked }),
-                          "The image could not be changed.",
-                        )
-                      }
-                    />
-                    {words.warm}
-                  </label>
-                  <button
-                    type="button"
-                    className={button}
-                    disabled={img.status === "checking" || !!img.rechecking}
-                    onClick={() =>
-                      act(api.change(img.id, { check: true }), "The image could not be checked.")
-                    }
-                  >
-                    {words.checkAgain}
-                  </button>
-                  <button type="button" className={button} onClick={() => setConfirming(img.id)}>
-                    {words.remove}
-                  </button>
-                </span>
-              ))}
+            <Pill tone="ok">{words.status.ready}</Pill>
           </li>
-        ))}
-      </ul>
-      {registries.length === 0 ? (
-        <p className="text-aui-muted text-aui-sm" data-testid="images-off">
-          {words.off}
-        </p>
-      ) : (
-        <>
-          {data.images.length === 0 && !adding && (
-            <p className="text-aui-muted text-aui-sm">{words.empty}</p>
-          )}
-          {canEdit &&
-            (adding ? (
+          {data.images.map((img) => (
+            <li key={img.id} className={row} data-image={img.id} data-status={img.status}>
+              <LayersIcon size={16} className="shrink-0 text-aui-muted" />
+              <div className="flex min-w-40 flex-1 flex-col">
+                <span className="truncate font-medium text-aui-fg text-aui-sm">{img.name}</span>
+                <span className="truncate text-aui-muted text-aui-xs">{img.ref}</span>
+                {!!img.repos?.length && (
+                  <span className="truncate text-aui-muted text-aui-xs">
+                    {img.repos.join(", ")}
+                  </span>
+                )}
+                {shortDigest(img.digest) && (
+                  <span className="truncate font-mono text-aui-2xs text-aui-muted">
+                    {words.pinned(shortDigest(img.digest))}
+                  </span>
+                )}
+                {img.problem && (
+                  <span
+                    className="break-words text-aui-bad text-aui-xs"
+                    data-testid="image-problem"
+                  >
+                    {img.status === "ready" ? words.stillRuns(img.problem) : img.problem}
+                  </span>
+                )}
+              </div>
+              {img.rechecking ? (
+                <Pill tone="neutral">{words.rechecking}</Pill>
+              ) : (
+                <Pill tone={tone[img.status]}>{words.status[img.status]}</Pill>
+              )}
+              {canEdit &&
+                (confirming === img.id ? (
+                  <span className="flex items-center gap-2">
+                    <button type="button" className={button} onClick={() => setConfirming(null)}>
+                      Keep
+                    </button>
+                    <button
+                      type="button"
+                      className={primary}
+                      onClick={() => {
+                        setConfirming(null);
+                        act(api.remove(img.id), "The image could not be removed.");
+                      }}
+                    >
+                      {words.remove} {img.name}
+                    </button>
+                  </span>
+                ) : (
+                  <span className="ml-auto flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      className={button}
+                      title={words.updateHint}
+                      disabled={img.status === "checking" || !!img.rechecking}
+                      onClick={() =>
+                        act(api.change(img.id, { check: true }), "The image could not be checked.")
+                      }
+                    >
+                      {words.checkAgain}
+                    </button>
+                    <button type="button" className={button} onClick={() => setConfirming(img.id)}>
+                      {words.remove}
+                    </button>
+                  </span>
+                ))}
+            </li>
+          ))}
+        </ul>
+      )}
+      {data &&
+        (registries.length === 0 ? (
+          <p className="text-aui-muted text-aui-sm" data-testid="images-off">
+            {words.off}
+          </p>
+        ) : (
+          <>
+            {data.images.length === 0 && !adding && (
+              <p className="text-aui-muted text-aui-sm">{words.empty}</p>
+            )}
+            {canEdit && adding && (
               <Modal compact title={words.add} onClose={() => setAdding(false)}>
                 <div className="flex min-w-0 flex-col gap-4 overflow-y-auto p-5 [--ring:var(--aui-fg)]">
                   <h3 className="text-aui-lg font-medium">{words.add}</h3>
@@ -289,23 +299,10 @@ export function ImageSettings({
                   )}
                 </div>
               </Modal>
-            ) : (
-              <div>
-                <button
-                  type="button"
-                  className={button}
-                  onClick={() => {
-                    setTab("registry");
-                    setAdding(true);
-                  }}
-                >
-                  <PlusIcon size={16} />
-                  {words.add}
-                </button>
-              </div>
-            ))}
-        </>
-      )}
+            )}
+          </>
+        ))}
+      {data && <p className="text-aui-muted text-aui-xs">{words.lifecycle}</p>}
     </div>
   );
 }
@@ -325,14 +322,12 @@ function AddImage({
     ref: string;
     credential?: string;
     repos?: string[];
-    warm?: boolean;
   }) => Promise<void>;
   onCancel: () => void;
 }) {
   const [name, setName] = useState("");
   const [ref, setRef] = useState("");
   const [credential, setCredential] = useState("");
-  const [warm, setWarm] = useState(false);
   const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
@@ -345,7 +340,6 @@ function AddImage({
       name: name.trim(),
       ref: ref.trim(),
       ...(credential ? { credential } : {}),
-      ...(warm ? { warm } : {}),
       ...(selectedRepos.length ? { repos: selectedRepos } : {}),
     })
       .catch((err) => setProblem(said(err, "The image could not be added.")))
@@ -436,18 +430,6 @@ function AddImage({
       >
         Manage personal connections
       </a>
-      <label className="flex items-start gap-2 text-aui-sm">
-        <input
-          type="checkbox"
-          className="mt-1"
-          checked={warm}
-          onChange={(e) => setWarm(e.currentTarget.checked)}
-        />
-        <span className="flex flex-col">
-          {words.warm}
-          <span className="text-aui-2xs text-aui-muted">{words.warmHint}</span>
-        </span>
-      </label>
       <Problem message={problem} />
       <div className="flex gap-2">
         <button type="submit" className={primary} disabled={busy || !name.trim() || !ref.trim()}>

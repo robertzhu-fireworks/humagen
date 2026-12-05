@@ -27,6 +27,9 @@ func TestACheckAgainNeverTakesAWorkingImageAway(t *testing.T) {
 	started := make(chan struct{}, 10)
 	leaser := &isolationtest.Leaser{Dir: t.TempDir()}
 	p := imagesPlatform(t, leaser, pullFunc(func(ctx context.Context, ref, _ string) (string, error) {
+		if strings.Contains(ref, "@") {
+			return ref, nil
+		}
 		if strings.Contains(ref, "never") {
 			return "", errors.New("docker pull: manifest unknown")
 		}
@@ -55,7 +58,7 @@ func TestACheckAgainNeverTakesAWorkingImageAway(t *testing.T) {
 	if img = readyImage(t, p, img.ID); img.Status != images.Ready || img.Digest != digest("11") {
 		t.Fatalf("the first check: %+v", img)
 	}
-	session, err := p.StartSession(t.Context(), admin, platform.SessionInput{Project: "~", Text: "Build it", Image: img.ID})
+	session, err := p.StartSession(t.Context(), admin, platform.SessionInput{Project: "~", Text: "!true", Command: true, Image: img.ID})
 	if err != nil {
 		t.Fatal(err)
 	}

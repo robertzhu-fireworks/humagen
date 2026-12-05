@@ -180,7 +180,6 @@ spec:
       work_root: ""         # empty is humagen/sandbox in the user cache directory
       host: ""              # a sandbox host's daemon: tcp://, ssh:// or unix://. Empty is the local daemon
       tls_dir: ""           # with a tcp:// host: ca.pem, cert.pem and key.pem
-      warm: 1               # instances kept started ahead of runs, per shape
       max: 64               # every instance at once
 
   egress:                   # slot: none | gate. How an instance reaches the network

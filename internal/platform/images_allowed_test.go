@@ -21,16 +21,27 @@ import (
 type credPuller struct {
 	mu    sync.Mutex
 	pulls []string
+	cache map[string]bool
 }
 
 func (c *credPuller) Pull(_ context.Context, ref, credential string) (string, error) {
 	c.mu.Lock()
 	c.pulls = append(c.pulls, ref+" with "+credential)
-	c.mu.Unlock()
-	if strings.Contains(ref, "@") {
-		return ref, nil
+	defer c.mu.Unlock()
+	if !strings.Contains(ref, "@") {
+		ref = strings.Split(ref, ":")[0] + "@sha256:" + strings.Repeat("cd", 32)
 	}
-	return strings.Split(ref, ":")[0] + "@sha256:" + strings.Repeat("cd", 32), nil
+	if c.cache == nil {
+		c.cache = make(map[string]bool)
+	}
+	c.cache[ref] = true
+	return ref, nil
+}
+
+func (c *credPuller) Cached(_ context.Context, digest string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.cache[digest]
 }
 
 func (c *credPuller) got() []string {
@@ -67,7 +78,7 @@ func commandIn(t *testing.T, p *platform.Platform, thread string) error {
 	}
 }
 
-// refusedEverywhere checks every use of a ready, warm image on a process
+// refusedEverywhere checks every use of a ready image on a process
 // whose deployment does not allow its registry.
 func refusedEverywhere(t *testing.T, p *platform.Platform, leaser *warmLeaser, puller *credPuller, id, session string) {
 	t.Helper()
@@ -127,7 +138,7 @@ func TestAnImageFromARegistryNoLongerAllowedIsNotUsedAfterARestart(t *testing.T)
 		t.Fatal(err)
 	}
 	readyImage(t, first, img.ID)
-	v, err := first.StartSession(t.Context(), admin, platform.SessionInput{Project: "~", Text: "Build it", Image: img.ID})
+	v, err := first.StartSession(t.Context(), admin, platform.SessionInput{Project: "~", Text: "!true", Command: true, Image: img.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,17 +147,23 @@ func TestAnImageFromARegistryNoLongerAllowedIsNotUsedAfterARestart(t *testing.T)
 	}
 
 	second, leaser, puller := on("quay.io")
-	second.PullReadyImages(t.Context()) // as the server does when it starts
 	platform.SweepImages(second)
 	refusedEverywhere(t, second, leaser, puller, img.ID, v.Thread.ID)
 
-	third, leaser, puller := on("quay.io", "ghcr.io")
-	third.PullReadyImages(t.Context())
+	third, _, puller := on("quay.io", "ghcr.io")
+	platform.SweepImages(third)
+	if got := puller.got(); len(got) != 0 {
+		t.Fatalf("already-verified images pulled before any work needed one: %v", got)
+	}
+	for range 2 {
+		if err := commandIn(t, third, v.Thread.ID); err != nil {
+			t.Fatalf("command after restoring the allowed registry: %v", err)
+		}
+	}
 	want := "ghcr.io/acme/a@sha256:" + strings.Repeat("cd", 32)
 	if got := puller.got(); !slices.Equal(got, []string{want + " with ws:tok"}) {
-		t.Errorf("pulled once the registry is allowed again: %v", got)
+		t.Errorf("pulled for two commands: %v, want one authenticated pull", got)
 	}
-	leaser.keeps(t, "once the registry is allowed again", want)
 	if digest, err := platform.SessionDigest(third, tenant, v.Thread.ID); err != nil || digest != want {
 		t.Errorf("the session's next lease once the registry is allowed again: %q %v", digest, err)
 	}

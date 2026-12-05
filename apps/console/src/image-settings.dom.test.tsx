@@ -36,13 +36,12 @@ function server(registries = ["ghcr.io"]) {
       return { images: images.map((i) => ({ ...i })), registries };
     },
     add: async (input) => {
-      calls.push(`add ${input.name} ${input.ref} ${input.credential ?? ""} ${!!input.warm}`);
+      calls.push(`add ${input.name} ${input.ref} ${input.credential ?? ""}`);
       const img: WorkspaceImage = {
         id: `img_${images.length}`,
         name: input.name,
         ref: input.ref,
         status: "checking",
-        warm: input.warm,
         credential: !!input.credential,
         createdBy: "ana",
         createdAt: "2026-11-21T00:00:00Z",
@@ -54,7 +53,6 @@ function server(registries = ["ghcr.io"]) {
       calls.push(`change ${id} ${JSON.stringify(change)}`);
       const img = images.find((i) => i.id === id);
       if (!img) throw new Error("not found");
-      if (change.warm !== undefined) img.warm = change.warm;
       if (change.check) {
         reads.delete(img.id);
         if (img.status === "ready") img.rechecking = true;
@@ -74,13 +72,14 @@ function server(registries = ["ghcr.io"]) {
   return { api, calls };
 }
 
-test("an image added is checking, then ready and pinned; it can be kept warm and removed", async () => {
+test("an image added is checking, then ready and pinned; it can be removed", async () => {
   const { api, calls } = server();
   render(<ImageSettings canEdit api={api} pollMs={10} />);
   await screen.findByText(words.empty);
   assert.match(screen.getByTestId("image-settings").textContent ?? "", /python:3\.13-alpine/);
 
-  fireEvent.click(screen.getByRole("button", { name: words.add }));
+  const heading = screen.getByRole("heading", { name: words.title });
+  fireEvent.click(within(heading.parentElement!).getByRole("button", { name: words.add }));
   const form = screen.getByRole("form", { name: words.add });
   fireEvent.change(within(form).getByLabelText(words.name), { target: { value: "Agent tools" } });
   fireEvent.change(within(form).getByLabelText(new RegExp(`^${words.ref}`)), {
@@ -90,17 +89,14 @@ test("an image added is checking, then ready and pinned; it can be kept warm and
     target: { value: "bot:s3cret" },
   });
   fireEvent.submit(form);
-  await waitFor(() =>
-    assert.equal(calls[0], "add Agent tools ghcr.io/acme/agent:1.4 bot:s3cret false"),
-  );
+  await waitFor(() => assert.equal(calls[0], "add Agent tools ghcr.io/acme/agent:1.4 bot:s3cret"));
 
   const row = () => document.querySelector('[data-image="img_0"]') as HTMLElement;
   await waitFor(() => assert.equal(row()?.getAttribute("data-status"), "ready"));
   assert.match(row().textContent ?? "", /Pinned sha256:abababababab/);
   assert.match(row().textContent ?? "", new RegExp(words.status.ready));
 
-  fireEvent.click(within(row()).getByRole("checkbox", { name: words.warm }));
-  await waitFor(() => assert.ok(calls.includes('change img_0 {"warm":true}')));
+  assert.equal(within(row()).queryByRole("checkbox"), null);
   fireEvent.click(within(row()).getByRole("button", { name: words.remove }));
   fireEvent.click(within(row()).getByRole("button", { name: `${words.remove} Agent tools` }));
   await waitFor(() => assert.equal(document.querySelector('[data-image="img_0"]'), null));

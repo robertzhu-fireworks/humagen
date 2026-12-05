@@ -5651,8 +5651,6 @@ export const defaultCopy = {
     /** The default image, said on the control under the composer. */
     defaultImageValue: "Default image",
     defaultHint: (ref: string) => (ref ? `Everyone's · ${ref}` : "Everyone's"),
-    warm: "Ready now",
-    cold: "Starts on first use",
     checking: "Checking",
     failed: "Failed",
     manage: "Manage environments",
@@ -5668,15 +5666,16 @@ export const defaultCopy = {
     refHint: (registries: string) => `From ${registries}. Pinned to its digest when it is checked.`,
     credential: "Pull credential",
     credentialHint: "user:token, for a private image. Kept apart and never shown again.",
-    warm: "Keep warm",
-    warmHint: "One instance stays started on each sandbox host, so a session does not wait.",
+    lifecycle: "Sandboxes start when needed. Cached image layers stay on the host for reuse.",
     status: { checking: "Checking", ready: "Ready", failed: "Failed" },
     /** A ready image being checked again: sessions still run it. */
-    rechecking: "Checking Again",
+    rechecking: "Checking for update",
     /** Why a ready image's latest check failed; it runs the digest it had. */
     stillRuns: (problem: string) =>
       `Last check failed: ${problem}. Sessions still run it as pinned.`,
-    checkAgain: "Check Again",
+    checkAgain: "Check for update",
+    updateHint:
+      "Use the latest verified image for the next run. Conversation history and saved workspace files stay with the session.",
     remove: "Remove",
     off: "No workspace image registry is configured.",
     defaultRow: "Platform default",

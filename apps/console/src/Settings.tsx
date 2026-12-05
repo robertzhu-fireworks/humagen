@@ -2,6 +2,7 @@ import { defaultCopy } from "@humagen/components";
 import {
   BellIcon,
   BrainIcon,
+  ChevronRightIcon,
   GaugeIcon,
   LayersIcon,
   MicIcon,
@@ -11,7 +12,6 @@ import {
   PaletteIcon,
   PlugIcon,
   ServerIcon,
-  ChevronRightIcon,
   SunIcon,
   TrashIcon,
   UserIcon,
@@ -432,12 +432,7 @@ export function Settings({
           )}
 
           {section === "images" && (
-            <>
-              <header className="pb-2">
-                <h1 className={pageTitle}>{defaultCopy.images.title}</h1>
-              </header>
-              <ImageSettings canEdit={me.permissions.includes("clients:write")} />
-            </>
+            <ImageSettings canEdit={me.permissions.includes("clients:write")} />
           )}
 
           {section === "limits" && (

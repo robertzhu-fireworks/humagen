@@ -40,6 +40,8 @@ export interface WorkbenchSession {
   summary: SessionSummary | undefined;
   /** Whether the reader may post in the conversation. A tab that acts for them needs it. */
   canPost: boolean;
+  /** The session has an available browser provider. */
+  browserAvailable?: boolean;
 }
 
 /** What a tab's view is given. */
@@ -126,7 +128,9 @@ const entries: Record<WorkbenchTabId, WorkbenchTabEntry | undefined> = {
       () => import("./WorkbenchBrowser.tsx"),
       (m) => m.WorkbenchBrowser,
     ),
-    available: (session) => session.summary?.environment.some((e) => e.kind === "browser") ?? false,
+    available: (session) =>
+      !!session.browserAvailable ||
+      !!session.summary?.environment.some((e) => e.kind === "browser"),
     fill: true,
   },
   // Terminal slot: a terminal in the session's sandbox (WorkbenchTerminal.tsx).

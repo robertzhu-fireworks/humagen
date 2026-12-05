@@ -44,9 +44,8 @@ const (
 	MaxRef = 512
 	// MaxProblem bounds why a check failed, in bytes.
 	MaxProblem = 512
-	// MaxWarm bounds the images one workspace keeps warm. Only an image
-	// marked warm has idle instances kept for it; one unmarked, checked
-	// onto another digest or removed has them destroyed.
+	// MaxWarm was the limit for the retired warm setting.
+	// Deprecated: Workspaces no longer keep idle sandboxes.
 	MaxWarm = 3
 )
 
@@ -93,8 +92,7 @@ type Image struct {
 	// Rechecking says a ready image is being checked again. Its sessions
 	// go on running Digest until the new check passes.
 	Rechecking bool `json:"rechecking,omitempty"`
-	// Warm keeps an instance of it started on each sandbox host, so a
-	// session does not wait for one.
+	// Warm is legacy metadata. It does not affect how sessions start.
 	Warm bool `json:"warm,omitempty"`
 	// Credential says a pull credential is kept for it.
 	Credential bool      `json:"credential,omitempty"`
@@ -114,7 +112,7 @@ type Image struct {
 // Shown is img as a person sees it: without its count of checks and its
 // check's beat.
 func (img Image) Shown() Image {
-	img.Checks, img.Beat = 0, time.Time{}
+	img.Checks, img.Beat, img.Warm = 0, time.Time{}, false
 	return img
 }
 
@@ -122,21 +120,6 @@ func (img Image) Shown() Image {
 // a ready image's check again.
 func (img Image) BeingChecked() bool {
 	return img.Status == Checking || img.Rechecking
-}
-
-// warm counts the images in all kept warm.
-func warm(all map[string]Image) int {
-	n := 0
-	for _, img := range all {
-		if img.Warm {
-			n++
-		}
-	}
-	return n
-}
-
-func errWarm() error {
-	return fmt.Errorf("%w: a workspace keeps at most %d images warm", ErrInvalid, MaxWarm)
 }
 
 // NewID returns a fresh image id.
@@ -300,8 +283,7 @@ func (s *Store) Get(tenant, id string) (Image, error) {
 }
 
 // Create keeps a new image, checking, under its own id: its first check is
-// under way. A name is unique in a workspace, ignoring case, and keeping it
-// warm is refused past MaxWarm.
+// under way. A name is unique in a workspace, ignoring case.
 func (s *Store) Create(tenant string, img Image) (Image, error) {
 	if !ValidID(img.ID) {
 		return Image{}, fmt.Errorf("%w: id %q", ErrInvalid, img.ID)
@@ -324,9 +306,6 @@ func (s *Store) Create(tenant string, img Image) (Image, error) {
 		if len(all) >= Limit {
 			return nil, fmt.Errorf("%w: a workspace keeps at most %d images", ErrInvalid, Limit)
 		}
-		if img.Warm && warm(all) >= MaxWarm {
-			return nil, errWarm()
-		}
 		next := make(map[string]Image, len(all)+1)
 		for k, v := range all {
 			if strings.EqualFold(v.Name, img.Name) {
@@ -347,8 +326,7 @@ func (s *Store) Create(tenant string, img Image) (Image, error) {
 }
 
 // Update changes one image with fn and returns it as kept. Its id, name,
-// reference, creator and creation time do not change. Keeping it warm is
-// refused past MaxWarm.
+// reference, creator and creation time do not change.
 func (s *Store) Update(tenant, id string, fn func(Image) Image) (Image, error) {
 	var out Image
 	_, err := s.t.Update(tenant, key, func(all map[string]Image, _ bool) (map[string]Image, error) {
@@ -367,9 +345,6 @@ func (s *Store) Update(tenant, id string, fn func(Image) Image) (Image, error) {
 		if reflect.DeepEqual(next, cur) {
 			out = cur
 			return nil, state.ErrUnchanged
-		}
-		if next.Warm && !cur.Warm && warm(all) >= MaxWarm {
-			return nil, errWarm()
 		}
 		copied := make(map[string]Image, len(all))
 		for k, v := range all {

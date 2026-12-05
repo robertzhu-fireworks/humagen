@@ -995,7 +995,7 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string}}
       tags:
         - "sessions"
-      summary: "Keep an image warm, or check it again"
+      summary: "Check for an image update"
       x-permission: "clients:write"
       requestBody:
         required: true
@@ -23203,7 +23203,7 @@ components:
         digest: {type: string, description: "The reference pinned, repo@sha256:..., once its check resolved it."}
         status: {type: string, enum: [checking, ready, failed]}
         problem: {type: string, description: "Why its check failed."}
-        warm: {type: boolean, description: "An instance is kept started, so a session does not wait for one."}
+        warm: {type: boolean, deprecated: true, description: "Always false. Sandboxes start on demand."}
         default: {type: boolean}
     SessionOptions:
       description: What a session may be started with.
@@ -23240,7 +23240,7 @@ components:
         status: {type: string, enum: [checking, ready, failed], description: "A ready image stays ready while it is checked again and when that check fails."}
         problem: {type: string, maxLength: 512, description: "Why its latest check failed. A ready image with one still runs the digest it had."}
         rechecking: {type: boolean, description: "A ready image is being checked again."}
-        warm: {type: boolean}
+        warm: {type: boolean, deprecated: true, description: "Legacy field. It has no effect."}
         credential: {type: boolean, description: "A pull credential is kept for it. The credential is never shown."}
         createdBy: {type: string}
         createdAt: {type: string, format: date-time}
@@ -23268,13 +23268,13 @@ components:
         name: {type: string, maxLength: 60}
         ref: {type: string, maxLength: 512, description: 'A reference on a registry the deployment allows, "ghcr.io/acme/agent:1.4".'}
         credential: {type: string, maxLength: 4096, description: 'The registry''s pull secret, "user:token". Kept apart and never returned.'}
-        warm: {type: boolean}
+        warm: {type: boolean, deprecated: true, description: "Legacy field. It has no effect."}
     ImageChange:
       description: A change to an image.
       type: object
       additionalProperties: false
       properties:
-        warm: {type: boolean}
+        warm: {type: boolean, deprecated: true, description: "Legacy field. It has no effect."}
         check: {type: boolean, description: "Pull and check it again."}
     BrowserAvailability:
       description: Whether a session has a browser.

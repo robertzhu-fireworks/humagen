@@ -205,7 +205,7 @@ export function imageHint(img: SessionImage): string {
   if (img.status === "checking") return words.checking;
   if (img.status === "failed")
     return img.problem ? `${words.failed}: ${img.problem}` : words.failed;
-  return `${img.ref} · ${img.warm ? words.warm : words.cold}`;
+  return img.ref;
 }
 
 export function SettingsMenu({

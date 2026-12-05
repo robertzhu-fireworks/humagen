@@ -20,6 +20,7 @@ import (
 	"github.com/urmzd/saige/orchestration/runtime"
 
 	"github.com/urmzd/humagen/internal/egressscope"
+	"github.com/urmzd/humagen/pkg/images"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
 )
@@ -104,6 +105,7 @@ func (p *Platform) claimOf(ctx context.Context, req runtime.Request) context.Con
 // isolatedRun is req's claim on an instance of the deployment's sandbox.
 func (p *Platform) isolatedRun(req runtime.Request, ir isolation.Request) *isolation.Run {
 	var files isolation.Files
+	var img images.Image
 	var imageErr error
 	if req.RunID != "" {
 		var workspaceFiles isolation.Files = &runFiles{p: p, tenant: req.Tenant, run: req.RunID}
@@ -118,10 +120,10 @@ func (p *Platform) isolatedRun(req runtime.Request, ir isolation.Request) *isola
 		// The run's session chose the image its tools run in; a run that
 		// is not a session's runs the deployment's own.
 		if r, err := p.runRecordOf(req.Tenant, req.RunID); err == nil {
-			ir.Image, imageErr = p.imageOf(req.Tenant, r.Thread)
+			img, imageErr = p.imageOf(req.Tenant, r.Thread)
 		}
 	}
-	return isolation.NewRun(p.leaserFor(imageErr), ir, files)
+	return isolation.NewRun(p.leaserFor(req.Tenant, img, imageErr), ir, files)
 }
 
 // egressHosts are the hosts a turn's sandbox may reach: its pinned egress

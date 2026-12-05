@@ -49,6 +49,10 @@ export const XCircleIcon = icon(
 );
 export const CircleIcon = icon(<circle cx="12" cy="12" r="8" />, "CircleIcon");
 export const XIcon = icon(<path d="M18 6 6 18M6 6l12 12" />, "XIcon");
+export const SmilePlusIcon = icon(
+  <path d="M21.8 13.5a10 10 0 1 1-11.3-11.3M8 14a4.5 4.5 0 0 0 8 0M9 9h.01M15 9h.01M19 2v6M16 5h6" />,
+  "SmilePlusIcon",
+);
 export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />, "PlusIcon");
 export const UploadIcon = icon(
   <path d="M12 16V3m-5 5 5-5 5 5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4" />,

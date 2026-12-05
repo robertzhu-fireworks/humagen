@@ -7,21 +7,19 @@ package platform
 // the image is pulled onto the sandbox host, pinned to the digest it
 // resolved to, and started once to prove a run's shell works in it. Only a
 // ready image is offered, and a session runs its digest, so every host runs
-// the same bytes. When the platform starts, every ready image is pulled
-// again by digest, so a new sandbox host has them before a session asks.
+// the same bytes. A host pulls a pinned image only when a run needs it
+// and the digest is missing from its local cache.
 //
 // The terminal a person opens in a session runs in the session's image too
 // (person_command.go). The session's browser is a tool server reached over
 // HTTP (browser_view.go), not part of the image.
 
 import (
-	"cmp"
 	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -62,8 +60,7 @@ const (
 // not one the deployment allows any more.
 const imageDisallowed = "this deployment no longer allows images from its registry"
 
-// imageRepullTimeout bounds one pull of a ready image at start, so a
-// registry that hangs holds up no other image. imageCheckTimeout is
+// imageRepullTimeout bounds one pull of a ready image on demand. imageCheckTimeout is
 // ImageCheckTimeout, which a test shortens.
 var (
 	imageRepullTimeout = 5 * time.Minute
@@ -115,12 +112,12 @@ type ImageInput struct {
 	// Credential is the registry's pull secret ("user:token"), kept apart
 	// from the image and never shown again. Empty pulls anonymously.
 	Credential string `json:"credential,omitempty"`
-	Warm       bool   `json:"warm,omitempty"`
+	Warm       bool   `json:"warm,omitempty"` // Accepted for older clients; ignored.
 }
 
 // ImageChange is what a person may change of an image after adding it.
 type ImageChange struct {
-	Warm *bool `json:"warm,omitempty"`
+	Warm *bool `json:"warm,omitempty"` // Accepted for older clients; ignored.
 	// Check pulls and checks it again: to take a newer push of its tag,
 	// or after a failure.
 	Check bool `json:"check,omitempty"`
@@ -136,7 +133,7 @@ type SessionImage struct {
 	Digest  string        `json:"digest,omitempty"`
 	Status  images.Status `json:"status"`
 	Problem string        `json:"problem,omitempty"`
-	Warm    bool          `json:"warm"`
+	Warm    bool          `json:"warm"` // Always false. Kept for older clients.
 	Default bool          `json:"default"`
 }
 
@@ -182,7 +179,7 @@ func (p *Platform) defaultImage() SessionImage {
 	if c := p.cfg.SandboxImages; c != nil {
 		ref = c.Default
 	}
-	return SessionImage{ID: images.Default, Name: "Default", Ref: ref, Status: images.Ready, Warm: true, Default: true}
+	return SessionImage{ID: images.Default, Name: "Default", Ref: ref, Status: images.Ready, Default: true}
 }
 
 // SessionImages are the images the caller's workspace may start a session
@@ -199,7 +196,7 @@ func (p *Platform) SessionImages(who auth.Principal) ([]SessionImage, error) {
 	}
 	for _, img := range own {
 		img = p.shownImage(img)
-		out = append(out, SessionImage{ID: img.ID, Name: img.Name, Ref: img.Ref, Repos: img.Repos, Digest: img.Digest, Status: img.Status, Problem: img.Problem, Warm: img.Warm})
+		out = append(out, SessionImage{ID: img.ID, Name: img.Name, Ref: img.Ref, Repos: img.Repos, Digest: img.Digest, Status: img.Status, Problem: img.Problem})
 	}
 	return out, nil
 }
@@ -251,7 +248,7 @@ func (p *Platform) AddImage(ctx context.Context, who auth.Principal, in ImageInp
 	}
 
 	img := images.Image{
-		ID: images.NewID(), Name: in.Name, Ref: in.Ref, Repos: repos, Warm: in.Warm,
+		ID: images.NewID(), Name: in.Name, Ref: in.Ref, Repos: repos,
 		Credential: in.Credential != "", CreatedBy: who.Subject, CreatedAt: time.Now().UTC(),
 	}
 	if img.Credential {
@@ -286,9 +283,6 @@ func (p *Platform) ChangeImage(_ context.Context, who auth.Principal, id string,
 	claimed := in.Check && p.imageChecks.claim(who.Tenant, id)
 	check := false
 	img, err := p.Images.Update(who.Tenant, id, func(img images.Image) images.Image {
-		if in.Warm != nil {
-			img.Warm = *in.Warm
-		}
 		// Another process's check that still beats is left to finish.
 		check = claimed && (!img.BeingChecked() || stranded(img))
 		if check {
@@ -309,11 +303,8 @@ func (p *Platform) ChangeImage(_ context.Context, who auth.Principal, id string,
 	if err != nil {
 		return images.Image{}, err
 	}
-	switch {
-	case check:
+	if check {
 		p.checkImageLater(who.Tenant, id, img.Checks)
-	case in.Warm != nil:
-		p.keepTenantWarm(who.Tenant)
 	}
 	return p.shownImage(img), nil
 }
@@ -329,7 +320,6 @@ func (p *Platform) RemoveImage(_ context.Context, who auth.Principal, id string)
 	if err := p.Images.Delete(who.Tenant, id); err != nil {
 		return err
 	}
-	p.keepTenantWarm(who.Tenant)
 	return p.secrets.Drop(who.Tenant, imageOwner(id))
 }
 
@@ -346,12 +336,6 @@ type imageChecks struct {
 	pulls   int             // all of them
 	waiting []*pullWaiter   // the pulls waiting for a place, oldest first
 	wg      sync.WaitGroup
-
-	warm sync.Mutex // one change to what is kept warm at a time, so the last one told stands
-	// here are the digests this process pulled, by tenant, and kept the
-	// requests the sandbox was last told to keep warm for each; under warm.
-	here map[string]map[string]bool
-	kept map[string][]isolation.Request
 }
 
 // pullWaiter is one pull waiting for a place; ready closes when it has one.
@@ -521,7 +505,7 @@ func (p *Platform) checkImage(ctx context.Context, tenant, id string, n int64) {
 		return
 	}
 	stale := false
-	saved, uerr := p.Images.Update(tenant, id, func(cur images.Image) images.Image {
+	_, uerr := p.Images.Update(tenant, id, func(cur images.Image) images.Image {
 		if cur.Checks != n {
 			// A newer check started; its result is the one kept.
 			stale = true
@@ -553,12 +537,7 @@ func (p *Platform) checkImage(ctx context.Context, tenant, id string, n int64) {
 			cause = f.cause
 		}
 		slog.Warn("images: check failed", "tenant", tenant, "image", id, "problem", err, "cause", cause)
-		return
 	}
-	// The host has the digest now. If the image is kept warm, this is
-	// the digest to keep, and the one it had is let go.
-	p.imageChecks.pulled(tenant, saved.Digest)
-	p.keepTenantWarm(tenant)
 }
 
 // beatImage says on the image, every imageBeatEvery until the returned stop
@@ -650,14 +629,12 @@ func (p *Platform) eachTenantsImages(fn func(tenant string, imgs []images.Image)
 }
 
 // sweepImages looks, when the platform starts and every imageSweepEvery
-// after, for what a process that died left behind, and for what another
-// process changed of the images kept warm.
+// after, for image checks left by a process that stopped.
 func (p *Platform) sweepImages(ctx context.Context) error {
 	tick := time.NewTicker(imageSweepEvery)
 	defer tick.Stop()
 	for {
 		p.adoptStrandedChecks()
-		p.keepImagesWarm()
 		select {
 		case <-ctx.Done():
 			return nil
@@ -755,147 +732,18 @@ func pullProblem(ref string, credential bool, err error) string {
 	return fmt.Sprintf("the sandbox host could not pull %s; the server's log says why", ref)
 }
 
-// imageKeeper is a Leaser that keeps workspaces' images warm: the ones it
-// is told to, with instances started before a session asks, and no other.
-// Each call names them all, so an image left out is let go. The docker
-// sandbox's Leaser is one (internal/app); with a Leaser that is not, no
-// workspace's image is kept warm.
-type imageKeeper interface {
-	KeepWarm([]isolation.Request)
+// imageCache reports whether an already verified digest is on this sandbox host.
+type imageCache interface {
+	Cached(context.Context, string) bool
 }
 
-// pulled records that this process pulled a workspace's digest onto its
-// sandbox host. Only those are kept warm here: the host has them. At most
-// MaxImageTenants workspaces are recorded, which bounds keepImagesWarm.
-func (c *imageChecks) pulled(tenant, digest string) {
-	c.warm.Lock()
-	defer c.warm.Unlock()
-	if c.here == nil {
-		c.here = map[string]map[string]bool{}
-		c.kept = map[string][]isolation.Request{}
-	}
-	if c.here[tenant] == nil {
-		if len(c.here) >= MaxImageTenants {
-			slog.Warn("images: this process pulled images of more workspaces than it keeps warm; this one's are not", "tenant", tenant, "bound", MaxImageTenants)
-			return
-		}
-		c.here[tenant] = map[string]bool{}
-	}
-	c.here[tenant][digest] = true
-}
-
-// keepTenantWarm tells the sandbox what to keep warm after one workspace's
-// images changed here: it reads that workspace's images (one record, at
-// most images.Limit) and no other's.
-func (p *Platform) keepTenantWarm(tenant string) {
-	p.keepWarm(func(*imageChecks) []string { return []string{tenant} })
-}
-
-// keepImagesWarm tells the sandbox every image to keep warm, as the images
-// stand now. It runs every imageSweepEvery, for what another process
-// changed, so an image no longer warm, checked onto a new digest, or
-// removed is let go by every process within that time. It reads the images
-// of the workspaces this process has pulled a digest for, one record each
-// and at most MaxImageTenants of them.
-func (p *Platform) keepImagesWarm() {
-	p.keepWarm(func(c *imageChecks) []string { return slices.Collect(maps.Keys(c.here)) })
-}
-
-// keepWarm reads the images of the workspaces which names, and tells the
-// sandbox every image to keep warm: each workspace's ready images marked
-// warm (at most images.MaxWarm of a workspace), from a registry the
-// deployment allows, that this process has pulled. A workspace whose images
-// cannot be read keeps what it had until they can.
-func (p *Platform) keepWarm(which func(*imageChecks) []string) {
-	keeper, ok := p.cfg.Sandbox.Leaser.(imageKeeper)
-	if !ok {
-		return
-	}
-	c := &p.imageChecks
-	c.warm.Lock()
-	defer c.warm.Unlock()
-	for _, tenant := range which(c) {
-		had := c.here[tenant]
-		if len(had) == 0 {
-			continue
-		}
-		imgs, err := p.Images.List(tenant)
-		if err != nil {
-			slog.Warn("images: could not read the images to keep warm", "tenant", tenant, "error", err)
-			continue
-		}
-		held := map[string]bool{}
-		var reqs []isolation.Request
-		for _, img := range imgs {
-			if img.Digest == "" || !had[img.Digest] {
-				continue
-			}
-			held[img.Digest] = true
-			if img.Warm && img.Status == images.Ready && p.imageAllowed(img) {
-				reqs = append(reqs, isolation.Request{Tenant: tenant, Image: img.Digest})
-			}
-		}
-		// A digest no image has any more is forgotten.
-		if len(held) == 0 {
-			delete(c.here, tenant)
-			delete(c.kept, tenant)
-			continue
-		}
-		c.here[tenant], c.kept[tenant] = held, reqs
-	}
-	reqs := []isolation.Request{}
-	for _, kept := range c.kept {
-		reqs = append(reqs, kept...)
-	}
-	slices.SortFunc(reqs, func(a, b isolation.Request) int {
-		return cmp.Or(strings.Compare(a.Image, b.Image), strings.Compare(a.Tenant, b.Tenant))
-	})
-	keeper.KeepWarm(reqs)
-}
-
-// PullReadyImages fetches every workspace's ready image onto the sandbox
-// host by digest, and keeps warm those marked so. An image from a registry
-// the deployment no longer allows is not pulled, and its credential is not
-// read. The workspaces are read within eachTenantsImages' bound. The
-// platform calls it
-// when it starts, so a host that has never run an image has it before a
-// session asks; a failure is logged and the image stays ready for the next
-// host. Each pull has imageRepullTimeout, and an image is warmed only if it
-// is still ready and kept warm once it is pulled.
-func (p *Platform) PullReadyImages(ctx context.Context) {
-	if !p.imagesOn() {
-		return
-	}
-	type ready struct {
-		tenant string
-		img    images.Image
-	}
-	var all []ready
-	p.eachTenantsImages(func(tenant string, imgs []images.Image) {
-		for _, img := range imgs {
-			if img.Status == images.Ready && img.Digest != "" && p.imageAllowed(img) {
-				all = append(all, ready{tenant, img})
-			}
-		}
-	})
-	for _, r := range all {
-		if ctx.Err() != nil {
-			return
-		}
-		if err := p.repull(ctx, r.tenant, r.img); err != nil {
-			slog.Warn("images: could not pull a ready image", "tenant", r.tenant, "image", r.img.ID, "error", err)
-			continue
-		}
-		p.imageChecks.pulled(r.tenant, r.img.Digest)
-		if r.img.Warm {
-			p.keepTenantWarm(r.tenant)
-		}
-	}
-}
-
-// repull pulls a ready image by its digest, within imageRepullTimeout of
-// having a place to pull in.
+// repull uses the image cache when possible. A miss uses the credential of the
+// registered image and shares the same pull limit as image checks.
 func (p *Platform) repull(ctx context.Context, tenant string, img images.Image) error {
+	cache, ok := p.cfg.SandboxImages.Puller.(imageCache)
+	if ok && cache.Cached(ctx, img.Digest) {
+		return nil
+	}
 	done, err := p.imageChecks.pull(ctx, tenant)
 	if err != nil {
 		return err
@@ -903,6 +751,9 @@ func (p *Platform) repull(ctx context.Context, tenant string, img images.Image) 
 	defer done()
 	ctx, cancel := context.WithTimeout(ctx, imageRepullTimeout)
 	defer cancel()
+	if ok && cache.Cached(ctx, img.Digest) {
+		return nil
+	}
 	cred, _ := p.secrets.Get(tenant, imageOwner(img.ID), "pull")
 	if _, err = p.cfg.SandboxImages.Puller.Pull(ctx, img.Digest, cred); err != nil {
 		return errors.New(redact(err.Error(), cred))
@@ -915,36 +766,43 @@ func (p *Platform) repull(ctx context.Context, tenant string, img images.Image) 
 // latest check failed, is not gone: it runs the digest it had.
 var ErrImageGone = errors.New("platform: this session's image is not available")
 
-// imageOf is the digest a session's runs lease: empty for the default
-// image, a conversation that is not a session, or a session that chose none.
-func (p *Platform) imageOf(tenant, thread string) (string, error) {
+// imageOf returns the verified image for a session. An empty image uses the
+// deployment default.
+func (p *Platform) imageOf(tenant, thread string) (images.Image, error) {
 	if thread == "" {
-		return "", nil
+		return images.Image{}, nil
 	}
 	th, err := p.Threads.Get(tenant, thread)
 	if errors.Is(err, threads.ErrNotFound) {
-		return "", nil
+		return images.Image{}, nil
 	}
 	if err != nil {
-		return "", err
+		return images.Image{}, err
 	}
 	if th.Session == nil || th.Session.Image == "" || th.Session.Image == images.Default {
-		return "", nil
+		return images.Image{}, nil
 	}
 	img, err := p.Images.Get(tenant, th.Session.Image)
 	if err != nil || img.Status != images.Ready || img.Digest == "" || !p.imagesOn() || !p.imageAllowed(img) {
-		return "", fmt.Errorf("%w: %s", ErrImageGone, th.Session.Image)
+		return images.Image{}, fmt.Errorf("%w: %s", ErrImageGone, th.Session.Image)
 	}
-	return img.Digest, nil
+	return img, nil
 }
 
-// leaserFor is the sandbox's Leaser for a request, or one that refuses
-// with err when the request's image cannot be had.
-func (p *Platform) leaserFor(err error) isolation.Leaser {
-	if err == nil {
+// leaserFor fetches a verified custom image only when a tool claims a sandbox.
+func (p *Platform) leaserFor(tenant string, img images.Image, imageErr error) isolation.Leaser {
+	if imageErr == nil && img.Digest == "" {
 		return p.cfg.Sandbox.Leaser
 	}
-	return isolation.LeaserFunc(func(context.Context, isolation.Request) (isolation.Instance, error) {
-		return nil, err
+	return isolation.LeaserFunc(func(ctx context.Context, req isolation.Request) (isolation.Instance, error) {
+		if imageErr != nil {
+			return nil, imageErr
+		}
+		if err := p.repull(ctx, tenant, img); err != nil {
+			slog.Warn("images: could not fetch a verified image", "tenant", tenant, "image", img.ID, "error", err)
+			return nil, fmt.Errorf("sandbox: could not fetch %s", img.Name)
+		}
+		req.Image = img.Digest
+		return p.cfg.Sandbox.Leaser.Lease(ctx, req)
 	})
 }
