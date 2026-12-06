@@ -1,7 +1,7 @@
 import { answerOfAction, answers, batchOfAction } from "@humagen/adapter/question";
 import { defaultCopy } from "@humagen/components";
 import { ActionId, type QueuedMessage, type UiAction } from "@humagen/core";
-import { CloudIcon, GitHubIcon } from "@humagen/renderweb";
+import { CloudIcon, GitHubIcon, ProjectIcon } from "@humagen/renderweb";
 import { railEntry, useQueue } from "@humagen/web";
 import {
   type ReactNode,
@@ -43,6 +43,7 @@ import {
   ThreadRoom,
 } from "./pages.ts";
 import { emptySelection, mentionPicks, type Selection } from "./plusSelection.ts";
+import { projectLabel } from "./projects.ts";
 import { type ConversationPanel, type ConversationView, href } from "./route.ts";
 import { rebuildLast } from "./runTurns.ts";
 import { DEFAULT_SETUP, type SessionSetup, useSessionOptions } from "./sessionOptions.ts";
@@ -988,11 +989,21 @@ export function Chat({
                   />
                 ),
               })
-            : ({ agents: available, defaultAgent }) => ({
+            : ({ agents: available, defaultAgent, skills, skillsFailed }) => ({
+                shortcuts: onLanding
+                  ? [{ token: "skills", hint: defaultCopy.chat.picker.skills, pane: "skills" }]
+                  : undefined,
                 context:
-                  onLanding && !startChannel && sessionOptions
+                  onLanding && !startChannel
                     ? [
-                        ...(sessionOptions.isolated
+                        {
+                          pane: "project",
+                          label: defaultCopy.chat.project,
+                          value: projectLabel(project, projects, personalProject),
+                          icon: <ProjectIcon size={16} />,
+                          desktopOnly: true,
+                        },
+                        ...(sessionOptions?.isolated
                           ? [
                               {
                                 pane: "image",
@@ -1005,7 +1016,7 @@ export function Chat({
                               },
                             ]
                           : []),
-                        ...(sessionOptions.repos.length || setup.repos.length
+                        ...(sessionOptions?.repos.length || setup.repos.length
                           ? [
                               {
                                 pane: "repos",
@@ -1017,9 +1028,16 @@ export function Chat({
                               },
                             ]
                           : []),
+                        {
+                          pane: "skills",
+                          label: defaultCopy.chat.picker.skills,
+                          value: defaultCopy.chat.picker.skills,
+                          icon: <kbd className="font-mono">/</kbd>,
+                          desktopOnly: true,
+                        },
                       ]
                     : undefined,
-                menu: (close, attach, leave, _draft, pane, attachSaved) => (
+                menu: (close, attach, leave, text, pane, attachSaved) => (
                   <SettingsMenu
                     initialPane={pane}
                     settings={approvalSettings}
@@ -1074,6 +1092,16 @@ export function Chat({
                           }
                         : undefined,
                     }}
+                    skills={
+                      onLanding
+                        ? {
+                            items: skills,
+                            failed: skillsFailed,
+                            draft: text,
+                            choose: (name) => setSeed({ text: `/${name} `, mode: "prepend" }),
+                          }
+                        : undefined
+                    }
                     options={sessionOptions}
                     setup={setup}
                     onSetup={setSetup}

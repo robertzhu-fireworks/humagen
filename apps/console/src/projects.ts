@@ -305,3 +305,27 @@ export function accessLabel(access: AgentAccess): string {
   if (access.kind === "members") return w.membersOf(access.title);
   return w.workspace;
 }
+
+/**
+ * Where a new session is filed, in words: the project's title, "Personal"
+ * for the person's own, or the workspace, and its channel when not general.
+ */
+export function projectLabel(
+  value: string | null,
+  projects: ProjectView[] | null,
+  personalProject?: string,
+  channel?: string,
+): string {
+  const chosen = value ? projects?.find((project) => project.name === value) : undefined;
+  const project =
+    value === null
+      ? "Select project"
+      : value === ""
+        ? words.companyName
+        : value === personalProject
+          ? words.personalTitle
+          : chosen
+            ? titleOf(chosen)
+            : value;
+  return channel && channel !== "general" ? `${project} / #${channel}` : project;
+}
