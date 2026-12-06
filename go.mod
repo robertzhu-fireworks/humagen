@@ -24,7 +24,7 @@ require (
 	github.com/openai/openai-go/v3 v3.108.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
-	github.com/urmzd/saige v0.74.1-0.20261205004341-356a86c58b3d
+	github.com/urmzd/saige v0.74.1-0.20261206045401-92f21c6c44c0
 	go.opentelemetry.io/otel v1.47.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.47.0
 	go.opentelemetry.io/otel/metric v1.47.0

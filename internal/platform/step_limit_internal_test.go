@@ -14,6 +14,7 @@ func TestBuiltinsShipWithTheirStepLimits(t *testing.T) {
 	want := map[string]int{
 		BuiltinCodeReviewer: ReviewerMaxSteps, BuiltinSecurityReviewer: ReviewerMaxSteps, BuiltinArchitectReviewer: ReviewerMaxSteps,
 		BuiltinQAReviewer: ReviewerMaxSteps, BuiltinSkillRunner: ReviewerMaxSteps, BuiltinAnalyst: AnalystMaxSteps,
+		BuiltinCoder: ReviewerMaxSteps,
 	}
 	seen := 0
 	for _, s := range p.builtinSpecs() {

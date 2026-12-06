@@ -13378,6 +13378,9 @@ components:
         title: {type: string}
         body: {type: string}
         state: {type: string}
+        draft: {type: boolean, description: Draft status when the subject is a pull request.}
+        merged: {type: boolean, description: Merge state reported by GitHub for a pull request.}
+        merge_commit_sha: {type: string, description: Actual merge commit SHA for a merged pull request.}
         html_url: {type: string}
         pull_request:
           type: object
