@@ -183,6 +183,34 @@ filled again in each session rather than carrying signed-in state between them.
 Destroy the context and its storage at session end, expiry and revocation. A
 worker that cannot isolate and destroy the context fails closed.
 
+## Secure cloud sessions
+
+An environment defines how people and agents get work into an isolated cloud
+session, what the session may reach, and how its owner can inspect it. Separate
+the environment's draft from its published revision. Show the effective
+access and any approvals before publishing. A new session uses the published
+revision it selected. The operator and workspace policy can revoke access
+from a running session.
+
+| Control | Contract |
+| --- | --- |
+| Repositories and setup | Let a person attach repositories they can read and pin revisions. Apply the existing checkout restrictions. Run the reviewed setup script with build-time access. Start the session from the resulting image with its own runtime policy. |
+| Outbound internet | Default to blocked. Let an authorized person choose package registries and specific hostnames within the workspace policy. The sandbox gateway enforces the effective rules on redirects, DNS resolution, and direct connections. |
+| SSH | Let an authorized person connect an editor or terminal to the active sandbox with a short-lived grant. Verify the host identity. Confine the connection to that session and close it on expiry, revocation, or termination. |
+| HTTP previews | Let the session owner expose selected ports through private, authenticated URLs. Check access on each connection. Remove access when the port closes, the grant expires, or the session ends. |
+| HTTP secrets | Keep values in an encrypted store. Inject them in the trusted HTTPS gateway only for the approved host, method, and path. The gateway strips them on redirects. The session receives a reference and cannot retrieve the value. |
+| Environment variables | Keep ordinary variables distinct from credentials. Show the values and their scope for ordinary variables. Send credential use through the scoped secret or identity controls. |
+| Workload Identity Federation | Let workspace policy authorize named Google Cloud, AWS, or Azure identity connections. Bind token minting to the verified actor, workspace, environment revision, and runtime. Use short-lived, audience-bound tokens and the cloud's resource-level permissions. Show provider, connection, scope, expiry, and the result of a test without exposing the token. |
+| Private networking | Use an operator-approved VPN or private route with explicit destinations. Apply the environment's network policy and identity checks on private routes. |
+| Environment access | Start with an owner-only environment. Sharing the definition makes it selectable under workspace policy. Contributors still need their own grants for repositories, connections, SSH, and previews. |
+
+The session view shows the active grants and provides an owner-only revoke
+action. Agents can request a grant and report why a grant is unavailable.
+People approve access through the same policy and audit records as the API.
+Test the permitted destination and a denied destination for each connection.
+Exercise cross-session denial and revocation with an already open connection.
+Use Saige's isolation interfaces for enforcement and lease management.
+
 ## Interface and lifecycle
 
 Use the session setup and panel patterns #475 put on main, and #486's image
