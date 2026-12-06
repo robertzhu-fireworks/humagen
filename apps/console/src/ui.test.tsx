@@ -1581,7 +1581,7 @@ test("memoryStorage: filters, pages and deletes", async () => {
   assert.equal((await via.use()).count, 3);
 });
 
-test("StorageUsed: a real meter in bytes, under, over and with no limit, and where it is stored", () => {
+test("StorageUsed: a meter for capped storage and an amount for uncapped storage", () => {
   const under = html(<StorageUsed use={sampleUse()} />);
   assert.match(under, /role="meter"/);
   assert.match(under, /data-usage="under"/);
@@ -1593,7 +1593,7 @@ test("StorageUsed: a real meter in bytes, under, over and with no limit, and whe
   assert.match(over, /data-usage="over"/);
   assert.match(over, /Over by 1\.0 MB/);
   const none = html(<StorageUsed use={sampleUse({ limit_bytes: null, by_project: [] })} />);
-  assert.match(none, /data-usage="none"/);
+  assert.doesNotMatch(none, /role="meter"/);
   assert.match(none, /No limit/);
 });
 

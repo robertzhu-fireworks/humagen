@@ -16,6 +16,7 @@ export type Column<T> = {
   /** Hidden below this breakpoint, so a phone keeps what matters. */
   hide?: "sm" | "md" | "lg";
   className?: string;
+  headingClassName?: string;
 };
 
 const hidden = {
@@ -82,7 +83,8 @@ export function DataTable<T>({
           {columns.map((c) => (
             <TableHead
               key={c.name}
-              className={`h-6 px-4 font-normal text-aui-2xs text-aui-muted ${c.hide ? hidden[c.hide] : ""} ${c.className ?? ""}`}
+              scope="col"
+              className={`h-6 px-4 font-normal text-aui-2xs text-aui-muted ${c.hide ? hidden[c.hide] : ""} ${c.className ?? ""} ${c.headingClassName ?? ""}`}
             >
               {c.name}
             </TableHead>

@@ -1718,7 +1718,8 @@ function Console({
                     <Storage
                       signal={tick}
                       agents={agents.map((a) => a.spec.name)}
-                      projects={projectNames}
+                      projects={projects ?? []}
+                      workspaceName={workspaceName}
                       canDelete={can("artifacts:write")}
                       onStart={can("runs:write") ? (ask) => go({ page: "new", ask }) : undefined}
                       onOpenRun={openRun}

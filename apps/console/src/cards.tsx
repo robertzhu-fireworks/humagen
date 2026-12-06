@@ -120,7 +120,9 @@ export function StatusDot({ status }: { status: string }) {
 export function AgentCell({ name, shown }: { name: string; shown: string }) {
   return (
     <span className="flex min-w-0 items-center gap-2 text-aui-xs text-aui-fg">
-      <AgentMark name={name} size={18} />
+      <span aria-hidden className="flex size-[18px] shrink-0 items-center">
+        <AgentMark name={name} size={18} />
+      </span>
       <span className="truncate">{shown}</span>
     </span>
   );

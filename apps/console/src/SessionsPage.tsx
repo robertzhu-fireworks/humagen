@@ -108,6 +108,7 @@ function sessionColumns(
     },
     {
       name: "Agent",
+      headingClassName: "!pl-[calc(1rem+26px)]",
       hide: "sm",
       cell: (s) => <AgentCell name={s.agent} shown={agentShown(s.agent)} />,
     },

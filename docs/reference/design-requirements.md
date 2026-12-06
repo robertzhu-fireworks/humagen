@@ -2927,6 +2927,12 @@ Workspace apps. Artifacts opens published work at `/artifacts`. Generic network
 and controls addresses open Agents; addressed handoffs and agent-filtered
 assignments retain their specific decisions and filters.
 
+The Sessions table aligns agent names under the Agent header, including historical
+names without an avatar. Artifacts uses project titles in filters, cards and
+storage totals. Storage lists projects by bytes used and shows a meter when it
+has a limit. The `sessions-agent-alignment` and `artifacts-storage` fixtures verify
+these layouts.
+
 The alert center reads session alerts, with Mine/Everyone, priority, state and
 source filters, bulk Resolve/Snooze, and Undo for successful changes.
 The backend filters source by alert kind and orders sessions using only visible
