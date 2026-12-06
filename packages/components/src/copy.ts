@@ -4689,6 +4689,7 @@ export const defaultCopy = {
     menu: "Add to this conversation",
     closeContext: "Close",
     attach: "Attach Files",
+    attachFailed: "Could not read the selected files. Try again.",
     agents: "Agents",
     findAgent: "Find an agent",
     agentsLoading: "Loading agents…",

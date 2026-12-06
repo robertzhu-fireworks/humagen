@@ -630,9 +630,13 @@ export function Composer({
 
   const attach = async (picked: FileList | null) => {
     if (!picked) return;
-    const { files: next, skipped } = await readAttached(picked, files);
-    setFiles(next);
-    setNotice(skipped.length > 0 ? skipped.join(". ") : null);
+    try {
+      const { files: next, skipped } = await readAttached(picked, files);
+      setFiles(next);
+      setNotice(skipped.length > 0 ? skipped.join(". ") : null);
+    } catch {
+      setNotice(defaultCopy.chat.attachFailed);
+    }
   };
 
   // A voice note: record until stopped (or MAX_RECORDING_MS), then send the

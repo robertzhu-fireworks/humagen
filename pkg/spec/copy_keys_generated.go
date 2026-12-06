@@ -725,6 +725,7 @@ var copyKeyList = []string{
 	"chat.agentsFailed",
 	"chat.agentsLoading",
 	"chat.attach",
+	"chat.attachFailed",
 	"chat.cancelHeldHint",
 	"chat.channel",
 	"chat.chooseProject",
