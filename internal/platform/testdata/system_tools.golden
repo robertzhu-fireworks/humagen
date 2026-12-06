@@ -70,8 +70,8 @@ use_skill | runs | call_agents | parallel | policy
 run_workflow | runs | call_agents |  | policy
 web_search | runs | read_context | idempotent,parallel,read-only | policy
 web_fetch | runs | read_context | idempotent,parallel,read-only | policy
-saved_file_context | runs | read_context | idempotent,read-only | policy
 search_conversations | runs | read_context | idempotent,read-only | policy
+saved_file_context | runs | read_context | idempotent,read-only | policy
 send_a2a | runs | external_messages | destructive | always, approvers per call self=true expires=0s
 github_merge_pull_request | runs | external_messages+write_files | destructive | always, approvers per call self=true expires=0s
 runs_summary | runs | read_context | idempotent,parallel,read-only | policy

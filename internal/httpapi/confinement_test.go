@@ -77,6 +77,7 @@ type hidden struct {
 	modelProvider                                                 string
 	run, thread, message, artifact, agentNote, projectNote, doc   string
 	workspaceFile, workspaceRevision                              string
+	fileShare                                                     string
 	scratchpad                                                    string
 	// candidate is the eval candidate a down rating of the hidden run opened.
 	candidate      string
@@ -190,6 +191,7 @@ func hide(t *testing.T, f *fixture, owner string, inside bool) hidden {
 		return out
 	}
 	str := func(m map[string]any, k string) string { s, _ := m[k].(string); return s }
+	h.fileShare = seedHiddenFileShare(t, f)
 
 	must("POST", "/api/agents", `{"name":"`+h.agent+`","model":"offline","provider":"offline","system_prompt":"Prompt `+marker+`."}`, http.StatusCreated)
 	must("POST", "/api/projects", `{"name":"`+h.project+`","description":"Project `+marker+`."}`, http.StatusCreated)
@@ -420,6 +422,17 @@ func hide(t *testing.T, f *fixture, owner string, inside bool) hidden {
 	return h
 }
 
+func seedHiddenFileShare(t *testing.T, f *fixture) string {
+	t.Helper()
+	owner := f.person(t, "acme", "canary-file-owner", "File Owner", "humagen-admins")
+	const recipient = "canary-file-recipient"
+	f.person(t, "acme", recipient, "File Recipient", "humagen-admins")
+	file := "canary-" + marker + ".txt"
+	want(t, f, owner, "PUT", "/api/files/raw?scope=my-files&base_version=0&file="+url.QueryEscape(file), marker, http.StatusOK)
+	share := want(t, f, owner, "POST", "/api/files/shares", fmt.Sprintf(`{"recipient":%q,"file":%q,"version":1}`, recipient, file), http.StatusCreated)
+	return share["id"].(string)
+}
+
 // rateDown rates the hidden run down with a reason, as tok, which opens an
 // eval candidate holding the run's words.
 func (h *hidden) rateDown(t *testing.T, f *fixture, tok string) {
@@ -453,7 +466,7 @@ func (h hidden) naming(body string) string {
 // hidden; Field, its agent and its rule are everyone's to see.
 func hidePrivate(t *testing.T, f *fixture, owner string) hidden {
 	t.Helper()
-	h := hidden{setup: seedHiddenSetup(t, f), inside: true, private: true, project: "Field", agent: "helper", rule: "slow", channel: "general"}
+	h := hidden{setup: seedHiddenSetup(t, f), fileShare: seedHiddenFileShare(t, f), inside: true, private: true, project: "Field", agent: "helper", rule: "slow", channel: "general"}
 	want(t, f, owner, "POST", "/api/agents", helperSpec, http.StatusCreated)
 	want(t, f, owner, "POST", "/api/projects", `{"name":"Field"}`, http.StatusCreated)
 	// Every run in Field is slow enough to raise an alert.
@@ -617,6 +630,7 @@ func (h hidden) openPath(path string) (string, bool) {
 func (h hidden) holds(body string) bool {
 	return strings.Contains(body, marker) || strings.Contains(body, h.run) || (h.thread != "" && strings.Contains(body, h.thread)) ||
 		(h.session != "" && strings.Contains(body, h.session)) ||
+		(h.fileShare != "" && strings.Contains(body, h.fileShare)) ||
 		(!h.inside && h.provider != "" && strings.Contains(body, h.provider))
 }
 
@@ -636,6 +650,9 @@ func (h hidden) unplaced(path, param string) bool {
 	}
 	if strings.Contains(path, "{credential_id}") {
 		return false
+	}
+	if strings.HasPrefix(path, "/api/files/shares/") {
+		return h.fileShare == ""
 	}
 	if h.private {
 		if strings.HasPrefix(path, "/api/sessions/") || strings.HasPrefix(path, "/api/messages/") {
@@ -706,6 +723,8 @@ func (h hidden) value(path, param string) (string, bool) {
 		}
 	case "id":
 		switch {
+		case prefix("/api/files/shares/"):
+			return h.fileShare, h.fileShare != ""
 		case prefix("/api/sessions/"), prefix("/api/messages/"):
 			return h.session, h.session != ""
 		case prefix("/api/library/skills/"):
