@@ -470,7 +470,8 @@ test("a document an agent wrote opens on its preview, with the file to download"
   assert.equal(download.getAttribute("download"), "plan.docx");
   // There is no text, so nothing to edit, save or publish from a draft.
   assert.ok(!screen.queryByRole("textbox", { name: "Edit reports/plan.docx" }));
-  assert.ok(!screen.queryByRole("button", { name: /^Save/ }));
+  assert.ok(!screen.queryByRole("button", { name: words.save }));
+  assert.ok(screen.getByRole("button", { name: defaultCopy.savedFiles.save }));
   assert.equal(
     network.seen.some((request) => request.method !== "GET"),
     false,

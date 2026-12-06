@@ -641,3 +641,26 @@ test("Automations has one address, and its old ones (Scheduled, its Background t
 test("old Access links resolve to the personal profile", () => {
   assert.deepEqual(parse("/settings/access"), { page: "settings", section: "profile" });
 });
+
+test("a saved file and a validation draft preserve the selected project, path, and version", () => {
+  const file = "evidence/Release notes.md";
+  const saved: Route = { page: "files", tab: "project", project: "Release", file };
+  const verify: Route = { page: "new", verify: { file, version: 7, project: "Release" } };
+  assert.deepEqual(at(href(saved)), saved);
+  assert.deepEqual(at(href(verify)), verify);
+  assert.deepEqual(at("/?verifyFile=notes.md&verifyVersion=-1"), { page: "new" });
+});
+
+test("existing artifact addresses open the exact deliverable inside Files", () => {
+  const canonical: Route = { page: "files", tab: "deliverables", artifact: "older-version" };
+  for (const url of [
+    "/artifacts/older-version",
+    "/library/deliverables?artifact=older-version",
+    "/?view=storage&artifact=older-version",
+    "/files?tab=deliverables&artifact=older-version",
+  ]) {
+    assert.deepEqual(at(url), canonical);
+  }
+  assert.equal(href(canonical), "/files?tab=deliverables&artifact=older-version");
+  assert.equal(screenOf(canonical), screenOf({ page: "files", tab: "mine" }));
+});

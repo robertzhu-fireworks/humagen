@@ -480,15 +480,23 @@ func (s *Store) ReadFile(ctx context.Context, tenant string, who Actor, tree Tre
 	if !ok {
 		return nil, Entry{}, fmt.Errorf("%w: %s", ErrNotFound, p)
 	}
-	b, err := s.Content(ctx, tenant, e.Hash)
+	_, limit := tree.fileBounds()
+	b, err := s.content(ctx, tenant, e.Hash, limit)
 	return b, e, err
 }
 
 // Content returns stored bytes by hash, checked against it. It is for a
 // caller that already read the hash from a manifest the actor may read.
 func (s *Store) Content(ctx context.Context, tenant, hash string) ([]byte, error) {
+	return s.content(ctx, tenant, hash, MaxWorkingFileBytes)
+}
+
+func (s *Store) content(ctx context.Context, tenant, hash string, limit int) ([]byte, error) {
 	ck := "b\x00" + tenant + "\x00" + hash
 	if b, ok := s.cache.get(ck); ok {
+		if len(b.([]byte)) > limit {
+			return nil, fmt.Errorf("%w: content exceeds the file size limit", ErrTooLarge)
+		}
 		return bytes.Clone(b.([]byte)), nil
 	}
 	if len(hash) != 64 {
@@ -502,11 +510,11 @@ func (s *Store) Content(ctx context.Context, tenant, hash string) ([]byte, error
 		return nil, fmt.Errorf("drive: read content: %w", err)
 	}
 	defer rc.Close()
-	b, err := io.ReadAll(io.LimitReader(rc, MaxWorkingFileBytes+1))
+	b, err := io.ReadAll(io.LimitReader(rc, int64(limit)+1))
 	if err != nil {
 		return nil, fmt.Errorf("drive: read content: %w", err)
 	}
-	if len(b) > MaxWorkingFileBytes {
+	if len(b) > limit {
 		return nil, fmt.Errorf("%w: content %s exceeds the file size limit", ErrTooLarge, hash)
 	}
 	if hashOf(b) != hash {
@@ -550,7 +558,7 @@ func (s *Store) upload(ctx context.Context, tenant string, tree Tree, changes []
 		if tree.Kind == FilesKind && total > MaxWorkingBytes {
 			return nil, fmt.Errorf("%w: working files exceed %d bytes", ErrTooLarge, MaxWorkingBytes)
 		}
-		if tree.Kind != PersonKind && tree.Kind != FilesKind && s.screen != nil {
+		if tree.Kind != PersonKind && tree.Kind != FilesKind && tree.Kind != PersonalFilesKind && s.screen != nil {
 			if err := s.screen(tree, p, c.Data); err != nil {
 				return nil, fmt.Errorf("%w: %s: %v", ErrRefused, p, err)
 			}
@@ -573,7 +581,7 @@ func (s *Store) putContent(ctx context.Context, tenant, h string, data []byte) e
 		s.cache.put(ck, bytes.Clone(data), int64(len(data)+64))
 		return nil
 	}
-	info, err := s.blobs.Put(ctx, blobTenant(tenant), blobKey(h), bytes.NewReader(data), MaxWorkingFileBytes)
+	info, err := s.blobs.Put(ctx, blobTenant(tenant), blobKey(h), bytes.NewReader(data), MaxStorageFileBytes)
 	if err != nil {
 		return fmt.Errorf("drive: write content: %w", err)
 	}
@@ -888,8 +896,12 @@ func validateManifest(tree Tree, entries []Entry) error {
 	if len(entries) > count {
 		return fmt.Errorf("%w: a tree holds at most %d files", ErrTooLarge, count)
 	}
-	if tree.Kind != FilesKind {
+	if tree.Kind != FilesKind && !tree.IsStorage() {
 		return nil
+	}
+	limit := int64(MaxWorkingBytes)
+	if tree.IsStorage() {
+		limit = MaxStorageBytes
 	}
 	var bytes int64
 	files := make(map[string]bool, len(entries))
@@ -897,8 +909,8 @@ func validateManifest(tree Tree, entries []Entry) error {
 		bytes += e.Size
 		files[e.Path] = true
 	}
-	if bytes > MaxWorkingBytes {
-		return fmt.Errorf("%w: working files exceed %d bytes", ErrTooLarge, MaxWorkingBytes)
+	if bytes > limit {
+		return fmt.Errorf("%w: files exceed %d bytes", ErrTooLarge, limit)
 	}
 	for _, e := range entries {
 		for dir := path.Dir(e.Path); dir != "."; dir = path.Dir(dir) {

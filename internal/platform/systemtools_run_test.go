@@ -40,6 +40,7 @@ var namedCategories = map[string]operations.Category{
 	"retire_agent": operations.Other, "run_eval_suite": operations.Other, "runs_summary": operations.ReadContext, "save_agent": operations.WriteFiles,
 	"web_fetch": operations.ReadContext, "web_search": operations.ReadContext,
 	"search_conversations": operations.ReadContext,
+	ToolSavedFileContext:   operations.ReadContext,
 	"artifact_list":        operations.ReadContext, "artifact_read": operations.ReadContext,
 	"notify": operations.Other, "watch_start": operations.Other, "goal_start": operations.Other, "task_start": operations.Other, "background_list": operations.Other, "background_stop": operations.Other,
 	"create_schedule": operations.Other, "update_schedule": operations.Other, "pause_schedule": operations.Other, "resume_schedule": operations.Other, "run_schedule": operations.Other,
@@ -227,8 +228,8 @@ func TestATurnsToolsAreBuiltFromTheRegistry(t *testing.T) {
 		}
 		built++
 	}
-	if built != 55 {
-		t.Errorf("built %d tools, want 55", built)
+	if built != 56 {
+		t.Errorf("built %d tools, want 56", built)
 	}
 	for _, name := range []string{"no_such_tool", "list_schedules", "session_call", "delegate_task"} {
 		if _, err := tools.Lookup(name); !errors.Is(err, native.ErrNoSuchTool) {

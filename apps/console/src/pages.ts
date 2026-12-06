@@ -128,6 +128,11 @@ export const DirectoryPage = lazyPage(
   (m) => m.DirectoryPage,
   { title: () => defaultCopy.directory.title },
 );
+export const FilesPage = lazyPage(
+  () => import("./FilesPage.tsx"),
+  (m) => m.FilesPage,
+  { title: () => defaultCopy.savedFiles.title },
+);
 export const ForkProject = lazyPage(
   () => import("./ForkProject.tsx"),
   (m) => m.ForkProject,
@@ -221,9 +226,7 @@ export const Splash = lazyPage(
 export const Storage = lazyPage(
   () => import("./Storage.tsx"),
   (m) => m.Storage,
-  {
-    title: () => nav.artifacts,
-  },
+  { frame: "rows" },
 );
 /** The friendly intro on the signed-out card: the act and the name, read when that card shows. */
 export const TitleIntro = lazyPage(
@@ -294,8 +297,8 @@ function viewsOf(route: Route): Preloads {
     case "automations":
     case "schedules":
       return [Automations];
-    case "artifacts":
-      return [Storage];
+    case "files":
+      return route.tab === "deliverables" ? [FilesPage, Storage] : [FilesPage];
     case "settings":
       return [Settings, SettingsFrame];
     case "you":
@@ -333,7 +336,7 @@ function viewsOf(route: Route): Preloads {
     case "operations":
       return [Integrations, ContextHealth];
     case "library":
-      return [SkillsLibrary, MemoryLibrary, Catalog, Storage, Knowledge];
+      return [SkillsLibrary, MemoryLibrary, Catalog, Knowledge];
     case "customize":
       return [SkillsLibrary, Agents, Connections];
     case "message":
@@ -377,7 +380,7 @@ export function preloadWhenIdle(): () => void {
       ProjectsPage,
       Agents,
       Automations,
-      Storage,
+      FilesPage,
       Settings,
       PlusMenu,
     ])

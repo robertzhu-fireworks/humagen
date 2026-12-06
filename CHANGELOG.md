@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.266.0 -->
+## 0.266.0 (2026-12-06)
+
+### Features
+
+- **console**: add Files and revision verification drafts (#779) ([a16a2f8](https://github.com/urmzd/humagen/commit/a16a2f8f8b3566edba496f2890fce53064d882df))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.265.0...v0.266.0)
+
+
 <!-- sr:release 0.264.0 -->
 ## 0.264.0 (2026-12-06)
 

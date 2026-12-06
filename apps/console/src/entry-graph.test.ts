@@ -182,6 +182,7 @@ test("the settings pages, the conversation and the page-only views stay out of H
     "Billing.tsx",
     "Analytics.tsx",
     "ComposerLight.tsx",
+    "readAttached.ts",
   ])
     assert.ok(!home.has(join(src, file)), `Home loads ${file}: ${chain(home, join(src, file))}`);
 });

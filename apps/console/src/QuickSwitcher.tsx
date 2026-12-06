@@ -32,7 +32,7 @@ function destination(item: DiscoveryItem): Route {
   if (item.kind === "agent") return { page: "agent", name: item.id, tab: "prompt" };
   if (item.kind === "source")
     return { page: "context", source: item.source ?? item.id, tab: "documents" };
-  if (item.kind === "file") return { page: "artifacts", artifact: item.id };
+  if (item.kind === "file") return { page: "files", tab: "deliverables", artifact: item.id };
   return {
     page: "conversation",
     id: item.thread ?? item.id,

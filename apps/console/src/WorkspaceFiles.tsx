@@ -22,7 +22,8 @@ import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 
 import { ApiError, api } from "./api.ts";
 import { FileBody, NativePreview, type Previewed } from "./Deliverables.tsx";
 import { recordFileDelete, recordFileSave } from "./fileActivity.ts";
-import type { ConversationView } from "./route.ts";
+import { type ConversationView, href } from "./route.ts";
+import { SaveToMyFiles } from "./SaveToMyFiles.tsx";
 import { WorkspaceFileHistory } from "./WorkspaceFileHistory.tsx";
 import {
   documentType,
@@ -81,7 +82,17 @@ function Preview({ path, content }: { path: string; content: string }) {
  * It is drawn by the previewer an artifact is drawn by, and can be downloaded.
  * There is nothing to edit, so it has no draft.
  */
-function Document({ thread, path }: { thread: string; path: string }) {
+function Document({
+  thread,
+  path,
+  revision,
+  canSave,
+}: {
+  thread: string;
+  path: string;
+  revision: string;
+  canSave: boolean;
+}) {
   const [slide, setSlide] = useState(0);
   const title = path.split("/").at(-1) || path;
   const content = workspaceFileUrl(thread, path);
@@ -110,6 +121,13 @@ function Document({ thread, path }: { thread: string; path: string }) {
             {words.downloadFile}
           </a>
         </Button>
+        {canSave && revision && (
+          <SaveToMyFiles
+            key={revision}
+            name={title}
+            source={{ kind: "working-file", thread, file: path, revision }}
+          />
+        )}
       </div>
     </div>
   );
@@ -655,6 +673,12 @@ export function WorkspaceFiles({
           </Button>
         </div>
       )}
+      <a
+        className="inline-flex min-h-9 items-center self-start text-sm underline underline-offset-4 pointer-coarse:min-h-11"
+        href={href({ page: "files" })}
+      >
+        {defaultCopy.savedFiles.browse}
+      </a>
       <Input
         aria-label={words.filter}
         placeholder={words.filter}
@@ -676,7 +700,13 @@ export function WorkspaceFiles({
             <output className="p-3 text-aui-xs text-aui-muted">{words.loading}</output>
           ) : isDocument ? (
             // A changed document is forgotten and read again, which draws it anew.
-            <Document key={path} thread={thread} path={path} />
+            <Document
+              key={path}
+              thread={thread}
+              path={path}
+              revision={documents[path] ?? ""}
+              canSave={!!listing?.writable}
+            />
           ) : draft ? (
             <div className="flex min-w-0 flex-col">
               <div className="flex flex-wrap items-center justify-between gap-1 border-b border-aui-border p-2">
@@ -813,6 +843,14 @@ export function WorkspaceFiles({
                 >
                   {words.discard}
                 </Button>
+                {listing?.writable && draft.revision && (
+                  <SaveToMyFiles
+                    key={`${path}:${draft.revision}`}
+                    name={path}
+                    disabled={dirty || !!busy || draft.conflict}
+                    source={{ kind: "working-file", thread, file: path, revision: draft.revision }}
+                  />
+                )}
                 {canPublish && (
                   <Button
                     variant="outline"

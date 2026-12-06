@@ -8,7 +8,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/audit"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/drive"
@@ -87,9 +86,9 @@ func queryInt(r *http.Request, name string) (int64, bool) {
 
 func (s *Server) memoryTreeOf(w http.ResponseWriter, r *http.Request, who auth.Principal) (drive.Tree, bool) {
 	q := r.URL.Query()
-	t, err := platform.MemoryTree(who, q.Get("scope"), q.Get("project"), q.Get("agent"))
+	t, err := s.P.MemoryTree(who, q.Get("scope"), q.Get("project"), q.Get("agent"))
 	if err != nil {
-		s.problem(w, err)
+		s.savedFilesProblem(w, err)
 		return drive.Tree{}, false
 	}
 	return t, true
@@ -190,9 +189,9 @@ func (s *Server) writeMemoryFile(w http.ResponseWriter, r *http.Request, who aut
 	if !decode(w, r, &body) {
 		return
 	}
-	t, err := platform.MemoryTree(who, body.Scope, body.Project, body.Agent)
+	t, err := s.P.MemoryTree(who, body.Scope, body.Project, body.Agent)
 	if err != nil {
-		s.problem(w, err)
+		s.savedFilesProblem(w, err)
 		return
 	}
 	file, err := drive.CleanPath(body.File)
@@ -298,9 +297,9 @@ func (s *Server) restoreMemory(w http.ResponseWriter, r *http.Request, who auth.
 	if !decode(w, r, &body) {
 		return
 	}
-	t, err := platform.MemoryTree(who, body.Scope, body.Project, body.Agent)
+	t, err := s.P.MemoryTree(who, body.Scope, body.Project, body.Agent)
 	if err != nil {
-		s.problem(w, err)
+		s.savedFilesProblem(w, err)
 		return
 	}
 	if body.Version <= 0 {
@@ -358,9 +357,9 @@ func (s *Server) decideMemoryProposal(w http.ResponseWriter, r *http.Request, wh
 	if !decode(w, r, &body) {
 		return
 	}
-	t, err := platform.MemoryTree(who, body.Scope, body.Project, body.Agent)
+	t, err := s.P.MemoryTree(who, body.Scope, body.Project, body.Agent)
 	if err != nil {
-		s.problem(w, err)
+		s.savedFilesProblem(w, err)
 		return
 	}
 	if body.Decision != "approve" && body.Decision != "discard" {

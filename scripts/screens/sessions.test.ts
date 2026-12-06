@@ -75,7 +75,7 @@ test("the canonical session suite keeps 45 unique states at all five widths", ()
     alerts: "/alerts",
     agents: "/agents",
     connections: "/settings/apps",
-    artifacts: "/artifacts",
+    artifacts: "/files?tab=deliverables",
     settings: "/settings/appearance",
     audit: "/settings/audit",
     "workbench-coordinator": "/messages/s_who_agent",
@@ -144,7 +144,7 @@ test("navigation checks every current destination as a real link", async () => {
     ?.act?.(page);
   assert.deepEqual(
     calls.filter((call) => call.action === "wait").map((call) => call.selector),
-    ["New", "Sessions", "Alerts", "Projects", "Agents", "Automations", "Artifacts"].map(
+    ["New", "Sessions", "Alerts", "Projects", "Agents", "Automations", "Files"].map(
       (name) => `navigation:Sections>link:/^${name}(?:[ ,]|$)/`,
     ),
   );
@@ -156,9 +156,9 @@ test("artifacts waits for loaded content and Connections waits for its MCPs", as
   await screens.find((screen) => screen.name === "artifacts")?.act?.(page);
   await screens.find((screen) => screen.name === "connections-mcps")?.act?.(page);
   assert.deepEqual(calls, [
-    { action: "wait", selector: "heading:Artifacts" },
-    { action: "wait", selector: "searchbox:Search artifacts" },
-    { action: "wait", selector: "list:Artifacts|text:No artifacts yet" },
+    { action: "wait", selector: "tab:Deliverables" },
+    { action: "wait", selector: "searchbox:Search deliverables" },
+    { action: "wait", selector: "list:Deliverables|text:No deliverables yet" },
     { action: "wait", selector: "heading:Plugins" },
     { action: "wait", selector: "region:MCPs" },
   ]);
