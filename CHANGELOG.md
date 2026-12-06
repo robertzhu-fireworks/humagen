@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.264.0 -->
+## 0.264.0 (2026-12-06)
+
+### Features
+
+- **console**: focus mobile chat and show next actions (#780) ([4a6aea4](https://github.com/urmzd/humagen/commit/4a6aea41b6cdc095a45c44a0c083438076124d16))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.263.1...v0.264.0)
+
+
 <!-- sr:release 0.263.1 -->
 ## 0.263.1 (2026-12-06)
 
