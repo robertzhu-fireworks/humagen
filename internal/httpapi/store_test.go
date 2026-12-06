@@ -26,7 +26,7 @@ func TestTheStoreInstallsAndRemovesPackages(t *testing.T) {
 		t.Fatalf("a new workspace lists %v", got)
 	}
 	store := want(t, f, reader, "GET", "/api/store/packages", "", http.StatusOK)["packages"].([]any)
-	if len(store) != 2 || store[0].(map[string]any)["installed"] != false || store[1].(map[string]any)["title"] != "Review" {
+	if len(store) != 3 || store[0].(map[string]any)["installed"] != false || store[1].(map[string]any)["title"] != "Review" || store[2].(map[string]any)["name"] != "humagen/code" {
 		t.Fatalf("store = %v", store)
 	}
 	// A reader sees what the lead reviewer would be granted, before anyone installs it.
@@ -36,6 +36,12 @@ func TestTheStoreInstallsAndRemovesPackages(t *testing.T) {
 		len(lead["access"].(map[string]any)["spawn"].([]any)) != 3 {
 		t.Fatalf("the lead reviewer's listing = %v", lead)
 	}
+	coder := store[2].(map[string]any)["agents"].([]any)[0].(map[string]any)
+	if coder["name"] != platform.BuiltinCoder || coder["installed"] != false ||
+		len(coder["connectors"].([]any)) != 0 || len(coder["tool_servers"].([]any)) != 0 {
+		t.Fatalf("coding agent's listing = %v", coder)
+	}
+
 	want(t, f, reader, "POST", "/api/store/packages/core/install", "", http.StatusForbidden)
 	added := want(t, f, admin, "POST", "/api/store/packages/core/install", "", http.StatusOK)
 	if pkg := added["package"].(map[string]any); pkg["installed"] != true || len(added["added"].([]any)) != 2 {
