@@ -42,6 +42,11 @@ func (p *Platform) SessionOptions(ctx context.Context, who auth.Principal) (Sess
 		return SessionOptions{}, err
 	}
 	repos := p.tenantRepos(ctx, who.Tenant)
+	for i := range imgs {
+		imgs[i].Repos = slices.DeleteFunc(slices.Clone(imgs[i].Repos), func(repo string) bool {
+			return !slices.Contains(repos, repo)
+		})
+	}
 	return SessionOptions{
 		Images:          imgs,
 		ImageRegistries: p.ImageRegistries(),

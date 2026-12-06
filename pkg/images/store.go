@@ -21,6 +21,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -39,6 +40,8 @@ const (
 	Limit = 20
 	// MaxName bounds an image's name, in characters.
 	MaxName = 60
+	// MaxDescription bounds the workspace's plain-text usage note, in characters.
+	MaxDescription = 500
 	// MaxRef bounds a reference, in bytes.
 	MaxRef = 512
 	// MaxProblem bounds why a check failed, in bytes.
@@ -77,8 +80,10 @@ const (
 
 // Image is one image a workspace added.
 type Image struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Description string   `json:"description,omitempty"`
+	Repos       []string `json:"repos,omitempty"`
 	// Ref is the reference as it was added.
 	Ref string `json:"ref"`
 	// Digest is Ref pinned, repo@sha256:..., once a check resolved it: the
@@ -215,6 +220,13 @@ func CheckName(name string) error {
 	return nil
 }
 
+func checkDescription(description string) error {
+	if utf8.RuneCountInString(description) > MaxDescription || strings.ContainsRune(description, 0) {
+		return fmt.Errorf("%w: a description is at most %d characters", ErrInvalid, MaxDescription)
+	}
+	return nil
+}
+
 const (
 	key       = "images"
 	namespace = "sandbox-images"
@@ -305,7 +317,11 @@ func (s *Store) Create(tenant string, img Image) (Image, error) {
 		return Image{}, fmt.Errorf("%w: id %q", ErrInvalid, img.ID)
 	}
 	img.Name = strings.TrimSpace(img.Name)
+	img.Description = strings.TrimSpace(img.Description)
 	if err := CheckName(img.Name); err != nil {
+		return Image{}, err
+	}
+	if err := checkDescription(img.Description); err != nil {
 		return Image{}, err
 	}
 	img.Status, img.Digest, img.Problem, img.Checks, img.Rechecking = Checking, "", "", 1, false
@@ -344,7 +360,7 @@ func (s *Store) Create(tenant string, img Image) (Image, error) {
 	return img, nil
 }
 
-// Update changes one image with fn and returns it as kept. Its id, name,
+// Update changes one image with fn and returns it as kept. Its id,
 // reference, creator and creation time do not change. Keeping it warm is
 // refused past MaxWarm.
 func (s *Store) Update(tenant, id string, fn func(Image) Image) (Image, error) {
@@ -355,14 +371,29 @@ func (s *Store) Update(tenant, id string, fn func(Image) Image) (Image, error) {
 			return nil, ErrNotFound
 		}
 		next := fn(cur)
-		next.ID, next.Name, next.Ref, next.CreatedBy, next.CreatedAt = cur.ID, cur.Name, cur.Ref, cur.CreatedBy, cur.CreatedAt
+		next.ID, next.Ref, next.CreatedBy, next.CreatedAt = cur.ID, cur.Ref, cur.CreatedBy, cur.CreatedAt
+		next.Name = strings.TrimSpace(next.Name)
+		next.Description = strings.TrimSpace(next.Description)
+		if next.Name != cur.Name {
+			if err := CheckName(next.Name); err != nil {
+				return nil, err
+			}
+			for otherID, other := range all {
+				if otherID != id && strings.EqualFold(other.Name, next.Name) {
+					return nil, fmt.Errorf("%w: %q", ErrNameTaken, next.Name)
+				}
+			}
+		}
+		if err := checkDescription(next.Description); err != nil {
+			return nil, err
+		}
 		if len(next.Problem) > MaxProblem {
 			next.Problem = next.Problem[:MaxProblem]
 			for !utf8.ValidString(next.Problem) {
 				next.Problem = next.Problem[:len(next.Problem)-1]
 			}
 		}
-		if next == cur {
+		if reflect.DeepEqual(next, cur) {
 			out = cur
 			return nil, state.ErrUnchanged
 		}

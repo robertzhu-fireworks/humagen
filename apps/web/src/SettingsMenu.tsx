@@ -409,7 +409,11 @@ export function SettingsMenu({
                           }))
                     }
                     onPick={(id) => {
-                      onSetup({ ...chosen, image: id });
+                      const defaults = images.find((image) => image.id === id)?.repos;
+                      onSetup({
+                        image: id,
+                        repos: defaults?.length ? [...defaults] : chosen.repos,
+                      });
                       onClose();
                     }}
                   />

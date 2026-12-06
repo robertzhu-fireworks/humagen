@@ -156,7 +156,11 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       path: `/messages/${ids.shared.id}`,
       act: async (page) => {
         await readySession(page);
-        await page.locator('h1 button[aria-haspopup="menu"]').click();
+        const phone = (page.viewportSize()?.width ?? 0) < 768;
+        await (phone
+          ? page.getByRole("button", { name: "Session actions", exact: true })
+          : page.locator('h1 button[aria-haspopup="menu"]')
+        ).click();
         await page.getByRole("menu", { name: "Session actions" }).waitFor();
       },
     },
@@ -969,6 +973,22 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         await readySession(page);
         await focusLog(page);
         await assertCalmFocus(page);
+        const footer = page.locator('[data-layer="composer-footer"]');
+        const meter = footer.locator('[data-layer="usage-ring"]');
+        const notice = footer.locator('[data-layer="ai-notice"]');
+        const [container, usage, disclaimer] = await Promise.all([
+          footer.boundingBox(),
+          meter.boundingBox(),
+          notice.boundingBox(),
+        ]);
+        assert.ok(container && usage && disclaimer);
+        if (container.width >= 608) {
+          assert.ok(
+            Math.abs(disclaimer.y + disclaimer.height / 2 - (usage.y + usage.height / 2)) <= 1,
+            "The notice and context meter share the same vertical center",
+          );
+          assert.ok(usage.x - (disclaimer.x + disclaimer.width) >= 11);
+        }
       },
     },
     {
@@ -976,10 +996,30 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       path: session,
       act: async (page) => {
         await readySession(page);
-        await page.locator('h1 button[aria-haspopup="menu"]').click();
+        const phone = (page.viewportSize()?.width ?? 0) < 768;
+        await (phone
+          ? page.getByRole("button", { name: "Session actions", exact: true })
+          : page.locator('h1 button[aria-haspopup="menu"]')
+        ).click();
         const menu = page.getByRole("menu", { name: "Session actions", exact: true });
         await menu.getByRole("menuitem", { name: "Rename", exact: true }).waitFor();
         await menu.getByRole("menuitem", { name: "Archive", exact: true }).waitFor();
+        if (phone) {
+          const start = menu.getByRole("menuitem", { name: "New Session", exact: true });
+          await start.waitFor();
+          assert.equal(await start.getAttribute("href"), "/");
+          assert.equal(await start.evaluate((element) => document.activeElement === element), true);
+          await page.keyboard.press("ArrowDown");
+          const pin = menu.getByRole("menuitem", { name: "Pin", exact: true });
+          assert.equal(await pin.evaluate((element) => document.activeElement === element), true);
+          await page.keyboard.press("Escape");
+          const trigger = page.getByRole("button", { name: "Session actions", exact: true });
+          assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+          await menu.waitFor({ state: "hidden" });
+          await trigger.click();
+          await menu.getByRole("menuitem", { name: "Copy Session ID", exact: true }).waitFor();
+          await menu.getByRole("menuitem", { name: "Files", exact: true }).waitFor();
+        }
       },
     },
     {

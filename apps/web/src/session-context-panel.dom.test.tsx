@@ -655,8 +655,7 @@ test("More Views holds Artifacts and Background Tasks; steps, search and side ch
   const items = within(menu)
     .getAllByRole("menuitem")
     .map((i) => i.getAttribute("data-session-view"));
-  // The primary views are in the menu too, shown there only on a phone.
-  assert.deepEqual(items, ["terminal", "changes", "browser", "files", "artifacts", "background"]);
+  assert.deepEqual(items, ["artifacts", "background"]);
   // What a turn did is in the turn itself: there is no Progress, Search or Side Chat to open.
   for (const gone of [/Progress/, /Search/, /Side Chat/])
     assert.equal(within(menu).queryByRole("menuitem", { name: gone }), null);

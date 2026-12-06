@@ -26,6 +26,7 @@ import { asksOf } from "./asks.ts";
 import { bangCommand, commandHint, commandHold, commandsHere } from "./BangCommand.tsx";
 import type { Branding } from "./branding.ts";
 import { aiNoticeHeight, Composer, type ComposerSeed } from "./Composer.tsx";
+import { ComposerFooter } from "./ComposerFooter.tsx";
 import type { ConversationForkActions } from "./ConversationForkPanels.tsx";
 import { type Completion, useCompletion } from "./completion.ts";
 import { rememberDock, useDockArrival } from "./dockArrival.ts";
@@ -43,7 +44,6 @@ import {
 import { emptySelection, mentionPicks, type Selection } from "./plusSelection.ts";
 import { type ConversationPanel, type ConversationView, href } from "./route.ts";
 import { rebuildLast } from "./runTurns.ts";
-import { ComposerFooter } from "./SessionUsage.tsx";
 import { DEFAULT_SETUP, type SessionSetup, useSessionOptions } from "./sessionOptions.ts";
 import { forgetStarted, keepStarted, startedPage } from "./started.ts";
 import { mentionsIn } from "./tags.ts";
@@ -217,6 +217,7 @@ export function Chat({
   projects,
   canRun,
   artifactActions,
+  sessionPin,
   canLearn = false,
   alertAccess,
   forkActions,
@@ -294,6 +295,7 @@ export function Chat({
   canLearn?: boolean;
   alertAccess?: { write: boolean };
   artifactActions?: { knowledge: boolean; memory: boolean };
+  sessionPin?: { pinned: boolean; toggle: () => Promise<void> };
   forkActions?: ConversationForkActions;
   /** May make a project from the picker. */
   canCreateProject: boolean;
@@ -1018,6 +1020,8 @@ export function Chat({
           canRun={canRun}
           personalProject={personalProject}
           artifactActions={artifactActions}
+          sessionPin={sessionPin}
+          manageEnvironments={!!sessionOptions?.imageRegistries?.length}
           canLearn={canLearn}
           alertAccess={alertAccess}
           forkActions={forkActions}

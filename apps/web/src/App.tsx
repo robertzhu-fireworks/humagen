@@ -381,6 +381,11 @@ function Console({
   // Until the saved preferences are read, defaults only draw the page: a save
   // sends every field, so nothing is saved over values not read yet.
   const { prefs, prefsRead, setPrefs, pin, pinProject } = usePreferences();
+  const pinned = thread !== null && prefs.pinned.includes(thread);
+  const sessionPin =
+    thread && me.principal.kind === "user"
+      ? { pinned, toggle: () => pin(thread, !pinned) }
+      : undefined;
   const [day, setDay] = useState<Summary | null>(null);
   // Whether the workspace's stream is connected. It starts true: a stream that
   // has not opened yet has lost nothing, so nothing is said until one fails.
@@ -1180,6 +1185,7 @@ function Console({
                         `new:${route.page === "new" ? JSON.stringify([route.project, route.channel, route.agent, route.ask]) : ""}`
                       }
                       threadId={thread}
+                      sessionPin={sessionPin}
                       branding={branding}
                       starters={hasSessions === false ? branding.starters : []}
                       me={me.principal.subject}

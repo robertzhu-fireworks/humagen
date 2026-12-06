@@ -1104,6 +1104,24 @@ body {
   /* The notice is in the row, so its own line is not kept free. */
   [data-layer="composer-placeholder-notice"] { display: none; }
 }
+@media (min-width: 48rem) {
+  @container composer (min-width: 23rem) {
+    /* Keep the notice centered and leave space on each side for the meter and gap. */
+    .humagen-composer-footer[data-meter-only] {
+      grid-template-columns: minmax(2.75rem, 1fr) minmax(0, max-content) minmax(2.75rem, 1fr);
+      grid-template-areas: "start notice end";
+    }
+    .humagen-composer-footer[data-meter-only] [data-layer="ai-notice"] { overflow-wrap: anywhere; }
+  }
+  @container composer (min-width: 38rem) {
+    .humagen-composer-footer {
+      grid-template-columns: minmax(9rem, 1fr) minmax(0, max-content) minmax(9rem, 1fr);
+      grid-template-areas: "start notice end";
+    }
+    .humagen-composer-footer [data-layer="ai-notice"] { overflow-wrap: anywhere; }
+    [data-layer="composer-placeholder-notice"] { display: none; }
+  }
+}
 .humagen-composer-bar { flex-wrap: wrap; }
 .humagen-composer-input { min-width: 0; }
 @container composer (max-width: 36rem) {
