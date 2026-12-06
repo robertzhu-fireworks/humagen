@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.261.0 -->
+## 0.261.0 (2026-12-06)
+
+### Features
+
+- support isolated cloud coding sessions (#771) ([106034f](https://github.com/urmzd/humagen/commit/106034fa8b81a054a0a7541826dfaa31a8f07462))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.260.1...v0.261.0)
+
+
 <!-- sr:release 0.260.1 -->
 ## 0.260.1 (2026-12-06)
 
