@@ -968,7 +968,7 @@ func (p *Platform) startThread(ctx context.Context, who auth.Principal, in Threa
 	if mentions, err = skillTags(mentions, on != nil, on == nil && in.ActAs == nil && !in.PostOnly, len(routed) > 0); err != nil {
 		return Posted{}, err
 	}
-	first.Attachments, err = p.storeUploads(ctx, who.Tenant, in.Uploads)
+	first.Attachments, err = p.storeUploads(ctx, who, in.Uploads)
 	if err != nil {
 		return Posted{}, err
 	}
@@ -1089,7 +1089,7 @@ func (p *Platform) PostMessage(ctx context.Context, who auth.Principal, id strin
 	if on != nil && len(in.Uploads) > 0 {
 		return Posted{}, fmt.Errorf("%w: surface files cannot be mixed with inline uploads", threads.ErrInvalid)
 	}
-	msg.Attachments, err = p.storeUploads(ctx, who.Tenant, in.Uploads)
+	msg.Attachments, err = p.storeUploads(ctx, who, in.Uploads)
 	if err != nil {
 		return Posted{}, err
 	}

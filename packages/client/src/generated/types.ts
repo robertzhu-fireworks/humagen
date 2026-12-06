@@ -1161,12 +1161,41 @@ export interface Note {
   at: string;
 }
 
+export interface SavedFileCopyInput {
+  scope: "my-files" | "project-files";
+  project?: string;
+  file: string;
+  base_version: number;
+  source: SavedFileCopyInputSource;
+}
+
+export interface FileShare {
+  id: string;
+  owner: string;
+  recipient: string;
+  file: string;
+  version: number;
+}
+
+export interface FileShareInput {
+  recipient: string;
+  file: string;
+  version: number;
+}
+
+export interface FileShareList {
+  shares: FileShare[];
+  next: string;
+}
+
 /** A versioned memory or working-files tree. Project "" is the workspace. */
 export interface DriveTree {
-  kind: "person" | "project" | "agent" | "conversation" | "files";
+  kind: "person" | "project" | "agent" | "conversation" | "files" | "personal-files" | "project-files";
   person?: string;
   project?: string;
   agent?: string;
+  /** The creation identity of the owning project. */
+  generation?: string;
   /** The conversation a memory or working-files tree belongs to. */
   thread?: string;
 }
@@ -1252,7 +1281,7 @@ export interface MemoryFile {
 }
 
 export interface MemoryWriteInput {
-  scope: "me" | "project" | "agent";
+  scope: "me" | "project" | "agent" | "my-files" | "project-files";
   project?: string;
   agent?: string;
   /** The file's path in the tree. */
@@ -1264,14 +1293,14 @@ export interface MemoryWriteInput {
 }
 
 export interface MemoryRestoreInput {
-  scope: "me" | "project" | "agent";
+  scope: "me" | "project" | "agent" | "my-files" | "project-files";
   project?: string;
   agent?: string;
   version: number;
 }
 
 export interface MemoryDecisionInput {
-  scope: "me" | "project" | "agent";
+  scope: "me" | "project" | "agent" | "my-files" | "project-files";
   project?: string;
   agent?: string;
   decision: "approve" | "discard";
@@ -6331,12 +6360,15 @@ export interface InMessage {
 /** A string, or content blocks. */
 export type MessageContent = string | ContentBlock[];
 
-export interface Upload {
-  name: string;
-  /** Base64-encoded file bytes, at most 25 MiB decoded across the request. */
-  data: string;
-  /** Optional expected content kind, checked against sniffed bytes. */
-  kind?: string;
+export type Upload = unknown | unknown;
+
+/** A saved revision or an active share. Humagen verifies access and copies its exact bytes to the message at send time. */
+export interface SavedAttachment {
+  scope?: "my-files" | "project-files";
+  project?: string;
+  file?: string;
+  version?: number;
+  share?: string;
 }
 
 /** One block of a message: text; a mention of an agent or a person a
@@ -7233,6 +7265,15 @@ export interface AgentSetupPlanAssignment {
   cron?: string;
   trigger?: "manual" | "cron" | "source_change";
   source?: string;
+}
+
+export interface SavedFileCopyInputSource {
+  kind: "working-file" | "scratchpad" | "artifact" | "my-files" | "project-files";
+  thread?: string;
+  project?: string;
+  file: string;
+  version?: number;
+  revision?: string;
 }
 
 export interface AguiRunEventValue {
