@@ -1119,6 +1119,21 @@ function sideThreadScreens(shared: string, side: string): SessionScreen[] {
         await readySession(page);
         await page.getByText(words.only, { exact: true }).waitFor();
         await page.getByRole("link", { name: words.from, exact: true }).waitFor();
+        const message = page
+          .getByRole("article", { name: "Message from Developer", exact: true })
+          .last();
+        const reaction = message.getByRole("button", { name: "Add reaction", exact: true });
+        await reaction.scrollIntoViewIfNeeded();
+        await reaction.focus();
+        const tooltip = message.getByRole("tooltip").filter({ hasText: "Add reaction" });
+        await tooltip.waitFor();
+        const bounds = await tooltip.boundingBox();
+        const viewport = page.viewportSize();
+        assert.ok(
+          bounds && viewport && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width,
+          "The reaction tooltip stays inside the viewport",
+        );
+        await reaction.evaluate((button) => button.blur());
       },
     },
   ];
