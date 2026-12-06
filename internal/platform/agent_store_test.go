@@ -93,10 +93,10 @@ func TestANewWorkspaceHasOnlyTheEntryAndApprovalAgents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(all) != 2 || all[0].Name != "humagen/core" || all[1].Name != "humagen/review" {
+	if len(all) != 3 || all[0].Name != "humagen/core" || all[1].Name != "humagen/review" || all[2].Name != "humagen/code" {
 		t.Fatalf("store = %+v", all)
 	}
-	for i, want := range [][]string{coreAgents, reviewAgents} {
+	for i, want := range [][]string{coreAgents, reviewAgents, {platform.BuiltinCoder}} {
 		pkg := all[i]
 		if pkg.Installed || !slices.Equal(pkg.Missing, want) || pkg.Title == "" || pkg.Description == "" || !strings.HasPrefix(pkg.Version, "sha256:") || len(pkg.Agents) != len(want) {
 			t.Fatalf("%s = %+v", pkg.Name, pkg)

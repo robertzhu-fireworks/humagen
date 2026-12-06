@@ -49,6 +49,11 @@ var agentStore = []storeListing{{
 	title:       "Review",
 	description: "Pull request reviews, with security, architecture and test specialists and one verdict.",
 	gives:       "to get pull request reviews",
+}, {
+	name:        "humagen/code",
+	title:       "Code",
+	description: "An isolated coding agent that edits files, runs tests and prepares patches for handoff.",
+	gives:       "to implement and test code in an isolated session",
 }}
 
 // listing is the store's listing for a package name, or false when the

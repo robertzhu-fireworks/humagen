@@ -296,17 +296,18 @@ again. The count and the pause are kept per pull request in the shared store
 ## Reading context and structured reviews
 
 `github_read_context` returns the subject and a page of comments. For PRs it
-also returns the head SHA, reviews, inline comments and changed-file patches.
+also returns draft status, merge state, the actual merge SHA when known, the
+head SHA, reviews, inline comments and changed-file patches.
 Follow `next_page` until absent. A missing patch is unavailable evidence.
 
 Its `address` takes an issue or pull request as `github://owner/repo/pull/12`,
 `github://owner/repo/issues/12`, `owner/repo#12` or the `https://github.com`
 URL of one. It also takes a repository as `owner/repo`, `github://owner/repo`
 or `https://github.com/owner/repo` (a trailing `.git` is dropped), which
-returns one bounded page: the
-description, the default branch, the first 4000 bytes of the README, and the
-10 most recently updated open pull requests and the 10 open issues, each with
-the address that reads it. A repository with a `number` reads that issue or
+returns the description, default branch, README head, 10 recent open issues
+and the first page of open pull requests. Pull requests include draft status
+when GitHub supplies it. For a full PR inventory, repeat with the same
+repository address and the returned `next_pull_page` until it is absent. A repository with a `number` reads that issue or
 pull request. A repository read passes the same grants as its issues below.
 Every read leads with a `notice` field marking the GitHub text in it as
 untrusted data. The grants read `address` in any letter case, as the tool
@@ -882,8 +883,11 @@ The number is an existing GitHub Actions run ID. The connector binds the grant
 to that workflow, its observed attempt, and the PR head. `github_run_checks`
 reruns that exact run, so it retains the original commit and ref instead of
 using a moving branch. `github_workflow_status` lists runs for a commit or polls
-one run, including its attempt, state, conclusion and GitHub URL. The token needs
-Actions read permission for status and Actions write permission for reruns.
+one run, including its attempt, state, conclusion and GitHub URL. Set `jobs`
+to true with the run ID to see job names, outcomes and links. Reuse the
+observed attempt and head SHA when following `next_page`. Start the listing
+again if GitHub starts a new attempt. The token needs Actions read permission
+for status and Actions write permission for reruns.
 
 Requested execution is reported as pending until GitHub returns a result. A
 newer or currently running attempt is observed rather than restarted. GitHub

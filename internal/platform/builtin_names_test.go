@@ -12,7 +12,7 @@ import (
 )
 
 func TestBuiltinNamesAndReviewGrants(t *testing.T) {
-	want := []string{"humagen-writer", "humagen-analyst", "code-reviewer", "security-reviewer", "architect-reviewer", "qa-reviewer", "skill-runner", "approver"}
+	want := []string{"humagen-writer", "humagen-analyst", "code-reviewer", "security-reviewer", "architect-reviewer", "qa-reviewer", "skill-runner", "approver", "humagen-coder"}
 	if !slices.Equal(platform.Builtins(), want) {
 		t.Fatalf("builtins = %v, want %v", platform.Builtins(), want)
 	}
@@ -24,7 +24,7 @@ func TestBuiltinNamesAndReviewGrants(t *testing.T) {
 	if err := p.EnsureBuiltins(context.Background(), "acme"); err != nil {
 		t.Fatal(err)
 	}
-	install(t, p, "acme", "humagen/core", "humagen/review")
+	install(t, p, "acme", "humagen/core", "humagen/review", "humagen/code")
 	revs, _, err := p.AgentDirectory(context.Background(), "acme", wire.Page{Size: 100})
 	if err != nil {
 		t.Fatal(err)
@@ -58,6 +58,12 @@ func TestBuiltinNamesAndReviewGrants(t *testing.T) {
 		// The approval agent decides calls; it takes no messages and calls nothing.
 		if r.Spec.Name == platform.BuiltinApprover && (len(r.Spec.Tools) != 0 || !r.Spec.TaggedOnly || r.Spec.Package == nil || r.Spec.Package.Name != "humagen/system") {
 			t.Fatalf("approver = %+v", r.Spec)
+		}
+		if r.Spec.Name == platform.BuiltinCoder {
+			tools := []string{platform.ToolFileList, platform.ToolFileRead, platform.ToolFileWrite, platform.ToolPublish, platform.ToolShell}
+			if r.Spec.Package == nil || r.Spec.Package.Name != "humagen/code" || !slices.Equal(r.Spec.Tools, tools) {
+				t.Fatalf("coding package has unexpected permissions: %+v", r.Spec)
+			}
 		}
 		if slices.Contains(want[2:7], r.Spec.Name) {
 			tools := []string{platform.ToolFileRead, platform.ToolFileList, "github_read_context", "github_read_file"}
@@ -96,7 +102,7 @@ func TestBuiltinReviewGrantsFollowThePlatform(t *testing.T) {
 	if err := p.EnsureBuiltins(ctx, "acme"); err != nil {
 		t.Fatal(err)
 	}
-	install(t, p, "acme", "humagen/core", "humagen/review")
+	install(t, p, "acme", "humagen/core", "humagen/review", "humagen/code")
 	for _, name := range platform.Builtins()[3:] {
 		r, err := p.Agents.Get(ctx, "acme", name, 0)
 		if err != nil {
@@ -153,7 +159,7 @@ func TestBuiltinCompatibilitySurvivesRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 		// A workspace from before the store has every package.
-		install(t, p, "acme", "humagen/core", "humagen/review")
+		install(t, p, "acme", "humagen/core", "humagen/review", "humagen/code")
 		pinned, err := p.Agents.Get(ctx, "acme", "humagen-analyst", original.Rev)
 		if err != nil || pinned.Hash != original.Hash || pinned.Spec.SystemPrompt != original.Spec.SystemPrompt {
 			t.Fatalf("saved revision changed: %+v, %v", pinned, err)

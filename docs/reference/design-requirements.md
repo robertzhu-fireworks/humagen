@@ -421,6 +421,9 @@ and `humagen`, the entry agent, which builds agents. `code-reviewer`,
 ordinary conversation. Every workspace has `humagen` and `approver`; the
 writer and the analyst come with the Core package and the reviewers with the
 Review package, which a workspace installs from the Store tab under Agents.
+The optional Code package provides `humagen-coder`. It reuses the conversation
+workspace and isolated shell from DES-052, so a follow-up can continue from
+saved working files. It has no GitHub write grant.
 A starter is offered only for an agent the workspace has. Compatibility registry definitions preserve saved
 revisions, old schedules and existing grants. The `humagen-builtins` screen
 checks all three names at phone and desktop widths.
