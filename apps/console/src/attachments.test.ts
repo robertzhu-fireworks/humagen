@@ -11,7 +11,7 @@ test("binary attachments retain exact bytes in the upload payload instead of a t
   assert.deepEqual(skipped, []);
   const upload = uploadsOf(files)[0];
   assert.ok(upload);
-  assert.deepEqual(Buffer.from(upload.data, "base64"), Buffer.from(bytes));
+  assert.deepEqual(Buffer.from(upload.data ?? "", "base64"), Buffer.from(bytes));
   assert.equal(withAttached("inspect these pixels", files), "inspect these pixels");
   assert.equal(files[0]?.name, "capture.png");
 });
@@ -24,7 +24,7 @@ test("text files use the upload path and rejected files do not discard the draft
   assert.equal(withAttached("read", first.files), "read");
   const textUpload = uploadsOf(first.files)[0];
   assert.ok(textUpload);
-  assert.equal(Buffer.from(textUpload.data, "base64").toString(), "notes");
+  assert.equal(Buffer.from(textUpload.data ?? "", "base64").toString(), "notes");
   const next = await readAttached([new File([], "empty.txt")], first.files);
   assert.deepEqual(next.files, first.files);
   assert.match(next.skipped[0] ?? "", /empty file/);
@@ -36,7 +36,7 @@ test("other files can be retained and downloaded with their original bytes", asy
   assert.deepEqual(skipped, []);
   const [upload] = uploadsOf(files);
   assert.ok(upload);
-  assert.deepEqual(Buffer.from(upload.data, "base64"), Buffer.from(bytes));
+  assert.deepEqual(Buffer.from(upload.data ?? "", "base64"), Buffer.from(bytes));
 });
 
 test("attachments enforce count and cumulative byte bounds", async () => {
@@ -52,4 +52,11 @@ test("attachments enforce count and cumulative byte bounds", async () => {
   );
   assert.equal(count.files.length, 5);
   assert.match(count.skipped[0] ?? "", /at most 5/);
+});
+
+test("saved attachments travel as pinned references without becoming draft text", () => {
+  const saved = { scope: "my-files" as const, file: "evidence.md", version: 3 };
+  const files = [{ id: "saved", name: "evidence.md", text: "", saved }];
+  assert.equal(withAttached("Verify this", files), "Verify this");
+  assert.deepEqual(uploadsOf(files), [{ name: "evidence.md", saved }]);
 });

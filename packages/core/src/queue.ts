@@ -10,8 +10,15 @@
 
 export interface QueuedUpload {
   name: string;
-  data: string;
+  data?: string;
   kind?: string;
+  saved?: {
+    scope?: "my-files" | "project-files";
+    project?: string;
+    file?: string;
+    version?: number;
+    share?: string;
+  };
 }
 
 export interface QueuedMessage {

@@ -345,7 +345,7 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
           "Projects",
           "Agents",
           "Automations",
-          "Artifacts",
+          "Files",
         ])
           await sections.getByRole("link", { name: new RegExp(`^${name}(?:[ ,]|$)`) }).waitFor();
       },
@@ -673,21 +673,21 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
     })),
     {
       name: "artifacts",
-      path: "/artifacts",
+      path: "/files?tab=deliverables",
       act: async (page) => {
-        await page.getByRole("heading", { name: "Artifacts", exact: true }).waitFor();
-        await page.getByRole("searchbox", { name: "Search artifacts", exact: true }).waitFor();
+        await page.getByRole("tab", { name: "Deliverables", exact: true }).waitFor();
+        await page.getByRole("searchbox", { name: "Search deliverables", exact: true }).waitFor();
         // The empty state is its title as text, not a heading. Nothing seeds an
         // artifact here: there is no model to seed one with.
         await page
-          .getByRole("list", { name: "Artifacts", exact: true })
-          .or(page.getByText("No artifacts yet", { exact: true }))
+          .getByRole("list", { name: "Deliverables", exact: true })
+          .or(page.getByText("No deliverables yet", { exact: true }))
           .waitFor();
       },
     },
     {
       name: "artifacts-storage",
-      path: "/artifacts",
+      path: "/files?tab=deliverables",
       act: async (page) => {
         const personal = "personal-0123456789abcdef0123456789abcdef";
         await page.route("**/api/artifacts?*", (route) =>

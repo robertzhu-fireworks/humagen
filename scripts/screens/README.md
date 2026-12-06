@@ -31,8 +31,8 @@ every rendered code fragment must stay inside its paragraph's text column.
 `artifacts-storage` shows storage totals with personal and named project rows.
 `sessions-agent-alignment` shows known and legacy agent names in the Sessions table.
 
-The canonical artifact state is `artifacts` at `/artifacts`, replacing the old
-`library` Skills capture. Connections is Apps and MCPs with no tabs, so
+The canonical artifact state is `artifacts` at `/files?tab=deliverables`.
+Connections is Apps and MCPs with no tabs, so
 `connections-mcps` replaces `connections-knowledge` (data sources moved into a corpus). The
 `connections` state then shows GitHub, in the browser only, as installed from the page, so one
 app's row has its More menu, which must share the Manage button's line at every width. Session

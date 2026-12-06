@@ -1628,7 +1628,7 @@ export function ThreadRoom({
                                   pane: "approval",
                                 },
                               ],
-                              menu: (close, attach, leave, draft, pane) => (
+                              menu: (close, attach, leave, draft, pane, attachSaved) => (
                                 <PlusMenu
                                   initialPane={pane}
                                   onLeave={leave}
@@ -1636,6 +1636,12 @@ export function ThreadRoom({
                                   {...mentionPicks(draft, tags.agents, setSeed)}
                                   settings={composerSettings}
                                   onAttach={attach}
+                                  onAttachSaved={attachSaved}
+                                  savedProject={
+                                    page.thread.project === personalProject
+                                      ? undefined
+                                      : page.thread.project
+                                  }
                                   onClose={close}
                                 />
                               ),
@@ -2167,12 +2173,14 @@ export function ChannelPage({
           plus={{
             // The draft's mentions are the + menu's agents.
             shortcuts: [{ token: "agents", hint: defaultCopy.chat.slashAgents, pane: "agents" }],
-            menu: (close, attach, leave, draft, pane) => (
+            menu: (close, attach, leave, draft, pane, attachSaved) => (
               <PlusMenu
                 initialPane={pane}
                 agents={tags.agents}
                 {...mentionPicks(draft, tags.agents, setSeed)}
                 onAttach={attach}
+                onAttachSaved={attachSaved}
+                savedProject={project}
                 onClose={close}
                 onLeave={leave}
               />

@@ -244,7 +244,8 @@ export function Composer({
       attach: () => void,
       leave: () => void,
       draft: string,
-      pane?: string,
+      pane: string | undefined,
+      attachSaved: (file: Attached) => void,
     ) => ReactNode;
     shortcuts?: readonly ComposerShortcut[];
     chips?: ReactNode;
@@ -629,9 +630,13 @@ export function Composer({
 
   const attach = async (picked: FileList | null) => {
     if (!picked) return;
-    const { files: next, skipped } = await readAttached(picked, files);
-    setFiles(next);
-    setNotice(skipped.length > 0 ? skipped.join(". ") : null);
+    try {
+      const { files: next, skipped } = await readAttached(picked, files);
+      setFiles(next);
+      setNotice(skipped.length > 0 ? skipped.join(". ") : null);
+    } catch {
+      setNotice(defaultCopy.chat.attachFailed);
+    }
   };
 
   // A voice note: record until stopped (or MAX_RECORDING_MS), then send the
@@ -959,6 +964,17 @@ export function Composer({
                   () => setMenu(false),
                   value,
                   menuPane,
+                  (file) => {
+                    if (files.some((entry) => entry.id === file.id)) return;
+                    if (files.length >= 5) {
+                      setNotice("Attach up to five files.");
+                      closeMenu();
+                      return;
+                    }
+                    setFiles((prev) => [...prev, file]);
+                    setNotice(null);
+                    closeMenu();
+                  },
                 )}
               </div>
             )}
