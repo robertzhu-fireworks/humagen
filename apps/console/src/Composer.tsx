@@ -236,7 +236,8 @@ export function Composer({
       attach: () => void,
       leave: () => void,
       draft: string,
-      pane?: string,
+      pane: string | undefined,
+      attachSaved: (file: Attached) => void,
     ) => ReactNode;
     shortcuts?: readonly ComposerShortcut[];
     chips?: ReactNode;
@@ -901,6 +902,17 @@ export function Composer({
                   () => setMenu(false),
                   value,
                   menuPane,
+                  (file) => {
+                    if (files.some((entry) => entry.id === file.id)) return;
+                    if (files.length >= 5) {
+                      setNotice("Attach up to five files.");
+                      closeMenu();
+                      return;
+                    }
+                    setFiles((prev) => [...prev, file]);
+                    setNotice(null);
+                    closeMenu();
+                  },
                 )}
               </div>
             )}

@@ -16,6 +16,7 @@ import { Input } from "@humagen/renderweb/ui/input";
 import { CodeEditor } from "@humagen/web";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { ApiError } from "./api.ts";
+import { SaveToMyFiles } from "./SaveToMyFiles.tsx";
 import { ago, SkeletonRows } from "./ui.tsx";
 import { type Scratchpad, type ScratchpadList, scratchpadApi } from "./workspace-files.ts";
 
@@ -328,6 +329,16 @@ export function Scratchpads({
           </Alert>
         )}
         {note && <output className="text-aui-xs text-aui-muted">{note}</output>}
+        {writable && (
+          <div className="flex flex-wrap items-center gap-2">
+            <SaveToMyFiles
+              key={`${pad.id}:${pad.version}`}
+              name={`${pad.name.replace(/[\\/]/g, "-")}.md`}
+              disabled={changed || !!busy || draft.conflict}
+              source={{ kind: "scratchpad", thread, file: pad.id, version: pad.version }}
+            />
+          </div>
+        )}
         <div className="flex min-w-0 flex-col rounded-aui border border-aui-border">
           <div className="flex flex-wrap items-center justify-between gap-1 border-b border-aui-border p-2">
             <fieldset aria-label={words.edit} className="flex gap-1">

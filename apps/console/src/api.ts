@@ -2658,7 +2658,7 @@ export const coworking = {
    * for the agents it tags. `page`: a private session as read.
    */
   start: (t: {
-    uploads?: { name: string; data: string; kind?: string }[];
+    uploads?: import("@humagen/core").QueuedUpload[];
     project: string;
     channel: string;
     text: string;

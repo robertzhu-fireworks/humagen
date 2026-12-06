@@ -136,7 +136,7 @@ test("a person creates a named scratchpad, edits it and saves from the version r
   assert.ok(screen.getByText(words.agentPath("Launch plan")));
   fireEvent.change(editor, { target: { value: "# Launch plan\n\n- Ship Tuesday\n" } });
   assert.ok(screen.getByText(words.unsaved));
-  fireEvent.click(screen.getAllByRole("button", { name: /^Save/ })[0] as HTMLElement);
+  fireEvent.click(screen.getByRole("button", { name: words.save }));
   await screen.findByText(words.saved);
   assert.equal(s.pads.get("sp-1")?.content, "# Launch plan\n\n- Ship Tuesday\n");
   assert.equal(s.pads.get("sp-1")?.version, 2);
@@ -190,7 +190,7 @@ test("a stale save keeps the draft and offers the latest", async () => {
   const pad = s.pads.get("sp-1") as Scratchpad;
   s.pads.set("sp-1", { ...pad, content: "# Theirs", version: 2 });
   fireEvent.change(editor, { target: { value: "# Mine" } });
-  fireEvent.click(screen.getAllByRole("button", { name: /^Save/ })[0] as HTMLElement);
+  fireEvent.click(screen.getByRole("button", { name: words.save }));
   assert.ok(await screen.findByText(words.conflict));
   assert.equal(editor.value, "# Mine");
   fireEvent.click(screen.getByRole("button", { name: words.reload }));

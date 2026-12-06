@@ -128,6 +128,11 @@ export const DirectoryPage = lazyPage(
   (m) => m.DirectoryPage,
   { title: () => defaultCopy.directory.title },
 );
+export const FilesPage = lazyPage(
+  () => import("./FilesPage.tsx"),
+  (m) => m.FilesPage,
+  { title: () => defaultCopy.savedFiles.title },
+);
 export const ForkProject = lazyPage(
   () => import("./ForkProject.tsx"),
   (m) => m.ForkProject,
@@ -294,6 +299,8 @@ function viewsOf(route: Route): Preloads {
     case "automations":
     case "schedules":
       return [Automations];
+    case "files":
+      return [FilesPage];
     case "artifacts":
       return [Storage];
     case "settings":

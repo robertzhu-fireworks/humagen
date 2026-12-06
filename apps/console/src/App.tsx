@@ -50,6 +50,7 @@ import {
   ContextHealth,
   CorpusPage,
   DirectoryPage,
+  FilesPage,
   ForkProject,
   GitHubRepositories,
   Health,
@@ -1179,7 +1180,7 @@ function Console({
                       alertAccess={can("alerts:read") ? { write: can("alerts:write") } : undefined}
                       key={
                         thread ??
-                        `new:${route.page === "new" ? JSON.stringify([route.project, route.channel, route.agent, route.ask]) : ""}`
+                        `new:${route.page === "new" ? JSON.stringify([route.project, route.channel, route.agent, route.ask, route.verify]) : ""}`
                       }
                       threadId={thread}
                       branding={branding}
@@ -1189,6 +1190,7 @@ function Console({
                       startIn={route.page === "new" ? route.project : undefined}
                       startAgent={route.page === "new" ? route.agent : undefined}
                       startAsk={route.page === "new" ? route.ask : undefined}
+                      verify={route.page === "new" ? route.verify : undefined}
                       startChannel={route.page === "new" ? route.channel : undefined}
                       focus={route.page === "conversation" ? route.message : undefined}
                       sharing={route.page === "conversation" && !!route.share}
@@ -1713,6 +1715,15 @@ function Console({
                       />
                     ))}
                   {route.page === "directory" && <DirectoryPage can={can} />}
+                  {route.page === "files" && can("runs:read") && (
+                    <FilesPage
+                      route={route}
+                      projects={projects ?? []}
+                      viewer={me.principal.subject}
+                      canShare={can("runs:write")}
+                      onNavigate={(next) => go(next)}
+                    />
+                  )}
                   {(route.page === "artifacts" ||
                     (route.page === "library" && route.section === "deliverables")) && (
                     <Storage

@@ -9,6 +9,7 @@ import {
   ChevronRightIcon,
   ClockIcon,
   EllipsisIcon,
+  FolderIcon,
   GitHubIcon,
   HistoryIcon,
   HourglassIcon,
@@ -1165,6 +1166,13 @@ export function Sidebar({
       icon: <ZapIcon />,
       show: can("schedules:read"),
       active: here("automations", "schedules"),
+    },
+    {
+      to: { page: "files" } as Route,
+      label: defaultCopy.savedFiles.title,
+      icon: <FolderIcon />,
+      show: can("runs:read"),
+      active: here("files"),
     },
     {
       to: { page: "artifacts" } as Route,

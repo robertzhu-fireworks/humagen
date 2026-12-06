@@ -42,6 +42,8 @@ const words = defaultCopy.artifactsPage;
 /** The tiles' marks, in the order of the starters in the copy. */
 const starterIcons = [FileIcon, LayersIcon, ColumnsIcon, ScrollTextIcon];
 
+import { SaveToMyFiles } from "./SaveToMyFiles.tsx";
+
 function artifactCount(count: number): string {
   return `${count} ${count === 1 ? "artifact" : "artifacts"}`;
 }
@@ -201,6 +203,13 @@ export function StoredDetail({
             <button type="button" className={button} onClick={() => onOpenArtifact(file)}>
               Open in Workspace
             </button>
+          )}
+          {onOpenArtifact && (
+            <SaveToMyFiles
+              key={file.id}
+              name={file.title.replace(/[\\/]/g, "-")}
+              source={{ kind: "artifact", file: file.id, version: file.version }}
+            />
           )}
           <a className={primary} href={contentUrl(file.id)} download={file.title}>
             Download

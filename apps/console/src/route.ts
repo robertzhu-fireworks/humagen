@@ -280,7 +280,14 @@ export type Route =
   /** A new agent: its goal, then with `template` how it looks. */
   | { page: "agent-create"; template?: string }
   /** A new conversation, optionally with an agent picked and a first message written for it. */
-  | { page: "new"; project?: string; channel?: string; agent?: string; ask?: string }
+  | {
+      page: "new";
+      project?: string;
+      channel?: string;
+      agent?: string;
+      ask?: string;
+      verify?: { file: string; version: number; project?: string };
+    }
   /**
    * A conversation, at one of its people's messages when `message` is set,
    * or with its Share dialog open (`/conversations/{id}/share`) when
@@ -327,6 +334,12 @@ export type Route =
   | { page: "context"; source?: string; tab?: SourceTab; corpus?: string }
   | { page: "agents"; state?: string }
   | { page: "agent"; name: string | null; tab: AgentTab }
+  | {
+      page: "files";
+      tab?: "mine" | "shared" | "project" | "sources";
+      project?: string;
+      file?: string;
+    }
   | { page: "artifacts"; artifact?: string }
   /**
    * Plugins: what a person adds for their own agents (MCPs and skills). With
@@ -393,6 +406,7 @@ const PAGE_TITLES: Record<Page, string> = {
   "knowledge-graph": defaultCopy.corpora.graph.workspaceTitle,
   agents: "Agents",
   agent: "Agent",
+  files: "Files",
   artifacts: "Artifacts",
   connections: "Plugins",
   repositories: "Repositories",
@@ -536,6 +550,11 @@ export function href(r: Route): string {
       if (r.channel) q.set("channel", r.channel);
       if (r.agent) q.set("agent", r.agent);
       if (r.ask) q.set("ask", r.ask);
+      if (r.verify) {
+        q.set("verifyFile", r.verify.file);
+        q.set("verifyVersion", String(r.verify.version));
+        if (r.verify.project) q.set("verifyProject", r.verify.project);
+      }
       const query = q.toString();
       return query ? `/?${query}` : "/";
     }
@@ -639,6 +658,13 @@ export function href(r: Route): string {
     case "agent": {
       const base = r.name === null ? "/agents/new" : `/agents/${enc(r.name)}`;
       return r.tab === (r.name === null ? "prompt" : "home") ? base : `${base}/${r.tab}`;
+    }
+    case "files": {
+      const params = new URLSearchParams();
+      if (r.tab && r.tab !== "mine") params.set("tab", r.tab);
+      if (r.project) params.set("project", r.project);
+      if (r.file) params.set("file", r.file);
+      return params.size ? `/files?${params}` : "/files";
     }
     case "artifacts":
       return r.artifact ? `/artifacts/${enc(r.artifact)}` : "/artifacts";
@@ -928,7 +954,9 @@ function read(pathname: string, search: string): Route {
         ),
         provider: a === "connections" ? b : undefined,
       };
-    case undefined:
+    case undefined: {
+      const file = queryText(q, "verifyFile", 512);
+      const version = Number(q.get("verifyVersion"));
       return (
         legacy(q) ?? {
           page: "new",
@@ -936,8 +964,17 @@ function read(pathname: string, search: string): Route {
           channel: q.get("channel") ?? undefined,
           agent: q.get("agent") ?? undefined,
           ask: q.get("ask") ?? undefined,
+          verify:
+            file && Number.isSafeInteger(version) && version > 0
+              ? {
+                  file,
+                  version,
+                  ...(q.get("verifyProject") ? { project: q.get("verifyProject")! } : {}),
+                }
+              : undefined,
         }
       );
+    }
     // Conversations were called tasks; their old addresses open them.
     case "conversations":
     case "tasks":
@@ -1079,6 +1116,15 @@ function read(pathname: string, search: string): Route {
         // An agent opens on its home; a new one, which has none yet, on its prompt.
         tab: a === "new" ? "prompt" : pick(b === "knowledge" ? "context" : b, AGENT_TABS, "home"),
       };
+    case "files": {
+      const tab = q.get("tab");
+      return {
+        page: "files",
+        tab: tab === "shared" || tab === "project" || tab === "sources" ? tab : "mine",
+        project: q.get("project") ?? undefined,
+        file: q.get("file") ?? undefined,
+      };
+    }
     case "artifacts":
       return { page: "artifacts", artifact: a };
     case "customize":

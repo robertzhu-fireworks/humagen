@@ -1,24 +1,28 @@
 import { defaultCopy } from "@humagen/components";
 import { Input } from "@humagen/renderweb/ui/input";
 import { CodeEditor, FileBrowser } from "@humagen/web";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type {
   DriveVersion,
   MemoryFile,
   MemoryFiles as Tree,
 } from "../../../packages/client/src/generated/types.ts";
 import { ApiError, api, type MemoryTreeRef } from "./api.ts";
+import { FileBody } from "./Deliverables.tsx";
 import { ago, bytes } from "./format.ts";
+import { savedFiles, savedFileURL } from "./savedFiles.ts";
 import {
   button,
   Confirm,
   Empty,
   LoadMore,
+  MoreMenu,
   Problem,
   Section,
   SkeletonRows,
   textAction,
 } from "./ui.tsx";
+import { documentType } from "./workspace-files.ts";
 
 /** A file larger than this is named and sized, not fetched and drawn. */
 const LARGEST_SHOWN = 512 * 1024;
@@ -71,14 +75,20 @@ export function MemoryFiles({
   file,
   onFile,
   onDraft,
+  fileActions,
 }: MemoryTreeRef & {
   /** The open file's path, from the address. */
   file?: string;
   onFile?: (path: string) => void;
   /** Told whether a draft holds changes that leaving would lose. */
   onDraft?: (unsaved: boolean) => void;
+  fileActions?: (path: string, version: number) => ReactNode;
 }) {
   const copy = defaultCopy.memoryFiles;
+  const storage = scope === "my-files" || scope === "project-files";
+  const storageWords = defaultCopy.savedFiles;
+  const [filter, setFilter] = useState("");
+  const [slide, setSlide] = useState(0);
   const [tree, setTree] = useState<Tree | null>(null);
   const [loadError, setLoadError] = useState(false);
   // Zero is the newest version. Any other number is an earlier one on view.
@@ -180,7 +190,12 @@ export function MemoryFiles({
   // The open file is the one in the address when the tree has it, or else the
   // tree's first, so an earlier version that lacks a file still shows one.
   const entries = tree?.entries ?? [];
-  const entry = entries.find((e) => e.path === picked) ?? entries[0];
+  const matching =
+    storage && filter.trim()
+      ? entries.filter((entry) => entry.path.toLowerCase().includes(filter.trim().toLowerCase()))
+      : entries;
+  const readVersion = storage ? (tree?.version ?? 0) : version;
+  const entry = matching.find((e) => e.path === picked) ?? matching[0];
   const path = entry?.path ?? "";
   const hash = entry?.hash ?? "";
   const tooLarge = (entry?.size ?? 0) > LARGEST_SHOWN;
@@ -192,7 +207,7 @@ export function MemoryFiles({
     setContentError(false);
     if (!path || !hash || tooLarge) return;
     api
-      .memoryFile({ scope, project, agent }, path, version)
+      .memoryFile({ scope, project, agent }, path, readVersion)
       .then((next) => {
         if (live) setContent(next);
       })
@@ -202,7 +217,7 @@ export function MemoryFiles({
     return () => {
       live = false;
     };
-  }, [scope, project, agent, path, hash, version, tooLarge, reload]);
+  }, [scope, project, agent, path, hash, readVersion, tooLarge, reload]);
 
   // The confirm to delete is about the open file, so it closes with it.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the open file is the trigger.
@@ -397,10 +412,37 @@ export function MemoryFiles({
     );
   if (!tree) return <SkeletonRows count={4} />;
 
+  const upload = async (file: File) => {
+    if (!mayDropDraft()) return;
+    setBusy(true);
+    setProblem(null);
+    try {
+      if (tree.entries?.some((entry) => entry.path === file.name))
+        throw new Error("A file with that name already exists.");
+      const next = await savedFiles.upload({ scope, project }, file, tree.version);
+      setTree(next);
+      setPicked(file.name);
+      onFile?.(file.name);
+      setReload((value) => value + 1);
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : copy.actionFailed);
+    } finally {
+      setBusy(false);
+    }
+  };
   const newest = history?.[0]?.version ?? tree.version;
   const writable = version === 0 && tree.can_write;
+  const nativeType = storage && (tooLarge || content?.binary) ? documentType(path) : undefined;
   const creating = writable && draft?.created ? draft : null;
   const editing = writable && draft?.path === path && !draft.created ? draft : null;
+  const exact =
+    fileHistory?.find((item) => item.version <= tree.version && item.entries?.[0]?.hash === hash)
+      ?.version ?? tree.version;
+  const startEditing = () => {
+    if (content && mayDropDraft()) {
+      setDraft({ path, text: content.content, read: content.content, base: tree.version });
+    }
+  };
   /** The editor over a draft: of the open file, or of a file not yet created. */
   const editor = (d: Draft) => (
     <div className="flex min-w-0 flex-col gap-3">
@@ -464,9 +506,34 @@ export function MemoryFiles({
           writable &&
           !creating &&
           naming === null && (
-            <button type="button" className={button} disabled={busy} onClick={() => setNaming("")}>
-              {copy.newFile}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              {storage && (
+                <label
+                  className={`${button} focus-within:outline-2 focus-within:outline-aui-accent`}
+                >
+                  {storageWords.upload}
+                  <input
+                    type="file"
+                    aria-label={storageWords.upload}
+                    className="sr-only"
+                    disabled={busy}
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0];
+                      event.currentTarget.value = "";
+                      if (file) void upload(file);
+                    }}
+                  />
+                </label>
+              )}
+              <button
+                type="button"
+                className={button}
+                disabled={busy}
+                onClick={() => setNaming("")}
+              >
+                {copy.newFile}
+              </button>
+            </div>
           )
         }
       >
@@ -507,13 +574,22 @@ export function MemoryFiles({
             <Problem message={nameError} />
           </form>
         )}
+        {storage && entries.length > 0 && (
+          <Input
+            className="mb-3"
+            aria-label={storageWords.find}
+            placeholder={storageWords.find}
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+          />
+        )}
         {creating && editor(creating)}
-        {entries.length === 0 ? (
+        {matching.length === 0 ? (
           !creating && <Empty title={copy.empty} />
         ) : (
           <FileBrowser
             label={copy.browse}
-            paths={entries.map((e) => e.path)}
+            paths={matching.map((e) => e.path)}
             selected={path}
             onSelect={(next) => {
               setPicked(next);
@@ -522,9 +598,35 @@ export function MemoryFiles({
           >
             <div className="flex min-w-0 flex-col gap-4 p-5">
               <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                <span className="min-w-0 break-all">{`${tree.mount}/${path}`}</span>
+                <span className="min-w-0 break-all">
+                  {storage ? path : `${tree.mount}/${path}`}
+                </span>
                 <span>{bytes(entry?.size ?? 0)}</span>
+                {storage && <span>{storageWords.version(exact)}</span>}
               </p>
+              {storage && entry && !editing && (
+                <div className="flex flex-wrap gap-2">
+                  <a className={button} href={savedFileURL({ scope, project }, path, tree.version)}>
+                    {storageWords.download}
+                  </a>
+                  {fileActions?.(path, exact)}
+                  {writable && (
+                    <MoreMenu
+                      items={[
+                        ...(content && !content.binary && !tooLarge
+                          ? [{ label: copy.edit, disabled: busy, onSelect: startEditing }]
+                          : []),
+                        {
+                          label: copy.delete,
+                          disabled: busy,
+                          destructive: true,
+                          onSelect: () => setRemoving(true),
+                        },
+                      ]}
+                    />
+                  )}
+                </div>
+              )}
               {writable &&
                 !editing &&
                 (removing ? (
@@ -535,18 +637,33 @@ export function MemoryFiles({
                     onKeep={() => setRemoving(false)}
                   />
                 ) : (
-                  <button
-                    type="button"
-                    className={`${textAction} self-start`}
-                    aria-label={`${copy.delete} ${path}`}
-                    disabled={busy}
-                    onClick={() => setRemoving(true)}
-                  >
-                    {copy.delete}
-                  </button>
+                  !storage && (
+                    <button
+                      type="button"
+                      className={`${textAction} self-start`}
+                      aria-label={`${copy.delete} ${path}`}
+                      disabled={busy}
+                      onClick={() => setRemoving(true)}
+                    >
+                      {copy.delete}
+                    </button>
+                  )
                 ))}
               {editing ? (
                 editor(editing)
+              ) : nativeType ? (
+                <FileBody
+                  key={hash}
+                  file={{
+                    title: path,
+                    mime: nativeType,
+                    content: savedFileURL({ scope, project }, path, tree.version),
+                    inline: savedFileURL({ scope, project }, path, tree.version, true),
+                    failed: copy.fileFailed,
+                  }}
+                  slide={slide}
+                  onSlide={setSlide}
+                />
               ) : tooLarge ? (
                 <p className="text-sm text-muted-foreground">
                   {copy.tooLarge(bytes(entry?.size ?? 0))}
@@ -564,20 +681,12 @@ export function MemoryFiles({
                 <p className="text-sm text-muted-foreground">{copy.binary}</p>
               ) : (
                 <>
-                  {writable && (
+                  {writable && !storage && (
                     <button
                       type="button"
                       className={`${button} self-start`}
                       disabled={busy}
-                      onClick={() =>
-                        mayDropDraft() &&
-                        setDraft({
-                          path,
-                          text: content.content,
-                          read: content.content,
-                          base: tree.version,
-                        })
-                      }
+                      onClick={startEditing}
                     >
                       {copy.edit}
                     </button>
@@ -596,7 +705,7 @@ export function MemoryFiles({
                   <ul className="divide-y divide-border">
                     {fileHistory.map((v) => {
                       // The version on view: the newest when none was chosen.
-                      const shown = v.version === (version || tree.version);
+                      const shown = v.version === (storage ? exact : version || tree.version);
                       const held = (v.entries?.length ?? 0) > 0;
                       return (
                         <li

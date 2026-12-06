@@ -10,6 +10,7 @@ import {
 } from "@humagen/renderweb";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import type { ProjectView } from "./api.ts";
+import type { Attached } from "./attachments.ts";
 import { AUTO } from "./availability.ts";
 import type { Starter } from "./Chat.tsx";
 import type { HelpSuggestion } from "./FindHelp.tsx";
@@ -17,6 +18,7 @@ import { FindHelp } from "./FindHelp.tsx";
 import { attachmentRow, ComposerPaneMenu, type PaneMenuRow, paneMenuRow } from "./PaneMenu.tsx";
 import { ProjectChoices, projectLabel } from "./ProjectPicker.tsx";
 import { href } from "./route.ts";
+import { savedFilePickerRow } from "./SavedFilePicker.tsx";
 import type { SessionImage, SessionOptions, SessionSetup } from "./sessionOptions.ts";
 import { AgentMark, SearchField } from "./ui.tsx";
 
@@ -220,12 +222,14 @@ export function SettingsMenu({
   prompts,
   settings = [],
   onAttach,
+  onAttachSaved,
   onLeave,
   onClose,
 }: SessionSettingsProps & {
   settings?: PaneMenuRow[];
   prompts?: { items: Starter[]; choose: (item: Starter) => void };
   onAttach: () => void;
+  onAttachSaved?: (file: Attached) => void;
   onLeave?: () => void;
   onClose: () => void;
 }) {
@@ -242,6 +246,14 @@ export function SettingsMenu({
 
   const rows: PaneMenuRow[] = [
     attachmentRow(onAttach),
+    ...(onAttachSaved
+      ? [
+          savedFilePickerRow(
+            onAttachSaved,
+            project.value === project.personalProject ? undefined : (project.value ?? undefined),
+          ),
+        ]
+      : []),
     {
       id: "agents",
       icon: <BotIcon size={16} className="shrink-0 text-aui-muted" />,

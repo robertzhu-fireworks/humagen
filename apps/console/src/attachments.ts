@@ -10,6 +10,7 @@ export interface Attached {
   name: string;
   text: string;
   data?: string;
+  saved?: QueuedUpload["saved"];
   kind?: string;
   bytes?: number;
 }
@@ -58,16 +59,17 @@ export function withAttached(text: string, files: Attached[]): string {
   return [
     text.trim(),
     ...files
-      .filter((f) => f.data === undefined)
+      .filter((f) => f.data === undefined && f.saved === undefined)
       .map((f) => `Attached file: ${f.name}\n\`\`\`\n${f.text}\n\`\`\``),
   ]
     .filter(Boolean)
     .join("\n\n");
 }
 export function uploadsOf(files: Attached[]): QueuedUpload[] {
-  return files
-    .filter((f): f is Attached & { data: string } => f.data !== undefined)
-    .map((f) => ({ name: f.name, data: f.data }));
+  return files.flatMap<QueuedUpload>((file) => {
+    if (file.saved) return [{ name: file.name, saved: file.saved }];
+    return file.data === undefined ? [] : [{ name: file.name, data: file.data }];
+  });
 }
 
 function encodeBytes(bytes: Uint8Array): string {
