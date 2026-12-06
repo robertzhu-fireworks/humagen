@@ -557,6 +557,20 @@ func (s *Seer) placeDirect(at Place) bool {
 		return false
 	}
 
+	if access := s.p.cfg.SessionAccess[s.who.Tenant]; access != nil && at.Thread != "" {
+		th, err := s.record(at.Thread)
+		if err != nil && strings.HasPrefix(at.Thread, "s_") {
+			return false
+		}
+		if th.Session != nil {
+			owner := s.who.Kind == auth.User && s.who.Subject != "" && s.who.Subject == th.CreatedBy
+			namedAdmin := s.who.Kind == auth.User && s.govern && slices.Contains(access.Admins, s.who.Subject)
+			if !owner && !namedAdmin {
+				return false
+			}
+		}
+	}
+
 	if s.govern {
 		ordinary := *s
 		ordinary.govern = false

@@ -868,6 +868,12 @@ humagen serve -f humagen.yaml -github-links never
 
 One document per workspace. `metadata.name` is its tenant.
 
+Set `workspace.session_access: {}` to restrict Humagen session reads to the creator.
+In `workspace.session_access.admins`, list the exact sign-in subjects of administrators allowed to read under the audit policy.
+Each listed administrator must also hold `projects:govern`.
+This setting applies to existing and new sessions in that workspace.
+It controls Humagen reads. Stored data and copies already sent to external systems retain their existing protections.
+
 ```yaml
 api_version: humagen/v1
 kind: Platform
@@ -920,6 +926,7 @@ spec:
         experts: [{who: "okta|00u1ana", topics: [billing, renewals]}]
         agents: {allow: [globex-helper, lead]}  # narrows: only these run here and below
         members: [{who: "okta|00u1ana", role: owner}]   # no "*": members only, read by its members alone
+    # session_access: {admins: ["issuer|approved-admin-subject"]}
     person_credentials: {values: false}   # true lets people store a tool credential's value with humagen
     release_notes: true     # each release's breaking changes and features, posted once in the workspace's inbox from humagen
     inbox_retention: 180d   # how long the inbox keeps what was settled for everyone. Left out: 90d. At least 7d
