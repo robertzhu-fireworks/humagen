@@ -40,6 +40,7 @@ var namedCategories = map[string]operations.Category{
 	"retire_agent": operations.Other, "run_eval_suite": operations.Other, "runs_summary": operations.ReadContext, "save_agent": operations.WriteFiles,
 	"web_fetch": operations.ReadContext, "web_search": operations.ReadContext,
 	"search_conversations": operations.ReadContext,
+	ToolSavedFileContext:   operations.ReadContext,
 	"artifact_list":        operations.ReadContext, "artifact_read": operations.ReadContext,
 	"notify": operations.Other, "watch_start": operations.Other, "goal_start": operations.Other, "task_start": operations.Other, "background_list": operations.Other, "background_stop": operations.Other,
 	"create_schedule": operations.Other, "update_schedule": operations.Other, "pause_schedule": operations.Other, "resume_schedule": operations.Other, "run_schedule": operations.Other,

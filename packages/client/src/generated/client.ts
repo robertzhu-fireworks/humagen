@@ -90,6 +90,9 @@ import type {
   EvalCandidatePage,
   EvalRun,
   EvalSuite,
+  FileShare,
+  FileShareInput,
+  FileShareList,
   FindHelpResponse,
   ForkProjectBody,
   ForkThreadBody,
@@ -266,6 +269,7 @@ import type {
   SaveKnowledgeVariantBody,
   SaveRunFeedbackBody,
   SaveSessionFeedbackBody,
+  SavedFileCopyInput,
   Schedule,
   ScheduleView,
   Scratchpad,
@@ -3643,8 +3647,177 @@ owner is no agent's, and answers 404.
     });
   }
 
+  /** Download a saved file version */
+  async readSavedFile(scope: "my-files" | "project-files", file: string, project?: string, version?: number, inline?: "1", options?: RequestOptions): Promise<Blob> {
+    let path = "/api/files/raw";
+    const _q = new URLSearchParams();
+    if (scope !== undefined && scope !== null) _q.set("scope", String(scope));
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    if (file !== undefined && file !== null) _q.set("file", String(file));
+    if (version !== undefined && version !== null) _q.set("version", String(version));
+    if (inline !== undefined && inline !== null) _q.set("inline", String(inline));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.request<Blob>("GET", path, {
+      ...options,
+    });
+  }
+
+  async readSavedFileRaw(scope: "my-files" | "project-files", file: string, project?: string, version?: number, inline?: "1", options?: RequestOptions): Promise<ApiResponse<Blob>> {
+    let path = "/api/files/raw";
+    const _q = new URLSearchParams();
+    if (scope !== undefined && scope !== null) _q.set("scope", String(scope));
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    if (file !== undefined && file !== null) _q.set("file", String(file));
+    if (version !== undefined && version !== null) _q.set("version", String(version));
+    if (inline !== undefined && inline !== null) _q.set("inline", String(inline));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.rawRequest<Blob>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** Upload a saved file */
+  async uploadSavedFile(scope: "my-files" | "project-files", file: string, baseVersion: number, body: Blob, project?: string, options?: RequestOptions): Promise<MemoryFiles> {
+    let path = "/api/files/raw";
+    const _q = new URLSearchParams();
+    if (scope !== undefined && scope !== null) _q.set("scope", String(scope));
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    if (file !== undefined && file !== null) _q.set("file", String(file));
+    if (baseVersion !== undefined && baseVersion !== null) _q.set("base_version", String(baseVersion));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.request<MemoryFiles>("PUT", path, {
+      body,
+      contentType: "application/octet-stream",
+      ...options,
+    });
+  }
+
+  async uploadSavedFileRaw(scope: "my-files" | "project-files", file: string, baseVersion: number, body: Blob, project?: string, options?: RequestOptions): Promise<ApiResponse<MemoryFiles>> {
+    let path = "/api/files/raw";
+    const _q = new URLSearchParams();
+    if (scope !== undefined && scope !== null) _q.set("scope", String(scope));
+    if (project !== undefined && project !== null) _q.set("project", String(project));
+    if (file !== undefined && file !== null) _q.set("file", String(file));
+    if (baseVersion !== undefined && baseVersion !== null) _q.set("base_version", String(baseVersion));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.rawRequest<MemoryFiles>("PUT", path, {
+      body,
+      contentType: "application/octet-stream",
+      ...options,
+    });
+  }
+
+  /** Copy an exact source revision to a drive */
+  async copySavedFile(body: SavedFileCopyInput, options?: RequestOptions): Promise<MemoryFiles> {
+    const path = "/api/files/copy";
+    return this.request<MemoryFiles>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async copySavedFileRaw(body: SavedFileCopyInput, options?: RequestOptions): Promise<ApiResponse<MemoryFiles>> {
+    const path = "/api/files/copy";
+    return this.rawRequest<MemoryFiles>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** List file shares */
+  async listFileShares(outgoing?: "1", after?: string, options?: RequestOptions): Promise<FileShareList> {
+    let path = "/api/files/shares";
+    const _q = new URLSearchParams();
+    if (outgoing !== undefined && outgoing !== null) _q.set("outgoing", String(outgoing));
+    if (after !== undefined && after !== null) _q.set("after", String(after));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.request<FileShareList>("GET", path, {
+      ...options,
+    });
+  }
+
+  async listFileSharesRaw(outgoing?: "1", after?: string, options?: RequestOptions): Promise<ApiResponse<FileShareList>> {
+    let path = "/api/files/shares";
+    const _q = new URLSearchParams();
+    if (outgoing !== undefined && outgoing !== null) _q.set("outgoing", String(outgoing));
+    if (after !== undefined && after !== null) _q.set("after", String(after));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.rawRequest<FileShareList>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** Share one saved file version with a person */
+  async shareSavedFile(body: FileShareInput, options?: RequestOptions): Promise<FileShare> {
+    const path = "/api/files/shares";
+    return this.request<FileShare>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async shareSavedFileRaw(body: FileShareInput, options?: RequestOptions): Promise<ApiResponse<FileShare>> {
+    const path = "/api/files/shares";
+    return this.rawRequest<FileShare>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  /** Revoke a file share */
+  async revokeFileShare(id: string, options?: RequestOptions): Promise<void> {
+    let path = "/api/files/shares/{id}";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    await this.request<void>("DELETE", path, {
+      ...options,
+    });
+  }
+
+  async revokeFileShareRaw(id: string, options?: RequestOptions): Promise<ApiResponse<void>> {
+    let path = "/api/files/shares/{id}";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<void>("DELETE", path, {
+      ...options,
+    });
+  }
+
+  /** Download the shared file version */
+  async readFileShare(id: string, inline?: "1", options?: RequestOptions): Promise<Blob> {
+    let path = "/api/files/shares/{id}/raw";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    const _q = new URLSearchParams();
+    if (inline !== undefined && inline !== null) _q.set("inline", String(inline));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.request<Blob>("GET", path, {
+      ...options,
+    });
+  }
+
+  async readFileShareRaw(id: string, inline?: "1", options?: RequestOptions): Promise<ApiResponse<Blob>> {
+    let path = "/api/files/shares/{id}/raw";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    const _q = new URLSearchParams();
+    if (inline !== undefined && inline !== null) _q.set("inline", String(inline));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
+    return this.rawRequest<Blob>("GET", path, {
+      ...options,
+    });
+  }
+
   /** Memory is files. A version is a whole manifest: each file's path, content hash and size. Your own tree is yours alone; a project's or an agent's is read where you see it. A tree you may not read is 404. */
-  async listMemoryFiles(scope: "me" | "project" | "agent", project?: string, agent?: string, version?: number, options?: RequestOptions): Promise<MemoryFiles> {
+  async listMemoryFiles(scope: "me" | "project" | "agent" | "my-files" | "project-files", project?: string, agent?: string, version?: number, options?: RequestOptions): Promise<MemoryFiles> {
     let path = "/api/memory/files";
     const _q = new URLSearchParams();
     if (scope !== undefined && scope !== null) _q.set("scope", String(scope));
@@ -3658,7 +3831,7 @@ owner is no agent's, and answers 404.
     });
   }
 
-  async listMemoryFilesRaw(scope: "me" | "project" | "agent", project?: string, agent?: string, version?: number, options?: RequestOptions): Promise<ApiResponse<MemoryFiles>> {
+  async listMemoryFilesRaw(scope: "me" | "project" | "agent" | "my-files" | "project-files", project?: string, agent?: string, version?: number, options?: RequestOptions): Promise<ApiResponse<MemoryFiles>> {
     let path = "/api/memory/files";
     const _q = new URLSearchParams();
     if (scope !== undefined && scope !== null) _q.set("scope", String(scope));
@@ -3673,7 +3846,7 @@ owner is no agent's, and answers 404.
   }
 
   /** Read one memory file */
-  async readMemoryFile(scope: "me" | "project" | "agent", file: string, project?: string, agent?: string, version?: number, options?: RequestOptions): Promise<MemoryFile> {
+  async readMemoryFile(scope: "me" | "project" | "agent" | "my-files" | "project-files", file: string, project?: string, agent?: string, version?: number, options?: RequestOptions): Promise<MemoryFile> {
     let path = "/api/memory/files/content";
     const _q = new URLSearchParams();
     if (scope !== undefined && scope !== null) _q.set("scope", String(scope));
@@ -3688,7 +3861,7 @@ owner is no agent's, and answers 404.
     });
   }
 
-  async readMemoryFileRaw(scope: "me" | "project" | "agent", file: string, project?: string, agent?: string, version?: number, options?: RequestOptions): Promise<ApiResponse<MemoryFile>> {
+  async readMemoryFileRaw(scope: "me" | "project" | "agent" | "my-files" | "project-files", file: string, project?: string, agent?: string, version?: number, options?: RequestOptions): Promise<ApiResponse<MemoryFile>> {
     let path = "/api/memory/files/content";
     const _q = new URLSearchParams();
     if (scope !== undefined && scope !== null) _q.set("scope", String(scope));
@@ -3723,7 +3896,7 @@ owner is no agent's, and answers 404.
   }
 
   /** The tree without the file becomes a new version; the history is kept, so an earlier version still holds it. `base_version` is the tree version the file was read at: if the file changed since, the answer is 409 and nothing is removed. Only whoever may write the tree directly is answered, by the rule a write follows, which `can_write` on the tree says. A file the tree does not hold is 404. */
-  async deleteMemoryFile(scope: "me" | "project" | "agent", file: string, baseVersion: number, project?: string, agent?: string, options?: RequestOptions): Promise<MemoryFiles> {
+  async deleteMemoryFile(scope: "me" | "project" | "agent" | "my-files" | "project-files", file: string, baseVersion: number, project?: string, agent?: string, options?: RequestOptions): Promise<MemoryFiles> {
     let path = "/api/memory/files/content";
     const _q = new URLSearchParams();
     if (scope !== undefined && scope !== null) _q.set("scope", String(scope));
@@ -3738,7 +3911,7 @@ owner is no agent's, and answers 404.
     });
   }
 
-  async deleteMemoryFileRaw(scope: "me" | "project" | "agent", file: string, baseVersion: number, project?: string, agent?: string, options?: RequestOptions): Promise<ApiResponse<MemoryFiles>> {
+  async deleteMemoryFileRaw(scope: "me" | "project" | "agent" | "my-files" | "project-files", file: string, baseVersion: number, project?: string, agent?: string, options?: RequestOptions): Promise<ApiResponse<MemoryFiles>> {
     let path = "/api/memory/files/content";
     const _q = new URLSearchParams();
     if (scope !== undefined && scope !== null) _q.set("scope", String(scope));
@@ -3754,7 +3927,7 @@ owner is no agent's, and answers 404.
   }
 
   /** A tree keeps its last 200 versions. With `file`, the answer is only the versions in which that file changed (written, rewritten or removed), each carrying that file's entry alone in `entries`, which is empty where the file was removed. `before` is a place in the versions either way. */
-  async listMemoryHistory(scope: "me" | "project" | "agent", project?: string, agent?: string, before?: number, limit?: number, file?: string, options?: RequestOptions): Promise<ListMemoryHistoryResponse> {
+  async listMemoryHistory(scope: "me" | "project" | "agent" | "my-files" | "project-files", project?: string, agent?: string, before?: number, limit?: number, file?: string, options?: RequestOptions): Promise<ListMemoryHistoryResponse> {
     let path = "/api/memory/files/history";
     const _q = new URLSearchParams();
     if (scope !== undefined && scope !== null) _q.set("scope", String(scope));
@@ -3770,7 +3943,7 @@ owner is no agent's, and answers 404.
     });
   }
 
-  async listMemoryHistoryRaw(scope: "me" | "project" | "agent", project?: string, agent?: string, before?: number, limit?: number, file?: string, options?: RequestOptions): Promise<ApiResponse<ListMemoryHistoryResponse>> {
+  async listMemoryHistoryRaw(scope: "me" | "project" | "agent" | "my-files" | "project-files", project?: string, agent?: string, before?: number, limit?: number, file?: string, options?: RequestOptions): Promise<ApiResponse<ListMemoryHistoryResponse>> {
     let path = "/api/memory/files/history";
     const _q = new URLSearchParams();
     if (scope !== undefined && scope !== null) _q.set("scope", String(scope));

@@ -272,6 +272,7 @@ func (p *Platform) openStores(cfg Config) error {
 	if driveState == nil {
 		driveState = state.NewMemory()
 	}
+	p.fileShares = driveState
 	var driveBlobs blob.Store = blob.NewState(driveState)
 	if _, inMemory := cfg.Blobs.(*blob.Memory); cfg.Blobs != nil && !inMemory {
 		driveBlobs = cfg.Blobs

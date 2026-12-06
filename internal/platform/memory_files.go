@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"time"
 
 	saigetypes "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/orchestration/runtime"
@@ -13,6 +14,7 @@ import (
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/memory"
+	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
 )
@@ -38,6 +40,12 @@ func (p *Platform) MemoryActor(who auth.Principal) drive.Actor {
 	seer := p.Seer(who)
 	return drive.Actor{Subject: subject, Grants: func(t drive.Tree) drive.Grant {
 		switch t.Kind {
+		case drive.ProjectFilesKind:
+			project, _, err := p.ProjectRole(who, t.Project, projects.Viewer)
+			if err != nil || project.PersonalOwner != "" || t != projectFilesTree(project) {
+				return drive.Grant{}
+			}
+			return drive.Grant{Read: true, Write: who.Kind == auth.User && !project.Archived && p.MayFileIn(who, t.Project) == nil}
 		case drive.ProjectKind:
 			if !seer.MemoryOwner(memory.ProjectOwner(t.Project)) {
 				return drive.Grant{}
@@ -73,7 +81,7 @@ func (p *Platform) MayWriteMemory(ctx context.Context, who auth.Principal, t dri
 		return false
 	}
 	switch t.Kind {
-	case drive.PersonKind:
+	case drive.PersonKind, drive.PersonalFilesKind:
 		return who.Kind == auth.User && who.Subject != "" && who.Subject == t.Person
 	case drive.AgentKind:
 		if _, err := p.Catalog().Get(ctx, who.Tenant, t.Agent, 0); err != nil {
@@ -276,7 +284,7 @@ func (p *Platform) memorySearchTool(req runtime.Request) saigetypes.Tool {
 // MemoryTree resolves what a caller names: "me" is their own memory, a
 // project's is "project" with its name ("" for the workspace), an agent's
 // is "agent" with its name and, for its memory in a project, the project.
-func MemoryTree(who auth.Principal, scope, project, agent string) (drive.Tree, error) {
+func (p *Platform) MemoryTree(who auth.Principal, scope, project, agent string) (drive.Tree, error) {
 	var t drive.Tree
 	switch scope {
 	case "me":
@@ -284,6 +292,20 @@ func MemoryTree(who auth.Principal, scope, project, agent string) (drive.Tree, e
 			return drive.Tree{}, fmt.Errorf("%w: personal memory belongs to a person", memory.ErrNotFound)
 		}
 		t = drive.Person(who.Subject)
+	case "my-files":
+		if who.Kind != auth.User || project != "" || agent != "" {
+			return drive.Tree{}, memory.ErrNotFound
+		}
+		t = drive.PersonalFiles(who.Subject)
+	case "project-files":
+		if project == "" || agent != "" {
+			return drive.Tree{}, memory.ErrInvalid
+		}
+		pr, _, err := p.ProjectRole(who, project, projects.Viewer)
+		if err != nil || pr.IsRoot() || pr.PersonalOwner != "" {
+			return drive.Tree{}, drive.ErrNotFound
+		}
+		t = projectFilesTree(pr)
 	case "project":
 		if agent != "" {
 			return drive.Tree{}, fmt.Errorf("%w: a project's memory names no agent", memory.ErrInvalid)
@@ -292,12 +314,16 @@ func MemoryTree(who auth.Principal, scope, project, agent string) (drive.Tree, e
 	case "agent":
 		t = drive.Agent(project, agent)
 	default:
-		return drive.Tree{}, fmt.Errorf("%w: scope is me, project or agent", memory.ErrInvalid)
+		return drive.Tree{}, fmt.Errorf("%w: unknown file scope", memory.ErrInvalid)
 	}
 	if err := t.Valid(); err != nil {
 		return drive.Tree{}, fmt.Errorf("%w: %v", memory.ErrInvalid, err)
 	}
 	return t, nil
+}
+
+func projectFilesTree(project projects.Project) drive.Tree {
+	return drive.ProjectFiles(project.Name, project.CreatedAt.UTC().Format(time.RFC3339Nano))
 }
 
 // SearchMemory finds files in every memory tree the caller may read: their

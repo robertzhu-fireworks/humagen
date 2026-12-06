@@ -3837,6 +3837,154 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "500": {$ref: "#/components/responses/ServerError"}
+  /api/files/raw:
+    get:
+      operationId: readSavedFile
+      tags: [agents]
+      summary: Download a saved file version
+      x-permission: runs:read
+      parameters:
+        - {name: scope, in: query, required: true, schema: {type: string, enum: [my-files, project-files]}}
+        - {name: project, in: query, schema: {type: string}}
+        - {name: file, in: query, required: true, schema: {type: string}}
+        - {name: version, in: query, schema: {type: integer, minimum: 0}}
+        - {name: inline, in: query, schema: {type: string, enum: ["1"]}}
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
+    put:
+      operationId: uploadSavedFile
+      tags: [agents]
+      summary: Upload a saved file
+      x-permission: runs:write
+      parameters:
+        - {name: scope, in: query, required: true, schema: {type: string, enum: [my-files, project-files]}}
+        - {name: project, in: query, schema: {type: string}}
+        - {name: file, in: query, required: true, schema: {type: string}}
+        - {name: base_version, in: query, required: true, schema: {type: integer, minimum: 0}}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MemoryFiles"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /api/files/copy:
+    post:
+      operationId: copySavedFile
+      tags: [agents]
+      summary: Copy an exact source revision to a drive
+      x-permission: runs:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SavedFileCopyInput"}
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MemoryFiles"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /api/files/shares:
+    get:
+      operationId: listFileShares
+      tags: [agents]
+      summary: List file shares
+      x-permission: runs:read
+      parameters:
+        - {name: outgoing, in: query, schema: {type: string, enum: ["1"]}}
+        - {name: after, in: query, schema: {type: string}}
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FileShareList"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
+    post:
+      operationId: shareSavedFile
+      tags: [agents]
+      summary: Share one saved file version with a person
+      x-permission: runs:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/FileShareInput"}
+      responses:
+        "201":
+          description: The new share.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FileShare"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /api/files/shares/{id}:
+    delete:
+      operationId: revokeFileShare
+      tags: [agents]
+      summary: Revoke a file share
+      x-permission: runs:write
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "204":
+          description: The share was revoked.
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /api/files/shares/{id}/raw:
+    get:
+      operationId: readFileShare
+      tags: [agents]
+      summary: Download the shared file version
+      x-permission: runs:read
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: inline, in: query, schema: {type: string, enum: ["1"]}}
+      responses:
+        "200":
+          description: The requested result.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
   /api/memory/files:
     get:
       operationId: listMemoryFiles
@@ -3845,7 +3993,7 @@ paths:
       description: "Memory is files. A version is a whole manifest: each file's path, content hash and size. Your own tree is yours alone; a project's or an agent's is read where you see it. A tree you may not read is 404."
       x-permission: runs:read
       parameters:
-        - {name: scope, in: query, required: true, description: "me for your own memory, project for a project's, agent for an agent's.", schema: {type: string, enum: [me, project, agent]}}
+        - {name: scope, in: query, required: true, description: "Memory scopes are me, project and agent. Storage scopes are my-files and project-files.", schema: {type: string, enum: [me, project, agent, my-files, project-files]}}
         - {name: project, in: query, description: "The project. Empty is the workspace.", schema: {type: string}}
         - {name: agent, in: query, description: "The agent, for scope agent.", schema: {type: string}}
         - {name: version, in: query, description: "A version. Absent or 0 is the newest.", schema: {type: integer, minimum: 0}}
@@ -3867,7 +4015,7 @@ paths:
       summary: Read one memory file
       x-permission: runs:read
       parameters:
-        - {name: scope, in: query, required: true, description: "me for your own memory, project for a project's, agent for an agent's.", schema: {type: string, enum: [me, project, agent]}}
+        - {name: scope, in: query, required: true, description: "Memory scopes are me, project and agent. Storage scopes are my-files and project-files.", schema: {type: string, enum: [me, project, agent, my-files, project-files]}}
         - {name: project, in: query, description: "The project. Empty is the workspace.", schema: {type: string}}
         - {name: agent, in: query, description: "The agent, for scope agent.", schema: {type: string}}
         - {name: file, in: query, required: true, description: "The file's path in the tree.", schema: {type: string, maxLength: 512}}
@@ -3916,7 +4064,7 @@ paths:
       x-destructive: true
       x-idempotent: true
       parameters:
-        - {name: scope, in: query, required: true, description: "me for your own memory, project for a project's, agent for an agent's.", schema: {type: string, enum: [me, project, agent]}}
+        - {name: scope, in: query, required: true, description: "Memory scopes are me, project and agent. Storage scopes are my-files and project-files.", schema: {type: string, enum: [me, project, agent, my-files, project-files]}}
         - {name: project, in: query, description: "The project. Empty is the workspace.", schema: {type: string}}
         - {name: agent, in: query, description: "The agent, for scope agent.", schema: {type: string}}
         - {name: file, in: query, required: true, description: "The file's path in the tree.", schema: {type: string, maxLength: 512}}
@@ -3941,7 +4089,7 @@ paths:
       description: "A tree keeps its last 200 versions. With `file`, the answer is only the versions in which that file changed (written, rewritten or removed), each carrying that file's entry alone in `entries`, which is empty where the file was removed. `before` is a place in the versions either way."
       x-permission: runs:read
       parameters:
-        - {name: scope, in: query, required: true, description: "me for your own memory, project for a project's, agent for an agent's.", schema: {type: string, enum: [me, project, agent]}}
+        - {name: scope, in: query, required: true, description: "Memory scopes are me, project and agent. Storage scopes are my-files and project-files.", schema: {type: string, enum: [me, project, agent, my-files, project-files]}}
         - {name: project, in: query, description: "The project. Empty is the workspace.", schema: {type: string}}
         - {name: agent, in: query, description: "The agent, for scope agent.", schema: {type: string}}
         - {name: before, in: query, description: Versions older than this one. Absent starts at the newest., schema: {type: integer, minimum: 0}}
@@ -14889,15 +15037,56 @@ components:
           description: What the person who wrote it is called, their name, else their handle, never a subject that holds an address. `by` is the subject.
           type: string
         at: {type: string, format: date-time}
+    SavedFileCopyInput:
+      type: object
+      required: [scope, file, base_version, source]
+      properties:
+        scope: {type: string, enum: [my-files, project-files]}
+        project: {type: string}
+        file: {type: string}
+        base_version: {type: integer, minimum: 0}
+        source:
+          type: object
+          required: [kind, file]
+          properties:
+            kind: {type: string, enum: [working-file, scratchpad, artifact, my-files, project-files]}
+            thread: {type: string}
+            project: {type: string}
+            file: {type: string}
+            version: {type: integer, minimum: 1}
+            revision: {type: string}
+    FileShare:
+      type: object
+      required: [id, owner, recipient, file, version]
+      properties:
+        id: {type: string}
+        owner: {type: string}
+        recipient: {type: string}
+        file: {type: string}
+        version: {type: integer, minimum: 1}
+    FileShareInput:
+      type: object
+      required: [recipient, file, version]
+      properties:
+        recipient: {type: string}
+        file: {type: string}
+        version: {type: integer, minimum: 1}
+    FileShareList:
+      type: object
+      required: [shares, next]
+      properties:
+        shares: {type: array, items: {$ref: "#/components/schemas/FileShare"}}
+        next: {type: string}
     DriveTree:
       description: A versioned memory or working-files tree. Project "" is the workspace.
       type: object
       required: [kind]
       properties:
-        kind: {type: string, enum: [person, project, agent, conversation, files]}
+        kind: {type: string, enum: [person, project, agent, conversation, files, personal-files, project-files]}
         person: {type: string}
         project: {type: string}
         agent: {type: string}
+        generation: {type: string, description: The creation identity of the owning project.}
         thread:
           description: The conversation a memory or working-files tree belongs to.
           type: string
@@ -14993,7 +15182,7 @@ components:
       additionalProperties: false
       required: [scope, file, content, base_version]
       properties:
-        scope: {type: string, enum: [me, project, agent]}
+        scope: {type: string, enum: [me, project, agent, my-files, project-files]}
         project: {type: string}
         agent: {type: string}
         file: {description: "The file's path in the tree.", type: string, maxLength: 512}
@@ -15004,7 +15193,7 @@ components:
       additionalProperties: false
       required: [scope, version]
       properties:
-        scope: {type: string, enum: [me, project, agent]}
+        scope: {type: string, enum: [me, project, agent, my-files, project-files]}
         project: {type: string}
         agent: {type: string}
         version: {type: integer, minimum: 1}
@@ -15013,7 +15202,7 @@ components:
       additionalProperties: false
       required: [scope, decision]
       properties:
-        scope: {type: string, enum: [me, project, agent]}
+        scope: {type: string, enum: [me, project, agent, my-files, project-files]}
         project: {type: string}
         agent: {type: string}
         decision: {type: string, enum: [approve, discard]}
@@ -22819,11 +23008,24 @@ components:
     Upload:
       type: object
       additionalProperties: false
-      required: [name, data]
+      required: [name]
+      oneOf:
+        - required: [data]
+        - required: [saved]
       properties:
         name: {type: string, minLength: 1, maxLength: 512}
         data: {type: string, contentEncoding: base64, writeOnly: true, description: "Base64-encoded file bytes, at most 25 MiB decoded across the request."}
         kind: {type: string, description: "Optional expected content kind, checked against sniffed bytes."}
+        saved: {$ref: "#/components/schemas/SavedAttachment"}
+    SavedAttachment:
+      type: object
+      description: A saved revision or an active share. Humagen verifies access and copies its exact bytes to the message at send time.
+      properties:
+        scope: {type: string, enum: [my-files, project-files]}
+        project: {type: string}
+        file: {type: string}
+        version: {type: integer, minimum: 1}
+        share: {type: string}
     ContentBlock:
       description: |
         One block of a message: text; a mention of an agent or a person a
