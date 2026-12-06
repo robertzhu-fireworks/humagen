@@ -399,7 +399,7 @@ function Gallery() {
           <Storage
             signal={0}
             agents={["lead", "billing", "oncall", "releaser"]}
-            projects={["Launch"]}
+            projects={[{ name: "Launch", title: "Launch" }]}
             canDelete
             via={files}
             onOpenRun={() => {}}

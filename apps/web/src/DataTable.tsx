@@ -16,6 +16,7 @@ export type Column<T> = {
   /** Hidden below this breakpoint, so a phone keeps what matters. */
   hide?: "sm" | "md" | "lg";
   className?: string;
+  headingClassName?: string;
 };
 
 const hidden = {
@@ -54,6 +55,7 @@ export function DataTable<T>({
   link,
   control,
   controlLabel = "Actions",
+  selection,
 }: {
   label: string;
   rows: T[];
@@ -64,18 +66,25 @@ export function DataTable<T>({
   /** A control at the end of each row, above the row's link. */
   control?: (row: T) => ReactNode;
   controlLabel?: string;
+  selection?: {
+    header: ReactNode;
+    row: (row: T) => ReactNode;
+    selected: (row: T) => boolean;
+  };
 }) {
   const [first, ...rest] = columns;
   if (!first) return null;
-  const cell = `${rowFill} px-4 py-3 transition-colors group-hover:bg-aui-hover group-data-[current=true]:bg-aui-hover first:rounded-l-aui-lg last:rounded-r-aui-lg`;
+  const cell = `${rowFill} px-4 py-3 transition-colors group-hover:bg-aui-hover group-data-[current=true]:bg-aui-hover group-data-[selected=true]:bg-aui-hover first:rounded-l-aui-lg last:rounded-r-aui-lg`;
   return (
     <Table aria-label={label} className="border-separate border-spacing-y-1.5 text-aui-sm">
       <TableHeader className="[&_tr]:border-0">
         <TableRow className="border-0 hover:bg-transparent">
+          {selection && <TableHead className="w-11 px-0">{selection.header}</TableHead>}
           {columns.map((c) => (
             <TableHead
               key={c.name}
-              className={`h-6 px-4 font-normal text-aui-2xs text-aui-muted ${c.hide ? hidden[c.hide] : ""} ${c.className ?? ""}`}
+              scope="col"
+              className={`h-6 px-4 font-normal text-aui-2xs text-aui-muted ${c.hide ? hidden[c.hide] : ""} ${c.className ?? ""} ${c.headingClassName ?? ""}`}
             >
               {c.name}
             </TableHead>
@@ -94,8 +103,14 @@ export function DataTable<T>({
             <TableRow
               key={rowKey(row)}
               data-current={to.current ? "true" : undefined}
+              data-selected={selection?.selected(row) ? "true" : undefined}
               className="group relative border-0 hover:bg-transparent"
             >
+              {selection && (
+                <TableCell className={`${cell} relative z-10 w-11 !p-0`}>
+                  {selection.row(row)}
+                </TableCell>
+              )}
               <TableCell
                 className={`${cell} w-full max-w-0 ${endOf(rest, !!control)} ${first.className ?? ""}`}
               >
