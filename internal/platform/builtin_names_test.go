@@ -12,7 +12,7 @@ import (
 )
 
 func TestBuiltinNamesAndReviewGrants(t *testing.T) {
-	want := []string{"humagen-writer", "humagen-analyst", "code-reviewer", "security-reviewer", "architect-reviewer", "qa-reviewer", "skill-runner", "approver"}
+	want := []string{"humagen-writer", "humagen-analyst", "code-reviewer", "security-reviewer", "architect-reviewer", "qa-reviewer", "skill-runner", "approver", "humagen-coder"}
 	if !slices.Equal(platform.Builtins(), want) {
 		t.Fatalf("builtins = %v, want %v", platform.Builtins(), want)
 	}
@@ -24,7 +24,7 @@ func TestBuiltinNamesAndReviewGrants(t *testing.T) {
 	if err := p.EnsureBuiltins(context.Background(), "acme"); err != nil {
 		t.Fatal(err)
 	}
-	install(t, p, "acme", "humagen/core", "humagen/review")
+	install(t, p, "acme", "humagen/core", "humagen/review", "humagen/code")
 	revs, _, err := p.AgentDirectory(context.Background(), "acme", wire.Page{Size: 100})
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestBuiltinReviewGrantsFollowThePlatform(t *testing.T) {
 	if err := p.EnsureBuiltins(ctx, "acme"); err != nil {
 		t.Fatal(err)
 	}
-	install(t, p, "acme", "humagen/core", "humagen/review")
+	install(t, p, "acme", "humagen/core", "humagen/review", "humagen/code")
 	for _, name := range platform.Builtins()[3:] {
 		r, err := p.Agents.Get(ctx, "acme", name, 0)
 		if err != nil {
@@ -153,7 +153,7 @@ func TestBuiltinCompatibilitySurvivesRestart(t *testing.T) {
 			t.Fatal(err)
 		}
 		// A workspace from before the store has every package.
-		install(t, p, "acme", "humagen/core", "humagen/review")
+		install(t, p, "acme", "humagen/core", "humagen/review", "humagen/code")
 		pinned, err := p.Agents.Get(ctx, "acme", "warp-analyst", original.Rev)
 		if err != nil || pinned.Hash != original.Hash || pinned.Spec.SystemPrompt != original.Spec.SystemPrompt {
 			t.Fatalf("saved revision changed: %+v, %v", pinned, err)
