@@ -68,6 +68,7 @@ import {
 } from "./BangCommand.tsx";
 import { agentShown, brandShown } from "./branding.ts";
 import { Composer, type ComposerSeed } from "./Composer.tsx";
+import { ComposerFooter } from "./ComposerFooter.tsx";
 import { type ConversationForkActions, ConversationForkPanels } from "./ConversationForkPanels.tsx";
 import { ConversationInfo, ConversationPage } from "./ConversationShell.tsx";
 import { Reference } from "./cards.tsx";
@@ -114,7 +115,7 @@ import {
 import { SessionDetailsProvider } from "./SessionDetails.tsx";
 import { sessionFiles, sessionProgress } from "./SessionPanel.tsx";
 import { OriginButton, referenceOfPlace, SessionPlace, usePlace } from "./SessionPlace.tsx";
-import { ComposerFooter, SessionUsageButton } from "./SessionUsage.tsx";
+import { SessionUsageButton } from "./SessionUsage.tsx";
 import { type SessionView, SessionViews, useUnavailableViews } from "./SessionViews.tsx";
 import { ShareDialog } from "./Share.tsx";
 import { offersSideThread } from "./SideThread.tsx";
