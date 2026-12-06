@@ -312,6 +312,51 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       },
     },
     {
+      name: "sessions-agent-alignment",
+      path: "/sessions",
+      act: async (page) => {
+        await page.route("**/api/sessions?*", async (route) => {
+          const response = await route.fetch();
+          const json = await response.json();
+          const rows = json.sessions ?? [];
+          if (rows[1]) rows[1] = { ...rows[1], agent: "legacy-worker" };
+          await route.fulfill({ response, json });
+        });
+        await page.reload();
+        const table = page.getByRole("table", { name: "Sessions" });
+        await table.getByRole("row").nth(2).waitFor();
+        if ((page.viewportSize()?.width ?? 0) >= 640) {
+          const legacy = table.getByText("Legacy Worker", { exact: true });
+          await legacy.waitFor();
+          const labelX = await legacy.evaluate((element) => element.getBoundingClientRect().left);
+          const headingX = await table
+            .locator("thead th")
+            .filter({ hasText: /^Agent$/ })
+            .evaluate((element) => {
+              const range = document.createRange();
+              range.selectNodeContents(element);
+              return range.getBoundingClientRect().left;
+            });
+          assert.ok(
+            Math.abs(headingX - labelX) <= 1,
+            `Agent heading starts at ${headingX}px and agent names at ${labelX}px`,
+          );
+        }
+      },
+    },
+    {
+      name: "sessions-selection",
+      path: "/sessions",
+      act: async (page) => {
+        const table = page.getByRole("table", { name: "Sessions" });
+        await table.getByRole("checkbox", { name: "Select All Loaded", exact: true }).check();
+        await page
+          .getByRole("toolbar", { name: "Session selection" })
+          .getByText(/ selected$/)
+          .waitFor();
+      },
+    },
+    {
       name: "alerts",
       path: "/alerts",
       act: async (page) => {
@@ -576,6 +621,70 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       },
     },
     {
+      name: "artifacts-storage",
+      path: "/artifacts",
+      act: async (page) => {
+        const personal = "personal-0123456789abcdef0123456789abcdef";
+        await page.route("**/api/artifacts?*", (route) =>
+          route.fulfill({
+            json: {
+              artifacts: [
+                { title: "Release notes.md", project: personal, size: 36 * 1024, version: 7 },
+                { title: "Launch plan.md", project: "Launch", size: 2 * 1024, version: 1 },
+              ].map((artifact, index) => ({
+                ...artifact,
+                id: `example-artifact-${index}`,
+                created_at: new Date(Date.now() - index * 60 * 60_000).toISOString(),
+                created_by: "dev",
+                agent: "screens-writer",
+                kind: "code",
+                mime: "text/markdown",
+                run: ids.work.id,
+                thread: ids.work.id,
+                sha256: "a".repeat(64),
+              })),
+              next: null,
+            },
+          }),
+        );
+        await page.route("**/api/storage", (route) =>
+          route.fulfill({
+            json: {
+              used_bytes: 38 * 1024,
+              count: 8,
+              limit_bytes: null,
+              by_project: [
+                { name: "Launch", bytes: 2 * 1024, count: 1 },
+                { name: personal, bytes: 36 * 1024, count: 7 },
+              ],
+              by_agent: [],
+            },
+          }),
+        );
+        await page.reload();
+        const summary = page.getByTestId("storage-use");
+        await summary.scrollIntoViewIfNeeded();
+        const projects = summary.getByRole("list", { name: "Storage by project" });
+        await projects.waitFor();
+        await projects
+          .getByRole("listitem")
+          .first()
+          .getByText("Personal", { exact: true })
+          .waitFor();
+        assert.equal(await projects.getByText(personal, { exact: true }).count(), 0);
+        assert.equal(await summary.getByRole("meter").count(), 0);
+      },
+    },
+    {
+      name: "workspace-settings",
+      path: "/settings/workspace",
+      act: async (page) => {
+        await page.getByRole("heading", { name: "Workspace", exact: true }).waitFor();
+        await page.getByRole("heading", { name: "Agent assignments", exact: true }).waitFor();
+        assert.equal(await page.getByText("Your workspace, your infrastructure").count(), 0);
+      },
+    },
+    {
       name: "settings",
       path: "/settings/appearance",
       act: async (page) => {
@@ -834,6 +943,23 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         await dressSources(page, ids.work.id);
         await resizeSidebar(page);
         await page.evaluate(() => localStorage.removeItem("humagen.sidebar.width"));
+      },
+    },
+    {
+      name: "sidebar-selection",
+      path: session,
+      act: async (page) => {
+        await readySession(page);
+        await dressSources(page, ids.work.id);
+        const recents = page.getByRole("list", { name: defaultCopy.sidebar.recents, exact: true });
+        const links = recents.locator("a[data-thread-row]");
+        await links.nth(2).waitFor();
+        await links.first().click({ modifiers: ["Shift"] });
+        await links.nth(2).click({ modifiers: ["Shift"] });
+        await page
+          .getByRole("toolbar", { name: "Session selection" })
+          .getByText("3 selected")
+          .waitFor();
       },
     },
     {

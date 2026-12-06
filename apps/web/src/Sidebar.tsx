@@ -35,7 +35,15 @@ import {
   ZapIcon,
 } from "@humagen/render-web";
 import { Separator } from "@humagen/render-web/ui/separator";
-import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  lazy,
+  type MouseEvent,
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   coworking,
   type Me,
@@ -63,7 +71,9 @@ import { useMarks } from "./marks.ts";
 import { ConversationPeek, PeekCard, usePeek } from "./RowPreview.tsx";
 import { type Standing, useRecents, useRecentsRow } from "./recents.ts";
 import { href, type Route, type Page as RoutePage } from "./route.ts";
+import type { BulkSessionAction } from "./SessionBulkControls.tsx";
 import { type Alert, holdsAnAlertOnly, openAlert, orderAlerts } from "./sessionCenter.ts";
+import { useSessionSelection } from "./sessionSelection.ts";
 import { Avatar, workspaceSettingsRoute } from "./settingsLinks.tsx";
 import {
   applySidebarWidth,
@@ -78,6 +88,7 @@ import {
   dropPointerFocus,
   type Flash,
   FlashNote,
+  menuRow,
   Popover,
   SkeletonRows,
   useFlash,
@@ -143,6 +154,12 @@ export function SidebarItem({
   );
   return open ? link : <Tooltip label={label}>{link}</Tooltip>;
 }
+
+const SessionBulkControls = lazy(() =>
+  import("./SessionBulkControls.tsx").then(({ SessionBulkControls }) => ({
+    default: SessionBulkControls,
+  })),
+);
 
 const Item = SidebarItem;
 
@@ -418,6 +435,7 @@ function TaskRow({
   onRename,
   onArchive,
   onDelete,
+  bulk,
   flash = null,
 }: {
   task: ThreadSummary;
@@ -441,6 +459,15 @@ function TaskRow({
   onArchive?: (on: boolean) => void;
   /** Asks an admin to delete it. */
   onDelete?: () => void;
+  bulk?: {
+    active: boolean;
+    checked: boolean;
+    busy: boolean;
+    pick: (shift: boolean) => void;
+    remember: () => void;
+    all: () => void;
+    clear: () => void;
+  };
   flash?: Flash | null;
 }) {
   const title = task.title || "Untitled conversation";
@@ -467,6 +494,20 @@ function TaskRow({
     // A row that is saying something sits over its neighbours and over the
     // section's label, which sticks above the first row, so the note shows.
     <li className={`group/task relative humagen-enter ${flash ? "z-20" : ""}`}>
+      {bulk?.active && (
+        <label className="absolute inset-y-0 left-0 z-10 flex w-11 cursor-pointer items-center justify-center">
+          <input
+            type="checkbox"
+            checked={bulk.checked}
+            disabled={bulk.busy}
+            aria-label={defaultCopy.sessionSelection.select(title)}
+            className="size-4 accent-aui-accent"
+            onChange={(event) =>
+              bulk.pick("shiftKey" in event.nativeEvent && event.nativeEvent.shiftKey === true)
+            }
+          />
+        </label>
+      )}
       {renaming ? (
         <input
           // biome-ignore lint/a11y/noAutofocus: rename is asked for from the menu
@@ -489,18 +530,36 @@ function TaskRow({
         <a
           href={to}
           onClick={(e) => {
-            // A modified click opens it in a new tab, as any link does.
-            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            if (e.button !== 0 || e.altKey) return;
+            if (bulk && (e.shiftKey || bulk.active)) {
+              e.preventDefault();
+              if (!bulk.busy) bulk.pick(e.shiftKey);
+              return;
+            }
+            if (e.metaKey || e.ctrlKey || e.shiftKey) return;
             e.preventDefault();
+            bulk?.remember();
             onSelect();
           }}
-          {...peek.bind}
+          onKeyDown={(e) => {
+            if (!bulk || bulk.busy) return;
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
+              e.preventDefault();
+              bulk.all();
+            }
+            if (bulk.active && e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              bulk.clear();
+            }
+          }}
+          {...(!bulk?.active ? peek.bind : {})}
           aria-describedby={description || undefined}
           data-thread-row={task.id}
           aria-current={current ? "page" : undefined}
           // The first line keeps the width the menu button takes at its end, so a title
           // is cut at the same place at rest and under the pointer.
-          className={rowLink}
+          className={`${rowLink} ${bulk?.active ? "!pl-11" : ""} ${bulk?.checked ? "!bg-aui-hover ring-1 ring-inset ring-aui-accent/55" : ""}`}
         >
           <span
             data-standing={unread ? "unread" : undefined}
@@ -541,7 +600,7 @@ function TaskRow({
           {statusText}
         </span>
       )}
-      {hasMenu && !renaming && (
+      {hasMenu && !renaming && !bulk?.active && (
         <div
           ref={actions}
           data-pin-thread={task.id}
@@ -1231,6 +1290,7 @@ export function Sidebar({
   const currentThread = openRow ? known.get(openRow) : undefined;
   if (
     currentThread &&
+    !gone.has(currentThread.id) &&
     !pinnedSet.has(currentThread.id) &&
     !archivedSet.has(currentThread.id) &&
     !unpinned.some((thread) => thread.id === currentThread.id)
@@ -1241,6 +1301,26 @@ export function Sidebar({
   // section above Pinned; Recent is the rest.
   const participatedRows = unpinned.filter((t) => t.joined);
   const recentRows = unpinned.filter((t) => !t.joined);
+  const bulkAllowed = view === "flat" || view === "recents";
+  const bulkScope = JSON.stringify([who.subject, view, agent, standing]);
+  const bulkRows =
+    view === "recents"
+      ? recentGroups(recentRows, new Date(now)).flatMap((group) => group.items)
+      : recentRows;
+  const bulk = useSessionSelection(bulkAllowed ? bulkRows.map((t) => t.id) : [], bulkScope);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkOpened, setBulkOpened] = useState(false);
+  const actInRecents: BulkSessionAction = async (action, id, destination) => {
+    if (action === "pin") await onPin(id, true);
+    else if (action === "move" && destination !== undefined) await coworking.move(id, destination);
+    else if (action === "delete") {
+      await coworking.archive(id, true);
+      setGone((ids) => new Set(ids).add(id));
+    } else if (action === "archive" || action === "restore") {
+      await setArchivedMark(id, action === "archive");
+    }
+    if ((action === "archive" || action === "delete") && openRow === id) go({ page: "new" });
+  };
   // Opening a conversation reads it, and so does staying in it while it moves.
   const selectedUpdated = (selected ? known.get(selected) : undefined)?.updated_at;
   // Its time first becoming known is not an update when it is no later than
@@ -1283,7 +1363,7 @@ export function Sidebar({
     recentRows,
     projects.slice(0, 12).map((p) => p.name),
   );
-  const row = (t: ThreadSummary, opts: { pinned?: boolean } = {}) => (
+  const row = (t: ThreadSummary, opts: { pinned?: boolean; selectable?: boolean } = {}) => (
     <TaskRow
       key={t.id}
       task={t}
@@ -1307,6 +1387,19 @@ export function Sidebar({
       onRename={can("runs:write") ? (title) => rename(t, title) : undefined}
       onArchive={canPin ? (on) => toggleArchive(t, on) : undefined}
       onDelete={can("runs:write") ? () => remove(t) : undefined}
+      bulk={
+        opts.selectable
+          ? {
+              active: bulk.active,
+              checked: bulk.picked.includes(t.id),
+              busy: bulkBusy,
+              pick: (shift) => bulk.select(t.id, shift),
+              remember: () => bulk.remember(t.id),
+              all: bulk.selectAll,
+              clear: bulk.clear,
+            }
+          : undefined
+      }
       flash={flashed === t.id ? flash : null}
     />
   );
@@ -1530,8 +1623,20 @@ export function Sidebar({
                       </>
                     }
                   >
-                    {() => (
+                    {(close) => (
                       <div className="aui-scroll flex max-h-[60vh] flex-col overflow-y-auto">
+                        {bulkAllowed && recentRows.length > 0 && !bulk.active && (
+                          <button
+                            type="button"
+                            className={menuRow()}
+                            onClick={() => {
+                              close();
+                              bulk.start();
+                            }}
+                          >
+                            <ListChecksIcon size={16} /> {defaultCopy.sessionSelection.start}
+                          </button>
+                        )}
                         <Choices<ListView>
                           title="View"
                           value={view}
@@ -1590,6 +1695,29 @@ export function Sidebar({
               >
                 {view === "archived" ? defaultCopy.sidebar.archived : defaultCopy.sidebar.recent}
               </Label>
+              {bulkAllowed && (bulk.active || bulkOpened) && (
+                <div hidden={!recentsFold.open} className="sticky top-0 z-[12] mx-2 bg-aui-bg">
+                  <Suspense fallback={null}>
+                    <SessionBulkControls
+                      key={bulkScope}
+                      visible={bulk.active && recentRows.length > 0}
+                      picked={bulk.picked}
+                      all={bulk.all}
+                      projects={projects}
+                      canWrite={can("runs:write")}
+                      canPin={canPin}
+                      onAll={bulk.selectAll}
+                      onClear={bulk.clear}
+                      onComplete={bulk.complete}
+                      onBusy={(busy) => {
+                        if (busy) setBulkOpened(true);
+                        setBulkBusy(busy);
+                      }}
+                      act={actInRecents}
+                    />
+                  </Suspense>
+                </div>
+              )}
               {note && (
                 <p
                   role="status"
@@ -1652,7 +1780,7 @@ export function Sidebar({
                         : "Your sessions appear here. Start with New."}
                   </li>
                 )}
-                {view === "flat" && recentRows.map((t) => row(t))}
+                {view === "flat" && recentRows.map((t) => row(t, { selectable: true }))}
                 {view === "recents" &&
                   recentGroups(recentRows, new Date(now)).map((g, i) => (
                     <li
@@ -1665,7 +1793,7 @@ export function Sidebar({
                       {g.day !== "today" && (
                         <p className="px-2.5 pb-1 text-aui-xs text-aui-muted">{g.label}</p>
                       )}
-                      <ul>{g.items.map((t) => row(t))}</ul>
+                      <ul>{g.items.map((t) => row(t, { selectable: true }))}</ul>
                     </li>
                   ))}
                 {view === "archived" &&

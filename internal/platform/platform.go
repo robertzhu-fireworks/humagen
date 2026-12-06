@@ -103,6 +103,7 @@ import (
 	"github.com/urmzd/humagen/pkg/scratchpads"
 	"github.com/urmzd/humagen/pkg/sessionlinks"
 	"github.com/urmzd/humagen/pkg/sourcelinks"
+	"github.com/urmzd/humagen/pkg/spec"
 	"github.com/urmzd/humagen/pkg/speech"
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/threads"
@@ -116,6 +117,8 @@ var ErrForbidden = errors.New("platform: forbidden")
 // Config is what a running platform needs. Nothing here reads the environment,
 // so a test can build a second platform in the same process.
 type Config struct {
+	// SessionAccess holds the configured application read policy by tenant.
+	SessionAccess map[string]*spec.SessionAccess
 	// PublicURL is the configured canonical console URL for trusted backlinks.
 	// It is not an input accepted from an agent or webhook.
 	PublicURL string

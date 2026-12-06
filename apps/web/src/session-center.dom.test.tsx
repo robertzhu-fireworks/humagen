@@ -5,7 +5,8 @@ import { AlertsPage } from "./AlertsPage.tsx";
 import { ItemCard } from "./cards.tsx";
 import { stubFetch } from "./dom.ts";
 import { unreadPrefs } from "./preferences.ts";
-import { HomeStarted, SessionsPage, useSessionAttention } from "./SessionCenter.tsx";
+import { HomeStarted, useSessionAttention } from "./SessionCenter.tsx";
+import { SessionsPage } from "./SessionsPage.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import type { AgentSessionSummary, Alert } from "./sessionCenter.ts";
 

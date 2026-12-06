@@ -499,7 +499,14 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if err != nil {
 		return err
 	}
+	sessionAccess := make(map[string]*spec.SessionAccess)
+	for _, workspace := range file.cfg.Platforms {
+		if access := workspace.Spec.Workspace.SessionAccess; access != nil {
+			sessionAccess[workspace.Metadata.Name] = access
+		}
+	}
 	cfg := platform.Config{
+		SessionAccess:  sessionAccess,
 		PublicURL:      *publicURL,
 		GitHubLinks:    spec.GitHubLinksPublished(*githubLinks, *authMode, *publicURL),
 		ConnectionAuth: connectionAuth,

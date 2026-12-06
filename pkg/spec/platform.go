@@ -44,6 +44,12 @@ type PlatformSpec struct {
 	Branding Branding `json:"branding,omitzero"`
 }
 
+// SessionAccess requires a session's creator or a named governor for reads.
+type SessionAccess struct {
+	// Admins lists exact, stable user subjects that may read by exception.
+	Admins []string `json:"admins,omitempty"`
+}
+
 // Workspace is the workspace's settings and its project tree. A field left
 // out is left to the console; a field set here is applied at every start.
 type Workspace struct {
@@ -109,6 +115,8 @@ type Workspace struct {
 	// PersonCredentials is what people may give for the tools that take
 	// their own credential.
 	PersonCredentials *PersonCredentials `json:"person_credentials,omitempty"`
+	// SessionAccess limits application reads of sessions in this workspace.
+	SessionAccess *SessionAccess `json:"session_access,omitempty"`
 	// ReleaseNotes posts what each release of humagen brings in the
 	// workspace's own inbox, from humagen: the breaking changes and features
 	// the changelog lists for the release this process runs, once a
@@ -1024,6 +1032,15 @@ func (p Platform) check(kinds Kinds) error {
 		return fmt.Errorf("%s: metadata.name is the tenant: lowercase letters, digits and dashes", where)
 	}
 	sp := p.Spec
+	if access := sp.Workspace.SessionAccess; access != nil {
+		seen := map[string]bool{}
+		for _, subject := range access.Admins {
+			if subject == "" || subject != strings.TrimSpace(subject) || subject == "*" || seen[subject] {
+				return fmt.Errorf("%s: workspace.session_access.admins needs unique, exact user subjects", where)
+			}
+			seen[subject] = true
+		}
+	}
 	if h := sp.Workspace.History; h != nil && h.Mode != "" && h.Mode != "recent" && h.Mode != "none" {
 		return fmt.Errorf("%s: workspace.history.mode is recent or none", where)
 	}

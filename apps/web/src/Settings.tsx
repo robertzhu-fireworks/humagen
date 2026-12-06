@@ -338,25 +338,17 @@ export function Settings({
                 {/* Not a description of the page: why every control on it is off. */}
                 {!canAdmin && <p className={pageLede}>Only an admin can change these.</p>}
               </header>
-              <section className="flex items-start gap-3 rounded-aui-lg border border-aui-border bg-aui-surface p-4">
-                <ServerIcon size={20} className="mt-0.5 shrink-0 text-aui-muted" />
-                <div className="min-w-0">
-                  <h2 className="text-aui-sm font-medium">
-                    {defaultCopy.preferences.ownershipTitle}
-                  </h2>
-                  <p className="mt-1 text-aui-xs leading-5 text-aui-muted">
-                    {defaultCopy.preferences.ownershipDescription}
-                  </p>
-                </div>
-              </section>
               {!workspace ? null : (
                 <>
-                  <section>
+                  <section aria-labelledby="agent-assignments">
+                    <h2 id="agent-assignments" className="mb-3 font-medium text-aui-base">
+                      Agent assignments
+                    </h2>
                     <SettingsFormRow
                       id="workspace-title-agent"
                       label="Title agent"
                       icon={<BotIcon size={18} />}
-                      description="After a conversation's first turn, this agent is asked to name it. It needs a real model: nothing happens on the offline provider."
+                      description="Names a session after its first turn."
                     >
                       <NativeSelect
                         id="workspace-title-agent"
@@ -380,7 +372,7 @@ export function Settings({
                       id="workspace-memory-agent"
                       label="Memory agent"
                       icon={<BrainIcon size={18} />}
-                      description="After each turn, this agent is asked what the answering agent should remember. What it writes is shown on that agent's Memory tab, where anyone who can edit the agent can remove it."
+                      description="Suggests what an agent should remember after each turn."
                     >
                       <NativeSelect
                         id="workspace-memory-agent"
@@ -417,7 +409,7 @@ export function Settings({
                       id="workspace-triage-agent"
                       label={triageWords.setting}
                       icon={<BellIcon size={18} />}
-                      description={triageWords.settingDescription}
+                      description="Suggests a cause, severity and next step for new alerts."
                     >
                       <NativeSelect
                         id="workspace-triage-agent"
