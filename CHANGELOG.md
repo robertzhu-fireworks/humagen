@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.260.1 -->
+## 0.260.1 (2026-12-06)
+
+### Bug Fixes
+
+- **migrate**: preserve legacy Postgres tables during upgrade (#770) ([bd36970](https://github.com/urmzd/humagen/commit/bd36970a884ea4836755f1b4e275d7608e25436e))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.260.0...v0.260.1)
+
+
 <!-- sr:release 0.260.0 -->
 ## 0.260.0 (2026-12-06)
 
