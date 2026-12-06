@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ArtifactThumb } from "./ArtifactThumb.tsx";
 import { ApiError } from "./api.ts";
 import { AgentTag, ItemCard, itemGrid, Tag } from "./cards.tsx";
+import { type ProjectRef, readableProject } from "./projects.ts";
 import {
   bytes,
   contentUrl,
@@ -41,31 +42,69 @@ const words = defaultCopy.artifactsPage;
 /** The tiles' marks, in the order of the starters in the copy. */
 const starterIcons = [FileIcon, LayersIcon, ColumnsIcon, ScrollTextIcon];
 
+function artifactCount(count: number): string {
+  return `${count} ${count === 1 ? "artifact" : "artifacts"}`;
+}
+
 /** How much is stored, against the limit when there is one, and where it is. */
-export function StorageUsed({ use }: { use: StorageUse }) {
-  const top = [...use.by_project].sort((a, b) => b.bytes - a.bytes).slice(0, 4);
+export function StorageUsed({
+  use,
+  projectLabel = readableProject,
+}: {
+  use: StorageUse;
+  projectLabel?: (name: string) => string;
+}) {
+  const top = use.by_project
+    .map((project) => ({ ...project, label: projectLabel(project.name) }))
+    .sort(
+      (a, b) => b.bytes - a.bytes || a.label.localeCompare(b.label) || a.name.localeCompare(b.name),
+    )
+    .slice(0, 4);
+  const label = `Stored, ${artifactCount(use.count)}`;
   return (
     <section
+      aria-label="Artifact storage"
       data-testid="storage-use"
-      className="grid grid-cols-1 gap-x-10 gap-y-5 border-[var(--humagen-rule)] border-y py-5 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+      className="grid min-w-0 grid-cols-1 gap-x-10 gap-y-4 border-[var(--humagen-rule)] border-y py-4 @3xl:grid-cols-2"
     >
-      <UsageMeter
-        size="header"
-        label={`Stored, ${use.count} ${use.count === 1 ? "artifact" : "artifacts"}`}
-        spent={use.used_bytes}
-        limit={use.limit_bytes}
-        format={bytes}
-        testId="storage-meter"
-      />
+      {use.limit_bytes && use.limit_bytes > 0 ? (
+        <UsageMeter
+          size="header"
+          label={label}
+          spent={use.used_bytes}
+          limit={use.limit_bytes}
+          format={bytes}
+          testId="storage-meter"
+        />
+      ) : (
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <p className="text-aui-xs text-aui-muted">{label}</p>
+          <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <span className="humagen-display font-semibold text-aui-xl tabular-nums">
+              {bytes(use.used_bytes)}
+            </span>
+            <span className="text-aui-xs text-aui-muted">No limit</span>
+          </p>
+        </div>
+      )}
       {top.length > 0 && (
-        <ul className="flex flex-col gap-2" aria-label="Storage by project">
-          {top.map((p) => (
-            <li key={p.name} className="flex items-baseline justify-between gap-3 text-aui-sm">
-              <span className="min-w-0 truncate text-aui-fg">
-                {p.name || defaultCopy.projects.companyName}
+        <ul
+          className="min-w-0 self-start divide-y divide-aui-border"
+          aria-label="Storage by project"
+        >
+          {top.map((project) => (
+            <li
+              key={project.name}
+              className="grid min-w-0 grid-cols-[minmax(0,1fr)_4.5rem_6rem] items-baseline gap-x-2 py-2 first:pt-0 last:pb-0"
+            >
+              <span className="min-w-0 truncate text-aui-sm" title={project.label}>
+                {project.label}
               </span>
-              <span className="shrink-0 text-aui-xs tabular-nums text-aui-muted">
-                {bytes(p.bytes)}, {p.count} {p.count === 1 ? "artifact" : "artifacts"}
+              <span className="text-right text-aui-xs tabular-nums text-aui-muted">
+                {bytes(project.bytes)}
+              </span>
+              <span className="text-right text-aui-xs tabular-nums text-aui-muted">
+                {artifactCount(project.count)}
               </span>
             </li>
           ))}
@@ -117,8 +156,10 @@ export function StoredDetail({
   onOpenRun,
   onOpenThread,
   onOpenArtifact,
+  projectLabel = readableProject,
 }: {
   file: Stored;
+  projectLabel?: (name: string) => string;
   /** Every version, newest first. Null while they are being fetched. */
   versions: Stored[] | null;
   canDelete: boolean;
@@ -151,7 +192,7 @@ export function StoredDetail({
               <AgentMark name={file.agent} size={12} />
               {file.agent}
             </span>
-            {file.project && <span>{file.project}</span>}
+            {file.project && <span>{projectLabel(file.project)}</span>}
             <time dateTime={file.created_at}>{ago(file.created_at)}</time>
           </p>
         </div>
@@ -279,8 +320,10 @@ export function StoredList({
   state,
   narrowed,
   onSelect,
+  projectLabel = readableProject,
 }: {
   files: Stored[];
+  projectLabel?: (name: string) => string;
   selected: string | null;
   state: "ready" | "loading" | "failed";
   /** A filter or a search is on, so an empty list is "no match", not "nothing yet". */
@@ -320,7 +363,7 @@ export function StoredList({
               <>
                 <Tag>{kindWord[f.kind]}</Tag>
                 <AgentTag name={f.agent} />
-                {f.project && <Tag>{f.project}</Tag>}
+                {f.project && <Tag>{projectLabel(f.project)}</Tag>}
                 <Tag>v{f.version}</Tag>
                 <Tag>{bytes(f.size)}</Tag>
               </>
@@ -342,6 +385,7 @@ export function Storage({
   signal,
   agents,
   projects,
+  workspaceName,
   canDelete,
   onOpenRun,
   onOpenThread,
@@ -359,7 +403,8 @@ export function Storage({
   /** Changes when files may have: the list and the totals are fetched again. */
   signal: unknown;
   agents: string[];
-  projects: string[];
+  projects: ProjectRef[];
+  workspaceName?: string;
   canDelete: boolean;
   onOpenRun: (id: string) => void;
   onOpenThread: (id: string) => void;
@@ -390,7 +435,11 @@ export function Storage({
   const [problem, setProblem] = useState<string | null>(null);
   const store = useStorage(filter, signal, via);
 
-  const shown = store.files;
+  const projectLabel = (name: string) => readableProject(name, projects, workspaceName);
+  const projectOptions = projects
+    .filter((project) => project.name && project.name !== "~")
+    .map((project) => ({ value: project.name, label: projectLabel(project.name) }))
+    .sort((a, b) => a.label.localeCompare(b.label) || a.value.localeCompare(b.value));
   const matching = resolved?.id === selected ? resolved : null;
   const versions = matching?.versions ?? null;
   // An older version, or one past the loaded pages, is found among its versions.
@@ -481,10 +530,7 @@ export function Storage({
           label="Project"
           className="w-40"
           value={filter.project}
-          options={[
-            { value: "", label: "Any project" },
-            ...projects.map((p) => ({ value: p, label: p })),
-          ]}
+          options={[{ value: "", label: "Any project" }, ...projectOptions]}
           onChange={(project) => setFilter({ ...filter, project })}
         />
         <Menu
@@ -509,6 +555,7 @@ export function Storage({
       {file && (
         <StoredDetail
           file={file}
+          projectLabel={projectLabel}
           versions={versions}
           canDelete={canDelete}
           onClose={() => setSelected(null)}
@@ -527,7 +574,8 @@ export function Storage({
       )}
 
       <StoredList
-        files={shown}
+        files={store.files}
+        projectLabel={projectLabel}
         selected={selected}
         state={store.failed ? "failed" : store.loading === "first" ? "loading" : "ready"}
         narrowed={narrowed}
@@ -543,7 +591,7 @@ export function Storage({
 
       {/* With nothing stored and no limit there is nothing to measure. */}
       {store.use && (store.use.count > 0 || !!store.use.limit_bytes) && (
-        <StorageUsed use={store.use} />
+        <StorageUsed use={store.use} projectLabel={projectLabel} />
       )}
     </Page>
   );
