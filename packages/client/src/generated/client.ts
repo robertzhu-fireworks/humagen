@@ -9517,6 +9517,27 @@ not answer in time.
     });
   }
 
+  /** Get the original bytes as a download. The caller must be able to read the conversation. */
+  async downloadMessageAttachment(id: string, mid: string, n: number, options?: RequestOptions): Promise<Blob> {
+    let path = "/api/sessions/{id}/messages/{mid}/attachments/{n}/content";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{mid}", encodeURIComponent(String(mid)));
+    path = path.replace("{n}", encodeURIComponent(String(n)));
+    return this.request<Blob>("GET", path, {
+      ...options,
+    });
+  }
+
+  async downloadMessageAttachmentRaw(id: string, mid: string, n: number, options?: RequestOptions): Promise<ApiResponse<Blob>> {
+    let path = "/api/sessions/{id}/messages/{mid}/attachments/{n}/content";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    path = path.replace("{mid}", encodeURIComponent(String(mid)));
+    path = path.replace("{n}", encodeURIComponent(String(n)));
+    return this.rawRequest<Blob>("GET", path, {
+      ...options,
+    });
+  }
+
   /** Replaces the text of a message its author said in voice mode
 (`spoken`), so a word the transcription heard wrong is right for
 every later turn. Only the author may, only a spoken message can be

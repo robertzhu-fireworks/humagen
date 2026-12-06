@@ -176,8 +176,10 @@ that copy still matches what was pinned.
 | `granola` | `https://mcp.granola.ai/mcp` | The server registers Humagen itself |
 | `atlassian` | `https://mcp.atlassian.com/v2/mcp`: Jira, Confluence, Jira Service Management and the Teamwork Graph | The server registers Humagen itself. An Atlassian administrator may have to allow the deployment's domain in the Rovo MCP server settings |
 | `gmail`, `google-calendar`, `google-drive`, `google-docs`, `google-sheets`, `google-slides` | `https://<product>mcp.googleapis.com/mcp/v1`, Google's Workspace servers, in Developer Preview | One Google application of the deployment's, below |
+| `google-cloud-run` | `https://run.googleapis.com/mcp`, service inventory and deployment status | The same Google OAuth client, with `run.readonly` |
+| `slack-mcp` | `https://mcp.slack.com/mcp`, public channel search, reading and approved posting | An internal or Marketplace Slack app with MCP access |
 
-Google registers no client for a caller, so the six Google presets share one
+Google registers no client for a caller, so the Google presets share one
 OAuth client you create in a Google Cloud project, of type Web application,
 with `redirect_url` as its authorized redirect URI and the Gmail, Calendar,
 Drive, Docs, Sheets and Slides MCP APIs enabled:
@@ -196,10 +198,19 @@ spec:
 Its issuer and scopes are fixed. Each person consents per product, to that
 product's own scope: `gmail.modify`; `calendar.events` and
 `calendar.readonly`; `drive`; and for Docs, Sheets and Slides the editor's
-scope with `drive.readonly`. Without the `google` client the six presets are
+scope with `drive.readonly`. Without the `google` client the presets are
 listed as unavailable and say so. This `google` client is separate from
 `drive` and `bigquery`, which read a knowledge source and a catalog and take
 clients of their own.
+
+Enable the Cloud Run MCP service in the Google Cloud project before connecting.
+For Slack tools, set `connections.clients.slack-mcp.client_id` and
+`client_secret`. Register the same Connections callback on the Slack app.
+Members consent and review the tools in Settings > Plugins. The workspace's
+MCP host ceiling and the agent's personal tool grant still apply.
+
+The `list_connections` session tool distinguishes consent from tool review.
+Use one of the reviewed tools to verify an actual connection.
 
 The presets were checked against each server's published metadata. Signing
 in to a real Atlassian or Google account through them has not been exercised.

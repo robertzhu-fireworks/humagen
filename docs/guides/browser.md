@@ -53,8 +53,9 @@ on a public interface is not part of this configuration.
 
 ## Run the bundled browser image
 
-`deploy/browser` builds one image with Chromium and the same Playwright MCP
-release, so a deployment needs no Node or Chrome on a worker:
+Humagen's release workflow tests and publishes its Chromium worker at
+`ghcr.io/urmzd/humagen-browser` with the Humagen release tag. Use the tag
+or tested image digest for your deployment. To build it locally:
 
 ```sh
 docker build -t humagen-browser deploy/browser

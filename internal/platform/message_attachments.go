@@ -28,18 +28,10 @@ type AttachmentText struct {
 // MessageAttachment reads the text of the file at index n attached to a
 // message, for a reader of its session. Only a text file is read here.
 func (p *Platform) MessageAttachment(ctx context.Context, who auth.Principal, sessionID, messageID string, n int) (AttachmentText, error) {
-	th, err := p.SessionRecord(ctx, who, sessionID)
+	a, err := p.messageAttachmentRef(ctx, who, sessionID, messageID, n)
 	if err != nil {
 		return AttachmentText{}, err
 	}
-	m, err := p.Threads.Message(who.Tenant, th.ID, messageID)
-	if err != nil {
-		return AttachmentText{}, threads.ErrNotFound
-	}
-	if n < 0 || n >= len(m.Attachments) {
-		return AttachmentText{}, threads.ErrNotFound
-	}
-	a := m.Attachments[n]
 	if attachment.KindOf(a.MediaType) != attachment.KindText {
 		return AttachmentText{}, fmt.Errorf("%w: only a text file can be opened here", threads.ErrInvalid)
 	}
@@ -58,4 +50,35 @@ func (p *Platform) MessageAttachment(ctx context.Context, who auth.Principal, se
 	}
 	out.Text = strings.ToValidUTF8(string(data), string(utf8.RuneError))
 	return out, nil
+}
+
+// OpenMessageAttachment resolves a download through the reader's session and
+// message. The caller closes the returned stream.
+func (p *Platform) OpenMessageAttachment(ctx context.Context, who auth.Principal, sessionID, messageID string, n int) (attachment.Attachment, io.ReadCloser, error) {
+	a, err := p.messageAttachmentRef(ctx, who, sessionID, messageID, n)
+	if err != nil {
+		return attachment.Attachment{}, nil, err
+	}
+	r, info, err := p.files.Get(ctx, who.Tenant, filesblob.Digest(a.Digest))
+	if err != nil {
+		return attachment.Attachment{}, nil, err
+	}
+	a.Size = info.Size
+	return a, r, nil
+}
+
+func (p *Platform) messageAttachmentRef(ctx context.Context, who auth.Principal, sessionID, messageID string, n int) (attachment.Attachment, error) {
+	th, err := p.SessionRecord(ctx, who, sessionID)
+	if err != nil {
+		return attachment.Attachment{}, err
+	}
+	m, err := p.Threads.Message(who.Tenant, th.ID, messageID)
+	if err != nil || n < 0 || n >= len(m.Attachments) {
+		return attachment.Attachment{}, threads.ErrNotFound
+	}
+	a := m.Attachments[n]
+	if a.Digest == "" || a.Unread != "" {
+		return attachment.Attachment{}, threads.ErrNotFound
+	}
+	return a, nil
 }

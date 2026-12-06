@@ -275,7 +275,9 @@ func (m *Manager) begin(ctx context.Context, tenant, person, owner, provider str
 		return Authorization{}, err
 	}
 	var proof *consentProof
-	if label != nil {
+	if label != nil && slackMCP(p) {
+		proof = &consentProof{Label: *label}
+	} else if label != nil {
 		if !safeURL(md.KeysURL) || !slices.Contains(md.Scopes, "openid") {
 			return Authorization{}, fmt.Errorf("%w: provider does not support verified account identity", ErrUnavailable)
 		}
@@ -359,10 +361,10 @@ func (m *Manager) begin(ctx context.Context, tenant, person, owner, provider str
 	if !tx.Native {
 		options = append(options, oauth2.SetAuthURLParam("resource", p.Resource))
 	}
-	if proof != nil {
+	if proof != nil && proof.Nonce != "" {
 		options = append(options, oauth2.SetAuthURLParam("nonce", proof.Nonce))
 	}
-	if proof != nil && !p.Offline {
+	if proof != nil && proof.Nonce != "" && !p.Offline {
 		options = append(options, oauth2.SetAuthURLParam("prompt", "consent select_account"))
 	}
 	if p.Offline {
@@ -372,7 +374,7 @@ func (m *Manager) begin(ctx context.Context, tenant, person, owner, provider str
 		}
 		options = append(options, oauth2.AccessTypeOffline, oauth2.SetAuthURLParam("prompt", prompt))
 	}
-	if p.Name == "slack" {
+	if p.Name == "slack" || slackMCP(p) {
 		options = append(options, oauth2.SetAuthURLParam("scope", strings.Join(p.Scopes, ",")))
 	}
 	if p.Prompt != "" && !p.Offline && proof == nil {

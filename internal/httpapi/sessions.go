@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -40,23 +41,37 @@ func (s *Server) sessionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/sessions/{id}/alerts", s.authed(auth.AlertsWrite, s.seenSession(s.createSessionAlert)))
 	mux.HandleFunc("PATCH /api/alerts/{id}", s.authed(auth.AlertsWrite, s.seenAlert(s.patchAlert)))
 	mux.HandleFunc("POST /api/alerts/{id}/review", s.authed(auth.RunsWrite, s.seenAlert(s.reviewAlert)))
-	mux.HandleFunc("GET /api/sessions/{id}/messages/{mid}/attachments/{n}", s.authed(auth.RunsRead, s.seenSession(s.messageAttachment)))
+	mux.HandleFunc("GET /api/sessions/{id}/messages/{mid}/attachments/{n}", s.authed(auth.RunsRead, s.seenSession(s.messageAttachment(false))))
+	mux.HandleFunc("GET /api/sessions/{id}/messages/{mid}/attachments/{n}/content", s.authed(auth.RunsRead, s.seenSession(s.messageAttachment(true))))
 	s.conversationMemoryRoutes(mux)
 }
 
-// messageAttachment opens a text file attached to a message in a session.
-func (s *Server) messageAttachment(w http.ResponseWriter, r *http.Request, who auth.Principal) {
-	n, err := strconv.Atoi(r.PathValue("n"))
-	if err != nil || n < 0 {
-		fail(w, http.StatusBadRequest, "n must be a file's index")
-		return
+// messageAttachment opens a text preview or downloads a retained attachment.
+func (s *Server) messageAttachment(download bool) handler {
+	return func(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+		n, err := strconv.Atoi(r.PathValue("n"))
+		if err != nil || n < 0 {
+			fail(w, http.StatusBadRequest, "n must be a file's index")
+			return
+		}
+		if download {
+			a, file, err := s.P.OpenMessageAttachment(r.Context(), who, r.PathValue("id"), r.PathValue("mid"), n)
+			if err != nil {
+				s.problem(w, err)
+				return
+			}
+			defer func() { _ = file.Close() }()
+			serveFileHeaders(w, a.Label(), a.MediaType, a.Digest, a.Size, false)
+			_, _ = io.CopyN(w, file, a.Size)
+			return
+		}
+		text, err := s.P.MessageAttachment(r.Context(), who, r.PathValue("id"), r.PathValue("mid"), n)
+		if err != nil {
+			s.problem(w, err)
+			return
+		}
+		ok(w, http.StatusOK, text)
 	}
-	text, err := s.P.MessageAttachment(r.Context(), who, r.PathValue("id"), r.PathValue("mid"), n)
-	if err != nil {
-		s.problem(w, err)
-		return
-	}
-	ok(w, http.StatusOK, text)
 }
 
 // reviewAlert opens the session where the caller reviews an alert, which

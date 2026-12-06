@@ -3797,6 +3797,7 @@ export const defaultCopy = {
   /** A text file attached to a message, shown as a card that opens it. */
   attachedDocument: {
     open: (name: string) => `Open ${name}`,
+    download: "Download",
     kind: (markdown: boolean) => (markdown ? "Document" : "Text file"),
     unavailable: "The file could not be opened.",
     truncated: "Only the start of this file is shown.",

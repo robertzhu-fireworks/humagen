@@ -12,6 +12,7 @@ import {
   AudioLinesIcon,
   BellIcon,
   BringBackIcon,
+  DownloadIcon,
   GitHubRefKindsContext,
   githubRefKinds,
   WebSurface,
@@ -34,7 +35,7 @@ import {
 import { Fragment, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ActiveRuns } from "./ActiveRuns.tsx";
 import { type ApprovalMode, ApprovalToggle, approvalPane } from "./ApprovalToggle.tsx";
-import { AttachedDocument, opensAsDocument } from "./AttachedDocument.tsx";
+import { AttachedDocument, messageAttachmentPath, opensAsDocument } from "./AttachedDocument.tsx";
 import { actedFor, citationOf, type Run, turnOf } from "./adapter.ts";
 import { besideItsTurn, placeAlerts, turnKey } from "./alertPlacement.ts";
 import { useAnswered, withAnswered } from "./answered.ts";
@@ -491,26 +492,40 @@ function MessageView({
   // What the person did by hand before sending is drawn closed, apart from their words.
   const { text: said, activity } = splitHumanActivity(m.text);
   const byHand = activity ? <HumanActivityNote activity={activity} mine={mine} /> : null;
-  // A text file opens as a document; any other file is named.
+  // A text file opens as a document; other retained files download directly.
   const uploads = m.attachments?.length ? (
     <ul
       className={`flex max-w-full flex-wrap gap-1 ${mine ? "justify-end" : ""}`}
       aria-label={defaultCopy.details.used.uploads}
     >
-      {m.attachments.map((file, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: A retained message's files are immutable and may share both name and bytes.
-        <li key={index} className="min-w-0 max-w-full">
-          {opensAsDocument(file) ? (
-            <AttachedDocument session={m.thread} message={m.id} index={index} file={file} />
-          ) : (
-            <Reference
-              kind="file"
-              label={file.name || file.alt || file.media_type}
-              title={file.unread || file.media_type}
-            />
-          )}
-        </li>
-      ))}
+      {m.attachments.map((file, index) => {
+        const downloadable = file.digest && !file.unread;
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: A retained message's files are immutable and may share both name and bytes.
+          <li key={index} className="min-w-0 max-w-full">
+            {!file.unread && opensAsDocument(file) ? (
+              <AttachedDocument session={m.thread} message={m.id} index={index} file={file} />
+            ) : (
+              <Reference
+                kind="file"
+                label={file.name || file.alt || file.media_type}
+                mark={downloadable ? <DownloadIcon size={12} aria-hidden /> : undefined}
+                title={
+                  downloadable
+                    ? defaultCopy.attachedDocument.download
+                    : file.unread || file.media_type
+                }
+                href={
+                  downloadable
+                    ? `${messageAttachmentPath(m.thread, m.id, index)}/content`
+                    : undefined
+                }
+                download={downloadable ? "" : undefined}
+              />
+            )}
+          </li>
+        );
+      })}
     </ul>
   ) : null;
   const notes = (

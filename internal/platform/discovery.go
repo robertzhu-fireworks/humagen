@@ -22,6 +22,8 @@ type DiscoveryQuery struct {
 	Limit   int
 	Kinds   []string
 	Project *string
+
+	excludeThread string
 }
 type DiscoveryItem struct {
 	Snippet string   `json:"snippet,omitempty"`
@@ -138,7 +140,9 @@ func (p *Platform) Discover(ctx context.Context, who auth.Principal, q Discovery
 		if q.Project != nil {
 			query.Projects = []string{*q.Project}
 		}
-		rows, _, err := p.threadPage(who.Tenant, query, seer.Snapshot(), func(th ThreadSummary) bool { return matches(th.Title) })
+		rows, _, err := p.threadPage(who.Tenant, query, seer.Snapshot(), func(th ThreadSummary) bool {
+			return th.ID != q.excludeThread && matches(th.Title)
+		})
 		if err != nil {
 			return nil, err
 		}

@@ -102,6 +102,11 @@ func (s *Server) artifactContent(w http.ResponseWriter, r *http.Request, who aut
 // application/octet-stream, unless inline is asked for and what the bytes
 // were found to be is one of inlineTypes. The ETag is the bytes' SHA-256.
 func serveBytes(w http.ResponseWriter, name, found, sha string, body []byte, inline bool) {
+	serveFileHeaders(w, name, found, sha, int64(len(body)), inline)
+	_, _ = w.Write(body)
+}
+
+func serveFileHeaders(w http.ResponseWriter, name, found, sha string, size int64, inline bool) {
 	h := w.Header()
 	disposition, served := "attachment", "application/octet-stream"
 	if inline && slices.Contains(inlineTypes, found) {
@@ -119,9 +124,8 @@ func serveBytes(w http.ResponseWriter, name, found, sha string, body []byte, inl
 	h.Set("Cross-Origin-Resource-Policy", "same-origin")
 	h.Set("Cache-Control", "private, no-store")
 	h.Set("ETag", `"`+sha+`"`)
-	h.Set("Content-Length", strconv.Itoa(len(body)))
+	h.Set("Content-Length", strconv.FormatInt(size, 10))
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(body)
 }
 
 func (s *Server) deleteArtifact(w http.ResponseWriter, r *http.Request, who auth.Principal) {

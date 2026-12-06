@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -23,7 +24,7 @@ func TestConnectionPresetsAndHostRefusalsAreActionable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(all) != 18 {
+	if len(all) != 20 {
 		t.Fatalf("presets=%d", len(all))
 	}
 	for _, c := range all {
@@ -70,12 +71,13 @@ func TestPersonalOAuthCannotSendItsTokenToAnotherEndpoint(t *testing.T) {
 // its server supports.
 func TestGoogleWorkspaceToolServersNeedTheGoogleClient(t *testing.T) {
 	want := map[string]string{
-		"gmail":           "https://gmailmcp.googleapis.com/mcp/v1",
-		"google-calendar": "https://calendarmcp.googleapis.com/mcp/v1",
-		"google-drive":    "https://drivemcp.googleapis.com/mcp/v1",
-		"google-docs":     "https://docsmcp.googleapis.com/mcp/v1",
-		"google-sheets":   "https://sheetsmcp.googleapis.com/mcp/v1",
-		"google-slides":   "https://slidesmcp.googleapis.com/mcp/v1",
+		"gmail":            "https://gmailmcp.googleapis.com/mcp/v1",
+		"google-calendar":  "https://calendarmcp.googleapis.com/mcp/v1",
+		"google-drive":     "https://drivemcp.googleapis.com/mcp/v1",
+		"google-docs":      "https://docsmcp.googleapis.com/mcp/v1",
+		"google-sheets":    "https://sheetsmcp.googleapis.com/mcp/v1",
+		"google-slides":    "https://slidesmcp.googleapis.com/mcp/v1",
+		"google-cloud-run": "https://run.googleapis.com/mcp",
 	}
 	for _, d := range DefaultConnectionProviders() {
 		if _, google := want[d.Name]; google {
@@ -94,6 +96,9 @@ func TestGoogleWorkspaceToolServersNeedTheGoogleClient(t *testing.T) {
 			if !strings.HasPrefix(scope, "https://www.googleapis.com/auth/") {
 				t.Errorf("%s asks for %q", g.Name, scope)
 			}
+		}
+		if g.Name == "google-cloud-run" && !slices.Equal(g.Scopes, []string{"https://www.googleapis.com/auth/run.readonly"}) {
+			t.Errorf("Cloud Run requested unexpected scopes: %v", g.Scopes)
 		}
 		if name, ok := connectionAlertName(g.Name); !ok || name == "" {
 			t.Errorf("%s has no name to show", g.Name)

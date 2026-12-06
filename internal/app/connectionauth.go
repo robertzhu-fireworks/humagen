@@ -61,6 +61,9 @@ func connectionAuthorization(ctx context.Context, system spec.System, keys credr
 		return nil, errors.New("connection encryption key must be 32 random bytes encoded as base64")
 	}
 	config := &connectionauth.Config{Key: key, RedirectURL: RedirectURL(system), Providers: platform.DefaultConnectionProviders()}
+	if _, ok := settings.Clients[connectionauth.SlackMCPName]; ok {
+		config.Providers = append(config.Providers, connectionauth.SlackMCPProvider())
+	}
 	for _, name := range []string{"drive", "onedrive", "slack", "bigquery"} {
 		if _, ok := settings.Clients[name]; ok {
 			config.Providers = append(config.Providers, platform.NativeConnectionProvider(name))

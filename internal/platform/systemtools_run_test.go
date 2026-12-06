@@ -33,12 +33,14 @@ var namedCategories = map[string]operations.Category{
 	"github_comment": operations.ExternalMessages, "github_create_fix_pr": operations.ExternalMessages, "github_create_review": operations.ExternalMessages,
 	"github_fix_base": operations.ReadContext, "github_read_context": operations.ReadContext, "github_read_file": operations.ReadContext,
 	"github_request_review": operations.ExternalMessages, "github_run_checks": operations.Other, "github_workflow_status": operations.ReadContext,
-	"list_agents": operations.ReadContext, "list_alerts": operations.ReadContext, "list_connections": operations.Other, "memory_search": operations.Other,
+	ToolGitHubMerge: operations.ExternalMessages,
+	"list_agents":   operations.ReadContext, "list_alerts": operations.ReadContext, "list_connections": operations.Other, "memory_search": operations.Other,
 	"pause_agent": operations.Other, "preview_agent_change": operations.Other, "preview_workspace_prompt": operations.Other, "project_changes": operations.Other,
 	"publish_artifact": operations.PublishArtifacts, "read_agent": operations.ReadContext, "read_agent_evals": operations.Other, "record_outcome": operations.Other,
 	"retire_agent": operations.Other, "run_eval_suite": operations.Other, "runs_summary": operations.ReadContext, "save_agent": operations.WriteFiles,
 	"web_fetch": operations.ReadContext, "web_search": operations.ReadContext,
-	"artifact_list": operations.ReadContext, "artifact_read": operations.ReadContext,
+	"search_conversations": operations.ReadContext,
+	"artifact_list":        operations.ReadContext, "artifact_read": operations.ReadContext,
 	"notify": operations.Other, "watch_start": operations.Other, "goal_start": operations.Other, "task_start": operations.Other, "background_list": operations.Other, "background_stop": operations.Other,
 	"create_schedule": operations.Other, "update_schedule": operations.Other, "pause_schedule": operations.Other, "resume_schedule": operations.Other, "run_schedule": operations.Other,
 	"session_call": operations.Other, "session_link": operations.Other, "session_listen": operations.Other, "session_read": operations.Other,
@@ -225,8 +227,8 @@ func TestATurnsToolsAreBuiltFromTheRegistry(t *testing.T) {
 		}
 		built++
 	}
-	if built != 54 {
-		t.Errorf("built %d tools, want 54", built)
+	if built != 55 {
+		t.Errorf("built %d tools, want 55", built)
 	}
 	for _, name := range []string{"no_such_tool", "list_schedules", "session_call", "delegate_task"} {
 		if _, err := tools.Lookup(name); !errors.Is(err, native.ErrNoSuchTool) {
@@ -307,8 +309,8 @@ func TestEachToolsOwnApprovalIsWhatItAsked(t *testing.T) {
 			t.Errorf("%s declares approvers of its own", tl.Name)
 		}
 	}
-	if own != 13 {
-		t.Errorf("%d tools carry their own approvers, want 13", own)
+	if own != 14 {
+		t.Errorf("%d tools carry their own approvers, want 14", own)
 	}
 }
 

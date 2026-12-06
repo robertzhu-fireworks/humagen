@@ -460,8 +460,7 @@ browser:
   # a lowercase letter, then letters, digits and dashes, at most 32 in all.
   tool: browser
   image:
-    # Releases do not publish an image: build one from deploy/browser at the
-    # same commit as this chart, push it, and name it here. Both are required.
+    # Set the repository and version from a tested browser image release.
     repository: ""
     tag: ""
     pullPolicy: IfNotPresent

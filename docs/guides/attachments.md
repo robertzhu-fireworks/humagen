@@ -1,7 +1,8 @@
 # Attach files to a conversation
 
-Use Attach in the composer's plus menu to select images, PDFs, Office files,
-audio or video. A message accepts five files with at most 25 MiB of decoded
+Use Attach Files in the composer's plus menu to select files from your device.
+This includes images, PDFs, Office files, audio, video and archives.
+A message accepts five files with at most 25 MiB of decoded
 bytes in total. The text-file picker retains its 200 KiB cap. Files remain with
 the draft after a failed first send, and with queued messages through retry.
 
@@ -23,6 +24,10 @@ blocks with `name` and base64 `data`. A malformed file fails the batch before
 earlier messages post. Original bytes are stored under the authenticated tenant;
 the transcript and run carry their content digest and metadata. Later turns use
 the same attachment references, rather than a different copy of the file.
+
+Open a text attachment to preview or download it. Select any other retained
+attachment to download the original file. Readers need access to the
+conversation on every download.
 
 A model receives only modalities its provider declares it supports. The existing
 attachment resolver reports an unreadable or unsupported file explicitly.

@@ -340,6 +340,7 @@ export function Reference({
   label,
   count,
   href,
+  download,
   onOpen,
   title,
 }: {
@@ -351,6 +352,7 @@ export function Reference({
   label: string;
   count?: number;
   href?: string;
+  download?: string;
   onOpen?: () => void;
   /** A longer line on hover. */
   title?: string;
@@ -372,9 +374,10 @@ export function Reference({
         href={href}
         title={hint}
         data-reference={kind ?? "url"}
-        onClick={external ? undefined : (event) => follow(event, onOpen)}
+        onClick={external || download !== undefined ? undefined : (event) => follow(event, onOpen)}
+        download={download}
         {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
-        className={`${shape} hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent`}
+        className={`${shape} ${download === undefined ? "" : "min-h-11 min-w-11"} hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent`}
       >
         {body}
       </a>

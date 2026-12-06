@@ -238,7 +238,9 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
           .first();
         await message.scrollIntoViewIfNeeded();
         const uploads = message.getByRole("list", { name: defaultCopy.details.used.uploads });
-        await uploads.getByText("capture.png", { exact: true }).waitFor();
+        const capture = uploads.getByRole("link", { name: "capture.png" });
+        const [download] = await Promise.all([page.waitForEvent("download"), capture.click()]);
+        assert.equal(download.suggestedFilename(), "capture.png");
         await uploads.getByText("launch-notes.txt", { exact: true }).waitFor();
       },
     },

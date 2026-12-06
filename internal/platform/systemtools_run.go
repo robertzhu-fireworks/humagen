@@ -141,7 +141,9 @@ func (p *Platform) registerRunTools() error {
 		// The public web, read from the server (pkg/webtools).
 		reads(SystemTool{Name: ToolWebSearch, Category: read, Run: of(p.webSearchTool)}),
 		reads(SystemTool{Name: ToolWebFetch, Category: read, Run: of(p.webFetchTool)}),
+		{Name: ToolSearchConversations, Category: read, ReadOnly: true, Idempotent: true, Run: of(p.conversationSearchTool)},
 		{Name: toolSendA2A, Category: operations.ExternalMessages, Destructive: true, Approval: p.a2aApproval(), Offered: p.a2aOffered, Run: of(p.a2aTool)},
+		{Name: ToolGitHubMerge, Category: operations.ExternalMessages, Also: write, Destructive: true, Approval: p.githubMergeApproval(), Offered: p.githubMergeOffered, Run: of(p.githubMergeTool)},
 
 		// The analyst's.
 		reads(SystemTool{Name: ToolRunsSummary, Category: read, Run: builtin(ToolRunsSummary)}),

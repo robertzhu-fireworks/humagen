@@ -31,12 +31,13 @@ func NativeConnectionProvider(name string) connectionauth.Provider {
 // finding their files in Drive. Each is one its server lists as supported.
 // A tool that changes something still waits for its person's approval.
 var googleToolScopes = map[string][]string{
-	"gmail":           {"https://www.googleapis.com/auth/gmail.modify"},
-	"google-calendar": {"https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.readonly"},
-	"google-drive":    {"https://www.googleapis.com/auth/drive"},
-	"google-docs":     {"https://www.googleapis.com/auth/documents", "https://www.googleapis.com/auth/drive.readonly"},
-	"google-sheets":   {"https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive.readonly"},
-	"google-slides":   {"https://www.googleapis.com/auth/presentations", "https://www.googleapis.com/auth/drive.readonly"},
+	"gmail":            {"https://www.googleapis.com/auth/gmail.modify"},
+	"google-calendar":  {"https://www.googleapis.com/auth/calendar.events", "https://www.googleapis.com/auth/calendar.readonly"},
+	"google-drive":     {"https://www.googleapis.com/auth/drive"},
+	"google-docs":      {"https://www.googleapis.com/auth/documents", "https://www.googleapis.com/auth/drive.readonly"},
+	"google-sheets":    {"https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/drive.readonly"},
+	"google-slides":    {"https://www.googleapis.com/auth/presentations", "https://www.googleapis.com/auth/drive.readonly"},
+	"google-cloud-run": {"https://www.googleapis.com/auth/run.readonly"},
 }
 
 // GoogleToolProviders are the Google Workspace tool servers as connection

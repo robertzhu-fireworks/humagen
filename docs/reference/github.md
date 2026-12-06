@@ -1208,3 +1208,16 @@ posts may not link to (`server.github_links`). The links are opaque, as the
 answer's arrow is: `/go/session/<token>` and `/go/alert/<token>`, which needs
 `alerts:read` and an alert the person may read. An invalid or revoked pinned
 source fails closed. No alert is guessed from other open alerts in a session.
+
+## Merge from a private session
+
+To enable `github_merge_pull_request`, add it to the GitHub App installation's
+explicit action list and name the exact repositories in
+`github.action_repositories`. Grant the tool to the session's agent. Keep
+required reviews and checks enabled. The installation must have Contents
+write permission and must follow the repository's rules.
+
+The requester needs a linked account with current write access. Humagen asks
+the requester to confirm the exact PR, destination branch and head commit.
+GitHub checks that the expected head still matches at merge. Confirm a
+deployment separately with `github_workflow_status` on the returned merge commit.

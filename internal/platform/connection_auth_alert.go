@@ -139,6 +139,10 @@ func connectionAlertName(provider string) (string, bool) {
 		return "Google Sheets", true
 	case "google-slides":
 		return "Google Slides", true
+	case "google-cloud-run":
+		return "Google Cloud Run", true
+	case "slack-mcp":
+		return "Slack tools", true
 	}
 	if strings.HasPrefix(base, "other-") || strings.HasPrefix(base, "slack-") {
 		return "your connection", true
