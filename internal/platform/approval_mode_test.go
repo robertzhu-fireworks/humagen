@@ -122,6 +122,26 @@ func answeredFor(t *testing.T, p *platform.Platform, run string) inbox.Outcome {
 	return got
 }
 
+func TestMessageApprovalOverrideHoldsToolActionsInAnAutoSession(t *testing.T) {
+	p, _, first := judged(t, selfApproving, `{"decision":"allow","reason":"Approved."}`)
+	if _, err := p.SetApprovalMode(admin, first.Thread, threads.ApprovalAuto); err != nil {
+		t.Fatal(err)
+	}
+	got, err := p.PostMessage(t.Context(), admin, first.Thread, platform.MessageInput{
+		Text: "@lead Check it", ForceAsk: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Runs) != 1 || !got.Message.ForceAsk || !got.Thread.Approval.Auto() {
+		t.Fatalf("expected one constrained run in an Auto conversation, got %+v", got)
+	}
+	run := await(t, p, got.Runs[0].ID, runs.Parked)
+	if wire.Meta(run.Tag())[operations.MetaForceAsk] != "true" {
+		t.Fatal("the approval override did not reach the run")
+	}
+}
+
 // Auto hands a call the policy asks about to the approval agent, in a run of
 // its own, which allows it as the person who chose Auto; the session's answer
 // and the audit carry its reason and what it rested on.

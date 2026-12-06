@@ -220,12 +220,14 @@ export function SettingsMenu({
   connectHref,
   maxRepos = 10,
   prompts,
+  initialPane,
   settings = [],
   onAttach,
   onAttachSaved,
   onLeave,
   onClose,
 }: SessionSettingsProps & {
+  initialPane?: string;
   settings?: PaneMenuRow[];
   prompts?: { items: Starter[]; choose: (item: Starter) => void };
   onAttach: () => void;
@@ -237,6 +239,12 @@ export function SettingsMenu({
   const images = options?.images ?? [];
   const image = images.find((i) => i.id === chosen.image) ?? images.find((i) => i.default);
   const repos = options?.repos ?? null;
+  const repoNote = [
+    options?.isolated && repos?.length ? setup.repoDownload : undefined,
+    repos && repos.length > maxRepos ? setup.reposMax(maxRepos) : undefined,
+  ]
+    .join(" ")
+    .trim();
   // A setting that cannot change keeps its row, which says why.
   const reposFixed = fixed ?? (options === null ? setup.unreadable : undefined);
   const imageFixed = fixed ?? (options === null ? setup.unreadable : undefined);
@@ -351,7 +359,7 @@ export function SettingsMenu({
                   multi
                   search={{ label: setup.findRepo, none: setup.noRepoMatch }}
                   loading={c.picker.reposLoading}
-                  note={repos && repos.length > maxRepos ? setup.reposMax(maxRepos) : undefined}
+                  note={repoNote}
                   empty={
                     <div className="flex flex-col items-start gap-2">
                       <p>{c.picker.noRepos}</p>
@@ -478,6 +486,7 @@ export function SettingsMenu({
   }
   return (
     <ComposerPaneMenu
+      initialPane={initialPane}
       rows={[...rows, ...settings]}
       onClose={onClose}
       onLeave={onLeave}

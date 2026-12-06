@@ -69,7 +69,7 @@ func (p *Platform) StartSurfaceSession(ctx context.Context, who auth.Principal, 
 	if err := sf.Validate(); err != nil {
 		return SessionView{}, false, err
 	}
-	post := MessageInput{Text: in.Text, ActAs: in.ActAs, Surface: &ref, PostOnly: in.PostOnly, heard: in.Listen}
+	post := MessageInput{Text: in.Text, ActAs: in.ActAs, Surface: &ref, PostOnly: in.PostOnly, ForceAsk: in.ForceAsk, heard: in.Listen}
 	person, err := p.poster(who, in.ActAs)
 	if err != nil {
 		return SessionView{}, false, err
@@ -303,7 +303,7 @@ func (p *Platform) postSurfaceChildOf(ctx context.Context, who auth.Principal, r
 	if _, err := p.Threads.Create(who.Tenant, child, p.now()); err != nil && !errors.Is(err, threads.ErrExists) {
 		return Posted{}, "", err
 	}
-	posted, err := p.PostMessage(ctx, who, rec.ID, MessageInput{Text: text, ActAs: in.ActAs})
+	posted, err := p.PostMessage(ctx, who, rec.ID, MessageInput{Text: text, ActAs: in.ActAs, ForceAsk: in.ForceAsk})
 	return posted, rec.ID, err
 }
 

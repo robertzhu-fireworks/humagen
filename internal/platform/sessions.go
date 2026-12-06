@@ -60,6 +60,8 @@ type SessionInput struct {
 	// session's first message is the command and how it came out, and no
 	// run starts (postCommand).
 	Command bool `json:"command,omitempty"`
+	// ForceAsk tightens approvals for the first message only.
+	ForceAsk bool `json:"force_ask,omitempty"`
 	// spoken marks the first message as said in voice mode, for a
 	// conversation the messages API starts (sendToNewConsoleRoot).
 	spoken bool
@@ -226,6 +228,9 @@ func (p *Platform) StartSession(ctx context.Context, who auth.Principal, in Sess
 	if in.Command {
 		// Refused before the session is made, so a command that cannot
 		// run leaves no empty session behind.
+		if in.ForceAsk {
+			return SessionView{}, fmt.Errorf("%w: this approval setting applies only to a new agent request", threads.ErrInvalid)
+		}
 		if in.Surface != nil || in.ActAs != nil || in.PostOnly || in.Listen || in.Parent != "" || in.SourceAlert != "" {
 			return SessionView{}, fmt.Errorf("%w: a command starts only a new session of your own, from the console", threads.ErrInvalid)
 		}
@@ -335,7 +340,7 @@ func (p *Platform) StartSession(ctx context.Context, who auth.Principal, in Sess
 	if existing.Session == nil || existing.Session.SourceAlert != in.SourceAlert {
 		return SessionView{}, fmt.Errorf("%w: this session belongs to another source alert", threads.ErrInvalid)
 	}
-	if _, err := p.PostMessage(ctx, who, rec.ID, MessageInput{Text: in.Text, Spoken: in.spoken, Uploads: in.Uploads, Command: in.Command}); err != nil {
+	if _, err := p.PostMessage(ctx, who, rec.ID, MessageInput{Text: in.Text, Spoken: in.spoken, Uploads: in.Uploads, Command: in.Command, ForceAsk: in.ForceAsk}); err != nil {
 		return SessionView{}, err
 	}
 	// A command is never sent to a model to name the session by.
@@ -455,7 +460,7 @@ func (p *Platform) postSession(ctx context.Context, who auth.Principal, id strin
 		if _, err := p.PostMessage(ctx, who, id, posted); err != nil {
 			return Posted{}, err
 		}
-		if _, err := p.StartSession(ctx, who, SessionInput{Text: in.Text, Uploads: in.Uploads, Agent: target, Parent: id, Fresh: option.Fresh, Label: option.Label}); err != nil {
+		if _, err := p.StartSession(ctx, who, SessionInput{Text: in.Text, Uploads: in.Uploads, Agent: target, Parent: id, Fresh: option.Fresh, Label: option.Label, ForceAsk: in.ForceAsk}); err != nil {
 			return Posted{}, err
 		}
 		return Posted{}, nil

@@ -549,6 +549,8 @@ type Message struct {
 	Via string `json:"via"`
 	// Spoken is a message said in voice mode and transcribed.
 	Spoken bool `json:"spoken,omitempty"`
+	// ForceAsk is the approval override for the runs this message starts.
+	ForceAsk bool `json:"force_ask,omitempty"`
 	// Heard is a message on a surface that addressed nobody, read because
 	// the thread listens to its poster: a reply with no mention of the app.
 	// Unless it tags an agent it asked nothing, so its answer does not move

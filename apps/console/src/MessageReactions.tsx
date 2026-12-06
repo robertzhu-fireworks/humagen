@@ -153,6 +153,7 @@ export function MessageReactions({
         <Popover
           label="Add reaction"
           tooltip="Add reaction"
+          tooltipSide="top"
           button={<SmilePlusIcon size={16} />}
           className={messageActionButton}
           onOpen={() => setError("")}

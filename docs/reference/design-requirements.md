@@ -101,7 +101,7 @@ planned collections, browser, protocol and improvement work from this UI pass.
 | DES-106 | Workspace owners can prepare a cloud environment from a registry image or export files for an approved build. | A build uses a pinned base and keeps its setup script offline. Registration checks and pins the resulting image. An environment can suggest repositories already available to the workspace. |
 | DES-107 | The composer shows Talk Live when duplex is available. | When it is off, the composer menu links to Voice settings. The ordinary microphone follows its own availability. |
 | DES-108 | Environments places New environment at the right of the page heading. | The list shows the pinned image and update action. It explains on-demand sandboxes and the image layer cache. |
-| DES-109 | The message action bar opens an anchored reaction picker. | Pick an emoji to post it. Keep the count under the message and keep Fork in More actions. |
+| DES-109 | The message action bar opens an anchored reaction picker. | Pick an emoji to post it. Keep the count under the message and keep Fork in More actions. Show the Add reaction tooltip above its button to fit narrow screens, checked by `side-thread`. |
 | DES-110 | Opening the Browser pane shows a connected browser immediately. | Capture on open when there is no recent local screenshot. Keep navigation and refresh in the pane. |
 | DES-035 | Agents are told apart by a bot in their color; a mention opens a profile on hover | Implemented: `AgentInitials` (drawn by `bot-avatars`, initials where there is no canvas), `MentionLink`; `ui.test.tsx` passes; marks checked in the browser on `/gallery.html`, dark and light. In an agent's answer: `remarkMentions` (`packages/renderweb/src/mentions.tsx`), `mentions.test.ts` passes, checked in the browser on a local run, dark and light |
 | DES-036 | The composer holds what is picked, and the first message posts before anything else runs | Implemented in `Composer.tsx` and `Chat.tsx`; web tests and the `home` screens pass |
@@ -1040,8 +1040,8 @@ project settings", with a clean outlook.
   popover), `--aui-z-sheet` (drawers, the usage sheet on a phone) and
   `--aui-z-toast`. Code touched uses these, never a bare number.
 - The box is one lean row: + (attach, and the + menu) on the left, the words,
-  then Send (a return glyph) and the microphone as plain icons of equal
-  weight. Attach, Send, microphone, approval mode and usage share 18px icons
+  then the transcription microphone and a circular Send button with an upward
+  arrow at the right. Attach, Send, microphone, approval mode and usage share 18px icons
   and 32px targets on desktop or 44px targets on touch. The project
   and image controls under Home's bar have the same icons
   and are as tall, with their words beside them. The row grows upward
@@ -3480,6 +3480,32 @@ Evidence: `go test -race ./pkg/threads ./pkg/approve ./internal/platform
 test` (`approval-toggle.dom.test.tsx`, `ui.test.tsx`). Not run:
 `pnpm validate:slack`, which needs the Slack bench, and a screen check.
 
+### Focused mobile composer and approval for one reply
+
+- On phones, Home gives the greeting and composer the first screen. Home updates
+  remain below it, and environment and repository shortcuts open the same pickers
+  as the + menu. The shortcuts line up with the left edge of the composer, and
+  its single line of text aligns vertically with the controls. In a session,
+  the alert jump is in More Views.
+- The repository picker explains on-demand downloads where runs are sandboxed.
+  Picking a repository sets the session's inputs for later runs.
+- The phone's + sheet has an Approval mode row with the current setting. The
+  compact AI notice and its configured terms link live at the bottom of the sheet.
+- **Require approval** under **Next reply** travels with the draft when sent or
+  queued. The server applies its existing human-approval guard to the runs
+  started by that message. It preserves workspace policy and the saved Manual
+  or Auto setting.
+- Home can show up to three recent recommendations recorded by the coordinator
+  in replies to the current reader. The preview expands to show the rationale.
+  Draft a reply opens the original session with editable text.
+
+Evidence: `TestTheCoordinatorRecordsAnOptionalNextAction`, the coordinator
+recommendation scenario in `home-runs.dom.test.tsx`,
+`TestMessageApprovalOverrideHoldsToolActionsInAnAutoSession`, the
+one-message approval test in `chat.dom.test.tsx`, the repository picker in
+`session-setup.dom.test.tsx`, and the `new`, `home-next-actions` and
+`session-reply-approval` Chromium fixtures.
+
 ### DES-081: Goal-first agents, a home and grouped settings
 
 **Creation is goal first.** New Agent opens `/agents/new`: the outcomes a new
@@ -3677,5 +3703,5 @@ Keep the recorded release handoff as the product view. Introduce a second, runna
 | --- | --- |
 | Files | Use one sidebar entry with My Files, Shared with Me, Project Files, Deliverables and Connected Sources. Older artifact links select the same published version. |
 | Composer | Put Choose Saved File in the existing plus menu. Show the attachment before sending. |
-| Workspace | Use Save to My Files on a selected scratchpad, working file or artifact. |
+| Workspace | Use Save to My Files on a selected scratchpad, working file or artifact. Browse Saved Files meets the click and touch target sizes checked by `session-details-files`. |
 | Verification | Open a new draft with the selected version. The person sends it when ready. |

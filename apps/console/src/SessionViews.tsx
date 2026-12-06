@@ -27,6 +27,8 @@ export interface FoldedControl {
   /** Drawn at the header's size there, and at the menu's in ⋯. */
   icon: ComponentType<{ size?: number }>;
   onSelect: () => void;
+  /** Keep this row out of the menu on desktop, even beside a narrow pane. */
+  phoneOnly?: boolean;
 }
 
 /** The header's controls that ⋯ also lists on a phone. */
@@ -225,7 +227,7 @@ export function SessionViews({
                   type="button"
                   role="menuitem"
                   data-folded-control={f.id}
-                  className={menuRow()}
+                  className={`${menuRow()} ${f.phoneOnly ? "md:hidden" : ""}`}
                   onClick={() => {
                     close();
                     f.onSelect();

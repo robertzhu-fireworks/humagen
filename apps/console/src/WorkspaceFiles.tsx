@@ -673,7 +673,10 @@ export function WorkspaceFiles({
           </Button>
         </div>
       )}
-      <a className="self-start text-sm underline underline-offset-4" href={href({ page: "files" })}>
+      <a
+        className="inline-flex min-h-9 items-center self-start text-sm underline underline-offset-4 pointer-coarse:min-h-11"
+        href={href({ page: "files" })}
+      >
         {defaultCopy.savedFiles.browse}
       </a>
       <Input
