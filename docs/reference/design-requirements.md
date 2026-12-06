@@ -3675,7 +3675,7 @@ Keep the recorded release handoff as the product view. Introduce a second, runna
 
 | View | Decision |
 | --- | --- |
-| Files | Use one sidebar entry with My Files, Shared with Me, Project Files and Connected Sources. |
+| Files | Use one sidebar entry with My Files, Shared with Me, Project Files, Deliverables and Connected Sources. Older artifact links select the same published version. |
 | Composer | Put Choose Saved File in the existing plus menu. Show the attachment before sending. |
 | Workspace | Use Save to My Files on a selected scratchpad, working file or artifact. |
 | Verification | Open a new draft with the selected version. The person sends it when ready. |

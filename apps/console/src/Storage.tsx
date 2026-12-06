@@ -28,7 +28,6 @@ import {
   Confirm,
   Empty,
   Menu,
-  Page,
   Problem,
   primary,
   rows,
@@ -45,7 +44,7 @@ const starterIcons = [FileIcon, LayersIcon, ColumnsIcon, ScrollTextIcon];
 import { SaveToMyFiles } from "./SaveToMyFiles.tsx";
 
 function artifactCount(count: number): string {
-  return `${count} ${count === 1 ? "artifact" : "artifacts"}`;
+  return `${count} ${count === 1 ? "deliverable" : "deliverables"}`;
 }
 
 /** How much is stored, against the limit when there is one, and where it is. */
@@ -65,7 +64,7 @@ export function StorageUsed({
   const label = `Stored, ${artifactCount(use.count)}`;
   return (
     <section
-      aria-label="Artifact storage"
+      aria-label="Deliverable storage"
       data-testid="storage-use"
       className="grid min-w-0 grid-cols-1 gap-x-10 gap-y-4 border-[var(--humagen-rule)] border-y py-4 @3xl:grid-cols-2"
     >
@@ -134,7 +133,7 @@ export function DeleteVersion({
     <div className="flex flex-wrap items-center gap-3 border-[var(--humagen-rule)] border-t pt-3">
       {confirming ? (
         <Confirm
-          question={defaultCopy.confirm.ask(`version ${version} of this artifact`)}
+          question={defaultCopy.confirm.ask(`version ${version} of this deliverable`)}
           action="Delete Version"
           onConfirm={onDelete}
           onKeep={onKeep}
@@ -239,7 +238,7 @@ export function StoredDetail({
         </pre>
       ) : (
         <p className="text-aui-sm text-aui-muted">
-          No preview for this kind of artifact. Download it to open it.
+          Download this file to open it in its native application.
         </p>
       )}
 
@@ -341,25 +340,25 @@ export function StoredList({
 }) {
   if (state === "failed")
     return (
-      <Empty title="Artifacts could not be loaded">
+      <Empty title="Deliverables could not be loaded">
         It will be tried again when something changes. Reload the page to try now.
       </Empty>
     );
   if (files.length === 0) {
     if (state === "loading") return <SkeletonRows count={5} height="2.5rem" />;
     return narrowed ? (
-      <Empty title="No artifacts match">Change the filters or the search to see the rest.</Empty>
+      <Empty title="No deliverables match">Change the filters or the search to see the rest.</Empty>
     ) : (
       <div className="humagen-glass rounded-aui-lg px-5">
-        <Empty title="No artifacts yet">
-          When an agent publishes a file from its sandbox, it is kept here as an artifact, with
-          every later version. Each one also arrives in your inbox.
+        <Empty title="No deliverables yet">
+          When an agent publishes a file from its sandbox, it is kept here with every later version.
+          Each one also arrives in your inbox.
         </Empty>
       </div>
     );
   }
   return (
-    <ul className={itemGrid} aria-label="Artifacts">
+    <ul className={itemGrid} aria-label={defaultCopy.navigation.deliverables}>
       {files.map((f) => (
         <li key={f.id} className="humagen-enter min-w-0" data-testid="stored-row">
           <ItemCard
@@ -487,14 +486,11 @@ export function Storage({
   };
 
   return (
-    <Page
-      // Named as the sidebar names it, with no line under it, as every list page is.
-      title={defaultCopy.navigation.artifacts}
-    >
+    <>
       {over && <Problem message={OVER_LIMIT} />}
       <Problem message={problem} />
 
-      {onStart && (
+      {onStart && !selected && (
         <section aria-labelledby="artifacts-new" className="flex min-w-0 flex-col gap-2">
           <h2 id="artifacts-new" className="font-medium text-aui-muted text-aui-xs">
             {words.makeNew}
@@ -529,7 +525,7 @@ export function Storage({
 
       <div className="flex flex-wrap items-center gap-2">
         <SearchField
-          label="Search artifacts"
+          label={defaultCopy.savedFiles.searchDeliverables}
           placeholder="Search by title"
           value={query}
           onChange={setQuery}
@@ -602,6 +598,6 @@ export function Storage({
       {store.use && (store.use.count > 0 || !!store.use.limit_bytes) && (
         <StorageUsed use={store.use} projectLabel={projectLabel} />
       )}
-    </Page>
+    </>
   );
 }

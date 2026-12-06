@@ -752,7 +752,7 @@ function Console({
           : source.kind === "project"
             ? openProject(source.id)
             : source.kind === "artifact"
-              ? go({ page: "artifacts", artifact: source.id })
+              ? go({ page: "files", tab: "deliverables", artifact: source.id })
               : go({ page: "monitor", tab: "rules" });
   const stats = useMemo(() => new Map((day?.by_agent ?? []).map((g) => [g.name, g])), [day]);
   const agentName = route.page === "agent" ? route.name : null;
@@ -1715,41 +1715,45 @@ function Console({
                       />
                     ))}
                   {route.page === "directory" && <DirectoryPage can={can} />}
-                  {route.page === "files" && can("runs:read") && (
+                  {route.page === "files" && (can("runs:read") || can("artifacts:read")) && (
                     <FilesPage
                       route={route}
                       projects={projects ?? []}
                       viewer={me.principal.subject}
                       canShare={can("runs:write")}
+                      canBrowse={can("runs:read")}
                       onNavigate={(next) => go(next)}
-                    />
-                  )}
-                  {(route.page === "artifacts" ||
-                    (route.page === "library" && route.section === "deliverables")) && (
-                    <Storage
-                      signal={tick}
-                      agents={agents.map((a) => a.spec.name)}
-                      projects={projects ?? []}
-                      workspaceName={workspaceName}
-                      canDelete={can("artifacts:write")}
-                      onStart={can("runs:write") ? (ask) => go({ page: "new", ask }) : undefined}
-                      onOpenRun={openRun}
-                      onOpenThread={openThread}
-                      selectedId={route.artifact ?? null}
-                      onOpenArtifact={(file) =>
-                        go({
-                          page: "conversation",
-                          id: file.thread,
-                          panel: "deliverables",
-                          artifact: file.id,
-                        })
-                      }
-                      onSelect={(artifact) =>
-                        go({
-                          page: "library",
-                          section: "deliverables",
-                          artifact: artifact ?? undefined,
-                        })
+                      deliverables={
+                        can("artifacts:read") ? (
+                          <Storage
+                            signal={tick}
+                            agents={agents.map((a) => a.spec.name)}
+                            projects={projects ?? []}
+                            workspaceName={workspaceName}
+                            canDelete={can("artifacts:write")}
+                            onStart={
+                              can("runs:write") ? (ask) => go({ page: "new", ask }) : undefined
+                            }
+                            onOpenRun={openRun}
+                            onOpenThread={openThread}
+                            selectedId={route.artifact ?? null}
+                            onOpenArtifact={(file) =>
+                              go({
+                                page: "conversation",
+                                id: file.thread,
+                                panel: "deliverables",
+                                artifact: file.id,
+                              })
+                            }
+                            onSelect={(artifact) =>
+                              go({
+                                page: "files",
+                                tab: "deliverables",
+                                artifact: artifact ?? undefined,
+                              })
+                            }
+                          />
+                        ) : undefined
                       }
                     />
                   )}

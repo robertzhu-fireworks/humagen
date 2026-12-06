@@ -389,6 +389,10 @@ Humagen keeps its existing theme, agent identity, permissions and call path.
 
 ## Files across sessions
 
+Files includes a Deliverables view for published artifact versions. Older
+artifact links open the same version in this view. The version links back to
+its source session and run.
+
 The Files destination keeps private files and team-owned project files in
 separate versioned trees. Each tree holds up to 1,000 files and 250 MiB.
 Each file can hold up to 25 MiB. The drive retains the latest 200 tree versions.

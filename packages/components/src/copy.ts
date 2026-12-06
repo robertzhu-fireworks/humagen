@@ -2984,6 +2984,7 @@ export const defaultCopy = {
     noPeople: "No matching people",
     failed: "Files could not be loaded.",
     find: "Find a file",
+    searchDeliverables: "Search deliverables",
     connectGitHub: "GitHub repositories",
     connectKnowledge: "Knowledge sources",
     connectApps: "Connected apps",

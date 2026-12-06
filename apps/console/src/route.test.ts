@@ -650,3 +650,17 @@ test("a saved file and a validation draft preserve the selected project, path, a
   assert.deepEqual(at(href(verify)), verify);
   assert.deepEqual(at("/?verifyFile=notes.md&verifyVersion=-1"), { page: "new" });
 });
+
+test("existing artifact addresses open the exact deliverable inside Files", () => {
+  const canonical: Route = { page: "files", tab: "deliverables", artifact: "older-version" };
+  for (const url of [
+    "/artifacts/older-version",
+    "/library/deliverables?artifact=older-version",
+    "/?view=storage&artifact=older-version",
+    "/files?tab=deliverables&artifact=older-version",
+  ]) {
+    assert.deepEqual(at(url), canonical);
+  }
+  assert.equal(href(canonical), "/files?tab=deliverables&artifact=older-version");
+  assert.equal(screenOf(canonical), screenOf({ page: "files", tab: "mine" }));
+});

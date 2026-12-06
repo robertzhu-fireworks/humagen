@@ -96,14 +96,6 @@ export function hubTabs(
               active: route.page === "library" && route.section === "memory",
               visible: can("runs:read") || can("projects:read") || can("agents:read"),
             },
-            {
-              label: "Saved files",
-              route: { page: "library", section: "deliverables" },
-              active:
-                route.page === "artifacts" ||
-                (route.page === "library" && route.section === "deliverables"),
-              visible: can("artifacts:read"),
-            },
           ]
         : hub === "agents"
           ? [

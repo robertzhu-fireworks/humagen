@@ -1,6 +1,6 @@
 import { defaultCopy } from "@humagen/components";
 import { ExternalLinkIcon, FileIcon } from "@humagen/renderweb";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { FileShare } from "../../../packages/client/src/generated/types.ts";
 import { api, type ProjectView } from "./api.ts";
 import { MemoryFiles } from "./MemoryFiles.tsx";
@@ -27,6 +27,7 @@ type Tab = NonNullable<FilesRoute["tab"]>;
 
 const tabs: { id: Tab; label: string }[] = [
   { id: "mine", label: words.mine },
+  { id: "deliverables", label: defaultCopy.navigation.deliverables },
   { id: "shared", label: words.shared },
   { id: "project", label: words.project },
   { id: "sources", label: words.sources },
@@ -37,16 +38,28 @@ export function FilesPage({
   projects,
   viewer,
   canShare,
+  canBrowse,
+  deliverables,
   onNavigate,
 }: {
   route: FilesRoute;
   projects: ProjectView[];
   viewer: string;
   canShare: boolean;
+  canBrowse: boolean;
+  deliverables?: ReactNode;
   onNavigate: (route: FilesRoute) => void;
 }) {
   const [unsaved, setUnsaved] = useState(false);
-  const tab = route.tab ?? "mine";
+  const available = tabs.filter(({ id }) =>
+    id === "deliverables" ? deliverables !== undefined : canBrowse,
+  );
+  const tab =
+    route.tab === "deliverables"
+      ? "deliverables"
+      : !canBrowse
+        ? "deliverables"
+        : (route.tab ?? "mine");
   const choices = projects.filter((project) => project.name && !project.personal_owner);
   const project = choices.find((project) => project.name === route.project) ?? choices[0];
   const move = (next: FilesRoute) => {
@@ -61,7 +74,7 @@ export function FilesPage({
         <Tabs
           label={words.title}
           value={tab}
-          tabs={tabs}
+          tabs={available}
           onChange={(next) => move({ page: "files", tab: next })}
         />
       }
@@ -125,6 +138,7 @@ export function FilesPage({
           )}
         </div>
       )}
+      {tab === "deliverables" && (deliverables ?? <Problem message={defaultCopy.noPermission} />)}
       {tab === "sources" && (
         <div className="flex flex-wrap gap-2">
           <a className={button} href={href({ page: "connections" })}>

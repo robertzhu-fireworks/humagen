@@ -81,7 +81,7 @@ function sidebar(over: Partial<Parameters<typeof Sidebar>[0]> = {}) {
   );
 }
 
-test("the sidebar exposes eight canonical destinations, Projects and Automations among them, Settings and Connections in the account menu, with distinct icons and current-section state", () => {
+test("the sidebar exposes seven canonical destinations, Projects and Automations among them, Settings and Connections in the account menu, with distinct icons and current-section state", () => {
   const out = sidebar();
   assert.match(out, /aria-label="Sections"/);
   const nav = out.slice(out.indexOf('aria-label="Sections"'), out.indexOf("</nav>"));
@@ -92,15 +92,15 @@ test("the sidebar exposes eight canonical destinations, Projects and Automations
     "/projects",
     "/agents",
     "/automations",
-    "/artifacts",
+    "/files",
   ])
     assert.ok(nav.includes(`href="${route}"`), route);
   assert.ok(!nav.includes('href="/settings/profile"'), "Settings opens from the account row");
-  assert.equal([...nav.matchAll(/<a /g)].length, 8);
+  assert.equal([...nav.matchAll(/<a /g)].length, 7);
   assert.match(out, /href="\/" aria-current="page"/);
   const glyphs = [...nav.matchAll(/<a [^>]*>(<svg[\s\S]*?<\/svg>)/g)].map((match) => match[1]);
-  assert.equal(glyphs.length, 8);
-  assert.equal(new Set(glyphs).size, 8);
+  assert.equal(glyphs.length, 7);
+  assert.equal(new Set(glyphs).size, 7);
   assert.match(
     sidebar({ route: { page: "agent", name: "lead", tab: "model" } }),
     /href="\/agents" aria-current="page"/,
@@ -1586,7 +1586,7 @@ test("StorageUsed: a meter for capped storage and an amount for uncapped storage
   assert.match(under, /role="meter"/);
   assert.match(under, /data-usage="under"/);
   assert.match(under, /1\.7 MB of 5\.0 MB, 33%\. Under limit\./);
-  assert.match(under, /Stored, 4 artifacts/);
+  assert.match(under, /Stored, 4 deliverables/);
   assert.match(under, /Launch/);
   assert.match(under, /Workspace/);
   const over = html(<StorageUsed use={sampleUse({ used_bytes: 6 * 1024 ** 2 })} />);
@@ -1626,10 +1626,10 @@ test("StoredList: empty, no match, loading and failed each say what is going on"
         onSelect={() => {}}
       />,
     );
-  assert.match(list("ready"), /No artifacts yet/);
-  assert.match(list("ready", true), /No artifacts match/);
+  assert.match(list("ready"), /No deliverables yet/);
+  assert.match(list("ready", true), /No deliverables match/);
   assert.match(list("loading"), />Loading</);
-  assert.match(list("failed"), /Artifacts could not be loaded/);
+  assert.match(list("failed"), /Deliverables could not be loaded/);
 });
 
 test("StoredDetail: a text file shows its preview, its versions, and where it came from", () => {
@@ -1655,7 +1655,7 @@ test("StoredDetail: an image is shown inline, HTML never is, and a file with nei
   const page = detail("a4");
   assert.doesNotMatch(page, /<img|<iframe/);
   assert.match(page, /&lt;h1&gt;2\.4&lt;\/h1&gt;/, "its preview is text, escaped");
-  assert.match(detail("a2"), /No preview for this kind of artifact/);
+  assert.match(detail("a2"), /Download this file to open it/);
 });
 
 test("StoredDetail: delete is offered only to those who may, and asks first", () => {

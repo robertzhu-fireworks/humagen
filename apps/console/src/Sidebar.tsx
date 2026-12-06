@@ -13,7 +13,6 @@ import {
   GitHubIcon,
   HistoryIcon,
   HourglassIcon,
-  LayersIcon,
   ListChecksIcon,
   LogOutIcon,
   MessageSquareIcon,
@@ -1168,20 +1167,11 @@ export function Sidebar({
       active: here("automations", "schedules"),
     },
     {
-      to: { page: "files" } as Route,
+      to: { page: "files", tab: can("runs:read") ? undefined : "deliverables" } as Route,
       label: defaultCopy.savedFiles.title,
       icon: <FolderIcon />,
-      show: can("runs:read"),
+      show: can("runs:read") || can("artifacts:read"),
       active: here("files"),
-    },
-    {
-      to: { page: "artifacts" } as Route,
-      label: nav.artifacts,
-      icon: <LayersIcon />,
-      show: can("artifacts:read"),
-      active:
-        route.page === "artifacts" ||
-        (route.page === "library" && route.section === "deliverables"),
     },
   ];
 

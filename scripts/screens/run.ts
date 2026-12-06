@@ -1289,8 +1289,8 @@ function screens(ids: Ids, call: Call): Screen[] {
       path: tab === "prompt" ? "/agents/lead" : `/agents/lead/${tab}`,
     })),
     { name: "agent-new", path: "/agents/new" },
-    { name: "artifacts", path: "/artifacts" },
-    { name: "artifact", path: `/artifacts/${ids.artifact}` },
+    { name: "artifacts", path: "/files?tab=deliverables" },
+    { name: "artifact", path: `/files?tab=deliverables&artifact=${ids.artifact}` },
     { name: "connections", path: "/connections" },
     {
       name: "settings-connect-slack",

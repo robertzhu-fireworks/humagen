@@ -53,7 +53,7 @@ test("only inert image types are previewed: SVG and HTML are not", () => {
   const page = detail(byId("a4"));
   assert.doesNotMatch(page, /<img|<h1>2\.4/);
   assert.match(page, /&lt;h1&gt;2\.4&lt;\/h1&gt;/);
-  assert.match(detail(byId("a2")), /No preview for this kind of artifact/);
+  assert.match(detail(byId("a2")), /Download this file to open it/);
 });
 
 test("delete is offered only to someone who may delete, and asks before it deletes", () => {
@@ -63,7 +63,7 @@ test("delete is offered only to someone who may delete, and asks before it delet
   const asking = text(
     html(<DeleteVersion version={3} confirming onAsk={noop} onDelete={noop} onKeep={noop} />),
   );
-  assert.match(asking, /Delete version 3 of this artifact\? This cannot be undone\./);
+  assert.match(asking, /Delete version 3 of this deliverable\? This cannot be undone\./);
   assert.match(asking, /Delete Version/);
   assert.match(asking, /Keep It/);
 });

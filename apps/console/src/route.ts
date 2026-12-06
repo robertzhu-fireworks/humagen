@@ -181,7 +181,7 @@ export interface ConversationView {
   slide?: number;
 }
 
-export type LibrarySection = "sources" | "catalog" | "skills" | "memory" | "deliverables";
+export type LibrarySection = "sources" | "catalog" | "skills" | "memory";
 /** The reader's own views of their notifications, besides the Inbox, which is the default. */
 export const NOTIFICATION_VIEWS = ["unread", "hidden", "done"] as const;
 export type NotificationView = (typeof NOTIFICATION_VIEWS)[number];
@@ -246,7 +246,6 @@ export type Route =
       owner?: string;
       skill?: string;
       version?: number;
-      artifact?: string;
       file?: string;
       catalogQuery?: string;
       libraryTab?: "overview" | "contents" | "versions";
@@ -336,11 +335,11 @@ export type Route =
   | { page: "agent"; name: string | null; tab: AgentTab }
   | {
       page: "files";
-      tab?: "mine" | "shared" | "project" | "sources";
+      tab?: "mine" | "shared" | "project" | "deliverables" | "sources";
       project?: string;
       file?: string;
+      artifact?: string;
     }
-  | { page: "artifacts"; artifact?: string }
   /**
    * Plugins: what a person adds for their own agents (MCPs and skills). With
    * `scope: "apps"` it is Apps, the workspace's installs, which an administrator
@@ -407,7 +406,6 @@ const PAGE_TITLES: Record<Page, string> = {
   agents: "Agents",
   agent: "Agent",
   files: "Files",
-  artifacts: "Artifacts",
   connections: "Plugins",
   repositories: "Repositories",
   directory: "Directory",
@@ -499,7 +497,6 @@ export function href(r: Route): string {
       if (r.skill) q.set("skill", r.skill);
       if (r.version && Number.isSafeInteger(r.version) && r.version > 0)
         q.set("version", String(r.version));
-      if (r.artifact) q.set("artifact", r.artifact);
       if (r.file) q.set("file", r.file);
       if (r.catalogQuery) q.set("q", r.catalogQuery);
       if (r.libraryTab) q.set("tab", r.libraryTab);
@@ -664,10 +661,9 @@ export function href(r: Route): string {
       if (r.tab && r.tab !== "mine") params.set("tab", r.tab);
       if (r.project) params.set("project", r.project);
       if (r.file) params.set("file", r.file);
+      if (r.tab === "deliverables" && r.artifact) params.set("artifact", r.artifact);
       return params.size ? `/files?${params}` : "/files";
     }
-    case "artifacts":
-      return r.artifact ? `/artifacts/${enc(r.artifact)}` : "/artifacts";
     case "customize":
       if (r.section === "skills") return href({ ...r, page: "library", section: "skills" });
       if (r.section === "agents") return "/agents";
@@ -723,7 +719,7 @@ function legacy(q: URLSearchParams): Route | null {
     case "context":
       return { page: "knowledge" };
     case "storage":
-      return { page: "artifacts" };
+      return { page: "files", tab: "deliverables", artifact: queryText(q, "artifact", 160) };
     case "evals":
       return { page: "agents" };
     case "analytics":
@@ -875,18 +871,15 @@ function read(pathname: string, search: string): Route {
     case "notifications":
       return { page: "alerts", alert: q.get("alert") ?? undefined };
     case "library":
+      if (a === "deliverables")
+        return { page: "files", tab: "deliverables", artifact: queryText(q, "artifact", 160) };
       return {
-        artifact: queryText(q, "artifact", 160),
         file: queryText(q, "file", 256),
         catalogQuery: queryText(q, "q", 1000),
         libraryTab: oneOf(q.get("tab"), ["overview", "contents", "versions"] as const),
         memoryView: a === "memory" ? oneOf(q.get("view"), ["files"] as const) : undefined,
         page: "library",
-        section: pick(
-          a,
-          ["sources", "catalog", "skills", "memory", "deliverables"] as const,
-          "sources",
-        ),
+        section: pick(a, ["sources", "catalog", "skills", "memory"] as const, "sources"),
         scope: oneOf(q.get("scope"), ["personal", "workspace", "project", "agent"] as const),
         project: queryText(q, "project", 63),
         owner: queryText(q, "owner", 512),
@@ -1120,13 +1113,18 @@ function read(pathname: string, search: string): Route {
       const tab = q.get("tab");
       return {
         page: "files",
-        tab: tab === "shared" || tab === "project" || tab === "sources" ? tab : "mine",
+        tab: pick(
+          tab ?? undefined,
+          ["mine", "shared", "project", "deliverables", "sources"] as const,
+          "mine",
+        ),
+        artifact: tab === "deliverables" ? queryText(q, "artifact", 160) : undefined,
         project: q.get("project") ?? undefined,
         file: q.get("file") ?? undefined,
       };
     }
     case "artifacts":
-      return { page: "artifacts", artifact: a };
+      return { page: "files", tab: "deliverables", artifact: a ?? queryText(q, "artifact", 160) };
     case "customize":
       if (a === "skills")
         return {
