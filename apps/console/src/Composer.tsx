@@ -753,6 +753,7 @@ export function Composer({
   return (
     <div
       data-composer-menu={plus ? "" : undefined}
+      data-composer-menu-open={menu ? "" : undefined}
       className="humagen-composer-container relative z-(--aui-z-composer) flex min-w-0 flex-col gap-1.5"
     >
       {chooseSession && (
@@ -1260,11 +1261,8 @@ export const NoticeSlotContext = createContext<((place: HTMLElement | null) => v
 /**
  * The line a composer ends with: the product is AI and can make mistakes.
  * When the branding names a page of terms (branding.terms_url), the sentence
- * itself is the link to it. Its height is aiNoticeHeight, which
- * DockPlaceholder keeps free where the line is a row of its own.
+ * itself is the link to it.
  */
-export const aiNoticeHeight = "h-6";
-
 export function AiNotice({ compact = false }: { compact?: boolean } = {}) {
   const terms = termsUrl();
   const name = productName() || defaultCopy.product;

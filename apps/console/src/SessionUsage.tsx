@@ -434,8 +434,9 @@ export function SessionUsageButton({
  * The row under the composer: on the left where the session runs and its
  * approval mode, in the middle the AI notice, on the right the usage meter.
  * It names no agent and no model: a session is not one agent's, each answer
- * names who gave it, and an agent's model is the agent's own. One line; where the composer is too
- * narrow for all three, the notice is a line of its own under the row.
+ * names who gave it, and an agent's model is the agent's own. The notice and
+ * meter share a row when the meter is the only control. A narrow footer with
+ * other controls puts the notice on its own line.
  */
 export function ComposerFooter({
   start,
@@ -459,6 +460,7 @@ export function ComposerFooter({
     <div
       data-layer="composer-footer"
       data-has-context={start || approval || usage ? "" : undefined}
+      data-meter-only={usage && !start && !approval && !noticeBelow ? "" : undefined}
       aria-label={defaultCopy.dock.footer}
       role="group"
       className="humagen-composer-footer min-h-7 min-w-0 items-center gap-x-3 px-2 text-aui-xs text-aui-muted"

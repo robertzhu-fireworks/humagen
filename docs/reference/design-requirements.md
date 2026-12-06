@@ -1195,9 +1195,9 @@ any. This reverses the first point of DES-030.
   copy key `product`, which names the sender of the product's own messages.
   A workspace may reword the sentence with the copy key `dock.aiNotice`.
 - It is in the footer row's muted text size. Where the composer has a footer
-  row and is wide enough, the line is in the middle of that row (DES-087).
-  Otherwise it is a line of its own under the row, centered: the second line
-  under the box that DES-080 allows.
+  row, the notice shares that row with the context meter at every width when
+  the meter is the only control (DES-087). A narrow footer with other
+  controls puts the notice on a separate centered line.
 - Every composer shows it. No composer has an option to turn it off.
 - The console links to no page unless one is named: the terms a person uses a
   deployment under are its operator's. A deployment or a workspace names its page
@@ -1207,8 +1207,7 @@ any. This reverses the first point of DES-030.
 - The line is 24px high with or without the link. A long name, or a long
   sentence a workspace wrote, wraps at a narrow width and makes it taller.
 - The place kept for the composer while a session loads (DES-080) keeps this
-  line's height too where the line is a row of its own, so the bar does not
-  jump when the composer arrives.
+  footer row's height so the bar does not jump when the composer arrives.
 - An agent's answer in the console still adds no disclaimer of its own
   (`disclaimer={false}` on `AgentMessage`), and the Slack app keeps its own.
 - Acceptance: Home and a session show the line under the composer at phone and
@@ -1638,8 +1637,10 @@ which key DES-080 gives to Send now.
   is the one place to answer. The notice is centered on
   the row, whatever the widths of the two sides.
 - The row measures the composer, not the window. Narrower than 44rem (a
-  phone, a session beside an open panel), the notice is a line
-  of its own under the row, centered.
+  phone, a session beside an open panel), the notice still shares a row
+  below the box when the context meter is the only control. With other
+  controls, it is centered on a separate line.
+  [Before and after in light and dark](../assets/composer-decisions/notice-context-alignment.webp).
 - With `branding.terms_url` set, the sentence is the link. No word is added
   for it.
 - A message sent while a turn of the reader's runs waits at the end of the

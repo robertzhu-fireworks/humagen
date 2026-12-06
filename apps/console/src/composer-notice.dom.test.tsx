@@ -5,7 +5,7 @@ import { defaultCopy } from "@humagen/components";
 import { useQueue } from "@humagen/web";
 import { cleanup, render } from "@testing-library/react";
 import { brandCopy, servedBranding, setBrand, setEntryAgent } from "./branding.ts";
-import { aiNoticeHeight, Composer } from "./Composer.tsx";
+import { Composer } from "./Composer.tsx";
 import { ComposerFooter } from "./SessionUsage.tsx";
 
 // A composer ends with one line: the product is AI and can make mistakes
@@ -143,18 +143,12 @@ test("a footer row takes the notice into its middle, between where the session r
   assert.equal(lines[0]?.parentElement?.getAttribute("data-layer"), "composer-footer-notice");
 });
 
-test("the place kept for the composer while a session loads keeps a line for the notice", () => {
-  // The placeholder keeps a line for the notice, of the height the notice has.
-  // Where the composer is wide enough to hold the notice in its footer row,
-  // styles.css takes that line away.
-  const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
-  assert.match(
-    css,
-    /@container composer \(min-width: 44rem\) \{[\s\S]*?\[data-layer="composer-placeholder-notice"\] \{ display: none; \}/,
-  );
+test("the loading composer reserves one footer row at the meter height", () => {
   const chat = readFileSync(new URL("./Chat.tsx", import.meta.url), "utf8");
-  assert.match(chat, /data-layer="composer-placeholder-notice" className=\{aiNoticeHeight\}/);
-  assert.equal(aiNoticeHeight, "h-6");
+  assert.match(
+    chat,
+    /data-layer="composer-placeholder-footer"\s+className="h-8 pointer-coarse:h-11"/,
+  );
   const { container } = render(<Bar />);
   assert.match(notice(container)?.className ?? "", /\bmin-h-6\b/);
   assert.match(notice(container)?.className ?? "", /\bleading-6\b/);

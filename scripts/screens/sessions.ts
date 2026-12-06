@@ -35,6 +35,25 @@ async function readySession(page: Page): Promise<void> {
   await page.getByRole("button", { name: /^Details(, \d+ working)?$/ }).waitFor();
 }
 
+async function assertComposerFooterAlignment(page: Page): Promise<void> {
+  const footer = page.locator('[data-layer="composer-footer"]');
+  const notice = footer.locator('[data-layer="ai-notice"]');
+  const meter = footer.locator('[data-layer="usage-meter"]');
+  await notice.waitFor();
+  await meter.waitFor();
+  const [prompt, disclaimer, usage] = await Promise.all([
+    page.locator('form[aria-label="Message"]').boundingBox(),
+    notice.boundingBox(),
+    meter.boundingBox(),
+  ]);
+  assert.ok(prompt && disclaimer && usage);
+  assert.ok(disclaimer.y >= prompt.y + prompt.height - 1, "The notice is below the prompt");
+  assert.ok(
+    Math.abs(disclaimer.y + disclaimer.height / 2 - (usage.y + usage.height / 2)) <= 1,
+    "The notice and context meter share the same vertical center",
+  );
+}
+
 /** The session's Files: the Workspace drawer, a dialog on a phone and beside the thread on a wide screen. */
 const workspace = (page: Page) => page.getByRole("dialog", { name: "Workspace", exact: true });
 
@@ -82,6 +101,7 @@ async function filesReady(page: Page): Promise<void> {
   const owner = panel.getByText("Developer owns the briefing", { exact: true });
   await owner.waitFor();
   await owner.scrollIntoViewIfNeeded();
+  if ((page.viewportSize()?.width ?? 0) >= 1024) await assertComposerFooterAlignment(page);
 }
 
 /** A bounded acceptance set. Every state is captured at each configured width and theme. */
@@ -885,7 +905,7 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       act: async (page) => {
         await readySession(page);
         const controls = page.locator(".humagen-composer-row > button");
-        await page.locator('[data-layer="usage-meter"]').waitFor();
+        await assertComposerFooterAlignment(page);
         const measure = (buttons: Element[]) => ({
           target: matchMedia("(pointer: coarse)").matches ? 44 : 32,
           buttons: buttons.map((button) => {

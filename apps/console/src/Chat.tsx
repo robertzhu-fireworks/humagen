@@ -26,7 +26,7 @@ import {
 import { asksOf } from "./asks.ts";
 import { bangCommand, commandHint, commandHold, commandsHere } from "./BangCommand.tsx";
 import type { Branding } from "./branding.ts";
-import { aiNoticeHeight, Composer, type ComposerSeed } from "./Composer.tsx";
+import { Composer, type ComposerSeed } from "./Composer.tsx";
 import type { ConversationForkActions } from "./ConversationForkPanels.tsx";
 import { type Completion, useCompletion } from "./completion.ts";
 import { rememberDock, useDockArrival } from "./dockArrival.ts";
@@ -1258,9 +1258,11 @@ function DockPlaceholder() {
             aria-hidden
             className="aui-skeleton-delay h-[var(--humagen-composer-h)] rounded-[1.25rem] border border-aui-border"
           />
-          <div aria-hidden className="h-7" />
-          {/* The AI notice's line. */}
-          <div aria-hidden data-layer="composer-placeholder-notice" className={aiNoticeHeight} />
+          <div
+            aria-hidden
+            data-layer="composer-placeholder-footer"
+            className="h-8 pointer-coarse:h-11"
+          />
         </>
       )}
     </div>
