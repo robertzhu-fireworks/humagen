@@ -38,9 +38,10 @@ type Authn struct {
 	// Dev, when set, is who every request is. It exists so the platform can
 	// be previewed before an identity provider is configured, and the server
 	// refuses to start with it on anything but a loopback address.
-	Dev     *auth.Principal
-	proxy   *proxyAuth
-	primary *primarySignIn
+	Dev           *auth.Principal
+	proxy         *proxyAuth
+	primary       *primarySignIn
+	localMachines localMachines
 
 	Verifier *auth.Verifier
 	OAuth    *oauth2.Config
@@ -245,6 +246,9 @@ func (a *Authn) Authenticate(r *http.Request) (auth.Principal, error) {
 }
 
 func (a *Authn) verified(r *http.Request) (auth.Principal, error) {
+	if onMachineListener(r.Context()) {
+		return a.localMachines.authenticate(r)
+	}
 	if a.Dev != nil {
 		return *a.Dev, nil
 	}

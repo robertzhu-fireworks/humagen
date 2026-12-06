@@ -202,3 +202,38 @@ func normalize(path string) string {
 	p, _, _ := strings.Cut(b.String(), "?")
 	return p
 }
+
+// OIDC callers and local children use separate listeners and credentials.
+func TestOIDCLocalMachineListener(t *testing.T) {
+	f := newFixture(t)
+	tok, err := f.authn.MintMachine("acme", "slack-app:T123", "Slack app", []auth.Permission{auth.RunsRead})
+	if err != nil {
+		t.Fatal(err)
+	}
+	public, machine := (&Server{P: f.p, Authn: f.authn, Log: slog.New(slog.DiscardHandler)}).Handlers()
+	oidc := f.machine(t, "acme", string(auth.RunsRead))
+	for _, tc := range []struct {
+		name, host, peer, path, token string
+		handler                       http.Handler
+		code                          int
+	}{
+		{"child", "127.0.0.1:3210", "127.0.0.1:1234", "/api/me", tok, machine, http.StatusOK},
+		{"child through public listener", "127.0.0.1:3210", "127.0.0.1:1234", "/api/me", tok, public, http.StatusUnauthorized},
+		{"remote peer", "127.0.0.1:3210", "192.0.2.1:1234", "/api/me", tok, machine, http.StatusUnauthorized},
+		{"public host", "humagen.example.com", "127.0.0.1:1234", "/api/me", tok, machine, http.StatusUnauthorized},
+		{"route outside allowlist", "127.0.0.1:3210", "127.0.0.1:1234", "/readyz", tok, machine, http.StatusNotFound},
+		{"OIDC token on machine listener", "127.0.0.1:3210", "127.0.0.1:1234", "/api/me", oidc, machine, http.StatusUnauthorized},
+		{"OIDC token on public listener", "127.0.0.1:3210", "127.0.0.1:1234", "/api/me", oidc, public, http.StatusOK},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "http://"+tc.host+tc.path, nil)
+			req.RemoteAddr = tc.peer
+			req.Header.Set("Authorization", "Bearer "+tc.token)
+			rec := httptest.NewRecorder()
+			tc.handler.ServeHTTP(rec, req)
+			if rec.Code != tc.code {
+				t.Fatalf("status = %d, want %d: %s", rec.Code, tc.code, rec.Body)
+			}
+		})
+	}
+}

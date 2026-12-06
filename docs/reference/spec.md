@@ -1586,7 +1586,10 @@ prompts) is the `SLACK_BRANDING` file's. The app's icon and its bot's
 picture are set on the app's page at api.slack.com.
 
 It calls Humagen's API with a credential for the server's sign-in. Under `dev` it
-needs none. Under `oidc` or `mock` it needs `humagen_client`: a machine client of
+needs none. Under `oidc` the embedded app can set `local_machine: true`. Humagen
+mints a token for the life of the process and accepts it only on the loopback machine
+listener. Omit `machine`, `humagen_client` and `humagen_token` in that mode.
+Otherwise, under `oidc` or `mock` use `humagen_client`: a machine client of
 the identity provider, whose access tokens the app gets with client credentials
 and renews as they expire, with the scopes [the API](../api/index.md#authenticate-a-machine)
 lists for a Slack surface. `humagen_token` is a bearer token given as it is, for a

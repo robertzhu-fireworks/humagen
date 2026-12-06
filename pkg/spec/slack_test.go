@@ -17,23 +17,28 @@ func TestASlackSurfaceHasACredentialForTheSignIn(t *testing.T) {
 		return "api_version: humagen/v1\nkind: System\nspec:\n  auth: " + auth + "\n---\n"
 	}
 	const oidc = "{kind: oidc, oidc: {issuer: 'https://login.example.com', client_id: humagen, audience: humagen}}"
-	const slack = "api_version: humagen/v1\nkind: Platform\nmetadata: {name: default}\nspec:\n  surfaces:\n    slack: {enabled: true, team: T1, bot_token: {ref: env:B}, app_token: {ref: env:A}"
+	const slack = "api_version: humagen/v1\nkind: Platform\nmetadata: {name: default}\nspec:\n  surfaces:\n    slack: {enabled: true, team: T0123ABCD, bot_token: {ref: env:B}, app_token: {ref: env:A}"
 	const client = ", humagen_client: {token_url: 'https://login.example.com/token', client_id: humagen-slack, client_secret: {ref: env:C}}"
 	const token = ", humagen_token: {ref: env:T}"
+	const local = ", local_machine: true"
 	for name, tc := range map[string]struct{ auth, extra, want string }{
-		"no system is dev":           {"", "", ""},
-		"dev needs none":             {"{kind: dev}", "", ""},
-		"oidc with none":             {oidc, "", "needs a credential for humagen's API"},
-		"oidc with client creds":     {oidc, client, ""},
-		"oidc with a token":          {oidc, token, ""},
-		"mock with none":             {"{kind: mock}", "", "needs a credential"},
-		"tailscale needs none":       {"{kind: tailscale}", "", ""},
-		"tailscale with a token":     {"{kind: tailscale}", token, "remove humagen_client and humagen_token"},
-		"tailscale with a client":    {"{kind: tailscale}", client, "remove humagen_client and humagen_token"},
-		"both":                       {oidc, client + token, "not both"},
-		"a token url that is no url": {oidc, ", humagen_client: {token_url: login, client_id: c, client_secret: {ref: env:C}}", "token_url"},
-		"a client with no secret":    {oidc, ", humagen_client: {token_url: 'https://l.example.com/t', client_id: c}", "client_secret are required"},
-		"a secret as a value":        {oidc, ", humagen_token: xoxp-123", "reference"},
+		"no system is dev":            {"", "", ""},
+		"dev needs none":              {"{kind: dev}", "", ""},
+		"oidc with none":              {oidc, "", "needs a credential for humagen's API"},
+		"oidc with client creds":      {oidc, client, ""},
+		"oidc with a token":           {oidc, token, ""},
+		"oidc with a local machine":   {oidc, local + ", people: {U123: person:example}", ""},
+		"local with client creds":     {oidc, local + client, "remove humagen_client and humagen_token"},
+		"local with explicit machine": {oidc, local + ", machine: elsewhere", "remove machine"},
+		"local outside oidc":          {"{kind: dev}", local, "local_machine requires oidc"},
+		"mock with none":              {"{kind: mock}", "", "needs a credential"},
+		"tailscale needs none":        {"{kind: tailscale}", "", ""},
+		"tailscale with a token":      {"{kind: tailscale}", token, "remove humagen_client and humagen_token"},
+		"tailscale with a client":     {"{kind: tailscale}", client, "remove humagen_client and humagen_token"},
+		"both":                        {oidc, client + token, "not both"},
+		"a token url that is no url":  {oidc, ", humagen_client: {token_url: login, client_id: c, client_secret: {ref: env:C}}", "token_url"},
+		"a client with no secret":     {oidc, ", humagen_client: {token_url: 'https://l.example.com/t', client_id: c}", "client_secret are required"},
+		"a secret as a value":         {oidc, ", humagen_token: xoxp-123", "reference"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "humagen.yaml")
@@ -97,6 +102,7 @@ func TestASlackSurfaceMapsPeopleForACredentialTheServerCanName(t *testing.T) {
 		return "api_version: humagen/v1\nkind: Platform\nmetadata: {name: default}\nspec:\n  surfaces:\n    slack: {enabled: true, team: " + team + ", bot_token: {ref: env:B}, app_token: {ref: env:A}" + extra + "}\n"
 	}
 	const token = ", humagen_token: {ref: env:T}"
+	const local = ", local_machine: true"
 	const people = ", people: {U0123ANA: 'tailscale:ana@github', W0123BEN: ben}"
 	for name, tc := range map[string]struct{ auth, team, extra, want string }{
 		"tailscale with people":            {tailscale, "T0123ACME", people, ""},
