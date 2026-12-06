@@ -13,6 +13,9 @@ class ElementFixture {
   position = "static";
   overflowX = "visible";
   overflowY = "visible";
+  clientTop = 0;
+  clientHeight = 0;
+  scrollHeight = 0;
   after: Record<string, string> = {};
   textContent = "";
   attributes: Record<string, string> = {};
@@ -265,6 +268,26 @@ test("drawer containment includes an expanded touch target before ancestor clipp
   assert.deepEqual(
     judge(snapshot, PHONE).map((problem) => problem.detail),
     ['control "Expanded action" has a hitbox outside the navigation drawer'],
+  );
+});
+
+test("scrolling drawer rows may be clipped vertically but must stay within its horizontal edges", () => {
+  const env = backdropEnvironment();
+  const recents = new ElementFixture("DIV");
+  recents.parentElement = env.navigation;
+  recents.overflowY = "auto";
+  recents.rect = { left: 0, right: 320, top: 44, bottom: 844, width: 320, height: 800 };
+  recents.clientHeight = 800;
+  recents.scrollHeight = 900;
+  const row = env.button("Partly scrolled row");
+  row.parentElement = recents;
+  row.rect = { left: 8, right: 52, top: 816, bottom: 860, width: 44, height: 44 };
+
+  assert.deepEqual(judge(env.snapshot(), PHONE), []);
+  row.rect = { ...row.rect, left: -4, right: 40 };
+  assert.deepEqual(
+    judge(env.snapshot(), PHONE).map((problem) => problem.detail),
+    ['control "Partly scrolled row" has a hitbox outside the navigation drawer'],
   );
 });
 

@@ -386,3 +386,32 @@ The interaction references are [Codex's in-thread diffs and comments](https://op
 [Devin's familiar editor controls](https://docs.devin.ai/collaborate-with-devin/vscode-profiles),
 and [Cursor's file review and selected-code feedback](https://cursor.com/help/ai-features/agent).
 Humagen keeps its existing theme, agent identity, permissions and call path.
+
+## Files across sessions
+
+Files includes a Deliverables view for published artifact versions. Older
+artifact links open the same version in this view. The version links back to
+its source session and run.
+
+The Files destination keeps private files and team-owned project files in
+separate versioned trees. Each tree holds up to 1,000 files and 250 MiB.
+Each file can hold up to 25 MiB. The drive retains the latest 200 tree versions.
+People can upload, edit text, inspect versions, restore a saved tree and
+download the original bytes. Project membership determines who can open or
+change Project Files.
+
+A person can share one version of a private file with another workspace member
+or publish a copy to Project Files. Sharing follows the source history
+retention. The owner can revoke the share. The project owns its published
+copy. When a person sends a saved file in a message, Humagen checks access
+again and saves that version's bytes with the message for its readers.
+
+Save to My Files copies the selected working file, scratchpad or artifact
+revision. The copy lives beyond the session's working-file expiry. Connected
+Sources opens the existing app and knowledge controls.
+
+Verify Version prepares a new private conversation with the pinned file and
+the verification request. The person can edit the request before sending.
+The coordinator can also search My Files from the person's eligible private
+session. A returned source names its path, version and content hash.
+Private retrieval uses the same audience controls as conversation recall.

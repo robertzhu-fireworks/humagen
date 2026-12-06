@@ -475,7 +475,8 @@ type Platform struct {
 	PersonContexts *personctx.Store
 	runSettings    runSettings
 	Memory         *memory.Store
-	Drive          *drive.Store // the versioned file trees memory is kept in
+	Drive          *drive.Store // versioned memory and file trees
+	fileShares     state.Store
 	// Web reads the public web for the web_search and web_fetch tools. Nil
 	// uses the default client (pkg/webtools).
 	Web                *webtools.Client

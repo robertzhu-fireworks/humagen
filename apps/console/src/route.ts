@@ -181,7 +181,7 @@ export interface ConversationView {
   slide?: number;
 }
 
-export type LibrarySection = "sources" | "catalog" | "skills" | "memory" | "deliverables";
+export type LibrarySection = "sources" | "catalog" | "skills" | "memory";
 /** The reader's own views of their notifications, besides the Inbox, which is the default. */
 export const NOTIFICATION_VIEWS = ["unread", "hidden", "done"] as const;
 export type NotificationView = (typeof NOTIFICATION_VIEWS)[number];
@@ -246,7 +246,6 @@ export type Route =
       owner?: string;
       skill?: string;
       version?: number;
-      artifact?: string;
       file?: string;
       catalogQuery?: string;
       libraryTab?: "overview" | "contents" | "versions";
@@ -280,7 +279,14 @@ export type Route =
   /** A new agent: its goal, then with `template` how it looks. */
   | { page: "agent-create"; template?: string }
   /** A new conversation, optionally with an agent picked and a first message written for it. */
-  | { page: "new"; project?: string; channel?: string; agent?: string; ask?: string }
+  | {
+      page: "new";
+      project?: string;
+      channel?: string;
+      agent?: string;
+      ask?: string;
+      verify?: { file: string; version: number; project?: string };
+    }
   /**
    * A conversation, at one of its people's messages when `message` is set,
    * or with its Share dialog open (`/conversations/{id}/share`) when
@@ -327,7 +333,13 @@ export type Route =
   | { page: "context"; source?: string; tab?: SourceTab; corpus?: string }
   | { page: "agents"; state?: string }
   | { page: "agent"; name: string | null; tab: AgentTab }
-  | { page: "artifacts"; artifact?: string }
+  | {
+      page: "files";
+      tab?: "mine" | "shared" | "project" | "deliverables" | "sources";
+      project?: string;
+      file?: string;
+      artifact?: string;
+    }
   /**
    * Plugins: what a person adds for their own agents (MCPs and skills). With
    * `scope: "apps"` it is Apps, the workspace's installs, which an administrator
@@ -393,7 +405,7 @@ const PAGE_TITLES: Record<Page, string> = {
   "knowledge-graph": defaultCopy.corpora.graph.workspaceTitle,
   agents: "Agents",
   agent: "Agent",
-  artifacts: "Artifacts",
+  files: "Files",
   connections: "Plugins",
   repositories: "Repositories",
   directory: "Directory",
@@ -485,7 +497,6 @@ export function href(r: Route): string {
       if (r.skill) q.set("skill", r.skill);
       if (r.version && Number.isSafeInteger(r.version) && r.version > 0)
         q.set("version", String(r.version));
-      if (r.artifact) q.set("artifact", r.artifact);
       if (r.file) q.set("file", r.file);
       if (r.catalogQuery) q.set("q", r.catalogQuery);
       if (r.libraryTab) q.set("tab", r.libraryTab);
@@ -536,6 +547,11 @@ export function href(r: Route): string {
       if (r.channel) q.set("channel", r.channel);
       if (r.agent) q.set("agent", r.agent);
       if (r.ask) q.set("ask", r.ask);
+      if (r.verify) {
+        q.set("verifyFile", r.verify.file);
+        q.set("verifyVersion", String(r.verify.version));
+        if (r.verify.project) q.set("verifyProject", r.verify.project);
+      }
       const query = q.toString();
       return query ? `/?${query}` : "/";
     }
@@ -640,8 +656,14 @@ export function href(r: Route): string {
       const base = r.name === null ? "/agents/new" : `/agents/${enc(r.name)}`;
       return r.tab === (r.name === null ? "prompt" : "home") ? base : `${base}/${r.tab}`;
     }
-    case "artifacts":
-      return r.artifact ? `/artifacts/${enc(r.artifact)}` : "/artifacts";
+    case "files": {
+      const params = new URLSearchParams();
+      if (r.tab && r.tab !== "mine") params.set("tab", r.tab);
+      if (r.project) params.set("project", r.project);
+      if (r.file) params.set("file", r.file);
+      if (r.tab === "deliverables" && r.artifact) params.set("artifact", r.artifact);
+      return params.size ? `/files?${params}` : "/files";
+    }
     case "customize":
       if (r.section === "skills") return href({ ...r, page: "library", section: "skills" });
       if (r.section === "agents") return "/agents";
@@ -697,7 +719,7 @@ function legacy(q: URLSearchParams): Route | null {
     case "context":
       return { page: "knowledge" };
     case "storage":
-      return { page: "artifacts" };
+      return { page: "files", tab: "deliverables", artifact: queryText(q, "artifact", 160) };
     case "evals":
       return { page: "agents" };
     case "analytics":
@@ -849,18 +871,15 @@ function read(pathname: string, search: string): Route {
     case "notifications":
       return { page: "alerts", alert: q.get("alert") ?? undefined };
     case "library":
+      if (a === "deliverables")
+        return { page: "files", tab: "deliverables", artifact: queryText(q, "artifact", 160) };
       return {
-        artifact: queryText(q, "artifact", 160),
         file: queryText(q, "file", 256),
         catalogQuery: queryText(q, "q", 1000),
         libraryTab: oneOf(q.get("tab"), ["overview", "contents", "versions"] as const),
         memoryView: a === "memory" ? oneOf(q.get("view"), ["files"] as const) : undefined,
         page: "library",
-        section: pick(
-          a,
-          ["sources", "catalog", "skills", "memory", "deliverables"] as const,
-          "sources",
-        ),
+        section: pick(a, ["sources", "catalog", "skills", "memory"] as const, "sources"),
         scope: oneOf(q.get("scope"), ["personal", "workspace", "project", "agent"] as const),
         project: queryText(q, "project", 63),
         owner: queryText(q, "owner", 512),
@@ -928,7 +947,9 @@ function read(pathname: string, search: string): Route {
         ),
         provider: a === "connections" ? b : undefined,
       };
-    case undefined:
+    case undefined: {
+      const file = queryText(q, "verifyFile", 512);
+      const version = Number(q.get("verifyVersion"));
       return (
         legacy(q) ?? {
           page: "new",
@@ -936,8 +957,17 @@ function read(pathname: string, search: string): Route {
           channel: q.get("channel") ?? undefined,
           agent: q.get("agent") ?? undefined,
           ask: q.get("ask") ?? undefined,
+          verify:
+            file && Number.isSafeInteger(version) && version > 0
+              ? {
+                  file,
+                  version,
+                  ...(q.get("verifyProject") ? { project: q.get("verifyProject")! } : {}),
+                }
+              : undefined,
         }
       );
+    }
     // Conversations were called tasks; their old addresses open them.
     case "conversations":
     case "tasks":
@@ -1079,8 +1109,22 @@ function read(pathname: string, search: string): Route {
         // An agent opens on its home; a new one, which has none yet, on its prompt.
         tab: a === "new" ? "prompt" : pick(b === "knowledge" ? "context" : b, AGENT_TABS, "home"),
       };
+    case "files": {
+      const tab = q.get("tab");
+      return {
+        page: "files",
+        tab: pick(
+          tab ?? undefined,
+          ["mine", "shared", "project", "deliverables", "sources"] as const,
+          "mine",
+        ),
+        artifact: tab === "deliverables" ? queryText(q, "artifact", 160) : undefined,
+        project: q.get("project") ?? undefined,
+        file: q.get("file") ?? undefined,
+      };
+    }
     case "artifacts":
-      return { page: "artifacts", artifact: a };
+      return { page: "files", tab: "deliverables", artifact: a ?? queryText(q, "artifact", 160) };
     case "customize":
       if (a === "skills")
         return {

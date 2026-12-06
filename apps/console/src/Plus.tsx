@@ -2,6 +2,7 @@ import { defaultCopy } from "@humagen/components";
 import { BotIcon, CheckIcon, ProjectIcon, XIcon } from "@humagen/renderweb";
 import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import type { ProjectView } from "./api.ts";
+import type { Attached } from "./attachments.ts";
 import {
   attachmentRow,
   ComposerPaneMenu,
@@ -9,6 +10,8 @@ import {
   paneMenuRow as row,
 } from "./PaneMenu.tsx";
 import { above, titleOf } from "./projects.ts";
+
+import { savedFilePickerRow } from "./SavedFilePicker.tsx";
 import { AgentMark, SearchField, SearchIcon } from "./ui.tsx";
 
 const words = defaultCopy.chat;
@@ -35,6 +38,8 @@ export function PlusMenu({
   mentioned = [],
   onMention,
   onAttach,
+  onAttachSaved,
+  savedProject,
   onClose,
   onLeave,
   projectFixed,
@@ -49,6 +54,8 @@ export function PlusMenu({
   /** Mentions an agent in the draft, or takes its mention out when it is mentioned. */
   onMention?: (name: string) => void;
   onAttach: () => void;
+  onAttachSaved?: (file: Attached) => void;
+  savedProject?: string;
   onClose: () => void;
   /** Closes it as focus moves elsewhere, leaving focus where it went. */
   onLeave?: () => void;
@@ -84,6 +91,7 @@ export function PlusMenu({
 
   const rows: PaneMenuRow[] = [
     attachmentRow(onAttach),
+    ...(onAttachSaved ? [savedFilePickerRow(onAttachSaved, savedProject)] : []),
     {
       id: "agents",
       label: words.agents,

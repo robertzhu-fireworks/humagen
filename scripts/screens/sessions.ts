@@ -35,6 +35,35 @@ async function readySession(page: Page): Promise<void> {
   await page.getByRole("button", { name: /^Details(, \d+ working)?$/ }).waitFor();
 }
 
+async function assertComposerFooterAlignment(page: Page): Promise<void> {
+  const footer = page.locator('[data-layer="composer-footer"]');
+  const notice = footer.locator('[data-layer="ai-notice"]');
+  const meter = footer.locator('[data-layer="usage-meter"]');
+  await meter.waitFor();
+  const [prompt, usage] = await Promise.all([
+    page.locator('form[aria-label="Message"]').boundingBox(),
+    meter.boundingBox(),
+  ]);
+  assert.ok(prompt && usage);
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    assert.equal(await notice.isVisible(), false, "The notice stays in the phone menu");
+    assert.ok(usage.y + usage.height <= prompt.y + 1, "The phone meter stays above the prompt");
+    return;
+  }
+  await notice.waitFor();
+  const disclaimer = await notice.boundingBox();
+  assert.ok(disclaimer && disclaimer.y >= prompt.y + prompt.height - 1);
+  if (prompt.width < 368) {
+    assert.ok(disclaimer.y >= usage.y + usage.height - 1, "A narrow pane keeps separate rows");
+    return;
+  }
+  assert.ok(
+    Math.abs(disclaimer.y + disclaimer.height / 2 - (usage.y + usage.height / 2)) <= 1,
+    "The notice and context meter share the same vertical center",
+  );
+  assert.ok(usage.x - (disclaimer.x + disclaimer.width) >= 11, "The meter has its own space");
+}
+
 /** The session's Files: the Workspace drawer, a dialog on a phone and beside the thread on a wide screen. */
 const workspace = (page: Page) => page.getByRole("dialog", { name: "Workspace", exact: true });
 
@@ -82,6 +111,7 @@ async function filesReady(page: Page): Promise<void> {
   const owner = panel.getByText("Developer owns the briefing", { exact: true });
   await owner.waitFor();
   await owner.scrollIntoViewIfNeeded();
+  if ((page.viewportSize()?.width ?? 0) >= 1024) await assertComposerFooterAlignment(page);
 }
 
 /** A bounded acceptance set. Every state is captured at each configured width and theme. */
@@ -152,7 +182,11 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       path: `/messages/${ids.shared.id}`,
       act: async (page) => {
         await readySession(page);
-        await page.locator('h1 button[aria-haspopup="menu"]').click();
+        const phone = (page.viewportSize()?.width ?? 0) < 768;
+        await (phone
+          ? page.getByRole("button", { name: "Session actions", exact: true })
+          : page.locator('h1 button[aria-haspopup="menu"]')
+        ).click();
         await page.getByRole("menu", { name: "Session actions" }).waitFor();
       },
     },
@@ -345,7 +379,7 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
           "Projects",
           "Agents",
           "Automations",
-          "Artifacts",
+          "Files",
         ])
           await sections.getByRole("link", { name: new RegExp(`^${name}(?:[ ,]|$)`) }).waitFor();
       },
@@ -673,21 +707,21 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
     })),
     {
       name: "artifacts",
-      path: "/artifacts",
+      path: "/files?tab=deliverables",
       act: async (page) => {
-        await page.getByRole("heading", { name: "Artifacts", exact: true }).waitFor();
-        await page.getByRole("searchbox", { name: "Search artifacts", exact: true }).waitFor();
+        await page.getByRole("tab", { name: "Deliverables", exact: true }).waitFor();
+        await page.getByRole("searchbox", { name: "Search deliverables", exact: true }).waitFor();
         // The empty state is its title as text, not a heading. Nothing seeds an
         // artifact here: there is no model to seed one with.
         await page
-          .getByRole("list", { name: "Artifacts", exact: true })
-          .or(page.getByText("No artifacts yet", { exact: true }))
+          .getByRole("list", { name: "Deliverables", exact: true })
+          .or(page.getByText("No deliverables yet", { exact: true }))
           .waitFor();
       },
     },
     {
       name: "artifacts-storage",
-      path: "/artifacts",
+      path: "/files?tab=deliverables",
       act: async (page) => {
         const personal = "personal-0123456789abcdef0123456789abcdef";
         await page.route("**/api/artifacts?*", (route) =>
@@ -885,7 +919,7 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       act: async (page) => {
         await readySession(page);
         const controls = page.locator(".humagen-composer-row > button");
-        await page.locator('[data-layer="usage-meter"]').waitFor();
+        await assertComposerFooterAlignment(page);
         const measure = (buttons: Element[]) => ({
           target: matchMedia("(pointer: coarse)").matches ? 44 : 32,
           buttons: buttons.map((button) => {
@@ -1033,10 +1067,30 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       path: session,
       act: async (page) => {
         await readySession(page);
-        await page.locator('h1 button[aria-haspopup="menu"]').click();
+        const phone = (page.viewportSize()?.width ?? 0) < 768;
+        await (phone
+          ? page.getByRole("button", { name: "Session actions", exact: true })
+          : page.locator('h1 button[aria-haspopup="menu"]')
+        ).click();
         const menu = page.getByRole("menu", { name: "Session actions", exact: true });
         await menu.getByRole("menuitem", { name: "Rename", exact: true }).waitFor();
         await menu.getByRole("menuitem", { name: "Archive", exact: true }).waitFor();
+        if (phone) {
+          const start = menu.getByRole("menuitem", { name: "New Session", exact: true });
+          await start.waitFor();
+          assert.equal(await start.getAttribute("href"), "/");
+          assert.equal(await start.evaluate((element) => document.activeElement === element), true);
+          await page.keyboard.press("ArrowDown");
+          const pin = menu.getByRole("menuitem", { name: "Pin", exact: true });
+          assert.equal(await pin.evaluate((element) => document.activeElement === element), true);
+          await page.keyboard.press("Escape");
+          const trigger = page.getByRole("button", { name: "Session actions", exact: true });
+          assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+          await menu.waitFor({ state: "hidden" });
+          await trigger.click();
+          await menu.getByRole("menuitem", { name: "Copy Session ID", exact: true }).waitFor();
+          await menu.getByRole("menuitem", { name: "Files", exact: true }).waitFor();
+        }
       },
     },
     {

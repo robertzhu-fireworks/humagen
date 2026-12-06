@@ -22,7 +22,7 @@ test("Settings pages have one navigation frame without a legacy Operations tab s
   assert.equal(settingsPageLabel({ page: "operations", section: "context" }), undefined);
 });
 
-test("Agents holds skills and knowledge in its tabs (memory is each agent's own), and artifacts have their own page", () => {
+test("Agents holds skills and knowledge in its tabs (memory is each agent's own), and deliverables are in Files", () => {
   const route: Route = {
     page: "library",
     section: "skills",
@@ -44,8 +44,8 @@ test("Agents holds skills and knowledge in its tabs (memory is each agent's own)
     tabs.filter((tab) => tab.active).map((tab) => tab.label),
     ["Skills"],
   );
-  assert.equal(workspaceHub({ page: "artifacts", artifact: "file-one" }), null);
-  const deliverable: Route = { page: "library", section: "deliverables", artifact: "file-one" };
+  const deliverable: Route = { page: "files", tab: "deliverables", artifact: "file-one" };
+  assert.equal(workspaceHub(deliverable), null);
   const link = new URL(href(deliverable), "http://localhost");
   assert.deepEqual(parse(link.pathname, link.search), deliverable);
 });

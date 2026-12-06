@@ -39,6 +39,7 @@ import (
 	"github.com/urmzd/humagen/pkg/connectionauth"
 	"github.com/urmzd/humagen/pkg/corpora"
 	"github.com/urmzd/humagen/pkg/credentials"
+	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/evals"
 	"github.com/urmzd/humagen/pkg/graph"
 	"github.com/urmzd/humagen/pkg/images"
@@ -307,6 +308,7 @@ func (s *Server) Handlers() (public, machine http.Handler) {
 	s.inboxRoutes(mux)
 	s.artifactRoutes(mux)
 	s.workspaceFileRoutes(mux)
+	s.savedFileRoutes(mux)
 	s.scratchpadRoutes(mux)
 	s.observeRoutes(mux)
 	s.corpusRoutes(mux)
@@ -407,6 +409,8 @@ func (s *Server) authed(perm auth.Permission, h handler) http.HandlerFunc {
 			bodyLimit = 6*platform.MaxFileBytes + 4096
 		case "PUT /api/memory/files/content":
 			bodyLimit = memoryWriteBody
+		case "PUT /api/files/raw":
+			bodyLimit = drive.MaxStorageFileBytes
 		case "POST /api/threads/{id}/scratchpads", "PUT /api/threads/{id}/scratchpads/{pad}":
 			bodyLimit = 6*scratchpads.MaxContent + 4096
 		case "POST /api/voice/transcriptions", "POST /api/sessions/{id}/voice/transcriptions":

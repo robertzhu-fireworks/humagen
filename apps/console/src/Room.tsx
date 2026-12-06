@@ -47,6 +47,7 @@ import {
   coworking,
   type ProjectView,
   type Revision,
+  type Thread,
   type ThreadAnnouncement,
   type ThreadAnswers,
   type ThreadAsk,
@@ -68,6 +69,7 @@ import {
 } from "./BangCommand.tsx";
 import { agentShown, brandShown } from "./branding.ts";
 import { Composer, type ComposerSeed } from "./Composer.tsx";
+import { ComposerFooter } from "./ComposerFooter.tsx";
 import { type ConversationForkActions, ConversationForkPanels } from "./ConversationForkPanels.tsx";
 import { ConversationInfo, ConversationPage } from "./ConversationShell.tsx";
 import { Reference } from "./cards.tsx";
@@ -114,7 +116,7 @@ import {
 import { SessionDetailsProvider } from "./SessionDetails.tsx";
 import { sessionFiles, sessionProgress } from "./SessionPanel.tsx";
 import { OriginButton, referenceOfPlace, SessionPlace, usePlace } from "./SessionPlace.tsx";
-import { ComposerFooter, SessionUsageButton } from "./SessionUsage.tsx";
+import { SessionUsageButton } from "./SessionUsage.tsx";
 import { type SessionView, SessionViews, useUnavailableViews } from "./SessionViews.tsx";
 import { ShareDialog } from "./Share.tsx";
 import { offersSideThread } from "./SideThread.tsx";
@@ -873,6 +875,8 @@ export function ThreadRoom({
   canLearn = false,
   alertAccess,
   forkActions,
+  manageEnvironments = false,
+  sessionPin,
   personalProject,
   focus,
   sharing = false,
@@ -904,6 +908,8 @@ export function ThreadRoom({
   alertAccess?: { write: boolean };
   artifactActions?: { knowledge: boolean; memory: boolean };
   forkActions?: ConversationForkActions;
+  manageEnvironments?: boolean;
+  sessionPin?: { pinned: boolean; toggle: () => Promise<void> };
   personalProject?: string;
   /** A message to open at, as `?message=` names it. */
   focus?: string;
@@ -921,6 +927,12 @@ export function ThreadRoom({
   onChanged: () => void;
 }) {
   const [page, setPage] = useState<ThreadPage>(initial);
+  const [phone, setPhone] = useState(() => window.innerWidth < 768);
+  useEffect(() => {
+    const update = () => setPhone(window.innerWidth < 768);
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
   const attention = useSessionAlerts(id, !!alertAccess, tick, onChanged);
   // A session opened to review an alert never repeats that alert: it belongs
   // on the conversation it came from.
@@ -1341,6 +1353,23 @@ export function ThreadRoom({
       : []),
   ];
   const hasSessionControls = !!page.whoAnswers && id.startsWith("s_");
+  const sessionActions = {
+    thread: th,
+    canManage:
+      posts &&
+      (started ||
+        owner ||
+        th.participants.some(
+          (p) => p.kind === "person" && p.owner && [me, handle].includes(p.name),
+        )),
+    onChanged,
+    onUpdated: (thread: Thread) => setPage((p) => ({ ...p, thread })),
+    onShare: shareable ? () => onSharing?.(!sharing) : undefined,
+    onSide:
+      posts && forkActions?.onSide && offersSideThread(th, me) ? forkActions.onSide : undefined,
+    projects,
+    personalProject,
+  };
   return (
     <SessionDetailsProvider panel={shownView.panel} onPanel={(panel) => openPanel(panel)}>
       <WorkbenchOpen.Provider value={openWorkbench}>
@@ -1358,31 +1387,20 @@ export function ThreadRoom({
                   onOpen={openView}
                   onClose={() => openPanel()}
                   disabled={unavailable}
+                  phoneMenu={
+                    phone
+                      ? (views) => (
+                          <SessionActions
+                            {...sessionActions}
+                            phone={{ canStart: canRun, manageEnvironments, pin: sessionPin, views }}
+                          />
+                        )
+                      : undefined
+                  }
                 />
               }
               titleControl={
-                <SessionActions
-                  shownTitle={title}
-                  thread={th}
-                  canManage={
-                    posts &&
-                    (started ||
-                      owner ||
-                      th.participants.some(
-                        (p) => p.kind === "person" && p.owner && [me, handle].includes(p.name),
-                      ))
-                  }
-                  onChanged={onChanged}
-                  onUpdated={(next) => setPage((p) => ({ ...p, thread: next }))}
-                  onShare={shareable ? () => onSharing?.(!sharing) : undefined}
-                  onSide={
-                    posts && forkActions?.onSide && offersSideThread(th, me)
-                      ? forkActions.onSide
-                      : undefined
-                  }
-                  projects={projects}
-                  personalProject={personalProject}
-                />
+                phone ? undefined : <SessionActions {...sessionActions} shownTitle={title} />
               }
               title={title}
               phoneActions={
@@ -1628,7 +1646,7 @@ export function ThreadRoom({
                                   pane: "approval",
                                 },
                               ],
-                              menu: (close, attach, leave, draft, pane) => (
+                              menu: (close, attach, leave, draft, pane, attachSaved) => (
                                 <PlusMenu
                                   initialPane={pane}
                                   onLeave={leave}
@@ -1636,6 +1654,12 @@ export function ThreadRoom({
                                   {...mentionPicks(draft, tags.agents, setSeed)}
                                   settings={composerSettings}
                                   onAttach={attach}
+                                  onAttachSaved={attachSaved}
+                                  savedProject={
+                                    page.thread.project === personalProject
+                                      ? undefined
+                                      : page.thread.project
+                                  }
                                   onClose={close}
                                 />
                               ),
@@ -2167,12 +2191,14 @@ export function ChannelPage({
           plus={{
             // The draft's mentions are the + menu's agents.
             shortcuts: [{ token: "agents", hint: defaultCopy.chat.slashAgents, pane: "agents" }],
-            menu: (close, attach, leave, draft, pane) => (
+            menu: (close, attach, leave, draft, pane, attachSaved) => (
               <PlusMenu
                 initialPane={pane}
                 agents={tags.agents}
                 {...mentionPicks(draft, tags.agents, setSeed)}
                 onAttach={attach}
+                onAttachSaved={attachSaved}
+                savedProject={project}
                 onClose={close}
                 onLeave={leave}
               />

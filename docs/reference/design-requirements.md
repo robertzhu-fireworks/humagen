@@ -98,12 +98,13 @@ planned collections, browser, protocol and improvement work from this UI pass.
 | DES-103 | Deleting a standing alert uses a compact modal with the safe action focused first. | Escape returns focus to Delete. A failed request leaves the modal open and reports the error. |
 | DES-104 | The editable artifact starters use OpenDocument for documents, slides and sheets. | Humagen creates and previews .odt, .odp and .ods. Office files remain available when requested. |
 | DES-105 | Message menus include Fork and emoji reactions, including a flag. | People can add or remove their own reactions. Authorized agent tools can react to visible turns in their current conversation. |
-| DES-106 | Workspace owners can prepare a cloud environment from a registry image or export files for an approved build. | A build uses a pinned base and keeps its setup script offline. Registration checks and pins the resulting image. An environment can suggest repositories already available to the workspace. |
+| DES-106 | Workspace owners can prepare a cloud environment from a registry image or export files for an approved build. | A build uses a pinned base and keeps its setup script offline. Registration checks and pins the resulting image. An environment can suggest repositories already available to the workspace. Workspace editors can rename a registered environment, add a description, or change its default repositories for new sessions. The build recipe accepts a setup script from a local file. |
 | DES-107 | The composer shows Talk Live when duplex is available. | When it is off, the composer menu links to Voice settings. The ordinary microphone follows its own availability. |
 | DES-108 | Environments places New environment at the right of the page heading. | The list shows the pinned image and update action. It explains on-demand sandboxes and the image layer cache. |
 | DES-109 | The message action bar opens an anchored reaction picker. | Pick an emoji to post it. Keep the count under the message and keep Fork in More actions. Show the Add reaction tooltip above its button to fit narrow screens, checked by `side-thread`. |
 | DES-110 | Opening the Browser pane shows a connected browser immediately. | Capture on open when there is no recent local screenshot. Keep navigation and refresh in the pane. |
 | DES-111 | A person can publish a private cloud environment and control what its sessions can access. | Proposed in [RFC 0013](../rfcs/0013-reusable-environments.md#secure-cloud-sessions). Cover repositories, setup, outbound internet, SSH, HTTP previews, HTTP secrets, variables, workload identity federation, private networking, and sharing. Show effective access and expiry. Verify denial and revocation against a running sandbox. |
+| DES-111 | Keep the session title and two action controls in the phone header. | Details stays visible. Session actions collects New Session, personal pinning, copy ID, session management, and workspace views. If the deployment accepts registered images, the menu also opens Environments. |
 | DES-035 | Agents are told apart by a bot in their color; a mention opens a profile on hover | Implemented: `AgentInitials` (drawn by `bot-avatars`, initials where there is no canvas), `MentionLink`; `ui.test.tsx` passes; marks checked in the browser on `/gallery.html`, dark and light. In an agent's answer: `remarkMentions` (`packages/renderweb/src/mentions.tsx`), `mentions.test.ts` passes, checked in the browser on a local run, dark and light |
 | DES-036 | The composer holds what is picked, and the first message posts before anything else runs | Implemented in `Composer.tsx` and `Chat.tsx`; web tests and the `home` screens pass |
 | DES-037 | Health reports active model providers and dependencies. Workspace settings group configured and available providers, put Add in the header and offer a reversible switch for workspace-managed providers | Implemented: `GET /api/health`, `Health.tsx`, `ModelProviders.tsx`, `PATCH /api/model-providers/{name}`; platform, HTTP and web DOM coverage |
@@ -1196,9 +1197,9 @@ any. This reverses the first point of DES-030.
   copy key `product`, which names the sender of the product's own messages.
   A workspace may reword the sentence with the copy key `dock.aiNotice`.
 - It is in the footer row's muted text size. Where the composer has a footer
-  row and is wide enough, the line is in the middle of that row (DES-087).
-  Otherwise it is a line of its own under the row, centered: the second line
-  under the box that DES-080 allows.
+  row on desktop, the notice shares that row with the context meter when
+  the meter is the only control and the row has enough room (DES-087).
+  A narrower footer puts the notice on a separate centered line.
 - Every composer shows it. No composer has an option to turn it off.
 - The console links to no page unless one is named: the terms a person uses a
   deployment under are its operator's. A deployment or a workspace names its page
@@ -1639,8 +1640,12 @@ which key DES-080 gives to Send now.
   is the one place to answer. The notice is centered on
   the row, whatever the widths of the two sides.
 - The row measures the composer, not the window. Narrower than 44rem (a
-  phone, a session beside an open panel), the notice is a line
-  of its own under the row, centered.
+  session beside an open panel), desktop keeps the notice on the meter
+  row down to 23rem when the meter is the only control. The row keeps a
+  gap between the notice and meter. A narrower pane puts the notice
+  on a separate centered line. On phones, the notice is in the plus menu
+  and the context meter stays above the box.
+  [Desktop before and after in light and dark](../assets/composer-decisions/notice-context-alignment.webp).
 - With `branding.terms_url` set, the sentence is the link. No word is added
   for it.
 - A message sent while a turn of the reader's runs waits at the end of the
@@ -3697,3 +3702,12 @@ Slack bench.
 | 2026-12-04 | Workflow-first quickstart | [Docs home](../README.md), [README](https://github.com/urmzd/humagen#render-a-review), [capture recipe](https://github.com/urmzd/humagen/blob/main/showcase/record-github-review.sh) | Pending review |
 
 Keep the recorded release handoff as the product view. Introduce a second, runnable view with the offline GitHub review. Give readers direct paths to local use, integrations, and deployment. Keep Humagen’s mark and guide palette, per DES-094. Regenerate the terminal capture with `sh showcase/record-github-review.sh`.
+
+### Files across sessions
+
+| View | Decision |
+| --- | --- |
+| Files | Use one sidebar entry with My Files, Shared with Me, Project Files, Deliverables and Connected Sources. Older artifact links select the same published version. |
+| Composer | Put Choose Saved File in the existing plus menu. Show the attachment before sending. |
+| Workspace | Use Save to My Files on a selected scratchpad, working file or artifact. Browse Saved Files meets the click and touch target sizes checked by `session-details-files`. |
+| Verification | Open a new draft with the selected version. The person sends it when ready. |

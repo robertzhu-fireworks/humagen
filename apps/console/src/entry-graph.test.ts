@@ -182,6 +182,7 @@ test("the settings pages, the conversation and the page-only views stay out of H
     "Billing.tsx",
     "Analytics.tsx",
     "ComposerLight.tsx",
+    "readAttached.ts",
   ])
     assert.ok(!home.has(join(src, file)), `Home loads ${file}: ${chain(home, join(src, file))}`);
 });
@@ -192,6 +193,11 @@ test("the composer's light and the date picker are not dependencies of Home", ()
       !home.has(`npm:${dependency}`),
       `Home loads ${dependency}: ${chain(home, `npm:${dependency}`)}`,
     );
+});
+
+test("the composer footer does not load session usage on Home", () => {
+  assert.ok(home.has(join(src, "ComposerFooter.tsx")));
+  assert.ok(!home.has(join(src, "SessionUsage.tsx")));
 });
 
 test("Home's own source stays within its budget", () => {

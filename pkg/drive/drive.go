@@ -80,6 +80,8 @@ const (
 	MaxWorkingFileBytes = 2 << 20
 	MaxWorkingBytes     = 20 << 20
 	MaxWorkingPathBytes = 240
+	MaxStorageFileBytes = 25 << 20
+	MaxStorageBytes     = 250 << 20
 	// MaxSearchTrees bounds how many trees one search reads.
 	MaxSearchTrees = 50
 	// maxQuery bounds a search query, in bytes.
@@ -102,15 +104,18 @@ const (
 	// in that conversation is sent, read by whoever reads the conversation.
 	ConversationKind Kind = "conversation"
 	// FilesKind is a conversation's working files, separate from its memory.
-	FilesKind Kind = "files"
+	FilesKind         Kind = "files"
+	PersonalFilesKind Kind = "personal-files"
+	ProjectFilesKind  Kind = "project-files"
 )
 
 // Tree names a tree. Project "" is the workspace, the root project.
 type Tree struct {
-	Kind    Kind   `json:"kind"`
-	Person  string `json:"person,omitempty"`
-	Project string `json:"project,omitempty"`
-	Agent   string `json:"agent,omitempty"`
+	Kind       Kind   `json:"kind"`
+	Person     string `json:"person,omitempty"`
+	Project    string `json:"project,omitempty"`
+	Generation string `json:"generation,omitempty"`
+	Agent      string `json:"agent,omitempty"`
 	// Thread is the conversation this memory or files tree belongs to.
 	Thread string `json:"thread,omitempty"`
 }
@@ -130,20 +135,38 @@ func Conversation(thread string) Tree { return Tree{Kind: ConversationKind, Thre
 // Files is a conversation's working tree.
 func Files(thread string) Tree { return Tree{Kind: FilesKind, Thread: thread} }
 
+// PersonalFiles is a person-owned drive, separate from agent memory.
+func PersonalFiles(subject string) Tree { return Tree{Kind: PersonalFilesKind, Person: subject} }
+
+// ProjectFiles is a team-owned drive, separate from project memory.
+func ProjectFiles(project, generation string) Tree {
+	return Tree{Kind: ProjectFilesKind, Project: project, Generation: generation}
+}
+
+// IsStorage reports whether this tree contains files kept across sessions.
+func (t Tree) IsStorage() bool {
+	return t.Kind == PersonalFilesKind || t.Kind == ProjectFilesKind
+}
+
 // Valid reports whether the tree names exactly one owner.
 func (t Tree) Valid() error {
 	ok := false
 	switch t.Kind {
-	case PersonKind:
+	case PersonKind, PersonalFilesKind:
 		ok = t.Person != "" && t.Project == "" && t.Agent == "" && t.Thread == ""
 	case ProjectKind:
 		ok = t.Person == "" && t.Agent == "" && t.Thread == ""
+	case ProjectFilesKind:
+		ok = t.Project != "" && t.Person == "" && t.Agent == "" && t.Thread == "" && t.Generation != ""
 	case AgentKind:
 		ok = t.Person == "" && t.Agent != "" && t.Thread == ""
 	case ConversationKind, FilesKind:
 		ok = t.Thread != "" && t.Person == "" && t.Project == "" && t.Agent == ""
 	}
-	for _, s := range []string{t.Person, t.Project, t.Agent, t.Thread} {
+	if t.Kind != ProjectFilesKind && t.Generation != "" {
+		ok = false
+	}
+	for _, s := range []string{t.Person, t.Project, t.Agent, t.Thread, t.Generation} {
 		if len(s) > 255 || strings.ContainsRune(s, 0) {
 			ok = false
 		}
@@ -162,6 +185,10 @@ func (t Tree) Key() string {
 	switch t.Kind {
 	case PersonKind:
 		return "person/" + url.PathEscape(t.Person)
+	case PersonalFilesKind:
+		return "storage/me/" + url.PathEscape(t.Person)
+	case ProjectFilesKind:
+		return "storage/project/" + url.PathEscape(t.Project) + "/" + url.PathEscape(t.Generation)
 	case AgentKind:
 		return "agent/" + url.PathEscape(t.Project) + "/" + url.PathEscape(t.Agent)
 	case ConversationKind:
@@ -192,6 +219,10 @@ func (t Tree) Mount() string {
 	switch t.Kind {
 	case PersonKind:
 		return "me/memory"
+	case PersonalFilesKind:
+		return "me/files"
+	case ProjectFilesKind:
+		return "project/files"
 	case AgentKind:
 		return "project/memory/" + t.Agent
 	case ConversationKind:
@@ -286,7 +317,7 @@ func (a Actor) grant(t Tree) Grant {
 	if a.system {
 		return Grant{Read: true, Write: true, Propose: true, Approve: true}
 	}
-	if t.Kind == PersonKind {
+	if t.Kind == PersonKind || t.Kind == PersonalFilesKind {
 		if a.Subject != "" && a.Subject == t.Person {
 			return Grant{Read: true, Write: true, Propose: true, Approve: true}
 		}
@@ -314,6 +345,9 @@ func CleanPath(p string) (string, error) {
 func (t Tree) fileBounds() (count, bytes int) {
 	if t.Kind == FilesKind {
 		return MaxWorkingFiles, MaxWorkingFileBytes
+	}
+	if t.IsStorage() {
+		return MaxEntries, MaxStorageFileBytes
 	}
 	return MaxEntries, MaxFileBytes
 }

@@ -51,6 +51,7 @@ import {
   ContextHealth,
   CorpusPage,
   DirectoryPage,
+  FilesPage,
   ForkProject,
   GitHubRepositories,
   Health,
@@ -386,6 +387,11 @@ function Console({
   // Until the saved preferences are read, defaults only draw the page: a save
   // sends every field, so nothing is saved over values not read yet.
   const { prefs, prefsRead, setPrefs, pin, pinProject } = usePreferences();
+  const pinned = thread !== null && prefs.pinned.includes(thread);
+  const sessionPin =
+    thread && me.principal.kind === "user"
+      ? { pinned, toggle: () => pin(thread, !pinned) }
+      : undefined;
   const [day, setDay] = useState<Summary | null>(null);
   // Whether the workspace's stream is connected. It starts true: a stream that
   // has not opened yet has lost nothing, so nothing is said until one fails.
@@ -756,7 +762,7 @@ function Console({
           : source.kind === "project"
             ? openProject(source.id)
             : source.kind === "artifact"
-              ? go({ page: "artifacts", artifact: source.id })
+              ? go({ page: "files", tab: "deliverables", artifact: source.id })
               : go({ page: "monitor", tab: "rules" });
   const stats = useMemo(() => new Map((day?.by_agent ?? []).map((g) => [g.name, g])), [day]);
   const agentName = route.page === "agent" ? route.name : null;
@@ -1184,9 +1190,10 @@ function Console({
                       alertAccess={can("alerts:read") ? { write: can("alerts:write") } : undefined}
                       key={
                         thread ??
-                        `new:${route.page === "new" ? JSON.stringify([route.project, route.channel, route.agent, route.ask]) : ""}`
+                        `new:${route.page === "new" ? JSON.stringify([route.project, route.channel, route.agent, route.ask, route.verify]) : ""}`
                       }
                       threadId={thread}
+                      sessionPin={sessionPin}
                       branding={branding}
                       starters={hasSessions === false ? branding.starters : []}
                       me={me.principal.subject}
@@ -1194,6 +1201,7 @@ function Console({
                       startIn={route.page === "new" ? route.project : undefined}
                       startAgent={route.page === "new" ? route.agent : undefined}
                       startAsk={route.page === "new" ? route.ask : undefined}
+                      verify={route.page === "new" ? route.verify : undefined}
                       suggestedReply={
                         suggestedReply?.thread === thread ? suggestedReply?.text : undefined
                       }
@@ -1732,32 +1740,45 @@ function Console({
                       />
                     ))}
                   {route.page === "directory" && <DirectoryPage can={can} />}
-                  {(route.page === "artifacts" ||
-                    (route.page === "library" && route.section === "deliverables")) && (
-                    <Storage
-                      signal={tick}
-                      agents={agents.map((a) => a.spec.name)}
+                  {route.page === "files" && (can("runs:read") || can("artifacts:read")) && (
+                    <FilesPage
+                      route={route}
                       projects={projects ?? []}
-                      workspaceName={workspaceName}
-                      canDelete={can("artifacts:write")}
-                      onStart={can("runs:write") ? (ask) => go({ page: "new", ask }) : undefined}
-                      onOpenRun={openRun}
-                      onOpenThread={openThread}
-                      selectedId={route.artifact ?? null}
-                      onOpenArtifact={(file) =>
-                        go({
-                          page: "conversation",
-                          id: file.thread,
-                          panel: "deliverables",
-                          artifact: file.id,
-                        })
-                      }
-                      onSelect={(artifact) =>
-                        go({
-                          page: "library",
-                          section: "deliverables",
-                          artifact: artifact ?? undefined,
-                        })
+                      viewer={me.principal.subject}
+                      canShare={can("runs:write")}
+                      canBrowse={can("runs:read")}
+                      onNavigate={(next) => go(next)}
+                      deliverables={
+                        can("artifacts:read") ? (
+                          <Storage
+                            signal={tick}
+                            agents={agents.map((a) => a.spec.name)}
+                            projects={projects ?? []}
+                            workspaceName={workspaceName}
+                            canDelete={can("artifacts:write")}
+                            onStart={
+                              can("runs:write") ? (ask) => go({ page: "new", ask }) : undefined
+                            }
+                            onOpenRun={openRun}
+                            onOpenThread={openThread}
+                            selectedId={route.artifact ?? null}
+                            onOpenArtifact={(file) =>
+                              go({
+                                page: "conversation",
+                                id: file.thread,
+                                panel: "deliverables",
+                                artifact: file.id,
+                              })
+                            }
+                            onSelect={(artifact) =>
+                              go({
+                                page: "files",
+                                tab: "deliverables",
+                                artifact: artifact ?? undefined,
+                              })
+                            }
+                          />
+                        ) : undefined
                       }
                     />
                   )}

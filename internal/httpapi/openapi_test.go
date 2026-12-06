@@ -1004,6 +1004,10 @@ func (c *contract) sweep(tok string) {
 		if op.path == "/api/events" || needsQuery(op) {
 			continue
 		}
+		if op.path == "/api/files/shares" {
+			c.call(tok, "GET", op.path, op.path, "", http.StatusNotFound)
+			continue
+		}
 		if op.path == "/api/read-audit" || op.path == "/api/audit" || op.path == "/api/me/memory" || op.path == "/api/me/notifications" || op.path == "/api/me/context" || op.path == "/api/catalog/connectors/bigquery/setup" {
 			c.call(tok, "GET", op.path, op.path, "", http.StatusForbidden)
 			continue
@@ -1095,6 +1099,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	})
 	c := &contract{t: t, f: f, spec: loadSpec(t), seen: map[string]bool{}}
 	exerciseVault(c)
+	exerciseSavedFiles(c)
 	exerciseA2AContract(t, c)
 	exerciseEvaluationPolicyContract(t, c)
 	exerciseConnectionContract(t, c)
@@ -3329,6 +3334,8 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 // it is documented anyway. Keep it short: an entry is a code the server can
 // send that is hard to provoke in a test, never a guess.
 var unexercised = map[string]string{
+	"POST /api/files/shares 409":                            "an opaque share ID collided during its atomic creation",
+	"DELETE /api/files/shares/{id} 409":                     "concurrent revocation lost the write after reading the grant",
 	"PUT /api/clients/{id}/repositories/{owner}/{repo} 429": "a client's settings past its 1000th repository, covered by TestSettingsAreBounded in pkg/reposettings",
 	"POST /api/agents/{name}/slack-app 404":                 "an agent that does not exist, the same seenAgent and catalog read the GET covers",
 	"PUT /api/agents/{name}/home 409":                       "a home is refused only while the agent's default skills would not fit it; the guard is in platform.homeUsers",
@@ -3620,7 +3627,9 @@ func exerciseImagesContract(t *testing.T, c *contract) {
 	id, _ := body["id"].(string)
 	settled(t, f, owner, id)
 	on.call(owner, "POST", "/api/images", "/api/images", `{"name":"agent","ref":"ghcr.io/acme/other:1"}`, http.StatusConflict)
+	on.call(owner, "POST", "/api/images", "/api/images", `{"name":"Other","ref":"ghcr.io/acme/other:1"}`, http.StatusCreated)
 	on.call(owner, "GET", "/api/images", "/api/images", "", http.StatusOK)
+	on.call(owner, "PATCH", "/api/images/{id}", "/api/images/"+id, `{"name":"other"}`, http.StatusConflict)
 	on.call(owner, "PATCH", "/api/images/{id}", "/api/images/"+id, `{"warm":true}`, http.StatusOK)
 	on.call(owner, "DELETE", "/api/images/{id}", "/api/images/"+id, "", http.StatusNoContent)
 }

@@ -27,6 +27,7 @@ import { asksOf } from "./asks.ts";
 import { bangCommand, commandHint, commandHold, commandsHere } from "./BangCommand.tsx";
 import type { Branding } from "./branding.ts";
 import { aiNoticeHeight, Composer, type ComposerSeed } from "./Composer.tsx";
+import { ComposerFooter } from "./ComposerFooter.tsx";
 import type { ConversationForkActions } from "./ConversationForkPanels.tsx";
 import { type Completion, useCompletion } from "./completion.ts";
 import { rememberDock, useDockArrival } from "./dockArrival.ts";
@@ -44,7 +45,6 @@ import {
 import { emptySelection, mentionPicks, type Selection } from "./plusSelection.ts";
 import { type ConversationPanel, type ConversationView, href } from "./route.ts";
 import { rebuildLast } from "./runTurns.ts";
-import { ComposerFooter } from "./SessionUsage.tsx";
 import { DEFAULT_SETUP, type SessionSetup, useSessionOptions } from "./sessionOptions.ts";
 import { forgetStarted, keepStarted, startedPage } from "./started.ts";
 import { mentionsIn } from "./tags.ts";
@@ -199,6 +199,7 @@ export function Chat({
   startIn,
   startAgent,
   startAsk,
+  verify,
   suggestedReply,
   suggestions,
   onSuggestion,
@@ -221,6 +222,7 @@ export function Chat({
   projects,
   canRun,
   artifactActions,
+  sessionPin,
   canLearn = false,
   alertAccess,
   forkActions,
@@ -264,6 +266,7 @@ export function Chat({
   /** The agent a new conversation is for, and its first message, when a link or a starter picked them. */
   startAgent?: string;
   startAsk?: string;
+  verify?: { file: string; version: number; project?: string };
   suggestedReply?: string;
   suggestions?: readonly HomeSuggestion[];
   onSuggestion?: (suggestion: HomeSuggestion) => void;
@@ -301,6 +304,7 @@ export function Chat({
   canLearn?: boolean;
   alertAccess?: { write: boolean };
   artifactActions?: { knowledge: boolean; memory: boolean };
+  sessionPin?: { pinned: boolean; toggle: () => Promise<void> };
   forkActions?: ConversationForkActions;
   /** May make a project from the picker. */
   canCreateProject: boolean;
@@ -321,11 +325,24 @@ export function Chat({
   // An agent a link named is mentioned at the start of the draft, ahead of what it asks.
   // The end of the conversation, where messages that wait are shown.
   const [queuePlace, setQueuePlace] = useState<HTMLElement | null>(null);
-  const [seed, setSeed] = useState<ComposerSeed | undefined>(() =>
-    startAgent || startAsk || suggestedReply
+  const [seed, setSeed] = useState<ComposerSeed | undefined>(() => {
+    if (verify) {
+      return {
+        text: defaultCopy.savedFiles.verifyPrompt(verify.version),
+        files: [
+          {
+            id: JSON.stringify(verify),
+            name: verify.file.split("/").at(-1) ?? verify.file,
+            text: "",
+            saved: { ...verify, scope: verify.project ? "project-files" : "my-files" },
+          },
+        ],
+      };
+    }
+    return startAgent || startAsk || suggestedReply
       ? { text: `${startAgent ? `@${startAgent} ` : ""}${suggestedReply ?? startAsk ?? ""}` }
-      : undefined,
-  );
+      : undefined;
+  });
   // Where the + menu files a new conversation.
   const [selection, setSelection] = useState<Selection>(() => ({
     ...emptySelection,
@@ -523,6 +540,7 @@ export function Chat({
       name: f.name,
       text: "",
       data: f.data,
+      saved: f.saved,
     })),
   });
   const giveBack = (m: QueuedMessage, why: string | null) => {
@@ -957,7 +975,7 @@ export function Chat({
                   { token: "agents", hint: defaultCopy.chat.slashAgents, pane: "agents" },
                   { token: "approval", hint: defaultCopy.approvals.label, pane: "approval" },
                 ],
-                menu: (close, attach, leave, draft, pane) => (
+                menu: (close, attach, leave, draft, pane, attachSaved) => (
                   <PlusMenu
                     initialPane={pane}
                     settings={approvalSettings}
@@ -965,6 +983,7 @@ export function Chat({
                     agents={available}
                     {...mentionPicks(draft, available, setSeed)}
                     onAttach={attach}
+                    onAttachSaved={attachSaved}
                     onClose={close}
                   />
                 ),
@@ -1000,11 +1019,12 @@ export function Chat({
                           : []),
                       ]
                     : undefined,
-                menu: (close, attach, leave, _draft, pane) => (
+                menu: (close, attach, leave, _draft, pane, attachSaved) => (
                   <SettingsMenu
                     initialPane={pane}
                     settings={approvalSettings}
                     onAttach={attach}
+                    onAttachSaved={attachSaved}
                     onClose={close}
                     onLeave={leave}
                     onUnavailable={close}
@@ -1103,6 +1123,8 @@ export function Chat({
           canRun={canRun}
           personalProject={personalProject}
           artifactActions={artifactActions}
+          sessionPin={sessionPin}
+          manageEnvironments={!!sessionOptions?.imageRegistries?.length}
           canLearn={canLearn}
           alertAccess={alertAccess}
           forkActions={forkActions}
