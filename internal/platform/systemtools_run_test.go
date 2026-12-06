@@ -228,8 +228,8 @@ func TestATurnsToolsAreBuiltFromTheRegistry(t *testing.T) {
 		}
 		built++
 	}
-	if built != 55 {
-		t.Errorf("built %d tools, want 55", built)
+	if built != 56 {
+		t.Errorf("built %d tools, want 56", built)
 	}
 	for _, name := range []string{"no_such_tool", "list_schedules", "session_call", "delegate_task"} {
 		if _, err := tools.Lookup(name); !errors.Is(err, native.ErrNoSuchTool) {
