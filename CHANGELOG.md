@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.262.0 -->
+## 0.262.0 (2026-12-06)
+
+### Features
+
+- add bulk selection for Humagen sessions (#774) ([da58dac](https://github.com/urmzd/humagen/commit/da58dacef65b8098e52481796a2c9f095485424f))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.261.0...v0.262.0)
+
+
 <!-- sr:release 0.261.0 -->
 ## 0.261.0 (2026-12-06)
 
