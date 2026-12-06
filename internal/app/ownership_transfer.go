@@ -118,7 +118,7 @@ func runOwnershipTransfer(ctx context.Context, pool *pgxpool.Pool, move ownershi
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback(ctx)
+	defer func() { _ = tx.Rollback(ctx) }()
 	if _, err := tx.Exec(ctx, "SET LOCAL lock_timeout = '5s'"); err != nil {
 		return nil, err
 	}

@@ -102,7 +102,6 @@ func TestASlackSurfaceMapsPeopleForACredentialTheServerCanName(t *testing.T) {
 		return "api_version: humagen/v1\nkind: Platform\nmetadata: {name: default}\nspec:\n  surfaces:\n    slack: {enabled: true, team: " + team + ", bot_token: {ref: env:B}, app_token: {ref: env:A}" + extra + "}\n"
 	}
 	const token = ", humagen_token: {ref: env:T}"
-	const local = ", local_machine: true"
 	const people = ", people: {U0123ANA: 'tailscale:ana@github', W0123BEN: ben}"
 	for name, tc := range map[string]struct{ auth, team, extra, want string }{
 		"tailscale with people":            {tailscale, "T0123ACME", people, ""},
