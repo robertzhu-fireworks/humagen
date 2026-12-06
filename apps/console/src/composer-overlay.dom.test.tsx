@@ -192,7 +192,7 @@ test("while anything runs the box keeps its placeholder, Enter queues and Cmd+En
   assert.ok(screen.getByTestId("footer"), "the footer sits under the box");
 });
 
-test("the box is one row: + then the words, then Send and the microphone, both always there", () => {
+test("the box is one row: + then the words, then the microphone and Send, both always there", () => {
   const g = globalThis as Record<string, unknown>;
   g.SpeechRecognition = class {};
   try {
@@ -202,7 +202,7 @@ test("the box is one row: + then the words, then Send and the microphone, both a
     const row = box.closest(".humagen-composer-row") as HTMLElement;
     assert.ok(row, "the words sit in the row");
     const order = [...row.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
-    assert.deepEqual(order, ["Attach files", "Send message", "Dictate"]);
+    assert.deepEqual(order, ["Attach files", "Dictate", "Send message"]);
     // Empty: the microphone is the action, Send waits dimmed.
     const send = screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement;
     const mic = screen.getByRole("button", { name: "Dictate" }) as HTMLButtonElement;
@@ -232,7 +232,7 @@ test("while anything runs, Send is Stop in the same place, and the microphone st
       ".humagen-composer-row",
     ) as HTMLElement;
     const order = [...row.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
-    assert.deepEqual(order, ["Attach files", dock.stopAllLabel, "Dictate"]);
+    assert.deepEqual(order, ["Attach files", "Dictate", dock.stopAllLabel]);
     assert.equal(screen.queryByRole("button", { name: "Send message" }), null);
   } finally {
     delete g.SpeechRecognition;

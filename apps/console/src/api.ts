@@ -2671,6 +2671,7 @@ export const coworking = {
     repos?: string[];
     /** The text is "!" and a command to run in the new session's sandbox, in place of a message to its agent. */
     command?: boolean;
+    force_ask?: boolean;
   }): Promise<ThreadPosted & { page?: ThreadPage }> =>
     t.visibility === "shared"
       ? call<ThreadPosted>("POST", "/api/threads", t)
@@ -2682,6 +2683,7 @@ export const coworking = {
           ...(t.image && t.image !== "default" ? { image: t.image } : {}),
           ...(t.repos?.length ? { repos: t.repos } : {}),
           ...(t.command ? { command: true } : {}),
+          ...(t.force_ask ? { force_ask: true } : {}),
         }).then((session) => ({ ...sessionPosted(session), page: sessionPage(session) })),
   /**
    * Shares a private thread in a project's channel (general unless named)

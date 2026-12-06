@@ -272,6 +272,8 @@ function RoomComposer({
   sessionAgents,
   commands,
   liveVoiceEnabled,
+  forceAsk,
+  onForceAsk,
 }: {
   /**
    * Whether a "!" message may run its command here: null when it may, else
@@ -287,6 +289,8 @@ function RoomComposer({
   onBackgroundChanged?: () => void;
   /** The row under the box. */
   footer?: ReactNode;
+  forceAsk?: boolean;
+  onForceAsk?: (force: boolean) => void;
   sessionAgents?: string[];
   /** Text controls in the bar, before Send: the conversation's approval mode. */
   /** The conversation it posts in, whose first message, posted where it started, may have said something. */
@@ -411,6 +415,9 @@ function RoomComposer({
           thread && liveVoiceEnabled ? (fallback) => setTalking({ fallback }) : undefined
         }
         footer={footer}
+        forceAsk={forceAsk}
+        onForceAsk={onForceAsk}
+        acceptsCommands={commands !== undefined}
         note={commands !== undefined && commandHint(draft, commands)}
         hold={(text, files) => commandHold(text, files, commands)}
         stopAll={
@@ -875,6 +882,7 @@ export function ThreadRoom({
   onOpenChannel,
   onOpenThread,
   footerStart,
+  initialDraft,
   onChanged,
 }: {
   id: string;
@@ -908,6 +916,7 @@ export function ThreadRoom({
   onOpenThread?: (id: string) => void;
   /** The left of the row under the composer: where the session runs (its image). */
   footerStart?: ReactNode;
+  initialDraft?: string;
   onOpenChannel: (project: string, channel: string) => void;
   onChanged: () => void;
 }) {
@@ -977,7 +986,9 @@ export function ThreadRoom({
     [...folded.values()].filter((slot) => slot.some(openAlert)).length;
   const [problem, setProblem] = useState<string | null>(null);
   const [localView, setLocalView] = useState<ConversationView>({});
-  const [seed, setSeed] = useState<ComposerSeed>();
+  const [seed, setSeed] = useState<ComposerSeed | undefined>(() =>
+    initialDraft ? { text: initialDraft } : undefined,
+  );
   // The end of the conversation, where messages that wait are shown.
   const [queuePlace, setQueuePlace] = useState<HTMLElement | null>(null);
   const background = useSessionBackground(id);
@@ -1176,7 +1187,11 @@ export function ThreadRoom({
     ask: async (call) => {
       setProblem(null);
       try {
-        await coworking.post(id, { text: retryText(call) });
+        const original = sessionRuns.find((run) => run.id === call.turnId);
+        await coworking.post(id, {
+          text: retryText(call),
+          ...(original?.force_ask ? { force_ask: true } : {}),
+        });
         onChanged();
       } catch (error) {
         setProblem(
@@ -1206,7 +1221,7 @@ export function ThreadRoom({
       if (denied) return setProblem(denied);
       setProblem(null);
       coworking
-        .post(id, { text: run.text })
+        .post(id, { text: run.text, ...(run.force_ask ? { force_ask: true } : {}) })
         .then(() => onChanged())
         .catch((error) => setProblem(error instanceof Error ? error.message : "Retry failed."));
       return;
@@ -1275,6 +1290,7 @@ export function ThreadRoom({
   const duplex = useLiveVoice();
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const talkLive = duplex === true && voiceEnabled;
+  const [forceAsk, setForceAsk] = useState(false);
   const composerSettings = [
     approvalPane(
       <ApprovalToggle
@@ -1283,6 +1299,8 @@ export function ThreadRoom({
         me={handle || me}
         onApprovalSaved={approvalSaved}
         savingMode={approvalSaving}
+        forceAsk={forceAsk}
+        onForceAsk={setForceAsk}
         onSavingMode={setApprovalSaving}
       />,
     ),
@@ -1367,12 +1385,25 @@ export function ThreadRoom({
                 />
               }
               title={title}
+              phoneActions={
+                waiting > 0
+                  ? [
+                      {
+                        id: "open-alert",
+                        label: defaultCopy.attention.jump(waiting),
+                        icon: BellIcon,
+                        onSelect: () => jumpToOpenAlert(),
+                        phoneOnly: true,
+                      },
+                    ]
+                  : undefined
+              }
               actions={
                 waiting > 0 ? (
                   <button
                     type="button"
                     data-alert-jump=""
-                    className="inline-flex h-9 pointer-coarse:h-11 shrink-0 items-center gap-1 rounded-aui px-1.5 text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
+                    className="max-md:hidden inline-flex h-9 pointer-coarse:h-11 shrink-0 items-center gap-1 rounded-aui px-1.5 text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
                     aria-label={defaultCopy.attention.jump(waiting)}
                     title={defaultCopy.attention.jump(waiting)}
                     onClick={() => jumpToOpenAlert()}
@@ -1565,6 +1596,8 @@ export function ThreadRoom({
                             )}
                             thread={id}
                             liveVoiceEnabled={talkLive}
+                            forceAsk={forceAsk}
+                            onForceAsk={setForceAsk}
                             footer={
                               <ComposerFooter
                                 start={footerStart}

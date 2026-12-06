@@ -7,17 +7,91 @@ import {
   orderNotifications,
   orderUpdates,
 } from "@humagen/core";
-import { XIcon } from "@humagen/renderweb";
+import { ChevronDownIcon, XIcon } from "@humagen/renderweb";
 import type { ReactNode } from "react";
+import type { Run } from "./adapter.ts";
 import { BrandMark } from "./BrandMark.tsx";
 import type { Branding } from "./branding.ts";
-import { ago, RowButton, Section, textAction } from "./ui.tsx";
+import { ago, button, RowButton, Section, textAction } from "./ui.tsx";
 
 /** The urgency word's tint, the same tones the Notifications list uses. */
 const URGENCY_TINT: Partial<Record<string, string>> = {
   critical: "text-aui-bad",
   warning: "text-aui-warn",
 };
+
+export type HomeSuggestion = { thread: string; summary: string; action: string };
+
+/** Use the latest coordinator reply in each of the reader's own conversations. */
+export function coordinatorSuggestions(
+  runs: readonly Run[],
+  coordinator: string,
+  subject: string,
+): HomeSuggestion[] {
+  const own = runs
+    .filter(
+      (run) =>
+        run.agent === coordinator &&
+        run.actor?.user === subject &&
+        !run.parent &&
+        run.origin === "api",
+    )
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  const seen = new Set<string>();
+  const suggestions: HomeSuggestion[] = [];
+  for (const run of own) {
+    if (!run.thread || seen.has(run.thread)) continue;
+    seen.add(run.thread);
+    const outcome = run.outcome;
+    const action = outcome?.next_action?.trim();
+    if (run.status !== "completed" || outcome?.kind !== "recommendation" || !action) continue;
+    suggestions.push({ thread: run.thread, summary: outcome.summary, action });
+    if (suggestions.length === 3) break;
+  }
+  return suggestions;
+}
+
+function SuggestedActions({
+  suggestions,
+  onDraft,
+}: {
+  suggestions: readonly HomeSuggestion[];
+  onDraft: (suggestion: HomeSuggestion) => void;
+}) {
+  const first = suggestions[0];
+  if (!first) return null;
+  const copy = defaultCopy.home;
+  return (
+    <details className="group w-full max-w-lg rounded-aui-lg border border-aui-border bg-aui-surface text-left">
+      <summary className="list-none cursor-pointer rounded-aui-lg px-4 py-3 text-aui-sm focus-visible:outline-2 focus-visible:outline-aui-accent [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center justify-between gap-2">
+          {copy.suggestedActions}
+          <ChevronDownIcon
+            size={16}
+            aria-hidden
+            className="shrink-0 text-aui-muted group-open:rotate-180"
+          />
+        </span>
+        <span className="block truncate pt-1 text-aui-muted group-open:hidden">{first.action}</span>
+      </summary>
+      <ul className="divide-y divide-aui-border border-aui-border border-t">
+        {suggestions.map((suggestion) => (
+          <li key={suggestion.thread} className="flex min-w-0 flex-col items-start gap-2 p-4">
+            <p className="w-full break-words font-medium text-aui-sm">{suggestion.action}</p>
+            <p className="w-full break-words text-aui-xs text-aui-muted">{suggestion.summary}</p>
+            <button
+              type="button"
+              className={`${button} pointer-coarse:min-h-11`}
+              onClick={() => onDraft(suggestion)}
+            >
+              {copy.draftAction}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 /**
  * Before the first message, the prompt is the page. Chat owns its controls and submission.
@@ -36,6 +110,8 @@ export function HomePage({
   hasAgents,
   banner,
   below,
+  suggestions = [],
+  onSuggestion,
   children,
 }: {
   banner?: HomeAnnouncement;
@@ -47,6 +123,8 @@ export function HomePage({
   hasAgents: boolean;
   /** Optional project and artifact shortcuts under the prompt. */
   below?: ReactNode;
+  suggestions?: readonly HomeSuggestion[];
+  onSuggestion?: (suggestion: HomeSuggestion) => void;
   children: ReactNode;
 }) {
   return (
@@ -55,29 +133,34 @@ export function HomePage({
       className="humagen-home aui-scroll humagen-fade relative min-h-0 flex-1 overflow-y-auto md:pb-8"
     >
       <div className="humagen-home-layout mx-auto flex w-full max-w-2xl flex-col">
-        {banner && <AnnouncementBanner announcement={banner} />}
-        <div className="humagen-home-greeting flex flex-col items-center justify-center gap-4 px-4 pb-7">
-          {branding && (
-            <span aria-hidden className="flex shrink-0 text-aui-fg">
-              <BrandMark branding={branding} size={44} motion={sending ? "thinking" : "idle"} />
-            </span>
-          )}
-          <h1 className="humagen-display text-balance text-center text-[clamp(1.5rem,3vw,2rem)] font-medium leading-tight text-aui-fg">
-            {greeting}
-          </h1>
-        </div>
-        <div className="humagen-home-prompt">
-          {!canRun ? (
-            <p className="px-6 text-center text-aui-sm text-aui-muted">
-              You do not have permission to start conversations in this workspace.
-            </p>
-          ) : !hasAgents ? (
-            <p className="px-6 text-center text-aui-sm text-aui-muted">
-              An agent needs to be configured before you can start a conversation.
-            </p>
-          ) : (
-            children
-          )}
+        <div className="humagen-home-stage contents">
+          {banner && <AnnouncementBanner announcement={banner} />}
+          <div className="humagen-home-greeting flex flex-col items-center justify-center gap-4 px-4 pb-7">
+            {branding && (
+              <span aria-hidden className="flex shrink-0 text-aui-fg">
+                <BrandMark branding={branding} size={44} motion={sending ? "thinking" : "idle"} />
+              </span>
+            )}
+            <h1 className="humagen-display text-balance text-center text-[clamp(1.5rem,3vw,2rem)] font-medium leading-tight text-aui-fg">
+              {greeting}
+            </h1>
+            {canRun && onSuggestion && (
+              <SuggestedActions suggestions={suggestions} onDraft={onSuggestion} />
+            )}
+          </div>
+          <div className="humagen-home-prompt">
+            {!canRun ? (
+              <p className="px-6 text-center text-aui-sm text-aui-muted">
+                You do not have permission to start conversations in this workspace.
+              </p>
+            ) : !hasAgents ? (
+              <p className="px-6 text-center text-aui-sm text-aui-muted">
+                An agent needs to be configured before you can start a conversation.
+              </p>
+            ) : (
+              children
+            )}
+          </div>
         </div>
         {below && <div className="max-md:pb-6">{below}</div>}
       </div>

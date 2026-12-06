@@ -29,9 +29,13 @@ export function approvalPane(
   body: ReactElement<ComponentProps<typeof ApprovalToggle>>,
 ): PaneMenuRow {
   const words = defaultCopy.approvals;
+  const { pending, thread, savingMode, forceAsk } = body.props;
+  const mode = savingMode ?? (thread ? (thread.approval ? "auto" : "ask") : pending);
   return {
     id: "approval",
     label: words.label,
+    icon: <HandIcon size={16} className="shrink-0 text-aui-muted" />,
+    value: forceAsk ? words.requireApproval : mode === "auto" ? words.auto : words.ask,
     inline: cloneElement(body, { inline: true }),
     pane: { title: words.label, body },
   };
@@ -83,6 +87,8 @@ export function ApprovalToggle({
   onApprovalSaved,
   savingMode,
   onSavingMode,
+  forceAsk,
+  onForceAsk,
   disabled = false,
   inPane = false,
   inline = false,
@@ -99,6 +105,8 @@ export function ApprovalToggle({
   onApprovalSaved?: (approval: Thread["approval"]) => void;
   savingMode?: ApprovalMode;
   onSavingMode?: (mode: ApprovalMode | undefined) => void;
+  forceAsk?: boolean;
+  onForceAsk?: (force: boolean) => void;
 }) {
   const words = defaultCopy.approvals;
   const ready = useApproverReady();
@@ -163,6 +171,20 @@ export function ApprovalToggle({
   };
 
   const modeName = mode === "ask" ? words.ask : words.auto;
+  const nextReply = onForceAsk && (
+    <div className="mt-1 border-aui-border border-t pt-1">
+      <PaneRadioRow
+        label={words.thisMessage}
+        value={forceAsk ? "require" : "default"}
+        options={[
+          { value: "default", label: words.sessionDefault },
+          { value: "require", label: words.requireApproval },
+        ]}
+        onChange={(value) => onForceAsk(value === "require")}
+      />
+      <p className="px-2.5 pb-2 text-aui-xs text-aui-muted">{words.overrideHint}</p>
+    </div>
+  );
   if (inline)
     return (
       <div data-approval-mode={disabled ? "loading" : mode}>
@@ -186,6 +208,7 @@ export function ApprovalToggle({
             {problem || words.chosenBy(someoneElse)}
           </p>
         )}
+        {nextReply}
       </div>
     );
   if (disabled)
@@ -264,7 +287,10 @@ export function ApprovalToggle({
       data-approval-mode={mode}
     >
       {inPane ? (
-        menu()
+        <>
+          {menu()}
+          {nextReply}
+        </>
       ) : (
         <Popover
           align="right"

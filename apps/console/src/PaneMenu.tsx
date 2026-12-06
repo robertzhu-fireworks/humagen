@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { AiNotice } from "./Composer.tsx";
 import { DRAWER_BELOW } from "./sidebarState.ts";
 
 /*
@@ -299,7 +300,7 @@ export function PaneMenu({
   const list = (items: PaneMenuRow[], root: boolean) =>
     items.map((row) => (
       <Fragment key={row.id}>
-        {row.inline ? (
+        {row.inline && !(row.pane && phoneHeading) ? (
           <div data-pane-row={row.id}>{row.inline}</div>
         ) : (
           <button
@@ -431,12 +432,18 @@ export function ComposerPaneMenu({
       phoneHeading={place.phone ? defaultCopy.chat.menu : undefined}
       onBlur={(event) => {
         const to = event.relatedTarget as HTMLElement | null;
-        if (to && !event.currentTarget.contains(to) && !to.closest("[data-plus-button]"))
+        if (
+          to &&
+          !event.currentTarget.contains(to) &&
+          !to.closest("[data-plus-button], [data-composer-context]")
+        )
           (onLeave ?? onClose)();
       }}
       data-layer="menu"
       style={place.phone ? undefined : { maxHeight: place.max }}
       className={`aui-scroll flex w-full min-w-0 flex-col overflow-x-hidden overflow-y-auto overscroll-contain border border-aui-border bg-aui-surface p-1.5 shadow-lg ${place.phone ? "humagen-composer-sheet" : `absolute left-0 z-(--aui-z-popover) max-w-[20rem] rounded-aui motion-safe:animate-aui-pop ${place.up ? "bottom-full mb-1 origin-bottom-left" : "top-full mt-1 origin-top-left"}`}`}
-    />
+    >
+      {place.phone && <AiNotice compact />}
+    </PaneMenu>
   );
 }

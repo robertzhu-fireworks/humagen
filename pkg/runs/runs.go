@@ -34,6 +34,7 @@ import (
 	"github.com/urmzd/humagen/internal/wire"
 
 	"github.com/urmzd/humagen/pkg/call"
+	"github.com/urmzd/humagen/pkg/operations"
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/usage"
 )
@@ -308,6 +309,8 @@ type Run struct {
 	// Message is the person's message in a shared thread that the run
 	// answers. Runs answering one message are side by side, not branches.
 	Message string `json:"message,omitempty"`
+	// ForceAsk records the run's human-approval override for retries.
+	ForceAsk bool `json:"force_ask,omitempty"`
 	// RequestedBy is the person, by subject, who asked through a surface's
 	// credential for a run that acts for nobody: a Slack person asking about
 	// someone else's message, or asking again a turn that acted for nobody.
@@ -622,7 +625,8 @@ func (x *Index) Record(runID string, tag event.Envelope, rev int) error {
 			ID:        runID, TagID: tag.ID, Tenant: tag.Tenant, Agent: wire.AgentOf(tag), Rev: rev, Origin: wire.Origin(tag),
 			Text: text, Input: input, Actor: wire.ActorOf(tag), Thread: thread, Prev: prev, Picked: picked, Routed: routed, Project: project, Within: slices.Clone(within), Client: client,
 			Channel: channel, Message: message, RequestedBy: requested,
-			Root: root, Parent: parent, Depth: edge.Depth, Mode: edge.Mode, CallID: edge.CallID, Lifecycle: lifecycleOf(parent, edge.Mode),
+			ForceAsk: wire.Meta(tag)[operations.MetaForceAsk] == "true",
+			Root:     root, Parent: parent, Depth: edge.Depth, Mode: edge.Mode, CallID: edge.CallID, Lifecycle: lifecycleOf(parent, edge.Mode),
 			Lease: edge.Lease, Schedule: schedule,
 			Status: Accepted, CreatedAt: tag.Time, UpdatedAt: tag.Time,
 			tag: tag, observedBy: x.instance,
