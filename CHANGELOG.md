@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.267.1 -->
+## 0.267.1 (2026-12-06)
+
+### Bug Fixes
+
+- **console**: align the disclaimer with the context meter (#782) ([f372647](https://github.com/urmzd/humagen/commit/f372647c7f284c2369dca9e2dbee9d6e2ae1938b))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.267.0...v0.267.1)
+
+
 <!-- sr:release 0.266.0 -->
 ## 0.266.0 (2026-12-06)
 
