@@ -379,7 +379,18 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         const picker = page.getByRole("dialog", { name: defaultCopy.chat.menu });
         const skills = defaultCopy.chat.picker.skills;
         if ((page.viewportSize()?.width ?? 0) >= 768) {
-          await page.getByRole("button", { name: skills, exact: true }).click();
+          const trigger = page.getByRole("button", { name: skills, exact: true });
+          await trigger.click();
+          await picker
+            .getByRole("searchbox", { name: defaultCopy.chat.picker.findSkill })
+            .waitFor();
+          const [menuBounds, triggerBounds] = await Promise.all([
+            picker.boundingBox(),
+            trigger.boundingBox(),
+          ]);
+          assert.ok(
+            menuBounds && triggerBounds && menuBounds.x + menuBounds.width >= triggerBounds.x,
+          );
         } else {
           await page.getByRole("button", { name: defaultCopy.chat.plus, exact: true }).click();
           await picker.getByRole("button", { name: skills, exact: true }).click();

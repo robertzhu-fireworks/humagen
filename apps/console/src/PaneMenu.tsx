@@ -405,7 +405,13 @@ export function ComposerPaneMenu({
 }: Pick<Parameters<typeof PaneMenu>[0], "rows" | "onClose" | "onLeave" | "onKey" | "initialPane">) {
   const panel = useRef<HTMLDivElement>(null);
   const phone = () => window.innerWidth < DRAWER_BELOW;
-  const [place, setPlace] = useState(() => ({ up: false, max: 448, offset: 0, phone: phone() }));
+  const [place, setPlace] = useState(() => ({
+    up: false,
+    max: 448,
+    offset: 0,
+    left: 0,
+    phone: phone(),
+  }));
   useLayoutEffect(() => {
     const bar = panel.current?.closest("form") ?? panel.current?.parentElement;
     if (!bar) return;
@@ -414,13 +420,16 @@ export function ComposerPaneMenu({
       const context = bar.parentElement?.querySelector(
         '[data-composer-context][aria-expanded="true"]',
       );
-      const top = context ? context.getBoundingClientRect().top : rect.top;
+      const anchor = context?.getBoundingClientRect() ?? rect;
+      const top = anchor.top;
+      const menuWidth = panel.current?.offsetWidth ?? 0;
       const above = top - 8;
       const below = window.innerHeight - rect.bottom - 8;
       setPlace({
         up: above > below,
         max: Math.max(0, Math.min(448, Math.max(above, below))),
         offset: Math.max(0, rect.top - top),
+        left: Math.max(0, Math.min(anchor.left - rect.left, rect.width - menuWidth)),
         phone: phone(),
       });
     };
@@ -450,6 +459,7 @@ export function ComposerPaneMenu({
           ? undefined
           : {
               maxHeight: place.max,
+              left: place.left || undefined,
               bottom: place.up && place.offset ? `calc(100% + ${place.offset}px)` : undefined,
             }
       }
