@@ -16,7 +16,8 @@ func exerciseSessionContract(t *testing.T, c *contract) map[string]string {
 	t.Helper()
 	f := c.f
 	token := f.person(t, "session-contract", "ana", "Ana", "humagen-admins")
-	ben := f.person(t, "session-contract", "ben", "Ben", "humagen-admins")
+	f.person(t, "session-contract", "ben", "Ben", "humagen-admins")
+	uninvited := f.person(t, "session-contract", "reader", "Reader", "humagen-viewers")
 	c.call(token, "POST", "/api/agents", "/api/agents", helperSpec, 201)
 	root := c.call(token, "POST", "/api/sessions", "/api/sessions", `{"agent":"helper","project":"~","text":"Check the service"}`, 201)
 	id := root.str("id")
@@ -89,10 +90,12 @@ func exerciseSessionContract(t *testing.T, c *contract) map[string]string {
 	const binary = "PK\x03\x04\x00\xff"
 	saved := c.call(token, "POST", "/api/sessions", "/api/sessions", fmt.Sprintf(`{"agent":"helper","project":"~","fresh":true,"text":"Keep this project archive","uploads":[{"name":"project.zip","data":%q}]}`, base64.StdEncoding.EncodeToString([]byte(binary))), 201)
 	const attachmentRoute = "/api/sessions/{id}/messages/{mid}/attachments/{n}"
+	const downloadRoute = attachmentRoute + "/content"
 	rawPath := "/api/sessions/" + saved.str("id") + "/messages/m-1/attachments/0"
 	c.call(token, "GET", attachmentRoute, rawPath, "", 400)
-	c.call(ben, "GET", attachmentRoute, rawPath+"?download=1", "", 404)
-	download := c.call(token, "GET", attachmentRoute, rawPath+"?download=1", "", 200)
+	c.call(token, "GET", downloadRoute, strings.TrimSuffix(rawPath, "0")+"x/content", "", 400)
+	c.call(uninvited, "GET", downloadRoute, rawPath+"/content", "", 404)
+	download := c.call(token, "GET", downloadRoute, rawPath+"/content", "", 200)
 	if string(download.raw) != binary || download.header.Get("Content-Type") != "application/octet-stream" ||
 		!strings.HasPrefix(download.header.Get("Content-Disposition"), "attachment;") ||
 		!strings.Contains(download.header.Get("Content-Disposition"), "project.zip") ||

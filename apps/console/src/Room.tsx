@@ -517,7 +517,7 @@ function MessageView({
                 }
                 href={
                   downloadable
-                    ? `${messageAttachmentPath(m.thread, m.id, index)}?download=1`
+                    ? `${messageAttachmentPath(m.thread, m.id, index)}/content`
                     : undefined
                 }
                 download={downloadable ? "" : undefined}

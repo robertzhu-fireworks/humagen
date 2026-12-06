@@ -79,7 +79,7 @@ export function AttachedDocument({
             <div className="flex shrink-0 items-center gap-2">
               <a
                 className={button}
-                href={`${messageAttachmentPath(session, message, index)}?download=1`}
+                href={`${messageAttachmentPath(session, message, index)}/content`}
                 download={name}
               >
                 {words.download}
