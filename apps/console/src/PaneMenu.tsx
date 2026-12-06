@@ -405,17 +405,22 @@ export function ComposerPaneMenu({
 }: Pick<Parameters<typeof PaneMenu>[0], "rows" | "onClose" | "onLeave" | "onKey" | "initialPane">) {
   const panel = useRef<HTMLDivElement>(null);
   const phone = () => window.innerWidth < DRAWER_BELOW;
-  const [place, setPlace] = useState(() => ({ up: false, max: 448, phone: phone() }));
+  const [place, setPlace] = useState(() => ({ up: false, max: 448, offset: 0, phone: phone() }));
   useLayoutEffect(() => {
     const bar = panel.current?.closest("form") ?? panel.current?.parentElement;
     if (!bar) return;
     const position = () => {
       const rect = bar.getBoundingClientRect();
-      const above = rect.top - 8;
+      const context = bar.parentElement?.querySelector(
+        '[data-composer-context][aria-expanded="true"]',
+      );
+      const top = context ? context.getBoundingClientRect().top : rect.top;
+      const above = top - 8;
       const below = window.innerHeight - rect.bottom - 8;
       setPlace({
         up: above > below,
         max: Math.max(0, Math.min(448, Math.max(above, below))),
+        offset: Math.max(0, rect.top - top),
         phone: phone(),
       });
     };
@@ -440,7 +445,14 @@ export function ComposerPaneMenu({
           (onLeave ?? onClose)();
       }}
       data-layer="menu"
-      style={place.phone ? undefined : { maxHeight: place.max }}
+      style={
+        place.phone
+          ? undefined
+          : {
+              maxHeight: place.max,
+              bottom: place.up && place.offset ? `calc(100% + ${place.offset}px)` : undefined,
+            }
+      }
       className={`aui-scroll flex w-full min-w-0 flex-col overflow-x-hidden overflow-y-auto overscroll-contain border border-aui-border bg-aui-surface p-1.5 shadow-lg ${place.phone ? "humagen-composer-sheet" : `absolute left-0 z-(--aui-z-popover) max-w-[20rem] rounded-aui motion-safe:animate-aui-pop ${place.up ? "bottom-full mb-1 origin-bottom-left" : "top-full mt-1 origin-top-left"}`}`}
     >
       {place.phone && <AiNotice compact />}

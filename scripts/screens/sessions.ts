@@ -315,6 +315,16 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
           await page
             .getByRole("button", { name: defaultCopy.chat.picker.skills, exact: true })
             .waitFor();
+          await project.click();
+          const pane = page.getByRole("dialog", { name: defaultCopy.chat.menu });
+          await pane.waitFor();
+          const paneBounds = await pane.boundingBox();
+          const scopeBounds = await project.boundingBox();
+          assert.ok(
+            paneBounds && scopeBounds && paneBounds.y + paneBounds.height <= scopeBounds.y + 1,
+          );
+          await project.click();
+          await pane.waitFor({ state: "hidden" });
           return;
         }
         const shortcut = page.locator("[data-composer-context]:visible").first();
