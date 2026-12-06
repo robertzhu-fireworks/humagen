@@ -6,7 +6,7 @@ import { useQueue } from "@humagen/web";
 import { cleanup, render } from "@testing-library/react";
 import { brandCopy, servedBranding, setBrand, setEntryAgent } from "./branding.ts";
 import { aiNoticeHeight, Composer } from "./Composer.tsx";
-import { ComposerFooter } from "./SessionUsage.tsx";
+import { ComposerFooter } from "./ComposerFooter.tsx";
 
 // A composer ends with one line: the product is AI and can make mistakes
 // (DES-085). The sentence is itself the link to the workspace's page of

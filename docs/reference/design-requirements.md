@@ -89,6 +89,9 @@ planned collections, browser, protocol and improvement work from this UI pass.
 | DES-034 | A finished turn says how long it worked | Superseded by DES-086 (2026-11-21): the console shows no "Worked" line and no control under an answer. `turn.completed` still carries `durationMs`, which Slack's plan title uses |
 | DES-086 | A turn is its own activity: steps and called agents in time order where they happened, each called agent a full message of its own with its stream and its own rating, and no line or control that sums the turn | Implemented: `CallThreadContext` and the `embedded` form in `AgentMessage.tsx`, `CallThreads` in `MessageRefs.tsx`, `turnOfCall` in `callTurn.ts`; core, web and console tests pass; checked in the browser on a real run with two agents in parallel |
 | DES-035 | Agents are told apart by a bot in their color; a mention opens a profile on hover | Implemented: `AgentInitials` (drawn by `bot-avatars`, initials where there is no canvas), `MentionLink`; `ui.test.tsx` passes; marks checked in the browser on `/gallery.html`, dark and light. In an agent's answer: `remarkMentions` (`packages/render-web/src/mentions.tsx`), `mentions.test.ts` passes, checked in the browser on a local run, dark and light |
+| DES-106 | Workspace owners can prepare a cloud environment from a registry image or export files for an approved build. | A build uses a pinned base and keeps its setup script offline. Registration checks and pins the resulting image. An environment can suggest repositories already available to the workspace. Workspace editors can rename a registered environment, add a description, or change its default repositories for new sessions. The build recipe accepts a setup script from a local file. |
+| DES-108 | Environments places New environment at the right of the page heading. | The list shows the pinned image and update action. It explains the image layer cache and keeps the existing Keep warm setting. |
+| DES-111 | Keep the session title and two action controls in the phone header. | Details stays visible. Session actions collects New Session, personal pinning, copy ID, session management, and workspace views. If the deployment accepts registered images, the menu also opens Environments. |
 | DES-036 | The composer holds what is picked, and the first message posts before anything else runs | Implemented in `Composer.tsx` and `Chat.tsx`; web tests and the `home` screens pass |
 | DES-037 | Health reports active model providers and dependencies. Workspace settings group configured and available providers, put Add in the header and offer a reversible switch for workspace-managed providers | Implemented: `GET /api/health`, `Health.tsx`, `ModelProviders.tsx`, `PATCH /api/model-providers/{name}`; platform, HTTP and web DOM coverage |
 | DES-038 | Screens open ready to read, filter once, and keep message actions quiet at rest | Implemented in #112; web, core and Slack tests pass; phone and desktop screens pass |
@@ -1161,9 +1164,8 @@ any. This reverses the first point of DES-030.
   copy key `product`, which names the sender of the product's own messages.
   A workspace may reword the sentence with the copy key `dock.aiNotice`.
 - It is in the footer row's muted text size. Where the composer has a footer
-  row and is wide enough, the line is in the middle of that row (DES-087).
-  Otherwise it is a line of its own under the row, centered: the second line
-  under the box that DES-080 allows.
+  row on desktop, a wide footer aligns the notice with the context meter
+  (DES-087). A narrower footer puts the notice on a separate centered line.
 - Every composer shows it. No composer has an option to turn it off.
 - The console links to no page unless one is named: the terms a person uses a
   deployment under are its operator's. A deployment or a workspace names its page
@@ -1587,9 +1589,12 @@ which key DES-080 gives to Send now.
 - No message has a Reply action (owner request, 2026-11-21): the composer
   is the one place to answer. The notice is centered on
   the row, whatever the widths of the two sides.
-- The row measures the composer, not the window. Narrower than 44rem (a
-  phone, a session beside an open panel), the notice is a line
-  of its own under the row, centered.
+- The row measures the composer. On desktop the notice shares the meter
+  row when the composer is at least 38rem wide. A footer with only a meter
+  can share the row at 23rem. Narrower footers keep the notice centered on
+  its own line.
+  [Desktop before and after in light and dark](../assets/composer-decisions/notice-context-alignment.webp).
+  [Phone session actions before and after](../assets/composer-decisions/phone-session-actions-v0245.webp).
 - With `branding.terms_url` set, the sentence is the link. No word is added
   for it.
 - A message sent while a turn of the reader's runs waits at the end of the

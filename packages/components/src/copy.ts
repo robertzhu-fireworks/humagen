@@ -5445,6 +5445,16 @@ export const defaultCopy = {
     /** The header's view controls. */
     views: "Session views",
     more: "More Views",
+    actions: {
+      label: "Session actions",
+      start: "New Session",
+      pin: "Pin",
+      unpin: "Unpin",
+      copyId: "Copy Session ID",
+      copiedId: "Session ID copied",
+      copyFailed: "Could not copy the session ID",
+      manageEnvironments: "Manage Environments",
+    },
     view: {
       details: "Details",
       terminal: "Terminal",
@@ -5578,9 +5588,18 @@ export const defaultCopy = {
   },
   /** Settings → Images: the images a workspace's sessions may run in. */
   images: {
-    title: "Images",
-    empty: "No images of your own yet",
-    add: "Add Image",
+    title: "Environments",
+    empty: "No custom environments yet",
+    add: "New environment",
+    edit: "Edit Environment",
+    editNamed: (name: string) => `Edit ${name}`,
+    description: "Description",
+    save: "Save Changes",
+    saveFailed: "The environment could not be updated.",
+    newSessionDefaults: "Repository defaults apply to new sessions.",
+    scriptFile: "Choose Script File",
+    scriptReadFailed: "Could not read the setup script.",
+    scriptTooLarge: "Choose a script no larger than 16 KB.",
     name: "Name",
     namePlaceholder: "Agent tools",
     ref: "Image",
@@ -5595,7 +5614,10 @@ export const defaultCopy = {
     /** Why a ready image's latest check failed; it runs the digest it had. */
     stillRuns: (problem: string) =>
       `Last check failed: ${problem}. Sessions still run it as pinned.`,
-    checkAgain: "Check Again",
+    checkAgain: "Check for update",
+    updateHint:
+      "Use the latest verified image for the next run. Conversation history and saved workspace files stay with the session.",
+    lifecycle: "Images are pinned to a verified digest. Sandboxes reuse cached image layers.",
     remove: "Remove",
     off: "This deployment runs only its default image.",
     defaultRow: "Default",

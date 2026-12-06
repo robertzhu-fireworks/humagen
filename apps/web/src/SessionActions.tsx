@@ -1,11 +1,32 @@
 import { defaultCopy } from "@humagen/components";
-import { ChevronDownIcon, EllipsisIcon } from "@humagen/render-web";
+import {
+  ArchiveIcon,
+  CopyIcon,
+  EllipsisIcon,
+  FolderIcon,
+  ForkIcon,
+  PencilIcon,
+  PinIcon,
+  PlusIcon,
+  SettingsIcon,
+  ShareIcon,
+  TrashIcon,
+} from "@humagen/render-web";
+import { toast } from "@humagen/render-web/ui/sonner";
 import { Modal } from "@humagen/web";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { coworking, type ProjectView, type Thread } from "./api.ts";
 import { publishMarks } from "./marks.ts";
 import { ProjectChoices } from "./ProjectPicker.tsx";
+import { href } from "./route.ts";
 import { button, field, MenuSeparator, menuRow, Popover, Problem, primary } from "./ui.tsx";
+
+const words = defaultCopy.sessionPanel.actions;
+const enabledAction = '[role="menuitem"]:not(:disabled):not([aria-disabled="true"])';
+
+function focusFirstAction(menu: HTMLDivElement | null) {
+  menu?.querySelector<HTMLElement>(enabledAction)?.focus({ preventScroll: true });
+}
 
 /** The header uses the same ownership and governed deletion as the session list. */
 export function SessionActions({
@@ -18,13 +39,20 @@ export function SessionActions({
   projects,
   personalProject,
   shownTitle,
+  phone,
 }: {
   /**
    * The session's title as the header shows it. Given, the menu opens from
-   * the title itself, with a chevron, and Rename edits the title in place.
+   * the title itself, and Rename edits the title in place.
    * Without it the menu opens from a ⋯ button and Rename is a dialog.
    */
   shownTitle?: string;
+  phone?: {
+    canStart: boolean;
+    manageEnvironments: boolean;
+    pin?: { pinned: boolean; toggle: () => Promise<void> };
+    views: (close: () => void) => ReactNode;
+  };
   thread: Thread;
   canManage: boolean;
   onChanged: () => void;
@@ -63,6 +91,7 @@ export function SessionActions({
       publishMarks(marks);
       setArchived(!archived);
     });
+  const pin = phone?.pin;
   const inTitle = shownTitle !== undefined;
   const save = () =>
     act(async () => {
@@ -106,26 +135,26 @@ export function SessionActions({
   return (
     <>
       <Popover
-        label={inTitle ? undefined : "Session actions"}
+        label={inTitle ? undefined : words.label}
         className={
           inTitle
             ? "-ml-1.5 inline-flex min-h-8 max-w-full min-w-0 items-center gap-1 rounded-aui px-1.5 max-md:min-h-11 pointer-coarse:min-h-11 text-left hover:bg-aui-hover focus-visible:outline-2 focus-visible:outline-aui-accent"
-            : "inline-flex size-9 items-center justify-center rounded-aui hover:bg-aui-hover focus-visible:outline-2 focus-visible:outline-aui-accent"
+            : "inline-flex size-11 items-center justify-center rounded-aui text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
         }
         button={
           inTitle ? (
-            <>
-              <span className="min-w-0 truncate" title={shownTitle}>
-                {shownTitle}
-              </span>
-              <ChevronDownIcon size={16} aria-hidden className="shrink-0 text-aui-muted" />
-            </>
+            // The title is the menu's button, with no arrow beside it, as the
+            // approval mode's name is (the owner's call on 2026-12-02).
+            <span className="min-w-0 truncate" title={shownTitle}>
+              {shownTitle}
+            </span>
           ) : (
             <EllipsisIcon size={18} />
           )
         }
-        popup={inTitle ? "menu" : undefined}
-        narrow
+        popup={inTitle || phone ? "menu" : undefined}
+        align={phone ? "right" : "left"}
+        narrow={!phone}
         onOpen={() => {
           const generation = ++marksRequest.current;
           coworking.marks().then(
@@ -143,7 +172,67 @@ export function SessionActions({
         }}
       >
         {(close) => (
-          <div role="menu" aria-label="Session actions" className="flex min-w-40 flex-col">
+          <div
+            ref={phone ? focusFirstAction : undefined}
+            role="menu"
+            aria-label={words.label}
+            className="flex min-w-40 flex-col"
+            onKeyDown={
+              phone
+                ? (event) => {
+                    if (event.key === "Tab" || event.key === "Escape") {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      close();
+                      return;
+                    }
+                    const items = Array.from(
+                      event.currentTarget.querySelectorAll<HTMLElement>(enabledAction),
+                    );
+                    if (!items.length) return;
+                    const current = items.indexOf(event.target as HTMLElement);
+                    const next = {
+                      ArrowDown: (current + 1) % items.length,
+                      ArrowUp: (current - 1 + items.length) % items.length,
+                      Home: 0,
+                      End: items.length - 1,
+                    }[event.key];
+                    if (next === undefined) return;
+                    event.preventDefault();
+                    items[next]?.focus();
+                  }
+                : undefined
+            }
+          >
+            {phone?.canStart && (
+              <>
+                <a
+                  href={href({ page: "new" })}
+                  role="menuitem"
+                  className={menuRow()}
+                  onClick={close}
+                >
+                  <PlusIcon size={16} />
+                  {words.start}
+                </a>
+                <MenuSeparator />
+              </>
+            )}
+            {pin && (
+              <button
+                type="button"
+                role="menuitem"
+                className={menuRow()}
+                disabled={busy}
+                onClick={() => {
+                  close();
+                  void act(pin.toggle);
+                }}
+              >
+                <PinIcon size={16} />
+                {pin.pinned ? words.unpin : words.pin}
+              </button>
+            )}
             {onShare && (
               <button
                 type="button"
@@ -154,6 +243,7 @@ export function SessionActions({
                   onShare();
                 }}
               >
+                {phone && <ShareIcon size={16} />}
                 Share
               </button>
             )}
@@ -167,6 +257,7 @@ export function SessionActions({
                   onSide();
                 }}
               >
+                {phone && <ForkIcon size={16} />}
                 {defaultCopy.sideThread.open}
               </button>
             )}
@@ -182,6 +273,7 @@ export function SessionActions({
                   setMode("rename");
                 }}
               >
+                {phone && <PencilIcon size={16} />}
                 Rename
               </button>
             )}
@@ -196,8 +288,44 @@ export function SessionActions({
                   setMode("move");
                 }}
               >
+                {phone && <FolderIcon size={16} />}
                 Move to Project…
               </button>
+            )}
+            {phone && (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={menuRow()}
+                  onClick={async () => {
+                    close();
+                    try {
+                      await navigator.clipboard.writeText(thread.id);
+                      toast.success(words.copiedId);
+                    } catch {
+                      toast.error(words.copyFailed);
+                    }
+                  }}
+                >
+                  <CopyIcon size={16} />
+                  {words.copyId}
+                </button>
+                <MenuSeparator />
+                {phone.manageEnvironments && (
+                  <a
+                    href={href({ page: "settings", section: "images" })}
+                    role="menuitem"
+                    className={menuRow()}
+                    onClick={close}
+                  >
+                    <SettingsIcon size={16} />
+                    {words.manageEnvironments}
+                  </a>
+                )}
+                {phone.views(close)}
+                <MenuSeparator />
+              </>
             )}
             <button
               type="button"
@@ -209,6 +337,7 @@ export function SessionActions({
                 void archive();
               }}
             >
+              {phone && <ArchiveIcon size={16} />}
               {archived ? "Unarchive" : "Archive"}
             </button>
             {canManage && <MenuSeparator />}
@@ -223,6 +352,7 @@ export function SessionActions({
                   setMode("delete");
                 }}
               >
+                {phone && <TrashIcon size={16} />}
                 Delete
               </button>
             )}
@@ -230,7 +360,14 @@ export function SessionActions({
         )}
       </Popover>
       {(problem || archived || deleted) && (
-        <div className="basis-full text-aui-xs" role="status">
+        <div
+          className={
+            phone
+              ? "absolute top-full right-0 z-30 mt-2 w-64 rounded-aui border border-aui-border bg-aui-bg px-3 py-2 text-aui-xs shadow-lg"
+              : "basis-full text-aui-xs"
+          }
+          role="status"
+        >
           <Problem message={problem ?? null} />
           {archived && !deleted && (
             <span>

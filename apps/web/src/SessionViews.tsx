@@ -9,12 +9,38 @@ import {
   TerminalIcon,
   ZapIcon,
 } from "@humagen/render-web";
-import { type ComponentType, useEffect, useRef, useState } from "react";
+import {
+  type ComponentType,
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { ApiError, call } from "./api.ts";
 import { menuRow, Popover } from "./ui.tsx";
 import { workspaceFiles } from "./workspace-files.ts";
 
 const words = defaultCopy.sessionPanel;
+
+/**
+ * A header control that folds into ⋯ on a phone, where the header keeps its
+ * title and two controls (docs/reference/ui-review.md, Page actions). The
+ * header still draws it on a wider screen.
+ */
+export interface FoldedControl {
+  id: string;
+  label: string;
+  /** Drawn at the header's size there, and at the menu's in ⋯. */
+  icon: ComponentType<{ size?: number }>;
+  onSelect: () => void;
+  /** Keep this row out of the menu on desktop, even beside a narrow pane. */
+  phoneOnly?: boolean;
+}
+
+/** The header's controls that ⋯ also lists on a phone. */
+export const PhoneFolded = createContext<readonly FoldedControl[]>([]);
 
 /**
  * A view of the session a person can open from its header: the panel
@@ -54,7 +80,7 @@ const headerIcon = `inline-flex size-9 shrink-0 pointer-coarse:size-11 items-cen
 /**
  * The header's view controls, in a fixed order: Details, then Terminal,
  * Changes, Browser and Files, then More Views with the rest. Each is pressed
- * while its view is open, and pressing it again closes the pane. On a phone
+ * while its view is open, and pressing it again closes the pane. In a narrow header
  * only Details and More Views show, and the menu holds every view.
  */
 export function SessionViews({
@@ -64,7 +90,9 @@ export function SessionViews({
   onClose,
   hidden = [],
   disabled = {},
+  phoneMenu,
 }: {
+  phoneMenu?: (views: (close: () => void) => ReactNode) => ReactNode;
   /** Views that cannot open here, with why: said on hover and read out, and the control does nothing. */
   disabled?: Partial<Record<SessionView, string>>;
   /** The view open beside the thread, if one of these is. */
@@ -77,6 +105,26 @@ export function SessionViews({
   hidden?: readonly SessionView[];
 }) {
   const shows = (v: SessionView) => !hidden.includes(v);
+  const folded = useContext(PhoneFolded);
+  const group = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(() => window.innerWidth < 768);
+  useEffect(() => {
+    const header = group.current?.closest(".humagen-conversation-header");
+    if (!header) return;
+    const update = (width: number) =>
+      setCompact((width > 0 && width < 520) || window.innerWidth < 768);
+    const onResize = () => update(header.clientWidth);
+    onResize();
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) update(entry.contentRect.width);
+    });
+    observer.observe(header);
+    window.addEventListener("resize", onResize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
   // A control that cannot open says why when pressed, as a touch screen has no hover.
   const [said, setSaid] = useState<string>();
   useEffect(() => {
@@ -90,9 +138,68 @@ export function SessionViews({
     setSaid(undefined);
     return active === v ? onClose() : onOpen(v);
   };
+  const viewRows = (close: () => void) => (
+    <>
+      {[...(compact ? PRIMARY_VIEWS : []), ...SECONDARY_VIEWS].filter(shows).map((v) => {
+        const Mark = icon[v];
+        const off = disabled[v];
+        const body = (
+          <>
+            <Mark size={16} />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span>{words.view[v]}</span>
+              {off && (
+                <span className={phoneMenu ? "sr-only" : "text-aui-muted text-aui-xs"}>{off}</span>
+              )}
+            </span>
+          </>
+        );
+        const cls = menuRow();
+        return (
+          <button
+            key={v}
+            type="button"
+            role="menuitem"
+            data-session-view={v}
+            className={`${cls} aria-disabled:opacity-60`}
+            aria-disabled={off ? true : undefined}
+            onClick={() => {
+              close();
+              if (off) return setSaid(off);
+              onOpen(v);
+            }}
+          >
+            {body}
+          </button>
+        );
+      })}
+      {compact &&
+        folded.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            role="menuitem"
+            data-folded-control={f.id}
+            className={`${menuRow()} ${f.phoneOnly ? "md:hidden" : ""}`}
+            onClick={() => {
+              close();
+              f.onSelect();
+            }}
+          >
+            <f.icon size={16} />
+            <span className="min-w-0 flex-1">{f.label}</span>
+          </button>
+        ))}
+    </>
+  );
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would restyle the header; the group names the controls
-    <div role="group" aria-label={words.views} className="relative flex items-center gap-1">
+    <div
+      ref={group}
+      role="group"
+      aria-label={words.views}
+      className="relative flex items-center gap-1"
+    >
       <p
         role="status"
         data-testid="view-unavailable"
@@ -124,7 +231,7 @@ export function SessionViews({
             key={v}
             type="button"
             data-session-view={v}
-            className={`${headerIcon} max-md:hidden aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent`}
+            className={`${headerIcon} @max-[32.5rem]/conversation:hidden max-md:hidden aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-transparent`}
             aria-label={words.view[v]}
             title={disabled[v] ?? words.view[v]}
             aria-description={disabled[v]}
@@ -136,51 +243,24 @@ export function SessionViews({
           </button>
         );
       })}
-      <Popover
-        label={words.more}
-        popup="menu"
-        align="right"
-        narrow
-        className={headerIcon}
-        button={<EllipsisIcon size={18} />}
-      >
-        {(close) => (
-          <div role="menu" aria-label={words.more} className="flex min-w-52 flex-col">
-            {[...PRIMARY_VIEWS, ...SECONDARY_VIEWS].filter(shows).map((v) => {
-              const Mark = icon[v];
-              const primary = (PRIMARY_VIEWS as readonly string[]).includes(v);
-              const off = disabled[v];
-              const body = (
-                <>
-                  <Mark size={16} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span>{words.view[v]}</span>
-                    {off && <span className="text-aui-muted text-aui-xs">{off}</span>}
-                  </span>
-                </>
-              );
-              const cls = `${menuRow()} ${primary ? "md:hidden" : ""}`;
-              return (
-                <button
-                  key={v}
-                  type="button"
-                  role="menuitem"
-                  data-session-view={v}
-                  className={`${cls} aria-disabled:opacity-60`}
-                  aria-disabled={off ? true : undefined}
-                  onClick={() => {
-                    close();
-                    if (off) return setSaid(off);
-                    onOpen(v);
-                  }}
-                >
-                  {body}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </Popover>
+      {phoneMenu ? (
+        phoneMenu(viewRows)
+      ) : (
+        <Popover
+          label={words.more}
+          popup="menu"
+          align="right"
+          narrow
+          className={headerIcon}
+          button={<EllipsisIcon size={18} />}
+        >
+          {(close) => (
+            <div role="menu" aria-label={words.more} className="flex min-w-52 flex-col">
+              {viewRows(close)}
+            </div>
+          )}
+        </Popover>
+      )}
     </div>
   );
 }
