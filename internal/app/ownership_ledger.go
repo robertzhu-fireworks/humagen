@@ -38,6 +38,7 @@ func transferOrchestrationRuns(ctx context.Context, tx pgx.Tx, move ownershipMov
 		if len(batch) == 0 {
 			return total, nil
 		}
+		updates := &pgx.Batch{}
 		for _, r := range batch {
 			cursor = r.id
 			input, err := ownershipRunInput(r.input, move)
@@ -52,13 +53,24 @@ func transferOrchestrationRuns(ctx context.Context, tx pgx.Tx, move ownershipMov
 			default:
 				return 0, errors.New("a run for the legacy owner can still execute")
 			}
-			tag, err := tx.Exec(ctx, `UPDATE orchestration_runs
+			updates.Queue(`UPDATE orchestration_runs
 				SET envelope=jsonb_set(envelope,'{Input}',to_jsonb($1::text))
 				WHERE run_id=$2 AND envelope->>'Input'=$3`, input, r.id, r.input)
+		}
+		if updates.Len() == 0 {
+			continue
+		}
+		results := tx.SendBatch(ctx, updates)
+		for range updates.Len() {
+			tag, err := results.Exec()
 			if err != nil || tag.RowsAffected() != 1 {
+				_ = results.Close()
 				return 0, errors.New("the durable run changed during ownership transfer")
 			}
 			total++
+		}
+		if err := results.Close(); err != nil {
+			return 0, err
 		}
 	}
 }

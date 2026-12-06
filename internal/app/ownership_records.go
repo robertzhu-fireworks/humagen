@@ -115,9 +115,10 @@ func ownershipKey(namespace, key string, move ownershipMove) (string, error) {
 }
 
 var runOwnerFields = []string{
-	"actor.id", "actor.user", "requested_by", "people.*", "owners.*",
+	"actor.id", "actor.user", "requested_by", "people.*", "owners.*", "last_by",
 	"trigger.actor.id", "trigger.actor.user", "trigger.envelope.actor.id", "trigger.envelope.actor.user",
 	"trigger.tagged.actor.id", "trigger.tagged.actor.user", "trigger.requested_by",
+	"trigger.data.actor.id", "trigger.data.actor.user", "trigger.data.requested_by",
 }
 
 func ownershipFields(namespace, key string) []string {
