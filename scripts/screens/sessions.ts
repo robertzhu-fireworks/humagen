@@ -39,19 +39,29 @@ async function assertComposerFooterAlignment(page: Page): Promise<void> {
   const footer = page.locator('[data-layer="composer-footer"]');
   const notice = footer.locator('[data-layer="ai-notice"]');
   const meter = footer.locator('[data-layer="usage-meter"]');
-  await notice.waitFor();
   await meter.waitFor();
-  const [prompt, disclaimer, usage] = await Promise.all([
+  const [prompt, usage] = await Promise.all([
     page.locator('form[aria-label="Message"]').boundingBox(),
-    notice.boundingBox(),
     meter.boundingBox(),
   ]);
-  assert.ok(prompt && disclaimer && usage);
-  assert.ok(disclaimer.y >= prompt.y + prompt.height - 1, "The notice is below the prompt");
+  assert.ok(prompt && usage);
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    assert.equal(await notice.isVisible(), false, "The notice stays in the phone menu");
+    assert.ok(usage.y + usage.height <= prompt.y + 1, "The phone meter stays above the prompt");
+    return;
+  }
+  await notice.waitFor();
+  const disclaimer = await notice.boundingBox();
+  assert.ok(disclaimer && disclaimer.y >= prompt.y + prompt.height - 1);
+  if (prompt.width < 368) {
+    assert.ok(disclaimer.y >= usage.y + usage.height - 1, "A narrow pane keeps separate rows");
+    return;
+  }
   assert.ok(
     Math.abs(disclaimer.y + disclaimer.height / 2 - (usage.y + usage.height / 2)) <= 1,
     "The notice and context meter share the same vertical center",
   );
+  assert.ok(usage.x - (disclaimer.x + disclaimer.width) >= 11, "The meter has its own space");
 }
 
 /** The session's Files: the Workspace drawer, a dialog on a phone and beside the thread on a wide screen. */

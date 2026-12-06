@@ -937,13 +937,11 @@ html[data-gallery], html[data-gallery] body, html[data-gallery] #root {
   :root[data-keyboard] .humagen-home-prompt { padding-bottom: 0; }
 
   .humagen-composer-container[data-composer-menu] [data-layer="ai-notice"]:not([data-placement="menu"]),
+  [data-layer="composer-placeholder-notice"],
   .humagen-composer-container[data-composer-menu] > .humagen-composer-footer:not([data-has-context]) {
     display: none;
   }
-  .humagen-composer-container:not([data-composer-menu-open]) [data-meter-only] [data-layer="ai-notice"] {
-    display: block;
-  }
-  .humagen-composer-container > .humagen-composer-footer:not([data-meter-only]) { order: -1; }
+  .humagen-composer-container > .humagen-composer-footer { order: -1; }
 
   .humagen-composer-sheet {
     position: fixed;
@@ -1106,14 +1104,20 @@ body {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     grid-template-areas: "start notice end";
   }
+  /* The notice is in the row, so its own line is not kept free. */
+  [data-layer="composer-placeholder-notice"] { display: none; }
 }
-/* Reserve the meter's width on both sides to keep the notice centered. */
-.humagen-composer-footer[data-meter-only] {
-  grid-template-columns: minmax(2.75rem, 1fr) minmax(0, max-content) minmax(2.75rem, 1fr);
-  grid-template-areas: "start notice end";
-  column-gap: 0;
+@media (min-width: 48rem) {
+  @container composer (min-width: 23rem) {
+    /* Keep the notice centered and leave space on each side for the meter and gap. */
+    .humagen-composer-footer[data-meter-only] {
+      grid-template-columns: minmax(2.75rem, 1fr) minmax(0, max-content) minmax(2.75rem, 1fr);
+      grid-template-areas: "start notice end";
+    }
+    .humagen-composer-footer[data-meter-only] [data-layer="ai-notice"] { overflow-wrap: anywhere; }
+    [data-layer="composer-placeholder-notice"] { display: none; }
+  }
 }
-.humagen-composer-footer[data-meter-only] [data-layer="ai-notice"] { overflow-wrap: anywhere; }
 .humagen-composer-bar { flex-wrap: wrap; }
 .humagen-composer-input { min-width: 0; }
 .humagen-composer-submit {

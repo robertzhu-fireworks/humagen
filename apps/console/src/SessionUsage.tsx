@@ -435,8 +435,8 @@ export function SessionUsageButton({
  * approval mode, in the middle the AI notice, on the right the usage meter.
  * It names no agent and no model: a session is not one agent's, each answer
  * names who gave it, and an agent's model is the agent's own. The notice and
- * meter share a row when the meter is the only control. A narrow footer with
- * other controls puts the notice on its own line.
+ * meter share a desktop row when the meter is the only control and the row
+ * has room for both. A narrower desktop footer puts the notice on its own line.
  */
 export function ComposerFooter({
   start,
