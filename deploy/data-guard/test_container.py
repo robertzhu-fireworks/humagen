@@ -107,8 +107,13 @@ def run(image, model):
             stream = subprocess.run(["docker", "logs", guard], capture_output=True, text=True, check=True)
             logs = stream.stdout
             rows = [json.loads(line) for line in logs.splitlines()]
-            assert len(rows) == 4 and all(set(r) == {"counts", "destination"} and r["destination"] == DESTINATION for r in rows)
-            assert sum(bool(r["counts"].get("private_email")) for r in rows) == 2
+            expected_destinations = [
+                DESTINATION, DESTINATION, ANTHROPIC_DESTINATION,
+                DESTINATION, ANTHROPIC_DESTINATION, DESTINATION,
+            ]
+            assert [row["destination"] for row in rows] == expected_destinations
+            assert all(set(row) == {"counts", "destination"} for row in rows)
+            assert [bool(row["counts"].get("private_email")) for row in rows] == [False] * 3 + [True] * 3
             assert all("mira.chen" not in log and PUBLIC not in log for log in (logs, stream.stderr))
         finally:
             docker("rm", "-f", guard)
