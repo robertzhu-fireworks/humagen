@@ -548,7 +548,14 @@ func serve(o Options, args []string, d serveDefaults) error {
 			log.Warn("telemetry could not finish exporting", "error", err)
 		}
 	}()
+	sessionAccess := make(map[string]*spec.SessionAccess)
+	for _, workspace := range file.cfg.Platforms {
+		if access := workspace.Spec.Workspace.SessionAccess; access != nil {
+			sessionAccess[workspace.Metadata.Name] = access
+		}
+	}
 	cfg := platform.Config{
+		SessionAccess:        sessionAccess,
 		RequirePrimaryPerson: primarySignIn,
 		A2APeers:             file.cfg.System.Spec.A2APeers,
 		A2ACredentials:       keys,

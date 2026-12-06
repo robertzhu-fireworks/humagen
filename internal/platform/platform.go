@@ -125,8 +125,10 @@ var ErrForbidden = errors.New("platform: forbidden")
 type Config struct {
 	// RequirePrimaryPerson checks the durable sign-in before releasing personal credentials.
 	RequirePrimaryPerson bool
-	A2APeers             map[string]spec.A2APeer
-	A2ACredentials       credref.Resolver
+	// SessionAccess holds the configured application read policy by tenant.
+	SessionAccess  map[string]*spec.SessionAccess
+	A2APeers       map[string]spec.A2APeer
+	A2ACredentials credref.Resolver
 	// PublicURL is the configured canonical console URL for trusted backlinks.
 	// It is not an input accepted from an agent or webhook.
 	PublicURL string

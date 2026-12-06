@@ -587,6 +587,9 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
 
 ## Status
 
+- A workspace can restrict Humagen session reads to their creators and named administrators. Exceptional access requires a recorded audit.
+  [Workspace configuration](../reference/spec.md#platform)
+
 - Workspace Settings groups platform agent profiles and automation
   assignments. Workbench shows the workspace coordinator and links to its
   specialist threads. Each specialist continues its own conversation.
