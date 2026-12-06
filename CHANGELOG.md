@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.263.0 -->
+## 0.263.0 (2026-12-06)
+
+### Features
+
+- restrict workspace session reads to creators and named admins (#775) ([7bab3d0](https://github.com/urmzd/humagen/commit/7bab3d0329465c696bbcc3b98efcf62ef74bf1a0))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.262.0...v0.263.0)
+
+
 <!-- sr:release 0.262.0 -->
 ## 0.262.0 (2026-12-06)
 
