@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { App } from "./App.tsx";
 import { stubFetch } from "./dom.ts";
 
@@ -142,4 +142,68 @@ test("a run event the list does not show yet, and a reconnect, each read the lis
     stream.onopen?.();
   });
   await waitFor(() => assert.equal(runsRead(), 3));
+});
+
+test("a coordinator recommendation opens an unsent draft in its source session", async () => {
+  window.history.replaceState(null, "", "/");
+  sources = handSources();
+  const suggestion = {
+    ...run,
+    thread: "s_suggestion",
+    agent: "coordinator",
+    actor: { id: "ada", user: "ada" },
+    outcome: {
+      kind: "recommendation",
+      summary: "The build passed.",
+      next_action: "Verify the rollout.",
+    },
+  };
+  net = stubFetch({
+    "GET /api/me": () => ({
+      principal: { subject: "ada", tenant: "acme", kind: "user", name: "Ada", roles: ["member"] },
+      permissions: ["runs:read", "runs:write"],
+    }),
+    "GET /api/branding": () => ({ title: "Humagen", entry_agent: "coordinator" }),
+    "GET /api/runs": () => ({
+      runs: [
+        suggestion,
+        {
+          ...suggestion,
+          id: "r2",
+          thread: "s_other",
+          actor: { id: "ana", user: "ana" },
+          outcome: { ...suggestion.outcome, next_action: "Another person's next step" },
+        },
+      ],
+    }),
+    "GET /api/sessions/s_suggestion": () => ({
+      id: suggestion.thread,
+      agent: suggestion.agent,
+      thread: {
+        id: suggestion.thread,
+        project: "",
+        channel: "general",
+        visibility: "private",
+        title: "Rollout",
+        created_by: "ada",
+        participants: [],
+      },
+      messages: [],
+      children: [],
+      links: [],
+      people: [],
+    }),
+  });
+  render(<App />);
+  const preview = await screen.findByText("Suggested next steps");
+  assert.equal(preview.closest("details")?.open, false);
+  fireEvent.click(preview);
+  assert.equal(screen.queryByText("Another person's next step"), null);
+  fireEvent.click(screen.getByRole("button", { name: "Draft a reply" }));
+  await waitFor(() => assert.equal(window.location.pathname, "/messages/s_suggestion"));
+  await waitFor(() => {
+    const draft = screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message" });
+    assert.match(draft.value, /^Continue with this next step:\s+Verify the rollout\.$/);
+  });
+  assert.ok(!net.seen.some((request) => request.method === "POST"));
 });

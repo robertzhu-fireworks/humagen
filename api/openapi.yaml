@@ -15687,6 +15687,9 @@ components:
       type: object
       required: [citations, id, tag_id, tenant, agent, rev, origin, text, root, depth, thread, lease, granted, spent, calls, status, created_at, updated_at]
       properties:
+        force_ask:
+          type: boolean
+          description: This run requires human approval for permitted tool actions.
         id:
           description: The run's id, `r` and 32 hex digits, derived from the workspace and the trigger's id.
           type: string
@@ -16717,6 +16720,9 @@ components:
       type: object
       required: [id, thread, by, name, text, mentions, via, at]
       properties:
+        force_ask:
+          type: boolean
+          description: Require human approval for permitted tool actions in runs started by this message. Does not change the session approval mode.
         followup: {$ref: "#/components/schemas/ThreadFollowup"}
         attachments:
           type: array
@@ -16948,6 +16954,9 @@ components:
       additionalProperties: false
       required: [text]
       properties:
+        force_ask:
+          type: boolean
+          description: Require human approval for permitted tool actions in runs started by this message. Does not change the session approval mode.
         uploads:
           description: Inline uploaded files, sniffed and stored under the caller's tenant; at most 25 MiB decoded bytes in total.
           type: array
@@ -17052,6 +17061,9 @@ components:
       additionalProperties: false
       required: [text]
       properties:
+        force_ask:
+          type: boolean
+          description: Require human approval for permitted tool actions in runs started by this message. Does not change the session approval mode.
         uploads:
           description: Inline uploaded files, sniffed and stored under the caller's tenant; at most 25 MiB decoded bytes in total.
           type: array
@@ -23314,6 +23326,9 @@ components:
       required:
       - text
       properties:
+        force_ask:
+          type: boolean
+          description: Require human approval for permitted tool actions in runs started by this message. Does not change the session approval mode.
         uploads:
           description: Inline uploaded files, sniffed and stored under the caller's tenant; at most 25 MiB decoded bytes in total.
           type: array
@@ -23552,6 +23567,9 @@ components:
       additionalProperties: false
       required: [text]
       properties:
+        force_ask:
+          type: boolean
+          description: Require human approval for permitted tool actions in runs started by this message. Does not change the session approval mode.
         uploads:
           type: array
           maxItems: 5

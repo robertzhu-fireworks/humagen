@@ -22,6 +22,7 @@ import (
 	"github.com/urmzd/humagen/pkg/audit"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/inbox"
+	"github.com/urmzd/humagen/pkg/operations"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
@@ -71,6 +72,7 @@ type ThreadInput struct {
 	Agents   []string `json:"agents,omitempty"`
 	Mode     string   `json:"mode,omitempty"`
 	Text     string   `json:"text"`
+	ForceAsk bool     `json:"force_ask,omitempty"`
 	PostOnly bool     `json:"post_only,omitempty"`
 	// ActAs is the person a surface's credential posts for.
 	ActAs *ActAs `json:"act_as,omitempty"`
@@ -111,6 +113,8 @@ type MessageInput struct {
 	// Spoken says the person said it in voice mode, and the words were
 	// transcribed. It is theirs to say, and only marks the message.
 	Spoken bool `json:"spoken,omitempty"`
+	// ForceAsk tightens approvals for the runs started by this message.
+	ForceAsk bool `json:"force_ask,omitempty"`
 	// Command says the text is "!" and a command to run in the session's
 	// sandbox, as the person, at once. It is posted with how it came out
 	// and starts no run (postCommand).
@@ -946,7 +950,7 @@ func (p *Platform) startThread(ctx context.Context, who auth.Principal, in Threa
 		Project: project, Channel: ch.Name, Title: strings.TrimSpace(in.Title), Visibility: in.Visibility, Default: in.Default, CreatedBy: by,
 		Agents: routed, Mode: mode,
 	}
-	first := threads.Message{By: by, Name: name, Via: via}
+	first := threads.Message{By: by, Name: name, Via: via, ForceAsk: in.ForceAsk}
 	if on != nil {
 		text, unmapped = p.surfaceText(who.Tenant, on.client, on.ref, in.Text)
 		sf := on.ref.surface(on.client.ID)
@@ -1001,6 +1005,9 @@ func clientOf(as *ActAs) string {
 // second post with a surface's id already posted is the first, and starts
 // nothing again.
 func (p *Platform) PostMessage(ctx context.Context, who auth.Principal, id string, in MessageInput) (Posted, error) {
+	if in.ForceAsk && (in.Command || in.Answers != nil) {
+		return Posted{}, fmt.Errorf("%w: this approval setting applies only to a new agent request", threads.ErrInvalid)
+	}
 	if in.Command {
 		return p.postCommand(ctx, who, id, in)
 	}
@@ -1078,7 +1085,7 @@ func (p *Platform) PostMessage(ctx context.Context, who auth.Principal, id strin
 		return Posted{}, err
 	}
 	mentions = sideTags(th, p.checkTags(who.Tenant, tree, th.Project, mentions))
-	msg := threads.Message{By: by, Name: name, Text: text, Mentions: mentions, Via: via, Prev: prev, SurfaceID: surfaceID, Spoken: in.Spoken, Heard: in.heard && on != nil}
+	msg := threads.Message{By: by, Name: name, Text: text, Mentions: mentions, Via: via, Prev: prev, SurfaceID: surfaceID, Spoken: in.Spoken, ForceAsk: in.ForceAsk, Heard: in.heard && on != nil}
 	if on != nil && len(in.Uploads) > 0 {
 		return Posted{}, fmt.Errorf("%w: surface files cannot be mixed with inline uploads", threads.ErrInvalid)
 	}
@@ -1609,6 +1616,9 @@ func (p *Platform) answerDirect(ctx context.Context, tenant string, th threads.T
 	meta := map[string]string{
 		runs.MetaAsk: m.Text, runs.MetaThread: th.ID, runs.MetaPrev: m.ID, runs.MetaMessage: m.ID,
 		runs.MetaChannel: th.Channel, runs.MetaProject: th.Project,
+	}
+	if m.ForceAsk {
+		meta[operations.MetaForceAsk] = "true"
 	}
 	if keeps && th.Project != "" {
 		meta[metaKeepsNotes] = th.Project

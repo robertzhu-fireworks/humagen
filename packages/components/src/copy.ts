@@ -4105,6 +4105,13 @@ export const defaultCopy = {
     label: "Approval mode",
     /** The question over the menu's rows. */
     question: "Who approves actions?",
+    thisMessage: "Next reply",
+    sessionDefault: "Session default",
+    requireApproval: "Require approval",
+    overrideHint:
+      "A person reviews permitted tool actions for this reply. Workspace rules still apply.",
+    overrideActive: "Approval required for next reply",
+    clearOverride: "Use session approval settings",
     /** The two modes, each with the one line its menu row says. The API calls Manual "ask". */
     ask: "Manual",
     askHint: "You review each approval request.",
@@ -4691,6 +4698,7 @@ export const defaultCopy = {
       channelFixed: "A thread in a channel uses the channel's setup.",
       imagesLoading: "Loading images",
       repos: (count: number) => (count === 1 ? "1 repo" : `${count} repos`),
+      repoDownload: "Sandbox runs download selected repositories on demand.",
       reposMax: (max: number) => `Pick up to ${max}.`,
       findRepo: "Find a repository",
       noRepoMatch: "No repository matches.",
@@ -4926,6 +4934,9 @@ export const defaultCopy = {
     cancel: "Cancel",
   },
   home: {
+    suggestedActions: "Suggested next steps",
+    draftAction: "Draft a reply",
+    nextActionDraft: (action: string) => `Continue with this next step:\n\n${action}`,
     greeting: (first: string, assistant: string) => `Hi ${first}, I'm ${assistant}.`,
     /** Follows the host's intro: how to reach the assistant from here. */
     reachWeb: "Ask me something and I'll hand it to the right one, or pick where to start below.",
@@ -6040,6 +6051,7 @@ export const defaultCopy = {
     more: "More session controls",
     /** The line under a composer. {name} is the product's name. */
     aiNotice: "{name} is AI and can make mistakes.",
+    aiNoticeShort: "AI can make mistakes.",
     /** The link at the end of that line, to the workspace's page of terms. */
     terms: "Terms",
     usage: {

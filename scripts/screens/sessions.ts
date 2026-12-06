@@ -263,6 +263,71 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       path: "/",
       act: async (page) => {
         await composer(page).waitFor();
+        const width = page.viewportSize()?.width ?? 0;
+        if (width >= 768) return;
+        const shortcut = page.locator("[data-composer-context]").first();
+        await shortcut.waitFor();
+        const bounds = await shortcut.boundingBox();
+        const form = await page.getByRole("form", { name: "Message" }).boundingBox();
+        assert.ok(
+          bounds && form && Math.abs(bounds.x - form.x) <= 1,
+          "Context starts at the composer’s left edge",
+        );
+        if (width < 390) return;
+        const alignment = await composer(page).evaluate((field) => {
+          const rect = field.getBoundingClientRect();
+          const style = getComputedStyle(field);
+          const text = rect.top + parseFloat(style.paddingTop) + parseFloat(style.lineHeight) / 2;
+          return [...(field.parentElement?.querySelectorAll("button") ?? [])].map((button) => {
+            const bounds = button.getBoundingClientRect();
+            return {
+              name: button.getAttribute("aria-label"),
+              offset: bounds.top + bounds.height / 2 - text,
+            };
+          });
+        });
+        for (const control of alignment)
+          assert.ok(
+            Math.abs(control.offset) <= 1,
+            `${control.name} is ${control.offset}px off center`,
+          );
+      },
+    },
+    {
+      name: "home-next-actions",
+      path: "/",
+      act: async (page) => {
+        const origin = new URL(page.url()).origin;
+        const me = await (await page.request.get(`${origin}/api/me`)).json();
+        const branding = await (await page.request.get(`${origin}/api/branding`)).json();
+        await page.route("**/api/runs", async (route) => {
+          const response = await route.fetch();
+          const body = await response.json();
+          const source = body.runs.find(
+            (run: { thread: string; parent?: string; status: string }) =>
+              run.thread === ids.work.id && !run.parent && run.status === "completed",
+          );
+          assert.ok(source, "the suggestion has a readable source run");
+          body.runs = [
+            {
+              ...source,
+              agent: branding.entry_agent,
+              actor: { id: me.principal.subject, user: me.principal.subject },
+              outcome: {
+                kind: "recommendation",
+                summary: "The plan has an owner and a review date.",
+                next_action: "Confirm the launch briefing with the owner.",
+              },
+            },
+          ];
+          await route.fulfill({ response, json: body });
+        });
+        await page.reload();
+        const preview = page
+          .locator("summary")
+          .filter({ hasText: defaultCopy.home.suggestedActions });
+        await preview.click();
+        await page.getByRole("button", { name: defaultCopy.home.draftAction }).waitFor();
       },
     },
     {
@@ -848,6 +913,33 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       },
     },
     {
+      name: "session-reply-approval",
+      path: session,
+      act: async (page) => {
+        await readySession(page);
+        await page.getByRole("button", { name: defaultCopy.chat.plus, exact: true }).click();
+        const menu = page.getByRole("dialog", { name: defaultCopy.chat.menu, exact: true });
+        const words = defaultCopy.approvals;
+        if ((page.viewportSize()?.width ?? 0) < 768) {
+          await menu.getByText(defaultCopy.dock.aiNoticeShort, { exact: true }).waitFor();
+          assert.equal(
+            await page
+              .locator('[data-layer="composer-footer"] [data-layer="ai-notice"]')
+              .isVisible(),
+            false,
+          );
+          await menu.getByRole("button", { name: /Approval mode/ }).click();
+        }
+        const reply = menu.getByRole("radiogroup", { name: words.thisMessage });
+        await reply.getByText(words.requireApproval, { exact: true }).click();
+        assert.equal(
+          await reply.getByRole("radio", { name: words.requireApproval }).isChecked(),
+          true,
+        );
+        await page.getByText(words.overrideActive, { exact: true }).waitFor();
+      },
+    },
+    {
       name: "workbench-coordinator",
       path: `/messages/${ids.whoAgent.id}`,
       act: async (page) => {
@@ -1027,6 +1119,21 @@ function sideThreadScreens(shared: string, side: string): SessionScreen[] {
         await readySession(page);
         await page.getByText(words.only, { exact: true }).waitFor();
         await page.getByRole("link", { name: words.from, exact: true }).waitFor();
+        const message = page
+          .getByRole("article", { name: "Message from Developer", exact: true })
+          .last();
+        const reaction = message.getByRole("button", { name: "Add reaction", exact: true });
+        await reaction.scrollIntoViewIfNeeded();
+        await reaction.focus();
+        const tooltip = message.getByRole("tooltip").filter({ hasText: "Add reaction" });
+        await tooltip.waitFor();
+        const bounds = await tooltip.boundingBox();
+        const viewport = page.viewportSize();
+        assert.ok(
+          bounds && viewport && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width,
+          "The reaction tooltip stays inside the viewport",
+        );
+        await reaction.evaluate((button) => button.blur());
       },
     },
   ];

@@ -29,6 +29,7 @@ import { Chat } from "./Chat.tsx";
 import { CONNECT_PERMISSION } from "./connections.ts";
 import { signInAddress } from "./consentReturn.ts";
 import { forgetEarly } from "./early.ts";
+import { coordinatorSuggestions } from "./HomePage.tsx";
 import type { Source as About } from "./mail.ts";
 import { useNotifications } from "./notificationDelivery.ts";
 import {
@@ -360,6 +361,10 @@ function Console({
   const openDrawer = useCallback(() => setOpen(true), []);
   useEdgeSwipe(!open, openDrawer);
   const [runs, setRuns] = useState<Run[]>([]);
+  const [suggestedReply, setSuggestedReply] = useState<{ thread: string; text: string }>();
+  useEffect(() => {
+    setSuggestedReply((draft) => (draft?.thread === thread ? draft : undefined));
+  }, [thread]);
   const [hasSessions, setHasSessions] = useState<boolean>();
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
   const [agents, setAgents] = useState<Revision[]>([]);
@@ -1189,6 +1194,21 @@ function Console({
                       startIn={route.page === "new" ? route.project : undefined}
                       startAgent={route.page === "new" ? route.agent : undefined}
                       startAsk={route.page === "new" ? route.ask : undefined}
+                      suggestedReply={
+                        suggestedReply?.thread === thread ? suggestedReply?.text : undefined
+                      }
+                      suggestions={
+                        !thread && me.principal.kind === "user"
+                          ? coordinatorSuggestions(runs, branding.entry_agent, me.principal.subject)
+                          : undefined
+                      }
+                      onSuggestion={({ thread, action }) => {
+                        setSuggestedReply({
+                          thread,
+                          text: defaultCopy.home.nextActionDraft(action),
+                        });
+                        openThread(thread);
+                      }}
                       startChannel={route.page === "new" ? route.channel : undefined}
                       focus={route.page === "conversation" ? route.message : undefined}
                       sharing={route.page === "conversation" && !!route.share}
@@ -1260,7 +1280,6 @@ function Console({
                       personalProject={me.personal_project}
                       suggestSkills={prefs.personal?.suggest_skills === true}
                       findHelp={can("projects:read") ? api.findHelp : undefined}
-                      // Home is the greeting and the chat bar: nothing is listed under it.
                       home={<HomeStarted onHasSessions={setHasSessions} tick={tick} />}
                       onProjectCreated={(project) => {
                         setProjects((current) => [

@@ -1,6 +1,7 @@
 import { answerOfAction, answers, batchOfAction } from "@humagen/adapter/question";
 import { defaultCopy } from "@humagen/components";
 import { ActionId, type QueuedMessage, type UiAction } from "@humagen/core";
+import { CloudIcon, GitHubIcon } from "@humagen/renderweb";
 import { railEntry, useQueue } from "@humagen/web";
 import {
   type ReactNode,
@@ -30,7 +31,7 @@ import type { ConversationForkActions } from "./ConversationForkPanels.tsx";
 import { type Completion, useCompletion } from "./completion.ts";
 import { rememberDock, useDockArrival } from "./dockArrival.ts";
 import type { HelpSuggestion } from "./FindHelp.tsx";
-import { type HomeAnnouncement, HomePage } from "./HomePage.tsx";
+import { type HomeAnnouncement, HomePage, type HomeSuggestion } from "./HomePage.tsx";
 import { LazyFrame } from "./lazy.tsx";
 import {
   PlusMenu,
@@ -198,6 +199,9 @@ export function Chat({
   startIn,
   startAgent,
   startAsk,
+  suggestedReply,
+  suggestions,
+  onSuggestion,
   startChannel,
   focus,
   sharing,
@@ -260,6 +264,9 @@ export function Chat({
   /** The agent a new conversation is for, and its first message, when a link or a starter picked them. */
   startAgent?: string;
   startAsk?: string;
+  suggestedReply?: string;
+  suggestions?: readonly HomeSuggestion[];
+  onSuggestion?: (suggestion: HomeSuggestion) => void;
   /** The channel of the project a new conversation starts in, as a shared thread. */
   startChannel?: string;
   /** A message of a shared thread to open at. */
@@ -315,8 +322,8 @@ export function Chat({
   // The end of the conversation, where messages that wait are shown.
   const [queuePlace, setQueuePlace] = useState<HTMLElement | null>(null);
   const [seed, setSeed] = useState<ComposerSeed | undefined>(() =>
-    startAgent || startAsk
-      ? { text: `${startAgent ? `@${startAgent} ` : ""}${startAsk ?? ""}` }
+    startAgent || startAsk || suggestedReply
+      ? { text: `${startAgent ? `@${startAgent} ` : ""}${suggestedReply ?? startAsk ?? ""}` }
       : undefined,
   );
   // Where the + menu files a new conversation.
@@ -508,6 +515,7 @@ export function Chat({
   // A message not sent goes back to the person: in the box on Home, where
   // the first message opens the conversation and nothing may queue behind
   // it, and held in the queue in a conversation, to send again.
+  const [forceAsk, setForceAsk] = useState(false);
   const seedOf = (m: QueuedMessage): ComposerSeed => ({
     text: m.text,
     files: m.uploads?.map((f, i) => ({
@@ -523,6 +531,7 @@ export function Chat({
     if (!threadId) {
       queue.clear();
       setSeed(seedOf(m));
+      if (m.pick?.force_ask) setForceAsk(true);
     }
   };
   // The chat bar is drawn before the agents are read, so a message sent
@@ -538,6 +547,7 @@ export function Chat({
   };
   // A held message let go unsent: its words are already in the box, now editable.
   const unhold = () => {
+    if (held.current?.pick?.force_ask) setForceAsk(true);
     hold(null);
     queue.reject();
     queue.clear();
@@ -613,7 +623,7 @@ export function Chat({
           uploads: m.uploads,
           visibility: startChannel ? "shared" : "private",
           ...(startChannel ? {} : setup),
-          ...(command ? { command } : {}),
+          ...(command ? { command } : m.pick?.force_ask ? { force_ask: true } : {}),
         })
         .then((p) => {
           if (p.page) keepStarted(p.page);
@@ -635,7 +645,7 @@ export function Chat({
         text: m.text,
         uploads: m.uploads,
         ...(tail ? { after: tail.id } : {}),
-        ...(command ? { command } : {}),
+        ...(command ? { command } : m.pick?.force_ask ? { force_ask: true } : {}),
       })
       .then((p) => {
         setRoom((r) =>
@@ -785,8 +795,10 @@ export function Chat({
   // tags or the conversation name, never a pick the composer carries.
   const sending: typeof queue = {
     ...queue,
-    send: (text, _pick, uploads) => queue.send(text, undefined, uploads),
-    sendNow: (text, _pick, uploads) => queue.sendNow(text, undefined, uploads),
+    send: (text, pick, uploads) =>
+      queue.send(text, pick?.force_ask ? { force_ask: true } : undefined, uploads),
+    sendNow: (text, pick, uploads) =>
+      queue.sendNow(text, pick?.force_ask ? { force_ask: true } : undefined, uploads),
   };
   const onLanding = !threadId && !composerOnly;
   const thread = threadId ? room?.thread : undefined;
@@ -801,6 +813,8 @@ export function Chat({
               thread={thread}
               me={handle || me}
               pending={pendingApproval}
+              forceAsk={forceAsk}
+              onForceAsk={setForceAsk}
               onPending={setPendingApproval}
               savingMode={savingMode}
               onSavingMode={(mode) =>
@@ -917,6 +931,9 @@ export function Chat({
         }
         hold={(text, files) => commandHold(text, files, commandsRefused)}
         hasMessages={!!threadId && path.length > 0}
+        forceAsk={forceAsk}
+        onForceAsk={setForceAsk}
+        acceptsCommands={commandsRefused !== undefined}
         footer={onLanding ? undefined : <ComposerFooter />}
         // An agent the project picked does not offer is not kept for it.
         onAvailable={
@@ -953,8 +970,39 @@ export function Chat({
                 ),
               })
             : ({ agents: available, defaultAgent }) => ({
-                menu: (close, attach, leave) => (
+                context:
+                  onLanding && !startChannel && sessionOptions
+                    ? [
+                        ...(sessionOptions.isolated
+                          ? [
+                              {
+                                pane: "image",
+                                label: defaultCopy.sessionSetup.image,
+                                value:
+                                  sessionOptions.images.find(
+                                    (image) => image.id === setup.image && !image.default,
+                                  )?.name ?? defaultCopy.sessionSetup.defaultImage,
+                                icon: <CloudIcon size={16} />,
+                              },
+                            ]
+                          : []),
+                        ...(sessionOptions.repos.length || setup.repos.length
+                          ? [
+                              {
+                                pane: "repos",
+                                label: defaultCopy.chat.picker.repos,
+                                value: setup.repos.length
+                                  ? defaultCopy.chat.setup.repos(setup.repos.length)
+                                  : defaultCopy.chat.picker.repos,
+                                icon: <GitHubIcon size={16} />,
+                              },
+                            ]
+                          : []),
+                      ]
+                    : undefined,
+                menu: (close, attach, leave, _draft, pane) => (
                   <SettingsMenu
+                    initialPane={pane}
                     settings={approvalSettings}
                     onAttach={attach}
                     onClose={close}
@@ -1045,6 +1093,7 @@ export function Chat({
           me={me}
           handle={handle}
           initial={room}
+          initialDraft={suggestedReply}
           tick={tick}
           agents={agents}
           homes={homes}
@@ -1101,6 +1150,8 @@ export function Chat({
         canRun={canRun}
         hasAgents={!agentsRead || agentsFailed || agents.length > 0}
         below={home}
+        suggestions={suggestions}
+        onSuggestion={onSuggestion}
       >
         {composer}
       </HomePage>

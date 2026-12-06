@@ -58,6 +58,25 @@ func TestTheEntryAgentOwnsAConsoleSessionThatNamesNobody(t *testing.T) {
 	noPick(t, p, v.ID)
 }
 
+func TestTheCoordinatorRecordsAnOptionalNextAction(t *testing.T) {
+	next := "Verify the rollout in the test environment."
+	c := entryCast([][]saigetypes.Delta{
+		agenttest.ToolCallResponse("recommend", platform.ToolOutcome, map[string]any{
+			"kind": "recommendation", "summary": "The build passed.", "next_action": next,
+		}),
+		say("The build passed."),
+	}, nil)
+	p := stageEntry(t, c)
+	session, err := p.StartSession(t.Context(), admin, platform.SessionInput{Text: "Review the rollout plan."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := await(t, p, sessionRun(t, session).ID, runs.Completed)
+	if run.Outcome == nil || run.Outcome.Kind != "recommendation" || run.Outcome.NextAction != next {
+		t.Fatalf("the coordinator's recommendation was not recorded: %+v", run.Outcome)
+	}
+}
+
 func TestAMentionOrANamedDefaultStillAnswersBeforeTheEntryAgent(t *testing.T) {
 	p := withEntry(t, platform.Config{})
 	specialists(t, p)

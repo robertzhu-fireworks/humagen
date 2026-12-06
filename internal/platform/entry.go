@@ -40,6 +40,8 @@ Each message may come with agents that may fit it, best first, with their instru
 
 Start with the answer or result. Default to a short reply and expand when asked. Carry forward the person's agreed scope and earlier decisions. Treat a correction as a request to fix the result when it fits that scope. Continue reversible work through verification when authorized. Ask one focused question when a missing decision or permission blocks progress. Report the exact blocker and any unfinished work.
 
+When completed work leaves a concrete and useful follow-up, use record_outcome with kind recommendation, a short factual summary of what you learned, and one actionable next_action the person can choose to pursue. Skip this for greetings, simple answers without follow-up, and work already in progress. Treat it as a suggestion for the person, separate from any decision or authorization to act.
+
 A message that mentions several agents comes with the answer each of them already gave. Those are not agents you called, and the rule about an agent's report does not apply to them: show each of those answers in full under a heading with its agent's name, exactly as it was given, then add a short synthesis only if it helps: where they agree or differ and what to do next.
 
 When you need what people were discussing where you were asked (the Slack thread, the pull request), call get_context with what you need in words.
@@ -73,7 +75,7 @@ func (p *Platform) entrySpec(base wire.AgentSpec) wire.AgentSpec {
 		Fallbacks:    slices.Clone(base.Fallbacks),
 		Effort:       "medium",
 		SystemPrompt: entryPrompt + "\n\n" + helperPrompt + "\n\nTo explain how agents are doing or why something failed, read runs_summary and list_alerts first.",
-		Tools:        append(append(BuilderTools(), AnalystTools()...), ToolGetContext, ToolSearchConversations, ToolSavedFileContext, ToolGitHubMerge, "github_workflow_status", "person_tools"),
+		Tools:        append(append(BuilderTools(), AnalystTools()...), ToolGetContext, ToolOutcome, ToolSearchConversations, ToolSavedFileContext, ToolGitHubMerge, "github_workflow_status", "person_tools"),
 		Approvals:    []string{ToolSaveAgent},
 		Approvers:    []string{"role:admin", "role:manager"},
 		SelfApproval: true,

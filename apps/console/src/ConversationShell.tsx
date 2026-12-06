@@ -100,10 +100,13 @@ export function ConversationPage({
   onArtifact,
   children,
   actions,
+  phoneActions,
   views,
   titleControl,
 }: {
   actions?: ReactNode;
+  /** Header actions available from More on phones. */
+  phoneActions?: FoldedControl[];
   /** The session's view controls (SessionViews), in place of the Details button alone. */
   views?: ReactNode;
   /** The title as a control, such as a menu of what can be done to the session. */
@@ -161,7 +164,7 @@ export function ConversationPage({
           ) : undefined
         }
         actions={
-          <PhoneFolded.Provider value={views ? [people] : []}>
+          <PhoneFolded.Provider value={views ? [people, ...(phoneActions ?? [])] : []}>
             {/* Icons only, in a fixed order: where it started, Details, People, then the ⋯ menu. */}
             {origin}
             {views ?? (
