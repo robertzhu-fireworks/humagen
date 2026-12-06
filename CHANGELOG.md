@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.267.0 -->
+## 0.267.0 (2026-12-06)
+
+### Features
+
+- **console**: simplify mobile session actions and edit environments (#783) ([89faacf](https://github.com/urmzd/humagen/commit/89faacfae98ef81cda2ca2c4a8caff1c6c709768))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.266.0...v0.267.0)
+
+
 <!-- sr:release 0.266.0 -->
 ## 0.266.0 (2026-12-06)
 
