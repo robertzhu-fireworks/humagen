@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.265.0 -->
+## 0.265.0 (2026-12-06)
+
+### Features
+
+- **files**: add scoped durable storage and pinned context (#778) ([9b7e09b](https://github.com/urmzd/humagen/commit/9b7e09b219a46aa9ccf53fbe501431e98a596879))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.264.0...v0.265.0)
+
+
 <!-- sr:release 0.264.0 -->
 ## 0.264.0 (2026-12-06)
 
