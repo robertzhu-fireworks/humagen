@@ -3,10 +3,14 @@ import {
   ArchiveIcon,
   CopyIcon,
   EllipsisIcon,
+  FolderIcon,
+  ForkIcon,
   PencilIcon,
   PinIcon,
   PlusIcon,
   SettingsIcon,
+  ShareIcon,
+  TrashIcon,
 } from "@humagen/renderweb";
 import { toast } from "@humagen/renderweb/ui/sonner";
 import { Modal } from "@humagen/web";
@@ -239,6 +243,7 @@ export function SessionActions({
                   onShare();
                 }}
               >
+                {phone && <ShareIcon size={16} />}
                 Share
               </button>
             )}
@@ -252,6 +257,7 @@ export function SessionActions({
                   onSide();
                 }}
               >
+                {phone && <ForkIcon size={16} />}
                 {defaultCopy.sideThread.open}
               </button>
             )}
@@ -282,6 +288,7 @@ export function SessionActions({
                   setMode("move");
                 }}
               >
+                {phone && <FolderIcon size={16} />}
                 Move to Project…
               </button>
             )}
@@ -345,6 +352,7 @@ export function SessionActions({
                   setMode("delete");
                 }}
               >
+                {phone && <TrashIcon size={16} />}
                 Delete
               </button>
             )}

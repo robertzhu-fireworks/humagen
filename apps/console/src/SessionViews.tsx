@@ -148,7 +148,9 @@ export function SessionViews({
             <Mark size={16} />
             <span className="flex min-w-0 flex-1 flex-col">
               <span>{words.view[v]}</span>
-              {off && <span className="text-aui-muted text-aui-xs">{off}</span>}
+              {off && (
+                <span className={phoneMenu ? "sr-only" : "text-aui-muted text-aui-xs"}>{off}</span>
+              )}
             </span>
           </>
         );

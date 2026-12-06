@@ -928,10 +928,9 @@ export function ThreadRoom({
   const [page, setPage] = useState<ThreadPage>(initial);
   const [phone, setPhone] = useState(() => window.innerWidth < 768);
   useEffect(() => {
-    const media = window.matchMedia("(width < 768px)");
-    const update = () => setPhone(media.matches);
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
+    const update = () => setPhone(window.innerWidth < 768);
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
   }, []);
   const attention = useSessionAlerts(id, !!alertAccess, tick, onChanged);
   // A session opened to review an alert never repeats that alert: it belongs
