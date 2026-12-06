@@ -1196,9 +1196,9 @@ any. This reverses the first point of DES-030.
   copy key `product`, which names the sender of the product's own messages.
   A workspace may reword the sentence with the copy key `dock.aiNotice`.
 - It is in the footer row's muted text size. Where the composer has a footer
-  row and is wide enough, the line is in the middle of that row (DES-087).
-  Otherwise it is a line of its own under the row, centered: the second line
-  under the box that DES-080 allows.
+  row on desktop, the notice shares that row with the context meter when
+  the meter is the only control and the row has enough room (DES-087).
+  A narrower footer puts the notice on a separate centered line.
 - Every composer shows it. No composer has an option to turn it off.
 - The console links to no page unless one is named: the terms a person uses a
   deployment under are its operator's. A deployment or a workspace names its page
@@ -1639,8 +1639,12 @@ which key DES-080 gives to Send now.
   is the one place to answer. The notice is centered on
   the row, whatever the widths of the two sides.
 - The row measures the composer, not the window. Narrower than 44rem (a
-  phone, a session beside an open panel), the notice is a line
-  of its own under the row, centered.
+  session beside an open panel), desktop keeps the notice on the meter
+  row down to 23rem when the meter is the only control. The row keeps a
+  gap between the notice and meter. A narrower pane puts the notice
+  on a separate centered line. On phones, the notice is in the plus menu
+  and the context meter stays above the box.
+  [Desktop before and after in light and dark](../assets/composer-decisions/notice-context-alignment.webp).
 - With `branding.terms_url` set, the sentence is the link. No word is added
   for it.
 - A message sent while a turn of the reader's runs waits at the end of the

@@ -35,6 +35,35 @@ async function readySession(page: Page): Promise<void> {
   await page.getByRole("button", { name: /^Details(, \d+ working)?$/ }).waitFor();
 }
 
+async function assertComposerFooterAlignment(page: Page): Promise<void> {
+  const footer = page.locator('[data-layer="composer-footer"]');
+  const notice = footer.locator('[data-layer="ai-notice"]');
+  const meter = footer.locator('[data-layer="usage-meter"]');
+  await meter.waitFor();
+  const [prompt, usage] = await Promise.all([
+    page.locator('form[aria-label="Message"]').boundingBox(),
+    meter.boundingBox(),
+  ]);
+  assert.ok(prompt && usage);
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    assert.equal(await notice.isVisible(), false, "The notice stays in the phone menu");
+    assert.ok(usage.y + usage.height <= prompt.y + 1, "The phone meter stays above the prompt");
+    return;
+  }
+  await notice.waitFor();
+  const disclaimer = await notice.boundingBox();
+  assert.ok(disclaimer && disclaimer.y >= prompt.y + prompt.height - 1);
+  if (prompt.width < 368) {
+    assert.ok(disclaimer.y >= usage.y + usage.height - 1, "A narrow pane keeps separate rows");
+    return;
+  }
+  assert.ok(
+    Math.abs(disclaimer.y + disclaimer.height / 2 - (usage.y + usage.height / 2)) <= 1,
+    "The notice and context meter share the same vertical center",
+  );
+  assert.ok(usage.x - (disclaimer.x + disclaimer.width) >= 11, "The meter has its own space");
+}
+
 /** The session's Files: the Workspace drawer, a dialog on a phone and beside the thread on a wide screen. */
 const workspace = (page: Page) => page.getByRole("dialog", { name: "Workspace", exact: true });
 
@@ -82,6 +111,7 @@ async function filesReady(page: Page): Promise<void> {
   const owner = panel.getByText("Developer owns the briefing", { exact: true });
   await owner.waitFor();
   await owner.scrollIntoViewIfNeeded();
+  if ((page.viewportSize()?.width ?? 0) >= 1024) await assertComposerFooterAlignment(page);
 }
 
 /** A bounded acceptance set. Every state is captured at each configured width and theme. */
@@ -889,7 +919,7 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       act: async (page) => {
         await readySession(page);
         const controls = page.locator(".humagen-composer-row > button");
-        await page.locator('[data-layer="usage-meter"]').waitFor();
+        await assertComposerFooterAlignment(page);
         const measure = (buttons: Element[]) => ({
           target: matchMedia("(pointer: coarse)").matches ? 44 : 32,
           buttons: buttons.map((button) => {

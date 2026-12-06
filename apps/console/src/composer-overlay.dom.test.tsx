@@ -9,8 +9,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import type { Run } from "./adapter.ts";
 import type { BackgroundTask } from "./api.ts";
 import { Composer } from "./Composer.tsx";
+import { ComposerFooter } from "./ComposerFooter.tsx";
 import { stubFetch } from "./dom.ts";
-import { ComposerFooter, limitsFor, meterReading, SessionUsageButton } from "./SessionUsage.tsx";
+import { limitsFor, meterReading, SessionUsageButton } from "./SessionUsage.tsx";
 import { stoppedCall, useItemStops, useSessionStop } from "./stops.tsx";
 
 afterEach(cleanup);

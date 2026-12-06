@@ -195,6 +195,11 @@ test("the composer's light and the date picker are not dependencies of Home", ()
     );
 });
 
+test("the composer footer does not load session usage on Home", () => {
+  assert.ok(home.has(join(src, "ComposerFooter.tsx")));
+  assert.ok(!home.has(join(src, "SessionUsage.tsx")));
+});
+
 test("Home's own source stays within its budget", () => {
   // The console's own files loaded with Home, as written. A new page imported
   // straight into the shell shows here even before it is listed in pages.ts:
