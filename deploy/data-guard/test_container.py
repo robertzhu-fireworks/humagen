@@ -10,6 +10,7 @@ import tempfile
 import time
 
 DESTINATION = "https://provider.example.invalid/v1/chat/completions"
+ANTHROPIC_DESTINATION = "https://api.anthropic.com/v1/messages"
 PUBLIC = "Clouds form when water vapor cools."
 PRIVATE = "Send the draft to mira.chen@example.invalid."
 SCOPE = {"tenant": "example", "project": "weather"}
@@ -46,6 +47,9 @@ def probe(outage):
         doc = {"model": "example", "messages": [{"role": "user", "content": text}]}
         chat = {"destination": DESTINATION, "scope": SCOPE, "document": json.dumps(doc)}
         assert request(signed, "/v2/chat", chat) == expected
+        doc["model"] = "claude-sonnet-5-5"
+        chat.update(destination=ANTHROPIC_DESTINATION, document=json.dumps(doc))
+        assert request(signed, "/v2/chat", chat) == expected
     assert request(signed, "/v2/check", dict(payload, texts=[PRIVATE])) == (403, None)
 
 
@@ -72,7 +76,7 @@ def run(image, model):
                 (folder / target).chmod(0o444)
         (root / "policy").mkdir(mode=0o755)
         policy = root / "policy" / "policy.json"
-        rule = {"public": [DESTINATION], "categories": {}}
+        rule = {"public": [DESTINATION, ANTHROPIC_DESTINATION], "categories": {}}
         policy.write_text(json.dumps({"version": 2, "tenants": {"example": {
             "names": {}, "workspace": [], "projects": {"weather": rule}}}}))
         policy.chmod(0o444)
@@ -83,7 +87,7 @@ def run(image, model):
                        *model_mount, "--mount", mount(root / "server", "/tls"),
                        "--mount", mount(policy.parent, "/policy"),
                        "-e", "GUARD_POLICY_FILE=/policy/policy.json", "-e", "GUARD_MODEL_DIR=/model",
-                       "-e", "GUARD_DESTINATIONS=" + json.dumps([DESTINATION]), image)
+                       "-e", "GUARD_DESTINATIONS=" + json.dumps([DESTINATION, ANTHROPIC_DESTINATION]), image)
         try:
             deadline = time.monotonic() + 120
             while subprocess.run(["docker", "exec", guard, "python", "-c",
