@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.260.0 -->
+## 0.260.0 (2026-12-06)
+
+### Features
+
+- **migrate**: inventory legacy Tailscale identity references (#769) ([a2f7fe2](https://github.com/urmzd/humagen/commit/a2f7fe2fcb34304dcdd47dc9f3b99638c30fe4a0))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.259.0...v0.260.0)
+
+
 <!-- sr:release 0.259.0 -->
 ## 0.259.0 (2026-12-05)
 
