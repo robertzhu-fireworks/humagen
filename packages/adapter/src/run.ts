@@ -160,6 +160,8 @@ export interface Run {
   channel?: string;
   /** The person's message in a shared thread the run answers. Runs answering one message are side by side, not branches. */
   message?: string;
+  /** Whether the run requires human approval for permitted tool actions. */
+  force_ask?: boolean;
   /**
    * The project's ancestors, nearest first and the workspace left out, pinned
    * when the run was admitted: what it counts toward besides its project.

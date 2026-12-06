@@ -1,5 +1,5 @@
 import { defaultCopy } from "@humagen/components";
-import { FileIcon, XIcon } from "@humagen/renderweb";
+import { FileIcon, HandIcon, XIcon } from "@humagen/renderweb";
 import { Modal, type QueueControls, QueuedMessages, QueueStrip } from "@humagen/web";
 import {
   createContext,
@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { bangCommand } from "./BangCommand.tsx";
 import { productName, termsUrl } from "./branding.ts";
 import {
   type Command,
@@ -97,7 +98,7 @@ function Glyph({ d, size = 18 }: { d: string; size?: number }) {
   );
 }
 const PLUS = "M3 12h18M12 3v18";
-const RETURN = "M9 10l-5 5 5 5M20 4v7a4 4 0 0 1-4 4H4";
+const SEND_UP = "M12 19V5m-6 6 6-6 6 6";
 const MIC =
   "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3";
 
@@ -153,6 +154,9 @@ export function Composer({
   onCancelHeld,
   stopAll,
   footer,
+  forceAsk = false,
+  onForceAsk,
+  acceptsCommands,
   note,
   hold,
 }: {
@@ -168,6 +172,10 @@ export function Composer({
   stopAll?: { busy: boolean; pending: boolean; onStop: () => void };
   /** A quiet row under the box: who answers, the approval mode, usage. */
   footer?: ReactNode;
+  forceAsk?: boolean;
+  onForceAsk?: (force: boolean) => void;
+  /** "!" can run a command directly without starting an agent reply. */
+  acceptsCommands?: boolean;
   /**
    * The message in the box is sent and waits to go: it stays on screen,
    * read-only and dimmed, until it goes. Escape gives it back to edit.
@@ -240,6 +248,8 @@ export function Composer({
     ) => ReactNode;
     shortcuts?: readonly ComposerShortcut[];
     chips?: ReactNode;
+    /** Mobile shortcuts into the same setup panes as +. */
+    context?: readonly { pane: string; label: string; value: string; icon: ReactNode }[];
   };
 }) {
   const [value, setValue] = useState("");
@@ -261,14 +271,16 @@ export function Composer({
   const [menu, setMenu] = useState(false);
   const [menuEpoch, setMenuEpoch] = useState(0);
   const [menuPane, setMenuPane] = useState<string>();
-  const showMenu = (pane?: string) => {
+  const menuOrigin = useRef<HTMLButtonElement>(null);
+  const showMenu = (pane?: string, origin?: HTMLButtonElement) => {
+    menuOrigin.current = origin ?? null;
     setMenuPane(pane);
     if (!menu) setMenuEpoch((epoch) => epoch + 1);
     setMenu(true);
   };
   const closeMenu = () => {
     setMenu(false);
-    input.current?.focus();
+    (menuOrigin.current ?? input.current)?.focus();
   };
   // Anything at work in the session: the bar shows Stop, and Enter sends now.
   const running = queue.running || Boolean(stopAll?.busy);
@@ -286,7 +298,7 @@ export function Composer({
       if (
         panel &&
         !panel.contains(e.target as Node) &&
-        !(e.target as HTMLElement).closest?.("[data-plus-button]")
+        !(e.target as HTMLElement).closest?.("[data-plus-button], [data-composer-context]")
       )
         setMenu(false);
     };
@@ -540,8 +552,11 @@ export function Composer({
           : value,
         files,
       ) || "Please inspect the attached files.";
-    const pick =
+    const target =
       sessionPick && mentionsIn(text, [sessionPick.agent]).length ? sessionPick : undefined;
+    const requireApproval = forceAsk && (!acceptsCommands || bangCommand(text) === null);
+    const pick = requireApproval ? { ...target, force_ask: true } : target;
+    if (requireApproval) onForceAsk?.(false);
     // The commands this message names lead the / menu next time.
     if (tags)
       rememberCommands(
@@ -736,7 +751,10 @@ export function Composer({
   const [noticeSlot, setNoticeSlot] = useState<HTMLElement | null>(null);
 
   return (
-    <div className="humagen-composer-container relative z-(--aui-z-composer) flex min-w-0 flex-col gap-1.5">
+    <div
+      data-composer-menu={plus ? "" : undefined}
+      className="humagen-composer-container relative z-(--aui-z-composer) flex min-w-0 flex-col gap-1.5"
+    >
       {chooseSession && (
         <Modal title={`Session for @${chooseSession}`} onClose={() => setChooseSession(undefined)}>
           <div className="flex flex-col gap-4 p-5">
@@ -769,6 +787,46 @@ export function Composer({
             </div>
           </div>
         </Modal>
+      )}
+      {!!plus?.context?.length && (
+        <div className="flex flex-wrap gap-2 md:hidden">
+          {plus.context.map(({ pane, label, value, icon }) => (
+            <button
+              key={pane}
+              type="button"
+              data-composer-context
+              aria-label={`${label}: ${value}`}
+              aria-haspopup="dialog"
+              aria-expanded={menu && menuPane === pane}
+              className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-aui-border px-3 text-aui-xs text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
+              onClick={(event) =>
+                menu && menuPane === pane ? closeMenu() : showMenu(pane, event.currentTarget)
+              }
+            >
+              <span aria-hidden className="shrink-0">
+                {icon}
+              </span>
+              <span className="truncate">{value}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {forceAsk && (
+        <div className="flex items-center gap-1.5 px-1 text-aui-xs text-aui-muted">
+          <HandIcon size={15} aria-hidden />
+          <output>{defaultCopy.approvals.overrideActive}</output>
+          <button
+            type="button"
+            aria-label={defaultCopy.approvals.clearOverride}
+            className={tool}
+            onClick={() => {
+              onForceAsk?.(false);
+              input.current?.focus();
+            }}
+          >
+            <XIcon size={14} />
+          </button>
+        </div>
       )}
       <form
         ref={form}
@@ -1113,32 +1171,18 @@ export function Composer({
             aria-activedescendant={
               tags && open && current >= 0 ? `composer-tag-${current}` : undefined
             }
-            className={`humagen-composer-input relative max-h-[200px] min-h-9 pointer-coarse:min-h-11 min-w-0 flex-1 resize-none self-center bg-transparent px-1 py-1.5 text-aui-base text-aui-fg outline-none placeholder:text-aui-muted${held ? " opacity-60" : ""}`}
+            className={`humagen-composer-input relative max-h-[200px] min-h-9 pointer-coarse:min-h-11 min-w-0 flex-1 resize-none self-center bg-transparent px-1 py-1.5 text-aui-base leading-6 text-aui-fg outline-none placeholder:text-aui-muted pointer-coarse:py-2.5${held ? " opacity-60" : ""}`}
           />
           {inputEnd}
-          {running ? (
-            // While anything in the session runs, Send is Stop, for all of it. Esc does too.
+          {onLiveVoice && (
             <button
               type="button"
-              data-layer="stop-all"
-              className={`${tool} humagen-composer-stop text-aui-fg disabled:cursor-progress`}
-              aria-label={stopping ? defaultCopy.dock.stoppingAll : defaultCopy.dock.stopAllLabel}
-              title={defaultCopy.dock.stopAllHint}
-              disabled={stopping}
-              onClick={stopEverything}
+              className={tool}
+              aria-label={defaultCopy.liveVoice.open}
+              title={defaultCopy.liveVoice.open}
+              onClick={() => onLiveVoice(canDictate ? dictate : undefined)}
             >
-              <span aria-hidden className="size-3 rounded-[2px] bg-current" />
-            </button>
-          ) : (
-            <button
-              type="submit"
-              data-layer="send"
-              disabled={!ready || held}
-              aria-label="Send message"
-              title={defaultCopy.dock.sendHint(mac)}
-              className={`${tool} humagen-composer-send text-aui-fg disabled:text-aui-muted`}
-            >
-              <Glyph d={RETURN} />
+              <Glyph d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3" />
             </button>
           )}
           {canDictate && (
@@ -1164,15 +1208,29 @@ export function Composer({
               )}
             </button>
           )}
-          {onLiveVoice && (
+          {running ? (
+            // While anything in the session runs, Send is Stop, for all of it. Esc does too.
             <button
               type="button"
-              className={tool}
-              aria-label={defaultCopy.liveVoice.open}
-              title={defaultCopy.liveVoice.open}
-              onClick={() => onLiveVoice(canDictate ? dictate : undefined)}
+              data-layer="stop-all"
+              className={`${tool} humagen-composer-submit disabled:cursor-progress`}
+              aria-label={stopping ? defaultCopy.dock.stoppingAll : defaultCopy.dock.stopAllLabel}
+              title={defaultCopy.dock.stopAllHint}
+              disabled={stopping}
+              onClick={stopEverything}
             >
-              <Glyph d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3" />
+              <span aria-hidden className="size-3 rounded-[2px] bg-current" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              data-layer="send"
+              disabled={!ready || held}
+              aria-label="Send message"
+              title={defaultCopy.dock.sendHint(mac)}
+              className={`${tool} humagen-composer-submit`}
+            >
+              <Glyph d={SEND_UP} />
             </button>
           )}
         </div>
@@ -1207,18 +1265,22 @@ export const NoticeSlotContext = createContext<((place: HTMLElement | null) => v
  */
 export const aiNoticeHeight = "h-6";
 
-function AiNotice() {
+export function AiNotice({ compact = false }: { compact?: boolean } = {}) {
   const terms = termsUrl();
   const name = productName() || defaultCopy.product;
-  const sentence = defaultCopy.dock.aiNotice.split("{name}").join(name);
+  const sentence = compact
+    ? defaultCopy.dock.aiNoticeShort
+    : defaultCopy.dock.aiNotice.split("{name}").join(name);
   return (
     <p
       data-layer="ai-notice"
+      data-placement={compact ? "menu" : undefined}
       className="min-h-6 px-2 text-center text-aui-xs leading-6 text-aui-muted"
     >
       {terms ? (
         <a
-          className="inline-block min-h-6 rounded-aui-sm leading-6 underline-offset-2 hover:text-aui-fg hover:underline focus-visible:text-aui-fg focus-visible:underline focus-visible:outline-2 focus-visible:outline-aui-accent"
+          data-pane-item={compact ? "action" : undefined}
+          className={`inline-block min-h-6 rounded-aui-sm leading-6 underline-offset-2 hover:text-aui-fg hover:underline focus-visible:text-aui-fg focus-visible:underline focus-visible:outline-2 focus-visible:outline-aui-accent ${compact ? "pointer-coarse:min-h-11 pointer-coarse:leading-11" : ""}`}
           href={terms}
           target="_blank"
           rel="noreferrer"

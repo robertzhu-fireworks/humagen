@@ -310,6 +310,27 @@ test("Home holds settings and approval mode in its composer and applies Auto onc
   );
 });
 
+test("Home sends a one-message approval override with the request, without changing the default", async () => {
+  const { opened } = openChat(workspace("lead"), { personalProject: "Personal" });
+  const menu = await settings();
+  const approval = within(menu).getByRole("radiogroup", { name: "Next reply" });
+  const requireApproval = within(approval).getByRole<HTMLInputElement>("radio", {
+    name: "Require approval",
+  });
+  fireEvent.click(requireApproval);
+  assert.equal(requireApproval.checked, true);
+  fireEvent.keyDown(requireApproval, { key: "Escape" });
+  assert.ok(screen.getByText("Approval required for next reply"));
+  fireEvent.change(box(), { target: { value: "Review the plan" } });
+  fireEvent.keyDown(box(), { key: "Enter" });
+  await waitFor(() => assert.deepEqual(opened, ["th-00000000000000ab"]));
+  assert.deepEqual(
+    net?.seen.filter((s) => s.method !== "GET").map((s) => [s.method, s.path, s.body]),
+    [["POST", "/api/sessions", { project: "Personal", text: "Review the plan", force_ask: true }]],
+  );
+  assert.equal(screen.queryByText("Approval required for next reply"), null);
+});
+
 const chat = defaultCopy.chat;
 /** What the bar's row under the box shows, in order: where the conversation is filed, never an agent. */
 const chips = () =>

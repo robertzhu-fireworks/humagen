@@ -458,6 +458,7 @@ export function ComposerFooter({
   return (
     <div
       data-layer="composer-footer"
+      data-has-context={start || approval || usage ? "" : undefined}
       aria-label={defaultCopy.dock.footer}
       role="group"
       className="humagen-composer-footer min-h-7 min-w-0 items-center gap-x-3 px-2 text-aui-xs text-aui-muted"

@@ -1598,6 +1598,8 @@ export interface RunReviewFinding {
 
 /** One run and its place in the call tree and in its conversation. */
 export interface Run {
+  /** This run requires human approval for permitted tool actions. */
+  force_ask?: boolean;
   /** The run's id, `r` and 32 hex digits, derived from the workspace and the trigger's id. */
   id: string;
   /** The trigger's id the run was accepted with: an event id, or for a
@@ -2223,6 +2225,8 @@ export interface ThreadFollowup {
 
 /** A person's turn in a thread. It starts no run of its own. Its author is always a person. */
 export interface ThreadMessage {
+  /** Require human approval for permitted tool actions in runs started by this message. Does not change the session approval mode. */
+  force_ask?: boolean;
   followup?: ThreadFollowup;
   attachments?: Attachment[];
   /** `m-` and its place in the thread, from 1. */
@@ -2407,6 +2411,8 @@ export interface ThreadPage {
 channel, visibility and default are left out.
  */
 export interface ThreadInput {
+  /** Require human approval for permitted tool actions in runs started by this message. Does not change the session approval mode. */
+  force_ask?: boolean;
   /** Inline uploaded files, sniffed and stored under the caller's tenant; at most 25 MiB decoded bytes in total. */
   uploads?: Upload[];
   /** Where it is filed. Empty or `~` is the workspace itself. */
@@ -2472,6 +2478,8 @@ export interface ThreadNotAdded {
 
 /** A message posted in a thread. */
 export interface ThreadMessageInput {
+  /** Require human approval for permitted tool actions in runs started by this message. Does not change the session approval mode. */
+  force_ask?: boolean;
   /** Inline uploaded files, sniffed and stored under the caller's tenant; at most 25 MiB decoded bytes in total. */
   uploads?: Upload[];
   text: string;
@@ -6597,6 +6605,8 @@ export interface RootMessagePage {
 }
 
 export interface SessionInput {
+  /** Require human approval for permitted tool actions in runs started by this message. Does not change the session approval mode. */
+  force_ask?: boolean;
   /** Inline uploaded files, sniffed and stored under the caller's tenant; at most 25 MiB decoded bytes in total. */
   uploads?: Upload[];
   text: string;
@@ -6778,6 +6788,8 @@ export interface SideThreadInput {
 
 /** A session message with optional routing to a mentioned agent. */
 export interface SessionPostInput {
+  /** Require human approval for permitted tool actions in runs started by this message. Does not change the session approval mode. */
+  force_ask?: boolean;
   /** Inline uploaded files, at most 25 MiB decoded bytes in total. */
   uploads?: Upload[];
   text: string;

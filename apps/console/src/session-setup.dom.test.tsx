@@ -286,6 +286,7 @@ test("repositories are any number up to the most, and the picker stays open", as
   const menu = await open();
   fireEvent.click(row(menu, "repos"));
   const group = await within(menu).findByRole("group", { name: picker.repos });
+  assert.ok(within(menu).getByText(`${setup.repoDownload} ${setup.reposMax(2)}`));
   fireEvent.click(within(group).getByRole("checkbox", { name: /acme\/billing/ }));
   fireEvent.click(within(group).getByRole("checkbox", { name: /acme\/web/ }));
   assert.deepEqual(seen.at(-1)?.repos, ["acme/billing", "acme/web"]);

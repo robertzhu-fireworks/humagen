@@ -1040,8 +1040,8 @@ project settings", with a clean outlook.
   popover), `--aui-z-sheet` (drawers, the usage sheet on a phone) and
   `--aui-z-toast`. Code touched uses these, never a bare number.
 - The box is one lean row: + (attach, and the + menu) on the left, the words,
-  then Send (a return glyph) and the microphone as plain icons of equal
-  weight. Attach, Send, microphone, approval mode and usage share 18px icons
+  then the transcription microphone and a circular Send button with an upward
+  arrow at the right. Attach, Send, microphone, approval mode and usage share 18px icons
   and 32px targets on desktop or 44px targets on touch. The project
   and image controls under Home's bar have the same icons
   and are as tall, with their words beside them. The row grows upward
@@ -3479,6 +3479,32 @@ Evidence: `go test -race ./pkg/threads ./pkg/approve ./internal/platform
 `TestAQuestionIsDescribedWithItsOptionsAndWhoItIsFor`); `cd apps/console && pnpm
 test` (`approval-toggle.dom.test.tsx`, `ui.test.tsx`). Not run:
 `pnpm validate:slack`, which needs the Slack bench, and a screen check.
+
+### Focused mobile composer and approval for one reply
+
+- On phones, Home gives the greeting and composer the first screen. Home updates
+  remain below it, and environment and repository shortcuts open the same pickers
+  as the + menu. The shortcuts line up with the left edge of the composer, and
+  its single line of text aligns vertically with the controls. In a session,
+  the alert jump is in More Views.
+- The repository picker explains on-demand downloads where runs are sandboxed.
+  Picking a repository sets the session's inputs for later runs.
+- The phone's + sheet has an Approval mode row with the current setting. The
+  compact AI notice and its configured terms link live at the bottom of the sheet.
+- **Require approval** under **Next reply** travels with the draft when sent or
+  queued. The server applies its existing human-approval guard to the runs
+  started by that message. It preserves workspace policy and the saved Manual
+  or Auto setting.
+- Home can show up to three recent recommendations recorded by the coordinator
+  in replies to the current reader. The preview expands to show the rationale.
+  Draft a reply opens the original session with editable text.
+
+Evidence: `TestTheCoordinatorRecordsAnOptionalNextAction`, the coordinator
+recommendation scenario in `home-runs.dom.test.tsx`,
+`TestMessageApprovalOverrideHoldsToolActionsInAnAutoSession`, the
+one-message approval test in `chat.dom.test.tsx`, the repository picker in
+`session-setup.dom.test.tsx`, and the `new`, `home-next-actions` and
+`session-reply-approval` Chromium fixtures.
 
 ### DES-081: Goal-first agents, a home and grouped settings
 

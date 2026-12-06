@@ -21,7 +21,14 @@ export interface QueuedMessage {
   queuedAt: string;
   /** The agent this message goes to in a session, retained through editing and retry. */
   /** post_only: posted only, so no agent answers it unless it tags one. */
-  pick?: { agent?: string; fresh?: boolean; label?: string; post_only?: boolean };
+  pick?: {
+    agent?: string;
+    fresh?: boolean;
+    label?: string;
+    post_only?: boolean;
+    /** Tighten tool approvals for the runs started by this message. */
+    force_ask?: boolean;
+  };
 }
 
 /** When a turn ends, send the next queued message automatically or wait for the user. */
