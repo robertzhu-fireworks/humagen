@@ -122,17 +122,21 @@ func (p *Platform) a2aApproval() ToolApproval {
 }
 
 func (s a2aSend) approved(req runtime.Request, id string) bool {
+	return approvedExactToolCall(req, id, toolSendA2A, s.person, s.prompt)
+}
+
+func approvedExactToolCall(req runtime.Request, id, tool, person, prompt string) bool {
 	if req.Resume == nil || id == "" {
 		return false
 	}
 	answer, ok := req.Resume.Answers[id]
-	if !ok || answer.Decision != event.DecisionApprove || answer.By != s.person || answer.Expired {
+	if !ok || answer.Decision != event.DecisionApprove || answer.By != person || answer.Expired {
 		return false
 	}
 	for _, wait := range req.Resume.Waits() {
 		q := wait.Question
 		if wait.CallID == id && q.ID == answer.QuestionID && q.Kind == event.QuestionApproval && q.Tool != nil &&
-			q.Tool.Name == toolSendA2A && q.Tool.CallID == id && q.Prompt == s.prompt && slices.Equal(q.Approvers, []string{s.person}) {
+			q.Tool.Name == tool && q.Tool.CallID == id && q.Prompt == prompt && slices.Equal(q.Approvers, []string{person}) {
 			return true
 		}
 	}

@@ -27,6 +27,7 @@ func TestAutoApprovableIsOnlyAPolicyAskAboutATool(t *testing.T) {
 		{"a clarification", event.Question{ID: "q", Kind: event.QuestionReply}, nil, false, operations.Ask, false},
 		{"an approval naming no tool", event.Question{ID: "q", Kind: event.QuestionApproval}, nil, false, operations.Ask, false},
 		{"the agent always asks", tool("file_write"), []string{"file_write"}, false, operations.Ask, false},
+		{"a GitHub merge", tool(ToolGitHubMerge), nil, false, operations.Ask, false},
 		{"a run forced to ask", tool("file_write"), nil, true, operations.Ask, false},
 		{"the policy allows without asking", tool("file_write"), nil, false, operations.Allow, false},
 		{"the policy never allows", tool("file_write"), nil, false, operations.Never, false},

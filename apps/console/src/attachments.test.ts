@@ -34,7 +34,9 @@ test("other files can be retained and downloaded with their original bytes", asy
   const bytes = new Uint8Array([80, 75, 3, 4, 0, 255]);
   const { files, skipped } = await readAttached([new File([bytes], "project.zip")], []);
   assert.deepEqual(skipped, []);
-  assert.deepEqual(Buffer.from(uploadsOf(files)[0]!.data, "base64"), Buffer.from(bytes));
+  const [upload] = uploadsOf(files);
+  assert.ok(upload);
+  assert.deepEqual(Buffer.from(upload.data, "base64"), Buffer.from(bytes));
 });
 
 test("attachments enforce count and cumulative byte bounds", async () => {

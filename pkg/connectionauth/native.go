@@ -12,6 +12,10 @@ func nativeToken(tx transaction, tok *oauth2.Token) (map[string]string, bool) {
 	if tok == nil || tok.AccessToken == "" {
 		return nil, false
 	}
+	if tx.Native && tx.Provider == SlackMCPName && tx.Resource == SlackMCPResource {
+		ok, _ := tok.Extra("ok").(bool)
+		return nil, ok && strings.EqualFold(tok.Type(), "Bearer")
+	}
 	if tx.Native && strings.HasPrefix(strings.TrimPrefix(tx.Provider, "workspace-"), "slack") {
 		if ok, exists := tok.Extra("ok").(bool); exists && !ok {
 			return nil, false

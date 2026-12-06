@@ -246,6 +246,39 @@ jobs:
           test "$(docker image inspect --format '{{.Id}}' "$ref")" = "$IMAGE_ID"
           printf 'Guard image for commit %s\n\n    %s\n' "$REVISION" "$ref" >> "$GITHUB_STEP_SUMMARY"
 
+  browser:
+    name: Publish tested browser worker
+    needs: release
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main'
+      && needs.release.result == 'success' && needs.release.outputs.released == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/urmzd/humagen-browser
+      TAG: ${{ needs.release.outputs.tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build and test the browser image
+        run: |
+          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" -t "$IMAGE:$TAG" deploy/browser
+          bash deploy/browser/smoke.sh "$IMAGE:$TAG"
+      - name: Publish the tested browser image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$TAG"
+          docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$TAG" >> "$GITHUB_STEP_SUMMARY"
+
   # The release's image, built once and pushed to the Artifact Registry the
   # GKE deploy pulls from (urmzd/infra, gcp/humagen), tagged with the version
   # and the release commit. The deploy's Images job then finds the tag and

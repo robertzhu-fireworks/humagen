@@ -12,6 +12,7 @@ import {
   AudioLinesIcon,
   BellIcon,
   BringBackIcon,
+  DownloadIcon,
   GitHubRefKindsContext,
   githubRefKinds,
   WebSurface,
@@ -497,26 +498,34 @@ function MessageView({
       className={`flex max-w-full flex-wrap gap-1 ${mine ? "justify-end" : ""}`}
       aria-label={defaultCopy.details.used.uploads}
     >
-      {m.attachments.map((file, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: A retained message's files are immutable and may share both name and bytes.
-        <li key={index} className="min-w-0 max-w-full">
-          {!file.unread && opensAsDocument(file) ? (
-            <AttachedDocument session={m.thread} message={m.id} index={index} file={file} />
-          ) : (
-            <Reference
-              kind="file"
-              label={file.name || file.alt || file.media_type}
-              title={file.unread || file.media_type}
-              href={
-                file.digest && !file.unread
-                  ? `${messageAttachmentPath(m.thread, m.id, index)}?download=1`
-                  : undefined
-              }
-              download={file.digest && !file.unread ? "" : undefined}
-            />
-          )}
-        </li>
-      ))}
+      {m.attachments.map((file, index) => {
+        const downloadable = file.digest && !file.unread;
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: A retained message's files are immutable and may share both name and bytes.
+          <li key={index} className="min-w-0 max-w-full">
+            {!file.unread && opensAsDocument(file) ? (
+              <AttachedDocument session={m.thread} message={m.id} index={index} file={file} />
+            ) : (
+              <Reference
+                kind="file"
+                label={file.name || file.alt || file.media_type}
+                mark={downloadable ? <DownloadIcon size={12} aria-hidden /> : undefined}
+                title={
+                  downloadable
+                    ? defaultCopy.attachedDocument.download
+                    : file.unread || file.media_type
+                }
+                href={
+                  downloadable
+                    ? `${messageAttachmentPath(m.thread, m.id, index)}?download=1`
+                    : undefined
+                }
+                download={downloadable ? "" : undefined}
+              />
+            )}
+          </li>
+        );
+      })}
     </ul>
   ) : null;
   const notes = (

@@ -377,7 +377,7 @@ export function Reference({
         onClick={external || download !== undefined ? undefined : (event) => follow(event, onOpen)}
         download={download}
         {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
-        className={`${shape} hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent`}
+        className={`${shape} ${download === undefined ? "" : "min-h-11 min-w-11"} hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent`}
       >
         {body}
       </a>

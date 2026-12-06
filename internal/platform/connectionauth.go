@@ -50,9 +50,11 @@ type ConnectionPreset struct {
 // (connections.clients.google) every Google Workspace tool server signs in
 // through.
 const GoogleClient = "google"
+const slackMCPClient = "slack-mcp"
 
 var connectionPresets = []ConnectionPreset{
 	{ID: "slack", Name: "Slack", Kind: "client_oauth", Endpoint: "https://slack.com/api/", Scope: "workspace"},
+	{ID: connectionauth.SlackMCPName, Name: "Slack tools", Kind: "oauth", Endpoint: connectionauth.SlackMCPResource, Scope: "person", client: slackMCPClient},
 	{ID: "github", Name: "GitHub", Kind: "github_install", Scope: "workspace"},
 	// Who a person is on GitHub and on Slack, linked by signing in there.
 	{ID: GitHubAccount, Name: "GitHub", Kind: accountKind, Scope: "person"},
@@ -72,6 +74,7 @@ var connectionPresets = []ConnectionPreset{
 	{ID: "google-docs", Name: "Google Docs", Kind: "oauth", Endpoint: "https://docsmcp.googleapis.com/mcp/v1", Scope: "person", client: GoogleClient},
 	{ID: "google-sheets", Name: "Google Sheets", Kind: "oauth", Endpoint: "https://sheetsmcp.googleapis.com/mcp/v1", Scope: "person", client: GoogleClient},
 	{ID: "google-slides", Name: "Google Slides", Kind: "oauth", Endpoint: "https://slidesmcp.googleapis.com/mcp/v1", Scope: "person", client: GoogleClient},
+	{ID: "google-cloud-run", Name: "Google Cloud Run", Kind: "oauth", Endpoint: "https://run.googleapis.com/mcp", Scope: "person", client: GoogleClient},
 	{ID: "drive", Name: "Google Drive", Kind: "source_oauth", Endpoint: "https://www.googleapis.com/drive/v3/", Scope: "person"},
 	{ID: "onedrive", Name: "OneDrive", Kind: "source_oauth", Endpoint: "https://graph.microsoft.com/v1.0/", Scope: "person"},
 	{ID: "bigquery", Name: "BigQuery", Kind: "catalog_oauth", Endpoint: "https://bigquery.googleapis.com/bigquery/v2/", Scope: "person"},
@@ -146,6 +149,9 @@ func (p *Platform) ConnectionPresets(who auth.Principal) ([]ConnectionPreset, er
 			c.Reason = "An administrator must enable secure account connections for this workspace."
 			if c.client == GoogleClient && p.ConnectionAuth != nil {
 				c.Reason = "An administrator must add a Google OAuth client (connections.clients.google) before Google Workspace can be connected."
+			}
+			if c.client == slackMCPClient && p.ConnectionAuth != nil {
+				c.Reason = "An administrator must configure connections.clients.slack-mcp with a Slack app that has MCP access."
 			}
 			continue
 		}
@@ -345,7 +351,7 @@ func (p *Platform) AuthorizeConnection(ctx context.Context, who auth.Principal, 
 	if base == "slack" && (!shared || !who.Can(auth.ClientsWrite)) {
 		return connectionauth.Authorization{}, ErrForbidden
 	}
-	if (oauthSource(base) || base == "bigquery") && shared {
+	if (oauthSource(base) || base == "bigquery" || base == connectionauth.SlackMCPName || base == "google-cloud-run") && shared {
 		return connectionauth.Authorization{}, personctx.ErrInvalid
 	}
 	resource := in.Endpoint
@@ -413,7 +419,7 @@ func (p *Platform) CompleteConnection(ctx context.Context, who auth.Principal, n
 	if !known && !strings.HasPrefix(base, "other-") || c.Kind == accountKind {
 		return ErrProviderNotFound
 	}
-	if (oauthSource(base) || base == "bigquery") && strings.HasPrefix(name, "workspace-") {
+	if (oauthSource(base) || base == "bigquery" || base == connectionauth.SlackMCPName || base == "google-cloud-run") && strings.HasPrefix(name, "workspace-") {
 		return personctx.ErrInvalid
 	}
 	owner := connectionOwner(who, name)

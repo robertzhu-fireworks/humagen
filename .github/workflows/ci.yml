@@ -315,27 +315,7 @@ jobs:
         # then checks that two clients share one browser and that the page
         # outlives them. On the host's network, so the browser reaches the
         # page. A skipped test is a failure here: the image was not checked.
-        shell: bash
-        run: |
-          set -euo pipefail
-          out=$(mktemp -d) && chmod 777 "$out"
-          docker run -d --name browser --network host --read-only --cap-drop ALL \
-            --security-opt no-new-privileges \
-            --tmpfs /tmp --tmpfs /home/browser:uid=10001,gid=10001 \
-            -e HUMAGEN_BROWSER_ALLOWED_HOSTS=127.0.0.1:8931 \
-            -v "$out:/var/lib/humagen-browser" humagen-browser:ci
-          for _ in $(seq 1 30); do
-            if (exec 3<>/dev/tcp/127.0.0.1/8931) 2>/dev/null; then break; fi
-            sleep 1
-          done
-          # Another name is refused, and the one it was told is served.
-          refused=$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: localhost:8931' http://127.0.0.1:8931/mcp || true)
-          [ "$refused" = 403 ] || { echo "a request for another host got $refused, not 403"; docker logs browser; exit 1; }
-          HUMAGEN_BROWSER_MCP_URL=http://127.0.0.1:8931/mcp HUMAGEN_BROWSER_OUTPUT_DIR="$out" \
-            HUMAGEN_BROWSER_SHARED=1 go test -race ./internal/mcptools -run '^TestBrowser' -count=1 -v 2>&1 | tee test.log \
-            || { docker logs browser; exit 1; }
-          if grep -q -- '--- SKIP' test.log; then echo "a browser test was skipped"; exit 1; fi
-          [ "$(grep -c -- '--- PASS: TestBrowser' test.log)" -ge 6 ] || { echo "fewer browser tests ran than there are"; exit 1; }
+        run: bash deploy/browser/smoke.sh humagen-browser:ci
 
   helm:
     name: Helm chart

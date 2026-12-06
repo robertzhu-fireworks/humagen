@@ -75,11 +75,11 @@ func (c *ConnectionAuthorization) check(publicURL string) error {
 		return fmt.Errorf("connections: redirect_url (or server.public_url, when it is not set) must be HTTPS or loopback HTTP")
 	}
 	for name, client := range c.Clients {
-		if name != "notion" && name != "linear" && name != "granola" && name != "atlassian" && name != "google" && name != "drive" && name != "onedrive" && name != "slack" && name != "bigquery" {
+		if name != "notion" && name != "linear" && name != "granola" && name != "atlassian" && name != "google" && name != "drive" && name != "onedrive" && name != "slack" && name != "slack-mcp" && name != "bigquery" {
 			return fmt.Errorf("connections: unknown OAuth client %q", name)
 		}
 		issuer, err := url.Parse(client.Issuer)
-		if name == "drive" || name == "onedrive" || name == "slack" || name == "bigquery" || name == "google" {
+		if name == "drive" || name == "onedrive" || name == "slack" || name == "slack-mcp" || name == "bigquery" || name == "google" {
 			if name == "slack" && !client.SigningSecret.Set() {
 				return fmt.Errorf("connections: slack needs signing_secret")
 			}

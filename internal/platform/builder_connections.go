@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/personctx"
 	"github.com/urmzd/humagen/pkg/prompts"
 	types "github.com/urmzd/saige/agent/types"
 	"github.com/urmzd/saige/orchestration/runtime"
@@ -63,7 +64,7 @@ func (p *Platform) connectionsOffered(t *ToolTurn) error {
 }
 
 func (p *Platform) builderConnectionsTool(req runtime.Request, connect bool) types.Tool {
-	name, description := ToolConnections, "List available connection presets and the current person's connection status. Never return credentials."
+	name, description := ToolConnections, "List connection presets, current consent and which personal plugins still need tool review. Use this to diagnose missing Slack, Drive, Calendar or cloud tools. A reviewed list does not prove a live call succeeded."
 	required := []string{}
 	params := map[string]string{}
 	if connect {
@@ -80,7 +81,7 @@ func (p *Platform) builderConnectionsTool(req runtime.Request, connect bool) typ
 		if connect {
 			out, err = p.BeginConnection(ctx, who, arg(args, "provider"))
 		} else {
-			out, err = p.ConnectionPresets(who)
+			out, err = p.connectionToolStatus(who)
 		}
 		if err != nil {
 			return "", err
@@ -93,6 +94,39 @@ func (p *Platform) builderConnectionsTool(req runtime.Request, connect bool) typ
 		raw, err := json.Marshal(out)
 		return string(raw), err
 	}}
+}
+
+type connectionToolStatus struct {
+	ConnectionPreset
+	ToolReview string `json:"tool_review,omitempty"`
+}
+
+func (p *Platform) connectionToolStatus(who auth.Principal) ([]connectionToolStatus, error) {
+	presets, err := p.ConnectionPresets(who)
+	if err != nil {
+		return nil, err
+	}
+	own, err := p.PersonContext(who)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]connectionToolStatus, 0, len(presets))
+	for _, preset := range presets {
+		out = append(out, connectionToolStatus{ConnectionPreset: preset, ToolReview: toolReviewStatus(preset, own.ToolServers)})
+	}
+	return out, nil
+}
+
+func toolReviewStatus(preset ConnectionPreset, servers []personctx.ToolServer) string {
+	if preset.Kind != "oauth" || !preset.Available || !preset.Connected || preset.ReconnectRequired {
+		return ""
+	}
+	for _, server := range servers {
+		if server.OAuth == preset.ID && server.URL == preset.Endpoint && len(server.Tools) > 0 {
+			return "reviewed"
+		}
+	}
+	return "required"
 }
 
 // sharedPromptApproval is the approval the tools that change shared

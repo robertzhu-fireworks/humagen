@@ -16,8 +16,8 @@ import (
 	"golang.org/x/oauth2"
 )
 
-// Credential describes one provider grant to its consenting person. Only the
-// provider's verified ID token supplies Account. ID is the capability selector.
+// Credential describes one provider grant to its consenting person. The
+// provider confirms Account. ID is the capability selector.
 type Credential struct {
 	Resource string `json:"resource"`
 	ID       string `json:"id"`
@@ -35,7 +35,8 @@ type consentProof struct{ KeysURL, Nonce, Label string }
 var labelPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 
 func (m *Manager) needsAccountProof(tx transaction) bool {
-	return m.cfg.RequireMCPAccounts && tx.Owner == tx.Person && (!tx.Native || m.providers[tx.Provider].AccountKeysURL != "")
+	p := m.providers[tx.Provider]
+	return m.cfg.RequireMCPAccounts && tx.Owner == tx.Person && (!tx.Native || p.AccountKeysURL != "" || slackMCP(p))
 }
 
 // BeginCredential begins personal MCP consent. The optional label is a local
@@ -49,6 +50,13 @@ func (m *Manager) BeginCredential(ctx context.Context, tenant, person, provider,
 
 func (m *Manager) completeCredential(ctx context.Context, tenant string, tx transaction, token *oauth2.Token) error {
 	proof := tx.AccountProof
+	if slackMCP(m.providers[tx.Provider]) && tx.Native && tx.Resource == SlackMCPResource && tx.Owner == tx.Person && proof != nil {
+		subject, ok := slackMCPSubject(token)
+		if !ok {
+			return ErrReconnect
+		}
+		return m.saveProvenCredential(ctx, tenant, tx, token, subject, subject)
+	}
 	raw, _ := token.Extra("id_token").(string)
 	if proof == nil || tx.Owner != tx.Person || len(raw) == 0 || len(raw) > 32<<10 {
 		return ErrReconnect
@@ -71,7 +79,11 @@ func (m *Manager) completeCredential(ctx context.Context, tenant string, tx tran
 	if claims.Verified && claims.Email != "" && len(claims.Email) <= 320 && !strings.ContainsFunc(claims.Email, unicode.IsControl) {
 		display = claims.Email
 	}
-	entry := credentialEntry{Credential: Credential{Provider: tx.Provider, Label: proof.Label, Account: display, Resource: tx.Resource}, Issuer: tx.Issuer, Subject: id.Subject}
+	return m.saveProvenCredential(ctx, tenant, tx, token, id.Subject, display)
+}
+
+func (m *Manager) saveProvenCredential(ctx context.Context, tenant string, tx transaction, token *oauth2.Token, subject, display string) error {
+	entry := credentialEntry{Credential: Credential{Provider: tx.Provider, Label: tx.AccountProof.Label, Account: display, Resource: tx.Resource}, Issuer: tx.Issuer, Subject: subject}
 	tx.AccountProof = nil
 	scopes, known := grantedScopes(token)
 	return m.saveCredential(ctx, tenant, entry, account{Transaction: tx, Token: *token, GrantedScopes: scopes, ScopesKnown: known})

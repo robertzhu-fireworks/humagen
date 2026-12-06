@@ -486,6 +486,7 @@ var copyKeyList = []string{
 	"askForm.send",
 	"askForm.title",
 	"attachedDocument.close",
+	"attachedDocument.download",
 	"attachedDocument.truncated",
 	"attachedDocument.unavailable",
 	"attachedFilesPrompt",
