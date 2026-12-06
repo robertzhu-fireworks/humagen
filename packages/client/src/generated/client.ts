@@ -1266,7 +1266,7 @@ A workspace keeps at most 20.
     });
   }
 
-  /** Check for an image update */
+  /** Edit environment details or check for an image update */
   async changeImage(id: string, body: ImageChange, options?: RequestOptions): Promise<WorkspaceImage> {
     let path = "/api/images/{id}";
     path = path.replace("{id}", encodeURIComponent(String(id)));

@@ -222,6 +222,7 @@ export function Chat({
   projects,
   canRun,
   artifactActions,
+  sessionPin,
   canLearn = false,
   alertAccess,
   forkActions,
@@ -303,6 +304,7 @@ export function Chat({
   canLearn?: boolean;
   alertAccess?: { write: boolean };
   artifactActions?: { knowledge: boolean; memory: boolean };
+  sessionPin?: { pinned: boolean; toggle: () => Promise<void> };
   forkActions?: ConversationForkActions;
   /** May make a project from the picker. */
   canCreateProject: boolean;
@@ -1121,6 +1123,8 @@ export function Chat({
           canRun={canRun}
           personalProject={personalProject}
           artifactActions={artifactActions}
+          sessionPin={sessionPin}
+          manageEnvironments={!!sessionOptions?.imageRegistries?.length}
           canLearn={canLearn}
           alertAccess={alertAccess}
           forkActions={forkActions}

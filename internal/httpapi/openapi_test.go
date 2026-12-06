@@ -3627,7 +3627,9 @@ func exerciseImagesContract(t *testing.T, c *contract) {
 	id, _ := body["id"].(string)
 	settled(t, f, owner, id)
 	on.call(owner, "POST", "/api/images", "/api/images", `{"name":"agent","ref":"ghcr.io/acme/other:1"}`, http.StatusConflict)
+	on.call(owner, "POST", "/api/images", "/api/images", `{"name":"Other","ref":"ghcr.io/acme/other:1"}`, http.StatusCreated)
 	on.call(owner, "GET", "/api/images", "/api/images", "", http.StatusOK)
+	on.call(owner, "PATCH", "/api/images/{id}", "/api/images/"+id, `{"name":"other"}`, http.StatusConflict)
 	on.call(owner, "PATCH", "/api/images/{id}", "/api/images/"+id, `{"warm":true}`, http.StatusOK)
 	on.call(owner, "DELETE", "/api/images/{id}", "/api/images/"+id, "", http.StatusNoContent)
 }

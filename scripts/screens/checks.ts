@@ -311,7 +311,7 @@ export function collect(): Snapshot {
     const st = getComputedStyle(el);
     const navigation = el.closest('aside[aria-label="Navigation"]');
     const bounds = navigation?.getBoundingClientRect();
-    const navigationDrawer =
+    const inNavigationDrawer =
       navigation &&
       shown(navigation) &&
       getComputedStyle(navigation).position === "fixed" &&
@@ -321,17 +321,39 @@ export function collect(): Snapshot {
       bounds.top >= -0.5 &&
       bounds.bottom <= height + 0.5 &&
       bounds.width > 1 &&
-      bounds.height > 1
-        ? {
-            bounds: {
-              left: bounds.left,
-              right: bounds.right,
-              top: bounds.top,
-              bottom: bounds.bottom,
-            },
-            hitbox,
-          }
-        : undefined;
+      bounds.height > 1;
+    const drawerHitbox = { ...hitbox };
+    if (inNavigationDrawer) {
+      // A row can be partially visible at the edge of a scrollport. Keep the
+      // raw horizontal hitbox and only account for actual vertical scrolling.
+      for (
+        let parent = target.parentElement;
+        parent && parent !== navigation;
+        parent = parent.parentElement
+      ) {
+        const style = getComputedStyle(parent);
+        if (style.position === "fixed") break;
+        if (
+          (style.overflowY === "auto" || style.overflowY === "scroll") &&
+          parent.scrollHeight > parent.clientHeight
+        ) {
+          const top = parent.getBoundingClientRect().top + parent.clientTop;
+          drawerHitbox.top = Math.max(drawerHitbox.top, top);
+          drawerHitbox.bottom = Math.min(drawerHitbox.bottom, top + parent.clientHeight);
+        }
+      }
+    }
+    const navigationDrawer = inNavigationDrawer
+      ? {
+          bounds: {
+            left: bounds.left,
+            right: bounds.right,
+            top: bounds.top,
+            bottom: bounds.bottom,
+          },
+          hitbox: drawerHitbox,
+        }
+      : undefined;
     const adjacent = el.nextElementSibling;
     const navigationBackdrop =
       el.matches('button[tabindex="-1"][aria-label="Dismiss navigation"]') &&

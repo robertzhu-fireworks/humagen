@@ -47,6 +47,7 @@ import {
   coworking,
   type ProjectView,
   type Revision,
+  type Thread,
   type ThreadAnnouncement,
   type ThreadAnswers,
   type ThreadAsk,
@@ -873,6 +874,8 @@ export function ThreadRoom({
   canLearn = false,
   alertAccess,
   forkActions,
+  manageEnvironments = false,
+  sessionPin,
   personalProject,
   focus,
   sharing = false,
@@ -904,6 +907,8 @@ export function ThreadRoom({
   alertAccess?: { write: boolean };
   artifactActions?: { knowledge: boolean; memory: boolean };
   forkActions?: ConversationForkActions;
+  manageEnvironments?: boolean;
+  sessionPin?: { pinned: boolean; toggle: () => Promise<void> };
   personalProject?: string;
   /** A message to open at, as `?message=` names it. */
   focus?: string;
@@ -921,6 +926,12 @@ export function ThreadRoom({
   onChanged: () => void;
 }) {
   const [page, setPage] = useState<ThreadPage>(initial);
+  const [phone, setPhone] = useState(() => window.innerWidth < 768);
+  useEffect(() => {
+    const update = () => setPhone(window.innerWidth < 768);
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, []);
   const attention = useSessionAlerts(id, !!alertAccess, tick, onChanged);
   // A session opened to review an alert never repeats that alert: it belongs
   // on the conversation it came from.
@@ -1341,6 +1352,23 @@ export function ThreadRoom({
       : []),
   ];
   const hasSessionControls = !!page.whoAnswers && id.startsWith("s_");
+  const sessionActions = {
+    thread: th,
+    canManage:
+      posts &&
+      (started ||
+        owner ||
+        th.participants.some(
+          (p) => p.kind === "person" && p.owner && [me, handle].includes(p.name),
+        )),
+    onChanged,
+    onUpdated: (thread: Thread) => setPage((p) => ({ ...p, thread })),
+    onShare: shareable ? () => onSharing?.(!sharing) : undefined,
+    onSide:
+      posts && forkActions?.onSide && offersSideThread(th, me) ? forkActions.onSide : undefined,
+    projects,
+    personalProject,
+  };
   return (
     <SessionDetailsProvider panel={shownView.panel} onPanel={(panel) => openPanel(panel)}>
       <WorkbenchOpen.Provider value={openWorkbench}>
@@ -1358,31 +1386,20 @@ export function ThreadRoom({
                   onOpen={openView}
                   onClose={() => openPanel()}
                   disabled={unavailable}
+                  phoneMenu={
+                    phone
+                      ? (views) => (
+                          <SessionActions
+                            {...sessionActions}
+                            phone={{ canStart: canRun, manageEnvironments, pin: sessionPin, views }}
+                          />
+                        )
+                      : undefined
+                  }
                 />
               }
               titleControl={
-                <SessionActions
-                  shownTitle={title}
-                  thread={th}
-                  canManage={
-                    posts &&
-                    (started ||
-                      owner ||
-                      th.participants.some(
-                        (p) => p.kind === "person" && p.owner && [me, handle].includes(p.name),
-                      ))
-                  }
-                  onChanged={onChanged}
-                  onUpdated={(next) => setPage((p) => ({ ...p, thread: next }))}
-                  onShare={shareable ? () => onSharing?.(!sharing) : undefined}
-                  onSide={
-                    posts && forkActions?.onSide && offersSideThread(th, me)
-                      ? forkActions.onSide
-                      : undefined
-                  }
-                  projects={projects}
-                  personalProject={personalProject}
-                />
+                phone ? undefined : <SessionActions {...sessionActions} shownTitle={title} />
               }
               title={title}
               phoneActions={

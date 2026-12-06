@@ -1,10 +1,12 @@
+import { defaultCopy } from "@humagen/components";
 import { Button } from "@humagen/renderweb/ui/button";
 import { strToU8, zipSync } from "fflate";
 import { type FormEvent, useState } from "react";
-import { field, Label } from "./ui.tsx";
+import { field, Label, Problem } from "./ui.tsx";
 
 const refPattern = /^[a-zA-Z0-9][a-zA-Z0-9./:_-]*(?:@sha256:[a-f0-9]{64})?$/;
 const digest = /@sha256:[a-f0-9]{64}$/;
+const scriptLimit = 16 * 1024;
 
 const tagged = (ref: string) =>
   refPattern.test(ref) && !digest.test(ref) && ref.lastIndexOf(":") > ref.lastIndexOf("/");
@@ -30,13 +32,16 @@ export function EnvironmentRecipe({
   const [base, setBase] = useState(digest.test(defaultRef) ? defaultRef : "");
   const [target, setTarget] = useState("");
   const [script, setScript] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   const destination = target.trim();
   const ready =
     refPattern.test(base) &&
     digest.test(base) &&
     tagged(destination) &&
     registries.some((registry) => destination.startsWith(`${registry}/`)) &&
-    script.trim().length > 0;
+    script.trim().length > 0 &&
+    !reading;
   const download = (event: FormEvent) => {
     event.preventDefault();
     if (!ready) return;
@@ -79,10 +84,35 @@ export function EnvironmentRecipe({
           className={`${field} min-h-24 font-mono`}
           value={script}
           onChange={(event) => setScript(event.currentTarget.value)}
-          maxLength={16384}
+          maxLength={scriptLimit}
+          disabled={reading}
           spellCheck={false}
         />
       </Label>
+      <Label text={defaultCopy.images.scriptFile}>
+        <input
+          type="file"
+          className={field}
+          accept=".sh,.bash,.txt,text/plain"
+          disabled={reading}
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (!file) return;
+            if (file.size > scriptLimit) {
+              setProblem(defaultCopy.images.scriptTooLarge);
+              return;
+            }
+            setProblem(null);
+            setReading(true);
+            void file
+              .text()
+              .then(setScript, () => setProblem(defaultCopy.images.scriptReadFailed))
+              .finally(() => setReading(false));
+          }}
+        />
+      </Label>
+      <Problem message={problem} />
       <p className="text-aui-xs text-aui-muted">
         Build in your approved worker. The script runs with network access off. Keep secrets in your
         registry or personal connections.

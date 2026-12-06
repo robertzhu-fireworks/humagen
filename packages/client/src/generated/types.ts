@@ -6742,6 +6742,7 @@ export interface WorkspaceImage {
   /** Default repositories selected with this environment. */
   repos?: string[];
   name: string;
+  description?: string;
   ref: string;
   /** The reference pinned, repo@sha256:..., by the last check that passed. Sessions run it. */
   digest?: string;
@@ -6771,6 +6772,7 @@ export interface ImageInput {
   /** Default repositories selected with this environment. */
   repos?: string[];
   name: string;
+  description?: string;
   /** A reference on a registry the deployment allows, "ghcr.io/acme/agent:1.4". */
   ref: string;
   /** The registry's pull secret, "user:token". Kept apart and never returned. */
@@ -6781,6 +6783,10 @@ export interface ImageInput {
 
 /** A change to an image. */
 export interface ImageChange {
+  name?: string;
+  description?: string;
+  /** Defaults for new sessions. An empty list clears the defaults. */
+  repos?: string[];
   /** Legacy field. It has no effect. */
   warm?: boolean;
   /** Pull and check it again. */

@@ -82,6 +82,18 @@ func TestASessionsSandboxRunsTheImageItChose(t *testing.T) {
 	if v.Thread.Session == nil || v.Thread.Session.Image != img.ID {
 		t.Fatalf("session = %+v", v.Thread.Session)
 	}
+	name, description := "Build tools", "Workspace development"
+	unavailable := []string{"other/private"}
+	if _, err := p.ChangeImage(t.Context(), admin, img.ID, platform.ImageChange{Repos: &unavailable}); !errors.Is(err, images.ErrInvalid) {
+		t.Fatalf("repository outside the workspace: %v", err)
+	}
+	noRepos := []string{}
+	edited, err := p.ChangeImage(t.Context(), admin, img.ID, platform.ImageChange{
+		Name: &name, Description: &description, Repos: &noRepos,
+	})
+	if err != nil || edited.Name != name || edited.Description != description || edited.Digest != digest || edited.Ref != img.Ref {
+		t.Fatalf("edit returned %+v, %v", edited, err)
+	}
 	// The session's first run is under way; a command waits for it.
 	for deadline := time.Now().Add(20 * time.Second); ; {
 		_, err := p.RunPersonCommand(t.Context(), admin, v.Thread.ID, platform.PersonCommand{Command: "true"})

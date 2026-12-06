@@ -14,6 +14,7 @@ const words = defaultCopy.images;
 export interface WorkspaceImage {
   id: string;
   name: string;
+  description?: string;
   repos?: string[];
   ref: string;
   digest?: string;
@@ -28,6 +29,9 @@ export interface WorkspaceImage {
   checkedAt?: string;
 }
 
+type EnvironmentDetails = { name: string; description?: string; repos?: string[] };
+type ImageInput = EnvironmentDetails & { ref: string; credential?: string };
+
 interface WorkspaceImages {
   images: WorkspaceImage[];
   registries: string[];
@@ -36,13 +40,11 @@ interface WorkspaceImages {
 /** The calls this page makes, so a test can stand in for the server. */
 export interface ImagesApi {
   list: () => Promise<WorkspaceImages>;
-  add: (input: {
-    name: string;
-    ref: string;
-    credential?: string;
-    repos?: string[];
-  }) => Promise<WorkspaceImage>;
-  change: (id: string, change: { check: boolean }) => Promise<WorkspaceImage>;
+  add: (input: ImageInput) => Promise<WorkspaceImage>;
+  change: (
+    id: string,
+    change: Partial<EnvironmentDetails> & { check?: boolean },
+  ) => Promise<WorkspaceImage>;
   remove: (id: string) => Promise<void>;
   /** The deployment's own image, as the session options name it. */
   defaultRef: () => Promise<string>;
@@ -98,6 +100,7 @@ export function ImageSettings({
   const [defaultRef, setDefaultRef] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<WorkspaceImage>();
   const [tab, setTab] = useState<"registry" | "setup">("registry");
   const [repos, setRepos] = useState<string[] | null>(null);
   const [repoProblem, setRepoProblem] = useState(false);
@@ -118,7 +121,7 @@ export function ImageSettings({
   }, [api]);
 
   useEffect(() => {
-    if (!adding || !api.availableRepos) return;
+    if ((!adding && !editing) || !api.availableRepos) return;
     let live = true;
     setRepos(null);
     setRepoProblem(false);
@@ -133,7 +136,7 @@ export function ImageSettings({
     return () => {
       live = false;
     };
-  }, [adding, api]);
+  }, [adding, editing, api]);
 
   const checking = data?.images.some((i) => i.status === "checking" || i.rechecking) ?? false;
   useEffect(() => {
@@ -194,6 +197,9 @@ export function ImageSettings({
               <div className="flex min-w-40 flex-1 flex-col">
                 <span className="truncate font-medium text-aui-fg text-aui-sm">{img.name}</span>
                 <span className="truncate text-aui-muted text-aui-xs">{img.ref}</span>
+                {img.description && (
+                  <span className="break-words text-aui-sm text-aui-muted">{img.description}</span>
+                )}
                 {!!img.repos?.length && (
                   <span className="truncate text-aui-muted text-aui-xs">
                     {img.repos.join(", ")}
@@ -237,6 +243,9 @@ export function ImageSettings({
                   </span>
                 ) : (
                   <span className="ml-auto flex flex-wrap items-center gap-1">
+                    <button type="button" className={button} onClick={() => setEditing(img)}>
+                      {words.editNamed(img.name)}
+                    </button>
                     <button
                       type="button"
                       className={button}
@@ -281,12 +290,12 @@ export function ImageSettings({
                     onChange={setTab}
                   />
                   <div hidden={tab !== "registry"}>
-                    <AddImage
+                    <EnvironmentForm
                       registries={registries}
                       repos={repos}
                       repoProblem={repoProblem}
                       onCancel={() => setAdding(false)}
-                      onAdd={(input) =>
+                      onSave={(input) =>
                         api.add(input).then(() => {
                           setAdding(false);
                           changed();
@@ -302,33 +311,64 @@ export function ImageSettings({
             )}
           </>
         ))}
+      {canEdit && editing && (
+        <Modal compact title={words.edit} onClose={() => setEditing(undefined)}>
+          <div className="flex flex-col gap-4 p-5">
+            <h3 className="text-aui-lg font-medium">{words.edit}</h3>
+            <EnvironmentForm
+              image={editing}
+              registries={registries}
+              repos={repos}
+              repoProblem={repoProblem}
+              onCancel={() => setEditing(undefined)}
+              onSave={async (input) => {
+                const update: Partial<EnvironmentDetails> = {};
+                const description = input.description ?? "";
+                const previous = editing.repos ?? [];
+                const selected = input.repos ?? [];
+                if (input.name !== editing.name) update.name = input.name;
+                if (description !== (editing.description ?? "")) update.description = description;
+                if (
+                  previous.length !== selected.length ||
+                  previous.some((repo) => !selected.includes(repo))
+                ) {
+                  update.repos = selected;
+                }
+                if (Object.keys(update).length > 0) {
+                  await api.change(editing.id, update);
+                  changed();
+                }
+                setEditing(undefined);
+              }}
+            />
+          </div>
+        </Modal>
+      )}
       {data && <p className="text-aui-muted text-aui-xs">{words.lifecycle}</p>}
     </div>
   );
 }
 
-function AddImage({
+function EnvironmentForm({
+  image,
   registries,
   repos,
   repoProblem,
-  onAdd,
+  onSave,
   onCancel,
 }: {
+  image?: WorkspaceImage;
   registries: string[];
   repos: string[] | null;
   repoProblem: boolean;
-  onAdd: (input: {
-    name: string;
-    ref: string;
-    credential?: string;
-    repos?: string[];
-  }) => Promise<void>;
+  onSave: (input: ImageInput) => Promise<void>;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState("");
-  const [ref, setRef] = useState("");
+  const [name, setName] = useState(image?.name ?? "");
+  const [description, setDescription] = useState(image?.description ?? "");
+  const [ref, setRef] = useState(image?.ref ?? "");
   const [credential, setCredential] = useState("");
-  const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
+  const [selectedRepos, setSelectedRepos] = useState(image?.repos ?? []);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -336,17 +376,24 @@ function AddImage({
     e.preventDefault();
     setBusy(true);
     setProblem(null);
-    onAdd({
+    onSave({
       name: name.trim(),
       ref: ref.trim(),
+      ...(description.trim() ? { description: description.trim() } : {}),
       ...(credential ? { credential } : {}),
       ...(selectedRepos.length ? { repos: selectedRepos } : {}),
     })
-      .catch((err) => setProblem(said(err, "The image could not be added.")))
+      .catch((err) =>
+        setProblem(said(err, image ? words.saveFailed : "The image could not be added.")),
+      )
       .finally(() => setBusy(false));
   };
   return (
-    <form onSubmit={submit} aria-label={words.add} className="flex min-w-0 flex-col gap-3">
+    <form
+      onSubmit={submit}
+      aria-label={image ? words.edit : words.add}
+      className="flex min-w-0 flex-col gap-3"
+    >
       <Label text={words.name}>
         <input
           className={field}
@@ -357,19 +404,32 @@ function AddImage({
           onChange={(e) => setName(e.currentTarget.value)}
         />
       </Label>
-      <Label text={words.ref} hint={words.refHint(registries.join(", "))}>
-        <input
+      <Label text={words.description}>
+        <textarea
           className={field}
-          value={ref}
-          required
-          maxLength={512}
-          spellCheck={false}
-          autoCapitalize="off"
-          placeholder={`${registries[0] ?? "ghcr.io"}/acme/agent:1.4`}
-          onChange={(e) => setRef(e.currentTarget.value)}
+          value={description}
+          maxLength={500}
+          rows={3}
+          onChange={(e) => setDescription(e.currentTarget.value)}
         />
       </Label>
-      {repos?.length || repoProblem ? (
+      {image ? (
+        <p className="break-all text-aui-xs text-aui-muted">{image.digest ?? image.ref}</p>
+      ) : (
+        <Label text={words.ref} hint={words.refHint(registries.join(", "))}>
+          <input
+            className={field}
+            value={ref}
+            required
+            maxLength={512}
+            spellCheck={false}
+            autoCapitalize="off"
+            placeholder={`${registries[0] ?? "ghcr.io"}/acme/agent:1.4`}
+            onChange={(e) => setRef(e.currentTarget.value)}
+          />
+        </Label>
+      )}
+      {repos?.length || selectedRepos.length || repoProblem ? (
         <fieldset className="flex min-w-0 flex-col gap-2">
           <legend className="text-aui-sm">Default repositories</legend>
           {repoProblem ? (
@@ -384,8 +444,8 @@ function AddImage({
                 onChange={(event) => setQuery(event.currentTarget.value)}
               />
               <div className="max-h-36 overflow-y-auto rounded-aui border border-aui-border p-2">
-                {repos
-                  ?.filter(
+                {[...new Set([...(repos ?? []), ...selectedRepos])]
+                  .filter(
                     (repo) =>
                       selectedRepos.includes(repo) ||
                       repo.toLowerCase().includes(query.trim().toLowerCase()),
@@ -415,25 +475,31 @@ function AddImage({
           )}
         </fieldset>
       ) : null}
-      <Label text={words.credential} hint={words.credentialHint}>
-        <input
-          className={field}
-          type="password"
-          autoComplete="off"
-          value={credential}
-          onChange={(e) => setCredential(e.currentTarget.value)}
-        />
-      </Label>
-      <a
-        href="/settings/plugins"
-        className="self-start text-aui-xs text-aui-muted underline underline-offset-2"
-      >
-        Manage personal connections
-      </a>
+      {image ? (
+        <p className="text-aui-xs text-aui-muted">{words.newSessionDefaults}</p>
+      ) : (
+        <>
+          <Label text={words.credential} hint={words.credentialHint}>
+            <input
+              className={field}
+              type="password"
+              autoComplete="off"
+              value={credential}
+              onChange={(e) => setCredential(e.currentTarget.value)}
+            />
+          </Label>
+          <a
+            href="/settings/plugins"
+            className="self-start text-aui-xs text-aui-muted underline underline-offset-2"
+          >
+            Manage personal connections
+          </a>
+        </>
+      )}
       <Problem message={problem} />
       <div className="flex gap-2">
         <button type="submit" className={primary} disabled={busy || !name.trim() || !ref.trim()}>
-          {words.add}
+          {image ? words.save : words.add}
         </button>
         <button type="button" className={button} onClick={onCancel}>
           Cancel
