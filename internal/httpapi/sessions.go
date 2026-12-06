@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -44,11 +45,22 @@ func (s *Server) sessionRoutes(mux *http.ServeMux) {
 	s.conversationMemoryRoutes(mux)
 }
 
-// messageAttachment opens a text file attached to a message in a session.
+// messageAttachment opens a text preview or downloads a retained attachment.
 func (s *Server) messageAttachment(w http.ResponseWriter, r *http.Request, who auth.Principal) {
 	n, err := strconv.Atoi(r.PathValue("n"))
 	if err != nil || n < 0 {
 		fail(w, http.StatusBadRequest, "n must be a file's index")
+		return
+	}
+	if r.URL.Query().Get("download") == "1" {
+		a, file, err := s.P.OpenMessageAttachment(r.Context(), who, r.PathValue("id"), r.PathValue("mid"), n)
+		if err != nil {
+			s.problem(w, err)
+			return
+		}
+		defer func() { _ = file.Close() }()
+		serveFileHeaders(w, a.Label(), a.MediaType, a.Digest, a.Size, false)
+		_, _ = io.CopyN(w, file, a.Size)
 		return
 	}
 	text, err := s.P.MessageAttachment(r.Context(), who, r.PathValue("id"), r.PathValue("mid"), n)

@@ -4,9 +4,7 @@ const MAX_FILES = 5;
 const MAX_TEXT_BYTES = 200 * 1024;
 const MAX_BYTES = 25 * 1024 * 1024;
 const TEXT_EXT =
-  /\.(txt|md|markdown|csv|tsv|json|ya?ml|toml|xml|html?|css|log|sql|sh|py|go|rs|ts|tsx|js|jsx|java|rb|c|h|cpp)$/i;
-const MEDIA_EXT =
-  /\.(png|jpe?g|gif|webp|wav|mp3|m4a|ogg|webm|mp4|mov|pdf|docx|pptx|xlsx|odt|odp|ods)$/i;
+  /\.(txt|md|markdown|csv|tsv|json|ya?ml|toml|xml|html?|css|log|sql|sh|py|go|rs|ts|tsx|js|jsx|java|rb|c|h|cpp|diff|patch)$/i;
 export interface Attached {
   id: string;
   name: string;
@@ -28,10 +26,9 @@ export async function readAttached(
       file.type.startsWith("text/") ||
       /json|xml|yaml|javascript/.test(file.type) ||
       TEXT_EXT.test(file.name);
-    const media = /^(image|audio|video)\//.test(file.type) || MEDIA_EXT.test(file.name);
     const id = `${file.name}:${file.size}:${file.lastModified}`;
     if (files.length >= MAX_FILES) skipped.push(`${file.name}: at most ${MAX_FILES} files`);
-    else if (!textual && !media) skipped.push(`${file.name}: unsupported file type`);
+    else if (file.size === 0) skipped.push(`${file.name}: empty file`);
     else if (total + file.size > MAX_BYTES)
       skipped.push(`${file.name}: attachments exceed 25 MB in total`);
     else if (textual && file.size > MAX_TEXT_BYTES)

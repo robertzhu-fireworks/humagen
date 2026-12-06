@@ -12,6 +12,9 @@ type Attached = { name?: string; alt?: string; media_type: string };
 
 const words = defaultCopy.attachedDocument;
 
+export const messageAttachmentPath = (session: string, message: string, index: number) =>
+  `/api/sessions/${encodeURIComponent(session)}/messages/${encodeURIComponent(message)}/attachments/${index}`;
+
 /** Whether a file attached to a message is text a reader can open in the console. */
 export const opensAsDocument = (file: Attached) => {
   const type = file.media_type.split(";")[0]?.trim().toLowerCase() ?? "";
@@ -47,11 +50,9 @@ export function AttachedDocument({
     setOpen(true);
     if (doc) return;
     setProblem(undefined);
-    call<MessageAttachmentText>(
-      "GET",
-      `/api/sessions/${encodeURIComponent(session)}/messages/${encodeURIComponent(message)}/attachments/${index}`,
-    ).then(setDoc, (error) =>
-      setProblem(error instanceof Error ? error.message : words.unavailable),
+    call<MessageAttachmentText>("GET", messageAttachmentPath(session, message, index)).then(
+      setDoc,
+      (error) => setProblem(error instanceof Error ? error.message : words.unavailable),
     );
   };
   const markdown = /markdown/.test(file.media_type) || /\.md$/i.test(name);
@@ -75,9 +76,18 @@ export function AttachedDocument({
         <Modal title={name} onClose={() => setOpen(false)}>
           <div className="flex items-center justify-between gap-3 border-aui-border border-b px-5 py-3">
             <span className="min-w-0 truncate font-medium text-aui-sm">{name}</span>
-            <button type="button" className={button} onClick={() => setOpen(false)}>
-              {words.close}
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              <a
+                className={button}
+                href={`${messageAttachmentPath(session, message, index)}?download=1`}
+                download={name}
+              >
+                {words.download}
+              </a>
+              <button type="button" className={button} onClick={() => setOpen(false)}>
+                {words.close}
+              </button>
+            </div>
           </div>
           <div className="flex max-h-[70vh] flex-col gap-3 overflow-y-auto p-5 text-aui-sm">
             <Problem message={problem ?? null} />

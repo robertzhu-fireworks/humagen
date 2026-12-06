@@ -1793,14 +1793,15 @@ the context limit indicator at 86% using the same fixture before and after.
 - Suggested prompts open inside + on demand. Selecting a prompt appends its agent and text to the draft.
 - A new conversation's first message posts before anything queued behind it.
   If it fails, its words return to the composer and nothing queued is sent.
-- Binary image, PDF, Office, audio and video files travel as bounded uploads,
+- Images, documents, media, archives and other files travel as bounded uploads,
   with original bytes and names retained through queue editing, waiting and retry.
   A failed first send restores its files beside its text. MIME types are sniffed
   on the server; metadata never grants a model a modality it cannot read.
 - Posted messages retain a file reference for each upload, for the author and
   other readers, after reloading the conversation. A file without a name uses
-  its alternative text or media type. These references describe retained files;
-  they do not imply a preview or download is available.
+  its alternative text or media type. Readers can download a retained file
+  from its reference or the text preview. A reference without stored bytes
+  shows why the file is unavailable.
 - Acceptance: a failed first message leaves its text and files in the composer
   and an empty queue. Evidence: `attachments.test.ts`, queue regression tests,
   `TestUploadedImageReachesModelAndLaterHistory`, and the phone/desktop

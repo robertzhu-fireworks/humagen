@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bufio"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -15,7 +16,7 @@ func exerciseSessionContract(t *testing.T, c *contract) map[string]string {
 	t.Helper()
 	f := c.f
 	token := f.person(t, "session-contract", "ana", "Ana", "humagen-admins")
-	f.person(t, "session-contract", "ben", "Ben", "humagen-admins")
+	ben := f.person(t, "session-contract", "ben", "Ben", "humagen-admins")
 	c.call(token, "POST", "/api/agents", "/api/agents", helperSpec, 201)
 	root := c.call(token, "POST", "/api/sessions", "/api/sessions", `{"agent":"helper","project":"~","text":"Check the service"}`, 201)
 	id := root.str("id")
@@ -85,6 +86,19 @@ func exerciseSessionContract(t *testing.T, c *contract) map[string]string {
 	}
 	c.call(token, "GET", "/api/sessions/{id}/messages/{mid}/attachments/{n}", attached+"1", "", 404)
 	c.call(token, "GET", "/api/sessions/{id}/messages/{mid}/attachments/{n}", attached+"x", "", 400)
+	const binary = "PK\x03\x04\x00\xff"
+	saved := c.call(token, "POST", "/api/sessions", "/api/sessions", fmt.Sprintf(`{"agent":"helper","project":"~","fresh":true,"text":"Keep this project archive","uploads":[{"name":"project.zip","data":%q}]}`, base64.StdEncoding.EncodeToString([]byte(binary))), 201)
+	const attachmentRoute = "/api/sessions/{id}/messages/{mid}/attachments/{n}"
+	rawPath := "/api/sessions/" + saved.str("id") + "/messages/m-1/attachments/0"
+	c.call(token, "GET", attachmentRoute, rawPath, "", 400)
+	c.call(ben, "GET", attachmentRoute, rawPath+"?download=1", "", 404)
+	download := c.call(token, "GET", attachmentRoute, rawPath+"?download=1", "", 200)
+	if string(download.raw) != binary || download.header.Get("Content-Type") != "application/octet-stream" ||
+		!strings.HasPrefix(download.header.Get("Content-Disposition"), "attachment;") ||
+		!strings.Contains(download.header.Get("Content-Disposition"), "project.zip") ||
+		download.header.Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("unexpected retained archive download: %v, %q", download.header, download.raw)
+	}
 	c.call(token, "PATCH", "/api/alerts/{id}", "/api/alerts/"+alert.str("id"), `{"state":"resolved"}`, 200)
 	// The session's own memory: kept, read, approved and removed.
 	kept := c.call(token, "POST", "/api/sessions/{id}/memory", path+"/memory", `{"text":"The service runs in two regions.","kind":"fact"}`, 201)

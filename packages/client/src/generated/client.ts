@@ -9496,22 +9496,30 @@ not answer in time.
     });
   }
 
-  /** The text of the file at index `n` of the message's attachments, for a reader of the session. Only a text file can be opened here (400 for any other). At most 1 MiB of text is returned; `truncated` says when there was more. */
-  async readMessageAttachment(id: string, mid: string, n: number, options?: RequestOptions): Promise<MessageAttachmentText> {
+  /** The text of the file at index `n` of the message's attachments, for a reader of the session. Only a text file can be opened here (400 for any other). At most 1 MiB of text is returned; `truncated` says when there was more. With `download=1`, return the original retained file as a download regardless of its media type. */
+  async readMessageAttachment(id: string, mid: string, n: number, download?: 1, options?: RequestOptions): Promise<MessageAttachmentText> {
     let path = "/api/sessions/{id}/messages/{mid}/attachments/{n}";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     path = path.replace("{mid}", encodeURIComponent(String(mid)));
     path = path.replace("{n}", encodeURIComponent(String(n)));
+    const _q = new URLSearchParams();
+    if (download !== undefined && download !== null) _q.set("download", String(download));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.request<MessageAttachmentText>("GET", path, {
       ...options,
     });
   }
 
-  async readMessageAttachmentRaw(id: string, mid: string, n: number, options?: RequestOptions): Promise<ApiResponse<MessageAttachmentText>> {
+  async readMessageAttachmentRaw(id: string, mid: string, n: number, download?: 1, options?: RequestOptions): Promise<ApiResponse<MessageAttachmentText>> {
     let path = "/api/sessions/{id}/messages/{mid}/attachments/{n}";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     path = path.replace("{mid}", encodeURIComponent(String(mid)));
     path = path.replace("{n}", encodeURIComponent(String(n)));
+    const _q = new URLSearchParams();
+    if (download !== undefined && download !== null) _q.set("download", String(download));
+    const _qs = _q.toString();
+    if (_qs) path += `?${_qs}`;
     return this.rawRequest<MessageAttachmentText>("GET", path, {
       ...options,
     });

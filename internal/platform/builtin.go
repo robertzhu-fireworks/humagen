@@ -275,7 +275,7 @@ func (p *Platform) builtinSpecs() []wire.AgentSpec {
 		Effort:       "high",
 		MaxSteps:     ReviewerMaxSteps,
 		SystemPrompt: coderPrompt,
-		Tools:        []string{ToolShell, ToolFileList, ToolFileRead, ToolFileWrite, ToolPublish},
+		Tools:        []string{ToolShell, ToolFileList, ToolFileRead, ToolFileWrite, ToolPublish, ToolSearchConversations},
 	}}
 	// Hash each complete package before adding provenance.
 	for _, group := range []struct {

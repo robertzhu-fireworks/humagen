@@ -10944,24 +10944,28 @@ paths:
     get:
       operationId: readMessageAttachment
       tags: [sessions]
-      summary: Open a text file attached to a message
+      summary: Open or download a message attachment
       description: >-
         The text of the file at index `n` of the message's attachments, for a
         reader of the session. Only a text file can be opened here (400 for
         any other). At most 1 MiB of text is returned; `truncated` says when
-        there was more.
+        there was more. With `download=1`, return the original retained file
+        as a download regardless of its media type.
       x-permission: runs:read
       x-readonly: true
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
         - {name: mid, in: path, required: true, schema: {type: string}}
         - {name: n, in: path, required: true, schema: {type: integer, minimum: 0}}
+        - {name: download, in: query, schema: {type: integer, enum: [1]}}
       responses:
         "200":
-          description: The file's text.
+          description: The file's text or original bytes.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/MessageAttachmentText"}
+            application/octet-stream:
+              schema: {type: string, format: binary}
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}

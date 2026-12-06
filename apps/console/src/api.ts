@@ -2311,7 +2311,7 @@ export interface ThreadMessage {
   via: string;
   surface_id?: string;
   /** Files posted with it, by name where the poster gave one. */
-  attachments?: { name?: string; alt?: string; media_type: string; unread?: string }[];
+  attachments?: { name?: string; alt?: string; media_type: string; digest?: string; unread?: string }[];
   /** A command its author ran in the session's sandbox ("!" and the command), and how it came out. */
   command?: ThreadCommand;
   handoff?: { from: string; to: string };

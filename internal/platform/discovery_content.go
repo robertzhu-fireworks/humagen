@@ -28,7 +28,7 @@ func (p *Platform) discoverContent(who auth.Principal, q DiscoveryQuery, seer *S
 	since := p.now().AddDate(-1, 0, 0)
 	if wants("message") && who.Can(auth.RunsRead) && needle != "" {
 		allowed := func(id, project string) bool {
-			return (q.Project == nil || project == *q.Project) && seer.Conversation(id, project)
+			return id != q.excludeThread && (q.Project == nil || project == *q.Project) && seer.Conversation(id, project)
 		}
 		readable := map[string]bool{}
 		recs, err := p.Threads.Records(who.Tenant, func(threads.Thread) bool { return true })

@@ -25,9 +25,16 @@ test("text files use the upload path and rejected files do not discard the draft
   const textUpload = uploadsOf(first.files)[0];
   assert.ok(textUpload);
   assert.equal(Buffer.from(textUpload.data, "base64").toString(), "notes");
-  const next = await readAttached([new File(["opaque"], "unknown.exe")], first.files);
+  const next = await readAttached([new File([], "empty.txt")], first.files);
   assert.deepEqual(next.files, first.files);
-  assert.match(next.skipped[0] ?? "", /unsupported/);
+  assert.match(next.skipped[0] ?? "", /empty file/);
+});
+
+test("other files can be retained and downloaded with their original bytes", async () => {
+  const bytes = new Uint8Array([80, 75, 3, 4, 0, 255]);
+  const { files, skipped } = await readAttached([new File([bytes], "project.zip")], []);
+  assert.deepEqual(skipped, []);
+  assert.deepEqual(Buffer.from(uploadsOf(files)[0]!.data, "base64"), Buffer.from(bytes));
 });
 
 test("attachments enforce count and cumulative byte bounds", async () => {
