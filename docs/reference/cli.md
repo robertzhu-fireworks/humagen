@@ -152,6 +152,18 @@ needs `agents:read`, `install` and `remove` need `agents:write`), 404 names the
 unknown package, 409 on `remove` names `--force`, and a server that cannot be
 reached names `--server` and `HUMAGEN_URL`.
 
+### Resume coding work in a cloud session
+
+Install the Code package with `humagen store install code`. Start an isolated
+session with `humagen-coder`. Select the repository and pin its branch, tag
+or commit. Select an environment with the required test tools and dependencies.
+
+The repository checkout stays read-only. The agent edits and tests a working
+copy. Follow up in the same conversation to continue from its saved files.
+For a handoff, ask for a patch, the source commit and the test command and
+result. Apply the patch on the recorded commit and run the tests again before
+pushing. The Code package has no GitHub write grant.
+
 ## Import sessions, skills and agents
 
 `humagen import` brings what you already have in other assistants into a

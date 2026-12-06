@@ -267,6 +267,12 @@ export interface GitHubSubject {
   title: string;
   body: string;
   state: string;
+  /** Draft status when the subject is a pull request. */
+  draft?: boolean;
+  /** Merge state reported by GitHub for a pull request. */
+  merged?: boolean;
+  /** Actual merge commit SHA for a merged pull request. */
+  merge_commit_sha?: string;
   html_url: string;
   pull_request?: GitHubSubjectPullRequest;
   head?: GitHubSubjectHead;

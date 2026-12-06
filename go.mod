@@ -21,7 +21,7 @@ require (
 	github.com/openai/openai-go/v3 v3.108.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
-	github.com/urmzd/saige v0.66.0
+	github.com/urmzd/saige v0.66.1-0.20261206051258-1320cd2277a0
 	go.yaml.in/yaml/v3 v3.0.6
 	go.yaml.in/yaml/v4 v4.0.0-rc.2
 	golang.org/x/net v0.63.0
