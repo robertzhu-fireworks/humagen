@@ -312,6 +312,18 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       },
     },
     {
+      name: "sessions-selection",
+      path: "/sessions",
+      act: async (page) => {
+        const table = page.getByRole("table", { name: "Sessions" });
+        await table.getByRole("checkbox", { name: "Select All Loaded", exact: true }).check();
+        await page
+          .getByRole("toolbar", { name: "Session selection" })
+          .getByText(/ selected$/)
+          .waitFor();
+      },
+    },
+    {
       name: "alerts",
       path: "/alerts",
       act: async (page) => {
@@ -808,6 +820,23 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         await dressSources(page, ids.work.id);
         await resizeSidebar(page);
         await page.evaluate(() => localStorage.removeItem("humagen.sidebar.width"));
+      },
+    },
+    {
+      name: "sidebar-selection",
+      path: session,
+      act: async (page) => {
+        await readySession(page);
+        await dressSources(page, ids.work.id);
+        const recents = page.getByRole("list", { name: defaultCopy.sidebar.recents, exact: true });
+        const links = recents.locator("a[data-thread-row]");
+        await links.nth(2).waitFor();
+        await links.first().click({ modifiers: ["Shift"] });
+        await links.nth(2).click({ modifiers: ["Shift"] });
+        await page
+          .getByRole("toolbar", { name: "Session selection" })
+          .getByText("3 selected")
+          .waitFor();
       },
     },
     {

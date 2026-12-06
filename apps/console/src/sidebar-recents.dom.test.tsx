@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { defaultCopy } from "@humagen/components";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { Me, Preferences, ThreadSummary } from "./api.ts";
 import { stubFetch } from "./dom.ts";
 import { unreadPrefs } from "./preferences.ts";
@@ -74,6 +74,75 @@ const byDay = async () => {
   );
   fireEvent.keyDown(disclosure, { key: "Escape" });
 };
+
+test("Recents selects a shift range, confirms deletion, and retains only refusals", async () => {
+  const rows = [
+    session("s_first", "First session", newest),
+    session("s_middle", "Middle session", earlierToday),
+    session("s_last", "Last session", yesterday),
+  ];
+  net = stubFetch({
+    "GET /api/marks": () => ({ archived: [], read: {}, tips: [] }),
+    "GET /api/sessions": () => ({
+      sessions: rows.map((t) => ({
+        id: t.id,
+        parent: `console://${t.id}`,
+        agent: "lead",
+        project: "",
+        status: "done",
+        updated_at: t.updated_at,
+        conversation: t,
+      })),
+      next: "",
+    }),
+    "POST /api/threads/s_first/archive": () => ({}),
+    "POST /api/threads/s_middle/archive": () =>
+      new Response(JSON.stringify({ error: "Only the owner can request deletion." }), {
+        status: 403,
+      }),
+    "POST /api/threads/s_last/archive": () => ({}),
+  });
+  const opened: unknown[] = [];
+  render(
+    <Sidebar
+      open
+      sessionMode
+      onToggle={() => {}}
+      route={{ page: "new" }}
+      go={(route) => opened.push(route)}
+      me={me}
+      prefs={prefs}
+      can={(p) => me.permissions.includes(p)}
+      threads={[]}
+      pinned={[]}
+      onPin={async () => {}}
+      inboxCount={0}
+      live
+      onSignOut={() => {}}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("link", { name: /First session/ }), { shiftKey: true });
+  fireEvent.click(screen.getByRole("link", { name: /Last session/ }), { shiftKey: true });
+  const bulk = await screen.findByRole("toolbar", { name: "Session selection" });
+  assert.ok(within(bulk).getByText("3 selected"));
+  assert.deepEqual(opened, []);
+  fireEvent.click(within(bulk).getByRole("button", { name: "More selection actions" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Request Deletion for 3" }));
+  const dialog = screen.getByRole("dialog", { name: "Request Deletion for 3" });
+  assert.equal(net.seen.filter((r) => r.method === "POST").length, 0);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Request Deletion" }));
+  await waitFor(() => assert.ok(within(bulk).getByText("1 selected")));
+  assert.ok(screen.getByText("Requested deletion for 2."));
+  assert.ok(screen.getByText(/Only the owner can request deletion/));
+  assert.equal(screen.queryByRole("link", { name: /First session/ }), null);
+  assert.ok(
+    (screen.getByRole("checkbox", { name: "Select Middle session" }) as HTMLInputElement).checked,
+  );
+  assert.deepEqual(
+    net.seen.filter((r) => r.method === "POST").map((r) => r.body),
+    [{ delete_now: true }, { delete_now: true }, { delete_now: true }],
+  );
+});
 
 test("Recents is one list by day, today under no heading, then Yesterday and Earlier, newest first, each session once, no alert-only sessions", async () => {
   const research = session("s_research", "@lead Have your researcher check", newest);
@@ -282,7 +351,7 @@ test("an agent's session under a listed one is shown as that row, not as a secon
 });
 
 test("Sessions lists newest first; an alert marks its row without moving it; alert-only sessions are left out", async () => {
-  const { SessionsPage } = await import("./SessionCenter.tsx");
+  const { SessionsPage } = await import("./SessionsPage.tsx");
   const rows = [
     session("s_old", "Why did the deploy fail", yesterday),
     session("s_new", "In one line: is MD5 acceptable", newest),
