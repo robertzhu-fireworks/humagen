@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.267.2 -->
+## 0.267.2 (2026-12-06)
+
+### Bug Fixes
+
+- **release**: publish the verified ownership migration (#787) ([d7d5675](https://github.com/urmzd/humagen/commit/d7d5675559b682748885c4ffddb1c0e9c8efb101))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.267.1...v0.267.2)
+
+
 <!-- sr:release 0.267.1 -->
 ## 0.267.1 (2026-12-06)
 
