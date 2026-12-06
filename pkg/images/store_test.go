@@ -78,12 +78,18 @@ func TestTheStoreKeepsEachWorkspacesImages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if up.Name != "Agent" || up.Status != images.Ready || len(up.Problem) > images.MaxProblem || !strings.HasPrefix(up.Problem, "é") {
+	if up.Name != "Renamed" || up.Status != images.Ready || len(up.Problem) > images.MaxProblem || !strings.HasPrefix(up.Problem, "é") {
 		t.Errorf("updated = %+v", up)
 	}
 
 	for i := 1; i < images.Limit; i++ {
 		add(t, s, "acme", fmt.Sprintf("Image %d", i))
+	}
+	if _, err := s.Update("acme", a.ID, func(img images.Image) images.Image {
+		img.Name = "image 1"
+		return img
+	}); !errors.Is(err, images.ErrNameTaken) {
+		t.Errorf("rename to an existing name: %v", err)
 	}
 	if _, err := s.Create("acme", images.Image{ID: images.NewID(), Name: "One more"}); !errors.Is(err, images.ErrInvalid) {
 		t.Errorf("past the limit: %v", err)

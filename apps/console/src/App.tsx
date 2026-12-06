@@ -1187,6 +1187,14 @@ function Console({
                         `new:${route.page === "new" ? JSON.stringify([route.project, route.channel, route.agent, route.ask]) : ""}`
                       }
                       threadId={thread}
+                      sessionPin={
+                        thread && me.principal.kind === "user"
+                          ? {
+                              pinned: prefs.pinned.includes(thread),
+                              toggle: () => pin(thread, !prefs.pinned.includes(thread)),
+                            }
+                          : undefined
+                      }
                       branding={branding}
                       starters={hasSessions === false ? branding.starters : []}
                       me={me.principal.subject}

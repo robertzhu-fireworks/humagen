@@ -106,9 +106,10 @@ var ErrImages = errors.New("platform: this deployment runs only its default imag
 
 // ImageInput is what a person sends to add an image.
 type ImageInput struct {
-	Name  string   `json:"name"`
-	Ref   string   `json:"ref"`
-	Repos []string `json:"repos,omitempty"`
+	Name        string   `json:"name"`
+	Ref         string   `json:"ref"`
+	Description string   `json:"description,omitempty"`
+	Repos       []string `json:"repos,omitempty"`
 	// Credential is the registry's pull secret ("user:token"), kept apart
 	// from the image and never shown again. Empty pulls anonymously.
 	Credential string `json:"credential,omitempty"`
@@ -117,7 +118,10 @@ type ImageInput struct {
 
 // ImageChange is what a person may change of an image after adding it.
 type ImageChange struct {
-	Warm *bool `json:"warm,omitempty"` // Accepted for older clients; ignored.
+	Name        *string   `json:"name,omitempty"`
+	Description *string   `json:"description,omitempty"`
+	Repos       *[]string `json:"repos,omitempty"`
+	Warm        *bool     `json:"warm,omitempty"` // Accepted for older clients; ignored.
 	// Check pulls and checks it again: to take a newer push of its tag,
 	// or after a failure.
 	Check bool `json:"check,omitempty"`
@@ -230,25 +234,13 @@ func (p *Platform) AddImage(ctx context.Context, who auth.Principal, in ImageInp
 	if len(in.Credential) > MaxImageCredential || strings.ContainsAny(in.Credential, "\r\n\x00") {
 		return images.Image{}, fmt.Errorf("%w: a credential is one line of at most %d bytes", images.ErrInvalid, MaxImageCredential)
 	}
-	if len(in.Repos) > threads.MaxSessionRepos {
-		return images.Image{}, fmt.Errorf("%w: at most %d repositories", images.ErrInvalid, threads.MaxSessionRepos)
-	}
-	repos := []string{}
-	if len(in.Repos) > 0 {
-		allowed := p.tenantRepos(ctx, who.Tenant)
-		for _, selected := range in.Repos {
-			repo := strings.TrimSpace(selected)
-			if !slices.Contains(allowed, repo) {
-				return images.Image{}, fmt.Errorf("%w: repository not available", images.ErrInvalid)
-			}
-			if !slices.Contains(repos, repo) {
-				repos = append(repos, repo)
-			}
-		}
+	repos, err := p.environmentRepos(ctx, who.Tenant, in.Repos)
+	if err != nil {
+		return images.Image{}, err
 	}
 
 	img := images.Image{
-		ID: images.NewID(), Name: in.Name, Ref: in.Ref, Repos: repos,
+		ID: images.NewID(), Name: in.Name, Description: in.Description, Ref: in.Ref, Repos: repos,
 		Credential: in.Credential != "", CreatedBy: who.Subject, CreatedAt: time.Now().UTC(),
 	}
 	if img.Credential {
@@ -269,20 +261,61 @@ func (p *Platform) AddImage(ctx context.Context, who auth.Principal, in ImageInp
 	return p.shownImage(saved), nil
 }
 
-// ChangeImage keeps an image warm or not, or checks it again. A check
+func (p *Platform) environmentRepos(ctx context.Context, tenant string, selected []string) ([]string, error) {
+	if len(selected) > threads.MaxSessionRepos {
+		return nil, fmt.Errorf("%w: at most %d repositories", images.ErrInvalid, threads.MaxSessionRepos)
+	}
+	if len(selected) == 0 {
+		return nil, nil
+	}
+	allowed := p.tenantRepos(ctx, tenant)
+	repos := make([]string, 0, len(selected))
+	for _, raw := range selected {
+		repo := strings.TrimSpace(raw)
+		if !slices.Contains(allowed, repo) {
+			return nil, fmt.Errorf("%w: repository not available", images.ErrInvalid)
+		}
+		if !slices.Contains(repos, repo) {
+			repos = append(repos, repo)
+		}
+	}
+	return repos, nil
+}
+
+// ChangeImage edits an environment's details or checks its image again. A check
 // asked for while one is under way, in this process or another, starts
 // none: the image is answered as it stands, checking. One asked for while
 // the image's check is stranded (its process died) starts it again. A ready
 // image stays ready while it is checked again, on the digest it has: its
 // sessions go on running.
-func (p *Platform) ChangeImage(_ context.Context, who auth.Principal, id string, in ImageChange) (images.Image, error) {
+func (p *Platform) ChangeImage(ctx context.Context, who auth.Principal, id string, in ImageChange) (images.Image, error) {
 	if !p.imagesOn() {
 		// Nothing is kept where nothing may be added.
 		return images.Image{}, images.ErrNotFound
 	}
+	var repos []string
+	if in.Repos != nil {
+		if _, err := p.Images.Get(who.Tenant, id); err != nil {
+			return images.Image{}, err
+		}
+		var err error
+		repos, err = p.environmentRepos(ctx, who.Tenant, *in.Repos)
+		if err != nil {
+			return images.Image{}, err
+		}
+	}
 	claimed := in.Check && p.imageChecks.claim(who.Tenant, id)
 	check := false
 	img, err := p.Images.Update(who.Tenant, id, func(img images.Image) images.Image {
+		if in.Name != nil {
+			img.Name = *in.Name
+		}
+		if in.Description != nil {
+			img.Description = *in.Description
+		}
+		if in.Repos != nil {
+			img.Repos = repos
+		}
 		// Another process's check that still beats is left to finish.
 		check = claimed && (!img.BeingChecked() || stranded(img))
 		if check {

@@ -995,7 +995,7 @@ paths:
         - {name: id, in: path, required: true, schema: {type: string}}
       tags:
         - "sessions"
-      summary: "Check for an image update"
+      summary: "Edit environment details or check for an image update"
       x-permission: "clients:write"
       requestBody:
         required: true
@@ -1016,6 +1016,8 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "500":
           $ref: "#/components/responses/ServerError"
     delete:
@@ -23276,6 +23278,7 @@ components:
         id: {type: string}
         repos: {type: array, items: {type: string}, description: Default repositories selected with this environment.}
         name: {type: string, maxLength: 60}
+        description: {type: string, maxLength: 500}
         ref: {type: string, maxLength: 512}
         digest: {type: string, description: "The reference pinned, repo@sha256:..., by the last check that passed. Sessions run it."}
         status: {type: string, enum: [checking, ready, failed], description: "A ready image stays ready while it is checked again and when that check fails."}
@@ -23307,6 +23310,7 @@ components:
       properties:
         repos: {type: array, items: {type: string}, description: Default repositories selected with this environment.}
         name: {type: string, maxLength: 60}
+        description: {type: string, maxLength: 500}
         ref: {type: string, maxLength: 512, description: 'A reference on a registry the deployment allows, "ghcr.io/acme/agent:1.4".'}
         credential: {type: string, maxLength: 4096, description: 'The registry''s pull secret, "user:token". Kept apart and never returned.'}
         warm: {type: boolean, deprecated: true, description: "Legacy field. It has no effect."}
@@ -23315,6 +23319,9 @@ components:
       type: object
       additionalProperties: false
       properties:
+        name: {type: string, minLength: 1, maxLength: 60}
+        description: {type: string, maxLength: 500}
+        repos: {type: array, maxItems: 10, items: {type: string}, description: Defaults for new sessions. An empty list clears the defaults.}
         warm: {type: boolean, deprecated: true, description: "Legacy field. It has no effect."}
         check: {type: boolean, description: "Pull and check it again."}
     BrowserAvailability:

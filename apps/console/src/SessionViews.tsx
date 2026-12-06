@@ -9,7 +9,15 @@ import {
   TerminalIcon,
   ZapIcon,
 } from "@humagen/renderweb";
-import { type ComponentType, createContext, useContext, useEffect, useRef, useState } from "react";
+import {
+  type ComponentType,
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { ApiError, call } from "./api.ts";
 import { menuRow, Popover } from "./ui.tsx";
 import { workspaceFiles } from "./workspace-files.ts";
@@ -82,7 +90,9 @@ export function SessionViews({
   onClose,
   hidden = [],
   disabled = {},
+  phoneMenu,
 }: {
+  phoneMenu?: (views: (close: () => void) => ReactNode) => ReactNode;
   /** Views that cannot open here, with why: said on hover and read out, and the control does nothing. */
   disabled?: Partial<Record<SessionView, string>>;
   /** The view open beside the thread, if one of these is. */
@@ -128,6 +138,58 @@ export function SessionViews({
     setSaid(undefined);
     return active === v ? onClose() : onOpen(v);
   };
+  const viewRows = (close: () => void) => (
+    <>
+      {[...(compact ? PRIMARY_VIEWS : []), ...SECONDARY_VIEWS].filter(shows).map((v) => {
+        const Mark = icon[v];
+        const off = disabled[v];
+        const body = (
+          <>
+            <Mark size={16} />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span>{words.view[v]}</span>
+              {off && <span className="text-aui-muted text-aui-xs">{off}</span>}
+            </span>
+          </>
+        );
+        const cls = menuRow();
+        return (
+          <button
+            key={v}
+            type="button"
+            role="menuitem"
+            data-session-view={v}
+            className={`${cls} aria-disabled:opacity-60`}
+            aria-disabled={off ? true : undefined}
+            onClick={() => {
+              close();
+              if (off) return setSaid(off);
+              onOpen(v);
+            }}
+          >
+            {body}
+          </button>
+        );
+      })}
+      {compact &&
+        folded.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            role="menuitem"
+            data-folded-control={f.id}
+            className={`${menuRow()} ${f.phoneOnly ? "md:hidden" : ""}`}
+            onClick={() => {
+              close();
+              f.onSelect();
+            }}
+          >
+            <f.icon size={16} />
+            <span className="min-w-0 flex-1">{f.label}</span>
+          </button>
+        ))}
+    </>
+  );
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would restyle the header; the group names the controls
     <div
@@ -179,67 +241,24 @@ export function SessionViews({
           </button>
         );
       })}
-      <Popover
-        label={words.more}
-        popup="menu"
-        align="right"
-        narrow
-        className={headerIcon}
-        button={<EllipsisIcon size={18} />}
-      >
-        {(close) => (
-          <div role="menu" aria-label={words.more} className="flex min-w-52 flex-col">
-            {[...(compact ? PRIMARY_VIEWS : []), ...SECONDARY_VIEWS].filter(shows).map((v) => {
-              const Mark = icon[v];
-              const off = disabled[v];
-              const body = (
-                <>
-                  <Mark size={16} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span>{words.view[v]}</span>
-                    {off && <span className="text-aui-muted text-aui-xs">{off}</span>}
-                  </span>
-                </>
-              );
-              const cls = menuRow();
-              return (
-                <button
-                  key={v}
-                  type="button"
-                  role="menuitem"
-                  data-session-view={v}
-                  className={`${cls} aria-disabled:opacity-60`}
-                  aria-disabled={off ? true : undefined}
-                  onClick={() => {
-                    close();
-                    if (off) return setSaid(off);
-                    onOpen(v);
-                  }}
-                >
-                  {body}
-                </button>
-              );
-            })}
-            {compact &&
-              folded.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  role="menuitem"
-                  data-folded-control={f.id}
-                  className={`${menuRow()} ${f.phoneOnly ? "md:hidden" : ""}`}
-                  onClick={() => {
-                    close();
-                    f.onSelect();
-                  }}
-                >
-                  <f.icon size={16} />
-                  <span className="min-w-0 flex-1">{f.label}</span>
-                </button>
-              ))}
-          </div>
-        )}
-      </Popover>
+      {phoneMenu ? (
+        phoneMenu(viewRows)
+      ) : (
+        <Popover
+          label={words.more}
+          popup="menu"
+          align="right"
+          narrow
+          className={headerIcon}
+          button={<EllipsisIcon size={18} />}
+        >
+          {(close) => (
+            <div role="menu" aria-label={words.more} className="flex min-w-52 flex-col">
+              {viewRows(close)}
+            </div>
+          )}
+        </Popover>
+      )}
     </div>
   );
 }
