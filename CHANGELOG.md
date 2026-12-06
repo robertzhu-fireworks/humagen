@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.263.1 -->
+## 0.263.1 (2026-12-06)
+
+### Bug Fixes
+
+- align session agents and artifact storage (#776) ([77885e1](https://github.com/urmzd/humagen/commit/77885e13f3bffb04f7285a088a4b762f49a4fbd2))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.263.0...v0.263.1)
+
+
 <!-- sr:release 0.262.0 -->
 ## 0.262.0 (2026-12-06)
 
