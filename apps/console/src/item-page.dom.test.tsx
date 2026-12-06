@@ -4,7 +4,7 @@ import { defaultCopy } from "@humagen/components";
 import { cleanup, render, screen } from "@testing-library/react";
 import { stubFetch } from "./dom.ts";
 import { ItemPage } from "./ItemPage.tsx";
-import { SessionsPage } from "./SessionCenter.tsx";
+import { SessionsPage } from "./SessionsPage.tsx";
 import type { AgentSessionSummary } from "./sessionCenter.ts";
 
 let restore: (() => void) | undefined;

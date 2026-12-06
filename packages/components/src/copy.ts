@@ -5531,6 +5531,35 @@ export const defaultCopy = {
    * (SessionViews.tsx, SessionContext.tsx): where the session runs, how full
    * its context is, the connectors it may reach, what it made and changed.
    */
+  sessionSelection: {
+    start: "Select Sessions",
+    actions: "Session selection",
+    more: "More selection actions",
+    selectLoaded: "Select All Loaded",
+    deselect: "Deselect All",
+    selected: (n: number) => `${n} selected`,
+    select: (title: string) => `Select ${title}`,
+    archive: "Archive",
+    pin: (n: number) => `Pin ${n}`,
+    move: (n: number) => `Move ${n} to Project`,
+    remove: (n: number) => `Request Deletion for ${n}`,
+    confirmDelete: "Request Deletion",
+    deletionApproval:
+      "An administrator must approve these deletion requests. The selected sessions will be archived while they wait.",
+    cancel: "Cancel",
+    done: "Done",
+    undo: "Undo",
+    updating: "Updating sessions…",
+    failed: (n: number, reason: string) =>
+      `${n} could not be updated.${reason ? ` ${reason}` : ""}`,
+    result: {
+      archive: (n: number) => `Archived ${n} for you.`,
+      restore: (n: number) => `Restored ${n}.`,
+      pin: (n: number) => `Pinned ${n}.`,
+      move: (n: number) => `Moved ${n}.`,
+      delete: (n: number) => `Requested deletion for ${n}.`,
+    },
+  },
   sessionPanel: {
     /** The header's view controls. */
     views: "Session views",

@@ -404,3 +404,9 @@ export const SettingsMenu = lazyPage(
   (m) => m.SettingsMenu,
   { frame: "none" },
 );
+
+export const SessionsPage = lazyPage(
+  () => import("./SessionsPage.tsx"),
+  (m) => m.SessionsPage,
+  { title: () => "Sessions" },
+);

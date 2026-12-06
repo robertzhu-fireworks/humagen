@@ -5,7 +5,7 @@ sign-in and the deterministic local model, and captures the canonical session
 interface. No live OAuth connection or model provider is used.
 
 The `Console screens (light)` and `Console screens (dark)` CI jobs each capture
-40 focused states at 390, 480, 768, 1024 and 1280 pixels wide: the seven navigation
+41 focused states at 390, 480, 768, 1024 and 1280 pixels wide: the seven navigation
 entries, Home's strip of recent artifacts (answered in the browser, since nothing
 publishes one offline), the Audit page over generated records (changes and break-glass
 reads, answered in the browser, since nothing seeds a read), the composer with attachments, retained uploads in a reloaded
@@ -15,7 +15,7 @@ step limit (`session-step-limit`) a run that failed there (`session-step-limit-f
 run as its own series (`usage-step-limit`). `sidebar-sources` dresses the
 sidebar, in the browser only, with sessions from Slack, GitHub, a schedule and the
 console, two pinned, one selected and one hovered, beside the keyboard-focused
-conversation; `sidebar-resized` drags the sidebar's edge wider; `session-log-focus` is that
+conversation; `sidebar-selection` selects a range in Recents, and `sessions-selection` selects the loaded Sessions table rows. `sidebar-resized` drags the sidebar's edge wider; `session-log-focus` is that
 focus alone. A child session, alert and
 scratchpad files are created through the real session APIs. `session-shared` is a
 session shared in Launch, whose header offers Side Thread; `side-thread-sheet` opens
