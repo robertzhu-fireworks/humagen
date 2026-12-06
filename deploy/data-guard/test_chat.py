@@ -6,6 +6,19 @@ from chat import MAX_CHAT_TEXTS, chat_texts
 
 
 class ToolHistoryTests(unittest.TestCase):
+    def test_public_anthropic_identifier_exception_uses_only_the_model_field(self):
+        model = "claude-sonnet-5-5"
+        messages = [{"role": "user", "content": "Clouds form when water vapor cools."}]
+        body = {"model": model, "messages": messages}
+        self.assertNotIn(model, chat_texts("/v1/messages", json.dumps(body)))
+        self.assertIn(model, chat_texts("/v1/chat/completions", json.dumps(body)))
+
+        messages[0]["content"] = model
+        self.assertEqual(chat_texts("/v1/messages", json.dumps(body)).count(model), 1)
+
+        body["model"] = model + "-unknown"
+        self.assertIn(body["model"], chat_texts("/v1/messages", json.dumps(body)))
+
     def test_function_history_is_inspected(self):
         for path, body in self.tool_histories():
             with self.subTest(path=path):

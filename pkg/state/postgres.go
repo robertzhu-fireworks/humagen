@@ -53,7 +53,13 @@ const lockClass = 0x68756d67
 // Postgres is a Store in a Postgres database. It does not own the pool: the
 // caller opened it and closes it.
 type Postgres struct {
-	pool *pgxpool.Pool
+	db postgresStoreConn
+}
+
+type postgresStoreConn interface {
+	Begin(context.Context) (pgx.Tx, error)
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
 var (
@@ -71,7 +77,7 @@ func OpenPostgres(ctx context.Context, pool *pgxpool.Pool) (*Postgres, error) {
 	if err := migrate(ctx, pool); err != nil {
 		return nil, err
 	}
-	return &Postgres{pool: pool}, nil
+	return &Postgres{db: pool}, nil
 }
 
 // OpenExistingPostgres opens a store on an already migrated database. It
@@ -80,7 +86,14 @@ func OpenExistingPostgres(pool *pgxpool.Pool) (*Postgres, error) {
 	if pool == nil {
 		return nil, fmt.Errorf("%w: no pool", ErrInvalid)
 	}
-	return &Postgres{pool: pool}, nil
+	return &Postgres{db: pool}, nil
+}
+
+// InPostgresTransaction opens a state store that shares the caller's
+// transaction. Writes use savepoints and the caller commits the transaction.
+// Use this only with stores that do not access the database concurrently.
+func InPostgresTransaction(tx pgx.Tx) *Postgres {
+	return &Postgres{db: tx}
 }
 
 // OpenPostgresShared is OpenPostgres. It was the open that took no lock while
@@ -116,7 +129,7 @@ func (p *Postgres) Get(ctx context.Context, namespace, tenant, key string) ([]by
 // Lookup implements Store.
 func (p *Postgres) Lookup(ctx context.Context, namespace, tenant, key string) (Record, error) {
 	r := Record{Tenant: tenant, Key: key}
-	err := p.pool.QueryRow(ctx, `SELECT value, version FROM `+table+` WHERE namespace = $1 AND tenant = $2 AND key = $3`, namespace, tenant, key).Scan(&r.Value, &r.Version)
+	err := p.db.QueryRow(ctx, `SELECT value, version FROM `+table+` WHERE namespace = $1 AND tenant = $2 AND key = $3`, namespace, tenant, key).Scan(&r.Value, &r.Version)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Record{}, ErrNotFound
 	}
@@ -129,7 +142,7 @@ func (p *Postgres) Lookup(ctx context.Context, namespace, tenant, key string) (R
 // LookupMany implements Many: one statement, which probes the primary key
 // once a key.
 func (p *Postgres) LookupMany(ctx context.Context, namespace, tenant string, keys []string) ([]Record, error) {
-	rows, err := p.pool.Query(ctx, `SELECT key, value, version FROM `+table+` WHERE namespace = $1 AND tenant = $2 AND key = ANY($3::text[])`, namespace, tenant, keys)
+	rows, err := p.db.Query(ctx, `SELECT key, value, version FROM `+table+` WHERE namespace = $1 AND tenant = $2 AND key = ANY($3::text[])`, namespace, tenant, keys)
 	if err != nil {
 		return nil, fmt.Errorf("state: lookup many: %w", err)
 	}
@@ -174,7 +187,7 @@ func (p *Postgres) List(ctx context.Context, namespace, tenant string, q Query) 
 		order += ` DESC`
 	}
 	sql += order + ` LIMIT ` + arg(limit+1)
-	rows, err := p.pool.Query(ctx, sql, args...)
+	rows, err := p.db.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, "", fmt.Errorf("state: list: %w", err)
 	}
@@ -196,7 +209,7 @@ func (p *Postgres) List(ctx context.Context, namespace, tenant string, q Query) 
 
 // Load implements Store.
 func (p *Postgres) Load(ctx context.Context, namespace string) ([]Record, error) {
-	rows, err := p.pool.Query(ctx, `SELECT tenant, key, value, version FROM `+table+` WHERE namespace = $1 ORDER BY tenant, key`, namespace)
+	rows, err := p.db.Query(ctx, `SELECT tenant, key, value, version FROM `+table+` WHERE namespace = $1 ORDER BY tenant, key`, namespace)
 	if err != nil {
 		return nil, fmt.Errorf("state: load: %w", err)
 	}
@@ -219,7 +232,7 @@ func (p *Postgres) Write(ctx context.Context, namespace string, ops ...Op) error
 	if len(ops) == 0 {
 		return nil
 	}
-	err := pgx.BeginFunc(ctx, p.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, p.db, func(tx pgx.Tx) error {
 		return WriteTx(ctx, tx, namespace, ops...)
 	})
 	if errors.Is(err, ErrConflict) {

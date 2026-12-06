@@ -5,8 +5,7 @@
 New sign-ins use a tenant-specific `person:` ID. Existing subject grants prevent startup until replaced.
 A group mapping, domain grant, or grant to everyone also prevents startup.
 Existing runs, credentials, project memberships and account links keep their stored owners.
-This version does not migrate them.
-Keep deployments with existing personal records on their current version until ownership migration is available.
+Transfer each legacy Tailscale identity before enabling primary OIDC or IAP sign-in.
 
 On a private database restore, run `humagen migrate ownership-inventory -tenant NAME`
 with `HUMAGEN_POSTGRES_URL` set to the restore. It reports candidate Tailscale
@@ -14,6 +13,42 @@ references by store, including the legacy and current state and run ledger table
 The counts can include historical text. Check encoded keys and encrypted records
 through their owning stores before planning a transfer.
 
+### Transfer a verified identity
+
+Use a fresh, protected backup and rehearse on a private restore. Verify the
+legacy identity and its destination account independently. Use the exact
+issuer and immutable subject from the verified identity. Email is insufficient.
+
+1. Stop every server and worker that writes to the database. Rename the legacy
+   tables first with the command below.
+2. Prepare a private mapping file. Generate a fresh `person:` ID from 16
+   cryptographically random bytes encoded as unpadded, uppercase Base32.
+   Reserve the same ID for the destination account's explicit policy grants.
+3. Provide the existing `HUMAGEN_CONNECTION_KEY` through the environment when
+   the tenant has encrypted connections. Never put the key in the mapping file.
+4. Run `humagen migrate ownership-transfer -mapping FILE` on the restore.
+   This executes all writes in a transaction and rolls it back.
+5. Run with `-apply` on the restore. Verify a second run reports an already
+   transferred mapping. Test access to a private session, a linked account,
+   and a project membership with the new identity.
+6. Repeat on the backed-up production database with its writers stopped.
+   Install the explicit person-ID grants before starting the new workloads.
+
+```json
+{
+  "tenant": "default",
+  "legacy_subject": "tailscale:example@github",
+  "person_id": "person:ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+  "issuer": "https://accounts.google.com",
+  "issuer_subject": "verified-immutable-subject"
+}
+```
+
+The transfer cannot merge people or replace an existing sign-in binding. Existing
+record keys at the destination cause the transaction to roll back. Pending
+browser consent for the legacy account must restart. Free text and historical
+audit event payloads retain their original content. A run that can still execute
+must finish or be stopped before transferring its actor.
 
 Steps an operator runs once, after a release that needs them.
 

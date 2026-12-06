@@ -8,6 +8,9 @@ from urllib.parse import urlsplit
 # The detector checks each field and still bounds the combined token budget.
 MAX_CHAT_TEXTS = 512
 
+# These exact public identifiers can resemble a person's name to the detector.
+PUBLIC_ANTHROPIC_MODELS = ("claude-sonnet-4-6", "claude-sonnet-5-5")
+
 
 def reject():
     raise ValueError("unsupported chat payload")
@@ -235,9 +238,9 @@ def chat_texts(destination, document):
             reject()
         if isinstance(value, dict):
             for key, item in value.items():
-                # The public SDK model identifier contains a person's name.
-                # Never apply this exception to content or nested fields.
-                if depth == 0 and key == "model" and item == "claude-sonnet-4-6":
+                # The Anthropic model field selects a public model.
+                # Apply the match only to this field, preserving content checks.
+                if depth == 0 and path.endswith("/messages") and key == "model" and item in PUBLIC_ANTHROPIC_MODELS:
                     continue
                 # Fixed wire roles carry no caller data. The detector flags
                 # the isolated role label "user" as a secret.

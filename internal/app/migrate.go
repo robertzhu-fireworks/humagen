@@ -22,6 +22,7 @@ const migrateUsage = `usage: humagen migrate sessions -state postgres [-tenant N
        humagen migrate journal -state postgres [-tenant NAME] [-unmatched leave|replace] [-apply]
        humagen migrate working-blobs -tenant NAME -storage KIND [storage flags] [-apply]
        humagen migrate ownership-inventory -tenant NAME
+       humagen migrate ownership-transfer -mapping FILE [-apply]
        humagen migrate legacy-postgres-tables [-apply]
 
 The data migrations read the stores -state names (postgres reads
@@ -77,6 +78,10 @@ ownership-inventory  counts candidate Tailscale identity references in a
                      restored Postgres database. It reads $HUMAGEN_POSTGRES_URL
                      and reports counts per store without writing any records.
 
+ownership-transfer  moves one verified legacy owner to a tenant-specific person ID.
+                    Stop all application and durable writers first. The default
+                    executes the transfer in a rolled-back transaction.
+
 legacy-postgres-tables  previews or renames legacy Humagen tables in place.
                         It reads $HUMAGEN_POSTGRES_URL. Stop all Humagen
                         processes on the database before applying.`
@@ -96,6 +101,8 @@ func migrateCmd(args []string, out io.Writer) error {
 		return migrateWorkingBlobs(context.Background(), args[1:], out, os.Getenv)
 	case "ownership-inventory":
 		return inventoryOwnership(context.Background(), args[1:], out, os.Getenv)
+	case "ownership-transfer":
+		return migrateOwnership(context.Background(), args[1:], out, os.Getenv)
 	case "legacy-postgres-tables":
 		return migrateLegacyPostgresTables(context.Background(), args[1:], out, os.Getenv)
 	}
