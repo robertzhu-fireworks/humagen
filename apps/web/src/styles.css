@@ -1032,6 +1032,12 @@ html[data-gallery], html[data-gallery] body, html[data-gallery] #root {
 }
 
 @media (pointer: coarse) {
+  /* Give workspace switches a real touch area even at a scroll boundary. */
+  button[data-slot="switch"][id^="workspace-"] {
+    min-height: 2.75rem;
+    border-block-width: 0.6875rem;
+    background-clip: padding-box;
+  }
   .humagen-strip :is(button, a[href], [role="tab"]),
   [data-slot="tabs-trigger"] {
     min-height: 2.75rem;
