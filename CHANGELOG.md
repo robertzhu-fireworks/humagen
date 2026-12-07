@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.268.1 -->
+## 0.268.1 (2026-12-07)
+
+### Bug Fixes
+
+- **slack**: accept verified links for private DMs (#789) ([f8a7162](https://github.com/urmzd/humagen/commit/f8a7162505a740c20e56f2aac63b9fcb086aa5c2))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.0...v0.268.1)
+
+
 <!-- sr:release 0.268.0 -->
 ## 0.268.0 (2026-12-07)
 
