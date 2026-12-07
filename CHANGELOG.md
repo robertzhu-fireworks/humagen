@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.268.0 -->
+## 0.268.0 (2026-12-07)
+
+### Features
+
+- **console**: focus Home on the composer and project skills (#785) ([edef3bb](https://github.com/urmzd/humagen/commit/edef3bb1d79d3174edd0fe9e4fc5fd5690213427))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.267.2...v0.268.0)
+
+
 <!-- sr:release 0.267.2 -->
 ## 0.267.2 (2026-12-06)
 
