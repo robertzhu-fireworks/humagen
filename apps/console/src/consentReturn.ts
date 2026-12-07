@@ -1,15 +1,21 @@
 // A consent's return leaves the address first and is held for Connections, once.
 const path = "/connections/callback";
-let held: URLSearchParams | null = null;
+type ConsentReturn = { params: URLSearchParams } | { googleSignInFailed: true };
+let held: ConsentReturn | null = null;
 
 export function takeConsentReturn(w: Window = window): void {
-  if (w.location.pathname !== path) return;
   const q = new URLSearchParams(w.location.search);
-  if (q.has("state") || q.has("code")) held = q;
+  if (w.location.pathname === "/settings/plugins" && q.get("connection_signin") === "google") {
+    held = { googleSignInFailed: true };
+    w.history.replaceState(w.history.state, "", "/settings/plugins");
+    return;
+  }
+  if (w.location.pathname !== path) return;
+  if (q.has("state") || q.has("code")) held = { params: q };
   w.history.replaceState(w.history.state, "", "/connections");
 }
 
-export function consentReturn(): URLSearchParams | null {
+export function consentReturn(): ConsentReturn | null {
   if (!held) takeConsentReturn();
   const out = held;
   held = null;

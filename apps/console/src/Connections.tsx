@@ -483,10 +483,14 @@ export function Connections({
     if (!back) return;
     callbackStarted.current = true;
     const provider = sessionStorage.getItem("humagen.connection.provider");
-    const nonce = back.get("state");
-    const code = back.get("code");
-    const installation = back.get("installation_id") ?? undefined;
     sessionStorage.removeItem("humagen.connection.provider");
+    if ("googleSignInFailed" in back) {
+      setProblem(defaultCopy.plugins.googleSignInFailed);
+      return;
+    }
+    const nonce = back.params.get("state");
+    const code = back.params.get("code");
+    const installation = back.params.get("installation_id") ?? undefined;
     if (!provider || !nonce || !code) {
       // A return this tab cannot complete still ends the consent it names,
       // by its state alone.

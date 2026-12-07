@@ -12,10 +12,32 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/oauth2"
+
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/connectionauth"
 )
+
+func TestGoogleCredentialSignInRequestsAuthenticationTime(t *testing.T) {
+	cfg := oauth2.Config{Endpoint: oauth2.Endpoint{AuthURL: googleOIDCIssuer + "/o/oauth2/v2/auth"}}
+	u, err := url.Parse(cfg.AuthCodeURL("state", credentialLoginOptions(googleOIDCIssuer)...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	if q.Get("prompt") != "select_account" || q.Has("max_age") {
+		t.Fatal("Google sign-in must use the supported account chooser")
+	}
+	var claims struct {
+		IDToken map[string]struct {
+			Essential bool
+		} `json:"id_token"`
+	}
+	if err := json.Unmarshal([]byte(q.Get("claims")), &claims); err != nil || !claims.IDToken["auth_time"].Essential {
+		t.Fatal("Google sign-in must require the authentication time claim")
+	}
+}
 
 func TestOAuthEnrollmentRequiresFreshPrimarySignIn(t *testing.T) {
 	var exchanges atomic.Int32

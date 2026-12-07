@@ -2338,6 +2338,7 @@ var copyKeyList = []string{
 	"plugins.families.work.title",
 	"plugins.families.yours.lede",
 	"plugins.families.yours.title",
+	"plugins.googleSignInFailed",
 	"plugins.installed",
 	"plugins.kinds",
 	"plugins.lede",

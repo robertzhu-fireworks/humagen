@@ -3878,6 +3878,8 @@ export const defaultCopy = {
     noMatch: "No plugin matches that search.",
     noneInstalled: "You have not added any plugins yet. Add one from the catalog.",
     mcps: "MCPs",
+    googleSignInFailed:
+      "Google did not verify a fresh sign-in. Sign out of Google in this browser. Then choose Connect and sign in to the same Google account.",
     /** Who you are on GitHub and Slack, linked by signing in there. */
     accounts: {
       title: "Connected accounts",

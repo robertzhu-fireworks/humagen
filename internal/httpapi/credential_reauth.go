@@ -5,9 +5,30 @@ import (
 	"net/url"
 	"time"
 
+	"golang.org/x/oauth2"
+
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/connectionauth"
 )
+
+const googleOIDCIssuer = "https://accounts.google.com"
+
+func credentialLoginOptions(issuer string) []oauth2.AuthCodeOption {
+	if issuer == googleOIDCIssuer {
+		// Google reports when the user last authenticated if the app requests
+		// the claim. It cannot force reauthentication from an OIDC request.
+		return []oauth2.AuthCodeOption{
+			oauth2.SetAuthURLParam("prompt", "select_account"),
+			oauth2.SetAuthURLParam("claims", googleAuthTimeClaim),
+		}
+	}
+	return []oauth2.AuthCodeOption{
+		oauth2.SetAuthURLParam("max_age", "0"),
+		oauth2.SetAuthURLParam("prompt", "login"),
+	}
+}
+
+const googleAuthTimeClaim = `{"id_token":{"auth_time":{"essential":true}}}`
 
 // credentialConsent authorizes exactly one downstream callback in its
 // original session. The state and destination came from the provider manager.
