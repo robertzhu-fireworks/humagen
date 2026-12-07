@@ -3486,7 +3486,15 @@ Evidence: `go test -race ./pkg/threads ./pkg/approve ./internal/platform
 test` (`approval-toggle.dom.test.tsx`, `ui.test.tsx`). Not run:
 `pnpm validate:slack`, which needs the Slack bench, and a screen check.
 
-### Focused mobile composer and approval for one reply
+### Focused Home composer and approval for one reply
+
+- On desktop, the greeting sits in the space above the prompt. New places the
+  prompt at the lower edge of the first view. Project, available environment
+  and repositories open their existing setup panes from the composer's left edge.
+- Skills opens a searchable list for the selected project. Typing a slash opens
+  command completion above the dock. Choosing a skill adds its command to
+  the editable draft. Skills already in the draft and the four-skill limit
+  are respected by both entry points.
 
 - On phones, Home gives the greeting and composer the first screen. Home updates
   remain below it, and environment and repository shortcuts open the same pickers
@@ -3510,7 +3518,8 @@ recommendation scenario in `home-runs.dom.test.tsx`,
 `TestMessageApprovalOverrideHoldsToolActionsInAnAutoSession`, the
 one-message approval test in `chat.dom.test.tsx`, the repository picker in
 `session-setup.dom.test.tsx`, and the `new`, `home-next-actions` and
-`session-reply-approval` Chromium fixtures.
+`session-reply-approval` Chromium fixtures. The `home-skills` screen
+checks keyboard selection, a duplicate selection and a draft that stays unsent.
 
 ### DES-081: Goal-first agents, a home and grouped settings
 

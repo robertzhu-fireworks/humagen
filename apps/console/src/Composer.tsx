@@ -129,8 +129,7 @@ export type ComposerSeed =
  * nothing around it moves.
  */
 export const floatNote =
-  // Over the bar where it sits at the foot of a page; under it on Home's wide layout, where the greeting is above.
-  "absolute right-2 bottom-full left-2 z-(--aui-z-popover) mb-1 rounded-aui border border-aui-border bg-aui-surface px-3 py-2 text-aui-xs text-aui-muted shadow-lg md:[.humagen-home_&]:top-full md:[.humagen-home_&]:bottom-auto md:[.humagen-home_&]:mt-1 md:[.humagen-home_&]:mb-0";
+  "absolute right-2 bottom-full left-2 z-(--aui-z-popover) mb-1 rounded-aui border border-aui-border bg-aui-surface px-3 py-2 text-aui-xs text-aui-muted shadow-lg";
 
 export function Composer({
   queue,
@@ -249,8 +248,14 @@ export function Composer({
     ) => ReactNode;
     shortcuts?: readonly ComposerShortcut[];
     chips?: ReactNode;
-    /** Mobile shortcuts into the same setup panes as +. */
-    context?: readonly { pane: string; label: string; value: string; icon: ReactNode }[];
+    /** Shortcuts into the same setup panes as +. */
+    context?: readonly {
+      pane: string;
+      label: string;
+      value: string;
+      icon: ReactNode;
+      desktopOnly?: boolean;
+    }[];
   };
 }) {
   const [value, setValue] = useState("");
@@ -794,16 +799,18 @@ export function Composer({
         </Modal>
       )}
       {!!plus?.context?.length && (
-        <div className="flex flex-wrap gap-2 md:hidden">
-          {plus.context.map(({ pane, label, value, icon }) => (
+        <div
+          className={`flex flex-wrap gap-2 md:gap-1 ${plus.context.every((item) => item.desktopOnly) ? "max-md:hidden" : ""}`}
+        >
+          {plus.context.map(({ pane, label, value, icon, desktopOnly }) => (
             <button
               key={pane}
               type="button"
-              data-composer-context
-              aria-label={`${label}: ${value}`}
+              data-composer-context={pane}
+              aria-label={label === value ? label : `${label}: ${value}`}
               aria-haspopup="dialog"
               aria-expanded={menu && menuPane === pane}
-              className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-aui-border px-3 text-aui-xs text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
+              className={`${desktopOnly ? "hidden md:inline-flex" : "inline-flex"} min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-aui-border px-3 text-aui-xs text-aui-muted hover:bg-aui-hover hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent md:min-h-8 pointer-coarse:min-h-11`}
               onClick={(event) =>
                 menu && menuPane === pane ? closeMenu() : showMenu(pane, event.currentTarget)
               }
@@ -858,7 +865,7 @@ export function Composer({
             role="listbox"
             aria-label={defaultCopy.threads.commands}
             style={{ maxHeight: listAt.max }}
-            className={`absolute right-2 left-2 z-(--aui-z-popover) overflow-y-auto rounded-aui border border-aui-border bg-aui-surface p-1 shadow-lg ${listAt.up ? "bottom-full mb-1 md:[.humagen-home_&]:top-full md:[.humagen-home_&]:bottom-auto md:[.humagen-home_&]:mt-1 md:[.humagen-home_&]:mb-0" : "top-full mt-1"}`}
+            className={`absolute right-2 left-2 z-(--aui-z-popover) overflow-y-auto rounded-aui border border-aui-border bg-aui-surface p-1 shadow-lg ${listAt.up ? "bottom-full mb-1" : "top-full mt-1"}`}
           >
             {commands.map((c, i) => (
               <li
@@ -896,7 +903,7 @@ export function Composer({
             role="listbox"
             aria-label={tags.label}
             style={{ maxHeight: listAt.max }}
-            className={`absolute right-2 left-2 z-(--aui-z-popover) overflow-y-auto rounded-aui border border-aui-border bg-aui-surface p-1 shadow-lg ${listAt.up ? "bottom-full mb-1 md:[.humagen-home_&]:top-full md:[.humagen-home_&]:bottom-auto md:[.humagen-home_&]:mt-1 md:[.humagen-home_&]:mb-0" : "top-full mt-1"}`}
+            className={`absolute right-2 left-2 z-(--aui-z-popover) overflow-y-auto rounded-aui border border-aui-border bg-aui-surface p-1 shadow-lg ${listAt.up ? "bottom-full mb-1" : "top-full mt-1"}`}
           >
             {shown.map((o, i) => (
               <li

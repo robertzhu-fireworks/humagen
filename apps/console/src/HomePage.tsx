@@ -130,10 +130,10 @@ export function HomePage({
   return (
     <section
       aria-label="New session"
-      className="humagen-home aui-scroll humagen-fade relative min-h-0 flex-1 overflow-y-auto md:pb-8"
+      className="humagen-home aui-scroll humagen-fade relative min-h-0 flex-1 overflow-y-auto"
     >
-      <div className="humagen-home-layout mx-auto flex w-full max-w-2xl flex-col">
-        <div className="humagen-home-stage contents">
+      <div className="humagen-home-layout mx-auto flex w-full max-w-2xl flex-col md:max-w-3xl">
+        <div className="humagen-home-stage">
           {banner && <AnnouncementBanner announcement={banner} />}
           <div className="humagen-home-greeting flex flex-col items-center justify-center gap-4 px-4 pb-7">
             {branding && (
@@ -141,7 +141,7 @@ export function HomePage({
                 <BrandMark branding={branding} size={44} motion={sending ? "thinking" : "idle"} />
               </span>
             )}
-            <h1 className="humagen-display text-balance text-center text-[clamp(1.5rem,3vw,2rem)] font-medium leading-tight text-aui-fg">
+            <h1 className="humagen-display text-balance text-center text-[clamp(1.5rem,3vw,2.25rem)] font-medium leading-tight text-aui-fg">
               {greeting}
             </h1>
             {canRun && onSuggestion && (

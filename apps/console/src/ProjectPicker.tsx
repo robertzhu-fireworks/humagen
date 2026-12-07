@@ -5,6 +5,8 @@ import { ApiError, api, type ProjectKindSpec, type ProjectView } from "./api.ts"
 import { above, kindWord, matches, titleOf } from "./projects.ts";
 import { button, field, Label, Problem, primary, SearchField } from "./ui.tsx";
 
+export { projectLabel } from "./projects.ts";
+
 const words = defaultCopy.projects;
 const choice =
   "flex min-h-11 w-full items-center gap-3 rounded-aui px-2.5 py-2 text-left text-aui-sm text-aui-fg hover:bg-aui-hover focus-visible:outline-2 focus-visible:outline-aui-accent aria-pressed:bg-aui-hover";
@@ -261,28 +263,4 @@ export function ProjectChoices({
       )}
     </div>
   );
-}
-
-/**
- * Where a new session is filed, in words: the project's title, "Personal"
- * for the person's own, or the workspace, and its channel when not general.
- */
-export function projectLabel(
-  value: string | null,
-  projects: ProjectView[] | null,
-  personalProject?: string,
-  channel?: string,
-): string {
-  const chosen = value ? projects?.find((project) => project.name === value) : undefined;
-  const project =
-    value === null
-      ? "Select project"
-      : value === ""
-        ? words.companyName
-        : value === personalProject
-          ? words.personalTitle
-          : chosen
-            ? titleOf(chosen)
-            : value;
-  return channel && channel !== "general" ? `${project} / #${channel}` : project;
 }

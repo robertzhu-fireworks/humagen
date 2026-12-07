@@ -4707,6 +4707,7 @@ export const defaultCopy = {
       channelsFailed: "Channels could not be loaded.",
       noChannels: "No channels are available in this project.",
       retry: "Try Again",
+      skills: "Skills",
       findSkill: "Find a skill",
       skillsLoading: "Loading skills",
       skillsFailed: "Skills could not be loaded.",

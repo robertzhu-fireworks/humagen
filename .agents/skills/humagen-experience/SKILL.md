@@ -33,6 +33,18 @@ and the [Spec](../../../docs/reference/spec.md) when exposing capabilities to
 agents. Check each direction of the integration. A connector that gives
 Humagen access to a tool does not imply Humagen exports that tool.
 
+## Review a workspace reference
+
+- Separate session scope (project, environment, repositories) from actions that
+  edit a draft. Show effective scope using the same pickers as the composer.
+- Give discovery controls a real destination. Mentions address people and agents.
+  Skills add reusable procedures to the draft. Coordinator recommendations open
+  their source with an editable reply. Preserve permissions at each entry point.
+- Keep the first screen about starting or resuming work. Show one compact
+  recommendation preview and reveal evidence on request. Use Humagen's own mark,
+  type and spacing across both themes. Test when a short screen or open pane
+  leaves less room for pickers.
+
 ## Verify the result
 
 - Check the first screen for one main action and one piece of evidence. Remove

@@ -748,6 +748,7 @@ var copyKeyList = []string{
 	"chat.picker.repos",
 	"chat.picker.reposLoading",
 	"chat.picker.retry",
+	"chat.picker.skills",
 	"chat.picker.skillsFailed",
 	"chat.picker.skillsLoading",
 	"chat.placeholder",

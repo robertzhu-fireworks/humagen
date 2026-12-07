@@ -298,8 +298,36 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
       act: async (page) => {
         await composer(page).waitFor();
         const width = page.viewportSize()?.width ?? 0;
-        if (width >= 768) return;
-        const shortcut = page.locator("[data-composer-context]").first();
+        await page.evaluate(() => document.fonts.ready);
+        if (width >= 768) {
+          const project = page.getByRole("button", { name: /^Project:/ });
+          await project.waitFor();
+          const greeting = await page.getByRole("heading", { level: 1 }).boundingBox();
+          const form = await page.getByRole("form", { name: "Message" }).boundingBox();
+          const stage = await page.locator(".humagen-home-stage").boundingBox();
+          assert.ok(greeting && form && stage);
+          assert.ok(stage.y + stage.height - form.y - form.height < 96, "The prompt is docked");
+          assert.ok(
+            form.y - greeting.y - greeting.height > 40,
+            "The greeting has room above the dock",
+          );
+          assert.ok(Math.abs(greeting.x + greeting.width / 2 - form.x - form.width / 2) <= 1);
+          await page
+            .getByRole("button", { name: defaultCopy.chat.picker.skills, exact: true })
+            .waitFor();
+          await project.click();
+          const pane = page.getByRole("dialog", { name: defaultCopy.chat.menu });
+          await pane.waitFor();
+          const paneBounds = await pane.boundingBox();
+          const scopeBounds = await project.boundingBox();
+          assert.ok(
+            paneBounds && scopeBounds && paneBounds.y + paneBounds.height <= scopeBounds.y + 1,
+          );
+          await project.click();
+          await pane.waitFor({ state: "hidden" });
+          return;
+        }
+        const shortcut = page.locator("[data-composer-context]:visible").first();
         await shortcut.waitFor();
         const bounds = await shortcut.boundingBox();
         const form = await page.getByRole("form", { name: "Message" }).boundingBox();
@@ -325,6 +353,68 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
             Math.abs(control.offset) <= 1,
             `${control.name} is ${control.offset}px off center`,
           );
+      },
+    },
+    {
+      name: "home-skills",
+      path: "/",
+      act: async (page) => {
+        const field = composer(page);
+        await field.waitFor();
+        await page.route("**/api/skills?**", (route) =>
+          route.fulfill({
+            json: {
+              skills: [
+                {
+                  name: "review-change",
+                  description: "Check a change before publishing",
+                  from: "",
+                },
+              ],
+            },
+          }),
+        );
+        await page.reload();
+        await field.fill("Review this draft");
+        const picker = page.getByRole("dialog", { name: defaultCopy.chat.menu });
+        const skills = defaultCopy.chat.picker.skills;
+        if ((page.viewportSize()?.width ?? 0) >= 768) {
+          const trigger = page.getByRole("button", { name: skills, exact: true });
+          await trigger.click();
+          await picker
+            .getByRole("searchbox", { name: defaultCopy.chat.picker.findSkill })
+            .waitFor();
+          const [menuBounds, triggerBounds] = await Promise.all([
+            picker.boundingBox(),
+            trigger.boundingBox(),
+          ]);
+          assert.ok(
+            menuBounds && triggerBounds && menuBounds.x + menuBounds.width >= triggerBounds.x,
+          );
+        } else {
+          await page.getByRole("button", { name: defaultCopy.chat.plus, exact: true }).click();
+          await picker.getByRole("button", { name: skills, exact: true }).click();
+        }
+        const search = picker.getByRole("searchbox", { name: defaultCopy.chat.picker.findSkill });
+        await search.fill("change");
+        await search.press("Enter");
+        await page.waitForFunction(
+          () =>
+            (document.getElementById("composer-input") as HTMLTextAreaElement)?.value ===
+            "/review-change Review this draft",
+        );
+        assert.equal(new URL(page.url()).pathname, "/");
+        await field.fill("/review-change Review this draft /");
+        await field.press("End");
+        const command = page.getByRole("option", { name: /review-change/ });
+        await command.waitFor();
+        assert.equal(await command.getAttribute("aria-disabled"), "true");
+        const bounds = await command.boundingBox();
+        const composerBounds = await field.boundingBox();
+        assert.ok(
+          bounds && composerBounds && bounds.y < composerBounds.y,
+          "Commands open above the dock",
+        );
       },
     },
     {

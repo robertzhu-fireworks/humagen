@@ -7,12 +7,14 @@ import {
   MessageSquareIcon,
   ProjectIcon,
   SettingsIcon,
+  ZapIcon,
 } from "@humagen/renderweb";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import type { ProjectView } from "./api.ts";
 import type { Attached } from "./attachments.ts";
 import { AUTO } from "./availability.ts";
 import type { Starter } from "./Chat.tsx";
+import { MAX_SKILLS, skillsIn } from "./commands.ts";
 import type { HelpSuggestion } from "./FindHelp.tsx";
 import { FindHelp } from "./FindHelp.tsx";
 import { attachmentRow, ComposerPaneMenu, type PaneMenuRow, paneMenuRow } from "./PaneMenu.tsx";
@@ -75,7 +77,7 @@ export interface SetupChoice {
   hint?: string;
   /** A mark ahead of the label, such as an agent's. */
   mark?: ReactNode;
-  checked: boolean;
+  checked?: boolean;
   /** It is listed but cannot be picked now. */
   disabled?: boolean;
 }
@@ -109,6 +111,7 @@ export function SetupChoices({
   name,
   choices,
   multi = false,
+  actions = false,
   search,
   loading,
   empty,
@@ -119,6 +122,7 @@ export function SetupChoices({
   /** Null while they load. */
   choices: SetupChoice[] | null;
   multi?: boolean;
+  actions?: boolean;
   search?: { label: string; none: string };
   loading?: string;
   /** What the picker says when there is nothing to choose. */
@@ -161,15 +165,19 @@ export function SetupChoices({
           {search?.none}
         </p>
       ) : (
-        <div role={multi ? "group" : "radiogroup"} aria-label={name} className="flex flex-col">
+        <div
+          role={multi || actions ? "group" : "radiogroup"}
+          aria-label={name}
+          className="flex flex-col"
+        >
           {shown.map((c) => (
             <button
               key={c.id}
               type="button"
-              role={multi ? "checkbox" : "radio"}
-              aria-checked={c.checked}
+              role={actions ? undefined : multi ? "checkbox" : "radio"}
+              aria-checked={actions ? undefined : c.checked}
               aria-disabled={c.disabled || undefined}
-              data-pane-item="choice"
+              data-pane-item={actions ? "action" : "choice"}
               data-setup-choice={c.id}
               className={`${paneMenuRow} aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-transparent`}
               onClick={() => {
@@ -183,11 +191,13 @@ export function SetupChoices({
                 </span>
                 {c.hint && <span className="truncate text-aui-xs text-aui-muted">{c.hint}</span>}
               </span>
-              <CheckIcon
-                size={16}
-                aria-hidden
-                className={`shrink-0 text-aui-fg ${c.checked ? "" : "invisible"}`}
-              />
+              {!actions && (
+                <CheckIcon
+                  size={16}
+                  aria-hidden
+                  className={`shrink-0 text-aui-fg ${c.checked ? "" : "invisible"}`}
+                />
+              )}
             </button>
           ))}
         </div>
@@ -220,6 +230,7 @@ export function SettingsMenu({
   connectHref,
   maxRepos = 10,
   prompts,
+  skills,
   initialPane,
   settings = [],
   onAttach,
@@ -230,6 +241,12 @@ export function SettingsMenu({
   initialPane?: string;
   settings?: PaneMenuRow[];
   prompts?: { items: Starter[]; choose: (item: Starter) => void };
+  skills?: {
+    items: { name: string; description?: string }[] | null;
+    failed: boolean;
+    draft: string;
+    choose: (name: string) => void;
+  };
   onAttach: () => void;
   onAttachSaved?: (file: Attached) => void;
   onLeave?: () => void;
@@ -453,6 +470,41 @@ export function SettingsMenu({
             },
           }),
     });
+
+  if (skills) {
+    const selected = skillsIn(skills.draft, skills.items?.map(({ name }) => name) ?? []);
+    rows.splice(1, 0, {
+      id: "skills",
+      label: c.picker.skills,
+      icon: <ZapIcon size={16} className="shrink-0 text-aui-muted" />,
+      pane: {
+        title: c.picker.skills,
+        body: (
+          <SetupChoices
+            name={c.picker.skills}
+            actions
+            search={{ label: c.picker.findSkill, none: c.picker.noSkillMatch }}
+            loading={c.picker.skillsLoading}
+            empty={skills.failed ? c.picker.skillsFailed : c.picker.noSkills}
+            choices={
+              skills.items?.map(({ name, description }) => {
+                const why = selected.includes(name)
+                  ? defaultCopy.threads.commandNamed
+                  : selected.length >= MAX_SKILLS
+                    ? defaultCopy.threads.commandLimit(MAX_SKILLS)
+                    : undefined;
+                return { id: name, label: `/${name}`, hint: why ?? description, disabled: !!why };
+              }) ?? null
+            }
+            onPick={(name) => {
+              skills.choose(name);
+              onClose();
+            }}
+          />
+        ),
+      },
+    });
+  }
 
   if (prompts) {
     rows.push({
