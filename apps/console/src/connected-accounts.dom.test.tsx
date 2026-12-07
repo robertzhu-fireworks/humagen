@@ -233,7 +233,10 @@ test("a failed Google sign-in returns to Plugins and keeps Slack ready to retry"
   takeConsentReturn(window);
   render(<Connections />);
   await screen.findByRole("button", { name: "Connect Slack" });
-  assert.match(screen.getByRole("alert").textContent ?? "", /Google did not verify a fresh sign-in/);
+  assert.match(
+    screen.getByRole("alert").textContent ?? "",
+    /Google did not verify a fresh sign-in/,
+  );
   assert.equal(window.location.pathname, "/settings/plugins");
   assert.equal(window.location.search, "");
   assert.equal(sessionStorage.getItem("humagen.connection.provider"), null);

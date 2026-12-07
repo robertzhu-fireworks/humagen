@@ -752,8 +752,9 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         ["settings-accounts", false, false],
         ["settings-accounts-needs-grant", true, false],
         ["settings-accounts-linked-needs-grant", true, true],
+        ["settings-accounts-google-sign-in-failed", false, false, true],
       ] as const
-    ).map(([name, needsGrant, linked]) => ({
+    ).map(([name, needsGrant, linked, googleSignInFailed]) => ({
       name,
       path: "/settings/plugins",
       act: async (page: Page) => {
@@ -791,7 +792,15 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
           const rest = presets.filter((p) => p.id !== "github-account" && p.id !== "slack-account");
           await route.fulfill({ response, json: [github, slack, ...rest] });
         });
-        await page.reload();
+        if (googleSignInFailed) {
+          await page.goto(new URL("/settings/plugins?connection_signin=google", page.url()).href);
+          await page
+            .getByRole("alert")
+            .filter({ hasText: defaultCopy.plugins.googleSignInFailed })
+            .waitFor();
+        } else {
+          await page.reload();
+        }
         await page.getByRole("list", { name: "Connected accounts", exact: true }).waitFor();
       },
     })),
