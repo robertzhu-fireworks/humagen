@@ -11,6 +11,7 @@ import (
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
+	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/threads"
@@ -69,6 +70,13 @@ func (p *Platform) StartSurfaceSession(ctx context.Context, who auth.Principal, 
 	if err := sf.Validate(); err != nil {
 		return SessionView{}, false, err
 	}
+	var personal projects.Project
+	if p.cfg.RequirePrimaryPerson {
+		in.ActAs, personal, err = p.primarySlackDM(who, c, ref, in.ActAs)
+		if err != nil {
+			return SessionView{}, false, err
+		}
+	}
 	post := MessageInput{Text: in.Text, ActAs: in.ActAs, Surface: &ref, PostOnly: in.PostOnly, ForceAsk: in.ForceAsk, heard: in.Listen}
 	person, err := p.poster(who, in.ActAs)
 	if err != nil {
@@ -81,6 +89,9 @@ func (p *Platform) StartSurfaceSession(ctx context.Context, who auth.Principal, 
 	if th, ok, err := p.Threads.BySurface(who.Tenant, sf); err != nil {
 		return SessionView{}, false, err
 	} else if ok {
+		if personal.Name != "" && !privateSlackDMThread(th, personal.Name, person.Subject) {
+			return SessionView{}, false, fmt.Errorf("%w: start a new direct message to file it in your personal project", ErrForbidden)
+		}
 		if th.Session == nil {
 			return SessionView{}, false, ErrSurfaceThreadBeforeSessions
 		}
@@ -127,9 +138,12 @@ func (p *Platform) StartSurfaceSession(ctx context.Context, who auth.Principal, 
 	if in.Listen {
 		return SessionView{}, false, ErrNotListening
 	}
-	at, err := p.filedAt(who.Tenant, c, ref.Channel)
-	if err != nil {
-		return SessionView{}, false, err
+	at := filing{project: personal.Name, channel: projects.General, vis: threads.Private}
+	if personal.Name == "" {
+		at, err = p.filedAt(who.Tenant, c, ref.Channel)
+		if err != nil {
+			return SessionView{}, false, err
+		}
 	}
 	owner := p.entryFor(ctx, who.Tenant, at.project, p.Seer(person).Agent)
 	if owner == "" {
@@ -181,6 +195,9 @@ func (p *Platform) StartSurfaceSession(ctx context.Context, who auth.Principal, 
 	// client, and nothing of the message is kept on it.
 	if err := surfaceRoot(th, sf); err != nil {
 		return SessionView{}, false, err
+	}
+	if personal.Name != "" && !privateSlackDMThread(th, personal.Name, person.Subject) {
+		return SessionView{}, false, ErrForbidden
 	}
 	if !started {
 		// Another message started the root first: who may post is checked
@@ -258,12 +275,20 @@ func (p *Platform) surfacePost(ctx context.Context, who auth.Principal, th threa
 		return SessionView{}, err
 	}
 	p.retitleAfterGreeting(ctx, who.Tenant, th, text, false)
-	posted, err := p.PostMessage(ctx, who, th.ID, in)
+	posted, err := p.PostMessage(withSlackDM(ctx, in.ActAs), who, th.ID, in)
 	if err != nil {
 		return SessionView{}, err
 	}
-	view, err := p.ReadSession(ctx, who, th.ID, "", "", false)
 	sp := sessionPosted(posted)
+	if in.ActAs != nil && in.ActAs.slackDM != nil {
+		return SessionView{
+			SessionSummary: p.sessionSummary(reader, th),
+			Thread:         p.ShowThread(who.Tenant, p.Seer(reader).Thread(th)),
+			Messages:       []SessionMessage{}, Children: []SessionSummary{}, Links: []session.Link{},
+			People: []threads.Participant{}, Posted: &sp,
+		}, nil
+	}
+	view, err := p.ReadSession(ctx, who, th.ID, "", "", false)
 	view.Posted = &sp
 	return view, err
 }

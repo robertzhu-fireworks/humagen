@@ -113,7 +113,15 @@ func (p *Platform) pinRunContext(ctx context.Context, tag event.Envelope, edge c
 		if err != nil {
 			return tag, err
 		}
-		if err := p.requireRunPerson(ctx, tag.Tenant, parent.Person, wire.Origin(tag), runs.ClientOf(tag)); err != nil {
+		client := runs.ClientOf(tag)
+		if parent.SlackDM != nil {
+			root, err := p.runOfTag(tag.Tenant, edge.Root)
+			if err != nil {
+				return tag, ErrForbidden
+			}
+			client = root.Client
+		}
+		if err := p.requireRunPerson(ctx, tag.Tenant, parent.Person, wire.Origin(tag), client, project, parent.SlackDM); err != nil {
 			return tag, err
 		}
 		own, err := p.resolveSettings(tag.Tenant, project, within, parent.Person)
@@ -123,13 +131,15 @@ func (p *Platform) pinRunContext(ctx context.Context, tag event.Envelope, edge c
 		c = parent.Narrow(own.Ceilings)
 	} else {
 		person := p.operationTagPerson(tag, edge)
-		if err := p.requireRunPerson(ctx, tag.Tenant, person, wire.Origin(tag), runs.ClientOf(tag)); err != nil {
+		grant, _ := ctx.Value(slackDMKey{}).(*runctx.SlackDM)
+		if err := p.requireRunPerson(ctx, tag.Tenant, person, wire.Origin(tag), runs.ClientOf(tag), project, grant); err != nil {
 			return tag, err
 		}
 		var err error
 		if c, err = p.newRunContext(tag.Tenant, project, within, person); err != nil {
 			return tag, err
 		}
+		c.SlackDM = grant
 	}
 	var err error
 	wire.EditMeta(&tag, func(m map[string]string) {
@@ -144,8 +154,17 @@ func (p *Platform) pinRunContext(ctx context.Context, tag event.Envelope, edge c
 
 // requireRunPerson applies the same identity rule at admission and when a
 // worker resumes durable work created under an earlier deployment policy.
-func (p *Platform) requireRunPerson(ctx context.Context, tenant, person, origin, client string) error {
-	if !p.cfg.RequirePrimaryPerson || person == "" {
+func (p *Platform) requireRunPerson(ctx context.Context, tenant, person, origin, client, project string, grant *runctx.SlackDM) error {
+	if !p.cfg.RequirePrimaryPerson {
+		return nil
+	}
+	if grant != nil {
+		if origin == runs.OriginGitHub {
+			return ErrForbidden
+		}
+		return p.checkSlackDMRun(tenant, person, project, client, grant)
+	}
+	if person == "" {
 		return nil
 	}
 	if origin == runs.OriginGitHub || origin == runs.OriginSlack || client != "" {
@@ -176,14 +195,21 @@ func (p *Platform) checkTurnPerson(ctx context.Context, req runtime.Request, tag
 			return fmt.Errorf("%w: the child run cannot change its person", ErrForbidden)
 		}
 		person = rootPerson
-		if err := p.requireRunPerson(ctx, req.Tenant, person, root.Origin, root.Client); err != nil {
+		rootContext, _, err := runctx.Of(wire.Meta(root.Tag()))
+		if err != nil {
 			return err
+		}
+		if err := p.requireRunPerson(ctx, req.Tenant, person, root.Origin, root.Client, root.Project, rootContext.SlackDM); err != nil {
+			return err
+		}
+		if rootContext.SlackDM != nil {
+			return nil
 		}
 	} else if person == "" && req.RunID != "" {
 		// Older turns can carry the person only in the run ledger.
 		_, person = p.operationPlace(req)
 	}
-	return p.requireRunPerson(ctx, req.Tenant, person, req.Origin, req.Meta[runs.MetaClient])
+	return p.requireRunPerson(ctx, req.Tenant, person, req.Origin, req.Meta[runs.MetaClient], req.Meta[runs.MetaProject], c.SlackDM)
 }
 
 func (p *Platform) personContext(tenant, person string) (personctx.Context, error) {

@@ -21,6 +21,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/personctx"
@@ -42,6 +43,14 @@ const maxPinned = personctx.MaxPinnedBytes + 64<<10
 // its digest.
 var ErrInvalid = errors.New("runctx: invalid")
 
+// SlackDM is the verified account that authorized a personal Slack run.
+type SlackDM struct {
+	Client   string    `json:"client"`
+	Team     string    `json:"team"`
+	User     string    `json:"user"`
+	LinkedAt time.Time `json:"linked_at"`
+}
+
 // Context is what a run was admitted with.
 type Context struct {
 	// Person is the subject whose settings and limits apply. Called runs
@@ -55,7 +64,8 @@ type Context struct {
 	// allow. Never nil.
 	ToolServers []personctx.ToolServer `json:"tool_servers"`
 	// Memory names the person's memory volume.
-	Memory string `json:"memory,omitempty"`
+	Memory  string   `json:"memory,omitempty"`
+	SlackDM *SlackDM `json:"slack_dm,omitempty"`
 }
 
 // New is the context a run acting for person gets from its resolved
@@ -79,7 +89,7 @@ func New(person string, resolved settings.Resolved, own personctx.Context) Conte
 // A called run acts for nobody, so it inherits neither personal tool servers
 // nor the person's memory volume.
 func (c Context) Narrow(by settings.Ceilings) Context {
-	return Context{Person: c.Person, Settings: c.Settings.Narrow(by), ToolServers: []personctx.ToolServer{}}
+	return Context{Person: c.Person, Settings: c.Settings.Narrow(by), ToolServers: []personctx.ToolServer{}, SlackDM: c.SlackDM}
 }
 
 func (c Context) encode() ([]byte, error) {
