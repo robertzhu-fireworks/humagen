@@ -1152,7 +1152,7 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request, who auth.Princip
 	if !allowed {
 		return
 	}
-	if !(delivery && person.Kind == auth.Machine) && !s.P.Seer(person).Run(run) {
+	if (!delivery || person.Kind != auth.Machine) && !s.P.Seer(person).Run(run) {
 		notFound(w)
 		return
 	}
