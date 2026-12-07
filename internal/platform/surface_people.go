@@ -15,8 +15,8 @@ import (
 
 // Whom a GitHub or Slack user acts for.
 //
-// Only deployments without primary sign-in accept a surface identity as a
-// run principal. A primary deployment retains links as account metadata.
+// Primary sign-in leaves general surface impersonation disabled. The embedded
+// Slack app has a dedicated linked-account path for personal direct messages.
 // In legacy mode a surface user acts for the person who linked them, in that workspace
 // (Accounts): a GitHub user by their numeric user id, which a rename does
 // not change, and a Slack user by their user id in a team. A client's people

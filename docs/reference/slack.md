@@ -55,6 +55,15 @@ client of the workspace serves its team and its person is still in the
 workspace's directory; a link that fails either check acts for nobody, and
 the map is not read in its place.
 
+With primary sign-in, send a direct message to the embedded Humagen app after
+linking your Slack account. The app starts the conversation in your Personal
+project. The matching Slack team and linked user, the active Humagen account,
+and its permission to start runs are checked again when work runs. If an older
+thread is outside your Personal project, start a new DM. Personal requests from
+channels and acting on approval buttons require the signed-in console.
+
+The table below describes deployments without primary sign-in.
+
 | Entry | A linked or mapped person | Anyone else |
 |---|---|---|
 | A direct message, a mention in any channel, a reply that mentions the app | Asks as themselves (`act_as`) | Told privately, nothing posted or run |

@@ -20,6 +20,7 @@ import (
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/inbox"
 	"github.com/urmzd/humagen/pkg/projects"
+	"github.com/urmzd/humagen/pkg/runctx"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
 )
@@ -65,8 +66,9 @@ const (
 // Slack user of a Slack client. Only the credential the client names may use
 // it, and only for the people the client maps. Anyone else is nobody.
 type ActAs struct {
-	Client string `json:"client"`
-	User   string `json:"user"`
+	Client  string `json:"client"`
+	User    string `json:"user"`
+	slackDM *runctx.SlackDM
 }
 
 // QuestionAnswer is what a person said to a question.
@@ -863,6 +865,10 @@ func (p *Platform) answerer(who auth.Principal, as *ActAs) (inbox.Reader, string
 	c, err := p.Clients.Get(who.Tenant, as.Client)
 	if err != nil || !machineOf(c, who) {
 		return inbox.Reader{}, "", fmt.Errorf("%w: this credential does not answer for people of that client", ErrForbidden)
+	}
+	if as.slackDM != nil {
+		reader, err := p.slackDMReader(who, c, as)
+		return reader, string(c.Surface) + ":" + as.User, err
 	}
 	subject, ok := p.actsFor(c, who.Subject, as.User)
 	if !ok {

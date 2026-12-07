@@ -31,12 +31,17 @@ under Connected accounts in their settings (`/settings/connections`). A link
 records who they are on that surface: the surface's own user id beside their
 subject, in their workspace. It holds no credential.
 
-A link decides whom that GitHub or Slack user acts for in the workspace
+In a workspace without primary sign-in, a link decides whom that GitHub or Slack user acts for in the workspace
 ([GitHub](github.md#whom-a-comment-acts-for),
 [Slack](slack.md#who-can-start-a-run)). A client's `github.people` and
 `slack.people` maps are read only for a user nobody linked, so they are
 optional, and a deployment that still sets one keeps working until people
 link ([retiring the map](../guides/upgrading.md#reading-linked-accounts)).
+
+With primary sign-in, a verified Slack link lets the embedded Humagen app
+start a private run in the person's Personal project when they DM the app.
+The link must still match when a worker starts or resumes the run. A GitHub
+identity link does not grant personal run authority under primary sign-in.
 
 | Preset | Signs in with | Keeps |
 |--------|---------------|-------|
