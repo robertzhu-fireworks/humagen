@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.268.3 -->
+## 0.268.3 (2026-12-07)
+
+### Bug Fixes
+
+- **guard**: isolate workload identity token exchanges (#791) ([7db4f88](https://github.com/urmzd/humagen/commit/7db4f8861439da43a58bc2740bd248731e3dbfc6))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.2...v0.268.3)
+
+
 <!-- sr:release 0.268.2 -->
 ## 0.268.2 (2026-12-07)
 
