@@ -199,7 +199,12 @@ func (p *Platform) checkTurnPerson(ctx context.Context, req runtime.Request, tag
 		if err != nil {
 			return err
 		}
-		return p.requireRunPerson(ctx, req.Tenant, person, root.Origin, root.Client, root.Project, rootContext.SlackDM)
+		if err := p.requireRunPerson(ctx, req.Tenant, person, root.Origin, root.Client, root.Project, rootContext.SlackDM); err != nil {
+			return err
+		}
+		if rootContext.SlackDM != nil {
+			return nil
+		}
 	} else if person == "" && req.RunID != "" {
 		// Older turns can carry the person only in the run ledger.
 		_, person = p.operationPlace(req)

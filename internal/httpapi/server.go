@@ -1138,12 +1138,21 @@ func (s *Server) putRouter(w http.ResponseWriter, r *http.Request, who auth.Prin
 }
 
 func (s *Server) getRun(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	run, err := s.P.Runs.Get(who.Tenant, r.PathValue("id"))
+	if err != nil {
+		notFound(w)
+		return
+	}
+	delivery := s.P.MayDeliverSlackDM(who, run)
+	if !delivery && !s.P.Seer(who).Run(run) {
+		notFound(w)
+		return
+	}
 	person, allowed := s.actingFor(w, r, who, auth.RunsRead, "a run")
 	if !allowed {
 		return
 	}
-	run, err := s.P.Runs.Get(who.Tenant, r.PathValue("id"))
-	if err != nil || (!s.P.Seer(person).Run(run) && !s.P.MayDeliverSlackDM(person, run)) {
+	if !(delivery && person.Kind == auth.Machine) && !s.P.Seer(person).Run(run) {
 		notFound(w)
 		return
 	}
