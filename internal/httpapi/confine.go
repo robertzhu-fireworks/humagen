@@ -156,6 +156,8 @@ type runGate struct {
 	// stays, so a run in it is never waited for again. missing are runs
 	// whose record did not appear within runRecordWait.
 	recorded, missing map[string]bool
+	// A Slack host can observe only the DM run explicitly requested by id.
+	slackDM string
 }
 
 // runRecordWait is how long a stream waits for the record of a run it hears
@@ -172,7 +174,7 @@ func newRunGate(ctx context.Context, p *platform.Platform, who auth.Principal) *
 func (g *runGate) seen(run string) bool {
 	// Placement and private participants can change during a subscription. An
 	// earlier verdict must never authorize an event after that audience changes.
-	if g.p.Seer(g.who).RunID(run) {
+	if g.canRead(run) {
 		g.recorded[run] = true
 		return true
 	}
@@ -184,5 +186,16 @@ func (g *runGate) seen(run string) bool {
 		return false
 	}
 	g.recorded[run] = true
-	return g.p.Seer(g.who).RunID(run)
+	return g.canRead(run)
+}
+
+func (g *runGate) canRead(run string) bool {
+	if g.p.Seer(g.who).RunID(run) {
+		return true
+	}
+	if run == "" || run != g.slackDM {
+		return false
+	}
+	r, err := g.p.Runs.Get(g.who.Tenant, run)
+	return err == nil && g.p.MayDeliverSlackDM(g.who, r)
 }

@@ -279,8 +279,16 @@ func (p *Platform) surfacePost(ctx context.Context, who auth.Principal, th threa
 	if err != nil {
 		return SessionView{}, err
 	}
-	view, err := p.ReadSession(ctx, who, th.ID, "", "", false)
 	sp := sessionPosted(posted)
+	if in.ActAs != nil && in.ActAs.slackDM != nil {
+		return SessionView{
+			SessionSummary: p.sessionSummary(reader, th),
+			Thread:         p.ShowThread(who.Tenant, p.Seer(reader).Thread(th)),
+			Messages:       []SessionMessage{}, Children: []SessionSummary{}, Links: []session.Link{},
+			People: []threads.Participant{}, Posted: &sp,
+		}, nil
+	}
+	view, err := p.ReadSession(ctx, who, th.ID, "", "", false)
 	view.Posted = &sp
 	return view, err
 }

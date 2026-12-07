@@ -86,8 +86,11 @@ func TestPrimarySlackDMUsesOnlyTheLinkedPersonalProject(t *testing.T) {
 	if err := p.checkTurnPerson(ctx, req, run.Tag()); err != nil {
 		t.Fatalf("durable worker refused active link: %v", err)
 	}
-	if !p.Seer(who).Run(run) {
-		t.Fatal("the Slack app cannot stream its own DM run")
+	if p.Seer(who).Run(run) || !p.MayDeliverSlackDM(who, run) {
+		t.Fatal("the Slack app must use the delivery-only check for its own DM run")
+	}
+	if p.MayDeliverSlackDM(auth.Principal{Tenant: tenant, Subject: "another-app", Kind: auth.Machine}, run) {
+		t.Fatal("another app can read the DM run")
 	}
 	wrong := req
 	wrong.Meta = maps.Clone(req.Meta)
@@ -97,6 +100,9 @@ func TestPrimarySlackDMUsesOnlyTheLinkedPersonalProject(t *testing.T) {
 	}
 	if err := p.Accounts.Unlink(tenant, accounts.Slack, owner); err != nil {
 		t.Fatal(err)
+	}
+	if p.MayDeliverSlackDM(who, run) {
+		t.Fatal("the Slack app can still stream a run after unlinking")
 	}
 	if err := p.checkTurnPerson(ctx, req, run.Tag()); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("durable worker accepted a revoked link: %v", err)

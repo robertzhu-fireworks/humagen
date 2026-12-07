@@ -285,7 +285,7 @@ func (s *Server) Handlers() (public, machine http.Handler) {
 	mux.HandleFunc("GET /api/settings", s.authed(auth.AgentsRead, s.getSettings))
 	mux.HandleFunc("PUT /api/settings", s.authed(auth.AgentsWrite, s.putSettings))
 	mux.HandleFunc("PUT /api/settings/router", s.authed(auth.ClientsWrite, s.putRouter))
-	mux.HandleFunc("GET /api/runs/{id}", s.authed(auth.RunsRead, s.seenRun(s.getRun)))
+	mux.HandleFunc("GET /api/runs/{id}", s.authed(auth.RunsRead, s.getRun))
 	mux.HandleFunc("GET /api/github/source", s.authed(auth.RunsRead, s.getGitHubSource))
 	mux.HandleFunc("GET /api/github/pull", s.authed(auth.RunsRead, s.getGitHubPull))
 	mux.HandleFunc("GET /api/github/issue", s.authed(auth.RunsRead, s.getGitHubIssue))
@@ -1143,12 +1143,8 @@ func (s *Server) getRun(w http.ResponseWriter, r *http.Request, who auth.Princip
 		return
 	}
 	run, err := s.P.Runs.Get(who.Tenant, r.PathValue("id"))
-	if err == nil && !s.P.Seer(person).Run(run) {
+	if err != nil || (!s.P.Seer(person).Run(run) && !s.P.MayDeliverSlackDM(person, run)) {
 		notFound(w)
-		return
-	}
-	if err != nil {
-		s.problem(w, err)
 		return
 	}
 	ok(w, http.StatusOK, s.P.ShownRunAs(person, run))
@@ -1312,6 +1308,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request, who auth.Princip
 	// tree taken again every refresh, so a role taken away stops the next
 	// run's events within one.
 	gate := newRunGate(r.Context(), s.P, who)
+	gate.slackDM = sel.Run
 	tick := time.NewTicker(heartbeat)
 	defer tick.Stop()
 	for {

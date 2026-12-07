@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/accounts"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/inbox"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runctx"
+	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
 )
 
@@ -94,4 +96,25 @@ func withSlackDM(ctx context.Context, as *ActAs) context.Context {
 		return ctx
 	}
 	return context.WithValue(ctx, slackDMKey{}, as.slackDM)
+}
+
+// MayDeliverSlackDM authorizes only observation of the run the embedded app
+// started in this DM. The app receives no project, session, or mutation access.
+func (p *Platform) MayDeliverSlackDM(who auth.Principal, run runs.Run) bool {
+	if !p.cfg.RequirePrimaryPerson || who.Kind != auth.Machine || run.Tenant != who.Tenant ||
+		run.Parent != "" || run.Origin != runs.OriginAPI || run.Client == "" {
+		return false
+	}
+	c, err := p.Clients.Get(who.Tenant, run.Client)
+	if err != nil || !machineOf(c, who) {
+		return false
+	}
+	pinned, ok, err := runctx.Of(wire.Meta(run.Tag()))
+	if err != nil || !ok || pinned.SlackDM == nil ||
+		p.checkSlackDMRun(who.Tenant, pinned.Person, run.Project, run.Client, pinned.SlackDM) != nil {
+		return false
+	}
+	th, err := p.Threads.Get(who.Tenant, run.Thread)
+	return err == nil && th.Surface != nil && th.Surface.Client == run.Client &&
+		directMessage(th.Surface.Channel) && privateSlackDMThread(th, run.Project, pinned.Person)
 }
