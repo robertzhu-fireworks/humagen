@@ -17,7 +17,7 @@ import (
 // Network addresses, email addresses and directory handles never identify a binding.
 // The first concurrent request that commits chooses the ID for every replica.
 func (s *Store) SignIn(ctx context.Context, tenant, issuer, subject string) (string, error) {
-	if tenant == "" || issuer == "" || subject == "" || strings.ContainsFunc(issuer, unicode.IsControl) || strings.ContainsFunc(subject, unicode.IsControl) {
+	if !validSignIn(tenant, issuer, subject) {
 		return "", ErrInvalid
 	}
 	key := signInKey(issuer, subject)
@@ -55,6 +55,35 @@ func (s *Store) SignIn(ctx context.Context, tenant, issuer, subject string) (str
 		return "", err
 	}
 	return personID, nil
+}
+
+func validSignIn(tenant, issuer, subject string) bool {
+	return tenant != "" && issuer != "" && subject != "" &&
+		!strings.ContainsFunc(issuer, unicode.IsControl) && !strings.ContainsFunc(subject, unicode.IsControl)
+}
+
+// BindOffline reserves a person ID for a verified issuer and subject during an
+// offline ownership migration. It never merges identities or replaces a binding.
+// Call only on an operator-controlled transaction-backed store.
+func (s *Store) BindOffline(ctx context.Context, tenant, issuer, subject, personID string) error {
+	if !validSignIn(tenant, issuer, subject) || !ValidPersonID(personID) {
+		return ErrInvalid
+	}
+	key := signInKey(issuer, subject)
+	raw, err := s.st.Get(ctx, signInNamespace, tenant, key)
+	if err == nil {
+		var existing signInBinding
+		if json.Unmarshal(raw, &existing) != nil || existing.ID != personID {
+			return state.ErrConflict
+		}
+		return s.RequireActive(ctx, tenant, personID)
+	}
+	if !errors.Is(err, state.ErrNotFound) {
+		return err
+	}
+	raw, _ = json.Marshal(signInBinding{ID: personID})
+	return s.st.Write(ctx, signInNamespace,
+		state.Create(tenant, key, raw), state.Create(tenant, personID, activePerson))
 }
 
 // ValidPersonID reports whether id has the format issued by SignIn.

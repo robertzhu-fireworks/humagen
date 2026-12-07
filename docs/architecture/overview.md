@@ -587,6 +587,8 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
 
 ## Status
 
+- The offline ownership transfer binds one verified legacy identity to a tenant-specific person ID. It moves authorization records and encrypted connections in a single PostgreSQL transaction. [Upgrade procedure](../guides/upgrading.md#transfer-a-verified-identity)
+
 - A workspace can restrict Humagen session reads to their creators and named administrators. Exceptional access requires a recorded audit.
   [Workspace configuration](../reference/spec.md#platform)
 

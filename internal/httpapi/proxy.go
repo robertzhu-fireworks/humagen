@@ -36,9 +36,7 @@ type proxyAuth struct {
 	// known to be loopback and the Host to be the public one.
 	person func(*http.Request) (auth.Principal, error)
 	// ready reports whether people can sign in now; nil is always.
-	ready    func(context.Context) error
-	mu       sync.RWMutex
-	machines []localMachine
+	ready func(context.Context) error
 }
 
 // proxyMarks are the header prefixes, lower case, that only a signing-in
@@ -47,8 +45,13 @@ type proxyAuth struct {
 // proxy this server trusts.
 var proxyMarks = []string{"tailscale-", "x-goog-iap-", "x-goog-authenticated-"}
 
-// localMachine is a process this server started and the hash of the token it
-// was handed. The token itself is not kept.
+// localMachines holds credentials for child processes.
+type localMachines struct {
+	mu     sync.RWMutex
+	tokens []localMachine
+}
+
+// localMachine holds a principal and the hash of its token.
 type localMachine struct {
 	hash [sha256.Size]byte
 	who  auth.Principal
@@ -78,24 +81,30 @@ func newProxyAuth(flag, addr, publicURL, tenant string) (*proxyAuth, error) {
 // from a loopback peer that did not come through the proxy (see machine). The
 // caller hands it to its child and writes it nowhere.
 func (a *Authn) MintMachine(tenant, subject, name string, scopes []auth.Permission) (string, error) {
-	t := a.proxy
-	if t == nil {
-		return "", errors.New("httpapi: only Tailscale or IAP sign-in mints a credential for a process the server starts")
+	var policy *auth.Policy
+	switch {
+	case a.proxy != nil:
+		policy = a.proxy.policy
+	case a.Verifier != nil && a.Dev == nil:
+		policy = a.Verifier.Policy()
+	default:
+		return "", errors.New("httpapi: local machine credentials require an authenticated server")
 	}
 	if tenant == "" || subject == "" {
 		return "", errors.New("httpapi: a machine needs a tenant and a subject")
 	}
 	who := auth.Principal{Subject: subject, Tenant: tenant, Kind: auth.Machine, Name: name,
-		Scopes: append([]auth.Permission(nil), scopes...)}.WithPolicy(t.policy)
+		Scopes: append([]auth.Permission(nil), scopes...)}.WithPolicy(policy)
+	t := &a.localMachines
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	for _, m := range t.machines {
+	for _, m := range t.tokens {
 		if m.who.Tenant == tenant && m.who.Subject == subject {
 			return "", fmt.Errorf("httpapi: machine %q of %q already has a credential", subject, tenant)
 		}
 	}
 	tok := token()
-	t.machines = append(t.machines, localMachine{hash: sha256.Sum256([]byte(tok)), who: who})
+	t.tokens = append(t.tokens, localMachine{hash: sha256.Sum256([]byte(tok)), who: who})
 	return tok, nil
 }
 
@@ -104,13 +113,7 @@ func (t *proxyAuth) authenticate(r *http.Request) (auth.Principal, error) {
 	if err != nil || !net.ParseIP(host).IsLoopback() {
 		return auth.Principal{}, auth.ErrUnauthenticated
 	}
-	// The machine listener takes machines only, and the listener the proxy
-	// forwards to takes people only: a request with any Authorization header
-	// there, even an empty one, is refused and never falls through to a
-	// person's sign-in.
-	if onMachineListener(r.Context()) {
-		return t.machine(r)
-	}
+	// The listener the proxy forwards to takes people only.
 	if _, ok := r.Header["Authorization"]; ok {
 		return auth.Principal{}, auth.ErrUnauthenticated
 	}
@@ -195,9 +198,8 @@ type machineListenerKey struct{}
 
 // MachineListener serves h as the machine listener: the loopback listener,
 // apart from the one the signing-in proxy forwards to, where processes this
-// server started call it with the token MintMachine made. Under Tailscale or
-// IAP sign-in it takes only those tokens, and the proxy's listener takes no
-// token at all. Serve it on a loopback address the proxy is never pointed at.
+// server started call it with the token MintMachine made. Serve it on a
+// loopback address the proxy is never pointed at.
 func MachineListener(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), machineListenerKey{}, true)))
@@ -209,14 +211,17 @@ func onMachineListener(ctx context.Context) bool {
 	return on
 }
 
-// machine authenticates a process this server started, by the token
-// MintMachine gave it, on the machine listener. The peer is already known to
-// be loopback. A request
+// authenticate identifies a process this server started by the token
+// MintMachine gave it. The peer must be loopback. A request
 // that came through the proxy is refused whatever it carries: it has one of
 // the proxy's headers, or it names the public host, where the child calls this
 // server at its loopback address. Every other credential is refused as it
 // always was.
-func (t *proxyAuth) machine(r *http.Request) (auth.Principal, error) {
+func (t *localMachines) authenticate(r *http.Request) (auth.Principal, error) {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil || !net.ParseIP(host).IsLoopback() {
+		return auth.Principal{}, auth.ErrUnauthenticated
+	}
 	for key := range r.Header {
 		k := strings.ToLower(key)
 		for _, mark := range proxyMarks {
@@ -240,7 +245,7 @@ func (t *proxyAuth) machine(r *http.Request) (auth.Principal, error) {
 	found := 0
 	t.mu.RLock()
 	defer t.mu.RUnlock()
-	for _, m := range t.machines {
+	for _, m := range t.tokens {
 		if subtle.ConstantTimeCompare(sum[:], m.hash[:]) == 1 {
 			who, found = m.who, 1
 		}

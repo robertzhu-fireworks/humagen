@@ -164,7 +164,7 @@ func runSetup(r *bufio.Reader, out io.Writer, path string) error {
 			fmt.Fprintf(out, "  Under %s sign-in Humagen gives the Slack app its credential, so the one in the file is removed.\n", kind)
 			sl.HumagenClient, sl.HumagenToken = nil, nil
 		}
-		if kind == "oidc" && !sl.HumagenToken.Set() {
+		if kind == "oidc" && !sl.UsesLocalMachine(kind) && !sl.HumagenToken.Set() {
 			fmt.Fprintln(out, "  The app signs in to Humagen as a machine client of the identity provider, with client credentials.")
 			c := sl.HumagenClient
 			if c == nil {

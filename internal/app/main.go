@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -417,8 +418,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 			return err
 		}
 		defer stopAuthn()
-		// Tailscale and IAP sign-in have no credential a process can be given
-		// from outside, so the server makes one for each Slack app it starts.
+		// Mint credentials for the Slack apps configured to use the loopback listener.
 		if err := mintSlackCredentials(*authMode, authn, slack); err != nil {
 			return err
 		}
@@ -711,7 +711,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 	// so a failure leaves nothing open.
 	var ln, mln net.Listener
 	if serves {
-		if ln, mln, err = bindListeners(*addr, spec.ProxiedSignIn(*authMode) && len(slack) > 0, net.Listen); err != nil {
+		if ln, mln, err = bindListeners(*addr, slices.ContainsFunc(slack, func(app *slackApp) bool { return app.token != "" }), net.Listen); err != nil {
 			return err
 		}
 	}
@@ -737,16 +737,6 @@ func serve(o Options, args []string, d serveDefaults) error {
 			WriteTimeout:      30 * time.Second,
 			IdleTimeout:       2 * time.Minute,
 			MaxHeaderBytes:    1 << 16,
-		}
-
-		// Under Tailscale or IAP sign-in
-		// the listener the proxy forwards to takes people only; the Slack apps
-		// this server starts call it on a listener of their own, on a loopback
-		// port the proxy is never pointed at, which serves only the API and
-		// only to the tokens MintMachine made.
-		appURL := "http://" + ln.Addr().String()
-		if mln != nil {
-			appURL = "http://" + mln.Addr().String()
 		}
 
 		if *webhookAddr != "" {
@@ -791,6 +781,10 @@ func serve(o Options, args []string, d serveDefaults) error {
 		var slackHeld atomic.Int32
 		for _, app := range slack {
 			go func() {
+				appURL := "http://" + ln.Addr().String()
+				if app.token != "" {
+					appURL = "http://" + mln.Addr().String()
+				}
 				key := app.leaseKey()
 				lease, err := openLease(stateKind, getenv, log, key, func() time.Duration {
 					return time.Duration(slackHeld.Load()) * slackLeaseDelay

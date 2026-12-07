@@ -858,6 +858,9 @@ type Slack struct {
 	// as HUMAGEN_TOKEN. It is not renewed, so it suits a token that does not
 	// expire; an identity provider's access tokens do, so use HumagenClient.
 	HumagenToken *Ref `json:"humagen_token,omitempty"`
+	// LocalMachine gives the embedded Slack app an in-memory credential for
+	// the loopback machine listener when the server uses OIDC.
+	LocalMachine bool `json:"local_machine,omitempty"`
 	// People maps a Slack user id in Team to the principal it is in this
 	// workspace, by subject. The server keeps a client record for the app
 	// with this map and tells the app which client it is, so the app acts
@@ -953,19 +956,27 @@ type ClientCredentials struct {
 	Audience     string   `json:"audience,omitempty"`
 }
 
+// UsesLocalMachine reports whether Humagen supplies the embedded app's credential.
+func (s Slack) UsesLocalMachine(auth string) bool {
+	return ProxiedSignIn(auth) || auth == "oidc" && s.LocalMachine
+}
+
 // CheckSignIn reports whether the app can call humagen's API under the sign-in
 // kind auth, where empty is dev, the default, and whether the server can know
 // which credential acts for People. Dev needs no credential. Under tailscale
-// and iap (ProxiedSignIn) the server gives the app it starts a credential of its own, new at every
-// start, so one in the file is refused: nothing could verify it. Every other
-// kind needs humagen_client or humagen_token.
+// and iap, or oidc with local_machine enabled, the server mints the embedded
+// app a new credential at every start. Other authenticated modes need
+// humagen_client or humagen_token.
 //
 // The machine follows the credential. Under those the server made it and
 // knows its subject, so a machine in the file is refused. Under every other
 // kind the subject is the identity provider's to choose, so people need a
 // machine written beside them.
 func (s Slack) CheckSignIn(auth string) error {
-	if ProxiedSignIn(auth) {
+	if s.LocalMachine && auth != "oidc" {
+		return fmt.Errorf("local_machine requires oidc sign-in")
+	}
+	if s.UsesLocalMachine(auth) {
 		if s.HumagenClient != nil || s.HumagenToken.Set() {
 			return fmt.Errorf("under %s sign-in the server gives the Slack app it starts its own credential, and nothing could verify another; remove humagen_client and humagen_token", auth)
 		}
