@@ -188,7 +188,7 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	httpChat := &http.Client{Transport: chatTransport{client, chatPeer.Client().Transport, egressscope.For}}
+	httpChat := &http.Client{Transport: chatTransport{guard: client, next: chatPeer.Client().Transport, scope: egressscope.For}}
 	chat := func(endpoint, doc string) error {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(doc))
 		if err != nil {

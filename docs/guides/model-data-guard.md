@@ -86,6 +86,8 @@ Apply the matching guard and workload versions together. An older version cannot
 
 Add each permitted chat endpoint to `dataGuard.destinations`. Use the final HTTPS URL, including its path. For example, an OpenAI Chat Completions deployment uses `https://api.openai.com/v1/chat/completions`. Each SDK attempt requires a fresh decision for its destination. The service checks the serialized request, including system instructions, conversation history, and tool definitions. Provider credentials stay in the SDK transport. Network providers inherited from environment variables require an explicit model declaration in guarded deployments.
 
+Anthropic and OpenAI workload identity exchanges send only the declared identity and its freshly obtained assertion to the provider's fixed token endpoint. The exchange cannot carry model data. Every model request still requires a guard decision on its complete payload.
+
 The supported text formats are Chat Completions, Responses with storage disabled, Anthropic Messages, and Google streaming generation. The guard rejects unknown formats, media blocks, hosted tools, and requests above the detector limits. Some tool conversations and long histories will stop. The exact public model identifier `claude-sonnet-4-6` has an exception in the request's top-level model field. User content receives the ordinary detector checks.
 
 IAP, OIDC, and Okta require a chat guard. Without a configured guard, these deployments can start, but external chat factories refuse to build. The protected registry accepts model descriptions and constructs the SDK providers. It rejects custom provider factories, routers and turn runtimes.
