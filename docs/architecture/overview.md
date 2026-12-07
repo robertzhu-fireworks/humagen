@@ -605,7 +605,7 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
 
 - The device vault supports recovery with two distinct verified passkeys or a printed recovery key. [Creator device vault](../guides/model-data-guard.md#creator-device-vault)
 
-- The model data guard checks project destinations on each chat and embedding attempt.
+- The model data guard checks project destinations on each chat and embedding attempt. Anthropic and OpenAI workload identity exchanges are restricted to fixed token endpoints and source-provided assertions.
   Protected chat accepts model descriptions. Its registry builds each SDK provider with the guard transport.
   The protected embedding slot requires a concrete guard wrapper at compile time.
   Tenant name lists and the privacy detector block detected personal data.

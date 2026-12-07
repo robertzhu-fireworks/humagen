@@ -15,14 +15,18 @@ import (
 
 // ChatHTTPClient checks the final SDK request on each attempt. Redirects must
 // never forward either the request or its provider credentials to another host.
-func (c *Client) ChatHTTPClient(scope func(context.Context) egressscope.Scope) *http.Client {
-	return &http.Client{Transport: chatTransport{c, http.DefaultTransport, scope}, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+func (c *Client) ChatHTTPClient(scope func(context.Context) egressscope.Scope, exchange *WorkloadExchange) *http.Client {
+	return &http.Client{
+		Transport:     chatTransport{guard: c, next: http.DefaultTransport, scope: scope, workload: exchange},
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 }
 
 type chatTransport struct {
-	guard *Client
-	next  http.RoundTripper
-	scope func(context.Context) egressscope.Scope
+	guard    *Client
+	next     http.RoundTripper
+	scope    func(context.Context) egressscope.Scope
+	workload *WorkloadExchange
 }
 
 func (t chatTransport) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -43,6 +47,9 @@ func (t chatTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
 	if err != nil || len(body) > limit || !utf8.Valid(body) || !json.Valid(body) {
 		return nil, errDenied
+	}
+	if tokenExchangePath(u) {
+		return t.workload.exchange(r, body, t.next)
 	}
 	// Keep the wire document as a string: the guard detects duplicate fields
 	// and parses exactly the bytes the vendor will receive, including escapes.

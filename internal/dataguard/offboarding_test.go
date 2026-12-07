@@ -76,7 +76,7 @@ func TestOffboardingDuringGuardInspectionStopsProviderDispatch(t *testing.T) {
 					_, err = e.Embed(ctx, []string{"Clouds form."})
 					return err
 				}
-				client := http.Client{Transport: chatTransport{guard, provider.Client().Transport, resolve}}
+				client := http.Client{Transport: chatTransport{guard: guard, next: provider.Client().Transport, scope: resolve}}
 				req, err := http.NewRequestWithContext(ctx, http.MethodPost, provider.URL+"/v1/chat/completions", strings.NewReader(`{"messages":[{"role":"user","content":"Clouds form."}]}`))
 				if err != nil {
 					t.Fatal(err)

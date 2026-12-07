@@ -13,6 +13,7 @@ import (
 	"cloud.google.com/go/auth/credentials"
 	anthropicoption "github.com/anthropics/anthropic-sdk-go/option"
 	openaioption "github.com/openai/openai-go/v3/option"
+	"github.com/urmzd/humagen/internal/dataguard"
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/spec"
 	"github.com/urmzd/saige/agent/provider/anthropic"
@@ -53,6 +54,11 @@ func (w *ModelFactories) modelProvider(kind, name string, b spec.ModelBlock, key
 // shares one access token. Each failed call is reported by w.
 func (w *ModelFactories) DeclaredModel(kind, name string, b spec.ModelBlock, keys credref.Resolver) func(tools []saigetypes.ServerTool) native.ProviderFunc {
 	id, err := workloadIdentity(kind, b, "")
+	if id != nil && w != nil && w.protection != nil {
+		if exchange := dataguard.NewWorkloadExchange(kind, id); exchange != nil {
+			id.Source = exchange
+		}
+	}
 	return func(tools []saigetypes.ServerTool) native.ProviderFunc {
 		if err != nil {
 			return func(s native.Spec) (saigetypes.Provider, error) {
@@ -259,7 +265,11 @@ func modelProviderKey(kind, name string, b spec.ModelBlock, keyOf KeyFunc, id *w
 			if len(tools) != 0 {
 				return nil, errors.New("model: hosted tools lack a guarded destination")
 			}
-			guarded = w.protection.guard.ChatHTTPClient(w.protection.scope)
+			var exchange *dataguard.WorkloadExchange
+			if id != nil {
+				exchange, _ = id.Source.(*dataguard.WorkloadExchange)
+			}
+			guarded = w.protection.guard.ChatHTTPClient(w.protection.scope, exchange)
 		}
 		key, err := keyOf(context.Background())
 		if err != nil {
