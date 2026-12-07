@@ -226,6 +226,20 @@ test("the consent's return leaves the address before the console draws, and is c
   assert.equal(posts, 1);
 });
 
+test("a failed Google sign-in returns to Plugins and keeps Slack ready to retry", async () => {
+  net = page(() => [slack()]);
+  sessionStorage.setItem("humagen.connection.provider", "slack-account");
+  window.history.replaceState(null, "", "/settings/plugins?connection_signin=google");
+  takeConsentReturn(window);
+  render(<Connections />);
+  await screen.findByRole("button", { name: "Connect Slack" });
+  assert.match(screen.getByRole("alert").textContent ?? "", /Google did not verify a fresh sign-in/);
+  assert.equal(window.location.pathname, "/settings/plugins");
+  assert.equal(window.location.search, "");
+  assert.equal(sessionStorage.getItem("humagen.connection.provider"), null);
+  assert.ok(net.seen.every((r) => r.method !== "POST"));
+});
+
 test("a return this tab began no link for ends its consent by the state alone", async () => {
   net = page(() => [github()], {
     "POST /api/connections/consents/end": () => undefined,

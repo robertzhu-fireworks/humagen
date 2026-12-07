@@ -66,6 +66,14 @@ callback ◀───────  code + state                    ◀─── 
 | Identity | One read with the new token: `GET /user` on GitHub, `openid.connect.userInfo` on Slack, of at most 1 MiB. The token is not written anywhere, logged or returned. After the read it is revoked, best effort: on GitHub as the app (`DELETE /applications/{client_id}/token`), on Slack with `auth.revoke`. A token that cannot be revoked expires on its own, and the server logs the provider and the answer's status, never the token. A GitHub answer that is not a user, and a Slack team that none of the workspace's enabled Slack clients is in, are refused |
 | Record | The surface's user id (and on Slack the team id) beside the person's subject, in the person's workspace |
 
+### Google primary sign-in
+
+Humagen asks Google for the signed `auth_time` claim before opening a provider's authorization page.
+Enable **Session age claims** in the primary sign-in app in Google Auth Platform settings.
+The connection requires a Google authentication during the current attempt.
+Google cannot force a new authentication for an app. If Google reuses your existing session,
+sign out of Google in that browser. Return to Plugins, choose Connect and sign in to the same Google account.
+
 ### The rules
 
 | Rule | Behavior |

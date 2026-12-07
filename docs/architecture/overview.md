@@ -589,6 +589,8 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
 
 - With primary sign-in, the embedded Slack app can start a private Personal-project run from a verified linked Slack DM. Workers recheck the link before each attempt. [Slack authorization](../reference/slack.md#who-can-start-a-run)
 
+- Connection enrollment with Google primary sign-in requests the authentication time and verifies a fresh sign-in in the original browser session. [Connection authorization](../reference/connections.md#google-primary-sign-in)
+
 - The offline ownership transfer binds one verified legacy identity to a tenant-specific person ID. It moves authorization records and encrypted connections in a single PostgreSQL transaction. [Upgrade procedure](../guides/upgrading.md#transfer-a-verified-identity)
 
 - A workspace can restrict Humagen session reads to their creators and named administrators. Exceptional access requires a recorded audit.

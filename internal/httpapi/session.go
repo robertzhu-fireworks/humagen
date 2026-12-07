@@ -198,7 +198,7 @@ func (a *Authn) UsePrimarySignIn(store *people.Store) {
 	case a.Verifier != nil:
 		issuer = a.Verifier.Issuer()
 	case a.proxy != nil && a.proxy.reason == "iap":
-		issuer = "https://accounts.google.com"
+		issuer = googleOIDCIssuer
 	}
 	a.primary = &primarySignIn{issuer: issuer, store: store}
 }
@@ -319,7 +319,7 @@ func (a *Authn) loginURL(w http.ResponseWriter, l login) string {
 	a.setCookie(w, "humagen_login", state, loginTTL)
 	opts := []oauth2.AuthCodeOption{oauth2.SetAuthURLParam("nonce", l.nonce), oauth2.S256ChallengeOption(l.verifier)}
 	if l.credential != nil {
-		opts = append(opts, oauth2.SetAuthURLParam("max_age", "0"), oauth2.SetAuthURLParam("prompt", "login"))
+		opts = append(opts, credentialLoginOptions(a.Verifier.Issuer())...)
 	}
 	return a.OAuth.AuthCodeURL(state, opts...)
 }
@@ -359,6 +359,13 @@ func (a *Authn) handleCallback(w http.ResponseWriter, r *http.Request) {
 
 	who, err := a.exchange(r.Context(), q.Get("code"), l)
 	if err != nil {
+		if l.credential != nil && a.Verifier.Issuer() == googleOIDCIssuer &&
+			a.console && strings.Contains(r.Header.Get("Accept"), "text/html") {
+			w.Header().Set("Cache-Control", "no-store")
+			w.Header().Set("Referrer-Policy", "no-referrer")
+			http.Redirect(w, r, "/settings/plugins?connection_signin=google", http.StatusSeeOther)
+			return
+		}
 		a.signInProblem(w, r, "unverified", "sign-in could not be verified", http.StatusForbidden)
 		return
 	}
