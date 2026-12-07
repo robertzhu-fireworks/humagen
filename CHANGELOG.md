@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.268.2 -->
+## 0.268.2 (2026-12-07)
+
+### Bug Fixes
+
+- **auth**: request Google authentication time for OAuth enrollment (#790) ([c0795fb](https://github.com/urmzd/humagen/commit/c0795fbf65fb6ccc6db4eecfe97b7b8064a7dd31))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.1...v0.268.2)
+
+
 <!-- sr:release 0.268.1 -->
 ## 0.268.1 (2026-12-07)
 
