@@ -64,7 +64,16 @@ func (p *Platform) BridgeDeliveryAllowed(ctx context.Context, who auth.Principal
 		return false, clients.ErrNotFound
 	}
 	run, err := p.Runs.Get(who.Tenant, runID)
-	if err != nil || !who.Can(auth.RunsRead) || !p.Seer(who).Run(run) {
+	if err != nil || !who.Can(auth.RunsRead) {
+		return false, clients.ErrNotFound
+	}
+	if p.MayDeliverSlackDM(who, run) {
+		// The app's grant covers only this reply, while the account link and
+		// the originating Slack thread both still match the private run.
+		if !p.startedIn(c, channel, ts, run.Thread) {
+			return false, clients.ErrNotFound
+		}
+	} else if !p.Seer(who).Run(run) {
 		return false, clients.ErrNotFound
 	}
 	if len(channel) > 64 || channel == "" || len(ts) > 32 {

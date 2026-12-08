@@ -17,6 +17,7 @@ import (
 
 func TestPrimarySlackDMRunCanBeDeliveredWithoutExposingTheSession(t *testing.T) {
 	const tenant, team, user = "acme", "T0TEAM", "U0ANA"
+	const channel, thread = "D0ANA", "1700000000.001100"
 	ctx := t.Context()
 	st := state.NewMemory()
 	dir, err := people.Open(st)
@@ -55,17 +56,27 @@ func TestPrimarySlackDMRunCanBeDeliveredWithoutExposingTheSession(t *testing.T) 
 		t.Fatal(err)
 	}
 	machine := f.machineAs(t, subject, tenant, everything...)
-	view := want(t, f, machine, "POST", "/api/messages", fmt.Sprintf(`{
-		"messages":[{"role":"user","content":"status"}],
-		"ref":{"type":"slack","client":%q,"team":%q,"channel":"D0ANA","ts":"1700000000.001100","audience":{"type":"im"}},
+	view := want(t, f, machine, "POST", "/api/sessions", fmt.Sprintf(`{
+		"text":"status",
+		"surface":{"client":%q,"channel":%q,"ts":%q,"message":%q},
 		"act_as":{"client":%q,"user":%q}
-	}`, client.ID, team, client.ID, user), http.StatusCreated)
-	root := view["root"].(string)
+	}`, client.ID, channel, thread, thread, client.ID, user), http.StatusCreated)
+	root := view["id"].(string)
 	started := sliceOf(obj(view["posted"])["runs"])
 	if len(started) != 1 {
 		t.Fatalf("Slack DM did not start one run: %+v", view)
 	}
 	run := obj(started[0])["id"].(string)
+	delivery := func(channel, ts string) string {
+		return fmt.Sprintf("/api/clients/%s/delivery?run=%s&channel=%s&ts=%s", client.ID, run, channel, ts)
+	}
+	if out := want(t, f, machine, "GET", delivery(channel, thread), "", http.StatusOK); out["allowed"] != true {
+		t.Fatalf("delivery to the originating DM thread was denied: %v", out)
+	}
+	for _, at := range []string{delivery("D0OTHER", thread), delivery("C0PUBLIC", thread), delivery(channel, ""), delivery(channel, "1700000000.001200")} {
+		want(t, f, machine, "GET", at, "", http.StatusNotFound)
+	}
+	want(t, f, f.machine(t, tenant, everything...), "GET", delivery(channel, thread), "", http.StatusNotFound)
 
 	want(t, f, machine, "GET", "/api/runs/"+run, "", http.StatusOK)
 	want(t, f, machine, "GET", "/api/runs/"+run+"/trace", "", http.StatusNotFound)
@@ -87,4 +98,5 @@ func TestPrimarySlackDMRunCanBeDeliveredWithoutExposingTheSession(t *testing.T) 
 		t.Fatal("existing stream can still see the DM run after unlinking")
 	}
 	want(t, f, machine, "GET", "/api/runs/"+run, "", http.StatusNotFound)
+	want(t, f, machine, "GET", delivery(channel, thread), "", http.StatusNotFound)
 }
