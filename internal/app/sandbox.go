@@ -160,7 +160,8 @@ func openSandbox(ctx context.Context, o Options, l loaded, f sandboxFlags, log *
 			if err != nil {
 				return isolation.Sandbox{}, none, fmt.Errorf("sandbox: docker: %w", err)
 			}
-			dcfg.EgressNetwork, cfg.Egress, stop = gateCfg.Network, g.egress, g.stop
+			// Keep the egress policy on the lease so the Docker driver can refuse proxy networking.
+			cfg.Egress, stop = g.egress, g.stop
 		}
 		d, err := docker.New(dcfg)
 		if err != nil {
