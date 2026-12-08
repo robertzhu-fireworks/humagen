@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.268.5 -->
+## 0.268.5 (2026-12-08)
+
+### Bug Fixes
+
+- **helm**: allow a Data Guard CPU reservation (#793) ([c9c51f1](https://github.com/urmzd/humagen/commit/c9c51f178e30d3e261a9974774dc001d64940bc7))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.4...v0.268.5)
+
+
 <!-- sr:release 0.268.4 -->
 ## 0.268.4 (2026-12-08)
 
