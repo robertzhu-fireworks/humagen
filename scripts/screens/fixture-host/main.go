@@ -9,10 +9,10 @@ import (
 	"os"
 	"slices"
 
+	saigegithub "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 	"github.com/urmzd/humagen/internal/app"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/integrations/github"
-	saigegithub "github.com/urmzd/saige/orchestration/connectors/github"
 )
 
 const (

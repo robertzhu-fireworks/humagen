@@ -26,12 +26,12 @@ package humagen
 import (
 	"os"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
 
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/runtime"
-	"github.com/urmzd/saige/orchestration/turn"
-	"github.com/urmzd/saige/orchestration/turn/native"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/turn"
+	"github.com/urmzd/humagen-sdk/orchestration/turn/native"
 
 	"github.com/urmzd/humagen/internal/app"
 	"github.com/urmzd/humagen/internal/platform"
@@ -147,7 +147,7 @@ func WithCredentialResolver(r secret.Resolver) Option {
 // Peer is one client's connector: a trigger, a sink and an actor behind an
 // http.Handler, which also says whether it is taking events in (Ingesting)
 // and delivers what it holds (Flush). The first three are saige's
-// (github.com/urmzd/saige/orchestration/connector).
+// (github.com/urmzd/humagen-sdk/orchestration/connector).
 type Peer = platform.Peer
 
 // WithConnector seats a connector the program built itself for one tenant:

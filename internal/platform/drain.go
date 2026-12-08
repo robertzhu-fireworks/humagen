@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	dqueue "github.com/urmzd/saige/durable/queue"
-	drun "github.com/urmzd/saige/durable/run"
+	dqueue "github.com/urmzd/humagen-sdk/durable/queue"
+	drun "github.com/urmzd/humagen-sdk/durable/run"
 
 	"github.com/urmzd/humagen/pkg/call"
 )

@@ -3,11 +3,11 @@ package platform
 import (
 	"strings"
 
+	github "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/runs"
-	github "github.com/urmzd/saige/orchestration/connectors/github"
-	"github.com/urmzd/saige/orchestration/event"
 )
 
 // githubRepositoryGuidance reads the journal for the run that owns this

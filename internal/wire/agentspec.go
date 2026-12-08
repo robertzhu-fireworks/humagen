@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
-	saigeeval "github.com/urmzd/saige/eval"
-	"github.com/urmzd/saige/orchestration/runtime"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	saigeeval "github.com/urmzd/humagen-sdk/eval"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/pkg/approve"

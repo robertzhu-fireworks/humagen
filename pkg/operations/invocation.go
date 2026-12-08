@@ -3,8 +3,8 @@ package operations
 import (
 	"time"
 
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/internal/wire"

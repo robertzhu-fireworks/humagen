@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
-	"github.com/urmzd/saige/orchestration/event"
 )
 
 // Each branch of a conversation is answered with its own summary: one kept

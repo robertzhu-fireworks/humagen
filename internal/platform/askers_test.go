@@ -10,10 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/signature"
 	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/internal/webhooktest"
 	"github.com/urmzd/humagen/pkg/clients"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/signature"
 )
 
 // On a public repository a stranger mentioning the app starts nothing, and
@@ -41,7 +42,7 @@ func TestOnlyPeopleWhoMayWriteAskThroughGitHub(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 		r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 		r.Header.Set("X-GitHub-Event", "issue_comment")
-		r.Header.Set("X-GitHub-Delivery", delivery)
+		r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID(delivery))
 		w := httptest.NewRecorder()
 		ingress.ServeHTTP(w, r)
 		if w.Code != http.StatusOK {
@@ -62,7 +63,7 @@ func TestOnlyPeopleWhoMayWriteAskThroughGitHub(t *testing.T) {
 	if n := reviews(); n != 0 {
 		t.Fatalf("a stranger's mention started %d runs", n)
 	}
-	if !strings.Contains(said.String(), `delivery=d-stranger status=200 why="mallory has no write access to the repository (none)"`) {
+	if !strings.Contains(said.String(), `delivery=`+webhooktest.GitHubDeliveryID("d-stranger")+` status=200 why="mallory has no write access to the repository (none)"`) {
 		t.Fatalf("the stranger's mention was not logged as ignored:\n%s", said.String())
 	}
 	// A stranger's pull request is not reviewed automatically either.
@@ -73,12 +74,12 @@ func TestOnlyPeopleWhoMayWriteAskThroughGitHub(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(pull))
 	r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	r.Header.Set("X-GitHub-Event", "pull_request")
-	r.Header.Set("X-GitHub-Delivery", "d-fork")
+	r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID("d-fork"))
 	ingress.ServeHTTP(httptest.NewRecorder(), r)
 	if n := reviews(); n != 0 {
 		t.Fatalf("a stranger's pull request was reviewed (%d runs)", n)
 	}
-	if !strings.Contains(said.String(), `delivery=d-fork status=200 why="mallory has no write access to the repository (first_time_contributor)"`) {
+	if !strings.Contains(said.String(), `delivery=`+webhooktest.GitHubDeliveryID("d-fork")+` status=200 why="mallory has no write access to the repository (first_time_contributor)"`) {
 		t.Fatalf("the stranger's pull request was not logged as ignored:\n%s", said.String())
 	}
 	comment("d-collaborator", "ada", "COLLABORATOR")

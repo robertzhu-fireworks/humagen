@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/repoguidance"
 	"github.com/urmzd/humagen/internal/wire"
@@ -12,8 +14,6 @@ import (
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/reposettings"
 	"github.com/urmzd/humagen/pkg/runs"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/connectors/github"
 )
 
 func TestRepositoryGuidanceReviewPinsTheBaseDefaultBranch(t *testing.T) {

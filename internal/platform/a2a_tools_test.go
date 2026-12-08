@@ -5,14 +5,14 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/agent/agenttest"
+	"github.com/urmzd/humagen-sdk/agent/types"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/operations"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/spec"
-	"github.com/urmzd/saige/agent/agenttest"
-	"github.com/urmzd/saige/agent/types"
 )
 
 func TestA2ASendWaitsForThePersonEvenWhenPolicyAllows(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/orchestration/definition"
 	"github.com/urmzd/humagen/pkg/agents"
-	"github.com/urmzd/saige/orchestration/definition"
 )
 
 // TestDefinitionCatalogReadsWhatTheRegistryHeld moves revisions through

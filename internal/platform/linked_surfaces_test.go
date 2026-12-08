@@ -13,10 +13,11 @@ import (
 	"testing"
 	"time"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/runtime"
-	"github.com/urmzd/saige/orchestration/signature"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/signature"
+	"github.com/urmzd/humagen/internal/webhooktest"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/wire"
@@ -104,23 +105,24 @@ func linkingConfigured(cfg *platform.Config) {
 	cfg.PublicURL = "https://humagen.test"
 }
 
-// githubComment signs an issue comment by login (user id id) and serves it.
-func githubComment(t *testing.T, p *platform.Platform, delivery, login string, id int64) {
+// githubComment serves a signed issue comment and returns the resulting event ID.
+func githubComment(t *testing.T, p *platform.Platform, delivery, login string, userID, commentID int64) string {
 	t.Helper()
 	body := `{"action":"created","installation":{"id":101},"repository":{"full_name":"acme/repo","name":"repo","owner":{"login":"acme"}},` +
-		`"sender":{"login":"` + login + `","id":` + strconv.FormatInt(id, 10) + `,"type":"User"},"issue":{"number":7,"title":"Fix the build"},` +
-		`"comment":{"id":91,"body":"@humagen review this","user":{"login":"` + login + `","id":` + strconv.FormatInt(id, 10) + `},"author_association":"MEMBER"}}`
+		`"sender":{"login":"` + login + `","id":` + strconv.FormatInt(userID, 10) + `,"type":"User"},"issue":{"number":7,"title":"Fix the build"},` +
+		`"comment":{"id":` + strconv.FormatInt(commentID, 10) + `,"body":"@humagen review this","user":{"login":"` + login + `","id":` + strconv.FormatInt(userID, 10) + `},"author_association":"MEMBER"}}`
 	mac := hmac.New(sha256.New, []byte("secret-gh"))
 	mac.Write([]byte(body))
 	req := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 	req.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	req.Header.Set("X-GitHub-Event", "issue_comment")
-	req.Header.Set("X-GitHub-Delivery", delivery)
+	req.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID(delivery))
 	w := httptest.NewRecorder()
 	p.IngressHandler().ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("the comment answered %d", w.Code)
 	}
+	return webhooktest.GitHubEventID(body)
 }
 
 // Someone who asks on GitHub without a linked account is told how to link,
@@ -153,17 +155,17 @@ func TestAnUnlinkedGitHubAskerIsToldHowToLinkOnce(t *testing.T) {
 		return out
 	}
 
-	githubComment(t, p, "d-unlinked-1", "hubber", 99)
-	await(t, p, runtime.RunID(tenant, "d-unlinked-1"), runs.Completed)
-	githubComment(t, p, "d-unlinked-2", "hubber", 99)
-	await(t, p, runtime.RunID(tenant, "d-unlinked-2"), runs.Completed)
+	unlinkedFirstID := githubComment(t, p, "d-unlinked-1", "hubber", 99, 91)
+	await(t, p, runtime.RunID(tenant, unlinkedFirstID), runs.Completed)
+	unlinkedSecondID := githubComment(t, p, "d-unlinked-2", "hubber", 99, 92)
+	await(t, p, runtime.RunID(tenant, unlinkedSecondID), runs.Completed)
 	got := notes()
 	if len(got) != 1 || !strings.HasPrefix(got[0], "@hubber ") || strings.Contains(got[0], "http") || strings.Contains(got[0], "humagen.test") {
 		t.Fatalf("the unlinked asker's notes = %q, want one with no address", got)
 	}
 
-	githubComment(t, p, "d-mapped", "mapped", 55)
-	if run := await(t, p, runtime.RunID(tenant, "d-mapped"), runs.Completed); run.Actor.User != "mona" {
+	mappedID := githubComment(t, p, "d-mapped", "mapped", 55, 93)
+	if run := await(t, p, runtime.RunID(tenant, mappedID), runs.Completed); run.Actor.User != "mona" {
 		t.Fatalf("the mapped asker's run acts for %q", run.Actor.User)
 	}
 	got = notes()
@@ -171,8 +173,8 @@ func TestAnUnlinkedGitHubAskerIsToldHowToLinkOnce(t *testing.T) {
 		t.Fatalf("the mapped asker's note = %q, want the same note as anyone unlinked", got)
 	}
 
-	githubComment(t, p, "d-linked", "octocat", 42)
-	if run := await(t, p, runtime.RunID(tenant, "d-linked"), runs.Completed); run.Actor.User != "ana" {
+	linkedID := githubComment(t, p, "d-linked", "octocat", 42, 94)
+	if run := await(t, p, runtime.RunID(tenant, linkedID), runs.Completed); run.Actor.User != "ana" {
 		t.Fatalf("the linked asker's run acts for %q", run.Actor.User)
 	}
 	if got = notes(); len(got) != 2 {

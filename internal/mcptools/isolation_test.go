@@ -7,11 +7,11 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
+	"github.com/urmzd/humagen-sdk/orchestration/isolation/isolationtest"
 	"github.com/urmzd/humagen/internal/mcptools"
 	"github.com/urmzd/humagen/pkg/toolprovider"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/isolation"
-	"github.com/urmzd/saige/orchestration/isolation/isolationtest"
 )
 
 type cancelingLeaser struct{ cancel context.CancelFunc }

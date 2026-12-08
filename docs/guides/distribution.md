@@ -103,8 +103,8 @@ icons, palette and fonts. Do not rebuild the console for that.
 - Take a release with `go get github.com/urmzd/humagen@<version>`, then
   `go mod tidy`, then rebuild the console at that version.
 - Read [upgrading](upgrading.md) before each release you take.
-- Humagen builds on saige (`github.com/urmzd/saige`), and several slot types
-  are saige's. Your program builds against the saige version Humagen
+- Humagen builds on the Humagen SDK (`github.com/urmzd/humagen-sdk`), and several slot types
+  come from the Humagen SDK. Your program builds against the SDK version Humagen
   requires. Do not require another.
 - For local work, [the Tilt extension](develop.md) runs your program and your
   spec with hot reload.

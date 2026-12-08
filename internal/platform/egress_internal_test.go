@@ -6,14 +6,14 @@ import (
 	"testing"
 	"time"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/sandbox/isolate/egress"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/sandbox/isolate/egress"
 
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
 	"github.com/urmzd/humagen/pkg/audit"
 	"github.com/urmzd/humagen/pkg/personctx"
 	"github.com/urmzd/humagen/pkg/runctx"
 	runsettings "github.com/urmzd/humagen/pkg/settings"
-	"github.com/urmzd/saige/orchestration/isolation"
 )
 
 // A run's instance is granted the hosts its pinned egress ceiling allows,

@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 	"github.com/urmzd/humagen/internal/branding"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/auth"
@@ -24,7 +25,6 @@ import (
 	"github.com/urmzd/humagen/pkg/call"
 	"github.com/urmzd/humagen/pkg/join"
 	"github.com/urmzd/humagen/pkg/spec"
-	"github.com/urmzd/saige/orchestration/event"
 )
 
 const (

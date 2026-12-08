@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/urmzd/saige/agent/agenttest"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/durable/ledger"
-	dqueue "github.com/urmzd/saige/durable/queue"
-	"github.com/urmzd/saige/orchestration/turn/native"
+	"github.com/urmzd/humagen-sdk/agent/agenttest"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/durable/ledger"
+	dqueue "github.com/urmzd/humagen-sdk/durable/queue"
+	"github.com/urmzd/humagen-sdk/orchestration/turn/native"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/wire"

@@ -1,8 +1,8 @@
 package github
 
 import (
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 	presentation "github.com/urmzd/humagen/internal/presentation/github"
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
 )
 
 // answerReviewIn reads a run's answer as the review the sink posts, as a

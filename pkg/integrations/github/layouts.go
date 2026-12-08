@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
-	"github.com/urmzd/saige/orchestration/deliverystate"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
+	"github.com/urmzd/humagen-sdk/orchestration/deliverystate"
 )
 
 // layouts records, for each run's native review, that it was posted in the

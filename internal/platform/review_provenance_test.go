@@ -7,6 +7,11 @@ import (
 	"testing"
 	"time"
 
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	saigejournal "github.com/urmzd/humagen-sdk/orchestration/journal"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/session"
 	presentation "github.com/urmzd/humagen/internal/presentation/github"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
@@ -14,11 +19,6 @@ import (
 	"github.com/urmzd/humagen/pkg/knowledge"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/event"
-	saigejournal "github.com/urmzd/saige/orchestration/journal"
-	"github.com/urmzd/saige/orchestration/runtime"
-	"github.com/urmzd/saige/orchestration/session"
 )
 
 func reviewFixture(t *testing.T) (*Platform, runs.Run, auth.Principal, time.Time) {

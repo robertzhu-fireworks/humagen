@@ -3,7 +3,7 @@
 //
 // It is deliberately only a schema. durable already ships Postgres
 // implementations of ledger.Ledger and queue.Queue, pgledger and pgqueue in
-// github.com/urmzd/saige/durable/adapters/postgres, and they are held to
+// github.com/urmzd/humagen-sdk/durable/adapters/postgres, and they are held to
 // durable's own conformance suites. What they refuse to do is own tables: an
 // adapter maps onto tables the application names, validates them, and never
 // executes DDL. Something has to create those tables, and that something is the

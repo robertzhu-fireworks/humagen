@@ -6,14 +6,14 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/urmzd/humagen-sdk/agent/projectcontext"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 	"github.com/urmzd/humagen/internal/repoguidance"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/blob"
 	"github.com/urmzd/humagen/pkg/operations"
 	"github.com/urmzd/humagen/pkg/runs"
-	"github.com/urmzd/saige/agent/projectcontext"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/runtime"
 )
 
 func TestOnlyAPersonCanInvokeAPinnedRepositoryCommand(t *testing.T) {

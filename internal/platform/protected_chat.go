@@ -5,12 +5,12 @@ import (
 	"errors"
 	"log/slog"
 
+	"github.com/urmzd/humagen-sdk/orchestration/turn/native"
 	"github.com/urmzd/humagen/internal/dataguard"
 	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/metrics"
 	"github.com/urmzd/humagen/pkg/spec"
-	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
 // ProtectedChat holds model descriptions. Only the platform builds their SDK providers.

@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/event"
-	saigejournal "github.com/urmzd/saige/orchestration/journal"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	saigejournal "github.com/urmzd/humagen-sdk/orchestration/journal"
 )
 
 // RunAnswer reads one run's own assistant text, including a turn still

@@ -12,10 +12,10 @@ import (
 	"sync"
 	"time"
 
+	ghtransport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 	"github.com/urmzd/humagen/pkg/accounts"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/state"
-	ghtransport "github.com/urmzd/saige/orchestration/connectors/github"
 )
 
 // Telling an asker how to link.

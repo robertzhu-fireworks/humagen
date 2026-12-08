@@ -45,7 +45,7 @@ test:
 
 # The orchestration upgrade test against Postgres (pgvector) from the compose
 # integration profile. Without this variable it skips. flow's own backend
-# suites run in github.com/urmzd/saige.
+# suites run in github.com/urmzd/humagen-sdk.
 integration:
 	$(COMPOSE) --profile integration up -d --wait orchestration-postgres
 	HUMAGEN_RUNS_POSTGRES_TEST_URL=postgres://orchestration:orchestration@localhost:$${HUMAGEN_RUNS_POSTGRES_PORT:-5433}/orchestration?sslmode=disable \

@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 
+	"github.com/urmzd/humagen-sdk/agent/projectcontext"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/reposettings"
-	"github.com/urmzd/saige/agent/projectcontext"
 )
 
 // ErrRepositoryGuidanceUnavailable reports a failure to read the default

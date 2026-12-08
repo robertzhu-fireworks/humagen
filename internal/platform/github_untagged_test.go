@@ -13,14 +13,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen/internal/webhooktest"
 	"github.com/urmzd/humagen/internal/wire"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/address"
-	"github.com/urmzd/saige/orchestration/connector"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/runtime"
-	"github.com/urmzd/saige/orchestration/signature"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	"github.com/urmzd/humagen-sdk/orchestration/connector"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/signature"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/clients"
@@ -261,7 +262,7 @@ func TestASignedCommentToTheAppIsAnsweredByTheClientsDefault(t *testing.T) {
 		Token: clients.SecretInput{Value: "token-gh"}, SigningSecret: clients.SecretInput{Value: "secret-gh"},
 	})
 	ingress := p.IngressHandler()
-	post := func(delivery, text string) {
+	post := func(delivery, text string) string {
 		t.Helper()
 		body := `{"action":"created","repository":{"name":"handbook","owner":{"login":"acme"}},` +
 			`"sender":{"login":"octocat","type":"User"},"issue":{"number":7},"comment":{"id":91,"body":"` + text + `","user":{"login":"octocat"},"author_association":"COLLABORATOR"}}`
@@ -270,16 +271,17 @@ func TestASignedCommentToTheAppIsAnsweredByTheClientsDefault(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 		r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 		r.Header.Set("X-GitHub-Event", "issue_comment")
-		r.Header.Set("X-GitHub-Delivery", delivery)
+		r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID(delivery))
 		w := httptest.NewRecorder()
 		ingress.ServeHTTP(w, r)
 		if w.Code != http.StatusOK {
 			t.Fatalf("the comment answered %d", w.Code)
 		}
+		return webhooktest.GitHubEventID(body)
 	}
 	post("to-nobody", "@octocat can you look?")
-	post("to-the-app", "@humagen what changed?")
-	run := await(t, p, runtime.RunID(tenant, "to-the-app"), runs.Completed)
+	eventID := post("to-the-app", "@humagen what changed?")
+	run := await(t, p, runtime.RunID(tenant, eventID), runs.Completed)
 	if run.Agent != "docs" || run.Text != "what changed?" || run.Actor.User != "" {
 		t.Fatalf("the comment to the app is %s's, %q, for %q", run.Agent, run.Text, run.Actor.User)
 	}

@@ -12,14 +12,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/urmzd/saige/sandbox/isolate"
-	"github.com/urmzd/saige/sandbox/isolate/docker"
-	"github.com/urmzd/saige/sandbox/isolate/local"
+	"github.com/urmzd/humagen-sdk/sandbox/isolate"
+	"github.com/urmzd/humagen-sdk/sandbox/isolate/docker"
+	"github.com/urmzd/humagen-sdk/sandbox/isolate/local"
 
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
+	poolleaser "github.com/urmzd/humagen-sdk/orchestration/isolation/isolate"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/spec"
-	"github.com/urmzd/saige/orchestration/isolation"
-	poolleaser "github.com/urmzd/saige/orchestration/isolation/isolate"
 )
 
 // sandboxFlags say where a run's tools execute (docs/reference/spec.md,

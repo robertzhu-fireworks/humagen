@@ -113,8 +113,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
 	"github.com/urmzd/humagen/pkg/toolprovider"
-	"github.com/urmzd/saige/orchestration/isolation"
 )
 
 // Sentinels, matched with errors.Is.

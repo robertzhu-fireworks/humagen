@@ -10,14 +10,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	"github.com/urmzd/humagen-sdk/orchestration/connector"
+	"github.com/urmzd/humagen-sdk/orchestration/connectors/mention"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/turn/native"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/integrations/github"
-	"github.com/urmzd/saige/orchestration/address"
-	"github.com/urmzd/saige/orchestration/connector"
-	"github.com/urmzd/saige/orchestration/connectors/mention"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/runtime"
-	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
 // testTenant is the workspace the connector under test raises runs for.
@@ -103,27 +103,30 @@ func TestMutationGrantCannotMoveBetweenRunsActorsRepositoriesOrHeads(t *testing.
 	for _, tc := range []struct {
 		name  string
 		alter func(address.Address) address.Address
-		run   string
+		run   func(event.Envelope) string
 	}{
-		{"different run", func(a address.Address) address.Address { return a }, "another-run"},
-		// The grant is for the run the tag became in its own tenant. The bare
-		// delivery id, and the same delivery in another tenant, are other runs.
-		{"tag id", func(a address.Address) address.Address { return a }, "fix-request-1"},
-		{"other tenant", func(a address.Address) address.Address { return a }, runtime.RunID("globex", "fix-request-1")},
-		{"no run", func(a address.Address) address.Address { return a }, ""},
-		{"forged grant", func(a address.Address) address.Address { return a.WithParam("write_grant", strings.Repeat("00", 32)) }, runtime.RunID(testTenant, "fix-request-1")},
-		{"actor", func(a address.Address) address.Address { return a.WithParam("write_actor", "admin") }, runtime.RunID(testTenant, "fix-request-1")},
-		{"head", func(a address.Address) address.Address { return a.WithParam("head_sha", strings.Repeat("b", 40)) }, runtime.RunID(testTenant, "fix-request-1")},
+		{"different run", func(a address.Address) address.Address { return a }, func(event.Envelope) string { return "another-run" }},
+		// The grant is for the run the tag became in its own tenant.
+		{"tag id", func(a address.Address) address.Address { return a }, func(tag event.Envelope) string { return tag.ID }},
+		{"other tenant", func(a address.Address) address.Address { return a }, func(tag event.Envelope) string { return runtime.RunID("globex", tag.ID) }},
+		{"no run", func(a address.Address) address.Address { return a }, func(event.Envelope) string { return "" }},
+		{"forged grant", func(a address.Address) address.Address { return a.WithParam("write_grant", strings.Repeat("00", 32)) }, nil},
+		{"actor", func(a address.Address) address.Address { return a.WithParam("write_actor", "admin") }, nil},
+		{"head", func(a address.Address) address.Address { return a.WithParam("head_sha", strings.Repeat("b", 40)) }, nil},
 		{"repository", func(a address.Address) address.Address {
 			a.Path = append([]string(nil), a.Path...)
 			a.Path[0] = "other"
 			return a
-		}, runtime.RunID(testTenant, "fix-request-1")},
-		{"operation", func(a address.Address) address.Address { return a.WithParam("write_operation", "run") }, runtime.RunID(testTenant, "fix-request-1")},
+		}, nil},
+		{"operation", func(a address.Address) address.Address { return a.WithParam("write_operation", "run") }, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, fake, tag := fixRequest(t, true, "/fix correct the value")
-			_, err := mutation(t, c).Invoke(connector.WithRunID(context.Background(), tc.run), tc.alter(wire.SurfaceAddress(tag)), json.RawMessage(fixArgs))
+			runID := runtime.RunID(testTenant, tag.ID)
+			if tc.run != nil {
+				runID = tc.run(tag)
+			}
+			_, err := mutation(t, c).Invoke(connector.WithRunID(context.Background(), runID), tc.alter(wire.SurfaceAddress(tag)), json.RawMessage(fixArgs))
 			if err == nil || len(fake.Commits()) != 0 {
 				t.Fatalf("escaped grant: %v", err)
 			}

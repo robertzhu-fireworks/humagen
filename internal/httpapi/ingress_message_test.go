@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/event"
-	flowjournal "github.com/urmzd/saige/orchestration/journal"
+	"github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	flowjournal "github.com/urmzd/humagen-sdk/orchestration/journal"
 
 	"github.com/urmzd/humagen/internal/wire"
 )

@@ -7,8 +7,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/urmzd/saige/orchestration/address"
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 )
 
 // ReviewScope pins the review to the exact source revision it inspected.

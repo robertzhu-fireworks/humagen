@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/agent/agenttest"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/artifacts"
 	"github.com/urmzd/humagen/pkg/runs"
-	"github.com/urmzd/saige/agent/agenttest"
-	saigetypes "github.com/urmzd/saige/agent/types"
 )
 
 func TestWriterProducesAnEditableDeliverableAndRecordsItsActualOutcome(t *testing.T) {

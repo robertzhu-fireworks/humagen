@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/urmzd/saige/orchestration/address"
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
-	"github.com/urmzd/saige/orchestration/deliverystate"
-	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
+	"github.com/urmzd/humagen-sdk/orchestration/deliverystate"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 )
 
 // A review posted by the code from before reviews read as prose, whose

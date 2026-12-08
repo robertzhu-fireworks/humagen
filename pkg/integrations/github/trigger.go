@@ -9,12 +9,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
+	"github.com/urmzd/humagen-sdk/orchestration/connectors/mention"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/trigger"
-	"github.com/urmzd/saige/orchestration/address"
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
-	"github.com/urmzd/saige/orchestration/connectors/mention"
-	"github.com/urmzd/saige/orchestration/event"
 )
 
 // maxTriggerBody bounds the delivery read for the trigger. A larger one is

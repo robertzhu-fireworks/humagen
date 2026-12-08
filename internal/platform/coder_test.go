@@ -5,14 +5,14 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/agent/agenttest"
+	"github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
+	"github.com/urmzd/humagen-sdk/orchestration/isolation/isolationtest"
+	"github.com/urmzd/humagen-sdk/orchestration/turn/native"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/artifacts"
 	"github.com/urmzd/humagen/pkg/runs"
-	"github.com/urmzd/saige/agent/agenttest"
-	"github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/isolation"
-	"github.com/urmzd/saige/orchestration/isolation/isolationtest"
-	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
 func TestInstalledCoderRunsTestsAndLeavesWorkForTheNextTurn(t *testing.T) {

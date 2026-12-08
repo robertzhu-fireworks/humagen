@@ -5,6 +5,7 @@ import (
 	"maps"
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/accounts"
 	"github.com/urmzd/humagen/pkg/auth"
@@ -12,7 +13,6 @@ import (
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/threads"
-	"github.com/urmzd/saige/orchestration/runtime"
 )
 
 func TestPrimarySlackDMUsesOnlyTheLinkedPersonalProject(t *testing.T) {

@@ -1,8 +1,8 @@
 package journal_test
 
 import (
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 	"github.com/urmzd/humagen/pkg/journal"
-	"github.com/urmzd/saige/orchestration/event"
 	"testing"
 	"time"
 )

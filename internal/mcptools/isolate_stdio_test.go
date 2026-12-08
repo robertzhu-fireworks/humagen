@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/urmzd/saige/sandbox/isolate/docker"
+	"github.com/urmzd/humagen-sdk/sandbox/isolate/docker"
 
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
+	poolleaser "github.com/urmzd/humagen-sdk/orchestration/isolation/isolate"
 	"github.com/urmzd/humagen/internal/mcptools"
 	"github.com/urmzd/humagen/pkg/toolprovider"
-	"github.com/urmzd/saige/orchestration/isolation"
-	poolleaser "github.com/urmzd/saige/orchestration/isolation/isolate"
 )
 
 // testImage has sh, the busybox tools and python3.

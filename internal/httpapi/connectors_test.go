@@ -12,13 +12,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/orchestration/signature"
 	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/internal/webhooktest"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
 	githubflow "github.com/urmzd/humagen/pkg/integrations/github"
 	slackflow "github.com/urmzd/humagen/pkg/integrations/slack"
-	"github.com/urmzd/saige/orchestration/signature"
 )
 
 func TestSignedIntegrationsRunThroughThePlatformAndAppearInItsConsoleAPI(t *testing.T) {
@@ -124,7 +125,7 @@ func TestSignedIntegrationsRunThroughThePlatformAndAppearInItsConsoleAPI(t *test
 				mac.Write([]byte(body))
 				r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 				r.Header.Set("X-GitHub-Event", "issue_comment")
-				r.Header.Set("X-GitHub-Delivery", "github-1")
+				r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID("github-1"))
 			} else {
 				ts := strconv.FormatInt(time.Now().Unix(), 10)
 				mac.Write([]byte("v0:" + ts + ":" + body))

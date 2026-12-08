@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 	"github.com/urmzd/humagen/pkg/integrations/slack"
-	"github.com/urmzd/saige/orchestration/address"
-	"github.com/urmzd/saige/orchestration/event"
 )
 
 var commands = []slack.Command{

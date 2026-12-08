@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/operations"
 	"github.com/urmzd/humagen/pkg/runs"
-	saigetypes "github.com/urmzd/saige/agent/types"
 )
 
 func doneChecks() []operations.Check {

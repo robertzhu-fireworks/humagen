@@ -9,8 +9,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
 	"github.com/urmzd/humagen/pkg/toolprovider"
-	saigetypes "github.com/urmzd/saige/agent/types"
 )
 
 // Toolset is the callable view of one provider for one grant: the accepted

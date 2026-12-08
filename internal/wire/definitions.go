@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	sdef "github.com/urmzd/saige/agent/definition"
+	sdef "github.com/urmzd/humagen-sdk/agent/definition"
 
-	"github.com/urmzd/saige/orchestration/definition"
+	"github.com/urmzd/humagen-sdk/orchestration/definition"
 )
 
 // DefinitionCatalog is an AgentCatalog over saige definitions (pkg/agents,

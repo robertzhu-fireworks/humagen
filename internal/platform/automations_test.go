@@ -10,13 +10,14 @@ import (
 	"strings"
 	"testing"
 
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/internal/webhooktest"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/runs"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/runtime"
 )
 
 func TestAutomationRequiresTheInstallationsSignature(t *testing.T) {
@@ -33,7 +34,7 @@ func TestAutomationRequiresTheInstallationsSignature(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 		r.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
 		r.Header.Set("X-GitHub-Event", "issues")
-		r.Header.Set("X-GitHub-Delivery", delivery)
+		r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID(delivery))
 		w := httptest.NewRecorder()
 		p.IngressHandler().ServeHTTP(w, r)
 		return w.Code
@@ -41,14 +42,14 @@ func TestAutomationRequiresTheInstallationsSignature(t *testing.T) {
 	if got := post("foreign-secret", "wrong"); got != http.StatusUnauthorized {
 		t.Fatalf("invalid signature = %d", got)
 	}
-	id := runtime.RunID(tenant, "automation/automations/wrong/triage")
+	id := runtime.RunID(tenant, "automation/automations/"+webhooktest.GitHubDeliveryID("wrong")+"/triage")
 	if _, err := p.Runs.Get(tenant, id); err == nil {
 		t.Fatal("unsigned event raised a run")
 	}
 	if got := post("secret-automation", "valid"); got != http.StatusOK {
 		t.Fatalf("valid signature = %d", got)
 	}
-	id = runtime.RunID(tenant, "automation/automations/valid/triage")
+	id = runtime.RunID(tenant, "automation/automations/"+webhooktest.GitHubDeliveryID("valid")+"/triage")
 	run, err := p.Runs.Get(tenant, id)
 	if err != nil {
 		t.Fatal(err)
@@ -79,13 +80,13 @@ func TestAnAutomationAnswersOnTheThreadThatTriggeredIt(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 	r.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	r.Header.Set("X-GitHub-Event", "issues")
-	r.Header.Set("X-GitHub-Delivery", "d1")
+	r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID("d1"))
 	w := httptest.NewRecorder()
 	p.IngressHandler().ServeHTTP(w, r)
 	if w.Code != http.StatusOK {
 		t.Fatalf("delivery = %d", w.Code)
 	}
-	run := await(t, p, runtime.RunID(tenant, "automation/gh/d1/triage"), runs.Completed)
+	run := await(t, p, runtime.RunID(tenant, "automation/gh/"+webhooktest.GitHubDeliveryID("d1")+"/triage"), runs.Completed)
 	if run.Thread == "" {
 		t.Fatal("the automation kept no session")
 	}
@@ -118,7 +119,7 @@ func TestAnAutomationRuleCarriesItsShape(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 	r.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	r.Header.Set("X-GitHub-Event", "pull_request")
-	r.Header.Set("X-GitHub-Delivery", "d2")
+	r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID("d2"))
 	w := httptest.NewRecorder()
 	p.IngressHandler().ServeHTTP(w, r)
 	if w.Code != http.StatusOK {
@@ -127,7 +128,7 @@ func TestAnAutomationRuleCarriesItsShape(t *testing.T) {
 	for rule, want := range map[string]string{"security": wire.ShapeReview, "notes": wire.ShapeReply} {
 		// A review run whose scripted agent submits nothing fails; the
 		// shape is what is checked here.
-		run := awaitEnded(t, p, runtime.RunID(tenant, "automation/gh/d2/"+rule))
+		run := awaitEnded(t, p, runtime.RunID(tenant, "automation/gh/"+webhooktest.GitHubDeliveryID("d2")+"/"+rule))
 		if got := wire.ShapeOf(run.Tag()); got != want {
 			t.Errorf("rule %s: shape %q, want %q", rule, got, want)
 		}

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 	"github.com/urmzd/humagen/pkg/integrations/github"
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
-	"github.com/urmzd/saige/orchestration/event"
 )
 
 // A comment on an issue or pull request is the answer alone: the tools the

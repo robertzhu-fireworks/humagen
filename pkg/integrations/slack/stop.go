@@ -5,9 +5,9 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/urmzd/saige/orchestration/address"
-	transport "github.com/urmzd/saige/orchestration/connectors/slack"
-	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/slack"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 )
 
 // StopFunc asks one run to stop at the request of the Slack user who pressed

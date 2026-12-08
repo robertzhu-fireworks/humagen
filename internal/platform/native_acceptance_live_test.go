@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/agent/provider/anthropic"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/turn/native"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/artifacts"
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/nativefiles"
 	"github.com/urmzd/humagen/pkg/runs"
-	"github.com/urmzd/saige/agent/provider/anthropic"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
 // TestLiveNativeOfficeAcceptance is opt-in because it makes paid external model

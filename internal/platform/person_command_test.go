@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
+	"github.com/urmzd/humagen-sdk/orchestration/isolation/isolationtest"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
@@ -16,8 +18,6 @@ import (
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/threads"
-	"github.com/urmzd/saige/orchestration/isolation"
-	"github.com/urmzd/saige/orchestration/isolation/isolationtest"
 )
 
 func commandThread(t *testing.T, p *platform.Platform) threads.Thread {

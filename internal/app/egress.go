@@ -11,11 +11,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/urmzd/saige/sandbox/isolate/egress"
+	"github.com/urmzd/humagen-sdk/sandbox/isolate/egress"
 
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
+	poolleaser "github.com/urmzd/humagen-sdk/orchestration/isolation/isolate"
 	"github.com/urmzd/humagen/pkg/spec"
-	"github.com/urmzd/saige/orchestration/isolation"
-	poolleaser "github.com/urmzd/saige/orchestration/isolation/isolate"
 )
 
 // The egress gate (docs/reference/spec.md, Egress): sandbox's forward

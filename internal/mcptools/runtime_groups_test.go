@@ -7,20 +7,20 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"github.com/urmzd/saige/agent/agenttest"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/sandbox/controlplane"
-	"github.com/urmzd/saige/sandbox/metrics"
-	"github.com/urmzd/saige/sandbox/node/inproc"
-	"github.com/urmzd/saige/sandbox/tool"
-	"github.com/urmzd/saige/sandbox/workspace"
+	"github.com/urmzd/humagen-sdk/agent/agenttest"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/sandbox/controlplane"
+	"github.com/urmzd/humagen-sdk/sandbox/metrics"
+	"github.com/urmzd/humagen-sdk/sandbox/node/inproc"
+	"github.com/urmzd/humagen-sdk/sandbox/tool"
+	"github.com/urmzd/humagen-sdk/sandbox/workspace"
 
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/turn"
+	"github.com/urmzd/humagen-sdk/orchestration/turn/native"
 	"github.com/urmzd/humagen/internal/mcptools"
 	"github.com/urmzd/humagen/pkg/toolprovider"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/runtime"
-	"github.com/urmzd/saige/orchestration/turn"
-	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
 // issuesServer is an MCP server with a read tool, a write tool and a tool

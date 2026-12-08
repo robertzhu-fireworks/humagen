@@ -13,6 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/agent/agenttest"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/turn/native"
 	"github.com/urmzd/humagen/internal/httpapi"
 	"github.com/urmzd/humagen/internal/platform"
 	presentation "github.com/urmzd/humagen/internal/presentation/github"
@@ -20,9 +23,6 @@ import (
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/integrations/github"
-	"github.com/urmzd/saige/agent/agenttest"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
 const reviewHead = "316c56f81540c3eaca02184173df322a48aebdd9"

@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/agent/agui"
+	"github.com/urmzd/humagen-sdk/agent/types"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/runs"
-	"github.com/urmzd/saige/agent/agui"
-	"github.com/urmzd/saige/agent/types"
 )
 
 const (

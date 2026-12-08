@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"testing"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/runtime"
-	"github.com/urmzd/saige/orchestration/session"
-	"github.com/urmzd/saige/sandbox/controlplane"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/session"
+	"github.com/urmzd/humagen-sdk/sandbox/controlplane"
 
 	_ "github.com/urmzd/humagen/internal/platform"
 )

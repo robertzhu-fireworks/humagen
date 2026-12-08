@@ -9,13 +9,13 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 	"github.com/urmzd/humagen/pkg/accounts"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/integrations/github"
 	"github.com/urmzd/humagen/pkg/operations"
 	"github.com/urmzd/humagen/pkg/runs"
-	"github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/runtime"
 )
 
 const ToolGitHubMerge = "github_merge_pull_request"

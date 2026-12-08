@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	render "github.com/urmzd/saige/orchestration/connectors/github"
+	render "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 )
 
 // firstFormatBody is a review in the first format's fields, as an agent

@@ -7,13 +7,13 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/urmzd/humagen-sdk/agent/projectcontext"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 	"github.com/urmzd/humagen/internal/repoguidance"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/operations"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
-	"github.com/urmzd/saige/agent/projectcontext"
-	"github.com/urmzd/saige/orchestration/event"
 )
 
 // invokedRepositorySkills resolves a person's explicit repository commands

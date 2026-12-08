@@ -42,7 +42,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/urmzd/saige/orchestration/attachment"
+	"github.com/urmzd/humagen-sdk/orchestration/attachment"
 
 	"github.com/urmzd/humagen/pkg/projects"
 )

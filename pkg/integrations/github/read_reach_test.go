@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 	"github.com/urmzd/humagen/pkg/integrations/github"
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
 )
 
 // The repositories of the reach table, as a client might see them: the run's

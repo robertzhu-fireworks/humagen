@@ -6,11 +6,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/accounts"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
-	"github.com/urmzd/saige/orchestration/event"
 )
 
 // Whom a GitHub or Slack user acts for.

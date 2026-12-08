@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 
 	"github.com/urmzd/humagen/internal/legacy"
 )

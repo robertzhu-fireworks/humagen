@@ -7,10 +7,10 @@ import (
 	"encoding/hex"
 	"fmt"
 
+	"github.com/urmzd/humagen-sdk/orchestration/session"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/threads"
-	"github.com/urmzd/saige/orchestration/session"
 )
 
 // A side thread is one person's private conversation with one agent, opened

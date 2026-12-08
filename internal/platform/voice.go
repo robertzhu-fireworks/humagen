@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/urmzd/saige/orchestration/attachment"
-	filesblob "github.com/urmzd/saige/orchestration/blob"
+	"github.com/urmzd/humagen-sdk/orchestration/attachment"
+	filesblob "github.com/urmzd/humagen-sdk/orchestration/blob"
 
 	"github.com/urmzd/humagen/pkg/speech"
 	"github.com/urmzd/humagen/pkg/threads"

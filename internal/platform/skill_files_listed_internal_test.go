@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	saigeskills "github.com/urmzd/saige/agent/skills"
-	"github.com/urmzd/saige/orchestration/runtime"
+	saigeskills "github.com/urmzd/humagen-sdk/agent/skills"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 
 	"github.com/urmzd/humagen/pkg/library"
 	"github.com/urmzd/humagen/pkg/runs"

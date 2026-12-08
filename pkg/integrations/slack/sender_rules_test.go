@@ -11,11 +11,11 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/orchestration/blob"
+	"github.com/urmzd/humagen-sdk/orchestration/connectors"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/slack"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 	"github.com/urmzd/humagen/pkg/integrations/slack"
-	"github.com/urmzd/saige/orchestration/blob"
-	"github.com/urmzd/saige/orchestration/connectors"
-	transport "github.com/urmzd/saige/orchestration/connectors/slack"
-	"github.com/urmzd/saige/orchestration/event"
 )
 
 // Nothing is raised unless its sender was asked about first: every event

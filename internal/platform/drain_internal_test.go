@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	dqueue "github.com/urmzd/saige/durable/queue"
-	drun "github.com/urmzd/saige/durable/run"
+	dqueue "github.com/urmzd/humagen-sdk/durable/queue"
+	drun "github.com/urmzd/humagen-sdk/durable/run"
 )
 
 func claimWithin(t *testing.T, q dqueue.Queue, d time.Duration) (dqueue.Item, error) {

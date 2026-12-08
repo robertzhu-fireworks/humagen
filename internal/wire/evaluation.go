@@ -3,7 +3,7 @@ package wire
 import (
 	"encoding/json"
 
-	"github.com/urmzd/saige/orchestration/turn"
+	"github.com/urmzd/humagen-sdk/orchestration/turn"
 )
 
 // EvaluationDefinition crosses the same spec seam without publishing a

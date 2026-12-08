@@ -7,10 +7,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/urmzd/humagen-sdk/orchestration/attachment"
+	filesblob "github.com/urmzd/humagen-sdk/orchestration/blob"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/threads"
-	"github.com/urmzd/saige/orchestration/attachment"
-	filesblob "github.com/urmzd/saige/orchestration/blob"
 )
 
 // maxAttachmentText bounds the text of one attached file a reader opens.

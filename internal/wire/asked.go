@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/runtime"
-	"github.com/urmzd/saige/orchestration/thread"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/thread"
 )
 
 // RunRequest is a run's request, read from its input as the run ledger keeps

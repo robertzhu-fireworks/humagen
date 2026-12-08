@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 )
 
 // RenderComment renders a run snapshot as the comment Humagen posts on an

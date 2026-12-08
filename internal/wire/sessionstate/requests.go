@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/urmzd/humagen-sdk/orchestration/thread"
 	"github.com/urmzd/humagen/pkg/state"
-	"github.com/urmzd/saige/orchestration/thread"
 )
 
 // UnkeptRequest is the text a request is replaced with when it is not

@@ -6,9 +6,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/urmzd/saige/orchestration/isolation"
-	poolleaser "github.com/urmzd/saige/orchestration/isolation/isolate"
-	"github.com/urmzd/saige/sandbox/isolate"
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
+	poolleaser "github.com/urmzd/humagen-sdk/orchestration/isolation/isolate"
+	"github.com/urmzd/humagen-sdk/sandbox/isolate"
 )
 
 // imageLeaser starts a Docker sandbox only when a run needs one. Default

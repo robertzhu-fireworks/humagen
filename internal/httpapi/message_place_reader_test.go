@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	slackflow "github.com/urmzd/humagen-sdk/orchestration/connectors/slack"
 	"github.com/urmzd/humagen/internal/platform"
-	slackflow "github.com/urmzd/saige/orchestration/connectors/slack"
 )
 
 // peopleIn are the people of a session as its reader is shown them, sorted.

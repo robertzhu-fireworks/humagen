@@ -15,11 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/orchestration/signature"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
 	slackflow "github.com/urmzd/humagen/pkg/integrations/slack"
-	"github.com/urmzd/saige/orchestration/signature"
 )
 
 // The secrets a test writes. Nothing the server says or logs may contain them.

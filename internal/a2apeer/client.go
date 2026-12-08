@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/netguard"
 	"github.com/urmzd/humagen/pkg/state"
-	"github.com/urmzd/saige/netguard"
 )
 
 const (

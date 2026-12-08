@@ -6,12 +6,12 @@ import (
 	"testing"
 	"time"
 
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
-	saigetypes "github.com/urmzd/saige/agent/types"
 )
 
 // latestOf is the latest latest_at of nodes.

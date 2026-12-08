@@ -33,9 +33,9 @@ import (
 	"strings"
 	"time"
 
-	saigeeval "github.com/urmzd/saige/eval"
-	rageval "github.com/urmzd/saige/rag/eval"
-	ragtypes "github.com/urmzd/saige/rag/types"
+	saigeeval "github.com/urmzd/humagen-sdk/eval"
+	rageval "github.com/urmzd/humagen-sdk/rag/eval"
+	ragtypes "github.com/urmzd/humagen-sdk/rag/types"
 
 	"github.com/urmzd/humagen/pkg/state"
 )

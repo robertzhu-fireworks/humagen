@@ -12,12 +12,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/urmzd/saige/orchestration/address"
-	"github.com/urmzd/saige/orchestration/connector"
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
-	"github.com/urmzd/saige/orchestration/connectors/mention"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	"github.com/urmzd/humagen-sdk/orchestration/connector"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 
 	"github.com/urmzd/humagen/internal/wire"
 )
@@ -53,11 +52,11 @@ func (c *Connector) grantMutation(ctx context.Context, tag *event.Envelope) erro
 	if len(command) == 0 || (command[0] != "/fix" && command[0] != "/check") {
 		return nil
 	}
-	// The grant names the run this tag becomes: the runtime's id for the
-	// tenant and the delivery id together, which is what the run's tools are
-	// bound to. Refuse synthetic or malformed delivery ids.
-	if !mention.Valid(tag.ID) || !transport.ValidSHA(source.Params["head_sha"]) {
-		return fmt.Errorf("github: fix request needs delivery ID and pinned head")
+	// The SDK derives the event ID from the authenticated payload. Bind the
+	// grant to the run derived from that ID and the tenant.
+	digest, authentic := strings.CutPrefix(tag.ID, "github:body:v1:")
+	if !authentic || len(digest) != sha256.Size*2 || !transport.ValidSHA(digest) || !transport.ValidSHA(source.Params["head_sha"]) {
+		return fmt.Errorf("github: fix request needs authenticated payload ID and pinned head")
 	}
 	ref, err := c.Reference(source)
 	if err != nil {

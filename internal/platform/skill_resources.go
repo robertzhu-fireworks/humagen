@@ -10,15 +10,15 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	saigeskills "github.com/urmzd/humagen-sdk/agent/skills"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/turn/native"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/library"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/skillfiles"
-	saigeskills "github.com/urmzd/saige/agent/skills"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/runtime"
-	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
 // maxPinnedSkills is how many skills one run's pin is read for.

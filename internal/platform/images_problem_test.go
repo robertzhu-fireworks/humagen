@@ -10,9 +10,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/orchestration/isolation/isolationtest"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/images"
-	"github.com/urmzd/saige/orchestration/isolation/isolationtest"
 )
 
 // syncBuffer is a log a test reads while the platform writes it.

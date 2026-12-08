@@ -1,5 +1,12 @@
 # Upgrading
 
+## Humagen SDK import path
+
+Humagen exposes types from `github.com/urmzd/humagen-sdk`. When you upgrade
+Humagen, update SDK imports in your program and any dependencies that exchange
+SDK types with it. Go treats types from the old Saige import path as separate
+types.
+
 ## Person IDs for IAP and OIDC
 
 New sign-ins use a tenant-specific `person:` ID. Existing subject grants prevent startup until replaced.
@@ -66,10 +73,10 @@ and stop every Humagen server and worker that writes to it. Set
    prerequisites. For rollback, stop Humagen and restore the pre-upgrade
    database backup before starting the old binary.
 
-## Saige orchestration imports
+## Orchestration imports
 
-Update the Saige imports in programs that build on Humagen. Import the connector,
-event, and turn types from `github.com/urmzd/saige/orchestration/...`.
+Update SDK imports in programs that build on Humagen. Import the connector,
+event, and turn types from `github.com/urmzd/humagen-sdk/orchestration/...`.
 Use that same package path for bus, runtime, and isolation types.
 
 Rebuild programs that implement `humagen.Peer` or register a bus, model, sandbox,

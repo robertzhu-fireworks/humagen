@@ -10,13 +10,13 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/urmzd/saige/durable/adapters/postgres/pgledger"
-	"github.com/urmzd/saige/durable/adapters/postgres/pgqueue"
-	"github.com/urmzd/saige/durable/ledger"
-	"github.com/urmzd/saige/durable/ledger/ledgertest"
-	"github.com/urmzd/saige/durable/queue"
-	"github.com/urmzd/saige/durable/queue/queuetest"
-	"github.com/urmzd/saige/durable/run"
+	"github.com/urmzd/humagen-sdk/durable/adapters/postgres/pgledger"
+	"github.com/urmzd/humagen-sdk/durable/adapters/postgres/pgqueue"
+	"github.com/urmzd/humagen-sdk/durable/ledger"
+	"github.com/urmzd/humagen-sdk/durable/ledger/ledgertest"
+	"github.com/urmzd/humagen-sdk/durable/queue"
+	"github.com/urmzd/humagen-sdk/durable/queue/queuetest"
+	"github.com/urmzd/humagen-sdk/durable/run"
 
 	"github.com/urmzd/humagen/internal/runschema"
 )

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/urmzd/humagen-sdk/agent/skills"
 	"github.com/urmzd/humagen/pkg/projects"
-	"github.com/urmzd/saige/agent/skills"
 )
 
 // The bounds of one package and of one skill. A supporting file is read on

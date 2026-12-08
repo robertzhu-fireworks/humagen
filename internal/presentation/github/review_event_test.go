@@ -3,7 +3,7 @@ package github
 import (
 	"testing"
 
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 )
 
 func passed(name string) transport.CommitCheck {

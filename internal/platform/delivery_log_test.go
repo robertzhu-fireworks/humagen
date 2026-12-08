@@ -10,10 +10,11 @@ import (
 	"strings"
 	"testing"
 
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/signature"
 	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/internal/webhooktest"
 	"github.com/urmzd/humagen/pkg/clients"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/signature"
 )
 
 // Every GitHub delivery says in one log line whether it became a request,
@@ -38,7 +39,7 @@ func TestEveryGitHubDeliverySaysWhatBecameOfIt(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 		r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 		r.Header.Set("X-GitHub-Event", "issue_comment")
-		r.Header.Set("X-GitHub-Delivery", delivery)
+		r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID(delivery))
 		w := httptest.NewRecorder()
 		ingress.ServeHTTP(w, r)
 		return w.Code
@@ -59,14 +60,14 @@ func TestEveryGitHubDeliverySaysWhatBecameOfIt(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(pull))
 	r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	r.Header.Set("X-GitHub-Event", "pull_request")
-	r.Header.Set("X-GitHub-Delivery", "d-pull")
+	r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID("d-pull"))
 	ingress.ServeHTTP(httptest.NewRecorder(), r)
 	lines := said.String()
 	for _, want := range []string{
-		`msg="platform: a webhook delivery was accepted" surface=github tenant=` + tenant + ` client=gh event=issue_comment action=created place=acme/repo delivery=d-mention status=200 requests=1`,
-		`delivery=d-plain status=200 why="it does not ask @humagen: an agent's name alone, or a mention in code or a quoted reply, asks nobody"`,
-		`delivery=d-forged status=401 why="its signature matches the secret of none of the 1 clients that claim it"`,
-		`event=pull_request action=opened place=acme/repo delivery=d-pull status=200 requests=1`,
+		`msg="platform: a webhook delivery was accepted" surface=github tenant=` + tenant + ` client=gh event=issue_comment action=created place=acme/repo delivery=` + webhooktest.GitHubDeliveryID("d-mention") + ` status=200 requests=1`,
+		`delivery=` + webhooktest.GitHubDeliveryID("d-plain") + ` status=200 why="it does not ask @humagen: an agent's name alone, or a mention in code or a quoted reply, asks nobody"`,
+		`delivery=` + webhooktest.GitHubDeliveryID("d-forged") + ` status=401 why="its signature matches the secret of none of the 1 clients that claim it"`,
+		`event=pull_request action=opened place=acme/repo delivery=` + webhooktest.GitHubDeliveryID("d-pull") + ` status=200 requests=1`,
 	} {
 		if !strings.Contains(lines, want) {
 			t.Errorf("the logs do not say %q:\n%s", want, lines)

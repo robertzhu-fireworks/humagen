@@ -2,9 +2,9 @@
 
 ## What this is
 
-A Go module that composes saige into one agent platform and its
-web and Slack presentation in one repository. saige
-(`github.com/urmzd/saige`) supplies the agent SDK, `orchestration`,
+A Go module that composes the Humagen SDK into one agent platform and its
+web and Slack presentation in one repository. The SDK
+(`github.com/urmzd/humagen-sdk`) supplies `agent`, `orchestration`,
 `durable` and `sandbox`. See [docs/architecture/overview.md](docs/architecture/overview.md). Current console design requirements
 and their acceptance criteria are tracked in [docs/reference/design-requirements.md](docs/reference/design-requirements.md). Read it
 before changing presentation or integrations, and update its requirement status
@@ -14,7 +14,7 @@ and evidence when implementing a requirement.
 
 - **Every choice is a file or an interface, never a fork.** A new backend is a kind in a spec slot (`pkg/spec`, `humagen.WithKind`); a new setting is a spec field with a default, documented in docs/reference/spec.md, whose examples are tested.
 
-- **Compose, don't reimplement.** If saige (its agent packages, `orchestration`,
+- **Compose, don't reimplement.** If the SDK (its agent packages, `orchestration`,
   `durable`, `sandbox`) owns a concern, use it or change it upstream in that
   repository. The ledger and queue open only through `internal/runschema`, which keeps the
   stored `orchestration_*` table names.
@@ -23,7 +23,7 @@ and evidence when implementing a requirement.
 - **Default deny.** A zero value grants nothing: no calls, no budget, no access.
 - **Fail closed.** A missing or malformed edge on an agent's tag is an error.
 - **Every event type has a renderer and an OpenAPI mapping.** A type is
-  registered once in flow's catalog (`saige/orchestration/event`) with its body, its
+  registered once in the SDK event catalog (`orchestration/event`) with its body, its
   renderer and its sensitivity; `TestCatalogComplete` fails without a
   renderer. A `run.*` type also needs its `RunEvent` variant in
   `api/openapi.yaml`, which `TestSpecSchemasHaveTheFieldsTheGoTypesMarshal`
@@ -55,11 +55,11 @@ and evidence when implementing a requirement.
 - `pkg/checkouts`: checked-out commits of a session's repositories on the server's disk, filled once per commit and copied into each run's instance by `internal/platform/repo_checkout.go`.
 - `pkg/memory`: what an agent carries between conversations, as notes over `pkg/drive`. `pkg/drive`: versioned file trees (manifests on `pkg/state`, content by hash in `pkg/blob`), installed into and diffed from a run's files. `internal/platform/hooks.go`: housekeeping runs. `pkg/skillfiles`: the supporting files of a turn's pinned skills, placed on the host for a model whose program reads files itself (none ships in the binary; a program built on `humagen.Main` may add one) and removed when the turn returns.
 - `pkg/clients`: the Slack apps and GitHub installations a workspace answers through. `pkg/sessionlinks`: the opaque tokens a link posted outside the console carries in place of a session's or an alert's id, opened at `/go/session/<token>` and `/go/alert/<token>`. `pkg/trigger`: `@humagen`, the one word that asks on a surface, and the agent named right after it. `internal/platform/connectors.go`: one surface per scheme, fanning in and out to them.
-- `pkg/evals`: suites and runs, scored by saige. `pkg/signals`: one run's signals, folded from its events and ratings. `pkg/join`: whether each agent takes a message that names none (the dynamic router). `pkg/prefs`: a person's own settings. `pkg/marks`: what a person marked on conversations (archived for them alone, when last read, dismissed tips).
+- `pkg/evals`: suites and runs, scored by the SDK. `pkg/signals`: one run's signals, folded from its events and ratings. `pkg/join`: whether each agent takes a message that names none (the dynamic router). `pkg/prefs`: a person's own settings. `pkg/marks`: what a person marked on conversations (archived for them alone, when last read, dismissed tips).
 - `pkg/state`: the record store every Humagen store writes through, in memory or in Postgres, with the `statetest` suite. A store keeps its logic in memory and gains `Open(state.Store)`, or reads and writes per request (`Lookup`, `List`, versioned ops) with the tenant as its shard key (docs/architecture/overview.md#storage); `internal/platform/backends.go` chooses the backends. `pkg/notice`: a store's change notices (`Watch`) to its watchers in every process, relayed by flow's `bus.Notices` on Postgres.
-- saige's `orchestration`, `durable` and `sandbox`, imported as `github.com/urmzd/saige/...` (not in this repository):
+- The SDK's `orchestration`, `durable` and `sandbox`, imported as `github.com/urmzd/humagen-sdk/...` (not in this repository):
   - `orchestration/event`: the envelope, the sealed bodies and the catalog. `orchestration/bus`: the bus, by channel and type prefix. `orchestration/egress`: delivery of a run's events to its channel's sink.
-  - `orchestration/definition`: saige definitions plus a policy, and the pin a run carries. `orchestration/turn`: the `Runtime` interface, with `turn/native` (saige) and `turn/sandbox` (a sandbox around any Runtime).
+  - `orchestration/definition`: SDK definitions plus a policy, and the pin a run carries. `orchestration/turn`: the `Runtime` interface, with `turn/native` (SDK) and `turn/sandbox` (a sandbox around any Runtime).
   - `orchestration/runtime`: durable runs on `durable`; `internal/platform/platform.go` composes it with `runtime.New(durable.New(ledger, queue), resolver, bus, ...)`. `orchestration/membership`: channel membership. `orchestration/connectors`: Slack, GitHub and cron adapters.
   - `durable`: the run ledger, queue, worker and replay. `sandbox`: isolated instances, workspaces, NGAC, the egress gate.
 - `internal/runschema`: the `orchestration_*` tables the run ledger and queue are stored in. `pkg/toolprovider`: the record of the MCP servers a tenant may reach and the tools an admin accepted from each, public so a program built on `humagen.Main` can keep it in a store of its own. `pkg/secret`: a resolved credential that prints redacted, and the resolver that reads one. `internal/mcptools`: those accepted tools as callables for a run. `pkg/dense`: the embedders.
