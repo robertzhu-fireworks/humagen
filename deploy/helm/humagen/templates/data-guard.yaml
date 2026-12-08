@@ -45,7 +45,7 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: [ALL]}
           resources:
-            requests: {cpu: 500m, memory: 2Gi}
+            requests: {cpu: {{ default "500m" $g.cpuRequest | quote }}, memory: 2Gi}
             limits: {cpu: "2", memory: 4Gi}
           readinessProbe:
             exec:

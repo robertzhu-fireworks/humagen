@@ -542,6 +542,7 @@ affinity: {}
 # includes the model. Set modelClaim for a read-only external model instead.
 dataGuard:
   enabled: false
+  cpuRequest: 500m
   image: ""
   modelClaim: ""
   policySecret: ""
