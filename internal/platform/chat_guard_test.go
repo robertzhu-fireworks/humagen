@@ -18,10 +18,12 @@ import (
 	"github.com/urmzd/humagen/internal/dataguard"
 	"github.com/urmzd/humagen/internal/egressscope"
 	"github.com/urmzd/humagen/pkg/credref"
+	"github.com/urmzd/humagen/pkg/integrations/github"
 	"github.com/urmzd/humagen/pkg/join"
 	"github.com/urmzd/humagen/pkg/spec"
 	"github.com/urmzd/saige/agent/provider/fallback"
 	saigetypes "github.com/urmzd/saige/agent/types"
+	"github.com/urmzd/saige/orchestration/runtime"
 	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
@@ -50,7 +52,8 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 	const callID = "toolu_01FvNe4CwCMaAF93Cw5hXtgp"
 	const slackQuestion = "What PRs have I recently merged?"
 	const slackURL = "https://example.slack.com/archives/D0ABCDEF/p1834215355224039"
-	var calls, restrictedCalls, redactedCalls, coordinatorCalls atomic.Int32
+	const mergeRef = "owner/project#73"
+	var calls, restrictedCalls, redactedCalls, coordinatorCalls, historyCalls atomic.Int32
 	peer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/sts" {
 			w.Header().Set("Content-Type", "application/json")
@@ -67,8 +70,11 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 			t.Errorf("provider at %s received the original tool reference", r.URL.Path)
 		}
 		if strings.Contains(string(body), slackQuestion) && strings.Contains(string(body), "person_tools") &&
-			!strings.Contains(string(body), "personal_fixture_schema") {
+			strings.Contains(string(body), `"name":"`+ToolGitHubRecentMerges+`"`) && !strings.Contains(string(body), "personal_fixture_schema") {
 			coordinatorCalls.Add(1)
+		}
+		if strings.Contains(string(body), mergeRef) {
+			historyCalls.Add(1)
 		}
 		if strings.Contains(string(body), "…") {
 			redactedCalls.Add(1)
@@ -193,6 +199,7 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 			}
 			if tc.name == "anthropic" || tc.name == "openai-responses" {
 				before, redacted := coordinatorCalls.Load(), redactedCalls.Load()
+				beforeHistory := historyCalls.Load()
 				prompt := entryPrompt + "\n\n" + helperPrompt + "\n\nThe active person is Mira Chen at " + private +
 					". Read the private report at https://private.example.invalid/users/mira."
 				var tools []saigetypes.ToolDef
@@ -209,6 +216,7 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 						Properties: map[string]saigetypes.PropertyDef{private: {Type: "string"}},
 					},
 				})
+				tools = append(tools, host.githubHistoryTool(runtime.Request{}).Definition())
 				messages := []saigetypes.Message{
 					saigetypes.SystemMsg(saigetypes.Text(prompt)), saigetypes.UserMsg(saigetypes.Text(slackQuestion)),
 				}
@@ -222,7 +230,13 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 				continued := append(messages, saigetypes.AssistantMsg(saigetypes.ToolCallPart{
 					ID: callID, Name: ToolGetContext, Arguments: map[string]any{"request": "Find recent PR references."},
 				}), saigetypes.ToolResults(saigetypes.ToolOK(callID, saigetypes.Text(contextResult))))
-				for round, history := range [][]saigetypes.Message{messages, continued} {
+				mergeResult := publicMergeText(github.PublicMergeHistory{Merges: []github.PublicMerge{
+					{Repository: "owner/project", Number: 73, Title: "[docs] Update the guide", At: time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)},
+				}}, githubHistoryDays)
+				withHistory := append(append([]saigetypes.Message(nil), messages...), saigetypes.AssistantMsg(saigetypes.ToolCallPart{
+					ID: callID, Name: ToolGitHubRecentMerges, Arguments: map[string]any{},
+				}), saigetypes.ToolResults(saigetypes.ToolOK(callID, saigetypes.Text(mergeResult))))
+				for round, history := range [][]saigetypes.Message{messages, continued, withHistory} {
 					ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 					out, _ := provider.Stream(egressscope.Stored(ctx, "test", "weather"), saigetypes.Request{
 						Messages: saigetypes.ForModel(history),
@@ -237,6 +251,9 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 					if coordinatorCalls.Load() != before+int32(round)+1 || redactedCalls.Load() != redacted+int32(round)+1 || err != nil {
 						t.Fatalf("coordinator request %d did not reach the provider with the question and tools intact", round+1)
 					}
+				}
+				if historyCalls.Load() != beforeHistory+1 {
+					t.Fatal("the confirmed merge reference did not reach the provider")
 				}
 			}
 		})
