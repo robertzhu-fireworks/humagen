@@ -62,6 +62,28 @@ class RedactionTests(unittest.TestCase):
                 self.assertIsNone(review.replacement)
                 self.assertGreater(review.counts["private_email"], 0)
 
+    def test_remaps_each_call_and_result_without_reusing_an_existing_id(self):
+        doc = {"store": False, "input": [
+            {"type": "function_call", "call_id": MAIL, "name": "forecast",
+             "arguments": json.dumps({"call_id": "a normal argument", "contact": MAIL})},
+            {"type": "function_call", "call_id": "call_1", "name": "forecast", "arguments": "{}"},
+            {"type": "function_call_output", "call_id": "call_1", "output": "Cloudy."},
+            {"type": "function_call_output", "call_id": MAIL, "output": "Clear."},
+        ]}
+        review = self.review(doc)
+        self.assertEqual(review.outcome, "redacted")
+        self.assertEqual(review.passes, 2)
+        result = json.loads(review.replacement)["input"]
+        self.assertEqual([row["call_id"] for row in result], ["call_1", "call_2", "call_2", "call_1"])
+        self.assertEqual(json.loads(result[0]["arguments"]), {"call_id": "a normal argument", "contact": "…"})
+
+    def test_project_policy_checks_original_call_references(self):
+        doc = {"store": False, "input": [
+            {"type": "function_call", "call_id": "cirrus layer " + MAIL,
+             "name": "forecast", "arguments": "{}"},
+        ]}
+        self.assertEqual(self.review(doc).outcome, "project_policy")
+
     def test_removes_only_the_tool_with_a_sensitive_protocol_field(self):
         query = "What PRs have I recently merged?"
         safe_tool = {"type": "function", "name": "github_search", "parameters": {"type": "object"}}

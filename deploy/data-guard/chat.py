@@ -46,6 +46,10 @@ class TextField(str):
     decoded = None
 
 
+class CallReference(str):
+    """A provider history ID whose call and result can be renamed together."""
+
+
 class ToolField(str):
     """A protocol field in an optional tool definition, which cannot be rewritten."""
 
@@ -89,6 +93,11 @@ def mark_text(parent, key, fragments=None):
         fragments.append(text)
 
 
+def mark_reference(parent, key):
+    required_strings(parent, key)
+    parent[key] = CallReference(parent[key])
+
+
 def mark_data(value):
     if type(value) is str:
         return TextField(value)
@@ -130,12 +139,12 @@ def messages(value, fragments, *, chat=False, responses=False):
         if responses and isinstance(msg, dict):
             if msg.get("type") == "function_call":
                 fields(msg, {"type", "call_id", "name", "arguments"})
-                required_strings(msg, "call_id")
+                mark_reference(msg, "call_id")
                 function_arguments(msg)
                 continue
             if msg.get("type") == "function_call_output":
                 fields(msg, {"type", "call_id", "output"})
-                required_strings(msg, "call_id")
+                mark_reference(msg, "call_id")
                 if type(msg.get("output")) is not str:
                     reject()
                 mark_text(msg, "output", fragments)
@@ -144,12 +153,14 @@ def messages(value, fragments, *, chat=False, responses=False):
         fields(msg, allowed | {"tool_calls"} if chat else allowed)
         if msg.get("role") not in ("system", "developer", "user", "assistant", "tool") or msg.get("type", "message") != "message":
             reject()
+        if chat and msg["role"] == "tool" and "tool_call_id" in msg:
+            mark_reference(msg, "tool_call_id")
         if chat and "tool_calls" in msg:
             if msg["role"] != "assistant" or not array(msg["tool_calls"]):
                 reject()
             for call in msg["tool_calls"]:
                 fields(call, {"id", "type", "function"})
-                required_strings(call, "id")
+                mark_reference(call, "id")
                 if call.get("type") != "function":
                     reject()
                 fn = call.get("function")
@@ -172,14 +183,15 @@ def anthropic_content(msg, fragments):
     for part in array(value):
         if isinstance(part, dict) and role == "assistant" and part.get("type") == "tool_use":
             fields(part, {"type", "id", "name", "input", "cache_control"})
-            required_strings(part, "id", "name")
+            mark_reference(part, "id")
+            required_strings(part, "name")
             if not isinstance(part.get("input"), dict):
                 reject()
             part["input"] = mark_data(part["input"])
             cache_policy(part)
         elif isinstance(part, dict) and role == "user" and part.get("type") == "tool_result":
             fields(part, {"type", "tool_use_id", "content", "is_error", "cache_control"})
-            required_strings(part, "tool_use_id")
+            mark_reference(part, "tool_use_id")
             if "is_error" in part and not isinstance(part["is_error"], bool):
                 reject()
             blocks(part, "content", fragments)

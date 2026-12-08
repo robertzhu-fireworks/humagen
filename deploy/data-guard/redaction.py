@@ -2,8 +2,9 @@
 from collections import Counter, defaultdict
 import json
 from typing import NamedTuple
+from urllib.parse import urlsplit
 
-from chat import JSONNumber, MAX_CHAT_TEXTS, TextField, ToolField, chat_document
+from chat import CallReference, JSONNumber, MAX_CHAT_TEXTS, TextField, ToolField, chat_document
 from detector import MAX_BYTES, MAX_CHAT_TOKENS, pattern_matches
 
 
@@ -49,6 +50,7 @@ def inspect(detector, texts, fragments, cache):
     counts = Counter()
     edits = defaultdict(list)
     unsafe_tools = set()
+    matched_reference = False
     private_key = False
     for value, parts in zip(values, views, strict=True):
         findings = matches[value]
@@ -63,6 +65,8 @@ def inspect(detector, texts, fragments, cache):
             # Never rename a tool or change its parameter contract.
             if isinstance(part, ToolField) and any(offset <= match.start < match.end <= end for match in findings):
                 unsafe_tools.add(part.tool)
+            if isinstance(part, CallReference):
+                matched_reference |= any(match.start < end and match.end > offset for match in findings)
             if isinstance(part, TextField) and part.decoded is None:
                 overlaps = [(max(match.start, offset) - offset, min(match.end, end) - offset)
                             for match in findings if match.start < end and match.end > offset]
@@ -71,7 +75,7 @@ def inspect(detector, texts, fragments, cache):
             offset = end
     # Preserve tenant and project checks across message fragments too.
     policy_values = texts + (["".join(fragments), " ".join(fragments)] if len(fragments) > 1 else [])
-    return policy_values, counts, edits, private_key, unsafe_tools
+    return policy_values, counts, edits, private_key, unsafe_tools, matched_reference
 
 
 def redact(text, edits, coarse):
@@ -106,17 +110,21 @@ def redact(text, edits, coarse):
     return "".join(parts)
 
 
-def rewrite(value, edits, coarse=False):
+def rewrite(value, edits, aliases, coarse=False):
     # JSONNumber preserves the original numeric tokens, including tool args.
     if isinstance(value, JSONNumber):
         return str(value)
     if isinstance(value, dict):
-        return "{" + ",".join(json.dumps(key) + ":" + rewrite(item, edits, coarse) for key, item in value.items()) + "}"
+        return "{" + ",".join(
+            json.dumps(key) + ":" + rewrite(item, edits, aliases, coarse) for key, item in value.items()
+        ) + "}"
     if isinstance(value, list):
-        return "[" + ",".join(rewrite(item, edits, coarse) for item in value) + "]"
+        return "[" + ",".join(rewrite(item, edits, aliases, coarse) for item in value) + "]"
+    if isinstance(value, CallReference):
+        value = aliases.get(value, value)
     if isinstance(value, TextField):
         if value.decoded is not None:
-            value = rewrite(value.decoded, edits, coarse)
+            value = rewrite(value.decoded, edits, aliases, coarse)
         elif edits.get(id(value)):
             value = redact(value, edits[id(value)], coarse)
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
@@ -132,7 +140,7 @@ def review_chat(detector, policy, rules, destination, document):
     # Bound the work even if a new match appears next to a redaction marker.
     for attempt in range(3):
         root, texts, fragments = chat_document(destination, candidate, track_tools=True)
-        values, counts, edits, private_key, unsafe_tools = inspect(detector, texts, fragments, cache)
+        values, counts, edits, private_key, unsafe_tools, matched_reference = inspect(detector, texts, fragments, cache)
         audit.update(counts)
         policy_counts = Counter()
         allowed = policy.decide(rules, destination, values, policy_counts)
@@ -142,12 +150,18 @@ def review_chat(detector, policy, rules, destination, document):
             return Review(False, None, audit, "project_policy" if not allowed else "private_key", attempt + 1, omitted)
         if not counts:
             return Review(True, candidate if attempt else None, audit, "redacted" if attempt else "allowed", attempt + 1, omitted)
-        if (not edits and not unsafe_tools) or attempt == 2:
+        if (not edits and not unsafe_tools and not matched_reference) or attempt == 2:
             break
         if unsafe_tools:
             root["tools"] = [tool for i, tool in enumerate(root["tools"]) if i not in unsafe_tools]
             omitted += len(unsafe_tools)
-        replacement = rewrite(root, edits, coarse=attempt > 0)
+        aliases = {}
+        if matched_reference:
+            # Rename all protocol references together to avoid alias collisions.
+            prefix = "toolu" if urlsplit(destination).path.endswith("/messages") else "call"
+            refs = dict.fromkeys(text for text in texts if isinstance(text, CallReference))
+            aliases = {ref: f"{prefix}_{i}" for i, ref in enumerate(refs, start=1)}
+        replacement = rewrite(root, edits, aliases, coarse=attempt > 0)
         if replacement == candidate or len(replacement.encode("utf-8")) > MAX_BYTES:
             break
         candidate = replacement
