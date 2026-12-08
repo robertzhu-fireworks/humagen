@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.268.9 -->
+## 0.268.9 (2026-12-08)
+
+### Bug Fixes
+
+- **guard**: preserve redacted tool call references (#799) ([647e315](https://github.com/urmzd/humagen/commit/647e31541db1b34d360160ef5e0c28928e30b06d))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.8...v0.268.9)
+
+
 <!-- sr:release 0.268.8 -->
 ## 0.268.8 (2026-12-08)
 
