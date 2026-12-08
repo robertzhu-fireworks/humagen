@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.268.7 -->
+## 0.268.7 (2026-12-08)
+
+### Bug Fixes
+
+- **guard**: omit unsafe optional chat context (#797) ([0f68e02](https://github.com/urmzd/humagen/commit/0f68e0238efcd1bdece2498dbdf9d1ba37bdfa02))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.6...v0.268.7)
+
+
 <!-- sr:release 0.268.6 -->
 ## 0.268.6 (2026-12-08)
 
