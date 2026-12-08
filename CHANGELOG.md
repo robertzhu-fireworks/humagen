@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.269.0 -->
+## 0.269.0 (2026-12-08)
+
+### Features
+
+- **github**: look up the requester’s recent public merges (#800) ([35ba951](https://github.com/urmzd/humagen/commit/35ba9510f147b4c1904f985830f0941f760f07e4))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.9...v0.269.0)
+
+
 <!-- sr:release 0.268.9 -->
 ## 0.268.9 (2026-12-08)
 
