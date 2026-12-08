@@ -62,7 +62,7 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 			t.Error("provider received an unreadable or unredacted body")
 		}
 		if strings.Contains(string(body), callID) {
-			t.Error("provider received the original flagged tool reference")
+			t.Errorf("provider at %s received the original tool reference", r.URL.Path)
 		}
 		if strings.Contains(string(body), slackQuestion) && strings.Contains(string(body), "person_tools") &&
 			!strings.Contains(string(body), "personal_fixture_schema") {
