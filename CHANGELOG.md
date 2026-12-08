@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.270.0 -->
+## 0.270.0 (2026-12-08)
+
+### Breaking
+
+- adopt the Humagen SDK module (#796) ([bb0afe6](https://github.com/urmzd/humagen/commit/bb0afe660f47f780a9ae651d801562eb0c5a31ad))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.269.0...v0.270.0)
+
+
 <!-- sr:release 0.269.0 -->
 ## 0.269.0 (2026-12-08)
 
