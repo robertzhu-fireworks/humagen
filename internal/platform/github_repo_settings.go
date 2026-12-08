@@ -14,6 +14,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
@@ -21,8 +23,6 @@ import (
 	"github.com/urmzd/humagen/pkg/prompts"
 	"github.com/urmzd/humagen/pkg/reposettings"
 	"github.com/urmzd/humagen/pkg/runs"
-	"github.com/urmzd/saige/orchestration/address"
-	"github.com/urmzd/saige/orchestration/event"
 )
 
 // A GitHub client's repositories each follow the client unless the workspace

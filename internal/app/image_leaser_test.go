@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/urmzd/saige/orchestration/isolation"
-	poolleaser "github.com/urmzd/saige/orchestration/isolation/isolate"
-	"github.com/urmzd/saige/sandbox/isolate"
-	"github.com/urmzd/saige/sandbox/isolate/local"
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
+	poolleaser "github.com/urmzd/humagen-sdk/orchestration/isolation/isolate"
+	"github.com/urmzd/humagen-sdk/sandbox/isolate"
+	"github.com/urmzd/humagen-sdk/sandbox/isolate/local"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/auth"

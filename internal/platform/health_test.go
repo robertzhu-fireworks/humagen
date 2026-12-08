@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/turn/native"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/call"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
 // A workspace with no provider, declared or its own, is told so as an

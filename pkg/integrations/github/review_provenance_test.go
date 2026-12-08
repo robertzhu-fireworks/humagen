@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 	presentation "github.com/urmzd/humagen/internal/presentation/github"
 	github "github.com/urmzd/humagen/pkg/integrations/github"
-	"github.com/urmzd/saige/orchestration/address"
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
-	"github.com/urmzd/saige/orchestration/event"
 )
 
 func TestReviewHostProjectionPrecedesNativeAndCommentRendering(t *testing.T) {

@@ -13,8 +13,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/urmzd/saige/agent/projectcontext"
-	"github.com/urmzd/saige/orchestration/connectors/github"
+	"github.com/urmzd/humagen-sdk/agent/projectcontext"
+	"github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 )
 
 const githubReadTimeout = 2 * time.Second

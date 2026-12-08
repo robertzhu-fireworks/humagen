@@ -14,8 +14,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/orchestration/signature"
+	"github.com/urmzd/humagen/internal/webhooktest"
 	"github.com/urmzd/humagen/internal/wire"
-	"github.com/urmzd/saige/orchestration/signature"
 
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/internal/platform"
@@ -215,7 +216,7 @@ func TestTheLegacyEnvironmentYieldsOneWorkingDefaultClientPerSurface(t *testing.
 	r = httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(githubBody))
 	r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	r.Header.Set("X-GitHub-Event", "issue_comment")
-	r.Header.Set("X-GitHub-Delivery", "github-1")
+	r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID("github-1"))
 	w = httptest.NewRecorder()
 	ingress.ServeHTTP(w, r)
 	if w.Code != http.StatusOK {
@@ -433,7 +434,7 @@ func TestEnabledFalseTurnsTheFilesGitHubClientOff(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 		r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 		r.Header.Set("X-GitHub-Event", "ping")
-		r.Header.Set("X-GitHub-Delivery", "ping-1")
+		r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID("ping-1"))
 		w := httptest.NewRecorder()
 		p.IngressHandler().ServeHTTP(w, r)
 		return w.Code

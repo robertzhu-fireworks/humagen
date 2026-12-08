@@ -12,17 +12,17 @@ import (
 
 	"github.com/urmzd/humagen/internal/wire"
 
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	"github.com/urmzd/humagen-sdk/orchestration/connector"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/turn/native"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/operations"
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/state/statetest"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/address"
-	"github.com/urmzd/saige/orchestration/connector"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/runtime"
-	"github.com/urmzd/saige/orchestration/turn/native"
 )
 
 type capabilityPeer struct{ writes int }

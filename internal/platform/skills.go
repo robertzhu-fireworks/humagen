@@ -10,8 +10,8 @@ import (
 	"strings"
 	"unicode"
 
-	saigeskills "github.com/urmzd/saige/agent/skills"
-	"github.com/urmzd/saige/orchestration/runtime"
+	saigeskills "github.com/urmzd/humagen-sdk/agent/skills"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"

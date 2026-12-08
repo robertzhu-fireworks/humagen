@@ -13,7 +13,7 @@ import (
 
 	anthropic "github.com/anthropics/anthropic-sdk-go/config"
 	openai "github.com/openai/openai-go/v3/auth"
-	"github.com/urmzd/saige/agent/provider/workload"
+	"github.com/urmzd/humagen-sdk/agent/provider/workload"
 )
 
 // WorkloadExchange binds the SDK's token exchanges to a declared identity.

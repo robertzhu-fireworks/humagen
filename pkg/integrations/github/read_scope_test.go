@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/orchestration/address"
 	"github.com/urmzd/humagen/pkg/integrations/github"
-	"github.com/urmzd/saige/orchestration/address"
 )
 
 func TestCrossSourceReadsRequireAnExactRepositoryGrant(t *testing.T) {

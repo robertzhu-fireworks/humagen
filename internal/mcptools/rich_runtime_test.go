@@ -11,11 +11,11 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/urmzd/humagen-sdk/agent"
+	"github.com/urmzd/humagen-sdk/agent/agenttest"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
 	"github.com/urmzd/humagen/internal/mcptools"
 	"github.com/urmzd/humagen/pkg/toolprovider"
-	"github.com/urmzd/saige/agent"
-	"github.com/urmzd/saige/agent/agenttest"
-	saigetypes "github.com/urmzd/saige/agent/types"
 )
 
 type mediaModel struct{ agenttest.ScriptedProvider }

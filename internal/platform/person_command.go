@@ -9,8 +9,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/urmzd/saige/orchestration/isolation"
-	"github.com/urmzd/saige/sandbox/isolate"
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
+	"github.com/urmzd/humagen-sdk/sandbox/isolate"
 
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/drive"

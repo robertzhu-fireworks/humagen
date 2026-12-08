@@ -12,14 +12,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen/internal/webhooktest"
 	"github.com/urmzd/humagen/internal/wire"
 
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	"github.com/urmzd/humagen-sdk/orchestration/connector"
+	"github.com/urmzd/humagen-sdk/orchestration/connectors/mention"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/signature"
 	"github.com/urmzd/humagen/pkg/integrations/github"
-	"github.com/urmzd/saige/orchestration/address"
-	"github.com/urmzd/saige/orchestration/connector"
-	"github.com/urmzd/saige/orchestration/connectors/mention"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/signature"
 )
 
 const secret = "It's a Secret to Everybody"
@@ -35,7 +36,7 @@ func deliver(t *testing.T, event, delivery, body string) *http.Request {
 	r := httptest.NewRequest(http.MethodPost, "/github/webhook", strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set(github.HeaderEvent, event)
-	r.Header.Set(github.HeaderDelivery, delivery)
+	r.Header.Set(github.HeaderDelivery, webhooktest.GitHubDeliveryID(delivery))
 	r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	return r
 }
@@ -94,7 +95,7 @@ const issueComment = `{
     "state": "open",
     "user": {"login": "urmzd", "type": "User"},
     "labels": [{"name": "bug"}, {"name": "connectors"}],
-    "html_url": "https://github.com/urmzd/saige/issues/42",
+    "html_url": "https://github.com/urmzd/humagen-sdk/issues/42",
     "created_at": "2026-07-20T10:00:00Z",
     "updated_at": "2026-07-20T11:00:00Z"
   },
@@ -102,7 +103,7 @@ const issueComment = `{
     "id": 2201234567,
     "body": "can @docs-bot summarize what changed here, and @docs-bot check the retry path too?",
     "user": {"login": "urmzd", "type": "User"},
-    "html_url": "https://github.com/urmzd/saige/issues/42#issuecomment-2201234567",
+    "html_url": "https://github.com/urmzd/humagen-sdk/issues/42#issuecomment-2201234567",
     "created_at": "2026-07-20T12:30:00Z"
   },
   "repository": {
@@ -125,8 +126,8 @@ func TestIssueCommentBecomesATagAddressedAtTheIssue(t *testing.T) {
 	}
 
 	tag := receive(t, tags)
-	if tag.ID != "d1f2e3c4-0000-1111-2222-333344445555" {
-		t.Errorf("Tag.ID = %q, want the X-GitHub-Delivery guid", tag.ID)
+	if !strings.HasPrefix(tag.ID, "github:body:v1:") {
+		t.Errorf("Tag.ID = %q, want an authenticated payload ID", tag.ID)
 	}
 	if wire.AgentOf(tag) != "docs-bot" || wire.Origin(tag) != "github" {
 		t.Errorf("Tag agent/origin = %q/%q", wire.AgentOf(tag), wire.Origin(tag))
@@ -202,7 +203,7 @@ const reviewRequested = `{
     "draft": false,
     "user": {"login": "urmzd", "type": "User"},
     "labels": [{"name": "connectors"}],
-    "html_url": "https://github.com/urmzd/saige/pull/77",
+    "html_url": "https://github.com/urmzd/humagen-sdk/pull/77",
     "base": {"ref": "main"},
     "head": {"ref": "coalesce-edits", "sha": "deadbeef"},
     "created_at": "2026-07-21T09:00:00Z",
@@ -433,7 +434,7 @@ func TestDeliveringTheSameEventsTwiceKeepsOneEditedComment(t *testing.T) {
 		runEvent(1, event.TypeAccepted, ""),
 		textEvent(2, "The retry path posts twice "),
 		textEvent(3, "because the handle was lost. See [1]."),
-		runEvent(4, event.TypeCitation, `{"label":"[1]","source":{"document_title":"sink.go","source_uri":"https://github.com/urmzd/saige/blob/main/sink.go"}}`),
+		runEvent(4, event.TypeCitation, `{"label":"[1]","source":{"document_title":"sink.go","source_uri":"https://github.com/urmzd/humagen-sdk/blob/main/sink.go"}}`),
 		runEvent(5, event.TypeCompleted, ""),
 	}
 	for range 2 {
@@ -458,7 +459,7 @@ func TestDeliveringTheSameEventsTwiceKeepsOneEditedComment(t *testing.T) {
 	if !strings.HasPrefix(comment.Body, "The retry path posts twice") || strings.Contains(comment.Body, "**docs-bot**") {
 		t.Errorf("a finished answer is not the answer alone:\n%s", comment.Body)
 	}
-	if !strings.Contains(comment.Body, "[1] [sink.go](https://github.com/urmzd/saige/blob/main/sink.go)") {
+	if !strings.Contains(comment.Body, "[1] [sink.go](https://github.com/urmzd/humagen-sdk/blob/main/sink.go)") {
 		t.Errorf("citation is not a markdown footnote:\n%s", comment.Body)
 	}
 	if comment.Edits == 0 {

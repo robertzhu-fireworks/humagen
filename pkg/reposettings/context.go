@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/urmzd/saige/agent/projectcontext"
+	"github.com/urmzd/humagen-sdk/agent/projectcontext"
 )
 
 // Modes for repository skills. The empty value also offers nothing.

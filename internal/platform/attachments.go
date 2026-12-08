@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	"github.com/urmzd/humagen-sdk/orchestration/attachment"
+	"github.com/urmzd/humagen-sdk/orchestration/thread"
 	"github.com/urmzd/humagen/pkg/auth"
-	"github.com/urmzd/saige/orchestration/address"
-	"github.com/urmzd/saige/orchestration/attachment"
-	"github.com/urmzd/saige/orchestration/thread"
 )
 
 // surfaceFiles reads the actual Slack message through its client, so the host

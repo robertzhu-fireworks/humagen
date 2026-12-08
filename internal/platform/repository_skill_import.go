@@ -9,13 +9,13 @@ import (
 	"path"
 	"strings"
 
+	"github.com/urmzd/humagen-sdk/agent/projectcontext"
+	"github.com/urmzd/humagen-sdk/agent/skills"
 	"github.com/urmzd/humagen/internal/repoguidance"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/library"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/reposettings"
-	"github.com/urmzd/saige/agent/projectcontext"
-	"github.com/urmzd/saige/agent/skills"
 )
 
 // RepositorySkillImport names the previewed package and destination project.

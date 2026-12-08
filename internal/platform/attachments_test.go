@@ -4,12 +4,12 @@ import (
 	"errors"
 	"testing"
 
+	transportslack "github.com/urmzd/humagen-sdk/orchestration/connectors/slack"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/runs"
-	transportslack "github.com/urmzd/saige/orchestration/connectors/slack"
 )
 
 func TestSlackAttachmentsComeFromTheActualPostersMessage(t *testing.T) {

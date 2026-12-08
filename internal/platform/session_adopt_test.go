@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/urmzd/saige/orchestration/session"
+	"github.com/urmzd/humagen-sdk/orchestration/session"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/wire"

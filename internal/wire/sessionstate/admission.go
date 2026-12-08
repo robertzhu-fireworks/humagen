@@ -6,8 +6,8 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/urmzd/humagen-sdk/orchestration/session"
 	"github.com/urmzd/humagen/pkg/state"
-	"github.com/urmzd/saige/orchestration/session"
 )
 
 var _ session.AdmissionStore = (*Store)(nil)

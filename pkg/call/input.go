@@ -8,8 +8,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	saigeeval "github.com/urmzd/saige/eval"
-	"github.com/urmzd/saige/orchestration/event"
+	saigeeval "github.com/urmzd/humagen-sdk/eval"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 )
 
 // Bounded inputs keep a helper's independently constructed context finite.

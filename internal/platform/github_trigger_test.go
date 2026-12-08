@@ -12,10 +12,11 @@ import (
 	"testing"
 	"time"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/address"
-	"github.com/urmzd/saige/orchestration/runtime"
-	"github.com/urmzd/saige/orchestration/signature"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/signature"
+	"github.com/urmzd/humagen/internal/webhooktest"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/clients"
@@ -27,7 +28,7 @@ import (
 // default and may also reach ops. The app's own login is mapped to ops, as
 // production maps it to its reviewer, which no longer makes "@humagen" ops's.
 // comment posts a signed issue comment on issue number from login.
-func triggerRoom(t *testing.T, mutate func(*platform.ClientInput)) (p *platform.Platform, comment func(delivery string, number int, login, body string)) {
+func triggerRoom(t *testing.T, mutate func(*platform.ClientInput)) (p *platform.Platform, comment func(delivery string, number int, login, body string) string) {
 	t.Helper()
 	f := &fakes{}
 	answers := map[string][][]saigetypes.Delta{}
@@ -52,7 +53,7 @@ func triggerRoom(t *testing.T, mutate func(*platform.ClientInput)) (p *platform.
 	}
 	create(t, p, tenant, in)
 	ingress := p.IngressHandler()
-	comment = func(delivery string, number int, login, text string) {
+	comment = func(delivery string, number int, login, text string) string {
 		t.Helper()
 		quoted, _ := json.Marshal(text)
 		body := `{"action":"created","installation":{"id":101},"repository":{"full_name":"acme/site","name":"site","owner":{"login":"acme"}},` +
@@ -62,26 +63,27 @@ func triggerRoom(t *testing.T, mutate func(*platform.ClientInput)) (p *platform.
 		r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 		r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 		r.Header.Set("X-GitHub-Event", "issue_comment")
-		r.Header.Set("X-GitHub-Delivery", delivery)
+		r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID(delivery))
 		w := httptest.NewRecorder()
 		ingress.ServeHTTP(w, r)
 		if w.Code != http.StatusOK {
 			t.Fatalf("%s answered %d", delivery, w.Code)
 		}
+		return webhooktest.GitHubEventID(body)
 	}
 	return p, comment
 }
 
-// answeredBy waits for a delivery's run to finish and returns it.
-func answeredBy(t *testing.T, p *platform.Platform, delivery string) runs.Run {
+// answeredBy waits for a webhook event's run to finish and returns it.
+func answeredBy(t *testing.T, p *platform.Platform, eventID string) runs.Run {
 	t.Helper()
-	return await(t, p, runtime.RunID(tenant, delivery), runs.Completed)
+	return await(t, p, runtime.RunID(tenant, eventID), runs.Completed)
 }
 
-// startedNothing reports whether a delivery started no run. It is read after
-// a later delivery's run has finished, so anything it started would show.
-func startedNothing(p *platform.Platform, delivery string) bool {
-	_, err := p.Runs.Get(tenant, runtime.RunID(tenant, delivery))
+// startedNothing reports whether a webhook event started no run. It is read after
+// a later event's run has finished, so anything it started would show.
+func startedNothing(p *platform.Platform, eventID string) bool {
+	_, err := p.Runs.Get(tenant, runtime.RunID(tenant, eventID))
 	return err != nil
 }
 
@@ -91,32 +93,32 @@ func startedNothing(p *platform.Platform, delivery string) bool {
 func TestOnlyTheTriggerAsksOnGitHub(t *testing.T) {
 	p, comment := triggerRoom(t, nil)
 
-	comment("bare", 1, "ada", "@ops can you deploy it?")
-	comment("in-code", 2, "ada", "run `@humagen help` to see the commands")
-	comment("in-quote", 3, "ada", "> @humagen what changed?\n\nI wonder too")
-	comment("in-template", 15, "ada", "<!-- @humagen review -->\nMy change")
+	bareID := comment("bare", 1, "ada", "@ops can you deploy it?")
+	inCodeID := comment("in-code", 2, "ada", "run `@humagen help` to see the commands")
+	inQuoteID := comment("in-quote", 3, "ada", "> @humagen what changed?\n\nI wonder too")
+	inTemplateID := comment("in-template", 15, "ada", "<!-- @humagen review -->\nMy change")
 
-	comment("named", 4, "ada", "@Humagen ops: deploy it")
-	if run := answeredBy(t, p, "named"); run.Agent != "ops" || run.Text != "deploy it" {
+	namedID := comment("named", 4, "ada", "@Humagen ops: deploy it")
+	if run := answeredBy(t, p, namedID); run.Agent != "ops" || run.Text != "deploy it" {
 		t.Fatalf("the trigger naming ops was answered by %s with %q", run.Agent, run.Text)
 	}
-	comment("ask", 5, "ada", "@humagen ask ops: roll it back")
-	if run := answeredBy(t, p, "ask"); run.Agent != "ops" || run.Text != "roll it back" {
+	askID := comment("ask", 5, "ada", "@humagen ask ops: roll it back")
+	if run := answeredBy(t, p, askID); run.Agent != "ops" || run.Text != "roll it back" {
 		t.Fatalf("asking ops was answered by %s with %q", run.Agent, run.Text)
 	}
-	comment("plain", 6, "ada", "@humagen what changed?")
-	if run := answeredBy(t, p, "plain"); run.Agent != "docs" || run.Text != "what changed?" {
+	plainID := comment("plain", 6, "ada", "@humagen what changed?")
+	if run := answeredBy(t, p, plainID); run.Agent != "docs" || run.Text != "what changed?" {
 		t.Fatalf("a plain question was answered by %s with %q, want the client's default", run.Agent, run.Text)
 	}
-	comment("bare-word", 8, "ada", "@humagen ops deploy it")
-	if run := answeredBy(t, p, "bare-word"); run.Agent != "docs" || run.Text != "ops deploy it" {
+	bareWordID := comment("bare-word", 8, "ada", "@humagen ops deploy it")
+	if run := answeredBy(t, p, bareWordID); run.Agent != "docs" || run.Text != "ops deploy it" {
 		t.Fatalf("a bare first word was answered by %s with %q, want the default with the whole text", run.Agent, run.Text)
 	}
-	comment("mid", 7, "ada", "Thanks! Could @humagen summarize the thread?")
-	if run := answeredBy(t, p, "mid"); run.Agent != "docs" || run.Text != "Thanks! Could @humagen summarize the thread?" {
+	midID := comment("mid", 7, "ada", "Thanks! Could @humagen summarize the thread?")
+	if run := answeredBy(t, p, midID); run.Agent != "docs" || run.Text != "Thanks! Could @humagen summarize the thread?" {
 		t.Fatalf("a trigger inside a sentence was answered by %s with %q", run.Agent, run.Text)
 	}
-	for _, d := range []string{"bare", "in-code", "in-quote", "in-template"} {
+	for _, d := range []string{bareID, inCodeID, inQuoteID, inTemplateID} {
 		if !startedNothing(p, d) {
 			t.Errorf("%s started a run", d)
 		}
@@ -128,16 +130,16 @@ func TestOnlyTheTriggerAsksOnGitHub(t *testing.T) {
 // continues with it, and an agent's name in that reply does not take it over.
 func TestTheTriggerAsksTheDefaultAfterANamedAgentAnswered(t *testing.T) {
 	p, comment := triggerRoom(t, nil)
-	comment("first", 9, "ada", "@humagen ask ops to look at the deploy")
-	if run := answeredBy(t, p, "first"); run.Agent != "ops" {
+	firstID := comment("first", 9, "ada", "@humagen ask ops to look at the deploy")
+	if run := answeredBy(t, p, firstID); run.Agent != "ops" {
 		t.Fatalf("first answered by %s", run.Agent)
 	}
-	comment("again", 9, "ada", "@humagen and what about the docs?")
-	if run := answeredBy(t, p, "again"); run.Agent != "docs" {
+	againID := comment("again", 9, "ada", "@humagen and what about the docs?")
+	if run := answeredBy(t, p, againID); run.Agent != "docs" {
 		t.Fatalf("the plain question after ops answered went to %s, want the default", run.Agent)
 	}
-	comment("asked", 10, "ada", "@humagen what changed?")
-	if run := answeredBy(t, p, "asked"); run.Agent != "docs" {
+	askedID := comment("asked", 10, "ada", "@humagen what changed?")
+	if run := answeredBy(t, p, askedID); run.Agent != "docs" {
 		t.Fatalf("asked answered by %s", run.Agent)
 	}
 	// A reply continues an answer a person can see: one posted on the
@@ -146,8 +148,8 @@ func TestTheTriggerAsksTheDefaultAfterANamedAgentAnswered(t *testing.T) {
 	eventually(t, "the answer on issue 10 was delivered", func() bool {
 		return p.SurfaceAnswered(tenant, "gh", address.MustParse("github://acme/site/issues/10"))
 	})
-	comment("reply", 10, "ada", "@ops thanks, one more thing")
-	if run := answeredBy(t, p, "reply"); run.Agent != "docs" || run.Text != "@ops thanks, one more thing" {
+	replyID := comment("reply", 10, "ada", "@ops thanks, one more thing")
+	if run := answeredBy(t, p, replyID); run.Agent != "docs" || run.Text != "@ops thanks, one more thing" {
 		t.Fatalf("the reply was answered by %q with %q, want docs continuing", run.Agent, run.Text)
 	}
 }
@@ -158,8 +160,8 @@ func TestTheTriggerFollowsTheRepositorysAgent(t *testing.T) {
 	if _, err := p.SetGitHubRepository(t.Context(), admin, "gh", "acme/site", reposettings.Settings{Agent: "ops"}, 0); err != nil {
 		t.Fatal(err)
 	}
-	comment("repo", 11, "ada", "@humagen what changed?")
-	if run := answeredBy(t, p, "repo"); run.Agent != "ops" {
+	repoID := comment("repo", 11, "ada", "@humagen what changed?")
+	if run := answeredBy(t, p, repoID); run.Agent != "ops" {
 		t.Fatalf("answered by %s, want the repository's agent", run.Agent)
 	}
 }
@@ -184,7 +186,7 @@ func TestTheTriggerLandsOnTheEntryAgent(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 	r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	r.Header.Set("X-GitHub-Event", "issue_comment")
-	r.Header.Set("X-GitHub-Delivery", "entry")
+	r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID("entry"))
 	w := httptest.NewRecorder()
 	p.IngressHandler().ServeHTTP(w, r)
 	if w.Code != http.StatusOK {
@@ -192,7 +194,7 @@ func TestTheTriggerLandsOnTheEntryAgent(t *testing.T) {
 	}
 	var run runs.Run
 	eventually(t, "the trigger started a run", func() bool {
-		got, err := p.Runs.Get(tenant, runtime.RunID(tenant, "entry"))
+		got, err := p.Runs.Get(tenant, runtime.RunID(tenant, webhooktest.GitHubEventID(body)))
 		run = got
 		return err == nil
 	})
@@ -205,11 +207,11 @@ func TestTheTriggerLandsOnTheEntryAgent(t *testing.T) {
 // whichever agent it names.
 func TestAStrangersTriggerStartsNothing(t *testing.T) {
 	p, comment := triggerRoom(t, func(in *platform.ClientInput) { in.GitHub.Askers = []string{"ada"} })
-	comment("stranger", 13, "mallory", "@humagen ask ops to deploy it")
-	comment("asker", 14, "ada", "@humagen ask ops to deploy it")
-	answeredBy(t, p, "asker")
+	strangerID := comment("stranger", 13, "mallory", "@humagen ask ops to deploy it")
+	askerID := comment("asker", 14, "ada", "@humagen ask ops to deploy it")
+	answeredBy(t, p, askerID)
 	time.Sleep(50 * time.Millisecond)
-	if !startedNothing(p, "stranger") {
+	if !startedNothing(p, strangerID) {
 		t.Fatal("a stranger's trigger started a run")
 	}
 }
@@ -233,7 +235,7 @@ func TestAReviewRequestedFromTheTriggerAccountIsTheRepositorysAgents(t *testing.
 	r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 	r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	r.Header.Set("X-GitHub-Event", "pull_request")
-	r.Header.Set("X-GitHub-Delivery", "review-from-humagen")
+	r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID("review-from-humagen"))
 	w := httptest.NewRecorder()
 	p.IngressHandler().ServeHTTP(w, r)
 	if w.Code != http.StatusOK {
@@ -241,7 +243,7 @@ func TestAReviewRequestedFromTheTriggerAccountIsTheRepositorysAgents(t *testing.
 	}
 	// The scripted agent answers in prose without submitting a review, so
 	// its run fails (submit_review.go); who answered is what is checked.
-	if run := awaitEnded(t, p, runtime.RunID(tenant, "review-from-humagen")); run.Agent != "ops" {
+	if run := awaitEnded(t, p, runtime.RunID(tenant, webhooktest.GitHubEventID(body))); run.Agent != "ops" {
 		t.Fatalf("the review request was answered by %s, want the repository's agent", run.Agent)
 	}
 }

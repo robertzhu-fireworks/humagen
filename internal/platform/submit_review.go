@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/address"
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
-	"github.com/urmzd/saige/orchestration/runtime"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 
 	presentation "github.com/urmzd/humagen/internal/presentation/github"
 	"github.com/urmzd/humagen/internal/wire"

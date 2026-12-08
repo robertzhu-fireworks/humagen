@@ -5,8 +5,8 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/urmzd/saige/durable/adapters/postgres/pgledger"
-	"github.com/urmzd/saige/durable/adapters/postgres/pgqueue"
+	"github.com/urmzd/humagen-sdk/durable/adapters/postgres/pgledger"
+	"github.com/urmzd/humagen-sdk/durable/adapters/postgres/pgqueue"
 )
 
 // Open migrates the schema and returns durable's Postgres ledger and queue

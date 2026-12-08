@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 )
 
 // GuideBody renders the pull request guide for one page of evidence: the

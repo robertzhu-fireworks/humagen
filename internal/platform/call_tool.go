@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
 )
 
 // agentProperty is the call tool's agent argument: one of targets. With no

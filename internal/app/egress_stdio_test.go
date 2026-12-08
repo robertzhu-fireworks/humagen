@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/isolation"
-	"github.com/urmzd/saige/sandbox/isolate/egress"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
+	"github.com/urmzd/humagen-sdk/sandbox/isolate/egress"
 
 	"github.com/urmzd/humagen/internal/mcptools"
 	"github.com/urmzd/humagen/pkg/toolprovider"

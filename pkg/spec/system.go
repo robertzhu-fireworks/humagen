@@ -14,11 +14,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/orchestration/bus"
 	"github.com/urmzd/humagen/internal/legacy"
 	"github.com/urmzd/humagen/pkg/credentials"
 	"github.com/urmzd/humagen/pkg/rooms"
 	"github.com/urmzd/humagen/pkg/speech"
-	"github.com/urmzd/saige/orchestration/bus"
 )
 
 // Slot names, for a binary registering a kind.

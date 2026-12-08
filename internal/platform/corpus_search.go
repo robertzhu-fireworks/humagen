@@ -13,9 +13,9 @@ import (
 	"time"
 	"unicode"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
 
-	"github.com/urmzd/saige/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/catalog"

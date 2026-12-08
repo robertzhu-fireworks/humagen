@@ -224,10 +224,10 @@ return contract, and also accepts the structured contract under `input`.
 ## Runtime dependency
 
 orchestration is `saige/orchestration`, pinned with the rest of saige in `go.mod`
-(`github.com/urmzd/saige`). It carries:
+(`github.com/urmzd/humagen-sdk`). It carries:
 - the call extension;
 - model fallbacks with `fallback_on`, and per-call approvals through
-  `native.Approving` (`github.com/urmzd/saige/orchestration/turn/native`);
+  `native.Approving` (`github.com/urmzd/humagen-sdk/orchestration/turn/native`);
 - `mcp:<provider>[:write]` grants from the tool provider store, which is
   Humagen's `pkg/toolprovider`;
 - unavailable tools and tool groups dropped with a warning rather than

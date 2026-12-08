@@ -3,8 +3,8 @@ package wire
 import (
 	"encoding/json"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/event"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 )
 
 // RepositoryContextOf reads a run's repository guidance from either journal

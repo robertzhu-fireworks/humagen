@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"sync"
 
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/definition"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
 	"github.com/urmzd/humagen/pkg/toolprovider"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/definition"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/isolation"
 )
 
 // ErrClosed reports an expansion after Grants.Close.

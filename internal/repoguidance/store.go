@@ -11,9 +11,9 @@ import (
 	"io"
 	"strings"
 
+	"github.com/urmzd/humagen-sdk/agent/projectcontext"
+	"github.com/urmzd/humagen-sdk/agent/skills"
 	"github.com/urmzd/humagen/pkg/blob"
-	"github.com/urmzd/saige/agent/projectcontext"
-	"github.com/urmzd/saige/agent/skills"
 )
 
 // Allow JSON encoding overhead beyond Saige's raw discovery budget, including

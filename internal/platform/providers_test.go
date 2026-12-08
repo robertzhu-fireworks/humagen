@@ -15,12 +15,12 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/urmzd/saige/agent/agenttest"
-	"github.com/urmzd/saige/agent/provider/anthropic"
-	"github.com/urmzd/saige/agent/provider/workload/workloadtest"
-	saigetypes "github.com/urmzd/saige/agent/types"
+	"github.com/urmzd/humagen-sdk/agent/agenttest"
+	"github.com/urmzd/humagen-sdk/agent/provider/anthropic"
+	"github.com/urmzd/humagen-sdk/agent/provider/workload/workloadtest"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
 
-	"github.com/urmzd/saige/orchestration/turn/native"
+	"github.com/urmzd/humagen-sdk/orchestration/turn/native"
 
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/spec"

@@ -10,10 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/runtime"
-	"github.com/urmzd/saige/orchestration/signature"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/signature"
+	"github.com/urmzd/humagen/internal/webhooktest"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/wire"
@@ -187,13 +188,13 @@ func TestAGitHubCommentThroughTheConnectorOpensItsSession(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 	req.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	req.Header.Set("X-GitHub-Event", "issue_comment")
-	req.Header.Set("X-GitHub-Delivery", "d-session")
+	req.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID("d-session"))
 	w := httptest.NewRecorder()
 	p.IngressHandler().ServeHTTP(w, req)
 	if w.Code != http.StatusOK {
 		t.Fatalf("the comment answered %d", w.Code)
 	}
-	run := await(t, p, runtime.RunID(tenant, "d-session"), runs.Completed)
+	run := await(t, p, runtime.RunID(tenant, webhooktest.GitHubEventID(body)), runs.Completed)
 	th, err := p.Threads.Get(tenant, run.Thread)
 	if err != nil || th.Session == nil {
 		t.Fatalf("the comment's run is in %q: %v", run.Thread, err)

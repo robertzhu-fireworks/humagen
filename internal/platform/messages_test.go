@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
@@ -12,7 +13,6 @@ import (
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
-	saigetypes "github.com/urmzd/saige/agent/types"
 )
 
 // slackWorkspace is a platform that ships its agents, the entry agent among

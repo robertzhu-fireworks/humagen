@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 )
 
 const (

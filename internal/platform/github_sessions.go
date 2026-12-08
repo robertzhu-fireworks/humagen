@@ -7,13 +7,13 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/session"
+	"github.com/urmzd/humagen-sdk/orchestration/thread"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
-	"github.com/urmzd/saige/orchestration/address"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/session"
-	"github.com/urmzd/saige/orchestration/thread"
 )
 
 // A GitHub issue or pull request has one session, as a Slack thread has

@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/urmzd/saige/sandbox/isolate/egress"
+	"github.com/urmzd/humagen-sdk/sandbox/isolate/egress"
 
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
 	"github.com/urmzd/humagen/pkg/spec"
-	"github.com/urmzd/saige/orchestration/isolation"
 )
 
 func sandboxArgs(t *testing.T, args ...string) sandboxFlags {

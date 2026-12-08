@@ -26,7 +26,7 @@ import (
 	"sync"
 	"time"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
 )
 
 // Candidate is an agent that could join.

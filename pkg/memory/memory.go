@@ -35,7 +35,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	saigememory "github.com/urmzd/saige/agent/memory"
+	saigememory "github.com/urmzd/humagen-sdk/agent/memory"
 
 	"github.com/urmzd/humagen/pkg/blob"
 	"github.com/urmzd/humagen/pkg/drive"

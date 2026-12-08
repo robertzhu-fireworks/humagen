@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/urmzd/humagen-sdk/orchestration/connector"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 	"github.com/urmzd/humagen/pkg/accounts"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/integrations/github"
 	"github.com/urmzd/humagen/pkg/runs"
-	"github.com/urmzd/saige/orchestration/connector"
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
 )
 
 // authorizeFixPull binds repository writes to the actual run's requester.

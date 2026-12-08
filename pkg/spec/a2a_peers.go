@@ -6,9 +6,9 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/urmzd/humagen-sdk/netguard"
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/projects"
-	"github.com/urmzd/saige/netguard"
 )
 
 // A2APeer binds an outbound credential and address to one tenant, project

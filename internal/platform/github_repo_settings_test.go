@@ -12,7 +12,10 @@ import (
 	"strings"
 	"testing"
 
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/internal/webhooktest"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
@@ -21,8 +24,6 @@ import (
 	"github.com/urmzd/humagen/pkg/reposettings"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/runtime"
 )
 
 // repoStage is a tenant with one GitHub client serving acme, whose default
@@ -53,7 +54,7 @@ func repoStage(t *testing.T) (*platform.Platform, *fakes, func(kind, delivery, b
 		r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 		r.Header.Set("X-Hub-Signature-256", "sha256="+hex.EncodeToString(mac.Sum(nil)))
 		r.Header.Set("X-GitHub-Event", kind)
-		r.Header.Set("X-GitHub-Delivery", delivery)
+		r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID(delivery))
 		w := httptest.NewRecorder()
 		p.IngressHandler().ServeHTTP(w, r)
 		if w.Code != http.StatusOK {

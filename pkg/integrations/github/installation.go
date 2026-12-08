@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/urmzd/saige/orchestration/address"
+	"github.com/urmzd/humagen-sdk/orchestration/address"
 )
 
 // The bounds of an installation's repository list: how many repositories are

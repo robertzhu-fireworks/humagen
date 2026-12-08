@@ -9,11 +9,11 @@ import (
 	"os"
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
+	"github.com/urmzd/humagen-sdk/orchestration/isolation/isolationtest"
 	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/state/statetest"
-	"github.com/urmzd/saige/orchestration/isolation"
-	"github.com/urmzd/saige/orchestration/isolation/isolationtest"
 )
 
 func TestWorkingCheckpointRestoresAReplacementInTheSameAttempt(t *testing.T) {

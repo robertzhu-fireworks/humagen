@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
+	flowturn "github.com/urmzd/humagen-sdk/orchestration/turn"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
@@ -17,9 +20,6 @@ import (
 	runsettings "github.com/urmzd/humagen/pkg/settings"
 	"github.com/urmzd/humagen/pkg/threads"
 	"github.com/urmzd/humagen/pkg/toolprovider"
-	"github.com/urmzd/saige/orchestration/event"
-	"github.com/urmzd/saige/orchestration/runtime"
-	flowturn "github.com/urmzd/saige/orchestration/turn"
 )
 
 func placementFixture(t *testing.T) (*Platform, runtime.Request, wire.AgentSpec) {

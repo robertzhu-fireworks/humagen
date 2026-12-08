@@ -6,8 +6,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 	"github.com/urmzd/humagen/pkg/toolprovider"
-	"github.com/urmzd/saige/orchestration/event"
 )
 
 // ErrNoPersonCredential reports a person-scoped provider reached for someone

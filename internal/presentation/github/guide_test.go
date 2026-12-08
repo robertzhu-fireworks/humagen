@@ -5,7 +5,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 )
 
 func testEvidence() transport.Context {

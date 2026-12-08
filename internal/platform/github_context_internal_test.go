@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/orchestration/address"
 	"github.com/urmzd/humagen/pkg/integrations/github"
 	"github.com/urmzd/humagen/pkg/threads"
-	"github.com/urmzd/saige/orchestration/address"
 )
 
 // commentsStub is a commentReader over n comments by ana, oldest first,

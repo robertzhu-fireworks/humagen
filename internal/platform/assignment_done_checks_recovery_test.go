@@ -6,7 +6,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	anchorrun "github.com/urmzd/saige/durable/run"
+	anchorrun "github.com/urmzd/humagen-sdk/durable/run"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/wire"

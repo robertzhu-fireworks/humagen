@@ -7,9 +7,9 @@ import (
 	"slices"
 	"time"
 
-	drun "github.com/urmzd/saige/durable/run"
-	"github.com/urmzd/saige/orchestration/runtime"
-	"github.com/urmzd/saige/orchestration/thread"
+	drun "github.com/urmzd/humagen-sdk/durable/run"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
+	"github.com/urmzd/humagen-sdk/orchestration/thread"
 
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/internal/wire/sessionstate"

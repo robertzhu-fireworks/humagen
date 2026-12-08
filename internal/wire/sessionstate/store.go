@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/orchestration/session"
 	"github.com/urmzd/humagen/pkg/state"
 	"github.com/urmzd/humagen/pkg/threads"
-	"github.com/urmzd/saige/orchestration/session"
 )
 
 const namespace = "agent-sessions"

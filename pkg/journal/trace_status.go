@@ -1,9 +1,9 @@
 package journal
 
 import (
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/event"
-	saigejournal "github.com/urmzd/saige/orchestration/journal"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
+	saigejournal "github.com/urmzd/humagen-sdk/orchestration/journal"
 
 	"github.com/urmzd/humagen/internal/wire"
 )

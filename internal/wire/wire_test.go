@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 )
 
 func TestText(t *testing.T) {
@@ -104,15 +104,15 @@ func TestSeam(t *testing.T) {
 		t.Fatalf("git ls-files: %v", err)
 	}
 	banned := map[string]bool{
-		"github.com/urmzd/saige/orchestration/definition":   true,
-		"github.com/urmzd/saige/orchestration/event/legacy": true,
+		"github.com/urmzd/humagen-sdk/orchestration/definition":   true,
+		"github.com/urmzd/humagen-sdk/orchestration/event/legacy": true,
 	}
 	// Who else may import them: the store of definitions, the one home of
 	// names from before the union, and the MCP grants, which read a grant's
 	// name ("mcp:<provider>[:write]") with the parser that compiled it.
 	allowed := map[string][]string{
-		"github.com/urmzd/saige/orchestration/definition":   {"pkg/agents/", "internal/legacy/", "internal/mcptools/"},
-		"github.com/urmzd/saige/orchestration/event/legacy": {"internal/legacy/"},
+		"github.com/urmzd/humagen-sdk/orchestration/definition":   {"pkg/agents/", "internal/legacy/", "internal/mcptools/"},
+		"github.com/urmzd/humagen-sdk/orchestration/event/legacy": {"internal/legacy/"},
 	}
 	keys := map[string]bool{}
 	for _, k := range []string{MetaSlackEvent, MetaSlackChannel, MetaSlackCommand, MetaGitHubEvent, MetaGitHubOwner, MetaGitHubRepo, MetaGitHubLabels, MetaGitHubAuthor, MetaGitHubHeadSHA, MetaCronSchedule, MetaCronExpression} {
@@ -134,7 +134,7 @@ func TestSeam(t *testing.T) {
 			if banned[path] && !slices.ContainsFunc(allowed[path], func(dir string) bool { return strings.HasPrefix(p, dir) }) {
 				bad = append(bad, fset.Position(im.Pos()).String()+": imports "+path)
 			}
-			if path == "github.com/urmzd/saige/orchestration/event" {
+			if path == "github.com/urmzd/humagen-sdk/orchestration/event" {
 				payloadName = "event"
 				if im.Name != nil {
 					payloadName = im.Name.Name

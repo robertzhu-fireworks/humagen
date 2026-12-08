@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
+	"github.com/urmzd/humagen-sdk/sandbox/workspace"
 	"github.com/urmzd/humagen/pkg/drive"
-	"github.com/urmzd/saige/orchestration/isolation"
-	"github.com/urmzd/saige/sandbox/workspace"
 )
 
 const workingFileCommandTimeout = 15 * time.Second

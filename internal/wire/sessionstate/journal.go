@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/orchestration/attachment"
+	"github.com/urmzd/humagen-sdk/orchestration/thread"
 	"github.com/urmzd/humagen/pkg/state"
-	"github.com/urmzd/saige/orchestration/attachment"
-	"github.com/urmzd/saige/orchestration/thread"
 )
 
 // Journal is the append-only agent transcript. The sequence and appended batch

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/runtime"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 )
 
 // record_outcome declares decisions as what its description says they are,

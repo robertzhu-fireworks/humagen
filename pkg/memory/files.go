@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	saigememory "github.com/urmzd/saige/agent/memory"
+	saigememory "github.com/urmzd/humagen-sdk/agent/memory"
 
 	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/state"

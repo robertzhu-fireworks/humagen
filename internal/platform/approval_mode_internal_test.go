@@ -3,7 +3,7 @@ package platform
 import (
 	"testing"
 
-	"github.com/urmzd/saige/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 
 	"github.com/urmzd/humagen/pkg/operations"
 )

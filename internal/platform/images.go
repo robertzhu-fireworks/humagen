@@ -25,7 +25,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/urmzd/saige/orchestration/isolation"
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
 
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/images"

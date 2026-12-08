@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/urmzd/humagen-sdk/orchestration/connector"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/sessionlinks"
-	"github.com/urmzd/saige/orchestration/connector"
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
 )
 
 func (p *Platform) fixPullContext(c clients.Client) func(context.Context, transport.Ref) (transport.FixPullContext, error) {

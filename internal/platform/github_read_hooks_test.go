@@ -7,12 +7,12 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/orchestration/address"
+	ghtransport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/integrations/github"
 	"github.com/urmzd/humagen/pkg/reposettings"
-	"github.com/urmzd/saige/orchestration/address"
-	ghtransport "github.com/urmzd/saige/orchestration/connectors/github"
 )
 
 // A GitHub client's read tools are granted by the platform's own grants: a

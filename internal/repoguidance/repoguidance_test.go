@@ -15,9 +15,9 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/agent/projectcontext"
+	"github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 	"github.com/urmzd/humagen/pkg/blob"
-	"github.com/urmzd/saige/agent/projectcontext"
-	"github.com/urmzd/saige/orchestration/connectors/github"
 )
 
 const defaultCommit = "0123456789abcdef0123456789abcdef01234567"

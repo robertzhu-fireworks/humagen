@@ -12,12 +12,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	drun "github.com/urmzd/humagen-sdk/durable/run"
 	"github.com/urmzd/humagen/pkg/artifacts"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/drive"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
-	drun "github.com/urmzd/saige/durable/run"
 )
 
 // ErrWorkspaceConflict refuses stale edits and changes while a run owns files.

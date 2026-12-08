@@ -4,10 +4,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/orchestration/event"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/memory"
 	"github.com/urmzd/humagen/pkg/runs"
-	"github.com/urmzd/saige/orchestration/event"
 )
 
 // A session-notes hook run that finishes after its session is gone (deleted

@@ -2123,15 +2123,15 @@ from `github.com/urmzd/humagen/pkg/toolprovider`, `secret.Resolver` from
 fails when an option names a type under `internal/`.
 
 `humagen.WithRuntime(rt)` runs every turn on your own `turn.Runtime`
-(`github.com/urmzd/saige/orchestration/turn`) in place of the native saige
+(`github.com/urmzd/humagen-sdk/orchestration/turn`) in place of the native SDK
 turn. It is handed the pinned definition and the triggering event and streams
 back catalog event bodies. It runs inside the same sandbox and on
 the same durable runs; it brings its own models and tools, so the spec's
 `models` and `WithModelProvider` do not reach it.
 
-### Saige packages
+### Humagen SDK packages
 
-Humagen composes Saige's `orchestration` packages for durable turns, events and connectors. Its execution layers are `saige/durable` and `saige/sandbox`. Use `humagen.WithRuntime` to supply a turn runtime.
+Humagen uses the SDK `orchestration` packages for durable turns, events and connectors. Its execution layers are the SDK `durable` and `sandbox` packages. Use `humagen.WithRuntime` to supply a turn runtime.
 
 ## Managed source records
 

@@ -10,9 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/urmzd/saige/agent/agenttest"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/signature"
+	"github.com/urmzd/humagen-sdk/agent/agenttest"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/signature"
+	"github.com/urmzd/humagen/internal/webhooktest"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/internal/wire"
@@ -77,7 +78,7 @@ func TestALoadedSkillReadsItsCallersRepositoryAsItsOwn(t *testing.T) {
 	r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 	r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	r.Header.Set("X-GitHub-Event", "issue_comment")
-	r.Header.Set("X-GitHub-Delivery", "use-skill-1")
+	r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID("use-skill-1"))
 	w := httptest.NewRecorder()
 	p.IngressHandler().ServeHTTP(w, r)
 	if w.Code != http.StatusOK {
@@ -147,7 +148,7 @@ func skillOnPullRequest(t *testing.T, c *cast, before func(p *platform.Platform)
 	r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 	r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	r.Header.Set("X-GitHub-Event", "issue_comment")
-	r.Header.Set("X-GitHub-Delivery", "use-skill-"+t.Name())
+	r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID("use-skill-"+t.Name()))
 	w := httptest.NewRecorder()
 	p.IngressHandler().ServeHTTP(w, r)
 	if w.Code != http.StatusOK {

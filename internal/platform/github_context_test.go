@@ -14,9 +14,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/urmzd/saige/agent/agenttest"
-	saigetypes "github.com/urmzd/saige/agent/types"
-	"github.com/urmzd/saige/orchestration/signature"
+	"github.com/urmzd/humagen-sdk/agent/agenttest"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
+	"github.com/urmzd/humagen-sdk/orchestration/signature"
+	"github.com/urmzd/humagen/internal/webhooktest"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/call"
@@ -124,7 +125,7 @@ func githubAsked(t *testing.T, opts ...func(*platform.Config)) (p *platform.Plat
 		r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 		r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 		r.Header.Set("X-GitHub-Event", "issue_comment")
-		r.Header.Set("X-GitHub-Delivery", delivery)
+		r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID(delivery))
 		w := httptest.NewRecorder()
 		ingress.ServeHTTP(w, r)
 		if w.Code != http.StatusOK {
@@ -426,7 +427,7 @@ func TestARunOnAnOwnerItsClientNoLongerServesIsNotGrantedItsPlace(t *testing.T) 
 	r := httptest.NewRequest(http.MethodPost, "/connectors/github", strings.NewReader(body))
 	r.Header.Set(signature.HeaderGitHubSignature, "sha256="+hex.EncodeToString(mac.Sum(nil)))
 	r.Header.Set("X-GitHub-Event", "issue_comment")
-	r.Header.Set("X-GitHub-Delivery", "d-web")
+	r.Header.Set("X-GitHub-Delivery", webhooktest.GitHubDeliveryID("d-web"))
 	w := httptest.NewRecorder()
 	p.IngressHandler().ServeHTTP(w, r)
 	if w.Code != http.StatusOK {

@@ -7,7 +7,7 @@ import (
 	"io"
 	"net/http"
 
-	transport "github.com/urmzd/saige/orchestration/connectors/github"
+	transport "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 )
 
 // LabelAPI supplements the upstream context reader with issue labels.

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"log/slog"
 
-	"github.com/urmzd/saige/agent/provider/wrapper"
-	saigetypes "github.com/urmzd/saige/agent/types"
+	"github.com/urmzd/humagen-sdk/agent/provider/wrapper"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
 
 	"github.com/urmzd/humagen/pkg/metrics"
 )

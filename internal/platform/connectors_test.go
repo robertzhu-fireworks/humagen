@@ -3,9 +3,9 @@ package platform
 import (
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 	"github.com/urmzd/humagen/internal/wire"
 	githubflow "github.com/urmzd/humagen/pkg/integrations/github"
-	"github.com/urmzd/saige/orchestration/runtime"
 )
 
 func TestConnectorToolsBelongOnlyToTheirInstallationTenant(t *testing.T) {

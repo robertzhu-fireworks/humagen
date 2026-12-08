@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/urmzd/saige/sandbox/isolate/docker"
+	"github.com/urmzd/humagen-sdk/sandbox/isolate/docker"
 
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
 	"github.com/urmzd/humagen/pkg/credref"
-	"github.com/urmzd/saige/orchestration/isolation"
 )
 
 func openSandboxWith(t *testing.T, l loaded, runtimeDefault string, args ...string) (isolation.Sandbox, error) {

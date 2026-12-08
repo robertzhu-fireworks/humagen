@@ -17,10 +17,10 @@ depend on, and how a change to it is caught.
 Other packages under `pkg/` can be imported. They are not promised: a release
 can change them with no notice.
 
-Several types in the public face are saige's (`bus.Bus`,
+Several types in the public face come from the Humagen SDK (`bus.Bus`,
 `native.ProviderFunc`, `runtime.Catalog`, `turn.Runtime`,
 `isolation.Leaser`). The record names them and does not hold their insides. A
-distribution builds against the saige version Humagen requires.
+distribution builds against the SDK version Humagen requires.
 
 ## The record
 

@@ -5,10 +5,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/urmzd/saige/sandbox/isolate/egress"
+	"github.com/urmzd/humagen-sdk/sandbox/isolate/egress"
 
+	"github.com/urmzd/humagen-sdk/orchestration/isolation"
 	"github.com/urmzd/humagen/pkg/audit"
-	"github.com/urmzd/saige/orchestration/isolation"
 )
 
 // Egress decisions in the audit log (docs/reference/spec.md, Egress).

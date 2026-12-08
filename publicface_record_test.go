@@ -70,15 +70,15 @@ func TestPublicFaceIsRecorded(t *testing.T) {
 // in its first part is under this module.
 var kindTypes = map[string][]string{
 	Blobs:      {"pkg/blob.Store"},
-	Bus:        {"github.com/urmzd/saige/orchestration/bus.Bus"},
+	Bus:        {"github.com/urmzd/humagen-sdk/orchestration/bus.Bus"},
 	Connectors: {"pkg/catalog.Crawler", "pkg/catalog.Querier", "pkg/catalog.ReaderQuerier"},
 	Embedder:   {"pkg/knowledge.Embedder"},
 	Extensions: {".Extension"},
-	Models:     {"github.com/urmzd/saige/orchestration/turn/native.ProviderFunc"},
+	Models:     {"github.com/urmzd/humagen-sdk/orchestration/turn/native.ProviderFunc"},
 	Realtime:   {"pkg/realtime.Provider"},
-	Sandbox:    {"github.com/urmzd/saige/orchestration/isolation.Leaser"},
+	Sandbox:    {"github.com/urmzd/humagen-sdk/orchestration/isolation.Leaser"},
 	Speech:     {"pkg/speech.Transcriber"},
-	Tools:      {"github.com/urmzd/saige/orchestration/runtime.Catalog"},
+	Tools:      {"github.com/urmzd/humagen-sdk/orchestration/runtime.Catalog"},
 }
 
 // kindType finds one entry of kindTypes.

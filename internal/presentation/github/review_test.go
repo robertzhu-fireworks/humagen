@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	render "github.com/urmzd/saige/orchestration/connectors/github"
+	render "github.com/urmzd/humagen-sdk/orchestration/connectors/github"
 )
 
 func testReport() ReviewReport {

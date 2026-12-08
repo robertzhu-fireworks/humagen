@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/threads"
-	"github.com/urmzd/saige/orchestration/runtime"
 )
 
 func TestConversationSearchScopesAndMarksPrivateRecall(t *testing.T) {

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/urmzd/humagen-sdk/agent/agui"
 	"github.com/urmzd/humagen/pkg/runs"
-	"github.com/urmzd/saige/agent/agui"
 )
 
 func TestAGUIObservesOnlyAnAuthorizedRun(t *testing.T) {

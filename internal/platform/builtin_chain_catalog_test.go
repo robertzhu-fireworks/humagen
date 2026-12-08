@@ -3,8 +3,8 @@ package platform
 import (
 	"testing"
 
-	"github.com/urmzd/saige/agent/provider/catalog"
-	saigetypes "github.com/urmzd/saige/agent/types"
+	"github.com/urmzd/humagen-sdk/agent/provider/catalog"
+	saigetypes "github.com/urmzd/humagen-sdk/agent/types"
 )
 
 // Every model the built-in chain names is declared in saige's catalog, with
