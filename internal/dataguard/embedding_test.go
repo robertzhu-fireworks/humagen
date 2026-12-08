@@ -292,6 +292,11 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 		var record struct {
 			Destination string         `json:"destination"`
 			Counts      map[string]int `json:"counts"`
+			Review      *struct {
+				Outcome      string `json:"outcome"`
+				Passes       int    `json:"passes"`
+				OmittedTools int    `json:"omitted_tools"`
+			} `json:"review"`
 		}
 		err := decoder.Decode(&record)
 		if errors.Is(err, io.EOF) {

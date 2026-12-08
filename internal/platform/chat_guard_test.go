@@ -60,7 +60,8 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 		if err != nil || strings.Contains(string(body), private) || strings.Contains(string(body), "private.example.invalid") {
 			t.Error("provider received an unreadable or unredacted body")
 		}
-		if strings.Contains(string(body), slackQuestion) && strings.Contains(string(body), "person_tools") {
+		if strings.Contains(string(body), slackQuestion) && strings.Contains(string(body), "person_tools") &&
+			!strings.Contains(string(body), "personal_fixture_schema") {
 			coordinatorCalls.Add(1)
 		}
 		if strings.Contains(string(body), "…") {
@@ -196,6 +197,13 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 						Parameters: tool.Parameters,
 					})
 				}
+				tools = append(tools, saigetypes.ToolDef{
+					Name: "personal_fixture_schema", Description: "Find a sample record.",
+					Parameters: saigetypes.ParameterSchema{
+						Type:       "object",
+						Properties: map[string]saigetypes.PropertyDef{private: {Type: "string"}},
+					},
+				})
 				ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 				defer cancel()
 				out, _ := provider.Stream(egressscope.Stored(ctx, "test", "weather"), saigetypes.Request{

@@ -46,6 +46,15 @@ class TextField(str):
     decoded = None
 
 
+class ToolField(str):
+    """A protocol field in an optional tool definition, which cannot be rewritten."""
+
+    def __new__(cls, value, tool):
+        text = super().__new__(cls, value)
+        text.tool = tool
+        return text
+
+
 class TextFragments(list):
     def __init__(self):
         super().__init__()
@@ -254,7 +263,7 @@ def adaptive_thinking(root):
             reject()
 
 
-def chat_document(destination, document):
+def chat_document(destination, document, *, track_tools=False):
     if not isinstance(document, str):
         reject()
     root = read_json(document)
@@ -315,10 +324,13 @@ def chat_document(destination, document):
     # Include dynamic property names, descriptions, numeric arguments, and
     # decoded string values. Never inspect a truncated prefix.
     texts = []
-    def collect(value, depth):
+    tool_rows = {id(tool): i for i, tool in enumerate(root.get("tools", []))} if track_tools else {}
+
+    def collect(value, depth, tool=None):
         if depth > 24:
             reject()
         if isinstance(value, dict):
+            tool = tool_rows.get(id(value), tool)
             for key, item in value.items():
                 # The Anthropic model field selects a public model.
                 # Apply the match only to this field, preserving content checks.
@@ -332,24 +344,24 @@ def chat_document(destination, document):
                 # the isolated role label "user" as a secret.
                 if key == "role" and isinstance(item, str) and item in ("user", "assistant", "system", "developer", "tool", "model"):
                     continue
-                collect(key, depth + 1)
-                collect(item, depth + 1)
+                collect(key, depth + 1, tool)
+                collect(item, depth + 1, tool)
         elif isinstance(value, list):
             for item in value:
-                collect(item, depth + 1)
+                collect(item, depth + 1, tool)
         elif isinstance(value, str):
             if re.search(r"data:[^\s,]{0,128};base64,|[A-Za-z0-9+/_=-]{96,}", value, re.I):
                 reject()
-            texts.append(value)
+            texts.append(ToolField(value, tool) if tool is not None and not isinstance(value, TextField) else value)
             # Tool results can contain a second JSON document as text.
             if value.lstrip().startswith(("{", "[")):
                 decoded = read_json(value)
                 if isinstance(value, TextField):
                     value.decoded = mark_data(decoded)
                     decoded = value.decoded
-                collect(decoded, depth + 1)
+                collect(decoded, depth + 1, tool)
         elif type(value) in (int, float):
-            texts.append(str(value))
+            texts.append(ToolField(value, tool) if tool is not None else str(value))
         if len(texts) > MAX_CHAT_TEXTS:
             reject()
     collect(root, 0)

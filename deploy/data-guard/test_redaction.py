@@ -40,29 +40,59 @@ class RedactionTests(unittest.TestCase):
              "arguments": json.dumps({"email": MAIL, "days": 1.25})},
             {"type": "function_call_output", "call_id": "call-1", "output": "Forecast: clear."},
         ]}
-        allowed, replacement, counts = self.review(doc)
-        self.assertTrue(allowed)
-        self.assertGreater(counts["private_email"], 0)
-        result = json.loads(replacement)["input"]
+        review = self.review(doc)
+        self.assertTrue(review.allowed)
+        self.assertGreater(review.counts["private_email"], 0)
+        result = json.loads(review.replacement)["input"]
         self.assertEqual([p["text"] for p in result[0]["content"]], ["Reply to …", "… please."])
         self.assertEqual(result[1]["call_id"], "call-1")
         self.assertEqual(result[1]["name"], "forecast")
         self.assertEqual(json.loads(result[1]["arguments"]), {"email": "…", "days": 1.25})
         self.assertEqual(result[2], doc["input"][2])
-        self.assertEqual(self.review(json.loads(replacement)), (True, None, Counter()))
+        self.assertEqual(self.review(json.loads(review.replacement)).counts, Counter())
 
     def test_blocked_project_terms_and_structural_values_never_leave(self):
         for original in (
             {"store": False, "input": "Mention cirrus layer to " + MAIL},
-            {"store": False, "input": "Read the forecast.", "tools": [
-                {"type": "function", "name": MAIL, "parameters": {"type": "object"}},
-            ]},
+            {"store": False, "input": "Read the forecast.", "model": MAIL},
         ):
             with self.subTest(original=original):
-                allowed, replacement, counts = self.review(original)
-                self.assertFalse(allowed)
-                self.assertIsNone(replacement)
-                self.assertGreater(counts["private_email"], 0)
+                review = self.review(original)
+                self.assertFalse(review.allowed)
+                self.assertIsNone(review.replacement)
+                self.assertGreater(review.counts["private_email"], 0)
+
+    def test_removes_only_the_tool_with_a_sensitive_protocol_field(self):
+        query = "What PRs have I recently merged?"
+        safe_tool = {"type": "function", "name": "github_search", "parameters": {"type": "object"}}
+        private_tool = {"type": "function", "name": "user_tool", "parameters": {
+            "type": "object", "properties": {MAIL: {"type": "string"}},
+        }}
+        body = {"store": False, "input": query, "tools": [safe_tool, private_tool]}
+        review = self.review(body)
+        self.assertTrue(review.allowed)
+        self.assertEqual(review.omitted_tools, 1)
+        self.assertEqual(review.outcome, "redacted")
+        self.assertEqual(json.loads(review.replacement), dict(body, tools=[safe_tool]))
+
+    def test_removes_a_line_that_still_has_a_finding_after_span_redaction(self):
+        class LineDetector(FixtureDetector):
+            def inspect(self, texts, **kwargs):
+                result = super().inspect(texts, **kwargs)
+                for text, matches in result.items():
+                    second = re.search(r"(?<=… )secondary account", text)
+                    if second:
+                        matches.append(Match(second.start(), second.end(), "private_person"))
+                return result
+
+        query = "What PRs have I recently merged?"
+        instructions = f"Read GitHub with the active account.\n{MAIL} secondary account.\nUse the newest records first."
+        review = self.review({"store": False, "input": query, "instructions": instructions}, LineDetector())
+        self.assertTrue(review.allowed)
+        self.assertEqual(review.passes, 3)
+        candidate = json.loads(review.replacement)
+        self.assertEqual(candidate["input"], query)
+        self.assertEqual(candidate["instructions"], "Read GitHub with the active account.\n…\nUse the newest records first.")
 
     def test_new_finding_in_the_replacement_still_blocks_delivery(self):
         class ResidualDetector(FixtureDetector):
@@ -73,7 +103,7 @@ class RedactionTests(unittest.TestCase):
                         matches.append(Match(text.index("…"), text.index("…") + 1, "secret"))
                 return result
 
-        allowed, replacement, counts = self.review({"store": False, "input": "Reply to " + MAIL}, ResidualDetector())
-        self.assertFalse(allowed)
-        self.assertIsNone(replacement)
-        self.assertGreater(counts["secret"], 0)
+        review = self.review({"store": False, "input": "Reply to " + MAIL}, ResidualDetector())
+        self.assertFalse(review.allowed)
+        self.assertIsNone(review.replacement)
+        self.assertGreater(review.counts["secret"], 0)

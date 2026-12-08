@@ -125,7 +125,10 @@ def run(image, model):
                 DESTINATION, ANTHROPIC_DESTINATION, ANTHROPIC_DESTINATION, DESTINATION,
             ]
             assert [row["destination"] for row in rows] == expected_destinations
-            assert all(set(row) == {"counts", "destination"} for row in rows)
+            assert all(set(row) == ({"counts", "destination", "review"} if i in (3, 6) else {"counts", "destination"})
+                       for i, row in enumerate(rows))
+            assert rows[3]["review"] == {"outcome": "allowed", "passes": 1, "omitted_tools": 0}
+            assert rows[6]["review"]["outcome"] == "redacted"
             assert [bool(row["counts"].get("private_email")) for row in rows] == [False] * 4 + [True] * 4
             assert all("mira.chen" not in log and PUBLIC not in log for log in (logs, stream.stderr))
         finally:
