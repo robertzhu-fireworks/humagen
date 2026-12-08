@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 
 # Tool declarations and approved result histories contain many short fields.
 # The detector checks each field and still bounds the combined token budget.
-MAX_CHAT_TEXTS = 512
+MAX_CHAT_TEXTS = 1024
 
 # These exact public identifiers can resemble a person's name to the detector.
 PUBLIC_ANTHROPIC_MODELS = ("claude-sonnet-4-6", "claude-sonnet-5-5")
@@ -167,11 +167,29 @@ def google_content(msg, fragments, *, tools=True):
             fragments.append(part["text"])
 
 
-def function_schema(fn, schema_field):
-    fields(fn, {"name", "description", schema_field, "strict", "type", "cache_control"})
+def function_schema(fn, schema_field, *, anthropic=False):
+    allowed = {"name", "description", schema_field, "strict", "type", "cache_control"}
+    if anthropic:
+        allowed.add("eager_input_streaming")
+    fields(fn, allowed)
     if not isinstance(fn.get("name"), str) or not isinstance(fn.get(schema_field), dict):
         reject()
+    if "eager_input_streaming" in fn and not isinstance(fn["eager_input_streaming"], bool):
+        reject()
     cache_policy(fn)
+
+
+def adaptive_thinking(root):
+    if "thinking" in root:
+        config = root["thinking"]
+        fields(config, {"type", "display"})
+        if config.get("type") != "adaptive" or config.get("display", "summarized") != "summarized":
+            reject()
+    if "output_config" in root:
+        config = root["output_config"]
+        fields(config, {"effort"})
+        if config.get("effort") not in ("low", "medium", "high", "xhigh", "max"):
+            reject()
 
 
 def chat_texts(destination, document):
@@ -186,8 +204,10 @@ def chat_texts(destination, document):
         responses = path.endswith("/responses")
         extra = {"messages", "stream_options", "tools", "max_completion_tokens", "parallel_tool_calls"} if chat else (
             {"input", "instructions", "include", "tools", "max_output_tokens", "store", "parallel_tool_calls"} if responses else
-            {"messages", "system", "tools", "top_k"})
+            {"messages", "system", "tools", "top_k", "thinking", "output_config"})
         fields(root, common | extra)
+        if not chat and not responses:
+            adaptive_thinking(root)
         if "include" in root and root["include"] != ["reasoning.encrypted_content"]:
             reject()
         if responses and isinstance(root.get("input"), str):
@@ -213,7 +233,7 @@ def chat_texts(destination, document):
             else:
                 if "type" in tool:
                     reject()
-                function_schema(tool, "input_schema")
+                function_schema(tool, "input_schema", anthropic=True)
         if responses and root.get("store") is not False:
             reject()
     elif path.endswith(":streamGenerateContent"):
@@ -241,6 +261,10 @@ def chat_texts(destination, document):
                 # The Anthropic model field selects a public model.
                 # Apply the match only to this field, preserving content checks.
                 if depth == 0 and path.endswith("/messages") and key == "model" and item in PUBLIC_ANTHROPIC_MODELS:
+                    continue
+                # Anthropic's validated output control is an effort enum.
+                # The detector can mistake the fixed key for a person's name.
+                if depth == 0 and path.endswith("/messages") and key == "output_config":
                     continue
                 # Fixed wire roles carry no caller data. The detector flags
                 # the isolated role label "user" as a secret.

@@ -273,7 +273,8 @@ const (
 // call. Agents the poster may not read are left out. It is "" when there is
 // nobody else.
 func (p *Platform) entryHints(ctx context.Context, tenant, project, message string, sees func(string) bool) string {
-	keep := func(a string) bool { return a != p.cfg.EntryAgent && (sees == nil || sees(a)) }
+	entry := legacy.BuiltinAgent(p.cfg.EntryAgent)
+	keep := func(a string) bool { return legacy.BuiltinAgent(a) != entry && (sees == nil || sees(a)) }
 	cs, err := p.candidates(ctx, tenant, p.Projects.Tree(tenant), projects.NameOf(project), keep)
 	if err != nil || len(cs) == 0 {
 		return ""

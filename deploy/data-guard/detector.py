@@ -27,6 +27,8 @@ PATTERNS = {
     "secret": re.compile(r"-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\b(?:sk-|gh[pousr]_|github_pat_|xox[baprs]-)[A-Za-z0-9_-]{10,}"),
 }
 MAX_TOKENS = 2048
+MAX_CHAT_TOKENS = 12288
+CHAT_OVERLAP = 256
 MAX_BYTES = 65536
 MAX_TEXTS = 64
 
@@ -50,42 +52,56 @@ class Detector:
         )
 
     def classify(self, text):
+        return self._classify(text, MAX_TOKENS)
+
+    def _classify(self, text, token_limit):
         if not isinstance(text, str) or len(text.encode("utf-8")) > MAX_BYTES:
             raise ValueError("input limit")
         ids = self.tokenizer.encode(text).ids
-        if len(ids) > MAX_TOKENS:
+        if len(ids) > token_limit:
             raise ValueError("token limit")
         counts = Counter()
         for category, pattern in PATTERNS.items():
             counts[category] += sum(1 for _ in pattern.finditer(text))
-        if ids:
-            inputs = np.array([ids], dtype=np.int64)
-            logits, = self.model.run(["logits"], {"input_ids": inputs, "attention_mask": np.ones_like(inputs)})
-            if logits.shape != (1, len(ids), 33) or not np.isfinite(logits).all():
-                raise ValueError("invalid detector output")
-            # Any non-outside prediction blocks the complete batch, even an
-            # isolated interior/end token. No span reconstruction releases text.
-            for label in logits[0].argmax(axis=-1):
-                if label:
-                    counts[LABELS[(int(label) - 1) // 4]] += 1
+        if not ids:
+            return +counts
+        if len(ids) <= MAX_TOKENS:
+            counts.update(self._classify_tokens(ids))
+        else:
+            # A bounded input keeps the detector's memory use predictable.
+            # Every token is checked, with shared context at each boundary.
+            stride = MAX_TOKENS - 2 * CHAT_OVERLAP
+            for start in range(0, len(ids), stride):
+                counts.update(self._classify_tokens(ids[max(0, start - CHAT_OVERLAP):start + stride + CHAT_OVERLAP]))
         return +counts
 
-    def check(self, texts, *, max_texts=MAX_TEXTS):
+    def _classify_tokens(self, ids):
+        inputs = np.array([ids], dtype=np.int64)
+        logits, = self.model.run(["logits"], {"input_ids": inputs, "attention_mask": np.ones_like(inputs)})
+        if logits.shape != (1, len(ids), 33) or not np.isfinite(logits).all():
+            raise ValueError("invalid detector output")
+        # Any non-outside prediction blocks the complete batch, even an
+        # isolated interior/end token. No span reconstruction releases text.
+        counts = Counter()
+        for label in logits[0].argmax(axis=-1):
+            if label:
+                counts[LABELS[(int(label) - 1) // 4]] += 1
+        return counts
+
+    def check(self, texts, *, max_texts=MAX_TEXTS, token_limit=MAX_TOKENS):
         if not isinstance(texts, list) or not 1 <= len(texts) <= max_texts:
             raise ValueError("batch limit")
         if any(not isinstance(text, str) for text in texts):
             raise ValueError("invalid text")
         if sum(len(text.encode("utf-8")) for text in texts) > MAX_BYTES:
             raise ValueError("batch limit")
+        # The destination can join adjacent entries. Inspect both complete
+        # forms and also each field without its surrounding context.
+        combined = ["".join(texts), " ".join(texts)] if len(texts) > 1 else []
         found = Counter()
-        if len(texts) > 1:
-            # The destination sees the whole batch, including identifiers
-            # split across adjacent entries. Check both complete inputs first
-            # so an oversized request stops before per-field inference.
-            found.update(self.classify("".join(texts)))
-            found.update(self.classify(" ".join(texts)))
-        for text in texts:
-            found.update(self.classify(text))
+        for text, occurrences in Counter(combined + texts).items():
+            for category, count in self._classify(text, token_limit).items():
+                found[category] += count * occurrences
         return found
 
     def check_recall(self, path):

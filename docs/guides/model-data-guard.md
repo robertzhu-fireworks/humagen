@@ -88,7 +88,7 @@ Add each permitted chat endpoint to `dataGuard.destinations`. Use the final HTTP
 
 Anthropic and OpenAI workload identity exchanges send only the declared identity and its freshly obtained assertion to the provider's fixed token endpoint. The exchange cannot carry model data. Every model request still requires a guard decision on its complete payload.
 
-The supported text formats are Chat Completions, Responses with storage disabled, Anthropic Messages, and Google streaming generation. The guard rejects unknown formats, media blocks, hosted tools, and requests above the detector limits. Some tool conversations and long histories will stop. The exact public model identifier `claude-sonnet-4-6` has an exception in the request's top-level model field. User content receives the ordinary detector checks.
+The supported text formats are Chat Completions, Responses with storage disabled, Anthropic Messages, and Google streaming generation. The guard rejects unknown formats, media blocks, hosted tools, and requests above its limits. It accepts typed Anthropic adaptive thinking settings and checks long text requests in overlapping token windows. It inspects the complete input, including text split across fields. The exact identifiers `claude-sonnet-4-6` and `claude-sonnet-5-5` have an exception in the top-level Anthropic model field. The detector checks those same strings if they occur in user content.
 
 IAP, OIDC, and Okta require a chat guard. Without a configured guard, these deployments can start, but external chat factories refuse to build. The protected registry accepts model descriptions and constructs the SDK providers. It rejects custom provider factories, routers and turn runtimes.
 

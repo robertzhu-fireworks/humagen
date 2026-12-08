@@ -35,6 +35,7 @@ type Embedding struct {
 // Client authenticates the deployment guard and requires an explicit decision.
 type Client struct {
 	client   *http.Client
+	chat     *http.Client
 	endpoint string
 }
 
@@ -74,7 +75,9 @@ func NewClient(endpoint, certificateDir string) (*Client, error) {
 	}
 	tr := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: roots, Certificates: []tls.Certificate{cert}}, MaxConnsPerHost: 4, IdleConnTimeout: time.Minute}
 	client := &http.Client{Transport: tr, Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	return &Client{client: client, endpoint: strings.TrimSuffix(u.String(), "/")}, nil
+	chat := *client
+	chat.Timeout = 90 * time.Second
+	return &Client{client: client, chat: &chat, endpoint: strings.TrimSuffix(u.String(), "/")}, nil
 }
 
 // Configured reports whether the guard has an authenticated transport and endpoint.
@@ -132,12 +135,16 @@ func (e *Embedding) Embed(ctx context.Context, texts []string) ([][]float32, err
 }
 
 func (e *Client) decide(ctx context.Context, path, decision string, raw []byte) error {
+	client := e.client
+	if path == "/v2/chat" && e.chat != nil {
+		client = e.chat
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, e.endpoint+path, bytes.NewReader(raw))
 	if err != nil {
 		return errUnavailable
 	}
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := e.client.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
