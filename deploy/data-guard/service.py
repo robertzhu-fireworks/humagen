@@ -53,13 +53,16 @@ def create_app():
             if rules is None or dest not in rules.public:
                 return finish("403 Forbidden")
             if path == "/v3/chat":
-                allowed, replacement, counts = review_chat(detector, policy, rules, dest, req["document"])
+                review = review_chat(detector, policy, rules, dest, req["document"])
+                allowed, replacement, counts = review.allowed, review.replacement, review.counts
+                audit = {"review": {"outcome": review.outcome, "passes": review.passes, "omitted_tools": review.omitted_tools}}
             else:
                 replacement = None
                 texts = chat_texts(dest, req["document"]) if chat else req["texts"]
                 counts = detector.check(texts, max_texts=MAX_CHAT_TEXTS, token_limit=MAX_CHAT_TOKENS) if chat else detector.check(texts)
                 allowed = policy.decide(rules, dest, texts, counts)
-            print(json.dumps({"destination": dest, "counts": dict(counts)}), flush=True)
+                audit = {}
+            print(json.dumps({"destination": dest, "counts": dict(counts), **audit}), flush=True)
             # A projected policy may change or disappear during detector inference.
             if not allowed or policies.get() is not policy:
                 return finish("403 Forbidden")

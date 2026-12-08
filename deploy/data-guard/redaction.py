@@ -1,9 +1,19 @@
 """Redact decoded text fields and rescan the exact replacement document."""
 from collections import Counter, defaultdict
 import json
+from typing import NamedTuple
 
-from chat import JSONNumber, MAX_CHAT_TEXTS, TextField, chat_document
+from chat import JSONNumber, MAX_CHAT_TEXTS, TextField, ToolField, chat_document
 from detector import MAX_BYTES, MAX_CHAT_TOKENS, pattern_matches
+
+
+class Review(NamedTuple):
+    allowed: bool
+    replacement: str | None
+    counts: Counter
+    outcome: str
+    passes: int
+    omitted_tools: int
 
 
 def joined(views, separator):
@@ -38,6 +48,7 @@ def inspect(detector, texts, fragments, cache):
             matches.setdefault(text, pattern_matches(text))
     counts = Counter()
     edits = defaultdict(list)
+    unsafe_tools = set()
     private_key = False
     for value, parts in zip(values, views, strict=True):
         findings = matches[value]
@@ -49,6 +60,9 @@ def inspect(detector, texts, fragments, cache):
         offset = 0
         for part in parts:
             end = offset + len(part)
+            # Never rename a tool or change its parameter contract.
+            if isinstance(part, ToolField) and any(offset <= match.start < match.end <= end for match in findings):
+                unsafe_tools.add(part.tool)
             if isinstance(part, TextField) and part.decoded is None:
                 overlaps = [(max(match.start, offset) - offset, min(match.end, end) - offset)
                             for match in findings if match.start < end and match.end > offset]
@@ -57,10 +71,10 @@ def inspect(detector, texts, fragments, cache):
             offset = end
     # Preserve tenant and project checks across message fragments too.
     policy_values = texts + (["".join(fragments), " ".join(fragments)] if len(fragments) > 1 else [])
-    return policy_values, counts, edits, private_key
+    return policy_values, counts, edits, private_key, unsafe_tools
 
 
-def redact(text, edits):
+def redact(text, edits, coarse):
     spans = []
     for start, end in sorted(edits):
         while start < end and text[start].isspace():
@@ -69,6 +83,10 @@ def redact(text, edits):
             end -= 1
         if start == end:
             continue
+        if coarse and "\n" in text:
+            start = text.rfind("\n", 0, start) + 1
+            line_end = text.find("\n", end)
+            end = line_end if line_end >= 0 else len(text)
         # A token can be only part of an address, identifier, or credential.
         # Include the rest of the adjacent word before releasing any text.
         while start > 0 and not text[start - 1].isspace() and not text[start].isspace():
@@ -88,19 +106,19 @@ def redact(text, edits):
     return "".join(parts)
 
 
-def rewrite(value, edits):
+def rewrite(value, edits, coarse=False):
     # JSONNumber preserves the original numeric tokens, including tool args.
     if isinstance(value, JSONNumber):
         return str(value)
     if isinstance(value, dict):
-        return "{" + ",".join(json.dumps(key) + ":" + rewrite(item, edits) for key, item in value.items()) + "}"
+        return "{" + ",".join(json.dumps(key) + ":" + rewrite(item, edits, coarse) for key, item in value.items()) + "}"
     if isinstance(value, list):
-        return "[" + ",".join(rewrite(item, edits) for item in value) + "]"
+        return "[" + ",".join(rewrite(item, edits, coarse) for item in value) + "]"
     if isinstance(value, TextField):
         if value.decoded is not None:
-            value = rewrite(value.decoded, edits)
+            value = rewrite(value.decoded, edits, coarse)
         elif edits.get(id(value)):
-            value = redact(value, edits[id(value)])
+            value = redact(value, edits[id(value)], coarse)
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -110,23 +128,27 @@ def review_chat(detector, policy, rules, destination, document):
     cache = {}
     candidate = document
     audit = Counter()
+    omitted = 0
     # Bound the work even if a new match appears next to a redaction marker.
     for attempt in range(3):
-        root, texts, fragments = chat_document(destination, candidate)
-        values, counts, edits, private_key = inspect(detector, texts, fragments, cache)
+        root, texts, fragments = chat_document(destination, candidate, track_tools=True)
+        values, counts, edits, private_key, unsafe_tools = inspect(detector, texts, fragments, cache)
         audit.update(counts)
         policy_counts = Counter()
         allowed = policy.decide(rules, destination, values, policy_counts)
         audit.update(policy_counts)
         # A key header alone cannot tell us where all of its material ends.
         if not allowed or private_key:
-            return False, None, audit
+            return Review(False, None, audit, "project_policy" if not allowed else "private_key", attempt + 1, omitted)
         if not counts:
-            return True, candidate if attempt else None, audit
-        if not edits or attempt == 2:
+            return Review(True, candidate if attempt else None, audit, "redacted" if attempt else "allowed", attempt + 1, omitted)
+        if (not edits and not unsafe_tools) or attempt == 2:
             break
-        replacement = rewrite(root, edits)
+        if unsafe_tools:
+            root["tools"] = [tool for i, tool in enumerate(root["tools"]) if i not in unsafe_tools]
+            omitted += len(unsafe_tools)
+        replacement = rewrite(root, edits, coarse=attempt > 0)
         if replacement == candidate or len(replacement.encode("utf-8")) > MAX_BYTES:
             break
         candidate = replacement
-    return False, None, audit
+    return Review(False, None, audit, "remaining_text" if edits else "remaining_structure", attempt + 1, omitted)
