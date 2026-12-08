@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.268.6 -->
+## 0.268.6 (2026-12-08)
+
+### Bug Fixes
+
+- **guard**: redact and recheck outbound model requests (#795) ([175ce31](https://github.com/urmzd/humagen/commit/175ce31c70ece734fe3cf36d9c85c9909274da5b))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.5...v0.268.6)
+
+
 <!-- sr:release 0.268.5 -->
 ## 0.268.5 (2026-12-08)
 
