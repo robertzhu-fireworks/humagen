@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.268.4 -->
+## 0.268.4 (2026-12-08)
+
+### Bug Fixes
+
+- **guard**: inspect full coordinator model requests (#792) ([a3d8852](https://github.com/urmzd/humagen/commit/a3d885258cc3e3890b2cbbde1ed423572a4e0e8b))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.3...v0.268.4)
+
+
 <!-- sr:release 0.268.3 -->
 ## 0.268.3 (2026-12-07)
 
