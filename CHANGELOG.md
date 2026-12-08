@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.268.8 -->
+## 0.268.8 (2026-12-08)
+
+### Bug Fixes
+
+- **slack**: deliver replies to linked Personal DMs (#798) ([0b0dca3](https://github.com/urmzd/humagen/commit/0b0dca324d7bbfb2bdb0498ff1bf411439653923))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.7...v0.268.8)
+
+
 <!-- sr:release 0.268.7 -->
 ## 0.268.7 (2026-12-08)
 
