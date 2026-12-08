@@ -293,6 +293,18 @@ reviewed commit. Opening, reopening or leaving draft also starts the count
 again. The count and the pause are kept per pull request in the shared store
 (`pull_reviews`), so every replica sees them.
 
+## Personal merge history
+
+Link GitHub under **Settings > Plugins**. In a private console conversation
+or a direct message to Humagen, ask which pull requests you recently merged.
+The coordinator's `github_recent_merges` tool looks back up to 30 days and
+returns up to five results. It checks the merger on each pull request
+against the numeric ID of the linked GitHub account.
+
+This search reads GitHub's public activity without an access token. Results
+exclude private repositories. GitHub's activity feed can lag and limits how
+far active accounts can look back.
+
 ## Reading context and structured reviews
 
 `github_read_context` returns the subject and a page of comments. For PRs it

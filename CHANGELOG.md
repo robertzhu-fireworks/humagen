@@ -1,5 +1,55 @@
 # Changelog
 
+<!-- sr:release 0.269.0 -->
+## 0.269.0 (2026-12-08)
+
+### Features
+
+- **github**: look up the requester’s recent public merges (#800) ([35ba951](https://github.com/urmzd/humagen/commit/35ba9510f147b4c1904f985830f0941f760f07e4))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.9...v0.269.0)
+
+
+<!-- sr:release 0.268.9 -->
+## 0.268.9 (2026-12-08)
+
+### Bug Fixes
+
+- **guard**: preserve redacted tool call references (#799) ([647e315](https://github.com/urmzd/humagen/commit/647e31541db1b34d360160ef5e0c28928e30b06d))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.8...v0.268.9)
+
+
+<!-- sr:release 0.268.8 -->
+## 0.268.8 (2026-12-08)
+
+### Bug Fixes
+
+- **slack**: deliver replies to linked Personal DMs (#798) ([0b0dca3](https://github.com/urmzd/humagen/commit/0b0dca324d7bbfb2bdb0498ff1bf411439653923))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.7...v0.268.8)
+
+
+<!-- sr:release 0.268.7 -->
+## 0.268.7 (2026-12-08)
+
+### Bug Fixes
+
+- **guard**: omit unsafe optional chat context (#797) ([0f68e02](https://github.com/urmzd/humagen/commit/0f68e0238efcd1bdece2498dbdf9d1ba37bdfa02))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.6...v0.268.7)
+
+
+<!-- sr:release 0.268.6 -->
+## 0.268.6 (2026-12-08)
+
+### Bug Fixes
+
+- **guard**: redact and recheck outbound model requests (#795) ([175ce31](https://github.com/urmzd/humagen/commit/175ce31c70ece734fe3cf36d9c85c9909274da5b))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.268.5...v0.268.6)
+
+
 <!-- sr:release 0.268.5 -->
 ## 0.268.5 (2026-12-08)
 

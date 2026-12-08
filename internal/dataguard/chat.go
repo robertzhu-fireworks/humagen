@@ -29,6 +29,8 @@ type chatTransport struct {
 	workload *WorkloadExchange
 }
 
+const chatBodyLimit = 65536
+
 func (t chatTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	if t.scope == nil || r.Body == nil {
 		return nil, errDenied
@@ -43,9 +45,8 @@ func (t chatTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	if u.RawQuery != "" && !streamQuery {
 		return nil, errDenied
 	}
-	const limit = 65536
-	body, err := io.ReadAll(io.LimitReader(r.Body, limit+1))
-	if err != nil || len(body) > limit || !utf8.Valid(body) || !json.Valid(body) {
+	body, err := io.ReadAll(io.LimitReader(r.Body, chatBodyLimit+1))
+	if err != nil || !validChatBody(body) {
 		return nil, errDenied
 	}
 	if tokenExchangePath(u) {
@@ -65,7 +66,8 @@ func (t chatTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, errUnavailable
 	}
-	if err := t.guard.decide(r.Context(), "/v2/chat", "chat-allow-v2", raw); err != nil {
+	body, err = t.guard.approveChat(r.Context(), raw, body)
+	if err != nil {
 		return nil, err
 	}
 	if t.scope(r.Context()) != scope {
@@ -75,5 +77,41 @@ func (t chatTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	send.Body = io.NopCloser(bytes.NewReader(body))
 	send.GetBody = nil
 	send.ContentLength = int64(len(body))
+	send.Header.Del("Content-Length")
 	return t.next.RoundTrip(send)
+}
+
+func validChatBody(body []byte) bool {
+	return len(body) <= chatBodyLimit && bytes.HasPrefix(bytes.TrimSpace(body), []byte("{")) && utf8.Valid(body) && json.Valid(body)
+}
+
+func (c *Client) approveChat(ctx context.Context, raw, original []byte) ([]byte, error) {
+	resp, err := c.decisionResponse(ctx, "/v3/chat", raw)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	decision := resp.Header.Get("Humagen-Guard-Decision")
+	switch {
+	case resp.StatusCode == http.StatusNotFound && decision == "":
+		// An older guard can approve the unmodified bytes with its original policy.
+		_ = resp.Body.Close()
+		if err := c.decide(ctx, "/v2/chat", "chat-allow-v2", raw); err != nil {
+			return nil, err
+		}
+		return original, nil
+	case resp.StatusCode == http.StatusNoContent && decision == "chat-allow-v3":
+		return original, nil
+	case resp.StatusCode == http.StatusOK && decision == "chat-redacted-v3":
+		if resp.Header.Get("Content-Type") != "application/json" || resp.ContentLength > chatBodyLimit {
+			return nil, errUnavailable
+		}
+		replacement, err := io.ReadAll(io.LimitReader(resp.Body, chatBodyLimit+1))
+		if err != nil || !validChatBody(replacement) {
+			return nil, errUnavailable
+		}
+		return replacement, nil
+	default:
+		return nil, errUnavailable
+	}
 }

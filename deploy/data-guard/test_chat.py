@@ -139,10 +139,11 @@ class DetectorWindowTests(unittest.TestCase):
         ids = list(range(MAX_TOKENS * 2 + 3))
         detector.tokenizer = Mock()
         detector.tokenizer.encode.return_value.ids = ids
-        detector._classify_tokens = Mock(side_effect=lambda window: {"secret": 1} if ids[-1] in window else {})
+        detector.tokenizer.encode.return_value.offsets = [(0, 1)] * (len(ids) - 1) + [(1, 2)]
+        detector._classify_tokens = Mock(side_effect=lambda batch: [[29 if token == ids[-1] else 0 for token in row] for row in batch])
 
         counts = detector.check(["safe fixture"], token_limit=MAX_CHAT_TOKENS)
-        views = [call.args[0] for call in detector._classify_tokens.call_args_list]
+        views = sorted((row for call in detector._classify_tokens.call_args_list for row in call.args[0]), key=lambda row: row[0])
         self.assertEqual(counts, {"secret": 1})
         self.assertEqual(set().union(*map(set, views)), set(ids))
         self.assertTrue(all(len(view) <= MAX_TOKENS for view in views))

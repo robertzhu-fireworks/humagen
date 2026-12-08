@@ -38,14 +38,14 @@ func TestWorkloadIdentityKeepsSDKModelRequestsGuarded(t *testing.T) {
 			guard := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				body, _ := io.ReadAll(r.Body)
 				guardCalls.Add(1)
-				if r.URL.Path != "/v2/chat" || strings.Contains(string(body), fixtureIdentityToken) {
+				if r.URL.Path != "/v3/chat" || strings.Contains(string(body), fixtureIdentityToken) {
 					t.Errorf("guard received a request other than a model check")
 				}
 				if strings.Contains(string(body), "withheld text") {
 					w.WriteHeader(http.StatusForbidden)
 					return
 				}
-				w.Header().Set("Humagen-Guard-Decision", "chat-allow-v2")
+				w.Header().Set("Humagen-Guard-Decision", "chat-allow-v3")
 				w.WriteHeader(http.StatusNoContent)
 			}))
 			defer guard.Close()
