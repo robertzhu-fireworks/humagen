@@ -125,7 +125,7 @@ pinned Saige v0.41.0 already exposes lexical/vector composition, reciprocal
 rank fusion, reranking and incremental source synchronization. Reuse those
 interfaces behind the native retriever; Humagen keeps tenant identity, source
 configuration, authorization, scheduling and atomic publication. See
-[Saige's retrieval configuration](https://github.com/urmzd/saige/blob/v0.41.0/rag/config.go)
+[Saige's retrieval configuration](https://github.com/urmzd/humagen-sdk/blob/v0.41.0/rag/config.go)
 and [the ecosystem plan](../architecture/ecosystem.md).
 
 The adapter must fix the pipeline to the host's tenant scope, preserve external
@@ -140,7 +140,7 @@ Saige's graph interfaces expose fact search and episode provenance. A future
 Humagen fact must resolve to readable supporting sources at query time.
 Unattributed facts from protected collections are withheld. Entity merging and
 cross-document relationships must preserve source authority and deletion
-lineage. See [Saige's graph contract](https://github.com/urmzd/saige/blob/v0.41.0/rag/knowledge/types/types.go).
+lineage. See [Saige's graph contract](https://github.com/urmzd/humagen-sdk/blob/v0.41.0/rag/knowledge/types/types.go).
 
 ## Slack has two separate paths
 
@@ -165,8 +165,8 @@ Start website retrieval with explicit URLs, bounded responses and a guarded
 HTTP client. Saige's HTTP source accepts an injected client; its default client
 does not itself establish Humagen's network policy. Compose it with the guarded
 fetch client and the deployment's authorized network policy. See
-[the HTTP source](https://github.com/urmzd/saige/blob/v0.41.0/rag/source/http.go)
-and [safe HTTP client](https://github.com/urmzd/saige/blob/v0.41.0/tools/fetch/safehttp.go).
+[the HTTP source](https://github.com/urmzd/humagen-sdk/blob/v0.41.0/rag/source/http.go)
+and [safe HTTP client](https://github.com/urmzd/humagen-sdk/blob/v0.41.0/tools/fetch/safehttp.go).
 
 Interactive Chrome requires a separate isolated service, authenticated session
 ownership, controlled navigation and a view usable on a phone. Tailscale can
@@ -200,7 +200,7 @@ compare it with the retained baseline. Missing measurements remain inconclusive.
 Only explicit human publication promotes the candidate, with its evidence and
 a rollback version retained. Saige provides comparison and regression gates;
 Humagen owns the review and deployment decision. See
-[Saige's comparison gate](https://github.com/urmzd/saige/blob/v0.41.0/eval/compare_gate.go).
+[Saige's comparison gate](https://github.com/urmzd/humagen-sdk/blob/v0.41.0/eval/compare_gate.go).
 
 This loop does not authorize unreviewed model changes, deployments or broader
 access. Acceptance needs reproducible fixtures, permission regressions, native

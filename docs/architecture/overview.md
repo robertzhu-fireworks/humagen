@@ -10,10 +10,10 @@ and the stores behind them. It does not reimplement what it composes.
 
 | Part | Owns | Repo |
 |------|------|------|
-| Event union, bus, egress, connectors, durable runtime, definition pinning | Transport and surfaces | [saige/orchestration](https://github.com/urmzd/saige/tree/main/orchestration) (`github.com/urmzd/saige/orchestration/...`) |
-| Agent loop, tools, MCP client, RAG, evals, OTel | Runtime | [saige](https://github.com/urmzd/saige) |
-| Sandboxed execution nodes, NGAC | Confinement | [saige/sandbox](https://github.com/urmzd/saige/tree/main/sandbox) |
-| Durable runs and replay | Crash survival | [saige/durable](https://github.com/urmzd/saige/tree/main/durable) |
+| Event union, bus, egress, connectors, durable runtime, definition pinning | Transport and surfaces | [saige/orchestration](https://github.com/urmzd/humagen-sdk/tree/main/orchestration) (`github.com/urmzd/saige/orchestration/...`) |
+| Agent loop, tools, MCP client, RAG, evals, OTel | Runtime | [saige](https://github.com/urmzd/humagen-sdk) |
+| Sandboxed execution nodes, NGAC | Confinement | [saige/sandbox](https://github.com/urmzd/humagen-sdk/tree/main/sandbox) |
+| Durable runs and replay | Crash survival | [saige/durable](https://github.com/urmzd/humagen-sdk/tree/main/durable) |
 | Components and helpers for web, Slack and GitHub | Presentation | This repository: `packages/`, `internal/presentation/github` |
 
 ## The presentation boundary
@@ -29,7 +29,7 @@ events. `internal/wire` is the only place the two meet.
 
 Every event is one `event.Envelope` with a typed body, and `type` is its only
 discriminator, such as `message.posted.v1` or `run.completed.v1`
-([orchestration's design](https://github.com/urmzd/saige/blob/main/docs/architecture/orchestration-events.md)). A run goes:
+([orchestration's design](https://github.com/urmzd/humagen-sdk/blob/main/docs/architecture/orchestration-events.md)). A run goes:
 
 ```text
 surface (console, Slack, GitHub, cron)

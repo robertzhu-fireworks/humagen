@@ -6,7 +6,7 @@ changes (2 to 4 and 6 to 8) have landed. The fold of orchestration into Humagen
 
 > **Superseded in part (2026-11, corrected 2026-11-19):** orchestration was not kept
 > in Humagen. It moved, with anchor and sandbox, into one module: first
-> Saige (#181), then [github.com/urmzd/saige](https://github.com/urmzd/saige)
+> Saige (#181), then [github.com/urmzd/saige](https://github.com/urmzd/humagen-sdk)
 > (#324), as `saige/orchestration`, `saige/durable` and `saige/sandbox`. `go.mod` on
 > main requires saige only. Humagen does not depend on Saige and has no
 > `orchestration/` directory. `orchestration/pkg/durable` is now `internal/runschema` in

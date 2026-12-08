@@ -18,6 +18,6 @@ Humagen starts runs through Saige's orchestration runtime and supplies the works
 Humagen's `internal/runschema` maps the durable ledger and queue to its orchestration tables.
 
 The [Humagen spec](../reference/spec.md) selects backends for the platform.
-Go callers can compose Saige directly through its [orchestration packages](https://github.com/urmzd/saige/tree/main/orchestration).
+Go callers can compose Saige directly through its [orchestration packages](https://github.com/urmzd/humagen-sdk/tree/main/orchestration).
 
 Humagen's protected model registry builds the Saige providers with the data guard transport.
