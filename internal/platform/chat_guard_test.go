@@ -49,6 +49,7 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 	const private = "mira@example.invalid"
 	const callID = "toolu_01FvNe4CwCMaAF93Cw5hXtgp"
 	const slackQuestion = "What PRs have I recently merged?"
+	const slackURL = "https://example.slack.com/archives/D0ABCDEF/p1834215355224039"
 	var calls, restrictedCalls, redactedCalls, coordinatorCalls atomic.Int32
 	peer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/sts" {
@@ -58,7 +59,8 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 		}
 		calls.Add(1)
 		body, err := io.ReadAll(r.Body)
-		if err != nil || strings.Contains(string(body), private) || strings.Contains(string(body), "private.example.invalid") {
+		if err != nil || strings.Contains(string(body), private) || strings.Contains(string(body), "private.example.invalid") ||
+			strings.Contains(string(body), slackURL) {
 			t.Error("provider received an unreadable or unredacted body")
 		}
 		if strings.Contains(string(body), callID) {
@@ -214,7 +216,7 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 					Origin: "slack",
 					Text:   slackQuestion,
 					Sources: []ContextSource{
-						{Title: "Slack message", URL: "https://private.example.invalid/slack/thread"},
+						{Title: "Slack message", URL: slackURL},
 					},
 				})
 				continued := append(messages, saigetypes.AssistantMsg(saigetypes.ToolCallPart{
