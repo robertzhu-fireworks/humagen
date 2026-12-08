@@ -95,7 +95,7 @@ func publicMergeText(history github.PublicMergeHistory, days int) string {
 		out.WriteString("No matching merges were found in the available activity.\n")
 	}
 	for _, merge := range history.Merges {
-		fmt.Fprintf(&out, "- %s#%d (%s): %s\n", merge.Repository, merge.Number, merge.At.UTC().Format(time.DateOnly), merge.Title)
+		fmt.Fprintf(&out, "- Repository: %s. Pull request: %d. Title: %s\n", merge.Repository, merge.Number, merge.Title)
 	}
 	return out.String()
 }

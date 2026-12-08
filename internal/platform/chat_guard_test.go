@@ -52,7 +52,7 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 	const callID = "toolu_01FvNe4CwCMaAF93Cw5hXtgp"
 	const slackQuestion = "What PRs have I recently merged?"
 	const slackURL = "https://example.slack.com/archives/D0ABCDEF/p1834215355224039"
-	const mergeRef = "owner/project#73"
+	const mergeRef = "Repository: owner/project. Pull request: 73."
 	var calls, restrictedCalls, redactedCalls, coordinatorCalls, historyCalls atomic.Int32
 	peer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/sts" {
