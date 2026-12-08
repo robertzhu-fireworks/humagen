@@ -47,7 +47,9 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 		t.Skip("requires the pinned offline detector")
 	}
 	const private = "mira@example.invalid"
+	const callID = "toolu_01FvNe4CwCMaAF93Cw5hXtgp"
 	const slackQuestion = "What PRs have I recently merged?"
+	const slackURL = "https://example.slack.com/archives/D0ABCDEF/p1834215355224039"
 	var calls, restrictedCalls, redactedCalls, coordinatorCalls atomic.Int32
 	peer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/sts" {
@@ -57,8 +59,12 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 		}
 		calls.Add(1)
 		body, err := io.ReadAll(r.Body)
-		if err != nil || strings.Contains(string(body), private) || strings.Contains(string(body), "private.example.invalid") {
+		if err != nil || strings.Contains(string(body), private) || strings.Contains(string(body), "private.example.invalid") ||
+			strings.Contains(string(body), slackURL) {
 			t.Error("provider received an unreadable or unredacted body")
+		}
+		if strings.Contains(string(body), callID) {
+			t.Errorf("provider at %s received the original tool reference", r.URL.Path)
 		}
 		if strings.Contains(string(body), slackQuestion) && strings.Contains(string(body), "person_tools") &&
 			!strings.Contains(string(body), "personal_fixture_schema") {
@@ -128,7 +134,6 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 	tool := saigetypes.ToolDef{Name: toolName, Parameters: saigetypes.ParameterSchema{Type: "object", Properties: map[string]saigetypes.PropertyDef{"day": {Type: "string"}}}}
 	userMessage := saigetypes.UserMsg(saigetypes.Text("The sky is blue."))
 	toolHistory := func(argument string, output saigetypes.ToolOutputPart) saigetypes.ModelMessages {
-		const callID = "weather-call"
 		return saigetypes.ForModel([]saigetypes.Message{
 			userMessage,
 			saigetypes.AssistantMsg(saigetypes.ToolCallPart{ID: callID, Name: toolName, Arguments: map[string]any{"day": argument}}),
@@ -204,20 +209,34 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 						Properties: map[string]saigetypes.PropertyDef{private: {Type: "string"}},
 					},
 				})
-				ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-				defer cancel()
-				out, _ := provider.Stream(egressscope.Stored(ctx, "test", "weather"), saigetypes.Request{
-					Messages: saigetypes.ForModel([]saigetypes.Message{
-						saigetypes.SystemMsg(saigetypes.Text(prompt)), saigetypes.UserMsg(saigetypes.Text(slackQuestion)),
-					}),
-					Tools: tools,
-				})
-				if out != nil {
-					for range out {
-					}
+				messages := []saigetypes.Message{
+					saigetypes.SystemMsg(saigetypes.Text(prompt)), saigetypes.UserMsg(saigetypes.Text(slackQuestion)),
 				}
-				if coordinatorCalls.Load() != before+1 || redactedCalls.Load() != redacted+1 || ctx.Err() != nil {
-					t.Fatal("the sanitized coordinator request did not reach the provider with the question and tools intact")
+				contextResult := contextToolText(ContextResult{
+					Origin: "slack",
+					Text:   slackQuestion,
+					Sources: []ContextSource{
+						{Title: "Slack message", URL: slackURL},
+					},
+				})
+				continued := append(messages, saigetypes.AssistantMsg(saigetypes.ToolCallPart{
+					ID: callID, Name: ToolGetContext, Arguments: map[string]any{"request": "Find recent PR references."},
+				}), saigetypes.ToolResults(saigetypes.ToolOK(callID, saigetypes.Text(contextResult))))
+				for round, history := range [][]saigetypes.Message{messages, continued} {
+					ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+					out, _ := provider.Stream(egressscope.Stored(ctx, "test", "weather"), saigetypes.Request{
+						Messages: saigetypes.ForModel(history),
+						Tools:    tools,
+					})
+					if out != nil {
+						for range out {
+						}
+					}
+					err := ctx.Err()
+					cancel()
+					if coordinatorCalls.Load() != before+int32(round)+1 || redactedCalls.Load() != redacted+int32(round)+1 || err != nil {
+						t.Fatalf("coordinator request %d did not reach the provider with the question and tools intact", round+1)
+					}
 				}
 			}
 		})

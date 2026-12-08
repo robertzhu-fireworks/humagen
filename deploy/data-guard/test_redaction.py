@@ -45,10 +45,10 @@ class RedactionTests(unittest.TestCase):
         self.assertGreater(review.counts["private_email"], 0)
         result = json.loads(review.replacement)["input"]
         self.assertEqual([p["text"] for p in result[0]["content"]], ["Reply to …", "… please."])
-        self.assertEqual(result[1]["call_id"], "call-1")
+        self.assertEqual(result[1]["call_id"], "call_1")
         self.assertEqual(result[1]["name"], "forecast")
         self.assertEqual(json.loads(result[1]["arguments"]), {"email": "…", "days": 1.25})
-        self.assertEqual(result[2], doc["input"][2])
+        self.assertEqual(result[2], dict(doc["input"][2], call_id="call_1"))
         self.assertEqual(self.review(json.loads(review.replacement)).counts, Counter())
 
     def test_blocked_project_terms_and_structural_values_never_leave(self):
@@ -61,6 +61,37 @@ class RedactionTests(unittest.TestCase):
                 self.assertFalse(review.allowed)
                 self.assertIsNone(review.replacement)
                 self.assertGreater(review.counts["private_email"], 0)
+
+    def test_remaps_each_call_and_result_without_reusing_an_existing_id(self):
+        doc = {"store": False, "input": [
+            {"type": "function_call", "call_id": MAIL, "name": "forecast",
+             "arguments": json.dumps({"call_id": "a normal argument", "contact": MAIL})},
+            {"type": "function_call", "call_id": "call_1", "name": "forecast", "arguments": "{}"},
+            {"type": "function_call_output", "call_id": "call_1", "output": "Cloudy."},
+            {"type": "function_call_output", "call_id": MAIL, "output": "Clear."},
+        ]}
+        review = self.review(doc)
+        self.assertEqual(review.outcome, "redacted")
+        self.assertEqual(review.passes, 2)
+        result = json.loads(review.replacement)["input"]
+        self.assertEqual([row["call_id"] for row in result], ["call_1", "call_2", "call_2", "call_1"])
+        self.assertEqual(json.loads(result[0]["arguments"]), {"call_id": "a normal argument", "contact": "…"})
+
+    def test_project_policy_checks_original_call_references(self):
+        doc = {"store": False, "input": [
+            {"type": "function_call", "call_id": "cirrus layer " + MAIL,
+             "name": "forecast", "arguments": "{}"},
+        ]}
+        self.assertEqual(self.review(doc).outcome, "project_policy")
+
+    def test_normalizes_provider_references_without_a_classifier_finding(self):
+        doc = {"store": False, "input": [
+            {"type": "function_call", "call_id": "original-1", "name": "forecast", "arguments": "{}"},
+        ]}
+        review = self.review(doc)
+        self.assertEqual(review.passes, 2)
+        self.assertEqual(review.counts, Counter())
+        self.assertEqual(json.loads(review.replacement)["input"][0]["call_id"], "call_1")
 
     def test_removes_only_the_tool_with_a_sensitive_protocol_field(self):
         query = "What PRs have I recently merged?"
