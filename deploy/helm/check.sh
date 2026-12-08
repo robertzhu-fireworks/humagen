@@ -223,6 +223,13 @@ for claim in ["", "privacy-model"]:
     mounts = [m for m in pod["containers"][0]["volumeMounts"] if m["mountPath"] == "/model"]
     assert volumes == ([{"claimName": claim, "readOnly": True}] if claim else [])
     assert mounts == ([{"name": "model", "mountPath": "/model", "readOnly": True}] if claim else [])
+for request, override in [("500m", []), ("2", ["--set-string", "dataGuard.cpuRequest=2"])]:
+    docs = render(*guard, *override)
+    pod = next(d for d in docs if d["kind"] == "Deployment" and d["metadata"]["name"] == guard_name)["spec"]["template"]["spec"]
+    assert pod["containers"][0]["resources"] == {
+        "requests": {"cpu": request, "memory": "2Gi"},
+        "limits": {"cpu": "2", "memory": "4Gi"},
+    }
 guard_docs = render(*guard, "-f", chart + "/ci/scale-values.yaml")
 account = next(d for d in guard_docs if d["kind"] == "ServiceAccount" and d["metadata"]["name"] == guard_name)
 assert account["automountServiceAccountToken"] is False
