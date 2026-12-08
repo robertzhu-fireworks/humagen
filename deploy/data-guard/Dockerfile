@@ -5,7 +5,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir --only-binary=:all: --require-hashes -r requirements.txt
 COPY chat.py policy.py detector.py service.py recall.json ./
 USER 65532:65532
-CMD ["gunicorn", "--bind=0.0.0.0:8443", "--workers=1", "--threads=1", "--timeout=30", "--worker-tmp-dir=/tmp", "--log-level=critical", "--certfile=/tls/tls.crt", "--keyfile=/tls/tls.key", "--ca-certs=/tls/ca.crt", "--cert-reqs=2", "service:create_app()"]
+CMD ["gunicorn", "--bind=0.0.0.0:8443", "--workers=1", "--threads=1", "--timeout=100", "--worker-tmp-dir=/tmp", "--log-level=critical", "--certfile=/tls/tls.crt", "--keyfile=/tls/tls.key", "--ca-certs=/tls/ca.crt", "--cert-reqs=2", "service:create_app()"]
 
 FROM runtime AS bundled
 COPY --from=detector-files /model_q4.onnx /model_q4.onnx_data /tokenizer.json /model/

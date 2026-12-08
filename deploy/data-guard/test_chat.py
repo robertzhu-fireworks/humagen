@@ -1,8 +1,10 @@
 import copy
 import json
 import unittest
+from unittest.mock import Mock
 
 from chat import MAX_CHAT_TEXTS, chat_texts
+from detector import CHAT_OVERLAP, Detector, MAX_CHAT_TOKENS, MAX_TOKENS
 
 
 class ToolHistoryTests(unittest.TestCase):
@@ -18,6 +20,45 @@ class ToolHistoryTests(unittest.TestCase):
 
         body["model"] = model + "-unknown"
         self.assertIn(body["model"], chat_texts("/v1/messages", json.dumps(body)))
+
+    def test_anthropic_adaptive_thinking_accepts_only_typed_controls(self):
+        body = {
+            "messages": [{"role": "user", "content": "Check the forecast."}],
+            "thinking": {"type": "adaptive", "display": "summarized"},
+            "output_config": {"effort": "medium"},
+            "tools": [{
+                "name": "check_weather",
+                "eager_input_streaming": True,
+                "input_schema": {"type": "object", "properties": {"city": {"type": "string"}}},
+            }],
+        }
+        texts = chat_texts("/v1/messages", json.dumps(body))
+        self.assertIn("city", texts)
+        self.assertNotIn("effort", texts)
+        body["messages"][0]["content"] = "effort"
+        self.assertIn("effort", chat_texts("/v1/messages", json.dumps(body)))
+        for field, invalid in (
+            ("thinking", {"type": "adaptive", "display": "summarized", "annotation": "unexpected"}),
+            ("output_config", {"effort": "unexpected"}),
+            ("tools", [dict(body["tools"][0], eager_input_streaming="unexpected")]),
+        ):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                chat_texts("/v1/messages", json.dumps(dict(body, **{field: invalid})))
+
+    def test_large_tool_schema_keeps_every_dynamic_field(self):
+        tools = [{
+            "type": "function",
+            "name": f"tool_{i}",
+            "description": "Read public records.",
+            "parameters": {
+                "type": "object",
+                "properties": {f"field_{i}_{j}": {"type": "string"} for j in range(5)},
+            },
+        } for i in range(28)]
+        body = {"store": False, "input": "Check public records.", "tools": tools}
+        texts = chat_texts("/v1/responses", json.dumps(body))
+        self.assertGreater(len(texts), 512)
+        self.assertIn("field_27_4", texts)
 
     def test_function_history_is_inspected(self):
         for path, body in self.tool_histories():
@@ -90,3 +131,21 @@ class ToolHistoryTests(unittest.TestCase):
                 {"role": "user", "parts": [{"functionResponse": {"name": name, "response": {"result": result}}}]},
             ]}),
         )
+
+
+class DetectorWindowTests(unittest.TestCase):
+    def test_chat_inspects_the_tail_and_repeats_context_at_window_boundaries(self):
+        detector = Detector.__new__(Detector)
+        ids = list(range(MAX_TOKENS * 2 + 3))
+        detector.tokenizer = Mock()
+        detector.tokenizer.encode.return_value.ids = ids
+        detector._classify_tokens = Mock(side_effect=lambda window: {"secret": 1} if ids[-1] in window else {})
+
+        counts = detector.check(["safe fixture"], token_limit=MAX_CHAT_TOKENS)
+        views = [call.args[0] for call in detector._classify_tokens.call_args_list]
+        self.assertEqual(counts, {"secret": 1})
+        self.assertEqual(set().union(*map(set, views)), set(ids))
+        self.assertTrue(all(len(view) <= MAX_TOKENS for view in views))
+        self.assertTrue(all(left[-2 * CHAT_OVERLAP:] == right[:2 * CHAT_OVERLAP] for left, right in zip(views, views[1:])))
+        with self.assertRaisesRegex(ValueError, "token limit"):
+            detector.check(["safe fixture"])

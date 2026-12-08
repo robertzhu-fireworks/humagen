@@ -37,7 +37,7 @@ func TestTheEntryAgentIsToldWhoMayFitAndIsHeldToItsPlace(t *testing.T) {
 			t.Fatalf("hints lack %q:\n%s", want, hints)
 		}
 	}
-	if strings.Contains(hints, "hidden") || strings.Contains(hints, "@"+BuiltinEntry+" ") {
+	if strings.Contains(hints, "hidden") || strings.Contains(hints, "@"+BuiltinEntry+" ") || strings.Contains(hints, "@humagen-builder") {
 		t.Fatalf("hints name an agent the poster may not read, or the entry agent itself:\n%s", hints)
 	}
 	if got := p.entryHintsFor(ctx, "acme", "", "ops", "why did the deploy fail", nil); got != "" {
