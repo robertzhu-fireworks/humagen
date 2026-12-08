@@ -46,7 +46,9 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 	if python == "" || model == "" {
 		t.Skip("requires the pinned offline detector")
 	}
-	var calls, restrictedCalls atomic.Int32
+	const private = "mira@example.invalid"
+	const slackQuestion = "What PRs have I recently merged?"
+	var calls, restrictedCalls, redactedCalls, coordinatorCalls atomic.Int32
 	peer := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/sts" {
 			w.Header().Set("Content-Type", "application/json")
@@ -54,6 +56,16 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 			return
 		}
 		calls.Add(1)
+		body, err := io.ReadAll(r.Body)
+		if err != nil || strings.Contains(string(body), private) || strings.Contains(string(body), "private.example.invalid") {
+			t.Error("provider received an unreadable or unredacted body")
+		}
+		if strings.Contains(string(body), slackQuestion) && strings.Contains(string(body), "person_tools") {
+			coordinatorCalls.Add(1)
+		}
+		if strings.Contains(string(body), "…") {
+			redactedCalls.Add(1)
+		}
 		if strings.HasPrefix(r.URL.Path, "/restricted/") {
 			restrictedCalls.Add(1)
 		}
@@ -126,7 +138,6 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const private = "mira@example.invalid"
 	privateJSONResult, err := saigetypes.JSON(map[string]string{"contact": private})
 	if err != nil {
 		t.Fatal(err)
@@ -134,15 +145,15 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 	checks := []struct {
 		name    string
 		request saigetypes.Request
-		want    int32
+		redact  bool
 	}{
-		{"plain_text", saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{userMessage})}, 1},
-		{"private_text", saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.Text(private))})}, 0},
-		{"text_tool_result", saigetypes.Request{Messages: toolHistory("today", saigetypes.Text("Clear skies.")), Tools: []saigetypes.ToolDef{tool}}, 1},
-		{"json_tool_result", saigetypes.Request{Messages: toolHistory("today", jsonResult), Tools: []saigetypes.ToolDef{tool}}, 1},
-		{"private_tool_argument", saigetypes.Request{Messages: toolHistory(private, saigetypes.Text("Clear skies.")), Tools: []saigetypes.ToolDef{tool}}, 0},
-		{"private_tool_result", saigetypes.Request{Messages: toolHistory("today", saigetypes.Text(private)), Tools: []saigetypes.ToolDef{tool}}, 0},
-		{"private_json_tool_result", saigetypes.Request{Messages: toolHistory("today", privateJSONResult), Tools: []saigetypes.ToolDef{tool}}, 0},
+		{"plain_text", saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{userMessage})}, false},
+		{"private_text", saigetypes.Request{Messages: saigetypes.ForModel([]saigetypes.Message{saigetypes.UserMsg(saigetypes.Text(private))})}, true},
+		{"text_tool_result", saigetypes.Request{Messages: toolHistory("today", saigetypes.Text("Clear skies.")), Tools: []saigetypes.ToolDef{tool}}, false},
+		{"json_tool_result", saigetypes.Request{Messages: toolHistory("today", jsonResult), Tools: []saigetypes.ToolDef{tool}}, false},
+		{"private_tool_argument", saigetypes.Request{Messages: toolHistory(private, saigetypes.Text("Clear skies.")), Tools: []saigetypes.ToolDef{tool}}, true},
+		{"private_tool_result", saigetypes.Request{Messages: toolHistory("today", saigetypes.Text(private)), Tools: []saigetypes.ToolDef{tool}}, true},
+		{"private_json_tool_result", saigetypes.Request{Messages: toolHistory("today", privateJSONResult), Tools: []saigetypes.ToolDef{tool}}, true},
 	}
 	for _, tc := range models {
 		t.Run(tc.name, func(t *testing.T) {
@@ -154,6 +165,7 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 			for _, check := range checks {
 				t.Run(check.name, func(t *testing.T) {
 					before := calls.Load()
+					redactedBefore := redactedCalls.Load()
 					auditPath := filepath.Join(dir, "audit")
 					previousAudit, _ := os.ReadFile(auditPath)
 					ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
@@ -165,13 +177,40 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 					}
 					currentAudit, _ := os.ReadFile(auditPath)
 					decision := strings.TrimSpace(strings.TrimPrefix(string(currentAudit), string(previousAudit)))
-					if got := calls.Load() - before; got != check.want || ctx.Err() != nil {
-						t.Fatalf("provider calls=%d want %d; category audit %s", got, check.want, decision)
+					if got := calls.Load() - before; got != 1 || ctx.Err() != nil {
+						t.Fatalf("provider calls=%d want 1; category audit %s", got, decision)
 					}
-					if check.want == 0 && !strings.Contains(decision, `"private_email"`) {
-						t.Fatalf("expected the detector to flag private email; category audit %s", decision)
+					if check.redact && (!strings.Contains(decision, `"private_email"`) || redactedCalls.Load() != redactedBefore+1) {
+						t.Fatalf("expected a redacted provider request; category audit %s", decision)
 					}
 				})
+			}
+			if tc.name == "anthropic" || tc.name == "openai-responses" {
+				before, redacted := coordinatorCalls.Load(), redactedCalls.Load()
+				prompt := entryPrompt + "\n\n" + helperPrompt + "\n\nThe active person is Mira Chen at " + private +
+					". Read the private report at https://private.example.invalid/users/mira."
+				var tools []saigetypes.ToolDef
+				for _, name := range append(append(BuilderTools(), AnalystTools()...), ToolGetContext, ToolOutcome, "person_tools") {
+					tools = append(tools, saigetypes.ToolDef{
+						Name: name, Description: "Read structured information for " + name + " in a workspace.",
+						Parameters: tool.Parameters,
+					})
+				}
+				ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+				defer cancel()
+				out, _ := provider.Stream(egressscope.Stored(ctx, "test", "weather"), saigetypes.Request{
+					Messages: saigetypes.ForModel([]saigetypes.Message{
+						saigetypes.SystemMsg(saigetypes.Text(prompt)), saigetypes.UserMsg(saigetypes.Text(slackQuestion)),
+					}),
+					Tools: tools,
+				})
+				if out != nil {
+					for range out {
+					}
+				}
+				if coordinatorCalls.Load() != before+1 || redactedCalls.Load() != redacted+1 || ctx.Err() != nil {
+					t.Fatal("the sanitized coordinator request did not reach the provider with the question and tools intact")
+				}
 			}
 		})
 	}
@@ -193,7 +232,7 @@ func TestChatGuardOnSDKRequests(t *testing.T) {
 		{"The cirrus layer is visible.", "weather", 1, 1},
 		{"A high tide is expected.", "weather", 1, 0},
 		{"The cirrus layer is visible at high tide.", "weather", 0, 0},
-		{"The cirrus layer is visible to mira@example.invalid.", "weather", 0, 0},
+		{"The cirrus layer is visible to mira@example.invalid.", "weather", 1, 1},
 		{"The cirrus layer is visible.", "different-project", 0, 0},
 	} {
 		before, restricted := calls.Load(), restrictedCalls.Load()

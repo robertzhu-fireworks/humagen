@@ -135,28 +135,37 @@ func (e *Embedding) Embed(ctx context.Context, texts []string) ([][]float32, err
 }
 
 func (e *Client) decide(ctx context.Context, path, decision string, raw []byte) error {
+	resp, err := e.decisionResponse(ctx, path, raw)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent || resp.Header.Get("Humagen-Guard-Decision") != decision {
+		return errUnavailable
+	}
+	return nil
+}
+
+func (e *Client) decisionResponse(ctx context.Context, path string, raw []byte) (*http.Response, error) {
 	client := e.client
-	if path == "/v2/chat" && e.chat != nil {
+	if (path == "/v2/chat" || path == "/v3/chat") && e.chat != nil {
 		client = e.chat
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, e.endpoint+path, bytes.NewReader(raw))
 	if err != nil {
-		return errUnavailable
+		return nil, errUnavailable
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return nil, ctx.Err()
 		}
-		return errUnavailable
+		return nil, errUnavailable
 	}
-	_ = resp.Body.Close()
 	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusBadRequest || resp.StatusCode == http.StatusRequestEntityTooLarge {
-		return errDenied
+		_ = resp.Body.Close()
+		return nil, errDenied
 	}
-	if resp.StatusCode != http.StatusNoContent || resp.Header.Get("Humagen-Guard-Decision") != decision {
-		return errUnavailable
-	}
-	return nil
+	return resp, nil
 }

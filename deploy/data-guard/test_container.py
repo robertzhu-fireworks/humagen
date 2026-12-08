@@ -21,9 +21,13 @@ def request(context, path, payload):
     try:
         conn.request("POST", path, json.dumps(payload), {"Content-Type": "application/json"})
         response = conn.getresponse()
-        if response.read():
-            raise AssertionError("the guard returned a response body")
-        return response.status, response.getheader("Humagen-Guard-Decision")
+        body = response.read()
+        decision = response.getheader("Humagen-Guard-Decision")
+        if decision == "chat-redacted-v3":
+            assert response.getheader("Content-Type") == "application/json"
+            return response.status, decision, json.loads(body)
+        assert not body, "an unapproved response contained a body"
+        return response.status, decision
     finally:
         conn.close()
 
@@ -50,6 +54,15 @@ def probe(outage):
         doc["model"] = "claude-sonnet-5-5"
         chat.update(destination=ANTHROPIC_DESTINATION, document=json.dumps(doc))
         assert request(signed, "/v2/chat", chat) == expected
+        if text == PRIVATE:
+            status, decision, replacement = request(signed, "/v3/chat", chat)
+            assert (status, decision) == (200, "chat-redacted-v3")
+            assert replacement["model"] == doc["model"]
+            message, = replacement["messages"]
+            assert message["role"] == "user" and message["content"].startswith("Send the draft to ")
+            assert "…" in message["content"] and "example.invalid" not in message["content"]
+        else:
+            assert request(signed, "/v3/chat", chat) == (204, "chat-allow-v3")
     assert request(signed, "/v2/check", dict(payload, texts=[PRIVATE])) == (403, None)
 
 
@@ -108,12 +121,12 @@ def run(image, model):
             logs = stream.stdout
             rows = [json.loads(line) for line in logs.splitlines()]
             expected_destinations = [
-                DESTINATION, DESTINATION, ANTHROPIC_DESTINATION,
-                DESTINATION, ANTHROPIC_DESTINATION, DESTINATION,
+                DESTINATION, DESTINATION, ANTHROPIC_DESTINATION, ANTHROPIC_DESTINATION,
+                DESTINATION, ANTHROPIC_DESTINATION, ANTHROPIC_DESTINATION, DESTINATION,
             ]
             assert [row["destination"] for row in rows] == expected_destinations
             assert all(set(row) == {"counts", "destination"} for row in rows)
-            assert [bool(row["counts"].get("private_email")) for row in rows] == [False] * 3 + [True] * 3
+            assert [bool(row["counts"].get("private_email")) for row in rows] == [False] * 4 + [True] * 4
             assert all("mira.chen" not in log and PUBLIC not in log for log in (logs, stream.stderr))
         finally:
             docker("rm", "-f", guard)

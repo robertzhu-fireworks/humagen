@@ -202,6 +202,13 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 		return err
 	}
 	public := `{"model":"test","messages":[{"role":"user","content":"Clouds form when water vapor cools."}],"stream":true}`
+	legacyChat := func(doc string) error {
+		raw, err := json.Marshal(map[string]any{"scope": egressscope.For(ctx), "destination": chatURL, "document": doc})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return client.decide(ctx, "/v2/chat", "chat-allow-v2", raw)
+	}
 	for _, seed := range cases {
 		if seed.Category == nil {
 			continue
@@ -215,7 +222,7 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 			t.Fatal(err)
 		}
 		doc := fmt.Sprintf(`{"messages":[{"role":"user","content":%s}]}`, content)
-		if err := chat(chatURL, doc); !errors.Is(err, errDenied) {
+		if err := legacyChat(doc); !errors.Is(err, errDenied) {
 			t.Fatalf("chat recall failed for %s", *seed.Category)
 		}
 	}
@@ -230,7 +237,7 @@ func TestOfflinePrivacyFilterWithMutualTLS(t *testing.T) {
 		`{"messages":[],"tools":[{"type":"function","function":{"name":"read","description":"My name is Mira Chen.","parameters":{"type":"object"}}}]}`,
 		`{"messages":[],"messages":[{"role":"user","content":"public"}]}`,
 	} {
-		if err := chat(chatURL, doc); !errors.Is(err, errDenied) {
+		if err := legacyChat(doc); !errors.Is(err, errDenied) {
 			t.Fatalf("private or unsupported chat decision: %v", err)
 		}
 	}

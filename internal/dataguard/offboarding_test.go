@@ -54,7 +54,7 @@ func TestOffboardingDuringGuardInspectionStopsProviderDispatch(t *testing.T) {
 				}
 				value := "allow-v2"
 				if kind == "chat" {
-					value = "chat-allow-v2"
+					value = "chat-allow-v3"
 				}
 				w.Header().Set("Humagen-Guard-Decision", value)
 				w.WriteHeader(http.StatusNoContent)
