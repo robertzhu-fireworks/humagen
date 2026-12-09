@@ -1,5 +1,11 @@
 # Changelog
 
+<!-- sr:release 0.270.2 -->
+## 0.270.2 (2026-12-09)
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.270.1...v0.270.2)
+
+
 <!-- sr:release 0.270.1 -->
 ## 0.270.1 (2026-12-09)
 
