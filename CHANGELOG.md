@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.270.3 -->
+## 0.270.3 (2026-12-09)
+
+### Bug Fixes
+
+- **slack**: route ask forms through the channel context (#803) ([e5bc325](https://github.com/urmzd/humagen/commit/e5bc3259e3f10d4c664d58e60e5353cff6dd9a79))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.270.2...v0.270.3)
+
+
 <!-- sr:release 0.270.2 -->
 ## 0.270.2 (2026-12-09)
 
