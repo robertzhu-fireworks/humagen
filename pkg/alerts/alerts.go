@@ -77,6 +77,13 @@ const (
 	// Budget is raised by a billing policy, not by a rule: a scope is close
 	// to a limit, or a run was refused at one.
 	Budget Kind = "budget"
+	// Suggestion is raised by the platform's workspace maintenance, never by
+	// a rule or a route: a Low alert with no session, for the people who can
+	// act on it, that opens the page where they act (RFC 0019).
+	Suggestion Kind = "suggestion"
+	// Workspace is raised by workspace maintenance about the workspace's own
+	// machinery, such as a schedule that keeps failing. Never by a rule.
+	Workspace Kind = "workspace"
 )
 
 // Severity ranks an alert.
@@ -297,6 +304,8 @@ type Engine struct {
 //	alert/<n>              an alert, numbered
 //	open/<scope>/<agent>   the open alert of a rule, or of a key the platform
 //	                       raises, that stays quiet while one is open
+//	dismissed/<key>        a person's dismissal of a key (dismissals.go)
+//	dismissals             what every dismissal write takes in turn
 //
 // A scope and an agent are hashed: either may hold a "/". At most maxAlerts
 // alerts are kept: raising an alert at capacity drops the oldest resolved one.
@@ -316,6 +325,9 @@ type stored struct {
 	Alert      *storedAlert         `json:"alert,omitempty"`
 	// Open is, under an open key, the id of the alert that holds it.
 	Open string `json:"open,omitempty"`
+	// Dismissed is, under a dismissed key, the dismissal kept for a key
+	// (dismissals.go).
+	Dismissed *Dismissal `json:"dismissed,omitempty"`
 }
 
 // storedAlert is an alert with what its wire form leaves out.
