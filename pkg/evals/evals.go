@@ -34,7 +34,7 @@ import (
 	"time"
 
 	saigeeval "github.com/urmzd/humagen-sdk/eval"
-	"github.com/urmzd/humagen-sdk/orchestration/evaltrace"
+	evaltrace "github.com/urmzd/humagen-sdk/eval/trace"
 	rageval "github.com/urmzd/humagen-sdk/rag/eval"
 	ragtypes "github.com/urmzd/humagen-sdk/rag/types"
 	"github.com/urmzd/humagen/pkg/state"

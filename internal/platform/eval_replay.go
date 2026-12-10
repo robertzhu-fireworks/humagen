@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/urmzd/humagen-sdk/orchestration/evaltrace"
+	evaltrace "github.com/urmzd/humagen-sdk/eval/trace"
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/evals"
 	"github.com/urmzd/humagen/pkg/runs"

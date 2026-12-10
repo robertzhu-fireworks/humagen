@@ -1,6 +1,6 @@
 package evals
 
-import "github.com/urmzd/humagen-sdk/orchestration/evaltrace"
+import evaltrace "github.com/urmzd/humagen-sdk/eval/trace"
 
 type Trace = evaltrace.Trace
 type ToolResult = evaltrace.ToolResult
