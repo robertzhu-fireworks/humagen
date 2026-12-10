@@ -4,7 +4,10 @@
 
 The server executable is now `humagenctl`. The `humagen` name belongs to the
 workspace client in `urmzd/humagen-cli`. The image runs `humagenctl` as its
-entrypoint, so the chart and the compose project need no change.
+entrypoint, so the chart and the compose project need no change. The image
+also keeps `/usr/local/bin/humagen` as a link to `humagenctl`, so a Job,
+`docker exec` runbook or `--entrypoint` that names the old path still works;
+move those to `humagenctl` when you can.
 
 1. Replace `humagen` with `humagenctl` in systemd units, scripts and runbooks
    that run the server, for example `humagenctl serve` and `humagenctl migrate`.

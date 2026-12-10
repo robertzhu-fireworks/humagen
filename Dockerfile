@@ -80,6 +80,10 @@ RUN apk add --no-cache ca-certificates tzdata docker-cli \
  && mkdir -p /var/lib/humagen /etc/humagen \
  && chown humagen:humagen /var/lib/humagen
 COPY --from=go /out/humagenctl /usr/local/bin/humagenctl
+# Earlier images had the server at /usr/local/bin/humagen. No workspace client
+# runs in the image, so the old name stays as a link for Jobs and runbooks
+# that name it.
+RUN ln -s humagenctl /usr/local/bin/humagen
 COPY --from=web /src/apps/console/dist /usr/share/humagen/web
 # Node, with the C++ runtime it links, and the Slack app bundle where the
 # server looks for it (HUMAGEN_SLACK_APP_DIR). The app starts only when a
