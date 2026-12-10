@@ -407,7 +407,26 @@ test("a table hides columns by its own width, never the window's, and its name k
   assert.match(cells[2] ?? "", /hidden @min-\[44rem\]:table-cell/);
   assert.match(cells[3] ?? "", /hidden @min-\[52rem\]:table-cell/);
   assert.ok(!cells.some((c) => /(^|\s)(sm|md|lg):table-cell/.test(c)), "no window breakpoints");
+  // The share is the name cell's own minimum, which the table keeps; the link
+  // fills that cell and so never runs under the next column.
+  assert.match(cells[0] ?? "", /min-w-\[min\(10rem,22cqw\)\]/);
   const name = screen.getByRole("link", { name: "one" });
-  assert.match(name.className, /min-w-\[min\(10rem,40cqw\)\]/);
+  assert.doesNotMatch(name.className, /min-w-/);
+  cleanup();
+  // A control can hide by the table's width too, and the row then ends on its last column.
+  const { container: withControl } = render(
+    <DataTable
+      label="Things"
+      rows={[{ id: "one" }]}
+      rowKey={(r) => r.id}
+      columns={[columns[0] as Column<Row>, columns[4] as Column<Row>]}
+      link={() => ({ href: "/one" })}
+      control={() => "⋯"}
+      controlHide="sm"
+    />,
+  );
+  const row = [...withControl.querySelectorAll("tbody td")].map((td) => td.className);
+  assert.match(row[2] ?? "", /hidden @min-\[36rem\]:table-cell/);
+  assert.match(row[1] ?? "", /@max-\[36rem\]:rounded-r-aui-lg/);
   cleanup();
 });

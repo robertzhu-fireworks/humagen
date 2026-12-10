@@ -30,6 +30,8 @@ export function sessionLive(s: Pick<AgentSessionSummary, "status" | "conversatio
  * Pill with what it waits for, such as "approve plan.md"; one that waits on
  * someone else says so with what for, beside a quiet dot; any other is the
  * state's dot and word. A stop asked and not yet recorded reads Stopping.
+ * What it waits for is said in a bounded width, and only on a wide table
+ * (60rem) beside the Pill, so the session's name keeps its room.
  */
 export function SessionStatus({
   session,
@@ -46,7 +48,10 @@ export function SessionStatus({
       <span className="flex min-w-0 items-center gap-2" data-status="needs-you">
         <Pill tone="warn">{words.needsYou}</Pill>
         {what && (
-          <span className="min-w-0 truncate text-aui-muted text-aui-xs" title={what}>
+          <span
+            className="hidden max-w-[5rem] truncate text-aui-muted text-aui-xs @min-[60rem]:inline-block"
+            title={what}
+          >
             {what}
           </span>
         )}
@@ -62,7 +67,10 @@ export function SessionStatus({
         data-status="waiting"
       >
         <span aria-hidden className="size-2 shrink-0 rounded-full bg-aui-muted/70" />
-        <span className="min-w-0 truncate" title={waits.text}>
+        <span
+          className="min-w-0 max-w-[4rem] truncate @min-[60rem]:max-w-[7rem]"
+          title={waits.text}
+        >
           {waits.text}
         </span>
       </span>

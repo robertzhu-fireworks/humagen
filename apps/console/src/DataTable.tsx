@@ -60,6 +60,7 @@ export function DataTable<T>({
   link,
   control,
   controlLabel = "Actions",
+  controlHide,
   selection,
 }: {
   label: string;
@@ -71,6 +72,8 @@ export function DataTable<T>({
   /** A control at the end of each row, above the row's link. */
   control?: (row: T) => ReactNode;
   controlLabel?: string;
+  /** Hides the control's column below this width of the table, as a column's `hide` does. */
+  controlHide?: Column<T>["hide"];
   selection?: {
     header: ReactNode;
     row: (row: T) => ReactNode;
@@ -79,6 +82,10 @@ export function DataTable<T>({
 }) {
   const [first, ...rest] = columns;
   if (!first) return null;
+  // A control that hides ends the row only while it shows.
+  const solid = !!control && !controlHide;
+  const tail = control && controlHide ? [{ hide: controlHide }] : [];
+  const controlHidden = control && controlHide ? hidden[controlHide] : "";
   // A narrow table spends less on padding, so its words keep the room.
   const pad = "px-2 @min-[36rem]:px-4";
   const cell = `${rowFill} ${pad} py-3 transition-colors group-hover:bg-aui-hover group-data-[current=true]:bg-aui-hover group-data-[selected=true]:bg-aui-hover first:rounded-l-aui-lg last:rounded-r-aui-lg`;
@@ -99,7 +106,7 @@ export function DataTable<T>({
               </TableHead>
             ))}
             {control && (
-              <TableHead className="h-6 w-10 px-2">
+              <TableHead className={`h-6 w-10 px-2 ${controlHidden}`}>
                 <span className="sr-only">{controlLabel}</span>
               </TableHead>
             )}
@@ -121,14 +128,16 @@ export function DataTable<T>({
                   </TableCell>
                 )}
                 <TableCell
-                  className={`${cell} w-full max-w-0 ${endOf(rest, !!control)} ${first.className ?? ""}`}
+                  // The name keeps at least this share of the table. The share is the
+                  // cell's own minimum, which the table keeps, so the name never runs
+                  // under the next column: other columns hide or shorten first.
+                  className={`${cell} w-full max-w-0 min-w-[min(10rem,22cqw)] ${endOf([...rest, ...tail], solid)} ${first.className ?? ""}`}
                 >
                   <a
                     href={to.href}
                     onClick={(event) => follow(event, to.onOpen)}
                     aria-current={to.current ? "true" : undefined}
-                    // The name keeps at least this share of the table: other columns hide first.
-                    className="block min-w-[min(10rem,40cqw)] truncate font-medium text-aui-fg outline-none -my-3 py-3 after:absolute after:inset-0 after:rounded-aui-lg focus-visible:after:outline-2 focus-visible:after:outline-aui-accent"
+                    className="block truncate font-medium text-aui-fg outline-none -my-3 py-3 after:absolute after:inset-0 after:rounded-aui-lg focus-visible:after:outline-2 focus-visible:after:outline-aui-accent"
                   >
                     {first.cell(row)}
                   </a>
@@ -136,13 +145,13 @@ export function DataTable<T>({
                 {rest.map((c, i) => (
                   <TableCell
                     key={c.name}
-                    className={`${cell} text-aui-muted text-aui-xs ${c.hide ? hidden[c.hide] : ""} ${endOf(rest.slice(i + 1), !!control)} ${c.className ?? ""}`}
+                    className={`${cell} text-aui-muted text-aui-xs ${c.hide ? hidden[c.hide] : ""} ${endOf([...rest.slice(i + 1), ...tail], solid)} ${c.className ?? ""}`}
                   >
                     {c.cell(row)}
                   </TableCell>
                 ))}
                 {control && (
-                  <TableCell className={`${cell} relative z-10 w-10 !px-2`}>
+                  <TableCell className={`${cell} relative z-10 w-10 !px-2 ${controlHidden}`}>
                     {control(row)}
                   </TableCell>
                 )}

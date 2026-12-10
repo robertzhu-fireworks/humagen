@@ -112,13 +112,16 @@ function sessionColumns(
       cell: (s) => {
         const attention = orderAlerts(alerts.filter((a) => a.session === s.id && openAlert(a)))[0];
         return (
-          // Bounded, so a long reason ends in an ellipsis instead of taking the title's room.
-          <span
-            data-status-cell
-            className="flex min-w-0 max-w-[min(16rem,45cqw)] items-center gap-2 overflow-hidden"
-          >
+          // The table keeps the name's share (DataTable), so Status holds only what fits:
+          // how the session stands, and on a wide table its open alert's priority. One
+          // Pill a row: a session that waits on the reader says so in its own Pill.
+          <span data-status-cell className="flex min-w-0 items-center gap-2 overflow-hidden">
             <SessionStatus session={s} stopping={stopping(s.id)} />
-            {attention && <AlertMark alert={attention} />}
+            {attention && !needsYou(s.conversation) && (
+              <span className="hidden @min-[52rem]:inline-flex">
+                <AlertMark alert={attention} />
+              </span>
+            )}
           </span>
         );
       },
@@ -131,11 +134,11 @@ function sessionColumns(
     { name: "Where", hide: "lg", cell: (s) => <SessionWhere session={s} /> },
     {
       name: "Updated",
-      // In the fewest characters while the table is narrow (DES-096), in words once it is not.
+      // In the fewest characters while the table is narrow (DES-096), in words once it is wide.
       cell: (s) => (
         <time dateTime={s.updated_at} title={ago(s.updated_at)}>
-          <span className="@min-[36rem]:hidden">{age(s.updated_at)}</span>
-          <span className="hidden @min-[36rem]:inline">{ago(s.updated_at)}</span>
+          <span className="@min-[60rem]:hidden">{age(s.updated_at)}</span>
+          <span className="hidden @min-[60rem]:inline">{ago(s.updated_at)}</span>
         </time>
       ),
     },
@@ -378,6 +381,8 @@ export function SessionsPage({
               : undefined
           }
           controlLabel={supervision.stop}
+          // A narrow table gives the name the room: a selection's Stop still ends work there.
+          controlHide="sm"
           selection={{
             selected: (s) => bulk.picked.includes(s.id),
             header: (
