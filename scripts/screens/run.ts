@@ -693,7 +693,7 @@ function chats(ids: Ids, call: ReturnType<typeof api>): Screen[] {
           name: defaultCopy.projectSwitcher.title,
           exact: true,
         });
-        const input = modal.getByRole("searchbox");
+        const input = modal.getByRole("combobox", { name: defaultCopy.projectSwitcher.search });
         await input.fill("cobalt validation");
         await modal
           .getByRole("button", { name: defaultCopy.projectSwitcher.messages, exact: true })
@@ -723,11 +723,11 @@ function chats(ids: Ids, call: ReturnType<typeof api>): Screen[] {
           "Search restores the original focus",
         );
         await page.keyboard.press("ControlOrMeta+k");
-        await page.getByRole("searchbox").fill("cobalt validation");
-        await page
-          .getByRole("dialog", { name: defaultCopy.projectSwitcher.title })
-          .locator(`a[href="/conversations/${posted.thread.id}?message=m-2"]`)
-          .waitFor();
+        const again = page.getByRole("dialog", { name: defaultCopy.projectSwitcher.title });
+        await again
+          .getByRole("combobox", { name: defaultCopy.projectSwitcher.search })
+          .fill("cobalt validation");
+        await again.locator(`a[href="/conversations/${posted.thread.id}?message=m-2"]`).waitFor();
       },
     },
     {
