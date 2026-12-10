@@ -128,6 +128,7 @@ import type {
   InboxMessage,
   InstallationCapabilities,
   InviteSessionPersonBody,
+  JudgeAlertTriageBody,
   KnowledgeAttachment,
   KnowledgeDocument,
   KnowledgeSource,
@@ -7136,6 +7137,35 @@ it does on `PATCH /api/alerts/{id}`.
     let path = "/api/alerts/{id}/ack";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     return this.rawRequest<Alert>("POST", path, {
+      ...options,
+    });
+  }
+
+  /** `applied` sets the alert's priority to the one its triage's
+severity suggests (critical is urgent, warning normal, info low).
+`wrong` records that it is not right and changes nothing else; a
+triage an agent wrote then waits in that agent's Evals review as a
+rated-down answer (reason `wrong`). An alert with no triage, or one
+still waiting on its agent, is 400. A suggestion not for the caller
+is 404, and an alert in a conversation the caller may not post in is
+refused as `PATCH /api/alerts/{id}` refuses it.
+ */
+  async judgeAlertTriage(id: string, body: JudgeAlertTriageBody, options?: RequestOptions): Promise<Alert> {
+    let path = "/api/alerts/{id}/triage";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.request<Alert>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async judgeAlertTriageRaw(id: string, body: JudgeAlertTriageBody, options?: RequestOptions): Promise<ApiResponse<Alert>> {
+    let path = "/api/alerts/{id}/triage";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<Alert>("POST", path, {
+      body,
+      contentType: "application/json",
       ...options,
     });
   }

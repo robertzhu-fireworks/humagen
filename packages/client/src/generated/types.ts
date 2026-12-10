@@ -4780,6 +4780,11 @@ export interface AlertTriage {
   /** Why the triage agent's suggestion is not the one shown, when it is not. */
   note?: string;
   at: string;
+  /** What a person said of it on `POST /api/alerts/{id}/triage`, absent until someone does. `applied` set the alert's priority to the one it suggests; `wrong` said it is not right. */
+  verdict?: "applied" | "wrong";
+  /** Who said it. */
+  judged_by?: string;
+  judged_at?: string;
 }
 
 /** A related alert. */
@@ -8123,6 +8128,10 @@ export interface QueryJournalResponse {
 
 export interface ListAlertsResponse {
   alerts: Alert[];
+}
+
+export interface JudgeAlertTriageBody {
+  verdict: "applied" | "wrong";
 }
 
 export interface ListAlertRulesResponse {

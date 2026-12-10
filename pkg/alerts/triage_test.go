@@ -196,3 +196,44 @@ func TestEveryRaisedAlertIsHandedToTheWatcherAfterItIsKept(t *testing.T) {
 		t.Fatalf("watcher heard %v, want %v", seen, want)
 	}
 }
+
+// Use This Priority sets the alert's priority to the triage's and records
+// who said so; Not Right records it and changes nothing else. A triage still
+// waiting on its agent, or none, cannot be judged.
+func TestAPersonJudgesATriage(t *testing.T) {
+	e := NewEngine()
+	_ = e.AddRule("acme", Rule{Name: "any", Kind: RunFailed, Severity: Warning})
+	a := must(e.Evaluate(ended("lead", runs.Failed, time.Second), nil))[0]
+	if _, err := e.JudgeTriage("acme", a.ID, "ana", TriageApplied, t0); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("judging no triage = %v", err)
+	}
+	critical := Triage{Source: TriageRules, Cause: "Why.", Severity: SuggestCritical, NextStep: "Look.", At: t0}
+	if _, err := e.UpdateTriage("acme", a.ID, func(*Triage) (Triage, bool) {
+		pending := critical
+		pending.Source, pending.Agent, pending.Pending = TriageAgent, "triager", true
+		return pending, true
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.JudgeTriage("acme", a.ID, "ana", TriageWrong, t0); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("judging a pending triage = %v", err)
+	}
+	if _, err := e.UpdateTriage("acme", a.ID, func(*Triage) (Triage, bool) { return critical, true }); err != nil {
+		t.Fatal(err)
+	}
+	before := must(e.Alert("acme", a.ID))
+	got, err := e.JudgeTriage("acme", a.ID, "ana", TriageWrong, t0.Add(time.Minute))
+	if err != nil || got.Triage.Verdict != TriageWrong || got.Triage.JudgedBy != "ana" || got.Priority != before.Priority {
+		t.Fatalf("not right = %+v, %v", got, err)
+	}
+	got, err = e.JudgeTriage("acme", a.ID, "bob", TriageApplied, t0.Add(2*time.Minute))
+	if err != nil || got.Priority != Urgent || got.Triage.Verdict != TriageApplied || got.Triage.JudgedBy != "bob" || !got.Open() {
+		t.Fatalf("use this priority = %+v, %v", got, err)
+	}
+	if _, err := e.JudgeTriage("acme", a.ID, "bob", "maybe", t0); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("an unknown verdict = %v", err)
+	}
+	if _, err := e.JudgeTriage("globex", a.ID, "bob", TriageWrong, t0); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another tenant's alert = %v", err)
+	}
+}

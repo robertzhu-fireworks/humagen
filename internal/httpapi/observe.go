@@ -41,6 +41,7 @@ func (s *Server) observeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/alerts", s.authed(auth.AlertsRead, s.listAlerts))
 	mux.HandleFunc("GET /api/alerts/count", s.authed(auth.AlertsRead, s.countAlerts))
 	mux.HandleFunc("POST /api/alerts/{id}/ack", s.authed(auth.AlertsWrite, s.seenAlert(s.ackAlert)))
+	mux.HandleFunc("POST /api/alerts/{id}/triage", s.authed(auth.AlertsWrite, s.seenAlert(s.judgeTriage)))
 	mux.HandleFunc("GET /api/alert-rules", s.authed(auth.AlertsRead, s.listRules))
 	mux.HandleFunc("POST /api/alert-rules", s.authed(auth.AlertsWrite, s.createRule))
 	mux.HandleFunc("PUT /api/alert-rules/{name}", s.authed(auth.AlertsWrite, s.seenRule(s.updateRule)))
@@ -470,6 +471,40 @@ func (s *Server) ackAlert(w http.ResponseWriter, r *http.Request, who auth.Princ
 	default:
 		a, err = s.P.AckAlert(who.Tenant, id, who.Subject)
 	}
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	ok(w, http.StatusOK, viewAlert(s.P.Names(who.Tenant), seenTriage(a.View(time.Now().UTC()), s.seesAlert(who))))
+}
+
+// judgeTriage records what the caller said of an alert's triage: Use This
+// Priority sets the alert's priority to the triage's, and Not Right says it
+// is wrong. A suggestion has no triage; one not for the caller is not there.
+func (s *Server) judgeTriage(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	id := r.PathValue("id")
+	current, err := s.P.Alerts.Alert(who.Tenant, id)
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	if suggestionHidden(current, who) {
+		notFound(w)
+		return
+	}
+	if current.Session != "" {
+		if err := s.P.MayPost(who, platform.Place{Project: current.Project, Thread: current.Session}); err != nil {
+			s.problem(w, err)
+			return
+		}
+	}
+	var body struct {
+		Verdict alerts.TriageVerdict `json:"verdict"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	a, err := s.P.JudgeTriage(who.Tenant, id, who.Subject, body.Verdict)
 	if err != nil {
 		s.problem(w, err)
 		return

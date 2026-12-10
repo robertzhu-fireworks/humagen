@@ -1976,8 +1976,12 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	c.call(acme, "GET", "/api/alerts", "/api/alerts?source=budget", "", http.StatusOK)
 	c.call(acme, "GET", "/api/alerts", "/api/alerts?source="+strings.Repeat("x", 65), "", http.StatusBadRequest)
 	if fired := sliceOf(alertList.field("alerts")); len(fired) > 0 {
-		c.call(acme, "POST", "/api/alerts/{id}/ack", "/api/alerts/"+obj(fired[0])["id"].(string)+"/ack", "", http.StatusOK)
+		id := obj(fired[0])["id"].(string)
+		c.call(acme, "POST", "/api/alerts/{id}/triage", "/api/alerts/"+id+"/triage", `{"verdict":"applied"}`, http.StatusOK)
+		c.call(acme, "POST", "/api/alerts/{id}/triage", "/api/alerts/"+id+"/triage", `{"verdict":"maybe"}`, http.StatusBadRequest)
+		c.call(acme, "POST", "/api/alerts/{id}/ack", "/api/alerts/"+id+"/ack", "", http.StatusOK)
 	}
+	c.call(acme, "POST", "/api/alerts/{id}/triage", "/api/alerts/nope/triage", `{"verdict":"wrong"}`, http.StatusNotFound)
 	c.call(acme, "POST", "/api/alerts/{id}/ack", "/api/alerts/nope/ack", "", http.StatusNotFound)
 
 	link := c.call(acme, "POST", "/api/source-link-rules", "/api/source-link-rules", `{"provider":"github","attribute":"repository","pattern":"urmzd/humagen","project":"~","mode":"auto_link"}`, http.StatusOK)
@@ -3049,6 +3053,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		"/api/sessions/{id}/memory/{note}":                          {"id": sessionContract["id"]},
 		"/api/alerts/{id}":                                          {"id": sessionContract["alert"]},
 		"/api/alerts/{id}/review":                                   {"id": sessionContract["alert"]},
+		"/api/alerts/{id}/triage":                                   {"id": sessionContract["alert"]},
 		"/api/sessions/{id}/messages/{mid}/attachments/{n}":         {"id": sessionContract["review"], "mid": "m-1", "n": "0"},
 		"/api/sessions/{id}/messages/{mid}/attachments/{n}/content": {"id": sessionContract["review"], "mid": "m-1", "n": "0"},
 		"/api/sessions/{id}/messages/{mid}/feedback":                {"id": sessionContract["id"], "mid": sessionContract["run"]},
@@ -3207,7 +3212,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		}
 		if refusesUnknownFields(op) {
 			caller := acme
-			if strings.HasPrefix(op.path, "/api/sessions/") || strings.HasPrefix(op.path, "/api/messages/") || op.path == "/api/alerts/{id}" {
+			if strings.HasPrefix(op.path, "/api/sessions/") || strings.HasPrefix(op.path, "/api/messages/") || op.path == "/api/alerts/{id}" || op.path == "/api/alerts/{id}/triage" {
 				caller = sessionContract["token"]
 			}
 			if strings.HasPrefix(op.path, "/api/me/memory") || strings.HasPrefix(op.path, "/api/agent-setups/") || strings.HasSuffix(op.path, "/skill-draft") || strings.HasSuffix(op.path, "/decision-memory") {

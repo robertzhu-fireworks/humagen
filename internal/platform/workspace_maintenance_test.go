@@ -742,3 +742,33 @@ func TestThreeDismissalsOfAKindMuteItForThatPerson(t *testing.T) {
 		t.Fatalf("dismissals from before it was turned on muted it again: %v", got)
 	}
 }
+
+// A triage an agent wrote that a person says is not right waits in that
+// agent's Evals review as a rated-down answer, and its manager hears of it.
+func TestATriageMarkedNotRightIsFeedbackForItsAgent(t *testing.T) {
+	m := maintainedWorkspace(t, Config{}, "triager")
+	m.person("ana", "manager")
+	m.manage("triager", "ana")
+	run := m.answer("triager", "")
+	a, _, err := m.p.Alerts.Raise(suggesting, "rule/any", alerts.Alert{Kind: alerts.RunFailed, Priority: alerts.Normal, Severity: alerts.Warning, State: alerts.OpenState, Title: "lead failed", At: m.clock.now()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.p.Alerts.UpdateTriage(suggesting, a.ID, func(*alerts.Triage) (alerts.Triage, bool) {
+		return alerts.Triage{Source: alerts.TriageAgent, Agent: "triager", Run: run.ID, Cause: "Why.", Severity: alerts.SuggestCritical, NextStep: "Look.", At: m.clock.now()}, true
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := m.p.JudgeTriage(suggesting, a.ID, "ana", alerts.TriageWrong)
+	if err != nil || got.Triage.Verdict != alerts.TriageWrong {
+		t.Fatalf("not right = %+v, %v", got, err)
+	}
+	m.p.WaitMaintenance()
+	candidates := mustRead(m.p.Evals.OpenCandidates(suggesting, "triager"))
+	if len(candidates) != 1 || candidates[0].Run != run.ID || candidates[0].Reason != "wrong" {
+		t.Fatalf("the triager's review = %+v", candidates)
+	}
+	if s, ok := m.open()["triager"]; !ok || !slices.Equal(s.Who, []string{"ana"}) {
+		t.Fatalf("the triager's manager was not told: %+v, %v", s, ok)
+	}
+}

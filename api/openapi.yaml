@@ -8066,6 +8066,44 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "500": {$ref: "#/components/responses/ServerError"}
+  /api/alerts/{id}/triage:
+    post:
+      operationId: judgeAlertTriage
+      tags: [alerts]
+      summary: Use an alert's triage priority, or say the triage is not right
+      description: |
+        `applied` sets the alert's priority to the one its triage's
+        severity suggests (critical is urgent, warning normal, info low).
+        `wrong` records that it is not right and changes nothing else; a
+        triage an agent wrote then waits in that agent's Evals review as a
+        rated-down answer (reason `wrong`). An alert with no triage, or one
+        still waiting on its agent, is 400. A suggestion not for the caller
+        is 404, and an alert in a conversation the caller may not post in is
+        refused as `PATCH /api/alerts/{id}` refuses it.
+      x-permission: alerts:write
+      parameters:
+        - {name: id, in: path, required: true, description: The alert's id., schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [verdict]
+              properties:
+                verdict: {type: string, enum: [applied, wrong]}
+      responses:
+        "200":
+          description: The alert, with the verdict on its triage.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Alert"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
   /api/alerts/{id}/review:
     post:
       operationId: reviewAlert
@@ -20606,6 +20644,14 @@ components:
           type: string
           maxLength: 400
         at: {type: string, format: date-time}
+        verdict:
+          description: What a person said of it on `POST /api/alerts/{id}/triage`, absent until someone does. `applied` set the alert's priority to the one it suggests; `wrong` said it is not right.
+          type: string
+          enum: [applied, wrong]
+        judged_by:
+          description: Who said it.
+          type: string
+        judged_at: {type: string, format: date-time}
     AlertTriageRef:
       description: A related alert.
       type: object

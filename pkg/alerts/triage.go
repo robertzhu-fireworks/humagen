@@ -43,6 +43,33 @@ type Triage struct {
 	// not.
 	Note string    `json:"note,omitempty"`
 	At   time.Time `json:"at"`
+	// Verdict is what a person said of it: they used its priority, or it is
+	// not right. Empty until someone says.
+	Verdict  TriageVerdict `json:"verdict,omitempty"`
+	JudgedBy string        `json:"judged_by,omitempty"`
+	JudgedAt time.Time     `json:"judged_at,omitzero"`
+}
+
+// TriageVerdict is what a person said of a triage.
+type TriageVerdict string
+
+const (
+	// TriageApplied is a triage whose priority a person used for the alert.
+	TriageApplied TriageVerdict = "applied"
+	// TriageWrong is a triage a person said is not right.
+	TriageWrong TriageVerdict = "wrong"
+)
+
+// PriorityOf is the alert priority a triage's severity suggests: critical is
+// urgent, warning normal and info low.
+func PriorityOf(s TriageSeverity) Priority {
+	switch s {
+	case SuggestCritical:
+		return Urgent
+	case SuggestWarning:
+		return Normal
+	}
+	return Low
 }
 
 // TriageSource is who suggested a triage.
@@ -98,6 +125,37 @@ func (t Triage) validate() error {
 		return fmt.Errorf("%w: a triage has a time", ErrInvalid)
 	}
 	return nil
+}
+
+// JudgeTriage records what a person said of an alert's triage, in one write:
+// TriageApplied also sets the alert's priority to the one the triage
+// suggests (PriorityOf), and TriageWrong leaves the alert as it is. A triage
+// still waiting on its agent, or an alert with none, cannot be judged.
+func (e *Engine) JudgeTriage(tenant, id, by string, verdict TriageVerdict, at time.Time) (Alert, error) {
+	if by == "" || at.IsZero() || verdict != TriageApplied && verdict != TriageWrong {
+		return Alert{}, fmt.Errorf("%w: a verdict is applied or wrong, by someone, at a time", ErrInvalid)
+	}
+	var out Alert
+	_, err := e.kept.Update(tenant, alertKey(id), func(s stored, exists bool) (stored, error) {
+		if !exists || s.Alert == nil || s.Alert.ID != id {
+			return s, fmt.Errorf("%w: alert %q", ErrNotFound, id)
+		}
+		a := *s.Alert
+		if a.Triage == nil || a.Triage.Pending {
+			return s, fmt.Errorf("%w: the alert has no triage to judge yet", ErrInvalid)
+		}
+		t := *a.Triage
+		t.Related = slices.Clone(t.Related)
+		t.Verdict, t.JudgedBy, t.JudgedAt = verdict, by, at
+		a.Triage = &t
+		if verdict == TriageApplied {
+			a.Priority = PriorityOf(t.Severity)
+		}
+		s.Alert = &a
+		out = a.alert()
+		return s, nil
+	})
+	return out, wrap(err)
 }
 
 // UpdateTriage changes an alert's triage and nothing else, by compare and
