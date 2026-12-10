@@ -380,6 +380,20 @@ test("a project page is written as its name alone, the workspace as ~, and Fork 
   assert.deepEqual(at(href(fork)), fork);
   assert.deepEqual(at("/projects/~/fork"), { page: "project", name: "", fork: true });
 });
+test("a project's Scheduled sheet has an address, the one a weekly update suggestion names", () => {
+  const scheduled = { page: "project", name: "Q4 launch", sheet: "scheduled" } as const;
+  assert.equal(href(scheduled), "/projects/Q4%20launch?sheet=scheduled");
+  assert.deepEqual(at(href(scheduled)), scheduled);
+  // The server writes the address with Go's path escaping; it opens the same sheet.
+  assert.deepEqual(at("/projects/Globex?sheet=scheduled"), {
+    page: "project",
+    name: "Globex",
+    sheet: "scheduled",
+  });
+  // A sheet no page opens is no sheet, and opening one stays on the same screen.
+  assert.deepEqual(at("/projects/Globex?sheet=other"), { page: "project", name: "Globex" });
+  assert.equal(screenOf(scheduled), screenOf({ page: "project", name: "Q4 launch" }));
+});
 test("the Projects page keeps its search, kind and sort in its address, last activity left out", () => {
   const routes: Route[] = [
     { page: "projects" },

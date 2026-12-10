@@ -692,8 +692,10 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
   `internal/platform` (`workspace_maintenance_weekly_test.go`,
   `schedule_presets_test.go`, `schedule_presets_internal_test.go`) and
   `internal/httpapi` (`schedule_presets_test.go`, and the contract). The
-  Weekly Update and Start a Weekly Brief buttons, and the route for
-  `?sheet=scheduled`, are the console's step.
+  console offers each with one press, Weekly Update in a project's
+  Scheduled sheet and Start a Weekly Brief on an empty Automations, made
+  only on Create Schedule, and opens `?sheet=scheduled` as that sheet
+  (DES-157).
 - The project week and projects, backend (RFC 0019, slice 5, part B). A
   schedule takes `timezone`, an IANA name, and its cron is read in that
   zone. A new schedule that names none takes its creator's saved zone, else
@@ -714,9 +716,11 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
   `projects_members_test.go`) and `internal/httpapi`
   (`schedule_zones_test.go`, `project_people_test.go`, and the contract).
   Not built: zones for the platform file's schedules and for assignments,
-  which stay UTC. The console's zone field and quick picks are the console's
-  step. Start From, Private in the composer's New Project and the name picker
-  are built in the console (DES-162).
+  which stay UTC. The console's schedule form shows the zone, the person's
+  saved zone at first, and the runs a day, with Weekdays at 9:00 first among
+  its quick picks and Every minute last (DES-157). Start From, Private in
+  the composer's New Project and the name picker are built in the console
+  (DES-162).
 - Project files for project runs: not built. Files keeps a project's own
   files (`scope=project-files`) and the project page lists them (DES-162),
   but a run filed in the project cannot read them: `saved_file_context`

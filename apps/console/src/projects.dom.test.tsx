@@ -687,7 +687,7 @@ test("Scheduled lists only this project's schedules in words, and Add files a ne
   const sheet = await screen.findByRole("dialog", { name: "Scheduled" });
   const listed = within(sheet).getByRole("list");
   assert.ok(within(listed).getByText("Weekly renewal check"));
-  assert.ok(within(listed).getByText("Weekdays at 09:00 UTC"));
+  assert.ok(within(listed).getByText("Weekdays at 9:00 UTC"));
   assert.ok(!within(listed).queryByText("field-daily"));
   fireEvent.change(within(sheet).getByRole("textbox", { name: "Name" }), {
     target: { value: "globex-digest" },

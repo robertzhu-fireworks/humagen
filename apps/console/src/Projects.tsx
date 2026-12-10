@@ -49,7 +49,7 @@ import {
   type ScheduleView,
 } from "./api.ts";
 import { FilterSelect, follow, itemGrid, Tag } from "./cards.tsx";
-import { inWords, presets } from "./cron.ts";
+import { inWords } from "./cron.ts";
 import { DataTable } from "./DataTable.tsx";
 import { age } from "./format.ts";
 import { NewProjectForm } from "./NewProject.tsx";
@@ -66,6 +66,8 @@ import {
   visibilityOf,
 } from "./projects.ts";
 import { href, type ProjectSort } from "./route.ts";
+import { ScheduleForm } from "./Schedules.tsx";
+import { type SchedulePreset, scheduleList } from "./schedulePresets.ts";
 import { type AgentSessionSummary, isRootSession, sessionCenter } from "./sessionCenter.ts";
 import {
   ago,
@@ -89,7 +91,6 @@ import {
   textAction,
   useFlash,
 } from "./ui.tsx";
-import { preferredWorker, workers } from "./workers.ts";
 
 const words = defaultCopy.projects;
 const here = words.page;
@@ -560,16 +561,22 @@ interface SetupItem {
   done: boolean | undefined;
   action?: CardAction;
   sheet?: (close: () => void) => ReactNode;
+  /** Whether its sheet is open, for a sheet the page's address names, with `onOpenChange`. */
+  open?: boolean;
+  /** Opens or closes its sheet through the address. Left out, the row keeps its own. */
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
  * One row of the setup: its mark, its name, a muted line on what it holds,
  * and its one action at the right, which opens a sheet beside the page. The
  * whole row is the action's target. As a step, the mark says whether it is
- * done.
+ * done. A sheet with an address is open while the address names it.
  */
 function SetupRow({ item, step }: { item: SetupItem; step: boolean }) {
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const open = item.onOpenChange ? item.open === true : own;
+  const setOpen = (next: boolean) => (item.onOpenChange ? item.onOpenChange(next) : setOwn(next));
   const opener = useRef<HTMLButtonElement>(null);
   const id = useId();
   const { action, sheet } = item;
@@ -1240,126 +1247,6 @@ function MemorySheet({
   );
 }
 
-/** "Custom" in the When menu: a cron expression typed out. */
-const CUSTOM = "custom";
-
-/** A new schedule in this project: a name, when, the agent it asks and what it asks. */
-function ScheduleForm({
-  project,
-  agents,
-  onCreated,
-  onCancel,
-}: {
-  project: string;
-  agents: Revision[];
-  onCreated: () => void;
-  onCancel: () => void;
-}) {
-  const [name, setName] = useState("");
-  const [when, setWhen] = useState(presets[3]?.expression ?? "0 9 * * 1-5");
-  const [expression, setExpression] = useState("0 9 * * 1-5");
-  // A platform role takes no work: the workspace's default comes first, else the entry agent.
-  const offered = workers(agents.map((a) => a.spec.name));
-  const [chosenAgent, setAgent] = useState("");
-  const agent = chosenAgent || preferredWorker(offered);
-  const [text, setText] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const words = here.scheduled;
-  const create = (e: FormEvent) => {
-    e.preventDefault();
-    if (saving) return;
-    setSaving(true);
-    setProblem(null);
-    api
-      .createSchedule({
-        name: name.trim(),
-        expression: when === CUSTOM ? expression.trim() : when,
-        agent,
-        text: text.trim(),
-        project: project === "" ? "~" : project,
-      })
-      .then(onCreated)
-      .catch((err: unknown) => {
-        fail(setProblem, words.failed)(err);
-        setSaving(false);
-      });
-  };
-  return (
-    <form onSubmit={create} className="flex min-w-0 flex-col gap-4">
-      <Label text={words.name}>
-        <input
-          // biome-ignore lint/a11y/noAutofocus: the sheet opens because the person asked to add one
-          autoFocus
-          className={field}
-          value={name}
-          required
-          maxLength={63}
-          disabled={saving}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </Label>
-      <Label text={words.when}>
-        <select
-          className={field}
-          value={when}
-          disabled={saving}
-          onChange={(e) => setWhen(e.target.value)}
-        >
-          {presets.map((p) => (
-            <option key={p.expression} value={p.expression}>
-              {p.label}
-            </option>
-          ))}
-          <option value={CUSTOM}>{words.custom}</option>
-        </select>
-      </Label>
-      {when === CUSTOM && (
-        <Label text={words.expression} hint={words.expressionHint}>
-          <input
-            className={`${field} font-aui-mono`}
-            value={expression}
-            required
-            disabled={saving}
-            onChange={(e) => setExpression(e.target.value)}
-          />
-        </Label>
-      )}
-      <Label text={words.agent}>
-        <select
-          className={field}
-          value={agent}
-          required
-          disabled={saving}
-          onChange={(e) => setAgent(e.target.value)}
-        >
-          {offered.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-      </Label>
-      <Label text={words.text}>
-        <textarea
-          className={`${field} h-auto min-h-24 py-2`}
-          value={text}
-          required
-          disabled={saving}
-          onChange={(e) => setText(e.target.value)}
-        />
-      </Label>
-      <Problem message={problem} />
-      <SheetButtons
-        busy={saving}
-        label={words.create}
-        disabled={!name.trim() || !agent || !text.trim()}
-        onCancel={onCancel}
-      />
-    </form>
-  );
-}
-
 /** A Slack channel's id as Slack writes it: C for a public channel, G for a private one. */
 const SLACK_CHANNEL = /^[CG][A-Z0-9]{2,}$/;
 
@@ -1486,23 +1373,34 @@ function useProjectContext(name: string, tick: number, canEdit: boolean, canList
   return { attached, read, corpora, setAttached, reread: () => setReads((n) => n + 1) };
 }
 
-/** What runs in the project on a timer. Each run is a session here. */
+/**
+ * What runs in the project on a timer, each run a session here, and the
+ * presets the reader may add: the project's Weekly Update, until it is made.
+ */
 function useProjectSchedules(project: string, tick: number, enabled: boolean) {
   const [schedules, setSchedules] = useState<ScheduleView[] | null>(null);
+  const [presets, setPresets] = useState<SchedulePreset[]>([]);
   const [reads, setReads] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick and reads are signals to read again
   useEffect(() => {
     if (!enabled) return;
     let live = true;
-    api
-      .projectSchedules(project)
-      .then((list) => live && setSchedules(list))
-      .catch(() => live && setSchedules([]));
+    scheduleList(project)
+      .then((list) => {
+        if (!live) return;
+        setSchedules(list.schedules);
+        setPresets(list.presets);
+      })
+      .catch(() => {
+        if (!live) return;
+        setSchedules([]);
+        setPresets([]);
+      });
     return () => {
       live = false;
     };
   }, [project, tick, reads, enabled]);
-  return { schedules, reread: () => setReads((n) => n + 1) };
+  return { schedules, presets, reread: () => setReads((n) => n + 1) };
 }
 
 type SlackLink = Channel & { slack: NonNullable<Channel["slack"]> };
@@ -1616,10 +1514,17 @@ function FilesSheet({ project, files }: { project: string; files: ProjectFile[] 
   );
 }
 
-/** The Scheduled sheet: this project's schedules in words, then a new one for whoever may add. */
+/**
+ * The Scheduled sheet: this project's schedules in words, then, for whoever
+ * may add, Weekly Update as its first action and the Automations form. One
+ * press fills the form with the project's Weekly Update as the server words
+ * it (RFC 0019); nothing is made until Create Schedule.
+ */
 function ScheduledSheet({
   project,
   schedules,
+  weekly,
+  zone,
   agents,
   canAdd,
   onCreated,
@@ -1627,12 +1532,17 @@ function ScheduledSheet({
 }: {
   project: string;
   schedules: ScheduleView[];
+  /** The project's Weekly Update, while the reader may add it and it is not made. */
+  weekly?: SchedulePreset;
+  /** The reader's saved zone, which a new schedule is read in unless they change it. */
+  zone?: string;
   agents: Revision[];
   canAdd: boolean;
   onCreated: () => void;
   onCancel: () => void;
 }) {
   const words = here.scheduled;
+  const [filled, setFilled] = useState(false);
   return (
     <div className="flex min-w-0 flex-col gap-5">
       {schedules.length > 0 && (
@@ -1643,15 +1553,36 @@ function ScheduledSheet({
                 {s.description || s.name}
               </span>
               <span className="block text-aui-xs text-aui-muted">
-                <span title={s.expression}>{inWords(s.expression)}</span>
+                <span title={s.expression}>{inWords(s.expression, s.timezone)}</span>
                 {s.paused ? `, ${words.paused.toLowerCase()}` : ""}
               </span>
             </li>
           ))}
         </ul>
       )}
+      {canAdd && weekly && (
+        <button
+          type="button"
+          className={`${button} self-start aria-pressed:border-aui-accent`}
+          aria-pressed={filled}
+          onClick={() => setFilled(true)}
+        >
+          {words.weeklyUpdate}
+        </button>
+      )}
       {canAdd && (
-        <ScheduleForm project={project} agents={agents} onCancel={onCancel} onCreated={onCreated} />
+        <ScheduleForm
+          // Filled, it starts again from the preset.
+          key={filled ? "weekly" : "new"}
+          sheet
+          project={project}
+          initial={filled ? weekly?.schedule : undefined}
+          zone={zone}
+          agents={agents}
+          projects={[]}
+          onClose={onCancel}
+          onSaved={onCreated}
+        />
       )}
     </div>
   );
@@ -1752,6 +1683,9 @@ export function ProjectPage({
   onSchedulesChanged,
   onDeleted,
   onFork,
+  zone,
+  sheet,
+  onSheet,
 }: {
   /**
    * The composer Home uses, with its footer, drawn with the words given: a
@@ -1781,6 +1715,12 @@ export function ProjectPage({
   onSchedulesChanged: () => void;
   onDeleted: () => void;
   onFork?: () => void;
+  /** The reader's saved zone, which a new schedule is read in unless they change it. */
+  zone?: string;
+  /** The sheet the address opens over the page: the Scheduled sheet, as a weekly update suggestion links it. */
+  sheet?: "scheduled";
+  /** Puts the open sheet in the address, or takes it out. Left out, each row keeps its own. */
+  onSheet?: (sheet: "scheduled" | undefined) => void;
 }) {
   const [detail, setDetail] = useState<ProjectDetail | null>(null);
   const [missing, setMissing] = useState(false);
@@ -1923,6 +1863,7 @@ export function ProjectPage({
 
   const corpora = context.attached?.corpora ?? [];
   const schedules = timers.schedules;
+  const weekly = timers.presets.find((preset) => preset.kind === "weekly_update");
   const links = linked.links;
   const notes = p.notes + p.proposed;
   const mayNote = may("notes") || may("propose");
@@ -2086,10 +2027,18 @@ export function ProjectPage({
                     heading: here.scheduled.title,
                   }
                 : undefined,
+            ...(onSheet
+              ? {
+                  open: sheet === "scheduled",
+                  onOpenChange: (open: boolean) => onSheet(open ? "scheduled" : undefined),
+                }
+              : {}),
             sheet: (close: () => void) => (
               <ScheduledSheet
                 project={p.name}
                 schedules={schedules ?? []}
+                weekly={weekly}
+                zone={zone}
                 agents={agents}
                 canAdd={canSchedule}
                 onCancel={close}

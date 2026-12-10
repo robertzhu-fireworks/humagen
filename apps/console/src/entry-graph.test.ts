@@ -149,8 +149,12 @@ function chain(seen: Map<string, string>, file: string): string {
  * every page and shown by the browser while Humagen is in the background,
  * when the person turned that on, and the browser's zone saved at first
  * sign-in (browserReach.ts). The mailbox itself is read on demand.
+ * Raised by 1 kB for the project week (RFC 0019): the Scheduled sheet's
+ * address, which a weekly update suggestion opens, a schedule's zone, and
+ * the reader's saved zone handed to Automations and the project page. The
+ * presets (schedulePresets.ts) and the schedule form are read on demand.
  */
-const HOME_SOURCE_BUDGET = 920_000;
+const HOME_SOURCE_BUDGET = 921_000;
 
 // main.tsx reads the console, the update prompt and the API once the branding is in.
 const main = join(src, "main.tsx");

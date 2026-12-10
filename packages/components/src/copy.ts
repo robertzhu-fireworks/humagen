@@ -5120,6 +5120,11 @@ export const defaultCopy = {
     lede: "Work an agent starts without being asked. Each one runs on a schedule, each run is a session, and its answer goes where you choose.",
     newSchedule: "New Automation",
     empty: "No automations yet",
+    /**
+     * The empty state's one action (RFC 0019): the form, filled with the
+     * reader's Weekly Brief as the server words it, made only on Create.
+     */
+    startBrief: "Start a Weekly Brief",
     active: "Active",
     paused: "Paused",
   },
@@ -5149,8 +5154,10 @@ export const defaultCopy = {
     deliver: "Send to",
     deliverHint: "Where each run's answer goes. A recap that finds nothing to say sends nothing.",
     alsoPost: "Also post the answer to",
-    sendInbox: "Its creator (older)",
-    sendProject: "Its project (older)",
+    /** The toggle for a schedule that sends its answer to its creator, as a Weekly Brief does. */
+    sendInbox: "Its Creator",
+    /** The toggle for a schedule that posts its answer in its project, as a Weekly Update does. */
+    sendProject: "Its Project",
     connection: "Connection",
     slackChannel: "Slack channel id",
     githubIssue: "Issue",
@@ -5179,21 +5186,33 @@ export const defaultCopy = {
     tab: "Schedules",
     none: "Nothing runs on a timer here.",
     /**
-     * When a schedule runs, in words. Its expression is read in UTC, and `at`
-     * is a time of day in it, "08:09". `day` is 0 for Sunday to 6 for Saturday.
+     * When a schedule runs, in words. `at` is a time of day, "9:00" or
+     * "08:09", read in `zone`, which is named after it: UTC when it is left
+     * out, and no zone when it is "" (a quick pick, whose zone the form shows
+     * beside it). `day` is 0 for Sunday to 6 for Saturday.
      */
     when: {
       everyMinute: "Every minute",
       hourly: "Hourly",
       hourlyAt: (minute: number) => `Hourly at minute ${minute}`,
-      daily: (at: string) => `Daily at ${at} UTC`,
-      weekdays: (at: string) => `Weekdays at ${at} UTC`,
-      weekends: (at: string) => `Weekends at ${at} UTC`,
-      weekly: (day: number, at: string) =>
-        `${["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][day]} at ${at} UTC`,
+      daily: (at: string, zone = "UTC") => `Daily at ${at}${zone ? ` ${zone}` : ""}`,
+      weekdays: (at: string, zone = "UTC") => `Weekdays at ${at}${zone ? ` ${zone}` : ""}`,
+      weekends: (at: string, zone = "UTC") => `Weekends at ${at}${zone ? ` ${zone}` : ""}`,
+      weekly: (day: number, at: string, zone = "UTC") =>
+        `${["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][day]} at ${at}${zone ? ` ${zone}` : ""}`,
       everyMinutes: (n: number) => `Every ${n} minutes`,
       everyHours: (n: number) => `Every ${n} hours`,
     },
+    /** The form's field for the IANA zone a schedule is read in, the person's saved zone at first. */
+    zone: "Time zone",
+    /** How many times a schedule runs on a day it runs, so its cost shows before it is made. */
+    runsADay: (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "run" : "runs"} a day`,
+    /** Under When: the expression in words, then its runs a day, either left out when unknown. */
+    whenHint: (said?: string, runs?: string) => [said, runs].filter(Boolean).join(", "),
+    /** The toggle for a Weekly Brief's delivery, on a schedule the reader is making. */
+    sendMine: "My Updates",
+    /** Under the toggles, while what the schedule posts in its project waits for the owners. */
+    heldForOwners: "Each post waits for the project's owners to publish it",
     /**
      * The fields of an approval card for a schedule an agent proposes from a
      * conversation (create_schedule, update_schedule): what it checks, how
@@ -5692,6 +5711,11 @@ export const defaultCopy = {
         view: "View",
         addLabel: "Add Schedule",
         viewLabel: "View Schedules",
+        /**
+         * The sheet's first action (RFC 0019): it fills the form with the
+         * project's Weekly Update as the server words it, made only on Create.
+         */
+        weeklyUpdate: "Weekly Update",
         name: "Name",
         when: "When",
         custom: "Custom",

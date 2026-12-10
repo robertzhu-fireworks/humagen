@@ -257,6 +257,9 @@ export interface Schedule {
   deliver_client?: string;
   /** A Slack channel id, or a GitHub issue as owner/repo#number. */
   deliver_to?: string;
+  /** The IANA zone the expression is read in. */
+  timezone?: string;
+  agent_posts?: string;
 }
 
 /**

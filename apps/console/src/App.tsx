@@ -1453,6 +1453,9 @@ function Console({
                       tick={tick}
                       onOpen={openProject}
                       onFork={() => go({ ...route, fork: true })}
+                      zone={prefs.personal?.timezone}
+                      sheet={route.sheet}
+                      onSheet={(sheet) => go({ ...route, sheet }, { replace: true })}
                       onOpenAll={() => go({ page: "projects" })}
                       onOpenThread={openThread}
                       onChanged={() => {
@@ -1490,6 +1493,7 @@ function Console({
                       projects={projects ?? []}
                       can={can}
                       tick={tick}
+                      zone={prefs.personal?.timezone}
                       onSchedule={(name) =>
                         go(name ? { page: "schedules", name } : { page: "automations" })
                       }

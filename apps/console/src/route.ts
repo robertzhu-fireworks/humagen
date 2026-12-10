@@ -318,7 +318,9 @@ export type Route =
   | { page: "projects"; q?: string; kind?: ProjectKindFilter; sort?: ProjectSort }
   /**
    * One project: a page of its own, with no tabs. The workspace itself is the
-   * project named "", written `~`. `fork` opens the Fork Project sheet over it.
+   * project named "", written `~`. `fork` opens the Fork Project sheet over it,
+   * and `sheet` the Scheduled sheet (`?sheet=scheduled`), as a weekly update
+   * suggestion's button does.
    */
   | {
       page: "project";
@@ -326,6 +328,7 @@ export type Route =
       fork?: boolean;
       /** A tab an older link named. Projects have one page now, so it is ignored. */
       tab?: string;
+      sheet?: "scheduled";
     }
   /** One of a project's channels, with its shared threads. */
   | { page: "channel"; project: string; channel: string }
@@ -679,7 +682,8 @@ export function href(r: Route): string {
     case "project": {
       // Names never hold "/", so nesting lives in the tree, never in the path.
       const base = `/projects/${r.name === "" ? "~" : enc(r.name)}`;
-      return r.fork ? `${base}/fork` : base;
+      if (r.fork) return `${base}/fork`;
+      return r.sheet ? `${base}?sheet=${r.sheet}` : base;
     }
     case "channel":
       return href({ page: "sessions", project: r.project });
@@ -1125,7 +1129,11 @@ function read(pathname: string, search: string): Route {
       // A project is one page. Its old tabs (context, agents, people, limits,
       // inbox, overview, schedules, history) and its old channel pages open it.
       if (b === "fork") return { page: "project", name: a === "~" ? "" : a, fork: true };
-      return { page: "project", name: a === "~" ? "" : a };
+      return {
+        page: "project",
+        name: a === "~" ? "" : a,
+        sheet: q.get("sheet") === "scheduled" ? ("scheduled" as const) : undefined,
+      };
     }
     // Automations was called Scheduled for a while, and had a Background tab:
     // both old addresses open the list. A schedule without a name is the list.
