@@ -169,19 +169,30 @@ func TestOnlyOpenSessionsPeopleAskedForMakeAProjectBusy(t *testing.T) {
 }
 
 // A project whose owners may not act, as a viewer cannot write schedules,
-// is suggested to role:admin, who owns every project.
+// is suggested to role:admin, who owns every project. A role that owns a
+// project and may act is told as a role.
 func TestAProjectWithNoOwnerWhoMayActIsSuggestedToAdmins(t *testing.T) {
 	m := maintainedWorkspace(t, Config{})
 	m.person("vi", "viewer")
 	m.person("ana", "operator")
 	m.person("bob", "operator")
 	m.project("Field", "vi")
+	if _, err := m.p.CreateProject(t.Context(), suggesting, projects.Writer{By: "ana"}, ProjectInput{Name: "Ops", Members: []projects.Entry{
+		{Who: projects.Everyone, Role: projects.Member}, {Who: projects.RolePrefix + string(auth.Operator), Role: projects.Owner},
+	}}); err != nil {
+		t.Fatal(err)
+	}
 	for _, person := range []string{"ana", "bob", "ana", "bob", "ana"} {
 		m.session("Field", person, "")
+		m.session("Ops", person, "")
 	}
 	m.pass()
 	a, open := m.openWith(suggestionKey(spec.SuggestionWeeklyUpdate, "Field"))
 	if !open || !slices.Equal(a.Who, []string{alerts.RolePrefix + string(auth.Admin)}) {
 		t.Fatalf("the suggestion for a project its owner cannot act on = %+v (open %v)", a, open)
+	}
+	ops, open := m.openWith(suggestionKey(spec.SuggestionWeeklyUpdate, "Ops"))
+	if !open || !slices.Equal(ops.Who, []string{alerts.RolePrefix + string(auth.Operator)}) {
+		t.Fatalf("the suggestion for a project a role owns = %+v (open %v)", ops, open)
 	}
 }

@@ -251,10 +251,12 @@ func (p *Platform) projectOwners(tenant, project string) ([]string, bool) {
 		pol = auth.DefaultPolicy()
 	}
 	acts := func(who string) bool {
-		as := p.invitationReader(tenant, who)
+		var as auth.Principal
 		if role, ok := strings.CutPrefix(who, projects.RolePrefix); ok {
 			// The holders of a role, as one who holds that role alone.
 			as = auth.Principal{Subject: who, Tenant: tenant, Kind: auth.User, Roles: []auth.Role{auth.Role(role)}}.WithPolicy(pol)
+		} else {
+			as = p.invitationReader(tenant, who)
 		}
 		return as.Subject != "" && as.Can(auth.AlertsRead) && as.Can(auth.SchedulesWrite) &&
 			tree.Resolve(project, ReaderOf(as)).Role == projects.Owner
