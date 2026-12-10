@@ -222,7 +222,7 @@ func testSlackDraftReceipt(t *testing.T, p *Platform, run runs.Run, owner string
 		t.Fatal("unapproved file changes published")
 	}
 	peer.afterReadBase = func() {
-		c.Capabilities.Actions = nil
+		c.Capabilities.Actions = []string{}
 		if _, err := p.Clients.Update(run.Tenant, c, p.now()); err != nil {
 			t.Fatal(err)
 		}
