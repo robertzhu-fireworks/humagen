@@ -47,7 +47,7 @@ func TestTheStoreInstallsAndRemovesPackages(t *testing.T) {
 	if pkg := added["package"].(map[string]any); pkg["installed"] != true || len(added["added"].([]any)) != 2 {
 		t.Fatalf("install = %v", added)
 	}
-	if got := names(); !got[platform.BuiltinWriter] || !got[platform.BuiltinAnalyst] || len(got) != 4 {
+	if got := names(); !got[platform.BuiltinWriter] || !got[platform.BuiltinAnalyst] || len(got) != 5 {
 		t.Fatalf("after install the directory lists %v", got)
 	}
 	want(t, f, reader, "DELETE", "/api/store/packages/core", "", http.StatusForbidden)
@@ -55,7 +55,7 @@ func TestTheStoreInstallsAndRemovesPackages(t *testing.T) {
 	if len(removed["retired"].([]any)) != 2 || removed["package"].(map[string]any)["installed"] != false {
 		t.Fatalf("remove = %v", removed)
 	}
-	if got := names(); got[platform.BuiltinWriter] || len(got) != 2 {
+	if got := names(); got[platform.BuiltinWriter] || len(got) != 3 {
 		t.Fatalf("after removal the directory lists %v", got)
 	}
 	want(t, f, admin, "POST", "/api/agents/humagen-writer/reset", `{"expected_rev":0}`, http.StatusNotFound)

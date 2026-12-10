@@ -642,6 +642,32 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
   on every page and shows them as browser notifications when a person turns
   those on, saves the browser's zone at first sign-in, and adds Alerts >
   Updates and People's Waiting tab (DES-155).
+- Crew hygiene, backend (RFC 0019, slice 4). The approval agent, the skill
+  runner and the housekeeper are platform roles (`platform_roles.go`):
+  `GET /api/agents` marks each agent's `jobs` (`coordinator`, `approval`,
+  `housekeeper`, `skill_runner`, `specialist`, `custom`), and a schedule, a
+  session handoff, an agent call, a client's default agent, a GitHub rule
+  and a repository's agent refuse one with 400 and a plain reason. The
+  housekeeper ships in `humagen/system` beside the approval agent, on
+  `claude-haiku-5-5`, then `gpt-5-mini`, then `gemini-flash-latest`, at low
+  effort, with no tools and assigned to nothing; the entry agent's package
+  hash is unchanged, which a test pins. Every housekeeping run is offered
+  no tools. Session naming is counted in the usage ledger, and every
+  housekeeping job's runs and spend are kept by UTC day
+  (`housekeeping.go`). `workspace.housekeeping` (2,000 runs and $5 a day by
+  default) and the workspace's spend and token limits hold naming, notes,
+  summaries and approval decisions, each falling back without its model.
+  `GET /api/usage` gains `housekeeping` by job for 7 days, and a session's
+  view gains `coordinator`, the agent that answers it and where that is
+  set. Workspace maintenance gains `agent.unused` and `agent.no_manager`,
+  and raises Normal workspace alerts that resolve themselves: a schedule
+  whose last 3 runs failed, a housekeeping job that keeps failing,
+  automatic review paused, and automatic review on while its reviewer is
+  not installed. Tested in `pkg/spec`, `internal/platform`,
+  `internal/httpapi` and `internal/app`. Not built: setting the ceiling in
+  Workspace settings > Limits (`billing:write`), and the console's Agents
+  table, job tags, Who coordinates and Agent assignments' job lines, which
+  are the console's step.
 - The project week and projects, backend (RFC 0019, slice 5, part B). A
   schedule takes `timezone`, an IANA name, and its cron is read in that
   zone. A new schedule that names none takes its creator's saved zone, else

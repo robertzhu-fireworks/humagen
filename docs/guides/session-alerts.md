@@ -98,3 +98,26 @@ entry agent reads the feedback, writes checks, previews one change and
 applies it only after approval. The entry agent, the analyst and the
 approval agent offer no Draft a Fix, because the builder's tools may not
 change them.
+
+Two more kinds watch the workspace's own agents. `agent.unused` is an agent
+the workspace made 30 days ago or more that has not run in 30 days, for its
+manager, else `role:admin`. `agent.no_manager` is an agent that ran 5 times
+in 30 days with no manager, while 2 or more people may change agents, for
+`role:admin`. Setting the manager in Agent controls resolves it at once.
+
+## Workspace alerts
+
+Broken machinery is not a suggestion. Workspace maintenance raises a Normal
+alert of kind `workspace` for it, which sits in its recipient's alert
+session, counts in the badge and resolves itself once its cause is gone:
+
+1. A schedule's last 3 runs failed. It is for whoever wrote what the
+   schedule runs, else `role:admin`.
+2. A housekeeping job's last 3 runs failed: session naming, memory notes,
+   history summaries, approval decisions or alert triage.
+3. Automatic review paused on a pull request in the last week.
+4. Automatic review is on while the agent that reviews is not installed.
+
+The last three are for `role:admin`. One a person resolves while its cause
+stays returns after a day. See
+[workspace alerts](../reference/spec.md#workspace-alerts).

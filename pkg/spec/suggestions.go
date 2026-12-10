@@ -23,9 +23,20 @@ type Suggestions struct {
 // rated down with a reason, or failed their online checks.
 const SuggestionFlagged = "agent.flagged"
 
+// SuggestionUnused is the suggestion about an agent the workspace made 30
+// days ago or more that has not run in 30 days.
+const SuggestionUnused = "agent.unused"
+
+// SuggestionNoManager is the suggestion about an agent that ran 5 times in
+// 30 days with no manager, in a workspace where 2 or more people may change
+// agents.
+const SuggestionNoManager = "agent.no_manager"
+
 // SuggestionKinds are the kinds of suggestion, by the names
 // workspace.suggestions.off takes.
-func SuggestionKinds() []string { return []string{SuggestionFlagged} }
+func SuggestionKinds() []string {
+	return []string{SuggestionFlagged, SuggestionUnused, SuggestionNoManager}
+}
 
 // On reports whether suggestions are on: they are unless enabled is false.
 func (s Suggestions) On() bool { return s.Enabled == nil || *s.Enabled }

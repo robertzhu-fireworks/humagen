@@ -2059,6 +2059,8 @@ names one is 400. A pass resolves the open suggestions of a kind turned off.
 | Kind | Raised when | For | Opens | Done when |
 | --- | --- | --- | --- | --- |
 | `agent.flagged` | Answers rated down with a reason wait on Agent > Evals, or answers on the agent's current revision failed their online checks in the last 7 days. | The agent's manager in Agent controls, when they may approve agent changes and see the agent. Else `role:admin`. | `/agents/<name>/evals` | No rated-down answer waits, and no answer on the current revision failed its checks in 7 days. |
+| `agent.unused` | An agent the workspace made 30 days ago or more has not run in 30 days. | As `agent.flagged`. | `/agents/<name>` | It runs, or it is retired. |
+| `agent.no_manager` | An agent the workspace made, or a Store agent, ran 5 times in 30 days with no manager, while 2 or more people may change agents. | `role:admin`. | `/agents/<name>/control` | A manager is set. |
 
 - **Who sees it.** Only the people in its `who`. Nobody else finds it in
   `GET /api/alerts`, with `mine` or without, and `PATCH /api/alerts/{id}`
@@ -2074,7 +2076,8 @@ names one is 400. A pass resolves the open suggestions of a kind turned off.
   one closes.
 - **Dismissal and expiry.** Resolving a suggestion dismisses it: its key
   stays quiet, and an `agent.flagged` key returns only for a rating or a
-  failed check newer than the dismissal. Opening it again forgets the
+  failed check newer than the dismissal. A key of another kind returns only
+  once its dismissal is dropped. Opening it again forgets the
   dismissal. A suggestion open for 28 days is resolved, and its key stays
   quiet as for a dismissal. A workspace keeps at most 500 dismissals, each
   for 90 days.
@@ -2082,9 +2085,29 @@ names one is 400. A pass resolves the open suggestions of a kind turned off.
   fails, and an accepted or dismissed rated-down answer, for that agent, in
   the background, so a failed pass never fails the write that started it.
   On the leader every 15 minutes for at most 200 agents, reading at most 50
-  rated-down answers and 200 check results for each.
+  rated-down answers and 200 check results for each, and once the runs of
+  the last 30 days, at most 5,000 of them. Where those runs do not reach 30
+  days back, `agent.unused` and `agent.no_manager` leave an agent as it is.
+  Setting an agent's manager starts a pass for that agent.
 - **A policy with no admin role.** A suggestion that would be for
   `role:admin` is not raised, and the server logs it once.
+
+### Workspace alerts
+
+Broken machinery is not a suggestion. Workspace maintenance raises a Normal
+alert of kind `workspace` for it, on the leader every 15 minutes. It sits
+in its recipient's alert session, counts in `GET /api/alerts/count`, and
+resolves itself once its cause is gone. There is no cap.
+
+| Cause | For | Opens | Resolves when |
+| --- | --- | --- | --- |
+| A schedule's last 3 ended runs failed. | Whoever wrote what it runs, when they may read alerts and its agent. Else `role:admin`. | `/schedules/<name>` | A run of it ends without failing, or it is paused or deleted. |
+| A housekeeping job's last 3 runs failed, the latest in the last 7 days. | `role:admin` | `/settings/workspace` | It answers again, or nobody is assigned the job. |
+| Automatic review paused on a pull request in the last 7 days. | `role:admin` | The repository's settings | Review resumes on every paused pull request, or a week passes. |
+| Automatic review is on while the agent that reviews is a Store agent the workspace has not installed. | `role:admin` | `/agent-store/<package>` | The agent is installed, or automatic review is off. |
+
+One a person resolves while its cause stays returns after a day. A pass reads
+at most 200 pull requests of each GitHub app.
 
 ### Housekeeping
 

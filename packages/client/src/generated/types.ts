@@ -4600,8 +4600,14 @@ export interface Span {
 /** `budget` is raised by a billing policy, never by a rule, and a rule
 cannot be created with it. `eval` is raised when an answer fails its
 online checks, on that answer, and never by a rule. `workspace` is
-raised by the platform about the workspace itself, such as a person
-telling its admins its agents cannot answer, never by a rule.
+raised by the platform about the workspace itself, never by a rule:
+a person telling its admins its agents cannot answer, or workspace
+maintenance finding broken machinery (a schedule whose last 3 runs
+failed, a housekeeping job that keeps failing, automatic review
+paused, or automatic review on while its reviewer is not
+installed). Those are Normal, sit in the recipient's alert session
+and resolve themselves once the cause is gone; `rule` is
+`workspace/<cause>/<target>`.
 `suggestion` is raised by workspace maintenance, never by a rule or a
 route: a Low alert with no session for the people in its `who`
 alone, whose `action` is the console page that does the job, such

@@ -98,7 +98,13 @@ func (p *Platform) SetAgentControl(who auth.Principal, agent string, c operation
 	defer func() { p.finishOperationsAudit(attempt, resultErr) }()
 	p.admission.Lock()
 	defer p.admission.Unlock()
-	return p.Operations.SetControl(who.Tenant, legacy.BuiltinAgent(agent), c, version, who.Subject, p.now())
+	out, err := p.Operations.SetControl(who.Tenant, legacy.BuiltinAgent(agent), c, version, who.Subject, p.now())
+	if err == nil && agent != "" && c.Manager != before.Manager {
+		// Who a suggestion about the agent is for, and whether it needs a
+		// manager, changed (workspace_maintenance_hygiene.go).
+		p.maintainAgentSoon(who.Tenant, agent)
+	}
+	return out, err
 }
 func (p *Platform) operationAdmission(tenant, agent string) error {
 	if paused, err := p.Operations.Paused(tenant, legacy.BuiltinAgent(agent)); err != nil {

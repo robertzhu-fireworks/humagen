@@ -160,7 +160,9 @@ type suggester interface {
 
 // suggesters are the kinds of suggestion, one for each of
 // spec.SuggestionKinds.
-func (p *Platform) suggesters() []suggester { return []suggester{flaggedAnswers{p}} }
+func (p *Platform) suggesters() []suggester {
+	return []suggester{flaggedAnswers{p}, unusedAgents{p}, unmanagedAgents{p}}
+}
 
 func suggestionKey(kind, target string) string { return suggestionPrefix + kind + "/" + target }
 
@@ -204,11 +206,16 @@ func (p *Platform) maintainTarget(ctx context.Context, tenant string, k suggeste
 	if err := p.maintenanceBroken(); err != nil {
 		return err
 	}
+	ctx = withActivity(ctx)
 	cfg := p.Settings(tenant).Suggestions
 	key := suggestionKey(k.kind(), target)
 	var want []suggestion
 	if cfg.on(k.kind()) {
 		s, found, err := k.find(ctx, tenant, target)
+		if errors.Is(err, errUndecided) {
+			// The leader's pass decides it, or leaves it as it is.
+			return nil
+		}
 		if err != nil {
 			return err
 		}
@@ -271,6 +278,8 @@ func (p *Platform) maintainTenant(ctx context.Context, tenant string) error {
 	if err := p.maintenanceBroken(); err != nil {
 		return err
 	}
+	// One read of who ran serves every kind and the workspace alerts.
+	ctx = withActivity(ctx)
 	cfg := p.Settings(tenant).Suggestions
 	all, err := p.Alerts.Alerts(tenant)
 	if err != nil {
@@ -299,6 +308,9 @@ func (p *Platform) maintainTenant(ctx context.Context, tenant string) error {
 			}
 			s, found, err := k.find(ctx, tenant, target)
 			switch {
+			case errors.Is(err, errUndecided):
+				// What its reads covered cannot say: it stays as it is.
+				unread[suggestionKey(k.kind(), target)] = true
 			case err != nil:
 				unread[suggestionKey(k.kind(), target)] = true
 				failed = append(failed, fmt.Errorf("%s %s: %w", k.kind(), target, err))
@@ -313,6 +325,8 @@ func (p *Platform) maintainTenant(ctx context.Context, tenant string) error {
 		return covered[kind] && !unread[key]
 	}
 	failed = append(failed, p.settleSuggestions(tenant, cfg, all, want, decided))
+	// The workspace's own machinery (workspace_maintenance_alerts.go).
+	failed = append(failed, p.settleWorkspaceAlerts(ctx, tenant, all))
 	return errors.Join(failed...)
 }
 

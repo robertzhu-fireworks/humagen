@@ -3,6 +3,7 @@ package platform
 import (
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/state"
@@ -21,8 +22,10 @@ type PullReview struct {
 	From     string `json:"from,omitempty"`
 	// Pushes counts the pushes reviewed since review started or resumed.
 	Pushes int `json:"pushes"`
-	// Paused is set by the push that found the count spent.
-	Paused bool `json:"paused,omitempty"`
+	// Paused is set by the push that found the count spent, and PausedAt
+	// is when: workspace maintenance tells admins of a recent pause.
+	Paused   bool      `json:"paused,omitempty"`
+	PausedAt time.Time `json:"paused_at,omitzero"`
 	// ResumedBy is the login that last resumed review, and ResumedByID
 	// their GitHub user ID, until the pull request opens again. A review
 	// they resumed approves only when the client maps that person and they
@@ -61,7 +64,7 @@ func (p *Platform) planAutoReview(c clients.Client, req clients.AutoReviewReques
 		case v.Paused:
 			return v, state.ErrUnchanged
 		case v.Pushes >= AutoReviewPushes:
-			v.Paused, paused = true, true
+			v.Paused, v.PausedAt, paused = true, p.now(), true
 			return v, nil
 		}
 		v.Pushes++
@@ -80,7 +83,7 @@ func (p *Platform) resumeAutoReview(c clients.Client, repo string, number int, b
 		if !ok || !v.Paused && v.Pushes == 0 {
 			return v, state.ErrUnchanged
 		}
-		v.Pushes, v.Paused, v.ResumedBy, v.ResumedByID = 0, false, by, byID
+		v.Pushes, v.Paused, v.PausedAt, v.ResumedBy, v.ResumedByID = 0, false, time.Time{}, by, byID
 		return v, nil
 	})
 	return err
