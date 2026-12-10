@@ -82,6 +82,11 @@ type Settings struct {
 	// which kinds it leaves out (workspace_maintenance.go). A read always
 	// holds it; a write that leaves it out keeps what is stored.
 	Suggestions *Suggestions `json:"suggestions,omitempty"`
+	// Housekeeping is the daily ceiling on housekeeping (housekeeping.go).
+	// A read always holds it. The platform file sets it
+	// (workspace.housekeeping, SetHousekeeping): a settings write leaves it
+	// as it is.
+	Housekeeping *Housekeeping `json:"housekeeping,omitempty"`
 	// WorkspaceName is what the workspace calls itself.
 	WorkspaceName string `json:"workspace_name"`
 	// ModelPolicies are the workspace's named lists of models, with when a
@@ -119,6 +124,9 @@ func (s Settings) withDefaults() Settings {
 		s.Suggestions = DefaultSuggestions()
 	} else if s.Suggestions.Off == nil {
 		s.Suggestions = &Suggestions{Enabled: s.Suggestions.Enabled, Off: []string{}}
+	}
+	if s.Housekeeping == nil {
+		s.Housekeeping = DefaultHousekeeping()
 	}
 	return s
 }
@@ -393,6 +401,7 @@ func (p *Platform) setSettings(ctx context.Context, tenant string, next Settings
 		if keepSuggestions {
 			next.Suggestions = v.Suggestions
 		}
+		next.Housekeeping = v.Housekeeping
 		v.Settings = next
 		return nil
 	})

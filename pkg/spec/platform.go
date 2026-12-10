@@ -67,6 +67,9 @@ type Workspace struct {
 	// Suggestions is whether workspace maintenance suggests, and which kinds
 	// it leaves out (suggestions.go). Left out, the console decides.
 	Suggestions *Suggestions `json:"suggestions,omitempty"`
+	// Housekeeping is the daily ceiling on the model work the platform does
+	// on its own (housekeeping.go). Left out, 2,000 runs and $5 a day.
+	Housekeeping *Housekeeping `json:"housekeeping,omitempty"`
 	// Router is the model that asks the workspace's agents whether to take
 	// a message that names none, and reads follow-ups. Set here, it is
 	// applied at every start, as title_agent is. Left out, it is the
@@ -1068,6 +1071,11 @@ func (p Platform) check(kinds Kinds) error {
 	if s := sp.Workspace.Suggestions; s != nil {
 		if err := CheckSuggestionKinds(s.Off); err != nil {
 			return fmt.Errorf("%s: workspace.suggestions.%w", where, err)
+		}
+	}
+	if h := sp.Workspace.Housekeeping; h != nil {
+		if err := h.check(); err != nil {
+			return fmt.Errorf("%s: workspace.housekeeping.%w", where, err)
 		}
 	}
 	if err := checkProjects(sp.Workspace); err != nil {

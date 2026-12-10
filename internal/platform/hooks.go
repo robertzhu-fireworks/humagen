@@ -15,6 +15,7 @@ import (
 
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/memory"
+	"github.com/urmzd/humagen/pkg/operations"
 	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/runs"
 	"github.com/urmzd/humagen/pkg/threads"
@@ -33,6 +34,11 @@ import (
 //
 // Both are off until a workspace chooses an agent for them, and neither runs on
 // the offline provider, whose answer is a notice and not a title or a fact.
+//
+// A housekeeping run only answers: it gets none of its agent's tools, calls
+// or tool servers, whatever agent holds the job. It is held to the
+// workspace's spend and token limits and to the daily housekeeping ceiling
+// (housekeeping.go); a job held there does without its model.
 const (
 	metaHook = "humagen.hook"
 	metaFor  = "humagen.for"
@@ -112,6 +118,9 @@ func (p *Platform) ended(ctx context.Context, run runs.Run) {
 		}},
 		{"operation", func() error { return p.settleRunOperations(ctx, run) }},
 		{"usage", func() error { return p.settleUsage(ctx, run) }},
+		// A housekeeping run's job keeps it, with what it spent
+		// (housekeeping.go).
+		{"housekeeping_meter", func() error { return p.meterHousekeepingRun(run) }},
 		{"alerts", func() error { return p.raise(run) }},
 		{"online_eval", func() error { return p.scoreOnline(run) }},
 		{"skill_test", func() error { return p.recordSkillTest(run) }},
@@ -536,7 +545,18 @@ func (p *Platform) startHook(ctx context.Context, turn runs.Run, agent, hook, ta
 	if home, homed := tree.Home(agent); homed && home != projects.Root && !onChain(tree, turn.Project, home) {
 		return nil
 	}
-	contextMeta := map[string]string{}
+	// Triage is admitted under the limits like any run (alert_triage.go);
+	// every other job is held here, before it starts.
+	if job := jobOfHook(hook); capped(job) {
+		if why := p.housekeepingHeld(turn.Tenant, turn.Project, agent, job); why != "" {
+			p.log.Info("platform: housekeeping is held, so the job does without its model", "tenant", turn.Tenant, "hook", hook, "turn", turn.ID, "why", why)
+			return nil
+		}
+	}
+	// Every housekeeping run only answers: no tool of its agent's is
+	// offered (operations.MetaTools, an empty list), and skills pinned on
+	// it can only narrow that.
+	contextMeta := map[string]string{operations.MetaTools: "[]"}
 
 	for _, key := range []string{MetaPersonalMemoryContext, MetaPrivateLibraryContext} {
 		if wire.Meta(turn.Tag())[key] == "true" {

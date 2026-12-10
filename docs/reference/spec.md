@@ -944,6 +944,7 @@ spec:
     inbox_retention: 180d   # how long the inbox keeps what was settled for everyone. Left out: 90d. At least 7d
     triage_agent: humagen-analyst   # labels each alert as it opens, a suggestion only. Empty: the rules label alerts alone
     suggestions: {enabled: true, off: []}   # Low alerts to the people who can act, such as agent.flagged; see Suggestions
+    housekeeping: {daily_runs: 2000, daily_spend_micros: 5000000}   # a day's ceiling on naming, notes, summaries and approval decisions; see Housekeeping
 
   models:                   # each a slot: anthropic | openai | google | groq
     - name: anthropic       # what an agent names as its provider
@@ -2016,8 +2017,9 @@ at a time per workspace.
 
 - **Limits.** Each ask is a housekeeping run of its own, but unlike the
   other housekeeping it is admitted under the workspace's spend, token and
-  run limits, and stopped at them, like any run. A refused ask leaves the
-  rules' suggestion, with a note.
+  run limits, and stopped at them, like any run, and the housekeeping
+  ceiling does not hold it. A refused ask leaves the rules' suggestion, with
+  a note.
 - **Rate.** A workspace asks at most 10 times at once, then once every 30
   seconds, on each server. Alerts raised together by one rule about one
   agent ask once. The others keep the rules' suggestion, with a note.
@@ -2084,6 +2086,38 @@ names one is 400. A pass resolves the open suggestions of a kind turned off.
 - **A policy with no admin role.** A suggestion that would be for
   `role:admin` is not raised, and the server logs it once.
 
+### Housekeeping
+
+Housekeeping is the model work the platform does on its own around
+conversations: naming each session, and, for the jobs an admin assigns an
+agent, memory and conversation notes, history summaries, the approval
+agent's decisions in Auto sessions, and alert triage. Every housekeeping run
+only answers: it gets none of its agent's tools, calls or tool servers.
+
+`workspace.housekeeping: {daily_runs: 2000, daily_spend_micros: 5000000}` is
+the default: at most 2,000 runs and $5 a UTC day across naming, notes,
+summaries and approval decisions. A field left out takes its default, and
+zero starts or spends nothing. A value below zero fails `humagen config
+check` and the start. Left out, the ceiling stays as the last file set it.
+A settings write from the console leaves it as it is, and
+`GET /api/settings` shows it as `housekeeping`.
+
+The workspace's spend and token limits hold housekeeping too. At a limit or
+at the ceiling, each job does without its model:
+
+| Job | At the ceiling |
+| --- | --- |
+| Session naming | The session keeps its first-message title. |
+| Memory and conversation notes | No note is written. |
+| History summaries | History keeps only its extract. |
+| Approval decisions | The question waits for a person. |
+| Alert triage | Admitted under the limits like any run, not held by the ceiling: the rules' suggestion stands at a limit. |
+
+Each naming call is counted in the usage ledger toward the workspace, the
+session's project and its agent, priced as a turn's calls are.
+`GET /api/usage` reports `housekeeping`: the ceiling, today's runs and spend,
+and each job's last 7 days, `naming` ("Session naming") first.
+
 ## Which level a knob lives at
 
 | Concern | Level | Why |
@@ -2100,6 +2134,7 @@ names one is 400. A pass resolves the open suggestions of a kind turned off.
 | Release notes in the workspace's inbox (`workspace.release_notes`) | Platform | it is the workspace's people's news |
 | How long the inbox keeps what was settled (`workspace.inbox_retention`) | Platform | it is the workspace's people's record |
 | Suggestions to the people who can act (`workspace.suggestions`) | Platform | they are about the workspace's own agents |
+| A daily ceiling on housekeeping (`workspace.housekeeping`) | Platform | it is the workspace's own spend |
 | Names people see | both | the deployment's, then each workspace's |
 | Branding: name, logo, palette and fonts | both | the deployment's, then each workspace's |
 | Branding: icons and the installable app | System | served before anyone signs in |

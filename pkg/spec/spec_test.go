@@ -100,6 +100,9 @@ func TestTheReferenceExamplesLoad(t *testing.T) {
 	if s := w.Suggestions; s == nil || !s.On() || s.Enabled == nil || len(s.Off) != 0 {
 		t.Fatalf("the example's suggestions = %+v", s)
 	}
+	if h := w.Housekeeping; h == nil || h.Runs() != DefaultHousekeepingRuns || h.Spend() != DefaultHousekeepingSpend || h.DailyRuns == nil || h.DailySpendMicros == nil {
+		t.Fatalf("the example's housekeeping = %+v", h)
+	}
 	if g := w.Projects[2]; g.Parent != "Field" || g.Kind != ProjectAccount || g.Account == nil || g.Account.URL != "https://crm.example.com/globex" {
 		t.Fatalf("the example's account project = %+v", g)
 	}
@@ -167,6 +170,8 @@ func TestMistakesAreRefusedWithTheirPlace(t *testing.T) {
 		"an inbox kept for no time":                       {plat + "  workspace: {inbox_retention: forever}\n", "workspace.inbox_retention: \"forever\" is whole days"},
 		"a suggestion kind there is not":                  {plat + "  workspace: {suggestions: {off: [agent.bored]}}\n", "workspace.suggestions.off: \"agent.bored\" is not a kind of suggestion"},
 		"a suggestion kind turned off twice":              {plat + "  workspace: {suggestions: {off: [agent.flagged, agent.flagged]}}\n", "workspace.suggestions.off: \"agent.flagged\" is named twice"},
+		"a housekeeping ceiling below zero":               {plat + "  workspace: {housekeeping: {daily_runs: -1}}\n", "workspace.housekeeping.daily_runs: -1 is below zero"},
+		"a housekeeping spend below zero":                 {plat + "  workspace: {housekeeping: {daily_spend_micros: -5}}\n", "workspace.housekeeping.daily_spend_micros: -5 is below zero"},
 		"a vertex embedder with no project":               {sys + "  knowledge: {embedder: {kind: vertex, vertex: {location: us-central1}}}\n", "vertex needs project"},
 		"an openai embedder with no width":                {sys + "  knowledge: {embedder: {kind: openai, openai: {model: m}}}\n", "openai needs model and dimensions"},
 		"an egress gate on every address with no address": {sys + "  egress: {kind: gate, gate: {listen: ':3128'}}\n", "address must say which one"},

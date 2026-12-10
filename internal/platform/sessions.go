@@ -145,6 +145,10 @@ type SessionView struct {
 	// WhoAnswers is who answers the session's messages that tag no agent.
 	// It is absent where nobody chooses it, as in a GitHub session.
 	WhoAnswers *WhoAnswers `json:"who_answers,omitempty"`
+	// Coordinator is the agent that answers the session's messages that tag
+	// no agent, and where that is set (coordinator.go): what Details shows
+	// under Who coordinates. Absent when nobody does.
+	Coordinator *Coordinator `json:"coordinator,omitempty"`
 	// Posted is what the message just posted did, on a surface's post only.
 	Posted *SessionPosted `json:"posted,omitempty"`
 }
@@ -1130,6 +1134,7 @@ func (p *Platform) ReadSession(ctx context.Context, who auth.Principal, id, sinc
 	shown := p.ShowThread(who.Tenant, seer.Thread(th))
 	view.Thread = shown
 	view.WhoAnswers = p.WhoAnswersIn(who.Tenant, th)
+	view.Coordinator = p.coordinatorOf(ctx, seer, who.Tenant, th)
 	if store, ok := p.Sessions.(session.UsageStore); ok {
 		usage, e := store.Usage(ctx, who.Tenant, id)
 		if e != nil {

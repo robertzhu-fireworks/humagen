@@ -119,6 +119,9 @@ type workspaceMaintenance struct {
 	noAdmin sync.Map
 	// broken, when set, fails every pass. Only tests set it.
 	broken atomic.Pointer[error]
+	// housekeeping is where housekeeping's tallies are kept
+	// (housekeeping.go).
+	housekeeping housekeepingMeter
 }
 
 // WaitMaintenance returns once every pass of workspace maintenance going on

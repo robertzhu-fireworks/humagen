@@ -615,7 +615,10 @@ func (s *Server) listAgents(w http.ResponseWriter, r *http.Request, who auth.Pri
 			protected = append(protected, n)
 		}
 	}
-	ok(w, http.StatusOK, map[string]any{"agents": s.viewRevisions(s.P.Names(who.Tenant), seer.Revisions(all)), "builtin": platform.Builtins(), "homes": homes, "enabled_in": enabled, "hues": hues, "looks": looks, "protected": protected})
+	// jobs marks each listed agent's job, so pickers leave the platform
+	// roles out (platform.AgentJobs).
+	jobs := s.P.AgentJobs(r.Context(), who.Tenant, all)
+	ok(w, http.StatusOK, map[string]any{"agents": s.viewRevisions(s.P.Names(who.Tenant), seer.Revisions(all)), "builtin": platform.Builtins(), "homes": homes, "enabled_in": enabled, "hues": hues, "looks": looks, "protected": protected, "jobs": jobs})
 }
 
 // revisionView is an agent's revision and what the person who saved it is
@@ -1468,6 +1471,9 @@ func (s *Server) problem(w http.ResponseWriter, err error) {
 		return
 	}
 	switch {
+	case errors.Is(err, platform.ErrPlatformRole):
+		// A platform role takes no work: the message says which and why.
+		fail(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, accounts.ErrNotFound):
 		fail(w, http.StatusNotFound, "not found")
 	case errors.Is(err, accounts.ErrClaimed):

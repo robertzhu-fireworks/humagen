@@ -22,7 +22,7 @@ func TestTheStoreInstallsAndRemovesPackages(t *testing.T) {
 		}
 		return out
 	}
-	if got := names(); len(got) != 2 || !got[platform.BuiltinEntry] || !got[platform.BuiltinApprover] {
+	if got := names(); len(got) != 3 || !got[platform.BuiltinEntry] || !got[platform.BuiltinApprover] || !got[platform.BuiltinHousekeeper] {
 		t.Fatalf("a new workspace lists %v", got)
 	}
 	store := want(t, f, reader, "GET", "/api/store/packages", "", http.StatusOK)["packages"].([]any)
