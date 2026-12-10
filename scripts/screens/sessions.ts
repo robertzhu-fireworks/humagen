@@ -514,18 +514,31 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         await page.reload();
         const table = page.getByRole("table", { name: "Sessions" });
         await table.getByRole("row").nth(2).waitFor();
-        if ((page.viewportSize()?.width ?? 0) >= 640) {
+        // The Agent column shows by the table's own width (DataTable, 36rem), not the window's.
+        const wide = await page
+          .locator("[data-table-width]")
+          .first()
+          .evaluate(
+            (element) =>
+              element.getBoundingClientRect().width >=
+              36 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+          );
+        const agentHeading = table.locator("thead th").filter({ hasText: /^Agent$/ });
+        if (!wide) {
+          assert.equal(
+            await agentHeading.isVisible(),
+            false,
+            "a narrow table hides the Agent column",
+          );
+        } else {
           const legacy = table.getByText("Legacy Worker", { exact: true });
           await legacy.waitFor();
           const labelX = await legacy.evaluate((element) => element.getBoundingClientRect().left);
-          const headingX = await table
-            .locator("thead th")
-            .filter({ hasText: /^Agent$/ })
-            .evaluate((element) => {
-              const range = document.createRange();
-              range.selectNodeContents(element);
-              return range.getBoundingClientRect().left;
-            });
+          const headingX = await agentHeading.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return range.getBoundingClientRect().left;
+          });
           assert.ok(
             Math.abs(headingX - labelX) <= 1,
             `Agent heading starts at ${headingX}px and agent names at ${labelX}px`,
