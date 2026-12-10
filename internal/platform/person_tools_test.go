@@ -265,6 +265,28 @@ func TestPersonalToolsKeepSchemasThatTheRunDoesNotPin(t *testing.T) {
 	if text, err := group.Tools[0].Execute(ctx, map[string]any{"query": "x"}); err != nil || text != "found" {
 		t.Fatalf("execute: %q %v", text, err)
 	}
+	// One approved service is usable and the other still needs review.
+	calendar := personctx.ToolServer{Name: "calendar", URL: httpServer.URL + "/calendar"}
+	if _, err := p.SetPersonContext(ctx, who, personctx.Input{Version: 1, ToolServers: []personctx.ToolServer{host, calendar}}); err != nil {
+		t.Fatal(err)
+	}
+	c, err = p.newRunContext("acme", "", nil, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req = requestWith(t, c)
+	req.Tenant, req.RunID = "acme", ownPrivateRun(t, p, "acme", "ana")
+	req.Definition.Spec.Tools = []string{personToolsGrant}
+	group, err = p.personalToolGroup(ctx, req, PersonActor("ana"), false)
+	if err != nil || len(group.Tools) != 2 {
+		t.Fatalf("partial plugin availability: %d tools, %v", len(group.Tools), err)
+	}
+	info := group.Tools[1]
+	note, err := info.Execute(ctx, nil)
+	if info.Definition().Name != "personal_plugin_setup" || err != nil || !strings.Contains(note, "calendar tools") {
+		t.Fatalf("setup: %q, %v", note, err)
+	}
+
 }
 
 // A run granted the person's tools for a person with none approved is told

@@ -37,7 +37,7 @@ var errConnectionsElsewhere = fmt.Errorf("%w: connections are listed and connect
 // connectionsNote is what the model is told when it is not offered the
 // connection tools.
 const connectionsNote = "These work only in the person's own private conversation in the console. " +
-	"Tell them to connect an account in Settings > Connections, or to ask you there."
+	"Use any personal plugin tools available in a private direct message. For account setup, send the person to Settings > Plugins."
 
 // Personal status and consent links may reach only the initiating person in
 // their current private console session, even if the builder serves others too.
@@ -58,7 +58,11 @@ func (p *Platform) builderConnectionPerson(req runtime.Request) (auth.Principal,
 // model would be offered a tool that answers only "forbidden".
 func (p *Platform) connectionsOffered(t *ToolTurn) error {
 	if _, err := p.builderConnectionPerson(t.Request); err != nil {
-		return &notOffered{err: err, note: connectionsNote}
+		note := connectionsNote
+		if link := p.consoleURL("/settings/plugins"); link != "" {
+			note += " Account setup: " + link
+		}
+		return &notOffered{err: err, note: note}
 	}
 	return nil
 }
