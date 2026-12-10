@@ -273,16 +273,21 @@ const (
 // entryHints is what the entry agent is told about who may fit a message:
 // the best few agents search finds (their names, why they matched, and their
 // instructions, loaded only for these), then the names of the others it may
-// call. Agents the poster may not read are left out. It is "" when there is
-// nobody else.
+// call, then the store's agents the workspace lacks that strongly match it
+// (notInstalledFor). Agents the poster may not read are left out. It is ""
+// when there is nobody else and nothing to install.
 func (p *Platform) entryHints(ctx context.Context, tenant, project, message string, sees func(string) bool) string {
 	entry := legacy.BuiltinAgent(p.cfg.EntryAgent)
 	keep := func(a string) bool { return legacy.BuiltinAgent(a) != entry && (sees == nil || sees(a)) }
 	cs, err := p.candidates(ctx, tenant, p.Projects.Tree(tenant), projects.NameOf(project), keep)
-	if err != nil || len(cs) == 0 {
+	if err != nil {
 		return ""
 	}
-	return p.hintsFrom(join.Search(cs, message, join.Shortlist), cs)
+	missing := p.notInstalledFor(ctx, tenant, message)
+	if len(cs) == 0 && len(missing) == 0 {
+		return ""
+	}
+	return p.hintsFrom(join.Search(cs, message, join.Shortlist), cs, missing)
 }
 
 func clipText(s string, n int) string {
@@ -405,17 +410,20 @@ func (p *Platform) fallbackPick(tree *projects.Tree, project string, found []joi
 }
 
 // hintsFrom is the agents block the entry agent is given with a message: the
-// matches with their instructions, then the other agents by name.
-func (p *Platform) hintsFrom(found []join.Match, cs []join.Candidate) string {
+// matches with their instructions, then the other agents by name, then what
+// to install (notInstalledHint).
+func (p *Platform) hintsFrom(found []join.Match, cs []join.Candidate, missing []string) string {
 	strong := slices.DeleteFunc(slices.Clone(found), func(m join.Match) bool { return !m.Strong })
 	var b strings.Builder
 	b.WriteString("<agents>\n")
-	if len(strong) > 0 {
+	switch {
+	case len(cs) == 0:
+	case len(strong) > 0:
 		b.WriteString("Agents that may fit this message, best first:\n")
 		for _, m := range strong {
 			fmt.Fprintf(&b, "\n@%s (matched %s)\n<instructions>\n%s\n</instructions>\n", m.Name, strings.Join(m.Terms, ", "), clipText(m.Prompt, maxHintPrompt))
 		}
-	} else {
+	default:
 		b.WriteString("No agent's name or purpose matches this message's words; choose by what each agent is for.\n")
 	}
 	// Every other agent with what it is for, so the entry agent can choose
@@ -436,6 +444,7 @@ func (p *Platform) hintsFrom(found []join.Match, cs []join.Candidate) string {
 	if len(others) > 0 {
 		fmt.Fprintf(&b, "\nOther agents you may call:\n%s\n", strings.Join(others, "\n"))
 	}
+	b.WriteString(notInstalledHint(missing))
 	b.WriteString("</agents>")
 	return b.String()
 }

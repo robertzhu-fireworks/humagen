@@ -3679,6 +3679,7 @@ export interface Settings {
   /** Labels each alert as it opens with a suggested cause, severity, next step and related alerts. It never resolves or changes an alert. Empty, the default, leaves the labelling to the rules alone. Empty too when it lives in a project the caller may not read. */
   triage_agent: string;
   automation_rules?: AutomationRules;
+  suggestions?: SuggestionSettings;
   memory_auto_approve: boolean;
   workspace_name: string;
   /** Named, ordered lists of models with the errors that move a call from
@@ -3700,6 +3701,26 @@ key. A settings write keeps them as they are; they change through
   prompts?: PromptLayers;
   router: RouterSettings;
 }
+
+/** Whether workspace maintenance raises suggestions, and which kinds it
+leaves out (`workspace.suggestions` in the spec). Always returned:
+a workspace that never set it has every kind on. A settings write
+that leaves it out keeps it as it is. A kind that does not exist is
+400.
+ */
+export interface SuggestionSettings {
+  /** Turns every kind on or off. On by default. */
+  enabled: boolean;
+  /** The kinds that are not raised. Empty by default. */
+  off: SuggestionKind[];
+}
+
+/** A kind of suggestion. `agent.flagged`: an agent has answers rated
+down with a reason waiting on Agent > Evals, or answers on its
+current revision failed their online checks in the last 7 days. It
+is for the agent's manager, else `role:admin`.
+ */
+export type SuggestionKind = "agent.flagged";
 
 /** The model that asks the workspace's agents whether to take a message
 that names none, and reads what a message posted while agents work
@@ -3732,7 +3753,7 @@ export interface PersonalPreferences {
   /** Opt in to the configured email relay using the same event preferences and quiet hours. */
   email?: boolean;
   briefing: string;
-  /** Per-event delivery preferences. Session alert priorities use urgent, normal and low keys; unset priorities are off. Earlier event-kind keys remain supported. */
+  /** Per-event delivery preferences. Session alert priorities use urgent, normal and low keys; unset priorities are off. Earlier event-kind keys remain supported. A person who has saved none reads the defaults, urgent immediate, normal digest, and approval and clarification immediate. */
   notifications: Record<string, "immediate" | "digest" | "off">;
   quiet_start: string;
   quiet_end: string;
@@ -4483,8 +4504,13 @@ cannot be created with it. `eval` is raised when an answer fails its
 online checks, on that answer, and never by a rule. `workspace` is
 raised by the platform about the workspace itself, such as a person
 telling its admins its agents cannot answer, never by a rule.
+`suggestion` is raised by workspace maintenance, never by a rule or a
+route: a Low alert with no session for the people in its `who`
+alone, whose `action` is the console page that does the job, such
+as `/agents/{name}/evals`, and whose `rule` is its key,
+`suggestion/<kind>/<target>`.
  */
-export type AlertKind = "run_failed" | "failure_rate" | "slow_run" | "eval_below" | "eval" | "spend" | "budget" | "session" | "mention" | "source" | "approval" | "clarification" | "failure" | "operation" | "alert" | "connection" | "knowledge" | "workspace";
+export type AlertKind = "run_failed" | "failure_rate" | "slow_run" | "eval_below" | "eval" | "spend" | "budget" | "session" | "mention" | "source" | "approval" | "clarification" | "failure" | "operation" | "alert" | "connection" | "knowledge" | "workspace" | "suggestion";
 
 export type AlertSeverity = "warning" | "critical";
 
@@ -7651,6 +7677,7 @@ export interface SetModelProviderEnabledBody {
 export interface ListAgentsResponse {
   agents: Revision[];
   builtin: string[];
+  protected: string[];
   hues: Record<string, number>;
   looks?: Record<string, AgentLook>;
   homes: Record<string, string>;

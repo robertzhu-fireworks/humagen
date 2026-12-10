@@ -7038,7 +7038,10 @@ Does not publish a new version or run an agent.
     });
   }
 
-  /** List fired alerts */
+  /** A suggestion (kind `suggestion`) is listed only for the people in its
+`who`, by subject or `role:<name>`, with `mine` or without: nobody
+else is shown it, nor named it in another alert's triage.
+ */
   async listAlerts(state?: "open" | "snoozed" | "resolved", priority?: "urgent" | "normal" | "low", session?: string, mine?: boolean, source?: string, options?: RequestOptions): Promise<ListAlertsResponse> {
     let path = "/api/alerts";
     const _q = new URLSearchParams();
@@ -7089,7 +7092,11 @@ priority other than `low`, without the alerts themselves.
     });
   }
 
-  /** Settles the alert's inbox message too. They are one state. */
+  /** Settles the alert's inbox message too. They are one state. A
+suggestion is acknowledged only by the people in its `who`; anyone
+else gets 404. Acknowledging a suggestion dismisses it, as resolving
+it does on `PATCH /api/alerts/{id}`.
+ */
   async acknowledgeAlert(id: string, options?: RequestOptions): Promise<Alert> {
     let path = "/api/alerts/{id}/ack";
     path = path.replace("{id}", encodeURIComponent(String(id)));
@@ -10688,7 +10695,14 @@ owns cannot be changed here and answers 409.
     });
   }
 
-  /** Change alert state */
+  /** Resolves, snoozes or reopens an alert. A suggestion (kind
+`suggestion`) is changed only by the people in its `who`, by subject
+or `role:<name>`; anyone else gets 404. Resolving a suggestion
+dismisses it: its key is kept quiet, so the next pass raises it
+again only as its kind allows (an `agent.flagged` key only for a
+rating or a failed check newer than the dismissal). `open` (Undo)
+forgets the dismissal. A snooze changes the suggestion alone.
+ */
   async changeAlertState(id: string, body: ChangeAlertStateBody, options?: RequestOptions): Promise<Alert> {
     let path = "/api/alerts/{id}";
     path = path.replace("{id}", encodeURIComponent(String(id)));

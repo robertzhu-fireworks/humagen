@@ -3004,13 +3004,21 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [agents, builtin, homes, enabled_in, hues]
+                required: [agents, builtin, homes, enabled_in, hues, protected]
                 properties:
                   agents:
                     type: array
                     items: {$ref: "#/components/schemas/Revision"}
                   builtin:
                     description: Names of the agents the platform provides, which cannot be edited.
+                    type: array
+                    items: {type: string}
+                  protected:
+                    description: |
+                      The agents in `agents` that the entry agent's builder
+                      tools may not change: the entry agent, the analyst and
+                      the approval agent. Agent > Evals offers them no Draft
+                      a Fix.
                     type: array
                     items: {type: string}
                   hues:
@@ -7928,6 +7936,10 @@ paths:
       operationId: listAlerts
       tags: [alerts]
       summary: List fired alerts
+      description: |
+        A suggestion (kind `suggestion`) is listed only for the people in its
+        `who`, by subject or `role:<name>`, with `mine` or without: nobody
+        else is shown it, nor named it in another alert's triage.
       x-permission: alerts:read
       x-readonly: true
       parameters:
@@ -7979,7 +7991,11 @@ paths:
       operationId: acknowledgeAlert
       tags: [alerts]
       summary: Acknowledge an alert
-      description: Settles the alert's inbox message too. They are one state.
+      description: |
+        Settles the alert's inbox message too. They are one state. A
+        suggestion is acknowledged only by the people in its `who`; anyone
+        else gets 404. Acknowledging a suggestion dismisses it, as resolving
+        it does on `PATCH /api/alerts/{id}`.
       x-permission: alerts:write
       parameters:
         - {name: id, in: path, required: true, description: The alert's id., schema: {type: string}}
@@ -12522,6 +12538,14 @@ paths:
       tags:
         - "sessions"
       summary: "Change alert state"
+      description: |
+        Resolves, snoozes or reopens an alert. A suggestion (kind
+        `suggestion`) is changed only by the people in its `who`, by subject
+        or `role:<name>`; anyone else gets 404. Resolving a suggestion
+        dismisses it: its key is kept quiet, so the next pass raises it
+        again only as its kind allows (an `agent.flagged` key only for a
+        rating or a failed check newer than the dismissal). `open` (Undo)
+        forgets the dismissal. A snooze changes the suggestion alone.
       x-permission: "alerts:write"
       parameters:
         - {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
@@ -19009,6 +19033,8 @@ components:
           type: string
         automation_rules:
           $ref: "#/components/schemas/AutomationRules"
+        suggestions:
+          $ref: "#/components/schemas/SuggestionSettings"
         memory_auto_approve:
           type: boolean
         workspace_name:
@@ -19045,6 +19071,33 @@ components:
           $ref: "#/components/schemas/PromptLayers"
         router:
           $ref: "#/components/schemas/RouterSettings"
+    SuggestionSettings:
+      description: |
+        Whether workspace maintenance raises suggestions, and which kinds it
+        leaves out (`workspace.suggestions` in the spec). Always returned:
+        a workspace that never set it has every kind on. A settings write
+        that leaves it out keeps it as it is. A kind that does not exist is
+        400.
+      type: object
+      required: [enabled, off]
+      properties:
+        enabled:
+          description: Turns every kind on or off. On by default.
+          type: boolean
+        off:
+          description: The kinds that are not raised. Empty by default.
+          type: array
+          maxItems: 16
+          uniqueItems: true
+          items: {$ref: "#/components/schemas/SuggestionKind"}
+    SuggestionKind:
+      description: |
+        A kind of suggestion. `agent.flagged`: an agent has answers rated
+        down with a reason waiting on Agent > Evals, or answers on its
+        current revision failed their online checks in the last 7 days. It
+        is for the agent's manager, else `role:admin`.
+      type: string
+      enum: [agent.flagged]
     RouterSettings:
       description: |
         The model that asks the workspace's agents whether to take a message
@@ -19087,7 +19140,7 @@ components:
         briefing: {type: string, maxLength: 500}
         notifications:
           type: object
-          description: Per-event delivery preferences. Session alert priorities use urgent, normal and low keys; unset priorities are off. Earlier event-kind keys remain supported.
+          description: Per-event delivery preferences. Session alert priorities use urgent, normal and low keys; unset priorities are off. Earlier event-kind keys remain supported. A person who has saved none reads the defaults, urgent immediate, normal digest, and approval and clarification immediate.
           maxProperties: 13
           additionalProperties: {type: string, enum: [immediate, digest, off]}
         quiet_start: {type: string}
@@ -20095,7 +20148,12 @@ components:
         online checks, on that answer, and never by a rule. `workspace` is
         raised by the platform about the workspace itself, such as a person
         telling its admins its agents cannot answer, never by a rule.
-      enum: [run_failed, failure_rate, slow_run, eval_below, eval, spend, budget, session, mention, source, approval, clarification, failure, operation, alert, connection, knowledge, workspace]
+        `suggestion` is raised by workspace maintenance, never by a rule or a
+        route: a Low alert with no session for the people in its `who`
+        alone, whose `action` is the console page that does the job, such
+        as `/agents/{name}/evals`, and whose `rule` is its key,
+        `suggestion/<kind>/<target>`.
+      enum: [run_failed, failure_rate, slow_run, eval_below, eval, spend, budget, session, mention, source, approval, clarification, failure, operation, alert, connection, knowledge, workspace, suggestion]
     AlertSeverity:
       type: string
       enum: [warning, critical]

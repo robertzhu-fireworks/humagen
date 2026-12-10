@@ -607,7 +607,15 @@ func (s *Server) listAgents(w http.ResponseWriter, r *http.Request, who auth.Pri
 		}
 		enabled[name] = slices.DeleteFunc(place.EnabledIn, func(p string) bool { return !seer.Project(projects.NameOf(p)) })
 	}
-	ok(w, http.StatusOK, map[string]any{"agents": s.viewRevisions(s.P.Names(who.Tenant), seer.Revisions(all)), "builtin": platform.Builtins(), "homes": homes, "enabled_in": enabled, "hues": hues, "looks": looks})
+	// protected names the listed agents the builder tools may not change,
+	// which Agent > Evals offers no Draft a Fix.
+	protected := []string{}
+	for _, n := range names {
+		if s.P.BuilderProtected(n) {
+			protected = append(protected, n)
+		}
+	}
+	ok(w, http.StatusOK, map[string]any{"agents": s.viewRevisions(s.P.Names(who.Tenant), seer.Revisions(all)), "builtin": platform.Builtins(), "homes": homes, "enabled_in": enabled, "hues": hues, "looks": looks, "protected": protected})
 }
 
 // revisionView is an agent's revision and what the person who saved it is
