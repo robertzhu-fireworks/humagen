@@ -8,7 +8,9 @@ for them or listed to them, and the Undo notice says so once. To see a
 muted kind again, use Turn On in Your settings > Notifications, or Undo on
 the dismissal that muted it; only dismissals after that count toward
 muting it again. The kinds are saved in
-the person's preferences as `muted_suggestions`.
+the person's preferences as `muted_suggestions`; `unmute_suggestions` on
+`PUT /api/preferences` turns named kinds on and leaves the others as the
+server has them.
 
 ## A daily limit on housekeeping
 

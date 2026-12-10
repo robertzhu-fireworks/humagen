@@ -726,9 +726,10 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
   suggestion kind by one person in 90 days mute that kind for them
   (`muted_suggestions` in their preferences, at most 16). A muted kind is
   neither raised for nor listed to that person, and turning it on again
-  counts only dismissals after that. The Undo notice says once that the
-  kind is muted, and Your settings > Notifications lists muted kinds with
-  Turn On. A next step on Home is dismissed from its ⋯, kept in the
+  counts only dismissals after that (`unmute_suggestions` names only the
+  kinds turned on, so a kind muted meanwhile stays muted). The Undo notice
+  says once that the kind is muted, and only for a kind that dismissal
+  muted, and Your settings > Notifications lists muted kinds with Turn On. A next step on Home is dismissed from its ⋯, kept in the
   person's marks by the run that proposed it (`POST /api/marks/steps`, at
   most 50). `record_outcome` takes up to 8 `next_actions`, one line each,
   which a project's Action items lists as Proposed and starts one at a time.
