@@ -126,7 +126,8 @@ type workspaceMaintenance struct {
 	// (housekeeping.go).
 	housekeeping housekeepingMeter
 	// heldDays holds, by workspace/date, why the day's ceiling held
-	// housekeeping when the day's tally could not keep it.
+	// housekeeping when the day's tally could not keep it. Only today's
+	// are kept.
 	heldDays sync.Map
 }
 

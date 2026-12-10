@@ -458,3 +458,47 @@ func TestRaisingTheCeilingResolvesTheHeldDay(t *testing.T) {
 		t.Fatalf("a second hold raised %d alerts in all (open %v), want 2", m.heldOnce(key), open)
 	}
 }
+
+// While the tally cannot be written, a held job neither writes it again nor
+// says so again, this process keeps only today's holds, and the
+// maintenance pass writes the hold once the tally takes it.
+func TestAHeldDayIsNotWrittenAgainWhileItsTallyFails(t *testing.T) {
+	m := maintainedWorkspace(t, Config{}, "scout")
+	m.person("00u-ana", "admin")
+	if err := m.p.SetHousekeeping(suggesting, Housekeeping{DailyRuns: 1, DailySpendMicros: 1_000_000}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+		t.Fatal(err)
+	}
+	m.p.maintenance.heldDays.Store(suggesting+"/2026-11-29", "old")
+	m.p.maintenance.heldDays.Store("other/2026-11-30", "old")
+	st := m.overTally()
+	st.Fail(statetest.ErrInjected)
+	for range 5 {
+		m.p.housekeepingHeld(suggesting, "", "scout", HousekeepingApproval)
+	}
+	if n := st.writes.Load(); n != 1 {
+		t.Fatalf("held jobs wrote the failing tally %d times, want 1", n)
+	}
+	var kept []string
+	m.p.maintenance.heldDays.Range(func(k, _ any) bool {
+		kept = append(kept, k.(string))
+		return true
+	})
+	if !slices.Equal(kept, []string{suggesting + "/2026-12-01"}) {
+		t.Fatalf("this process keeps the holds %v, want only today's", kept)
+	}
+	st.Fail(nil)
+	key := workspaceAlertKey(causeHousekeepingHeld, "2026-12-01")
+	m.pass()
+	if _, open := m.openWith(key); !open || m.heldOnce(key) != 1 {
+		t.Fatalf("the held day raised %d alerts (open %v), want 1 open", m.heldOnce(key), open)
+	}
+	if day := mustRead(m.p.meter().days.Lookup(suggesting, dayKey(m.clock.now()))); day.Value.Held == "" {
+		t.Fatal("the pass did not write the hold once the tally took it")
+	}
+	if _, ok := m.p.maintenance.heldDays.Load(suggesting + "/2026-12-01"); ok {
+		t.Fatal("this process still keeps a hold the tally now keeps")
+	}
+}

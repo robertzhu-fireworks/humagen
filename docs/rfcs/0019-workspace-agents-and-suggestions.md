@@ -144,7 +144,7 @@ Broken machinery is not a suggestion. From slice 4, maintenance raises a Normal 
 
 - A schedule failed 3 times in a row.
 - A housekeeping job keeps failing.
-- The day's housekeeping cap holds its jobs, or the day's tally cannot be read. It is raised as the first job is held, once each time the cap holds the day, and resolves as the day ends or once the day is no longer at the cap (the cap was raised, or the tally reads again). A spend or token limit that holds housekeeping raises no workspace alert: it is the place's own limit, and its budget alerts already tell it.
+- The day's housekeeping cap holds its jobs, or the day's tally cannot be read. It is raised as the first job is held, once each time the cap holds the day (once in each process while the tally cannot be written), and resolves as the day ends or once the day is no longer at the cap (the cap was raised, or the tally reads again). A spend or token limit that holds housekeeping raises no workspace alert: it is the place's own limit, and its budget alerts already tell it.
 - Automatic review paused.
 - Automatic review is on while Review is missing.
 

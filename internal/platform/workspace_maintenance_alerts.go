@@ -27,8 +27,8 @@ import (
 //   - a housekeeping job keeps failing: its last 3 runs failed;
 //   - the day's housekeeping ceiling holds its jobs, or the day's tally
 //     could not be read: raised as the first job is held, once for each
-//     hold, and resolved as the day ends or once the day is no longer at
-//     the ceiling;
+//     hold (once a process while the tally cannot be written), and resolved
+//     as the day ends or once the day is no longer at the ceiling;
 //   - automatic review paused on a pull request in the last week;
 //   - automatic review is on while the agent that reviews is a Store agent
 //     the workspace has not installed.
@@ -286,16 +286,22 @@ func (p *Platform) failingHousekeeping(tenant string) (map[string]alerts.Alert, 
 // heldForTheDay tells admins that the day's ceiling holds housekeeping:
 // once for each time the ceiling holds the day, however many jobs it holds.
 // The day's tally keeps why, and only the job whose write kept it raises the
-// alert, so every process tells it once between them; when the tally cannot
-// be read or kept, this process keeps it instead and tells it once. A spend
-// or token limit a place falls under is not told here: it is the place's
-// own limit, and runs held by it raise its budget alerts.
+// alert, so every process tells it once between them. When the tally cannot
+// be read or kept, this process keeps the hold instead, tells it once, and
+// writes the tally no more that day: the maintenance pass tries it again. A
+// spend or token limit a place falls under is not told here: it is the
+// place's own limit, and runs held by it raise its budget alerts.
 func (p *Platform) heldForTheDay(tenant, why string, unread bool) {
 	now := p.now()
 	date := now.UTC().Format(time.DateOnly)
+	mark := tenant + "/" + date
+	if _, kept := p.maintenance.heldDays.Load(mark); kept {
+		return
+	}
+	var err error
 	if !unread {
 		first, created := false, false
-		_, err := p.meter().days.Update(tenant, dayKey(now), func(v housekeepingDay, ok bool) (housekeepingDay, error) {
+		_, err = p.meter().days.Update(tenant, dayKey(now), func(v housekeepingDay, ok bool) (housekeepingDay, error) {
 			first, created = false, !ok
 			if v.Held != "" {
 				return v, state.ErrUnchanged
@@ -312,14 +318,26 @@ func (p *Platform) heldForTheDay(tenant, why string, unread bool) {
 			}
 			return
 		}
-		p.log.Warn("platform: a held housekeeping day could not be kept", "tenant", tenant, "error", err)
 	}
 	// The first job here to find the tally out of reach tells it.
-	if _, told := p.maintenance.heldDays.LoadOrStore(tenant+"/"+date, why); told {
+	if _, told := p.maintenance.heldDays.LoadOrStore(mark, why); told {
 		return
 	}
-	p.maintenance.heldDays.Delete(tenant + "/" + now.UTC().AddDate(0, 0, -1).Format(time.DateOnly))
+	p.forgetHeldDays(date)
+	if err != nil {
+		p.log.Warn("platform: a held housekeeping day could not be kept", "tenant", tenant, "error", err)
+	}
 	p.tellHeld(tenant, date, why)
+}
+
+// forgetHeldDays drops what this process kept of every day but today.
+func (p *Platform) forgetHeldDays(today string) {
+	p.maintenance.heldDays.Range(func(k, _ any) bool {
+		if key, _ := k.(string); !strings.HasSuffix(key, "/"+today) {
+			p.maintenance.heldDays.Delete(k)
+		}
+		return true
+	})
 }
 
 // tellHeld raises the held day's alert for admins.
@@ -337,7 +355,8 @@ func (p *Platform) tellHeld(tenant, date, why string) {
 // and a job was held, by the tally, else by what this process kept. A day
 // no longer at the ceiling, because the tally reads again or the ceiling
 // was raised, has none: its tally forgets the hold in the same versioned
-// write, so a later hold that day tells it again.
+// write, so a later hold that day tells it again. A hold this process kept
+// is written to the tally once it can be.
 func (p *Platform) heldHousekeeping(tenant string) (map[string]alerts.Alert, error) {
 	now := p.now()
 	date := now.UTC().Format(time.DateOnly)
@@ -367,6 +386,16 @@ func (p *Platform) heldHousekeeping(tenant string) (map[string]alerts.Alert, err
 	held := day.Value.Held
 	if _, kept := p.maintenance.heldDays.Load(mark); kept && held == "" {
 		held = why
+		_, err := days.Update(tenant, dayKey(now), func(v housekeepingDay, _ bool) (housekeepingDay, error) {
+			if v.Held != "" {
+				return v, state.ErrUnchanged
+			}
+			v.Held = why
+			return v, nil
+		})
+		if err == nil {
+			p.maintenance.heldDays.Delete(mark)
+		}
 	}
 	if held == "" {
 		return out, nil
