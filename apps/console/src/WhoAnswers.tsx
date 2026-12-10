@@ -4,6 +4,7 @@ import type { AgentSession } from "../../../packages/client/src/generated/types.
 import { ApiError, call, type ThreadPage } from "./api.ts";
 import { sessionPage } from "./sessionAdapter.ts";
 import { AgentMark } from "./ui.tsx";
+import { isPlatformRole } from "./workers.ts";
 
 /** Hands this session to a particular agent, without changing the workspace default. */
 export function SessionHandoff({
@@ -21,7 +22,10 @@ export function SessionHandoff({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const disclosure = useRef<HTMLDetailsElement>(null);
-  const others = (agents ?? []).filter((candidate) => candidate.name !== agent);
+  // A platform role takes no work, so a session is never handed to one.
+  const others = (agents ?? []).filter(
+    (candidate) => candidate.name !== agent && !isPlatformRole(candidate.name),
+  );
   const handOff = (to: string) => {
     setProblem("");
     setBusy(true);

@@ -89,6 +89,7 @@ import {
   textAction,
   useFlash,
 } from "./ui.tsx";
+import { preferredWorker, workers } from "./workers.ts";
 
 const words = defaultCopy.projects;
 const here = words.page;
@@ -1257,7 +1258,10 @@ function ScheduleForm({
   const [name, setName] = useState("");
   const [when, setWhen] = useState(presets[3]?.expression ?? "0 9 * * 1-5");
   const [expression, setExpression] = useState("0 9 * * 1-5");
-  const [agent, setAgent] = useState(agents[0]?.spec.name ?? "");
+  // A platform role takes no work: the workspace's default comes first, else the entry agent.
+  const offered = workers(agents.map((a) => a.spec.name));
+  const [chosenAgent, setAgent] = useState("");
+  const agent = chosenAgent || preferredWorker(offered);
   const [text, setText] = useState("");
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -1329,9 +1333,9 @@ function ScheduleForm({
           disabled={saving}
           onChange={(e) => setAgent(e.target.value)}
         >
-          {agents.map((a) => (
-            <option key={a.spec.name} value={a.spec.name}>
-              {a.spec.name}
+          {offered.map((name) => (
+            <option key={name} value={name}>
+              {name}
             </option>
           ))}
         </select>

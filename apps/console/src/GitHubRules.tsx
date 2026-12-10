@@ -12,6 +12,7 @@ import type { GitHubAutomation } from "../../../packages/client/src/generated/ty
 import { api, type Client } from "./api.ts";
 import { Pill } from "./cards.tsx";
 import { button, field, Label, Problem, primary, rows } from "./ui.tsx";
+import { preferredWorker, readWorkers, workers } from "./workers.ts";
 
 type Event = GitHubAutomation["event"];
 
@@ -76,9 +77,9 @@ export function GitHubRules({
   useEffect(() => {
     if (!canWrite) return;
     let live = true;
-    api
-      .agents()
-      .then((list) => live && setAgents(list.map((r) => r.spec.name)))
+    // A platform role takes no work, so a rule never names one.
+    readWorkers()
+      .then((names) => live && setAgents(names))
       .catch(() => live && setAgents([]));
     return () => {
       live = false;
@@ -101,7 +102,7 @@ export function GitHubRules({
       setBusy(false);
     }
   };
-  const choices = routable(client, agents);
+  const choices = workers(routable(client, agents));
   return (
     <section aria-label="Start a session when" className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -202,7 +203,8 @@ function RuleForm({
       repository: "",
       event: "pull_request",
       action: "opened",
-      agent: agents[0] ?? "",
+      // The workspace's default, else the entry agent, where the app routes to it.
+      agent: preferredWorker(agents),
       instructions: "",
       paused: false,
     },

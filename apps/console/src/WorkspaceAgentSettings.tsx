@@ -18,21 +18,44 @@ import {
   SelectValue,
 } from "@humagen/renderweb/ui/select";
 import { Switch } from "@humagen/renderweb/ui/switch";
-import { useState } from "react";
-import type { AutomationRule } from "../../../packages/client/src/generated/types.ts";
-import type { Revision, Settings } from "./api.ts";
+import { Fragment, useEffect, useState } from "react";
+import type {
+  AutomationRule,
+  HousekeepingUsage,
+} from "../../../packages/client/src/generated/types.ts";
+import type { AgentJob } from "./agentJobs.ts";
+import { call, type Revision, type Settings } from "./api.ts";
 import { agentShown } from "./branding.ts";
+import { dollars } from "./format.ts";
 import { href, type Route } from "./route.ts";
 import { SettingsFormRow } from "./SettingsFormRow.tsx";
 import { AgentMark } from "./ui.tsx";
+import { useAgentJobs } from "./workers.ts";
 
 const words = defaultCopy.preferences.platformAgents;
 const platformAgent = (agent: Revision) => agent.package?.name.startsWith("humagen/") ?? false;
+
+/**
+ * The housekeeping jobs an admin assigns (RFC 0019), and what each counts of
+ * the jobs GET /api/usage reports. Session naming is automatic: every session
+ * is named on small models, and an agent chosen here names the runs index
+ * too. Memory and alert triage are off until a switch turns them on, which
+ * chooses the housekeeper. The memory agent also summarizes history.
+ */
 const assignments = [
-  { key: "title_agent", id: "title", copy: words.naming },
-  { key: "memory_agent", id: "memory", copy: words.memory },
-  { key: "triage_agent", id: "triage", copy: words.triage },
+  { key: "title_agent", id: "title", copy: words.naming, jobs: ["naming"], switched: false },
+  {
+    key: "memory_agent",
+    id: "memory",
+    copy: words.memory,
+    jobs: ["memory", "summaries"],
+    switched: true,
+  },
+  { key: "triage_agent", id: "triage", copy: words.triage, jobs: ["triage"], switched: true },
 ] as const;
+
+/** The approval agent and the skill runner each do one job of their own, never housekeeping. */
+const ONE_JOB: ReadonlySet<AgentJob> = new Set<AgentJob>(["approval", "skill_runner"]);
 
 function role(agent: Revision) {
   if (agent.package?.name === "humagen/entry") return words.coordinator;
@@ -134,24 +157,60 @@ function Requirements({
   );
 }
 
+/** What the housekeeping jobs started and spent, for a reader who may see usage. */
+function useHousekeepingUsage(allowed: boolean): HousekeepingUsage | undefined {
+  const [usage, setUsage] = useState<HousekeepingUsage>();
+  useEffect(() => {
+    if (!allowed) return;
+    let live = true;
+    call<{ housekeeping?: HousekeepingUsage }>("GET", "/api/usage")
+      .then((r) => live && setUsage(r.housekeeping))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [allowed]);
+  return usage;
+}
+
 export function WorkspaceAgentSettings({
   agents,
   value,
   canEdit,
+  canReadUsage = false,
   onSave,
   onNavigate,
 }: {
   agents: Revision[];
   value: Settings;
   canEdit: boolean;
+  /** billing:read: each job says what it started and spent over 7 days. */
+  canReadUsage?: boolean;
   onSave: (patch: Partial<Settings>) => void;
   onNavigate?: (route: Route) => void;
 }) {
+  const jobs = useAgentJobs();
+  const usage = useHousekeepingUsage(canReadUsage);
+  /** A job's last 7 days, in words, once usage is read. */
+  const week = (of: readonly string[]) => {
+    if (!usage) return undefined;
+    const counted = usage.jobs.filter((j) => of.includes(j.job));
+    return words.week(
+      counted.reduce((n, j) => n + j.runs, 0),
+      dollars(counted.reduce((n, j) => n + j.spend_micros, 0)),
+    );
+  };
+  const described = (hint: string | undefined, of: readonly string[]) =>
+    [hint, week(of)].filter(Boolean).join(" ") || undefined;
+  // The approval agent and the skill runner are never offered for housekeeping.
+  const offered = agents.filter((agent) => {
+    const job = jobs[agent.spec.name];
+    return !job || !ONE_JOB.has(job);
+  });
   const platform = agents.filter(platformAgent);
-  const workspace = agents.filter((agent) => !platformAgent(agent));
   const groups = [
-    { label: words.title, agents: platform },
-    { label: words.workspace, agents: workspace },
+    { label: words.title, agents: offered.filter(platformAgent) },
+    { label: words.workspace, agents: offered.filter((agent) => !platformAgent(agent)) },
   ];
   const roleOrder: readonly string[] = [words.coordinator, words.roles.approver];
   const platformRow = (agent: Revision) => {
@@ -160,7 +219,13 @@ export function WorkspaceAgentSettings({
     const name = agentShown(spec.name);
     const route: Route = { page: "agent", name: spec.name, tab: "model" };
     return (
-      <SettingsFormRow key={spec.name} id={id} label={role(agent)} link>
+      <SettingsFormRow
+        key={spec.name}
+        id={id}
+        label={role(agent)}
+        description={jobs[spec.name] === "approval" ? week(["approval"]) : undefined}
+        link
+      >
         <Button
           asChild
           variant="outline"
@@ -205,7 +270,7 @@ export function WorkspaceAgentSettings({
       {roleOrder.flatMap((name) =>
         platform.filter((agent) => role(agent) === name).map(platformRow),
       )}
-      {assignments.map(({ key, id, copy }) => {
+      {assignments.map(({ key, id, copy, jobs: counted, switched }) => {
         const control = `workspace-${id}-agent`;
         const configured = value[key];
         const rule = value.automation_rules?.[id];
@@ -214,60 +279,101 @@ export function WorkspaceAgentSettings({
           ...group,
           agents: group.agents.filter((agent) => eligible(agent, rule) || agent === current),
         }));
-        return (
-          <SettingsFormRow key={key} id={control} label={copy.label} description={copy.hint}>
-            <div className="min-w-0 rounded-md border border-input bg-aui-surface">
-              <Select
-                value={configured || "none:"}
-                disabled={!canEdit}
-                onValueChange={(name) => onSave({ [key]: name === "none:" ? "" : name })}
-              >
-                <SelectTrigger
-                  id={control}
-                  aria-describedby={`${control}-hint`}
-                  className="w-full min-w-0 rounded-b-none border-0 px-3 shadow-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg focus-visible:ring-0 dark:bg-transparent"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent align="start">
-                  <SelectItem value="none:">{copy.none}</SelectItem>
-                  {configured && !agents.some(({ spec }) => spec.name === configured) && (
-                    <SelectItem value={configured}>{configured}</SelectItem>
-                  )}
-                  {choices
-                    .filter((group) => group.agents.length > 0)
-                    .map((group) => (
-                      <SelectGroup key={group.label}>
-                        <SelectLabel>{group.label}</SelectLabel>
-                        {group.agents.map((agent) => (
-                          <SelectItem
-                            key={agent.spec.name}
-                            value={agent.spec.name}
-                            disabled={!eligible(agent, rule)}
-                          >
-                            <AgentMark name={agent.spec.name} size={16} />
-                            {agentShown(agent.spec.name)}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    ))}
-                </SelectContent>
-              </Select>
-              {current && !eligible(current, rule) && (
-                <p className="px-3 pb-2 text-aui-xs text-aui-muted">{words.assignmentPaused}</p>
-              )}
-              <Requirements
-                key={JSON.stringify(rule)}
+        const picker = (
+          <div className="min-w-0 rounded-md border border-input bg-aui-surface">
+            <Select
+              value={configured || "none:"}
+              disabled={!canEdit}
+              onValueChange={(name) => onSave({ [key]: name === "none:" ? "" : name })}
+            >
+              <SelectTrigger
                 id={control}
-                saved={rule}
-                agent={current}
-                canEdit={canEdit}
-                onSave={(next) =>
-                  onSave({ automation_rules: { ...value.automation_rules, [id]: next } })
-                }
+                aria-describedby={switched ? undefined : `${control}-hint`}
+                className="w-full min-w-0 rounded-b-none border-0 px-3 shadow-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg focus-visible:ring-0 dark:bg-transparent"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="start">
+                {/* A switch turns a job off; Session naming is Automatic without an agent. */}
+                {!switched && <SelectItem value="none:">{copy.none}</SelectItem>}
+                {configured && !agents.some(({ spec }) => spec.name === configured) && (
+                  <SelectItem value={configured}>{configured}</SelectItem>
+                )}
+                {choices
+                  .filter((group) => group.agents.length > 0)
+                  .map((group) => (
+                    <SelectGroup key={group.label}>
+                      <SelectLabel>{group.label}</SelectLabel>
+                      {group.agents.map((agent) => (
+                        <SelectItem
+                          key={agent.spec.name}
+                          value={agent.spec.name}
+                          disabled={!eligible(agent, rule)}
+                        >
+                          <AgentMark name={agent.spec.name} size={16} />
+                          {agentShown(agent.spec.name)}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  ))}
+              </SelectContent>
+            </Select>
+            {current && !eligible(current, rule) && (
+              <p className="px-3 pb-2 text-aui-xs text-aui-muted">{words.assignmentPaused}</p>
+            )}
+            <Requirements
+              key={JSON.stringify(rule)}
+              id={control}
+              saved={rule}
+              agent={current}
+              canEdit={canEdit}
+              onSave={(next) =>
+                onSave({ automation_rules: { ...value.automation_rules, [id]: next } })
+              }
+            />
+          </div>
+        );
+        if (!switched)
+          return (
+            <SettingsFormRow
+              key={key}
+              id={control}
+              label={copy.label}
+              description={described(copy.hint, counted)}
+            >
+              {picker}
+            </SettingsFormRow>
+          );
+        // Turning the job on chooses the housekeeper, else the first agent that may do it.
+        const eligibleNow = choices
+          .flatMap((group) => group.agents)
+          .filter((a) => eligible(a, rule));
+        const preset =
+          eligibleNow.find((agent) => jobs[agent.spec.name] === "housekeeper") ?? eligibleNow[0];
+        const on = !!configured;
+        const toggle = `workspace-${id}-on`;
+        return (
+          <Fragment key={key}>
+            <SettingsFormRow
+              id={toggle}
+              label={copy.label}
+              description={described(copy.hint, counted)}
+              compact
+            >
+              <Switch
+                id={toggle}
+                aria-describedby={`${toggle}-hint`}
+                checked={on}
+                disabled={!canEdit || (!on && !preset)}
+                onCheckedChange={(next) => onSave({ [key]: next ? (preset?.spec.name ?? "") : "" })}
               />
-            </div>
-          </SettingsFormRow>
+            </SettingsFormRow>
+            {on && (
+              <SettingsFormRow id={control} label={words.agentFor(copy.label)}>
+                {picker}
+              </SettingsFormRow>
+            )}
+          </Fragment>
         );
       })}
       {value.memory_agent && (

@@ -1,6 +1,7 @@
 import { type AnswerRequest, answerPath } from "@humagen/adapter/question";
 import type {
   AgentHome,
+  AgentJob,
   AgentLook,
   AgentLookView,
   AgentReadiness,
@@ -1380,6 +1381,8 @@ export const api = {
       looks?: Record<string, AgentLook>;
       /** The agents the builder's tools may not change, which Agent > Evals offers no Draft a Fix. */
       protected?: string[];
+      /** Each agent's job (agentJobs.ts). */
+      jobs?: Record<string, AgentJob>;
     }>("GET", "/api/agents"),
   /** How an agent looks, its color, the colors others hold, and every choice. */
   agentLook: (name: string) =>
@@ -2526,6 +2529,8 @@ export interface ThreadPage {
   sessionAgents?: string[];
   specialists?: AgentSession["children"];
   whoAnswers?: AgentSession["who_answers"];
+  /** Who coordinates the session, and where that is set. */
+  coordinator?: AgentSession["coordinator"];
 }
 
 export type ThreadRule =

@@ -36,6 +36,7 @@ import {
   SkeletonRows,
   textLink,
 } from "./ui.tsx";
+import { preferredWorker, workers } from "./workers.ts";
 
 /** In UTC, because that is the zone the expression is written in. */
 function when(iso: string): string {
@@ -145,7 +146,12 @@ export function ScheduleForm({
     };
   }, []);
   const set = (patch: Partial<Schedule>) => setDraft((d) => ({ ...d, ...patch }));
-  const agent = draft.agent || agents[0]?.spec.name || "";
+  // A platform role takes no work: it is never offered, nor chosen first,
+  // and one a schedule already names stays shown so it can be changed.
+  const names = agents.map((a) => a.spec.name);
+  const offered = workers(names);
+  if (draft.agent && !offered.includes(draft.agent)) offered.unshift(draft.agent);
+  const agent = draft.agent || preferredWorker(names);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -184,7 +190,7 @@ export function ScheduleForm({
           <Menu
             label="Agent"
             value={agent}
-            options={agentOptions(agents.map((a) => a.spec.name))}
+            options={agentOptions(offered)}
             onChange={(next) => set({ agent: next })}
           />
         </Label>

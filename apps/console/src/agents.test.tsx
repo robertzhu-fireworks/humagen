@@ -236,7 +236,7 @@ test("a call policy reads as a sentence about who may call and who approves", ()
   );
 });
 
-test("the directory keeps empty and populated statistics in the same three fields", () => {
+test("the directory folds the last day into one cell: its runs, the share that succeeded and spend, else No runs", () => {
   const group: Group = {
     name: writer.spec.name,
     runs: 4,
@@ -252,6 +252,13 @@ test("the directory keeps empty and populated statistics in the same three field
     handoffs_out: 0,
     p50_ms: 2000,
     p95_ms: 3000,
+    usage: {
+      model_calls: 4,
+      tokens: 900,
+      spend: 120_000,
+      unpriced_calls: 0,
+      other_currency_runs: 0,
+    },
   };
   const directory = (stats: Map<string, Group>) =>
     renderToStaticMarkup(
@@ -267,29 +274,24 @@ test("the directory keeps empty and populated statistics in the same three field
   const empty = directory(new Map());
   const active = directory(new Map([[writer.spec.name, group]]));
   const cells = (html: string) => {
-    const body = /<tbody>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? "";
+    const body = /<tbody[^>]*>([\s\S]*?)<\/tbody>/.exec(html)?.[1] ?? "";
     return [...body.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => text(m[1]!).trim());
   };
   for (const html of [empty, active]) {
     const headings = [...html.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)].map((m) =>
       text(m[1]!).trim(),
     );
-    assert.deepEqual(headings, ["Agent", "Working", "Waiting", "Runs (24h)", "Success", "Median"]);
-    assert.equal((html.match(/<th\b[^>]*scope="col"/g) ?? []).length, 6);
+    // Health and Manager come with the operational reads; the last day is one cell, never five.
+    assert.deepEqual(headings, ["Agent", "Last 24h"]);
     assert.equal(cells(html).length, headings.length, "every row aligns with the same columns");
-    // Every agent reads alike: no Built in tag and no model column; the store says where one came from.
-    assert.match(cells(html)[0]!, /^humagen-writer\s*Writes a document\./);
-    assert.doesNotMatch(html, /Built in/);
-    assert.match(html, /<p[^>]*class="truncate[^"]*">Writes a document\.<\/p>/);
-    assert.doesNotMatch(html, /title="Writes a document\."/);
-    assert.doesNotMatch(
-      html,
-      /Lives in|Members of|Private|Built in, read only|No runs in the last/,
-    );
+    // The shown name, not the handle, and no description, tooltip or dashes.
+    assert.equal(cells(html)[0], "Humagen Writer");
+    assert.doesNotMatch(html, /Built in|Writes a document|title="|–/);
+    assert.doesNotMatch(html, /Lives in|Members of|Private|No runs in the last/);
     assert.doesNotMatch(html, /humagen-tape|humagen-stroke/);
   }
-  assert.deepEqual(cells(empty).slice(-3), ["–", "–", "–"]);
-  assert.deepEqual(cells(active).slice(-3), ["4", "75%", "2.0s"]);
+  assert.equal(cells(empty)[1], "No runs");
+  assert.equal(cells(active)[1], "4 runs 75% succeeded $0.12");
 });
 
 test("the directory tags an agent with who sees it: Private, or the members of its project", () => {
@@ -307,7 +309,7 @@ test("the directory tags an agent with who sees it: Private, or the members of i
     />,
   );
   const row = (name: string) =>
-    text(html.split("<tr").find((r) => r.includes(`>${name}</button>`)) ?? "");
+    text(html.split("<tr").find((r) => r.includes(`href="/agents/${name}/prompt"`)) ?? "");
   assert.match(row("shared"), /Members of Field/);
   assert.match(row("mine"), /Private/);
   assert.doesNotMatch(row("everyone"), /Members of|Private|Workspace/);

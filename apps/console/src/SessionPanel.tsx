@@ -20,8 +20,8 @@ import { Inspector } from "@humagen/web";
 import { type ReactNode, useEffect, useState } from "react";
 import type { Run } from "./adapter.ts";
 import { SessionBackground } from "./Background.tsx";
-import { agentShown, workspaceCoordinator } from "./branding.ts";
-import { Reference } from "./cards.tsx";
+import { agentShown } from "./branding.ts";
+import { Reference, Tag } from "./cards.tsx";
 import { guidanceOf, RepositoryGuidance, type RunGuidance } from "./RepositoryGuidance.tsx";
 import { AgentCallLane } from "./ResponseActivity.tsx";
 import { OriginMark } from "./refChips.tsx";
@@ -212,6 +212,21 @@ function titleOf(view: View): string {
 }
 
 /**
+ * Where the agent that coordinates a session is set, in words: the session
+ * itself, the app it came through, a project's default or the workspace's,
+ * or none, so the entry agent answers. Undefined for a place it does not know.
+ */
+export function coordinatorFrom(from: string): string | undefined {
+  const words = defaultCopy.workbench.coordination.from;
+  if (from === "thread") return words.thread;
+  if (from === "client") return words.client;
+  if (from === "entry") return words.entry;
+  if (from === "project:~") return words.workspace;
+  if (from.startsWith("project:")) return words.project;
+  return undefined;
+}
+
+/**
  * Details as the workbench's first tab: the same rows, with what a row
  * opened named above its Back, since the pane's header names the tab.
  */
@@ -228,21 +243,28 @@ export function DetailsTab({
   chosen,
   handoff,
   specialists,
+  coordinator,
 }: WorkbenchTabProps) {
   const [view, setView] = useState<View>({ kind: "summary" });
-  const coordinator = workspaceCoordinator();
   const coordination = defaultCopy.workbench.coordination;
+  // Who answers the session, as the session's view says (RFC 0019): nobody
+  // is shown in its place when the view names nobody.
+  const from = coordinator && coordinatorFrom(coordinator.from);
   return (
     <>
-      {view.kind === "summary" && (
+      {view.kind === "summary" && (coordinator || !!specialists?.length || handoff) && (
         <section className="mb-4 border-b border-aui-border pb-3" aria-label={coordination.title}>
           <h3 className="mb-2 font-medium text-aui-sm text-aui-fg">{coordination.title}</h3>
-          <div className="flex items-center gap-2 text-aui-sm text-aui-fg">
-            <AgentMark name={coordinator} size={18} />
-            <span>{agentShown(coordinator)}</span>
-            <span className="text-aui-xs text-aui-muted">{coordination.default}</span>
-          </div>
-          <p className="mt-2 text-aui-xs text-aui-muted">{coordination.hint}</p>
+          {coordinator && (
+            <>
+              <div className="flex min-w-0 items-center gap-2 text-aui-sm text-aui-fg">
+                <AgentMark name={coordinator.agent} size={18} />
+                <span className="min-w-0 truncate">{agentShown(coordinator.agent)}</span>
+                {from && <Tag>{from}</Tag>}
+              </div>
+              <p className="mt-2 text-aui-xs text-aui-muted">{coordination.hint}</p>
+            </>
+          )}
           {!!specialists?.length && (
             <div className="mt-3">
               <p className="text-aui-xs text-aui-muted">{coordination.specialists}</p>

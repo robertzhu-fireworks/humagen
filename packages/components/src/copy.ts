@@ -140,6 +140,10 @@ export const defaultCopy = {
     },
     follow: (what: string) => `App default (${what})`,
     noAgent: "No agent",
+    /** Automatic review is on, and the store package of the agent that reviews is not installed. */
+    notInstalled: (pkg: string) => `${pkg} not installed`,
+    /** Opens that package in the Store, where Install adds it. */
+    install: (pkg: string) => `Install ${pkg}`,
     readable: "Readable",
     ownRuns: "Own runs only",
     preview: {
@@ -655,6 +659,35 @@ export const defaultCopy = {
     lastRun: "Open Last Run",
     /** Opens the agent network at this agent's handoffs. */
     handoffs: "Open Handoffs",
+    /** The Agents table (RFC 0019): each agent's job, health, last day and manager. */
+    table: {
+      agent: "Agent",
+      health: "Health",
+      day: "Last 24h",
+      manager: "Manager",
+      /** An agent's job, a Tag beside its name. The workspace's own agents carry none. */
+      jobs: {
+        coordinator: "Coordinator",
+        approval: "Approval",
+        housekeeper: "Housekeeper",
+        skill_runner: "Skill runner",
+        specialist: "Specialist",
+      },
+      /** Answers rated down with a reason that wait on Agent > Evals. */
+      flagged: (n: number, more = false) => `${n}${more ? "+" : ""} flagged`,
+      /** Health that could not be read, which is never healthy. */
+      unknown: "Unknown",
+      runs: (n: number) => (n === 1 ? "1 run" : `${n} runs`),
+      succeeded: (percent: number) => `${percent}% succeeded`,
+      working: (n: number) => `${n} working`,
+      waiting: (n: number) => `${n} waiting`,
+      /** No run in the last day: when it last ran, in words. */
+      lastRan: (when: string) => `Last ran ${when}`,
+      noRuns: "No runs",
+      noManager: "None",
+      empty: "No agents yet",
+      noMatch: (query: string) => `No agent matches “${query}”.`,
+    },
     states: {
       ready: "Ready",
       working: "Working",
@@ -848,7 +881,13 @@ export const defaultCopy = {
         "architect-reviewer": "Architecture review",
         "qa-reviewer": "QA review",
         "skill-runner": "Skills",
+        housekeeper: "Housekeeping",
       },
+      /** The row under a job a switch turned on: which agent does it. */
+      agentFor: (job: string) => `${job} agent`,
+      /** What a job started and spent over the last 7 days (RFC 0019). */
+      week: (runs: number, spend: string) =>
+        `${runs} ${runs === 1 ? "run" : "runs"} and ${spend} in the last 7 days.`,
       requirements: "Agent requirements",
       requireInstructions: "Require agent instructions",
       requiredTools: "Required tool names",
@@ -860,7 +899,8 @@ export const defaultCopy = {
       naming: {
         label: "Session naming",
         hint: "Names a session after its first turn.",
-        none: "No agent",
+        /** Every session is named on small models when no agent is chosen. */
+        none: "Automatic",
       },
       memory: { label: "Memory", hint: "Proposes notes after a turn.", none: "No agent" },
       triage: {
@@ -6079,6 +6119,14 @@ export const defaultCopy = {
       default: "Workspace default",
       hint: "Gathers context for untagged requests and calls the specialists it needs.",
       specialists: "Specialist threads",
+      /** Where the agent that answers the session is set, a Tag beside it (RFC 0019). */
+      from: {
+        thread: "This session",
+        client: "App default",
+        project: "Project default",
+        workspace: "Workspace default",
+        entry: "Built-in",
+      },
     },
     tab: {
       details: "Details",

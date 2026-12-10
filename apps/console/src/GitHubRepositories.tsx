@@ -12,12 +12,13 @@ import type {
   GitHubRepositories as Repositories,
   RepositorySkillImport,
 } from "../../../packages/client/src/generated/types.ts";
-import { api, type Client, call } from "./api.ts";
-import { Tag } from "./cards.tsx";
+import { api, type Client, call, type StorePackage } from "./api.ts";
+import { follow, Pill, Tag } from "./cards.tsx";
 import { DataTable } from "./DataTable.tsx";
 import { type ImportProject, RepositoryGuidancePreview } from "./RepositoryGuidancePreview.tsx";
 import { href, type Route } from "./route.ts";
 import { button, card, field, Label, Page, Problem, primary, SkeletonRows, Switch } from "./ui.tsx";
+import { readWorkers, workers } from "./workers.ts";
 
 const words = defaultCopy.githubRepos;
 
@@ -222,6 +223,14 @@ function RepositoryList({
   );
 }
 
+/**
+ * The store package an agent comes from, when the workspace has not
+ * installed it: automatic review with such an agent reviews nothing.
+ */
+function missingPackage(packages: StorePackage[] | null, agent: string) {
+  return packages?.find((p) => p.agents.some((a) => a.name === agent && !a.installed && !a.taken));
+}
+
 /** The agents a client may route to: every agent, or the ones it names. */
 function routable(c: Client | null, all: string[]): string[] {
   if (!c) return [];
@@ -287,14 +296,26 @@ function RepositorySettings({
   useEffect(() => {
     if (!canWrite) return;
     let live = true;
-    api
-      .agents()
-      .then((list) => live && setAgents(list.map((r) => r.spec.name)))
+    // A platform role takes no work, so a repository's agent is never one.
+    readWorkers()
+      .then((names) => live && setAgents(names))
       .catch(() => live && setAgents([]));
     return () => {
       live = false;
     };
   }, [canWrite]);
+  // Which store packages the workspace has, to say when the agent that reviews is missing.
+  const [packages, setPackages] = useState<StorePackage[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    api
+      .storePackages()
+      .then((all) => live && setPackages(all))
+      .catch(() => live && setPackages(null));
+    return () => {
+      live = false;
+    };
+  }, []);
   const list: Route = { page: "repositories", client };
   const act = async (fn: () => Promise<GitHubRepository>, done: string) => {
     if (busy) return;
@@ -335,7 +356,15 @@ function RepositorySettings({
     if (!view?.settings) return;
     void act(() => repos.reset(client, repo, view.version), words.form.wasReset);
   };
-  const choices = routable(app, agents);
+  const choices = workers(routable(app, agents));
+  // Automatic review is on here, as the form stands, while the agent that
+  // reviews is a store agent the workspace has not installed (RFC 0019).
+  const reviewing = review
+    ? review !== "off"
+    : !!view && reviewOf(defaults?.auto_review ?? view.auto_review) !== "off";
+  const reviewer = agent || defaults?.agent || view?.agent || "";
+  const missing = reviewing && reviewer ? missingPackage(packages, reviewer) : undefined;
+  const store: Route = { page: "agent-store", package: missing?.name };
   // Other apps that keep this repository to its own runs: then it is kept in
   // the whole workspace, whatever this app's switch says.
   const others = (view?.kept_by ?? []).filter((name) => name !== app?.name);
@@ -407,6 +436,20 @@ function RepositorySettings({
                 </select>
               </Label>
             </div>
+            {missing && (
+              <div className="flex flex-wrap items-center gap-3">
+                <Pill tone="warn">{words.notInstalled(missing.title)}</Pill>
+                {canWrite && (
+                  <a
+                    href={href(store)}
+                    onClick={(event) => follow(event, () => onNavigate(store))}
+                    className={button}
+                  >
+                    {words.install(missing.title)}
+                  </a>
+                )}
+              </div>
+            )}
             <Label text={words.form.instructions}>
               <textarea
                 className={`${field} h-auto min-h-28 py-2 pointer-coarse:h-auto`}

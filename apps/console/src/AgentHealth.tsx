@@ -28,7 +28,8 @@ export function healthStatus(
   return health.passed < health.samples ? "needs_review" : "healthy";
 }
 
-const healthTone: Record<AgentEvaluationHealth["status"], Tone> = {
+/** The tone of a health Pill: untested is neutral, never a state. */
+export const healthTone: Record<AgentEvaluationHealth["status"], Tone> = {
   untested: "neutral",
   healthy: "ok",
   needs_review: "warn",

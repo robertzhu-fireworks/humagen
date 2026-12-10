@@ -1,0 +1,495 @@
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import { defaultCopy } from "@humagen/components";
+import { ListChecksIcon, WebSurface } from "@humagen/renderweb";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type {
+  AgentEvaluationHealth,
+  GitHubRepository,
+  StorePackage,
+} from "../../../packages/client/src/generated/types.ts";
+import { Agents } from "./Agents.tsx";
+import { type AgentJob, keepCrew } from "./agentJobs.ts";
+import type { Client, Group, Revision, Settings } from "./api.ts";
+import { stubFetch } from "./dom.ts";
+import { GitHubRepositories } from "./GitHubRepositories.tsx";
+import { GitHubRules } from "./GitHubRules.tsx";
+import { InstalledClientSetup } from "./InstalledClientSetup.tsx";
+import type { Route } from "./route.ts";
+import { ScheduleForm } from "./Schedules.tsx";
+import { coordinatorFrom, DetailsTab } from "./SessionPanel.tsx";
+import { SessionHandoff } from "./WhoAnswers.tsx";
+import { SessionWorkbench } from "./Workbench.tsx";
+import { WorkspaceAgentSettings } from "./WorkspaceAgentSettings.tsx";
+
+// RFC 0019 slice 4 in the console: the Agents table, the pickers, Agent
+// assignments, Who coordinates and the repository's Review warning.
+
+const table = defaultCopy.agentOperations.table;
+const assignments = defaultCopy.preferences.platformAgents;
+
+let net: ReturnType<typeof stubFetch> | undefined;
+afterEach(() => {
+  cleanup();
+  net?.restore();
+  net = undefined;
+  keepCrew({ jobs: {} });
+  keepCrew({ fallback: "" });
+});
+
+const agent = (name: string, pkg?: string, extra: Partial<Revision["spec"]> = {}): Revision => ({
+  rev: 1,
+  spec: {
+    name,
+    description: `${name} does its job.`,
+    provider: "offline",
+    model: "offline",
+    system_prompt: "Do it.",
+    access: { spawn: [] },
+    ...extra,
+  },
+  created_at: "2026-12-01T00:00:00Z",
+  created_by: "humagen",
+  hash: name,
+  ...(pkg ? { package: { name: pkg, version: "v1", latest: "v1" } } : {}),
+});
+
+/** A workspace's crew, each with its job as GET /api/agents marks it. */
+const crew: [Revision, AgentJob][] = [
+  [agent("humagen", "humagen/entry"), "coordinator"],
+  [agent("approver", "humagen/system"), "approval"],
+  [agent("housekeeper", "humagen/system"), "housekeeper"],
+  [agent("skill-runner", "humagen/review"), "skill_runner"],
+  [agent("humagen-writer", "humagen/core"), "specialist"],
+  [agent("field-notes"), "custom"],
+];
+const agents = crew.map(([r]) => r);
+const jobs = Object.fromEntries(crew.map(([r, job]) => [r.spec.name, job]));
+const roles = ["approver", "housekeeper", "skill-runner"];
+
+const untested = (name: string): AgentEvaluationHealth => ({
+  agent: name,
+  status: "untested",
+  samples: 0,
+  passed: 0,
+  pass_rate: 0,
+  results: [],
+  flagged: 0,
+});
+
+/** The row that opens an agent, by its handle. */
+const rowOf = (name: string) =>
+  document.querySelector(`a[href="/agents/${name}/prompt"]`)?.closest("tr") ?? null;
+
+test("Agents tags each agent's job, and the workspace's own carries none", async () => {
+  keepCrew({ jobs });
+  net = stubFetch({
+    "GET /api/agent-roster": () => ({ controls: {}, window_days: 31 }),
+    ...Object.fromEntries(
+      agents.map((a) => [`GET /api/agents/${a.spec.name}/health`, () => untested(a.spec.name)]),
+    ),
+  });
+  render(
+    <Agents
+      operational
+      agents={agents}
+      stats={new Map()}
+      canWrite
+      onOpen={() => {}}
+      onNew={() => {}}
+    />,
+  );
+  await waitFor(() => assert.ok(rowOf("field-notes")));
+  const tags = (name: string) =>
+    [...(rowOf(name)?.querySelectorAll("a span.rounded-full") ?? [])].map((t) => t.textContent);
+  assert.deepEqual(tags("humagen"), [table.jobs.coordinator]);
+  assert.deepEqual(tags("approver"), [table.jobs.approval]);
+  assert.deepEqual(tags("housekeeper"), [table.jobs.housekeeper]);
+  assert.deepEqual(tags("skill-runner"), [table.jobs.skill_runner]);
+  assert.deepEqual(tags("humagen-writer"), [table.jobs.specialist]);
+  assert.deepEqual(tags("field-notes"), []);
+  // Names are shown names, never handles.
+  assert.ok(screen.getByRole("link", { name: /^Humagen Writer/ }));
+});
+
+test("Agents shows a Health Pill on every row, the flagged count, the last day in one cell and the manager", async () => {
+  keepCrew({ jobs });
+  const writer = "humagen-writer";
+  const day: Group = {
+    name: writer,
+    runs: 3,
+    completed: 2,
+    failed: 1,
+    stopped: 0,
+    active: 0,
+    completed_alone: 2,
+    needed_person: 0,
+    human_help_unknown: 0,
+    step_limited: 0,
+    avg_ms: 1000,
+    handoffs_out: 0,
+    p50_ms: 1000,
+    p95_ms: 2000,
+    usage: {
+      model_calls: 3,
+      tokens: 100,
+      spend: 40_000,
+      unpriced_calls: 0,
+      other_currency_runs: 0,
+    },
+  };
+  net = stubFetch({
+    "GET /api/agent-roster": () => ({
+      controls: {
+        [writer]: { paused: false, version: 1, manager: "ada", manager_name: "Ada Lovelace" },
+        "field-notes": {
+          paused: false,
+          version: 1,
+          last_run_at: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+        },
+      },
+      window_days: 31,
+    }),
+    ...Object.fromEntries(
+      agents.map((a) => [`GET /api/agents/${a.spec.name}/health`, () => untested(a.spec.name)]),
+    ),
+    [`GET /api/agents/${writer}/health`]: () => ({
+      ...untested(writer),
+      status: "needs_review",
+      samples: 4,
+      passed: 2,
+      pass_rate: 50,
+      flagged: 2,
+    }),
+    // A health that cannot be read is Unknown, never healthy.
+    "GET /api/agents/approver/health": () => new Response("{}", { status: 500 }),
+  });
+  render(
+    <Agents
+      operational
+      agents={agents}
+      stats={new Map([[writer, day]])}
+      canWrite
+      onOpen={() => {}}
+      onNew={() => {}}
+    />,
+  );
+  const health = defaultCopy.agentHealth.status;
+  await waitFor(() => {
+    // Every row has its Pill once its health is read.
+    for (const a of agents) assert.equal(rowOf(a.spec.name)?.querySelector(".aui-skeleton"), null);
+  });
+  assert.match(rowOf(writer)?.textContent ?? "", new RegExp(`${health.needs_review} 50%`));
+  assert.match(rowOf("approver")?.textContent ?? "", new RegExp(table.unknown));
+  assert.match(rowOf("field-notes")?.textContent ?? "", new RegExp(health.untested));
+  const flagged = within(rowOf(writer)!).getByRole("link", { name: table.flagged(2) });
+  assert.equal(flagged.getAttribute("href"), `/agents/${writer}/evals`);
+  // The last day is one cell: its runs, the share that succeeded and spend.
+  assert.match(rowOf(writer)?.textContent ?? "", /3 runs67% succeeded\$0\.04/);
+  // With no run today, when it last ran; with none known, No runs. Never a dash.
+  assert.match(rowOf("field-notes")?.textContent ?? "", /Last ran 3 days ago/);
+  assert.match(rowOf("humagen")?.textContent ?? "", new RegExp(table.noRuns));
+  assert.doesNotMatch(document.querySelector("table")?.textContent ?? "", /–/);
+  // Who looks after it, else None.
+  await waitFor(() => assert.match(rowOf(writer)?.textContent ?? "", /Ada Lovelace/));
+  assert.match(rowOf("humagen")?.textContent ?? "", new RegExp(`${table.noManager}$`));
+  const headings = [...document.querySelectorAll("th")].map((th) => th.textContent);
+  assert.deepEqual(headings, [table.agent, table.health, table.day, table.manager]);
+});
+
+test("the schedule form offers no platform role and starts on the workspace default, else the entry agent", async () => {
+  keepCrew({ jobs });
+  keepCrew({ fallback: "field-notes" });
+  net = stubFetch({
+    "GET /api/clients": () => ({ clients: [], caps: { max: 10, max_per_surface: 10 } }),
+    "POST /api/schedules": (body) => body,
+  });
+  const form = render(
+    <ScheduleForm agents={agents} projects={[]} onClose={() => {}} onSaved={() => {}} />,
+  );
+  const menu = screen.getByRole("button", { name: "Agent: field-notes" });
+  fireEvent.click(menu);
+  const offered = within(await screen.findByRole("listbox", { name: "Agent" }))
+    .getAllByRole("option")
+    .map((o) => o.textContent);
+  assert.deepEqual(offered, ["humagen", "humagen-writer", "field-notes"]);
+  form.unmount();
+  // No workspace default: the entry agent, never the approval agent first by name.
+  keepCrew({ fallback: "" });
+  render(<ScheduleForm agents={agents} projects={[]} onClose={() => {}} onSaved={() => {}} />);
+  assert.ok(screen.getByRole("button", { name: "Agent: humagen" }));
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "daily" } });
+  fireEvent.change(screen.getByLabelText("What to ask"), { target: { value: "Sum up." } });
+  fireEvent.click(screen.getByRole("button", { name: "Create Schedule" }));
+  await waitFor(() =>
+    assert.equal(
+      (net?.seen.find((r) => r.method === "POST")?.body as { agent: string } | undefined)?.agent,
+      "humagen",
+    ),
+  );
+});
+
+test("a GitHub rule, a session's handoff and a client's default never offer a platform role", async () => {
+  keepCrew({ jobs: {} });
+  keepCrew({ fallback: "field-notes" });
+  net = stubFetch({
+    "GET /api/agents": () => ({ agents, jobs }),
+    "GET /api/projects": () => ({ projects: [] }),
+  });
+  const client = {
+    id: "gh",
+    name: "GitHub",
+    surface: "github",
+    agents: ["*"],
+    default_agent: "humagen",
+    enabled: true,
+    github: { automations: [] },
+  } as unknown as Client;
+  render(<GitHubRules client={client} canWrite onChanged={() => {}} />);
+  // The jobs come with the list the rules read.
+  await waitFor(() =>
+    assert.equal(
+      net?.seen.some((r) => r.path === "/api/agents"),
+      true,
+    ),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Add Rule" }));
+  const pick = (await screen.findByLabelText("Agent")) as HTMLSelectElement;
+  await waitFor(() => assert.ok([...pick.options].some((o) => o.value === "field-notes")));
+  assert.deepEqual(
+    [...pick.options].map((o) => o.value),
+    ["humagen", "humagen-writer", "field-notes"],
+  );
+  assert.equal(pick.value, "field-notes", "the workspace default is chosen first");
+  cleanup();
+
+  render(
+    <SessionHandoff
+      thread="s_1"
+      agent="humagen"
+      agents={agents.map((a) => ({ name: a.spec.name }))}
+      onHandedOff={() => {}}
+    />,
+  );
+  const handTo = [...document.querySelectorAll("[data-hand-to]")].map((b) =>
+    b.getAttribute("data-hand-to"),
+  );
+  assert.deepEqual(handTo, ["humagen-writer", "field-notes"]);
+  cleanup();
+
+  render(<InstalledClientSetup client={{ ...client, default_agent: "" }} onChanged={() => {}} />);
+  const defaults = (await screen.findByLabelText("Default agent")) as HTMLSelectElement;
+  await waitFor(() => assert.equal(defaults.disabled, false));
+  const named = [...defaults.options].map((o) => o.value);
+  for (const role of roles) assert.ok(!named.includes(role), `${role} is not offered`);
+  assert.ok(named.includes("field-notes"));
+});
+
+const settings: Settings = {
+  history: "recent",
+  history_limit: 20000,
+  title_agent: "",
+  memory_agent: "",
+  triage_agent: "",
+  memory_auto_approve: false,
+  router: { enabled: false, provider: "", model: "" },
+};
+
+const week = {
+  housekeeping: {
+    daily_runs: 2000,
+    daily_spend_micros: 5_000_000,
+    today_runs: 3,
+    today_spend_micros: 1_000,
+    jobs: [
+      { job: "naming", runs: 40, spend_micros: 20_000, capped: true },
+      { job: "memory", runs: 2, spend_micros: 10_000, capped: true },
+      { job: "summaries", runs: 1, spend_micros: 5_000, capped: true },
+      { job: "approval", runs: 6, spend_micros: 30_000, capped: true },
+      { job: "triage", runs: 0, spend_micros: 0, capped: false },
+    ],
+  },
+  scopes: [],
+};
+
+test("Agent assignments: naming reads Automatic, each job says its week, and turning on Memory or triage chooses the housekeeper", async () => {
+  keepCrew({ jobs });
+  net = stubFetch({ "GET /api/usage": () => week });
+  const saved: Partial<Settings>[] = [];
+  const view = render(
+    <WorkspaceAgentSettings
+      agents={agents}
+      value={settings}
+      canEdit
+      canReadUsage
+      onSave={(patch) => saved.push(patch)}
+    />,
+  );
+  const naming = screen.getByRole("combobox", { name: assignments.naming.label });
+  assert.equal(naming.textContent, assignments.naming.none);
+  assert.equal(assignments.naming.none, "Automatic");
+  // Each job's runs and spend over 7 days; the memory agent's summaries count with its notes.
+  await screen.findByText(`${assignments.naming.hint} ${assignments.week(40, "$0.02")}`);
+  assert.ok(screen.getByText(`${assignments.memory.hint} ${assignments.week(3, "$0.02")}`));
+  assert.ok(screen.getByText(`${assignments.triage.hint} ${assignments.week(0, "$0.00")}`));
+  assert.ok(screen.getByText(assignments.week(6, "$0.03")), "the approval agent's decisions");
+  // Memory and triage are off, each a switch; turning one on chooses the housekeeper.
+  const memory = screen.getByRole("switch", { name: assignments.memory.label });
+  assert.equal(memory.getAttribute("aria-checked"), "false");
+  assert.equal(screen.queryByRole("combobox", { name: assignments.agentFor("Memory") }), null);
+  fireEvent.click(memory);
+  fireEvent.click(screen.getByRole("switch", { name: assignments.triage.label }));
+  assert.deepEqual(saved.slice(), [
+    { memory_agent: "housekeeper" },
+    { triage_agent: "housekeeper" },
+  ]);
+  // On, the row says which agent does it, and Off turns it off.
+  view.rerender(
+    <WorkspaceAgentSettings
+      agents={agents}
+      value={{ ...settings, memory_agent: "housekeeper" }}
+      canEdit
+      canReadUsage
+      onSave={(patch) => saved.push(patch)}
+    />,
+  );
+  const memoryAgent = screen.getByRole("combobox", { name: assignments.agentFor("Memory") });
+  assert.equal(memoryAgent.textContent, "Housekeeper");
+  fireEvent.click(screen.getByRole("switch", { name: assignments.memory.label }));
+  assert.deepEqual(saved.at(-1), { memory_agent: "" });
+  // The approval agent and the skill runner do one job each: never offered for housekeeping.
+  fireEvent.keyDown(naming, { key: "ArrowDown" });
+  const options = (await screen.findAllByRole("option")).map((o) => o.textContent);
+  assert.ok(options.includes("Housekeeper"));
+  assert.ok(options.includes("Field Notes"));
+  assert.ok(!options.includes("Approver"));
+  assert.ok(!options.includes("Skill Runner"));
+});
+
+test("Who coordinates names the agent that answers the session and where that is set", () => {
+  const from = defaultCopy.workbench.coordination.from;
+  assert.equal(coordinatorFrom("thread"), from.thread);
+  assert.equal(coordinatorFrom("client"), from.client);
+  assert.equal(coordinatorFrom("project:Field"), from.project);
+  assert.equal(coordinatorFrom("project:~"), from.workspace);
+  assert.equal(coordinatorFrom("entry"), from.entry);
+  assert.equal(coordinatorFrom("elsewhere"), undefined);
+  const details = (coordinator?: { agent: string; from: string }) =>
+    render(
+      <SessionWorkbench
+        runs={[]}
+        thread="s_coord"
+        view={{ panel: "details" }}
+        onView={() => {}}
+        onClose={() => {}}
+        coordinator={coordinator}
+        tabs={[
+          {
+            id: "details",
+            label: defaultCopy.workbench.tab.details,
+            icon: ListChecksIcon,
+            view: DetailsTab,
+          },
+        ]}
+      />,
+    );
+  details({ agent: "lead", from: "thread" });
+  const section = screen.getByRole("region", { name: defaultCopy.workbench.coordination.title });
+  assert.match(section.textContent ?? "", new RegExp(`Lead${from.thread}`));
+  // Not the entry agent from the branding: the session's own answer.
+  assert.doesNotMatch(section.textContent ?? "", /Humagen/);
+  cleanup();
+  details({ agent: "humagen", from: "project:~" });
+  assert.match(
+    screen.getByRole("region", { name: defaultCopy.workbench.coordination.title }).textContent ??
+      "",
+    new RegExp(from.workspace),
+  );
+  cleanup();
+  // Nobody coordinates: no agent is named in its place.
+  details(undefined);
+  assert.equal(
+    screen.queryByRole("region", { name: defaultCopy.workbench.coordination.title }),
+    null,
+  );
+});
+
+test("a repository with automatic review on warns when Review is not installed, and Install Review opens it in the Store", async () => {
+  const words = defaultCopy.githubRepos;
+  const on = { opened: true, pushes: false };
+  const repo: GitHubRepository = {
+    repository: "acme/api",
+    version: 0,
+    installed: true,
+    auto_review: on,
+    repo_context: {},
+    agent: "code-reviewer",
+    cross_surface_reads: true,
+  };
+  const review: StorePackage = {
+    name: "humagen/review",
+    title: "Review",
+    description: "Reviews pull requests.",
+    version: "v1",
+    installed: false,
+    missing: ["code-reviewer"],
+    agents: [
+      {
+        name: "code-reviewer",
+        description: "Leads reviews.",
+        installed: false,
+        customized: false,
+        update_available: false,
+        taken: false,
+        provider: "anthropic",
+        model: "claude",
+        fallbacks: [],
+        tools: [],
+        access: { spawn: [] },
+        surfaces: [],
+      } as unknown as StorePackage["agents"][number],
+    ],
+  };
+  net = stubFetch({
+    "GET /api/clients/gh/repositories": () => ({
+      repositories: [repo],
+      defaults: { auto_review: on, agent: "code-reviewer", repo_context: {} },
+      listed: true,
+    }),
+    "GET /api/clients/gh/repositories/acme/api": () => repo,
+    "GET /api/clients": () => ({
+      clients: [
+        {
+          id: "gh",
+          name: "GitHub",
+          surface: "github",
+          agents: ["*"],
+          default_agent: "code-reviewer",
+        },
+      ],
+      caps: { max: 10, max_per_surface: 10 },
+    }),
+    "GET /api/agents": () => ({ agents, jobs }),
+    "GET /api/store/packages": () => ({ packages: [review] }),
+  });
+  const opened: Route[] = [];
+  render(
+    <WebSurface>
+      <GitHubRepositories
+        client="gh"
+        repo="acme/api"
+        canWrite
+        onNavigate={(route) => opened.push(route)}
+      />
+    </WebSurface>,
+  );
+  assert.ok(await screen.findByText(words.notInstalled("Review")));
+  const install = screen.getByRole("link", { name: words.install("Review") });
+  assert.equal(install.getAttribute("href"), "/agent-store/humagen/review");
+  fireEvent.click(install);
+  assert.deepEqual(opened, [{ page: "agent-store", package: "humagen/review" }]);
+  // Automatic review off: nothing reviews, so nothing is missing.
+  fireEvent.change(screen.getByLabelText(words.form.review), { target: { value: "off" } });
+  await waitFor(() => assert.equal(screen.queryByText(words.notInstalled("Review")), null));
+  assert.equal(screen.queryByRole("link", { name: words.install("Review") }), null);
+});

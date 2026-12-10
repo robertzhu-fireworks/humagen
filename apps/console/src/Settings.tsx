@@ -381,6 +381,7 @@ export function Settings({
                     agents={agents}
                     value={workspace}
                     canEdit={canAdmin}
+                    canReadUsage={me.permissions.includes("billing:read")}
                     onSave={saveWorkspace}
                     onNavigate={onNavigate}
                   />

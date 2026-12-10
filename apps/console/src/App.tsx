@@ -4,6 +4,7 @@ import { Toaster } from "@humagen/renderweb/ui/sonner";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Run, RunEvent } from "./adapter.ts";
 import { agentHuePath, configureAgentHues, setAgentLooks } from "./agentHues.ts";
+import { keepCrew } from "./agentJobs.ts";
 import { drawAgentLooks } from "./agentLooks.ts";
 import {
   type Alert,
@@ -503,6 +504,7 @@ function Console({
         setAgentRead("ready");
         setBuiltin(r.builtin ?? []);
         setBuilderProtected(r.protected);
+        keepCrew({ jobs: r.jobs ?? {} });
         setHomes(r.homes ?? {});
         setEnabledIn(r.enabled_in ?? {});
       })
@@ -514,7 +516,10 @@ function Console({
     if (can("projects:read")) {
       api
         .projectAgents("")
-        .then((v) => setWorkspaceDefault(v.default ?? ""))
+        .then((v) => {
+          setWorkspaceDefault(v.default ?? "");
+          keepCrew({ fallback: v.default ?? "" });
+        })
         .catch(() => {});
     }
   }, [can]);

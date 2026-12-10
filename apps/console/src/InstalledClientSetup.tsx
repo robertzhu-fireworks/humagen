@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type Client } from "./api.ts";
 import { button, field, Label, Problem } from "./ui.tsx";
+import { readWorkers } from "./workers.ts";
 
 /** Native consent establishes identity; the administrator grants routing next. */
 export function InstalledClientSetup({
@@ -25,9 +26,10 @@ export function InstalledClientSetup({
   const [projects, setProjects] = useState<Awaited<ReturnType<typeof api.projects>>>([]);
   useEffect(() => {
     let active = true;
-    void Promise.allSettled([api.agents(), api.projects()]).then(([agents, places]) => {
+    // A platform role takes no work, so it is never offered as the default agent.
+    void Promise.allSettled([readWorkers(), api.projects()]).then(([agents, places]) => {
       if (!active) return;
-      if (agents.status === "fulfilled") setNames(agents.value.map((r) => r.spec.name));
+      if (agents.status === "fulfilled") setNames(agents.value);
       else setProblem("Agent choices could not be loaded. Reload before changing agent access.");
       if (places.status === "fulfilled") setProjects(places.value);
     });

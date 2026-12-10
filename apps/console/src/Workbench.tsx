@@ -56,6 +56,7 @@ export function SessionWorkbench({
   chosen,
   handoff,
   specialists,
+  coordinator,
   onAsk,
   loader,
   files,
@@ -81,6 +82,8 @@ export function SessionWorkbench({
   chosen?: { image?: string; repos?: string[] };
   handoff?: ReactNode;
   specialists?: readonly { id: string; agent: string }[];
+  /** Who coordinates the session, from the session's view. */
+  coordinator?: { agent: string; from: string };
   /** Puts words in the composer for the reader to send. */
   onAsk?: (text: string) => void;
   loader?: TraceLoader;
@@ -125,6 +128,7 @@ export function SessionWorkbench({
         chosen={chosen}
         handoff={handoff}
         specialists={specialists}
+        coordinator={coordinator}
         record={record}
         ask={canPost ? onAsk : undefined}
         expanded={expanded}

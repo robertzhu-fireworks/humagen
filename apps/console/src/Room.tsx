@@ -1990,6 +1990,7 @@ export function ThreadRoom({
                   onOpenWorkspace={(tab) => openPanel("workspace", openPane(shownView, tab))}
                   chosen={th.session}
                   specialists={page.specialists}
+                  coordinator={page.coordinator}
                   handoff={
                     hasSessionControls && posts && (started || owner) ? (
                       <SessionHandoff
