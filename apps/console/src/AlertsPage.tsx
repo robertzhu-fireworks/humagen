@@ -7,6 +7,8 @@ import { TriageDetail } from "./AlertTriage.tsx";
 import { alertSource, alertTitle } from "./alertWords.ts";
 import { type AlertRuleConfig, api } from "./api.ts";
 import { FilterSelect, follow } from "./cards.tsx";
+import { unreadBadge } from "./inbox.ts";
+import { transport } from "./mail.ts";
 import { href, type Route } from "./route.ts";
 import { AlertMark } from "./SessionCenter.tsx";
 import {
@@ -103,12 +105,24 @@ export function AlertsPage({
   canWrite,
   onChanged,
   tick,
+  updates,
+  signal,
 }: {
   route: Extract<Route, { page: "alerts" }>;
   go: (route: Route) => void;
   canWrite: boolean;
   onChanged: () => void;
   tick: unknown;
+  /**
+   * The Updates tab, for someone who reads the mailbox: results, files and
+   * mentions, drawn under these tabs, reporting its counts for the tab's own.
+   */
+  updates?: (
+    tabs: ReactNode,
+    onCounts: (counts: { unread: number; updates?: number }) => void,
+  ) => ReactNode;
+  /** Changes whenever the mailbox may have, so the Updates tab's count is read again. */
+  signal?: unknown;
 }) {
   const [rows, setRows] = useState<Alert[]>();
   const request = useRef(0);
@@ -128,6 +142,7 @@ export function AlertsPage({
   });
   const refresh = useCallback(() => {
     const generation = ++request.current;
+    if (route.tab === "updates") return;
     if (route.tab === "watching")
       api.alertRuleConfigs().then(
         (r) => {
@@ -243,21 +258,51 @@ export function AlertsPage({
   };
   const shown = (rows ?? []).filter((a) => !route.source || a.kind === route.source);
   const picked = shown.filter((a) => selected.has(a.id));
-  return (
-    <Page
-      title="Alerts"
-      tabs={
-        <Tabs
-          label="Alerts sections"
-          value={route.tab ?? "open"}
-          tabs={[
-            { id: "open", label: "Alerts" },
-            { id: "watching", label: "Watching" },
-          ]}
-          onChange={(tab) => go({ ...route, tab: tab === "watching" ? "watching" : undefined })}
-        />
+  const named = defaultCopy.attention.tabs;
+  const reads = updates !== undefined;
+  const mailbox = reads && route.tab === "updates";
+  // The Updates tab's count is the mailbox's own, never the sidebar's: read
+  // here, and kept current by the mailbox while it is open.
+  const [unread, setUnread] = useState<number>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: signal is the reason to read again
+  useEffect(() => {
+    if (!reads || mailbox) return;
+    let live = true;
+    transport.list({ limit: 1, view: "inbox" }).then(
+      (page) => live && setUnread(unreadBadge(page)),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [reads, mailbox, signal]);
+  const tabs = (
+    <Tabs<"open" | "updates" | "watching">
+      label={named.label}
+      value={mailbox ? "updates" : route.tab === "watching" ? "watching" : "open"}
+      tabs={[
+        { id: "open", label: named.open },
+        ...(reads ? [{ id: "updates" as const, label: named.updates, count: unread }] : []),
+        { id: "watching", label: named.watching },
+      ]}
+      onChange={(tab) =>
+        go(
+          tab === "updates"
+            ? { page: "alerts", tab }
+            : {
+                ...route,
+                tab: tab === "watching" ? tab : undefined,
+                message: undefined,
+                kind: undefined,
+                view: undefined,
+              },
+        )
       }
-    >
+    />
+  );
+  if (mailbox && updates) return updates(tabs, (counts) => setUnread(unreadBadge(counts)));
+  return (
+    <Page title="Alerts" tabs={tabs}>
       <Problem message={problem ?? null} />
       {undo.length > 0 && (
         <p role="status" className="flex items-center gap-3 text-aui-sm">

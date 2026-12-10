@@ -447,7 +447,7 @@ test("notification preferences do not mount a second delivery feed", async () =>
   assert.equal(!!screen.queryByText("Review the release"), false);
 });
 
-test("old notification addresses open the alert center and alert filters survive reload", async () => {
+test("old notification addresses open Alerts > Updates at their message, and alert filters survive reload", async () => {
   const previous = window.location.pathname + window.location.search;
   net = stubFetch({});
   function Routed() {
@@ -469,7 +469,8 @@ test("old notification addresses open the alert center and alert filters survive
   try {
     window.history.replaceState(null, "", "/notifications?message=old");
     render(<Routed />);
-    assert.equal(screen.getByLabelText("Address").textContent, "/alerts");
+    // The mailbox is Alerts > Updates (RFC 0019), at the message the link named.
+    assert.equal(screen.getByLabelText("Address").textContent, "/alerts/updates?message=old");
     fireEvent.click(screen.getByRole("button", { name: "Urgent alerts" }));
     await waitFor(() =>
       assert.equal(

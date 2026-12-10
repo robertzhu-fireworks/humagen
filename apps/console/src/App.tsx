@@ -1,7 +1,7 @@
 import { defaultCopy } from "@humagen/components";
 import { BellIcon, BotIcon, PlugIcon, ShieldIcon, UserIcon } from "@humagen/renderweb";
 import { Toaster } from "@humagen/renderweb/ui/sonner";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Run, RunEvent } from "./adapter.ts";
 import { agentHuePath, configureAgentHues, setAgentLooks } from "./agentHues.ts";
 import { drawAgentLooks } from "./agentLooks.ts";
@@ -25,6 +25,7 @@ import {
 } from "./api.ts";
 import { dismissBoot } from "./boot.ts";
 import { accentAttribute, agentShown, brandCopy, servedBranding } from "./branding.ts";
+import { useBrowserNotifications, useBrowserZone } from "./browserReach.ts";
 import { Chat } from "./Chat.tsx";
 import { CONNECT_PERMISSION } from "./connections.ts";
 import { signInAddress } from "./consentReturn.ts";
@@ -88,6 +89,7 @@ import {
   documentTitle,
   href,
   kindParam,
+  type NotificationView,
   parse,
   type Route,
   type SettingsSection,
@@ -321,10 +323,9 @@ function Console({
     if (firstRoute.current) firstRoute.current = false;
     else forgetEarly();
   }, [route]);
-  const canNotify =
-    (route.page === "inbox" || route.page === "notifications") &&
-    can("runs:read") &&
-    me.principal.kind === "user";
+  // Deliveries are read on every page, so what reaches a person reaches them
+  // wherever they are, and in the browser's own notifications when they chose those.
+  const canNotify = can("runs:read") && me.principal.kind === "user";
   const notificationDelivery = useNotifications(
     canNotify,
     JSON.stringify([me.principal.tenant, me.principal.subject]),
@@ -397,6 +398,10 @@ function Console({
   // Until the saved preferences are read, defaults only draw the page: a save
   // sends every field, so nothing is saved over values not read yet.
   const { prefs, prefsRead, setPrefs, pin, pinProject } = usePreferences();
+  useBrowserZone(prefs, me.principal.kind === "user" ? prefsRead : "reading", setPrefs);
+  useBrowserNotifications(notificationDelivery.rows, notificationDelivery.loading, product, (row) =>
+    go({ page: "alerts", tab: "updates", message: row.items[0]?.inbox }),
+  );
   const pinned = thread !== null && prefs.pinned.includes(thread);
   const sessionPin =
     thread && me.principal.kind === "user"
@@ -771,6 +776,40 @@ function Console({
   const agentName = route.page === "agent" ? route.name : null;
   const editing = agents.find((a) => a.spec.name === agentName) ?? null;
   const shownName = prefs?.display_name || me.principal.name || "";
+  // The mailbox, which Alerts > Updates shows under Alerts' tabs: results,
+  // files and mentions, at the message, kind and view its address names.
+  const mailbox = (
+    at: { message?: string; kind?: string; view?: NotificationView },
+    tabs?: ReactNode,
+    onCounts?: (counts: { open: number; unread: number; updates: number }) => void,
+  ) => {
+    const to = (message?: string, kind?: string, view?: NotificationView): Route => ({
+      page: "notifications",
+      message,
+      kind,
+      view,
+    });
+    return (
+      <NotificationsPage
+        tabs={tabs}
+        notifications={canNotify ? notificationDelivery : undefined}
+        onGo={navigate}
+        signal={inboxTick}
+        viewer={shownName}
+        openId={at.message ?? null}
+        onSelection={(message) => go(to(message ?? undefined, at.kind, at.view), { replace: true })}
+        kind={at.kind ?? ""}
+        onKind={(kind) => go(to(at.message, kind || undefined, at.view), { replace: true })}
+        view={at.view ?? "inbox"}
+        onView={(view) => go(to(undefined, at.kind, view === "inbox" ? undefined : view))}
+        onCounts={(counts) => {
+          setInboxCounts(counts);
+          onCounts?.(counts);
+        }}
+        onOpen={openSource}
+      />
+    );
+  };
   // A mention's hover card reads the agents list once, on the first hover.
   const agentList = useRef<Promise<Map<string, AgentProfile>> | null>(null);
   const profileOf = useCallback((name: string) => {
@@ -1004,6 +1043,12 @@ function Console({
                         canWrite={can("alerts:write")}
                         onChanged={attention.refresh}
                         tick={tick}
+                        signal={inboxTick}
+                        updates={
+                          can("runs:read")
+                            ? (tabs, onCounts) => mailbox(route, tabs, onCounts)
+                            : undefined
+                        }
                       />
                     ) : (
                       <Page title="Alerts">
@@ -1483,46 +1528,7 @@ function Console({
                   )}
                   {(route.page === "inbox" || route.page === "notifications") &&
                     (can("runs:read") ? (
-                      <NotificationsPage
-                        notifications={canNotify ? notificationDelivery : undefined}
-                        onGo={navigate}
-                        signal={inboxTick}
-                        viewer={shownName}
-                        openId={route.message ?? null}
-                        onSelection={(message) =>
-                          go(
-                            {
-                              page: "notifications",
-                              message: message ?? undefined,
-                              kind: route.kind,
-                              view: route.view,
-                            },
-                            { replace: true },
-                          )
-                        }
-                        kind={route.kind ?? ""}
-                        onKind={(kind) =>
-                          go(
-                            {
-                              page: "notifications",
-                              message: route.message,
-                              kind: kind || undefined,
-                              view: route.view,
-                            },
-                            { replace: true },
-                          )
-                        }
-                        view={route.view ?? "inbox"}
-                        onView={(view) =>
-                          go({
-                            page: "notifications",
-                            kind: route.kind,
-                            view: view === "inbox" ? undefined : view,
-                          })
-                        }
-                        onCounts={setInboxCounts}
-                        onOpen={openSource}
-                      />
+                      mailbox(route)
                     ) : (
                       <Page title={defaultCopy.notifications.title}>
                         <Problem message={defaultCopy.noPermission} />
@@ -1773,7 +1779,13 @@ function Console({
                         }}
                       />
                     ))}
-                  {route.page === "directory" && <DirectoryPage can={can} />}
+                  {route.page === "directory" && (
+                    <DirectoryPage
+                      can={can}
+                      view={route.view}
+                      onView={(view) => go({ page: "directory", tab: "people", view })}
+                    />
+                  )}
                   {route.page === "files" && (can("runs:read") || can("artifacts:read")) && (
                     <FilesPage
                       route={route}

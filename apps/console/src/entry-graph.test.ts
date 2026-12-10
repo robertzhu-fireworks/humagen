@@ -145,8 +145,12 @@ function chain(seen: Map<string, string>, file: string): string {
  * (readiness.ts), Workspace settings opening on Set up while a row is open,
  * and the addresses of Set up, Limits filled in, People waiting and Alerts >
  * Updates, which every old inbox link now opens. Set up itself is read on demand.
+ * Raised by 4.6 kB for reaching the person (RFC 0019): deliveries read on
+ * every page and shown by the browser while Humagen is in the background,
+ * when the person turned that on, and the browser's zone saved at first
+ * sign-in (browserReach.ts). The mailbox itself is read on demand.
  */
-const HOME_SOURCE_BUDGET = 915_400;
+const HOME_SOURCE_BUDGET = 920_000;
 
 // main.tsx reads the console, the update prompt and the API once the branding is in.
 const main = join(src, "main.tsx");

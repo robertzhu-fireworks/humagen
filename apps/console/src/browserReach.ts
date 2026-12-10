@@ -1,0 +1,113 @@
+import { defaultCopy } from "@humagen/components";
+import { useEffect, useRef } from "react";
+import type { NativeNotification } from "../../../packages/client/src/generated/types.ts";
+import { api, type Preferences } from "./api.ts";
+import type { PrefsRead } from "./preferences.ts";
+
+/*
+ * How the browser reaches a person (RFC 0019): its own notifications, which
+ * they turn on in Notifications, kept on this device, and their time zone,
+ * saved once the first time they sign in.
+ */
+
+const KEY = "humagen:browser-notifications";
+
+/** Whether this browser shows Humagen's notifications, may not, or cannot. */
+export type BrowserNotifications = "on" | "off" | "blocked" | "unsupported";
+
+export function browserNotifications(): BrowserNotifications {
+  if (typeof Notification === "undefined") return "unsupported";
+  if (Notification.permission === "denied") return "blocked";
+  let chosen = false;
+  try {
+    chosen = localStorage.getItem(KEY) === "on";
+  } catch {}
+  return chosen && Notification.permission === "granted" ? "on" : "off";
+}
+
+/** Turn them on, asking the browser first, or off. Resolves to how they stand after. */
+export async function setBrowserNotifications(on: boolean): Promise<BrowserNotifications> {
+  try {
+    if (!on) localStorage.removeItem(KEY);
+    else if (
+      Notification.permission === "granted" ||
+      (await Notification.requestPermission()) === "granted"
+    )
+      localStorage.setItem(KEY, "on");
+  } catch {}
+  return browserNotifications();
+}
+
+/**
+ * Shows each delivery that arrives while Humagen is in the background, when
+ * the person turned browser notifications on: its update, or how many a
+ * digest holds. What was waiting when the console opened is not shown again.
+ */
+export function useBrowserNotifications(
+  rows: NativeNotification[],
+  loading: boolean,
+  title: string,
+  onOpen: (row: NativeNotification) => void,
+): void {
+  const seen = useRef<Set<string> | null>(null);
+  const open = useRef(onOpen);
+  open.current = onOpen;
+  useEffect(() => {
+    if (loading) return;
+    const known = seen.current;
+    seen.current = new Set(rows.map((row) => row.id));
+    const fresh = known ? rows.filter((row) => !known.has(row.id)) : [];
+    const away = document.visibilityState === "hidden" || !document.hasFocus();
+    if (!fresh.length || !away || browserNotifications() !== "on") return;
+    for (const row of fresh) {
+      const one = row.items.length === 1 ? row.items[0]?.subject : undefined;
+      try {
+        const shown = new Notification(title, {
+          body: one ?? defaultCopy.personalPreferences.browserUpdates(row.items.length),
+          tag: row.id,
+        });
+        shown.onclick = () => {
+          window.focus();
+          open.current(row);
+          shown.close();
+        };
+      } catch {
+        // A browser that shows them only from a service worker shows none here.
+      }
+    }
+  }, [rows, loading, title]);
+}
+
+/** The zone this browser reports, such as America/Vancouver, or none. */
+function browserZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Saves the browser's zone as the person's, once: while they have set none
+ * (`timezone_set`), the first time their saved preferences are read. A zone
+ * they chose is never replaced; the server keeps that rule too.
+ */
+export function useBrowserZone(
+  prefs: Preferences,
+  read: PrefsRead,
+  onSaved: (next: Preferences) => void,
+): void {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the saved preferences are in
+  useEffect(() => {
+    const zone = browserZone();
+    if (read !== "read" || prefs.timezone_set || !zone) return;
+    api
+      .savePreferences({
+        display_name: prefs.display_name,
+        theme: prefs.theme,
+        accent: prefs.accent,
+        browser_timezone: zone,
+      })
+      .then(onSaved, () => {});
+  }, [read]);
+}
