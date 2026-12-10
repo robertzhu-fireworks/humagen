@@ -587,6 +587,22 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
 
 ## Status
 
+- Workspace maintenance raises suggestions: Low alerts of kind `suggestion`,
+  with no session, for the people who can act (RFC 0019, slice 1). Its one
+  kind, `agent.flagged`, counts an agent's rated-down answers and the
+  answers on its current revision that failed their online checks in 7
+  days, of the runs the recipient may read. It is for the agent's manager,
+  else `role:admin`, and opens Agent > Evals. A pass runs in the background
+  after a rating with a reason, a failed check and a decided candidate, and
+  on the leader every 15 minutes. It caps 3 open for each recipient and 20
+  in a workspace, expires after 28 days, and resolves what has no cause.
+  Dismissals are kept per key in `pkg/alerts`, at most 500 a workspace for
+  90 days. Only recipients list, change and acknowledge a suggestion, and it
+  never counts in the badge. `workspace.suggestions` turns kinds off. The
+  entry agent's hints name a missing Store package for a message that
+  strongly matches it. Tested in `pkg/alerts`, `internal/platform` and
+  `internal/httpapi`. [Suggestions](../reference/spec.md#suggestions)
+
 Private coding sessions can open draft GitHub pull requests from a selected
 checkout. The platform checks the linked requester and repository grant. The
 existing approval card binds the destination and the published manifest. The

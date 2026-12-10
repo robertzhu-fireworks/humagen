@@ -135,6 +135,11 @@ func (q *triageQueue) take(tenant string, now time.Time) bool {
 // alertRaised is told of every alert once it is kept, in the raiser's
 // goroutine, which may hold the admission lock. It only queues the alert.
 func (p *Platform) alertRaised(tenant string, a alerts.Alert) {
+	// A suggestion names its cause and its next step already, and is for
+	// its recipients alone: it is never labelled.
+	if a.Kind == alerts.Suggestion {
+		return
+	}
 	q := &p.triage
 	q.mu.Lock()
 	defer q.mu.Unlock()

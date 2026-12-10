@@ -651,6 +651,9 @@ type Platform struct {
 	// triage queues alerts to be labelled, with each tenant's rate
 	// (alert_triage.go).
 	triage triageQueue
+	// maintenance is workspace maintenance's passes and their turns
+	// (workspace_maintenance.go).
+	maintenance workspaceMaintenance
 
 	// calls serializes Call, so two calls from one run cannot both pass a
 	// fan-out or budget check that only one of them fits under.
@@ -1868,6 +1871,8 @@ func (p *Platform) Run(ctx context.Context) error {
 		"catalog crawl":       p.crawlCatalog,
 		"knowledge graph":     p.refreshGraphs,
 		"working files":       p.retainWorkingFiles,
+		// Suggestions to the people who can act (workspace_maintenance.go).
+		"workspace maintenance": p.runWorkspaceMaintenance,
 		"inbox retention": func(ctx context.Context) error {
 			tick := time.NewTicker(retainEvery)
 			defer tick.Stop()

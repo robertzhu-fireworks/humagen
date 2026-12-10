@@ -48,4 +48,42 @@ severity, a next step and related alerts. The rules write it by default, and
 a workspace may choose a triage agent to write it instead. It never resolves
 or changes an alert. The Alerts page shows it on the row, and opens it under
 the row at `/alerts?alert=<id>`. See
-[alert triage](../reference/spec.md#alert-triage).
+[alert triage](../reference/spec.md#alert-triage). A suggestion gets no
+triage.
+
+## Suggestions
+
+A suggestion tells the person who can act what could be better in the
+workspace. Workspace maintenance raises it with no model call. It is an
+alert of kind `suggestion`: Low, with no session, and with an `action` that
+names the console page that does the job. Nothing applies itself. The
+person opens the page and acts there with that page's own control and
+permission.
+
+The first kind is `agent.flagged`. An agent's answers were rated down with
+a reason, or answers on its current revision failed their online checks in
+the last 7 days. It is for the agent's manager in Agent controls, when that
+person may approve agent changes and sees the agent. Otherwise it is for
+`role:admin`. Its title names the agent and the number of flagged answers,
+such as "Humagen Writer: 2 flagged answers", and its body gives counts by
+reason, such as "Incomplete 1, Wrong 1". It never quotes a message. A count
+holds only the runs its reader may read in their own right.
+
+1. A rating with a reason, a failed check, or a decision on Agent > Evals
+   starts a pass for that agent in the background. The leader also runs a
+   pass every 15 minutes.
+2. The pass raises one suggestion for each key. It caps 3 open for each
+   recipient and 20 in a workspace, the most evidence first. Another waits
+   until one closes.
+3. When the cause is gone, the pass resolves the suggestion as Humagen.
+4. A suggestion open for 28 days expires. Its key stays quiet as for a
+   dismissal.
+
+Only the people in its `who` see a suggestion, with `mine` or without, and
+only they change or acknowledge it. Anyone else gets 404. It never counts in
+`GET /api/alerts/count`, and it sends no notification. Resolving a
+suggestion dismisses it: its key stays quiet, and an `agent.flagged` key
+returns only for evidence newer than the dismissal. `state: open` (Undo)
+opens it again and forgets the dismissal. A role recipient shares one row,
+so one admin's dismissal closes it for every admin. `workspace.suggestions`
+turns kinds off; see [suggestions](../reference/spec.md#suggestions).

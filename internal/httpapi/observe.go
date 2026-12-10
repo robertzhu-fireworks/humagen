@@ -372,10 +372,11 @@ func (s *Server) listAlerts(w http.ResponseWriter, r *http.Request, who auth.Pri
 	}
 	seer.Read(sessions...)
 	seer.ReadRuns(raised...)
-	// A triage names only the related alerts the reader may read.
+	// A triage names only the related alerts the reader may read. A
+	// suggestion is read by the people it is for alone.
 	visible := make(map[string]bool, len(all))
 	for _, a := range all {
-		visible[a.ID] = seer.Alert(a)
+		visible[a.ID] = !suggestionHidden(a, who) && seer.Alert(a)
 	}
 	sees := func(id string) bool { return visible[id] }
 	for _, a := range all {
@@ -450,7 +451,19 @@ func (s *Server) countAlerts(w http.ResponseWriter, _ *http.Request, who auth.Pr
 }
 
 func (s *Server) ackAlert(w http.ResponseWriter, r *http.Request, who auth.Principal) {
-	a, err := s.P.AckAlert(who.Tenant, r.PathValue("id"), who.Subject)
+	id := r.PathValue("id")
+	var a alerts.Alert
+	current, err := s.P.Alerts.Alert(who.Tenant, id)
+	switch {
+	case err == nil && suggestionHidden(current, who):
+		notFound(w)
+		return
+	case err == nil && current.Kind == alerts.Suggestion:
+		// Acknowledging a suggestion dismisses it, as resolving it does.
+		a, err = s.P.ChangeSuggestion(who.Tenant, current, who.Subject, alerts.Resolved, time.Time{})
+	default:
+		a, err = s.P.AckAlert(who.Tenant, id, who.Subject)
+	}
 	if err != nil {
 		s.problem(w, err)
 		return
@@ -1018,7 +1031,7 @@ func (s *Server) seesAlert(who auth.Principal) func(id string) bool {
 	seer := s.P.Seer(who)
 	return func(id string) bool {
 		a, err := s.P.Alerts.Alert(who.Tenant, id)
-		return err == nil && seer.Alert(a)
+		return err == nil && !suggestionHidden(a, who) && seer.Alert(a)
 	}
 }
 
