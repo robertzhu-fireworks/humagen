@@ -129,10 +129,13 @@ type housekeepingDay struct {
 	Held string              `json:"held,omitempty"`
 }
 
-// jobTally is what one job started and spent in a day.
+// jobTally is what one job ran and spent in a day, and how many of its runs
+// have started and not yet ended. A start is kept when it is let through, so
+// runs that start together cannot all pass the ceiling's check.
 type jobTally struct {
 	Runs   int   `json:"runs"`
 	Micros int64 `json:"micros"`
+	Going  int   `json:"going,omitempty"`
 }
 
 // housekeepingStreak is how many of a job's latest runs failed in a row,
@@ -177,21 +180,7 @@ func (p *Platform) housekeepingHeld(tenant, project, agent, job string) string {
 			p.heldForTheDay(tenant, why, true)
 			return why
 		}
-		var runs int
-		var micros int64
-		for name, t := range day.Value.Jobs {
-			if capped(name) {
-				runs, micros = runs+t.Runs, micros+t.Micros
-			}
-		}
-		why := ""
-		switch {
-		case runs >= ceiling.DailyRuns:
-			why = fmt.Sprintf("the workspace's housekeeping has started its %d runs for the day", ceiling.DailyRuns)
-		case micros >= ceiling.DailySpendMicros:
-			why = fmt.Sprintf("the workspace's housekeeping has spent its %s for the day", money(ceiling.DailySpendMicros))
-		}
-		if why != "" {
+		if why := overCeiling(day.Value, ceiling); why != "" {
 			if day.Value.Held == "" {
 				p.heldForTheDay(tenant, why, false)
 			}
@@ -207,6 +196,80 @@ func (p *Platform) housekeepingHeld(tenant, project, agent, job string) string {
 		return d.Reason
 	}
 	return ""
+}
+
+// overCeiling says why a day's capped jobs are at the ceiling, or "": the
+// runs that ended and the ones still going, and what the ended ones spent.
+// Spend is known only when a run ends, so runs already going may pass the
+// spend ceiling by what they spend; the run ceiling holds exactly.
+func overCeiling(day housekeepingDay, ceiling *Housekeeping) string {
+	var runs int
+	var micros int64
+	for name, t := range day.Jobs {
+		if capped(name) {
+			runs, micros = runs+t.Runs+t.Going, micros+t.Micros
+		}
+	}
+	switch {
+	case runs >= ceiling.DailyRuns:
+		return fmt.Sprintf("the workspace's housekeeping has started its %d runs for the day", ceiling.DailyRuns)
+	case micros >= ceiling.DailySpendMicros:
+		return fmt.Sprintf("the workspace's housekeeping has spent its %s for the day", money(ceiling.DailySpendMicros))
+	}
+	return ""
+}
+
+// startHousekeeping lets a job start in a place, or says why it may not, as
+// housekeepingHeld does, and keeps a capped job's start in the day's tally in
+// the same write that checks the ceiling. release gives the start back when
+// the run was not started after all; a run that ends gives it back as it is
+// counted (countHousekeeping).
+func (p *Platform) startHousekeeping(tenant, project, agent, job string) (why string, release func()) {
+	release = func() {}
+	if why = p.housekeepingHeld(tenant, project, agent, job); why != "" || !capped(job) {
+		return why, release
+	}
+	ceiling := p.Settings(tenant).Housekeeping
+	now := p.now()
+	_, err := p.meter().days.Update(tenant, dayKey(now), func(v housekeepingDay, _ bool) (housekeepingDay, error) {
+		if why = overCeiling(v, ceiling); why != "" {
+			return v, state.ErrUnchanged
+		}
+		jobs := maps.Clone(v.Jobs)
+		if jobs == nil {
+			jobs = map[string]jobTally{}
+		}
+		t := jobs[job]
+		t.Going++
+		jobs[job] = t
+		v.Jobs = jobs
+		return v, nil
+	})
+	if err != nil {
+		why = "the day's housekeeping could not be read"
+		p.heldForTheDay(tenant, why, true)
+		return why, release
+	}
+	if why != "" {
+		p.heldForTheDay(tenant, why, false)
+		return why, release
+	}
+	return "", func() {
+		_, err := p.meter().days.Update(tenant, dayKey(now), func(v housekeepingDay, _ bool) (housekeepingDay, error) {
+			t, ok := v.Jobs[job]
+			if !ok || t.Going == 0 {
+				return v, state.ErrUnchanged
+			}
+			jobs := maps.Clone(v.Jobs)
+			t.Going--
+			jobs[job] = t
+			v.Jobs = jobs
+			return v, nil
+		})
+		if err != nil && !errors.Is(err, state.ErrNotFound) {
+			p.log.Warn("platform: a housekeeping start could not be given back", "tenant", tenant, "job", job, "error", err)
+		}
+	}
 }
 
 // projectOf is a run's project as limits read it: "" for the root.
@@ -233,8 +296,9 @@ func (p *Platform) countHousekeeping(tenant, job string, micros int64, failed, s
 		t := jobs[job]
 		t.Runs++
 		t.Micros += max(micros, 0)
+		t.Going = max(t.Going-1, 0)
 		jobs[job] = t
-		return housekeepingDay{Jobs: jobs}, nil
+		return housekeepingDay{Jobs: jobs, Held: v.Held}, nil
 	})
 	if err != nil {
 		return err

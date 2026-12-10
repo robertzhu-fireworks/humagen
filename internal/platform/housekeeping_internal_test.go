@@ -3,6 +3,7 @@ package platform
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -191,5 +192,48 @@ func TestAHousekeepingJobsFailuresAreCountedInARow(t *testing.T) {
 	}
 	if failing, err := p.failingJobs("acme", 3); err != nil || len(failing) != 0 {
 		t.Fatalf("failing after an answer = %v, %v", failing, err)
+	}
+}
+
+// Runs that start together cannot all pass the day's ceiling: each start is
+// kept in the same write that checks it, an ended run trades its start for
+// a run, and a start given back frees its place.
+func TestHousekeepingStartsTogetherStayUnderTheCeiling(t *testing.T) {
+	p, _ := meteredPlatform(t)
+	if err := p.SetHousekeeping("acme", Housekeeping{DailyRuns: 3, DailySpendMicros: 1_000_000}); err != nil {
+		t.Fatal(err)
+	}
+	var (
+		mu       sync.Mutex
+		let      int
+		releases []func()
+		wg       sync.WaitGroup
+	)
+	for range 20 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if why, release := p.startHousekeeping("acme", "", "lead", HousekeepingMemory); why == "" {
+				mu.Lock()
+				let++
+				releases = append(releases, release)
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	if let != 3 {
+		t.Fatalf("%d of 20 starts were let through under a ceiling of 3", let)
+	}
+	// One ends and is counted, one never started: two places stay taken.
+	if err := p.countHousekeeping("acme", HousekeepingMemory, 10, false, false); err != nil {
+		t.Fatal(err)
+	}
+	releases[1]()
+	if why, _ := p.startHousekeeping("acme", "", "lead", HousekeepingNaming); why != "" {
+		t.Fatalf("a start given back did not free its place: %s", why)
+	}
+	if why, _ := p.startHousekeeping("acme", "", "lead", HousekeepingNaming); why == "" {
+		t.Fatal("a fourth run started under a ceiling of 3")
 	}
 }

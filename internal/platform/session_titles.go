@@ -165,7 +165,9 @@ func (p *Platform) nameSession(ctx context.Context, tenant string, th threads.Th
 	p.titling.Add(1)
 	go func() {
 		defer p.titling.Done()
-		if why := p.housekeepingHeld(tenant, th.Project, agent, HousekeepingNaming); why != "" {
+		// The naming's start is kept as it is let through; counting it below
+		// gives it back.
+		if why, _ := p.startHousekeeping(tenant, th.Project, agent, HousekeepingNaming); why != "" {
 			p.log.Info("platform: a session keeps its placeholder title: housekeeping is held", "tenant", tenant, "thread", th.ID, "why", why)
 			return
 		}

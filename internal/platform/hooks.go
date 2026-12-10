@@ -547,8 +547,12 @@ func (p *Platform) startHook(ctx context.Context, turn runs.Run, agent, hook, ta
 	}
 	// Triage is admitted under the limits like any run (alert_triage.go);
 	// every other job is held here, before it starts.
+	// The start is kept as it is let through, and given back if the run
+	// does not start.
+	release := func() {}
 	if job := jobOfHook(hook); capped(job) {
-		if why := p.housekeepingHeld(turn.Tenant, turn.Project, agent, job); why != "" {
+		var why string
+		if why, release = p.startHousekeeping(turn.Tenant, turn.Project, agent, job); why != "" {
 			p.log.Info("platform: housekeeping is held, so the job does without its model", "tenant", turn.Tenant, "hook", hook, "turn", turn.ID, "why", why)
 			return nil
 		}
@@ -578,6 +582,9 @@ func (p *Platform) startHook(ctx context.Context, turn runs.Run, agent, hook, ta
 		Context: hookMeta(hook, target, append([]map[string]string{{metaPlaceProject: turn.Project, metaPlaceThread: turn.Thread, metaHookTurn: turn.ID}, contextMeta}, extra...)...),
 		Text:    prompt,
 	}))
+	if err != nil {
+		release()
+	}
 	return err
 }
 
