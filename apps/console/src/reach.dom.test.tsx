@@ -122,6 +122,33 @@ test("Notifications shows a new person's defaults, with approvals and questions 
   assert.equal((screen.getByLabelText(copy.timezone) as HTMLInputElement).value, "Europe/Paris");
 });
 
+test("Notifications lists the muted kinds of suggestion, and Turn On saves at once", async () => {
+  settings(profile({ timezone_set: true, muted_suggestions: ["agent.unused", "agent.flagged"] }));
+  const list = await screen.findByRole("region", { name: defaultCopy.suggestions.mutedTitle });
+  const rows = within(list).getAllByRole("listitem");
+  assert.deepEqual(
+    rows.map((r) => r.firstChild?.textContent),
+    ["Unused agents", "Flagged answers"],
+  );
+  fireEvent.click(within(rows[0] as HTMLElement).getByRole("button", { name: "Turn On" }));
+  await waitFor(() =>
+    assert.ok(
+      net?.seen.some(
+        (r) =>
+          r.method === "PUT" &&
+          JSON.stringify((r.body as { muted_suggestions?: string[] }).muted_suggestions) ===
+            JSON.stringify(["agent.flagged"]),
+      ),
+    ),
+  );
+});
+
+test("Notifications draws no muted list while nothing is muted", async () => {
+  settings(profile({ timezone_set: true }));
+  await screen.findByLabelText(copy.timezone);
+  assert.equal(screen.queryByRole("region", { name: defaultCopy.suggestions.mutedTitle }), null);
+});
+
 test("a zone saved as UTC stays UTC; only a zone never saved starts from the browser's", async () => {
   settings(profile({ timezone_set: true, personal: personal() }));
   const field = (await screen.findByLabelText(copy.timezone)) as HTMLInputElement;

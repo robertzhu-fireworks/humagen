@@ -9,6 +9,7 @@ import { type AlertRuleConfig, api } from "./api.ts";
 import { FilterSelect, follow } from "./cards.tsx";
 import { unreadBadge } from "./inbox.ts";
 import { transport } from "./mail.ts";
+import { kindWords, mutedBy, turnOn } from "./mutedSuggestions.ts";
 import { href, type Route } from "./route.ts";
 import { AlertMark } from "./SessionCenter.tsx";
 import {
@@ -20,6 +21,7 @@ import {
   orderAlerts,
   reviewable,
   sessionCenter,
+  suggestionKind,
   suggestionSnooze,
   undoChange,
 } from "./sessionCenter.ts";
@@ -131,6 +133,8 @@ export function AlertsPage({
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [undo, setUndo] = useState<Alert[]>([]);
+  // The kinds the last dismissal muted, said once beside Undo; Undo turns them on again.
+  const [mutedNow, setMutedNow] = useState<string[]>([]);
   const [remove, setRemove] = useState<AlertRuleConfig>();
   const [deleting, setDeleting] = useState(false);
   const [deleteProblem, setDeleteProblem] = useState<string>();
@@ -186,6 +190,8 @@ export function AlertsPage({
     setBusy(true);
     setProblem(undefined);
     const done: Alert[] = [];
+    const unmute = restore ? mutedNow : [];
+    setMutedNow([]);
     try {
       for (const a of items) {
         await sessionCenter.change(
@@ -202,6 +208,9 @@ export function AlertsPage({
         done.push(a);
       }
       setSelected(new Set());
+      if (unmute.length > 0) await turnOn(unmute);
+      if (!restore && state === "resolved")
+        setMutedNow(await mutedBy(done.filter(isSuggestion).map(suggestionKind)).catch(() => []));
     } catch (e) {
       setProblem(failure(e));
     } finally {
@@ -310,6 +319,8 @@ export function AlertsPage({
       {undo.length > 0 && (
         <p role="status" className="flex items-center gap-3 text-aui-sm">
           {words.updated(undo.length)}{" "}
+          {mutedNow.length > 0 &&
+            `${defaultCopy.suggestions.muted(mutedNow.map((k) => kindWords(k).toLowerCase()).join(", "))} `}
           <button
             type="button"
             className={textAction}

@@ -136,6 +136,51 @@ test("Undo after Dismiss opens the suggestion again with state open", async () =
   assert.ok(await suggestionRow());
 });
 
+test("the dismissal that mutes a kind says so once beside Undo, and Undo turns the kind on again", async () => {
+  let state: Alert["state"] = "open";
+  let muted = ["agent.flagged"];
+  const saved: unknown[] = [];
+  const prefs = () => ({
+    display_name: "Ada",
+    theme: "system",
+    accent: "blue",
+    has_photo: false,
+    photo_version: 0,
+    pinned: [],
+    muted: [],
+    muted_suggestions: muted,
+  });
+  net = stubFetch({
+    "GET /api/alerts": (_body, query) => ({
+      alerts: query.get("state") === state ? [{ ...flagged, state }] : [],
+    }),
+    "PATCH /api/alerts/sg1": (body) => {
+      state = (body as { state: Alert["state"] }).state;
+      return { ...flagged, state };
+    },
+    "GET /api/preferences": prefs,
+    "PUT /api/preferences": (body) => {
+      saved.push(body);
+      muted = (body as { muted_suggestions: string[] }).muted_suggestions;
+      return prefs();
+    },
+  });
+  render(
+    <AlertsPage route={{ page: "alerts" }} go={() => {}} canWrite onChanged={() => {}} tick={0} />,
+  );
+  fireEvent.click(within(await suggestionRow()).getByRole("button", { name: "Dismiss" }));
+  const notice = await screen.findByText(/flagged answers are muted/);
+  assert.match(notice.textContent ?? "", /Turn them on again in Notifications/);
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  await waitFor(() =>
+    assert.deepEqual(saved, [
+      { display_name: "Ada", theme: "system", accent: "blue", muted_suggestions: [] },
+    ]),
+  );
+  assert.ok(await suggestionRow());
+  assert.equal(screen.queryByText(/are muted/), null);
+});
+
 test("Undo after dismissing a snoozed suggestion opens it, so its dismissal is forgotten", async () => {
   const snoozed: Alert = {
     ...flagged,

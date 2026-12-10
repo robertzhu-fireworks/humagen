@@ -3528,6 +3528,20 @@ export const defaultCopy = {
     dismiss: "Dismiss",
     /** In the row's ⋯: it opens again in a week. */
     snoozeWeek: "Snooze a Week",
+    /** Each kind by what it is about, plural, for muting. A kind added later adds its row here. */
+    kinds: {
+      "agent.flagged": "Flagged answers",
+      "agent.unused": "Unused agents",
+      "agent.no_manager": "Agents with no manager",
+      "project.weekly_update": "Weekly update ideas",
+    } as Record<string, string>,
+    /** Said once, beside Undo, by the dismissal that muted a kind. */
+    muted: (kinds: string) =>
+      `You dismissed three of these, so ${kinds} are muted. Turn them on again in Notifications.`,
+    /** Notifications: the muted kinds, each with Turn On. */
+    mutedTitle: "Muted suggestions",
+    turnOn: "Turn On",
+    turnOnFailed: "That kind could not be turned on. Try again.",
   },
   agentHealth: {
     label: "Agent health",

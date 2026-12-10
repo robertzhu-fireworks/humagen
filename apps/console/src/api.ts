@@ -877,6 +877,8 @@ export interface Preferences {
   muted: string[];
   /** Their time zone was saved, by them or from their browser at first sign-in. */
   timezone_set?: boolean;
+  /** Kinds of suggestion kept from their Alerts: muted after three dismissals, turned on in Notifications. */
+  muted_suggestions?: string[];
 }
 
 export type { EvalCandidate, EvalCandidatePage };
@@ -1738,6 +1740,8 @@ export const api = {
       pinned?: string[];
       pinned_projects?: string[];
       muted?: string[];
+      /** Replaces the muted kinds of suggestion; a kind left out is turned on. */
+      muted_suggestions?: string[];
       personal?: PersonalPreferences;
       /** The browser's IANA zone, saved only while the person has set none (`timezone_set`). */
       browser_timezone?: string;

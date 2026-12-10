@@ -1,0 +1,34 @@
+import { defaultCopy } from "@humagen/components";
+import { api, type Preferences } from "./api.ts";
+
+/** A kind of suggestion in words, such as Flagged answers; the kind itself when this console does not know it. */
+export function kindWords(kind: string): string {
+  const words = defaultCopy.suggestions.kinds;
+  return Object.hasOwn(words, kind) ? (words[kind] as string) : kind;
+}
+
+/** The kinds a person muted, as the server keeps them. */
+export function mutedKinds(p: Pick<Preferences, "muted_suggestions">): string[] {
+  return p.muted_suggestions ?? [];
+}
+
+/**
+ * Of the kinds just dismissed, those now muted: a third dismissal of a kind
+ * mutes it on the server, and the page says so once, beside Undo.
+ */
+export async function mutedBy(kinds: string[]): Promise<string[]> {
+  if (kinds.length === 0) return [];
+  const muted = mutedKinds(await api.preferences());
+  return [...new Set(kinds)].filter((kind) => muted.includes(kind));
+}
+
+/** Turns kinds on again; the server counts only dismissals after now toward muting them. */
+export async function turnOn(kinds: string[]): Promise<Preferences> {
+  const p = await api.preferences();
+  return api.savePreferences({
+    display_name: p.display_name,
+    theme: p.theme,
+    accent: p.accent,
+    muted_suggestions: mutedKinds(p).filter((kind) => !kinds.includes(kind)),
+  });
+}
