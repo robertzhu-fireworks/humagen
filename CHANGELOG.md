@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.270.4 -->
+## 0.270.4 (2026-12-10)
+
+### Bug Fixes
+
+- **slack**: one writer for the agent session, lazy streams, Slack's stop and time limit (#802) ([cf9b1e9](https://github.com/urmzd/humagen/commit/cf9b1e9fc2fa66f0457330bb045ce2ff37cb8ea3))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.270.3...v0.270.4)
+
+
 <!-- sr:release 0.270.3 -->
 ## 0.270.3 (2026-12-09)
 
