@@ -142,7 +142,8 @@ func (p *Platform) readActivity(tenant string) (activity, error) {
 // the background, after a write that may change whom it is for or whether
 // it is wanted.
 func (p *Platform) maintainAgentSoon(tenant, agent string) {
-	for _, k := range p.suggesters() {
+	// Only the kinds whose target is an agent: a weekly update's is a project.
+	for _, k := range []suggester{flaggedAnswers{p}, unusedAgents{p}, unmanagedAgents{p}} {
 		p.maintainSoon(tenant, k, agent)
 	}
 }
