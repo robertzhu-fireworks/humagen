@@ -64,6 +64,9 @@ type Workspace struct {
 	// TriageAgent labels each alert as it opens, as a suggestion only. Left
 	// out, the console decides; empty, the rules label alerts alone.
 	TriageAgent *string `json:"triage_agent,omitempty"`
+	// Suggestions is whether workspace maintenance suggests, and which kinds
+	// it leaves out (suggestions.go). Left out, the console decides.
+	Suggestions *Suggestions `json:"suggestions,omitempty"`
 	// Router is the model that asks the workspace's agents whether to take
 	// a message that names none, and reads follow-ups. Set here, it is
 	// applied at every start, as title_agent is. Left out, it is the
@@ -1061,6 +1064,11 @@ func (p Platform) check(kinds Kinds) error {
 	}
 	if _, err := ParseRetention(sp.Workspace.InboxRetention); err != nil {
 		return fmt.Errorf("%s: workspace.inbox_retention: %w", where, err)
+	}
+	if s := sp.Workspace.Suggestions; s != nil {
+		if err := CheckSuggestionKinds(s.Off); err != nil {
+			return fmt.Errorf("%s: workspace.suggestions.%w", where, err)
+		}
 	}
 	if err := checkProjects(sp.Workspace); err != nil {
 		return fmt.Errorf("%s: %w", where, err)

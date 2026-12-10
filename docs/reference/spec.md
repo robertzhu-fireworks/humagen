@@ -931,6 +931,7 @@ spec:
     release_notes: true     # each release's breaking changes and features, posted once in the workspace's inbox from humagen
     inbox_retention: 180d   # how long the inbox keeps what was settled for everyone. Left out: 90d. At least 7d
     triage_agent: humagen-analyst   # labels each alert as it opens, a suggestion only. Empty: the rules label alerts alone
+    suggestions: {enabled: true, off: []}   # Low alerts to the people who can act, such as agent.flagged; see Suggestions
 
   models:                   # each a slot: anthropic | openai | google | groq
     - name: anthropic       # what an agent names as its provider
@@ -2025,7 +2026,51 @@ at a time per workspace.
 An alert raised by a housekeeping run, the triage agent's own failure among
 them, is labelled by the rules alone. An agent that lives in a project is
 asked only about alerts there and below. A server that stops while alerts
-wait to be labelled leaves them unlabelled.
+wait to be labelled leaves them unlabelled. A suggestion is never labelled.
+
+### Suggestions
+
+Workspace maintenance tells the person who can act what could be better, as
+a suggestion: a Low alert of kind `suggestion` in Alerts, with no session. It
+calls no model and changes nothing itself. Its action opens the page that
+does the job, and that page's own control and permission act there.
+
+`workspace.suggestions: {enabled: true, off: []}` is the default.
+`enabled: false` turns every kind off, and `off` names the kinds that are not
+raised. Left out, the setting is the console's (`suggestions` in
+`PUT /api/settings`, kept when a write leaves it out). A kind that does not
+exist fails `humagen config check` and the start, and a settings write that
+names one is 400. A pass resolves the open suggestions of a kind turned off.
+
+| Kind | Raised when | For | Opens | Done when |
+| --- | --- | --- | --- | --- |
+| `agent.flagged` | Answers rated down with a reason wait on Agent > Evals, or answers on the agent's current revision failed their online checks in the last 7 days. | The agent's manager in Agent controls, when they may approve agent changes and see the agent. Else `role:admin`. | `/agents/<name>/evals` | No rated-down answer waits, and no answer on the current revision failed its checks in 7 days. |
+
+- **Who sees it.** Only the people in its `who`. Nobody else finds it in
+  `GET /api/alerts`, with `mine` or without, and `PATCH /api/alerts/{id}`
+  and `POST /api/alerts/{id}/ack` answer them 404. It never counts in
+  `GET /api/alerts/count`, sends no notification and makes no inbox message.
+- **What it says.** The agent's shown name and counts, such as "Humagen
+  Writer: 2 flagged answers", with counts by reason in its body, such as
+  "Incomplete 1, Wrong 1". It never quotes a message. A count holds only the
+  runs its reader may read in their own right; a count for `role:admin` holds
+  none in a private conversation or a members-only project.
+- **Caps.** At most 3 open for each person or role, and 20 in a workspace,
+  ranked by how many answers each counts, then by age. Another waits until
+  one closes.
+- **Dismissal and expiry.** Resolving a suggestion dismisses it: its key
+  stays quiet, and an `agent.flagged` key returns only for a rating or a
+  failed check newer than the dismissal. Opening it again forgets the
+  dismissal. A suggestion open for 28 days is resolved, and its key stays
+  quiet as for a dismissal. A workspace keeps at most 500 dismissals, each
+  for 90 days.
+- **When it runs.** After a rating with a reason, an online check that
+  fails, and an accepted or dismissed rated-down answer, for that agent, in
+  the background, so a failed pass never fails the write that started it.
+  On the leader every 15 minutes for at most 200 agents, reading at most 50
+  rated-down answers and 200 check results for each.
+- **A policy with no admin role.** A suggestion that would be for
+  `role:admin` is not raised, and the server logs it once.
 
 ## Which level a knob lives at
 
@@ -2042,6 +2087,7 @@ wait to be labelled leaves them unlabelled.
 | Whether people may store a tool credential's value (`workspace.person_credentials`) | Platform | it is the workspace's people's data |
 | Release notes in the workspace's inbox (`workspace.release_notes`) | Platform | it is the workspace's people's news |
 | How long the inbox keeps what was settled (`workspace.inbox_retention`) | Platform | it is the workspace's people's record |
+| Suggestions to the people who can act (`workspace.suggestions`) | Platform | they are about the workspace's own agents |
 | Names people see | both | the deployment's, then each workspace's |
 | Branding: name, logo, palette and fonts | both | the deployment's, then each workspace's |
 | Branding: icons and the installable app | System | served before anyone signs in |

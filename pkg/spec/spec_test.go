@@ -97,6 +97,9 @@ func TestTheReferenceExamplesLoad(t *testing.T) {
 	if w.TriageAgent == nil || *w.TriageAgent != "humagen-analyst" {
 		t.Fatalf("the example's triage agent = %v", w.TriageAgent)
 	}
+	if s := w.Suggestions; s == nil || !s.On() || s.Enabled == nil || len(s.Off) != 0 {
+		t.Fatalf("the example's suggestions = %+v", s)
+	}
 	if g := w.Projects[2]; g.Parent != "Field" || g.Kind != ProjectAccount || g.Account == nil || g.Account.URL != "https://crm.example.com/globex" {
 		t.Fatalf("the example's account project = %+v", g)
 	}
@@ -162,6 +165,8 @@ func TestMistakesAreRefusedWithTheirPlace(t *testing.T) {
 		"an inbox kept less than a week":                  {plat + "  workspace: {inbox_retention: 6d}\n", "workspace.inbox_retention: \"6d\" is less than the least retention, 7d"},
 		"a call depth past the hop limit":                 {sys + "  execution: {max_depth: 8}\n", "execution.max_depth: 8"},
 		"an inbox kept for no time":                       {plat + "  workspace: {inbox_retention: forever}\n", "workspace.inbox_retention: \"forever\" is whole days"},
+		"a suggestion kind there is not":                  {plat + "  workspace: {suggestions: {off: [agent.bored]}}\n", "workspace.suggestions.off: \"agent.bored\" is not a kind of suggestion"},
+		"a suggestion kind turned off twice":              {plat + "  workspace: {suggestions: {off: [agent.flagged, agent.flagged]}}\n", "workspace.suggestions.off: \"agent.flagged\" is named twice"},
 		"a vertex embedder with no project":               {sys + "  knowledge: {embedder: {kind: vertex, vertex: {location: us-central1}}}\n", "vertex needs project"},
 		"an openai embedder with no width":                {sys + "  knowledge: {embedder: {kind: openai, openai: {model: m}}}\n", "openai needs model and dimensions"},
 		"an egress gate on every address with no address": {sys + "  egress: {kind: gate, gate: {listen: ':3128'}}\n", "address must say which one"},
