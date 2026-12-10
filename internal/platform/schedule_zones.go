@@ -122,8 +122,9 @@ func (p *Platform) ScheduleZone(tenant, person, zone string) (string, error) {
 	if zone != "" {
 		return zone, checkZone(zone)
 	}
-	// A zone saved before it was checked as strictly as a schedule's (such
-	// as "Local") is read as UTC rather than refusing every schedule.
+	// A zone saved before it was checked as strictly as a schedule's is
+	// read as UTC rather than refusing every schedule. ("Local" already
+	// reads as UTC in preferences, so the question and quiet hours agree.)
 	saved := p.personTimezone(tenant, person)
 	if checkZone(saved) != nil {
 		return "", nil

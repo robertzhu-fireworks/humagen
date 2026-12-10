@@ -60,8 +60,12 @@ zone saved by an earlier release reads as set unless it is UTC, so a person
 whose saved zone is UTC gets the browser's zone in its place at their next
 sign-in. That includes someone who chose UTC on purpose; they can choose it
 again in Your settings > Notifications, and it is not replaced after that.
-A zone other than UTC is kept, and so is any zone saved after this release.
-People who never use the console stay on UTC.
+A zone saved as `Local` by an earlier release, which meant the server's own
+zone, reads as UTC and not set: schedules, quiet hours and an agent's
+questions about a schedule all read it as UTC, and the browser's zone
+replaces it at the next sign-in, as it replaces a saved UTC. Any other zone
+is kept, and so is any zone saved after this release. People who never use
+the console stay on UTC.
 
 ## The housekeeper is a platform role
 

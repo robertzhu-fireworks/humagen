@@ -107,3 +107,38 @@ func TestAnOlderRecordsChosenZoneReadsAsSet(t *testing.T) {
 		t.Fatalf("an unset zone was not saved: %+v", got.Personal)
 	}
 }
+
+// "Local", which an older release saved, is the server's zone, not the
+// person's: it reads as UTC and not set, so a save of what was read is
+// taken, quiet hours are kept in UTC, and the browser's zone replaces it.
+func TestAnOlderLocalZoneReadsAsUnsetUTC(t *testing.T) {
+	st := state.NewMemory()
+	for _, subject := range []string{"ada", "bo"} {
+		old := []byte(`{"timezone_set":true,"personal":{"notifications":{"approval":"immediate"},"timezone":"Local","quiet_start":"22:00","quiet_end":"07:00"}}`)
+		if err := st.Write(context.Background(), "prefs", state.Create("acme", subject, old)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := Open(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := get(t, s, "acme", "ada")
+	if read.Personal.Timezone != "UTC" || read.TimezoneSet {
+		t.Fatalf("an older Local reads as %q (set %v)", read.Personal.Timezone, read.TimezoneSet)
+	}
+	// A notification change saves the whole personal object as it was read.
+	next := read.Personal
+	next.Notifications = map[string]Delivery{"approval": Digest}
+	if _, err := s.SetPersonal("acme", "ada", next); err != nil {
+		t.Fatalf("a save of an older Local was refused: %v", err)
+	}
+	// Quiet hours are kept in UTC, as a schedule reads the zone.
+	at := time.Date(2026, 12, 10, 23, 0, 0, 0, time.UTC)
+	if got := get(t, s, "acme", "bo").Personal.NotificationDelivery("approval", at); got != Digest {
+		t.Fatalf("at 23:00 UTC inside quiet hours an approval is %q", got)
+	}
+	if got, _ := s.SetBrowserTimezone("acme", "bo", "Europe/Paris"); got.Personal.Timezone != "Europe/Paris" || !got.TimezoneSet {
+		t.Fatalf("the browser's zone did not replace an older Local: %+v", got)
+	}
+}

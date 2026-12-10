@@ -8,6 +8,9 @@ import (
 
 	"github.com/urmzd/humagen-sdk/orchestration/connectors/cron"
 	"github.com/urmzd/humagen-sdk/orchestration/event"
+
+	"github.com/urmzd/humagen/pkg/prefs"
+	"github.com/urmzd/humagen/pkg/state"
 )
 
 // clockRig is the schedule clock on a time the test moves, driven one tick
@@ -191,5 +194,33 @@ func TestAScheduleZoneIsAnIANAName(t *testing.T) {
 	if got := UpcomingIn("0 9 * * *", "Europe/Paris", time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC), 2); len(got) != 2 ||
 		!got[0].Equal(time.Date(2026, 12, 14, 9, 0, 0, 0, paris)) || got[0].Location() != time.UTC {
 		t.Fatalf("the next fires in Paris = %v", got)
+	}
+}
+
+// A person's zone that an older release saved as "Local" is read as UTC by
+// a schedule, by a schedule call's question and by quiet hours alike.
+func TestAnOlderLocalZoneIsReadAsUTCEverywhere(t *testing.T) {
+	st := state.NewMemory()
+	old := []byte(`{"timezone_set":true,"personal":{"notifications":{},"timezone":"Local"}}`)
+	if err := st.Write(t.Context(), "prefs", state.Create("acme", "ada", old)); err != nil {
+		t.Fatal(err)
+	}
+	p, err := New(Config{Workspace: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = p.Close() })
+	if p.Prefs, err = prefs.Open(st); err != nil {
+		t.Fatal(err)
+	}
+	zone, err := p.ScheduleZone("acme", "ada", "")
+	if err != nil || zone != "UTC" {
+		t.Fatalf("a schedule reads %q, %v", zone, err)
+	}
+	if asked := p.personTimezone("acme", "ada"); asked != zone {
+		t.Fatalf("a schedule call's question says %q, the schedule reads %q", asked, zone)
+	}
+	if quiet := mustRead(p.Prefs.Get("acme", "ada")).Personal.Timezone; quiet != zone {
+		t.Fatalf("quiet hours read %q, the schedule reads %q", quiet, zone)
 	}
 }

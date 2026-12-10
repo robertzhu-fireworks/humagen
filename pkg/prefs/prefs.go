@@ -144,6 +144,14 @@ func normal(p Preferences) Preferences {
 	if p.Personal.Timezone == "" {
 		p.Personal.Timezone = "UTC"
 	}
+	// "Local", which an older release saved, is the server's own zone, which
+	// no person means and CheckTimezone refuses: it reads as the default,
+	// not set, so quiet hours, prompts and schedules all read UTC, a save
+	// of what was read is taken, and the browser's zone replaces it at the
+	// next sign-in, as an older UTC is.
+	if p.Personal.Timezone == "Local" {
+		p.Personal.Timezone, p.TimezoneSet = "UTC", false
+	}
 	// A release before TimezoneSet kept no mark: a zone other than the
 	// default was chosen.
 	if p.Personal.Timezone != "UTC" {
