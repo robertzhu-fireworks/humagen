@@ -626,6 +626,7 @@ export function AlertsPage({
                         <div className="col-span-full col-start-2 min-w-0">
                           <TriageDetail
                             id={a.id}
+                            title={a.title}
                             triage={a.triage}
                             priority={a.priority}
                             onJudge={

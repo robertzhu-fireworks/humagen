@@ -33,6 +33,7 @@ const priorityWords: Record<"urgent" | "normal" | "low", string> = {
  */
 export function TriageDetail({
   id,
+  title,
   triage,
   related,
   priority,
@@ -40,6 +41,8 @@ export function TriageDetail({
 }: {
   /** The alert's id, so the panel can be named by its row. */
   id: string;
+  /** The alert's title, which describes the verdict buttons: each alert's are told apart. */
+  title?: string;
   triage: AlertTriage;
   /** Where a related alert opens. */
   related: (id: string) => { href: string; open: () => void };
@@ -62,6 +65,7 @@ export function TriageDetail({
   };
   // Judged once: the panel says what was said. A triage still waiting on its agent is not judged.
   const canJudge = !!onJudge && !triage.pending && !triage.verdict;
+  const about = title ? `triage-${id}-about` : undefined;
   return (
     <section
       id={`triage-${id}`}
@@ -108,11 +112,17 @@ export function TriageDetail({
       {triage.verdict === "wrong" && <p className="text-aui-xs text-aui-muted">{words.wrong}</p>}
       {canJudge && (
         <div className="flex flex-wrap items-center gap-4">
+          {about && (
+            <span id={about} hidden>
+              {title}
+            </span>
+          )}
           {/* Controls are text, not boxes, as the triage only suggests. */}
           {priority !== suggested && (
             <button
               type="button"
               className={textAction}
+              aria-describedby={about}
               disabled={busy}
               onClick={() => judge("applied")}
             >
@@ -122,6 +132,7 @@ export function TriageDetail({
           <button
             type="button"
             className={textAction}
+            aria-describedby={about}
             disabled={busy}
             onClick={() => judge("wrong")}
           >

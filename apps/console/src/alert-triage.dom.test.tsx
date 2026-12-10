@@ -44,6 +44,28 @@ test("Use This Priority and Not Right each send their verdict", async () => {
   await waitFor(() => assert.deepEqual(said, ["applied", "wrong"]));
 });
 
+test("the verdict buttons are described by their alert's title, so each alert's are told apart", () => {
+  for (const [id, title] of [
+    ["al-1", "Disk is full on db-1"],
+    ["al-2", "Queue is backing up"],
+  ]) {
+    render(
+      <TriageDetail
+        id={id as string}
+        title={title}
+        triage={triage}
+        related={related}
+        priority="normal"
+        onJudge={async () => {}}
+      />,
+    );
+  }
+  for (const title of ["Disk is full on db-1", "Queue is backing up"]) {
+    assert.ok(screen.getByRole("button", { name: words.usePriority, description: title }));
+    assert.ok(screen.getByRole("button", { name: words.notRight, description: title }));
+  }
+});
+
 test("Use This Priority is left out when the alert already has that priority", () => {
   render(
     <TriageDetail
