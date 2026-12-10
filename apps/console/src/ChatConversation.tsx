@@ -297,7 +297,11 @@ export function RunsConversation({
                   composer && (
                     <>
                       <div className="mx-auto w-full max-w-4xl px-4 pb-2 empty:hidden">
-                        <ActiveRuns runs={path} asks={new Map(Object.entries(asks))} />
+                        <ActiveRuns
+                          runs={path}
+                          asks={new Map(Object.entries(asks))}
+                          canStop={canRun && !room?.thread.read_only}
+                        />
                       </div>
                       {composer}
                     </>

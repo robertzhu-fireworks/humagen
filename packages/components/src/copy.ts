@@ -5595,6 +5595,8 @@ export const defaultCopy = {
     pin: (n: number) => `Pin ${n}`,
     move: (n: number) => `Move ${n} to Project`,
     remove: (n: number) => `Request Deletion for ${n}`,
+    /** Stop the selected sessions that have work running. */
+    stop: (n: number) => `Stop ${n}`,
     confirmDelete: "Request Deletion",
     deletionApproval:
       "An administrator must approve these deletion requests. The selected sessions will be archived while they wait.",
@@ -5610,6 +5612,8 @@ export const defaultCopy = {
       pin: (n: number) => `Pinned ${n}.`,
       move: (n: number) => `Moved ${n}.`,
       delete: (n: number) => `Requested deletion for ${n}.`,
+      /** Asked, not done: each row says Stopping until its runs have ended. */
+      stop: (n: number) => `Asked ${n} to stop.`,
     },
   },
   sessionPanel: {
@@ -6094,7 +6098,7 @@ export const defaultCopy = {
     /** The composer's Stop: everything running in the session. */
     stopAll: "Stop",
     stopAllLabel: "Stop everything running in this session",
-    stopAllHint: "Stop everything running in this session (Esc)",
+    stopAllHint: "Stop everything running in this session",
     stoppingAll: "Stopping everything in this session",
     stopAllFailed: "Some of the work could not be stopped. Try Stop again.",
     /** One running item's own Stop: an agent, a call to another agent, a step or background work. */
@@ -6163,6 +6167,59 @@ export const defaultCopy = {
     working: "Jump to latest, answer in progress",
     /** Something arrived out of view and has not been seen. */
     unseen: "Jump to latest, new content",
+  },
+  /**
+   * Supervising work from where it is listed: Stop on a session's row and on
+   * an Active runs row, what a session waits on, a failed answer's next
+   * action, the note a Decline carries and where new messages start.
+   */
+  supervision: {
+    /** A session's own Stop, in its row's ⋯. */
+    stop: "Stop",
+    stopping: "Stopping",
+    stopLabel: (title: string) => `Stop ${title}`,
+    /** A Stop the run ledger has not recorded the end of within a minute. */
+    stopDelayed: "It has not stopped yet. Try Stop again.",
+    stopFailed: (reason: string) =>
+      reason ? `It could not be stopped: ${reason}` : "It could not be stopped. Try Stop again.",
+    /** A session in a list that waits on the reader: the status, then what for. */
+    needsYou: "Needs you",
+    needsYouFor: (what: string, kind?: "approval" | "question") =>
+      !what ? "" : kind === "approval" ? `approve ${what}` : what,
+    /** The Sessions list's state filter, past the states the server names. */
+    filters: { needsYou: "Needs you", stopped: "Stopped" },
+    /** A failed answer's next action, offered to a person who may take it. */
+    fix: {
+      providers: "Open Model Providers",
+      limits: "Open Limits",
+      apps: "Open Apps",
+      access: "Open Agent Access",
+    },
+    /** The rule over the first thing said since the reader last opened the session. */
+    newSince: "New since you looked",
+    /** The note a Decline carries to the agent: what to do instead. Empty declines with none. */
+    declineNote: "What should it do instead? (optional)",
+    /** Where an alert came from, by its kind, in plain words. */
+    alertSources: {
+      run_failed: "Failed run",
+      failure_rate: "Failure rate",
+      slow_run: "Slow run",
+      eval_below: "Eval score",
+      eval: "Answer checks",
+      spend: "Spend",
+      budget: "Spending limit",
+      session: "Session",
+      mention: "Mention",
+      source: "Knowledge source",
+      approval: "Approval",
+      clarification: "Question",
+      failure: "Failure",
+      operation: "Operation",
+      alert: "Alert",
+      connection: "Connection",
+      knowledge: "Knowledge",
+      suggestion: "Suggestion",
+    } as Record<string, string>,
   },
   /** A message's references and the work under it: its origin, what it read and touched, what it delegated. */
   trace: {

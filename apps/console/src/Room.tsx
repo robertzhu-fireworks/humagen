@@ -1598,7 +1598,7 @@ export function ThreadRoom({
                         {canRun && !posts && (
                           <p className="text-aui-xs text-aui-muted">{words.viewerOnly}</p>
                         )}
-                        {posts && <ActiveRuns runs={sessionRuns} asks={activeAsks} />}
+                        {posts && <ActiveRuns runs={sessionRuns} asks={activeAsks} canStop />}
                         {posts && (
                           <RoomComposer
                             hasMessages={turns.some(
