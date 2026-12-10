@@ -293,6 +293,24 @@ reviewed commit. Opening, reopening or leaving draft also starts the count
 again. The count and the pause are kept per pull request in the shared store
 (`pull_reviews`), so every replica sees them.
 
+## Personal pull request status
+
+In a private conversation or direct message, ask Humagen for your open pull
+requests, CI status, or recent merges. The coordinator uses
+`github_personal_pull_requests`. Each installation must allow the coordinator
+to read that repository from this conversation. GitHub must also confirm
+repository access for the numeric ID of your linked account. This includes
+private repositories. Supply an exact repository to narrow the lookup.
+
+Each call examines up to eight configured repositories. Follow `next_offset`
+to continue. Per repository, it checks the five most recently updated open PRs
+you authored and five recently updated merged PRs from the last 30 days.
+Follow each repository in `next_pages` for more results, up to GitHub’s search limit.
+It verifies the author or merger against the linked account on each PR.
+When the installation grants workflow reads, the result includes observed
+workflow attempts on each open PR's current head. An empty workflow list means
+CI status is unknown. Partial results indicate unavailable or bounded data.
+
 ## Personal merge history
 
 Link GitHub under **Settings > Plugins**. In a private console conversation
