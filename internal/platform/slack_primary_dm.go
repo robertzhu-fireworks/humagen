@@ -101,20 +101,23 @@ func withSlackDM(ctx context.Context, as *ActAs) context.Context {
 // MayDeliverSlackDM authorizes only observation of the run the embedded app
 // started in this DM. The app receives no project, session, or mutation access.
 func (p *Platform) MayDeliverSlackDM(who auth.Principal, run runs.Run) bool {
-	if !p.cfg.RequirePrimaryPerson || who.Kind != auth.Machine || run.Tenant != who.Tenant ||
-		run.Parent != "" || run.Origin != runs.OriginAPI || run.Client == "" {
+	if who.Kind != auth.Machine || run.Tenant != who.Tenant {
 		return false
 	}
 	c, err := p.Clients.Get(who.Tenant, run.Client)
-	if err != nil || !machineOf(c, who) {
+	return err == nil && machineOf(c, who) && p.linkedSlackDMRun(run)
+}
+
+func (p *Platform) linkedSlackDMRun(run runs.Run) bool {
+	if !p.cfg.RequirePrimaryPerson || run.Parent != "" || run.Origin != runs.OriginAPI || run.Client == "" {
 		return false
 	}
 	pinned, ok, err := runctx.Of(wire.Meta(run.Tag()))
 	if err != nil || !ok || pinned.SlackDM == nil ||
-		p.checkSlackDMRun(who.Tenant, pinned.Person, run.Project, run.Client, pinned.SlackDM) != nil {
+		pinned.Person != personOf(run.Actor) || p.checkSlackDMRun(run.Tenant, pinned.Person, run.Project, run.Client, pinned.SlackDM) != nil {
 		return false
 	}
-	th, err := p.Threads.Get(who.Tenant, run.Thread)
+	th, err := p.Threads.Get(run.Tenant, run.Thread)
 	return err == nil && th.Surface != nil && th.Surface.Client == run.Client &&
 		directMessage(th.Surface.Channel) && privateSlackDMThread(th, run.Project, pinned.Person)
 }

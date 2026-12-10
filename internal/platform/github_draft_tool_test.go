@@ -11,6 +11,7 @@ import (
 	"github.com/urmzd/humagen-sdk/orchestration/event"
 	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 	"github.com/urmzd/humagen-sdk/orchestration/turn/native"
+	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/accounts"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
@@ -147,5 +148,63 @@ grant operator to subject "ana"`)
 	args["manifest"] = "art-missing"
 	if _, err := invoke(); err == nil || peer.writes != 1 {
 		t.Fatal("missing artifact reached GitHub")
+	}
+}
+
+func TestEntryLinksToConfiguredCodingConversation(t *testing.T) {
+	for _, tc := range []struct{ base, want string }{
+		{"https://console.example/team/", "https://console.example/team?agent=" + BuiltinCoder},
+		{"https://console.example/?access=secret", ""},
+		{"", ""},
+	} {
+		p := &Platform{cfg: Config{PublicURL: tc.base}}
+		prompt := p.entrySpec(wire.AgentSpec{}).SystemPrompt
+		if tc.want != "" && !strings.Contains(prompt, tc.want) || tc.want == "" && strings.Contains(prompt, "?agent=") {
+			t.Errorf("unexpected coding session link for canonical URL %q", tc.base)
+		}
+	}
+}
+
+func testSlackDraftReceipt(t *testing.T, p *Platform, run runs.Run, owner string) {
+	t.Helper()
+	const repo = "acme/repo"
+	ctx := t.Context()
+	if _, err := p.Accounts.Link(run.Tenant, accounts.Account{Surface: accounts.GitHub, ID: "42", Login: "ana", Subject: owner}); err != nil {
+		t.Fatal(err)
+	}
+	c, err := p.Clients.Create(run.Tenant, clients.Client{ID: "github", Name: "GitHub", Surface: clients.GitHub, Enabled: true, Agents: []string{run.Agent}, Identity: clients.Identity{Owners: []string{"acme"}, Installation: "101"}, GitHub: &clients.GitHubOptions{ActionRepositories: []string{repo}}, Capabilities: &clients.Capabilities{Events: []string{}, Actions: []string{ToolGitHubDraft}}}, clients.DefaultCaps(), p.now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	peer := &draftGitHub{Fake: github.NewFake()}
+	sha := strings.Repeat("a", 40)
+	peer.SeedDefaultBranch(github.Ref{Owner: "acme", Repo: "repo"}, transport.RepositoryBase{Name: "main", SHA: sha})
+	p.surfaces[github.Name].seats = []*seat{{client: c, commenter: peer, peer: &githubActionPeer{}, installed: github.NewInstalledRepos(peer, p.now, nil)}}
+	req := runtime.Request{Tenant: run.Tenant, RunID: run.ID, Park: true, Definition: native.Revision{Spec: native.Spec{Name: run.Agent}}}
+	base, err := p.slackDraftBaseTool(req).Execute(ctx, map[string]any{"repository": repo})
+	if err != nil || !strings.Contains(base, sha) {
+		t.Fatalf("read pinned base = %s, %v", base, err)
+	}
+	args := map[string]any{"repository": repo, "base": "main", "base_sha": sha, "title": "Hello", "body": "Add a small text file. Tests not run.", "changes": `{"message":"add hello","files":[{"path":"hello.txt","content":"hello"}]}`}
+	approval, ok := p.githubDraftApproval().PerCall(ApprovalCall{Request: req, Call: types.ToolCallPart{Arguments: args}})
+	if !ok {
+		t.Fatal("DM draft did not request approval")
+	}
+	prompt := approval.Prompt(ApprovalCall{})
+	if !strings.Contains(prompt, "hello.txt") || !strings.Contains(prompt, sha) {
+		t.Fatal("approval omitted changes or pinned commit")
+	}
+	call := types.WithToolCallInfo(ctx, types.ToolCallInfo{ID: "draft", Name: ToolGitHubDraft})
+	if _, err = p.githubDraftTool(req).Execute(call, args); !errors.Is(err, operations.ErrDenied) || peer.writes != 0 {
+		t.Fatal("unapproved DM draft published")
+	}
+	req.Resume = &native.Parked{CallID: "draft", Question: event.Question{ID: "approval", Kind: event.QuestionApproval, Prompt: prompt, Approvers: []string{owner}, Tool: &event.QuestionTool{Name: ToolGitHubDraft, CallID: "draft"}}, Answers: map[string]event.Answer{"draft": {QuestionID: "approval", Decision: event.DecisionApprove, By: owner}}}
+	out, err := p.githubDraftTool(req).Execute(call, args)
+	if err != nil || peer.writes != 1 || !strings.Contains(out, "/pull/9") {
+		t.Fatalf("DM draft = %s, %v", out, err)
+	}
+	args["changes"] = `{"message":"other","files":[{"path":"another","content":"changed"}]}`
+	if _, err = p.githubDraftTool(req).Execute(call, args); !errors.Is(err, operations.ErrDenied) || peer.writes != 1 {
+		t.Fatal("unapproved file changes published")
 	}
 }
