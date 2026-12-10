@@ -1,0 +1,73 @@
+import { defaultCopy } from "@humagen/components";
+import { ChevronDownIcon, XIcon } from "@humagen/renderweb";
+import { useId } from "react";
+import type { HomeSuggestion } from "./HomePage.tsx";
+import { button, MoreMenu } from "./ui.tsx";
+
+/**
+ * The coordinator's suggested next steps on Home, read only when there are
+ * some (pages.ts). Each step's controls are described by the step itself, so
+ * a screen reader tells one step's ⋯ from the next.
+ */
+export function HomeSteps({
+  suggestions,
+  onDraft,
+  onDismiss,
+}: {
+  suggestions: readonly HomeSuggestion[];
+  onDraft: (suggestion: HomeSuggestion) => void;
+  onDismiss?: (suggestion: HomeSuggestion) => void;
+}) {
+  const id = useId();
+  const first = suggestions[0];
+  if (!first) return null;
+  const copy = defaultCopy.home;
+  return (
+    <details className="group w-full max-w-lg rounded-aui-lg border border-aui-border bg-aui-surface text-left">
+      <summary className="list-none cursor-pointer rounded-aui-lg px-4 py-3 text-aui-sm focus-visible:outline-2 focus-visible:outline-aui-accent [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center justify-between gap-2">
+          {copy.suggestedActions}
+          <ChevronDownIcon
+            size={16}
+            aria-hidden
+            className="shrink-0 text-aui-muted group-open:rotate-180"
+          />
+        </span>
+        <span className="block truncate pt-1 text-aui-muted group-open:hidden">{first.action}</span>
+      </summary>
+      <ul className="divide-y divide-aui-border border-aui-border border-t">
+        {suggestions.map((suggestion, at) => (
+          <li key={suggestion.thread} className="flex min-w-0 flex-col items-start gap-2 p-4">
+            <p id={`${id}-${at}`} className="w-full break-words font-medium text-aui-sm">
+              {suggestion.action}
+            </p>
+            <p className="w-full break-words text-aui-xs text-aui-muted">{suggestion.summary}</p>
+            <span className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-describedby={`${id}-${at}`}
+                className={`${button} pointer-coarse:min-h-11`}
+                onClick={() => onDraft(suggestion)}
+              >
+                {copy.draftAction}
+              </button>
+              {onDismiss && (
+                <MoreMenu
+                  label={copy.stepMore}
+                  describedBy={`${id}-${at}`}
+                  items={[
+                    {
+                      label: copy.dismissStep,
+                      icon: <XIcon size={16} />,
+                      onSelect: () => onDismiss(suggestion),
+                    },
+                  ]}
+                />
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}

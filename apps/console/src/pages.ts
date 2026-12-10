@@ -173,6 +173,12 @@ export const Monitor = lazyPage(
   () => import("./Monitor.tsx"),
   (m) => m.Monitor,
 );
+/** The coordinator's suggested next steps on Home (HomeSteps.tsx), read only when there are some. */
+export const HomeSteps = lazyPage(
+  () => import("./HomeSteps.tsx"),
+  (m) => m.HomeSteps,
+  { frame: "none" },
+);
 /** Home's slot while agents cannot answer (NotReady.tsx), which only a new workspace needs. */
 export const NotReady = lazyPage(
   () => import("./NotReady.tsx"),

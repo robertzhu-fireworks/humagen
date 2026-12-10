@@ -7,14 +7,14 @@ import {
   orderNotifications,
   orderUpdates,
 } from "@humagen/core";
-import { ChevronDownIcon, XIcon } from "@humagen/renderweb";
+import { XIcon } from "@humagen/renderweb";
 import type { ReactNode } from "react";
 import type { Run } from "./adapter.ts";
 import { BrandMark } from "./BrandMark.tsx";
 import type { Branding } from "./branding.ts";
-import { NotReady } from "./pages.ts";
+import { HomeSteps, NotReady } from "./pages.ts";
 import { useReadiness } from "./readiness.ts";
-import { ago, button, MoreMenu, RowButton, Section, textAction } from "./ui.tsx";
+import { ago, RowButton, Section, textAction } from "./ui.tsx";
 
 /** The urgency word's tint, the same tones the Notifications list uses. */
 const URGENCY_TINT: Partial<Record<string, string>> = {
@@ -53,64 +53,6 @@ export function coordinatorSuggestions(
     if (suggestions.length === 3) break;
   }
   return suggestions;
-}
-
-function SuggestedActions({
-  suggestions,
-  onDraft,
-  onDismiss,
-}: {
-  suggestions: readonly HomeSuggestion[];
-  onDraft: (suggestion: HomeSuggestion) => void;
-  onDismiss?: (suggestion: HomeSuggestion) => void;
-}) {
-  const first = suggestions[0];
-  if (!first) return null;
-  const copy = defaultCopy.home;
-  return (
-    <details className="group w-full max-w-lg rounded-aui-lg border border-aui-border bg-aui-surface text-left">
-      <summary className="list-none cursor-pointer rounded-aui-lg px-4 py-3 text-aui-sm focus-visible:outline-2 focus-visible:outline-aui-accent [&::-webkit-details-marker]:hidden">
-        <span className="flex items-center justify-between gap-2">
-          {copy.suggestedActions}
-          <ChevronDownIcon
-            size={16}
-            aria-hidden
-            className="shrink-0 text-aui-muted group-open:rotate-180"
-          />
-        </span>
-        <span className="block truncate pt-1 text-aui-muted group-open:hidden">{first.action}</span>
-      </summary>
-      <ul className="divide-y divide-aui-border border-aui-border border-t">
-        {suggestions.map((suggestion) => (
-          <li key={suggestion.thread} className="flex min-w-0 flex-col items-start gap-2 p-4">
-            <p className="w-full break-words font-medium text-aui-sm">{suggestion.action}</p>
-            <p className="w-full break-words text-aui-xs text-aui-muted">{suggestion.summary}</p>
-            <span className="flex items-center gap-2">
-              <button
-                type="button"
-                className={`${button} pointer-coarse:min-h-11`}
-                onClick={() => onDraft(suggestion)}
-              >
-                {copy.draftAction}
-              </button>
-              {onDismiss && (
-                <MoreMenu
-                  label={copy.stepMore}
-                  items={[
-                    {
-                      label: copy.dismissStep,
-                      icon: <XIcon size={16} />,
-                      onSelect: () => onDismiss(suggestion),
-                    },
-                  ]}
-                />
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
 }
 
 /**
@@ -168,8 +110,8 @@ export function HomePage({
             <h1 className="humagen-display text-balance text-center text-[clamp(1.5rem,3vw,2.25rem)] font-medium leading-tight text-aui-fg">
               {greeting}
             </h1>
-            {canRun && onSuggestion && (
-              <SuggestedActions
+            {canRun && onSuggestion && suggestions.length > 0 && (
+              <HomeSteps
                 suggestions={suggestions}
                 onDraft={onSuggestion}
                 onDismiss={onDismissSuggestion}

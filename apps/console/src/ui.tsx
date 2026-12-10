@@ -1391,9 +1391,12 @@ export function MenuSeparator() {
 export function MoreMenu({
   items,
   label = defaultCopy.more,
+  describedBy,
 }: {
   items: PageAction[];
   label?: string;
+  /** What the menu is for, where the same ⋯ repeats: one row's title or text. */
+  describedBy?: string;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLSpanElement>(null);
@@ -1452,6 +1455,7 @@ export function MoreMenu({
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         aria-label={label}
+        aria-describedby={describedBy}
         title={label}
         className={moreControl}
         onClick={() => (open ? close() : show())}

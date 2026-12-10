@@ -162,7 +162,7 @@ test("agent and project discovery exposes a real failed request as a retryable e
   assert.match((await screen.findByRole("alert")).textContent ?? "", /Try again/);
 });
 
-test("a next step on Home is dismissed from its ⋯, and a dismissed one is left out", () => {
+test("a next step on Home is dismissed from its ⋯, and a dismissed one is left out", async () => {
   const runs = [
     {
       id: "r-2",
@@ -205,12 +205,40 @@ test("a next step on Home is dismissed from its ⋯, and a dismissed one is left
       hasAgents
       suggestions={steps}
       onSuggestion={() => {}}
-      onDismissSuggestion={(s) => dismissed.push(s.run)}
+      onDismissSuggestion={async (s) => dismissed.push(s.run)}
     >
       <div />
     </HomePage>,
   );
-  fireEvent.click(screen.getByRole("button", { name: defaultCopy.home.stepMore }));
+  fireEvent.click(await screen.findByRole("button", { name: defaultCopy.home.stepMore }));
   fireEvent.click(screen.getByRole("menuitem", { name: defaultCopy.home.dismissStep }));
   assert.deepEqual(dismissed, ["r-2"]);
+});
+
+test("each step's controls are described by the step, so one step's ⋯ is told from the next", async () => {
+  const steps = [
+    { thread: "th-a", run: "r-a", summary: "The plan is ready.", action: "Send it to Ana" },
+    { thread: "th-b", run: "r-b", summary: "The room is free.", action: "Book the room" },
+  ];
+  rendered = true;
+  render(
+    <HomePage
+      greeting="Hello"
+      canRun
+      hasAgents
+      suggestions={steps}
+      onSuggestion={() => {}}
+      onDismissSuggestion={async () => {}}
+    >
+      <div />
+    </HomePage>,
+  );
+  const c = defaultCopy.home;
+  for (const step of steps) {
+    assert.ok(
+      await screen.findByRole("button", { name: c.stepMore, description: step.action }),
+      step.action,
+    );
+    assert.ok(screen.getByRole("button", { name: c.draftAction, description: step.action }));
+  }
 });
