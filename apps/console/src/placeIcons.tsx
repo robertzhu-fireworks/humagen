@@ -27,6 +27,7 @@ import {
   TrashIcon,
   UserIcon,
   UsersIcon,
+  WrenchIcon,
   ZapIcon,
 } from "@humagen/renderweb";
 import type { ComponentType } from "react";
@@ -56,6 +57,7 @@ export const PLACE_ICONS = {
   notifications: InboxIcon,
   appearance: PaletteIcon,
   plugins: PlugIcon,
+  setup: WrenchIcon,
   workspace: ServerIcon,
   providers: BrainIcon,
   images: CloudIcon,

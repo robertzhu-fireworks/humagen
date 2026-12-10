@@ -38,6 +38,7 @@ import {
 } from "./ui.tsx";
 import { VoiceSettings } from "./VoiceSettings.tsx";
 import { WorkspaceAgentSettings } from "./WorkspaceAgentSettings.tsx";
+import { WorkspaceSetup } from "./WorkspaceSetup.tsx";
 
 export type Section = SettingsSection;
 
@@ -66,7 +67,13 @@ export function Settings({
   onWorkspace,
   onNavigate,
   index = false,
+  limitDraft,
+  onAgentsChanged,
 }: {
+  /** Limits opens with a spend limit filled in, saved only on Save (Set up's Set a Spend Limit). */
+  limitDraft?: "spend";
+  /** Set up installed agents: the agent list is read again. */
+  onAgentsChanged?: () => void;
   me: Me;
   /** The saved preferences once prefsRead is "read"; until then, defaults that only draw the page. */
   prefs: Preferences;
@@ -174,6 +181,8 @@ export function Settings({
                 <Problem message={defaultCopy.deletions.denied} />
               </>
             ))}
+
+          {section === "setup" && <WorkspaceSetup me={me} onAgentsChanged={onAgentsChanged} />}
 
           {section === "providers" && (
             <ModelProviderSettings canEdit={me.permissions.includes("clients:write")} />
@@ -426,6 +435,7 @@ export function Settings({
               projects={projects}
               agents={agents.map((a) => a.spec.name)}
               canWrite={me.permissions.includes("billing:write")}
+              draft={limitDraft}
             />
           )}
 

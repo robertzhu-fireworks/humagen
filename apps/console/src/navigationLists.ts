@@ -60,7 +60,7 @@ export function settingsGroups(
   });
   const admin = roles.includes("admin") || can("agents:write") || can("projects:govern");
   const sections: SettingsSection[] = admin
-    ? ["workspace", "providers", "images", "limits", "voice"]
+    ? ["setup", "workspace", "providers", "images", "limits", "voice"]
     : [];
   if (admin && can("projects:govern")) sections.push("deletions");
   const pages = linked.flatMap((item): Place[] => {

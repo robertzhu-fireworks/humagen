@@ -93,14 +93,30 @@ export const linked = [
   },
 ];
 
+const SETUP_DONE = "humagen:setup-done";
+
+/** Whether Set up has a row open, as it was last seen: until it is seen with none, it has. */
+export function noteSetupOpen(open: boolean): void {
+  try {
+    if (open) localStorage.removeItem(SETUP_DONE);
+    else localStorage.setItem(SETUP_DONE, "1");
+  } catch {}
+}
+
 /**
- * Where Workspace settings opens for someone: its first section for an admin,
- * else the first workspace page they may read, else nowhere.
+ * Where Workspace settings opens for someone: Set up while a row is open
+ * there, for someone who may change agents; else its first section for an
+ * admin, else the first workspace page they may read, else nowhere.
  */
 export function workspaceSettingsRoute(
   can: (permission: string) => boolean,
   roles: string[] = [],
 ): Route | null {
+  let done = false;
+  try {
+    done = localStorage.getItem(SETUP_DONE) === "1";
+  } catch {}
+  if (can("agents:write") && !done) return { page: "settings", section: "setup" };
   if (roles.includes("admin") || can("agents:write") || can("projects:govern"))
     return { page: "settings", section: "workspace" } as Route;
   return linked.find((item) => can(item.permission))?.route ?? null;

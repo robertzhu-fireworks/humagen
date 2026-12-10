@@ -3002,7 +3002,15 @@ export const defaultCopy = {
     privateDefault: "New conversations start private. Sharing requires an audience review.",
     priorities: { urgent: "Urgent alerts", normal: "Normal alerts", low: "Low-priority alerts" },
     priorityHint:
-      "Choose delivery by alert priority. Unset priorities stay off. Quiet hours apply to delivery; alerts remain in the alert center.",
+      "Choose how alerts by priority, approvals and questions reach you. Quiet hours apply to delivery; alerts remain in the alert center.",
+    /** Shown by this browser while Humagen is in the background. Kept on this device, not with the preferences. */
+    browser: "Browser notifications",
+    browserHint:
+      "Show a notification on this device when an update reaches you while Humagen is in the background.",
+    browserBlocked: "This browser blocks notifications from this site. Allow them in its settings.",
+    browserUnsupported: "This browser cannot show notifications.",
+    /** A browser notification's text: the one update, or how many a digest holds. */
+    browserUpdates: (n: number) => `${n} updates`,
     events: {
       approval: "Approvals",
       clarification: "Questions",
@@ -3198,7 +3206,8 @@ export const defaultCopy = {
     status: { operational: "Operational", degraded: "Degraded", down: "Down" },
     banner: {
       operational: "All systems operational",
-      degraded: "Some systems are slow",
+      // Degraded is slow, or a store kept in memory that is lost on restart, or tools on this host.
+      degraded: "Some systems need attention",
       down: "Some systems are down",
     },
     checked: (time: string) => `Checked at ${time}`,
@@ -3855,6 +3864,11 @@ export const defaultCopy = {
    * or done. The API and the address keep open, snoozed and resolved.
    */
   attention: {
+    /**
+     * The Alerts page's tabs: what waits on the reader, the mailbox of results,
+     * files and mentions (its unread count stays on its tab), and the rules.
+     */
+    tabs: { label: "Alerts sections", open: "Alerts", updates: "Updates", watching: "Watching" },
     stateLabel: "Alert state",
     states: { open: "Waiting", snoozed: "Snoozed", resolved: "Done" } as Record<
       "open" | "snoozed" | "resolved",
@@ -4600,6 +4614,68 @@ export const defaultCopy = {
     checkFailed: "The provider could not be checked.",
     updateFailed: (name: string) => `The setting for ${name} could not be saved.`,
     removeFailed: "The provider could not be removed.",
+    /** The model key variables the server found set where it started (`key_refs`), offered first. */
+    foundHint: "Found where the server started.",
+    otherVariable: "Another variable",
+  },
+  /**
+   * Workspace settings > Set up: what a new workspace still needs, each row
+   * worked out from the workspace as it is, done or not (RFC 0019).
+   */
+  workspaceSetup: {
+    title: "Set up",
+    /** How many rows are done: "2 of 6 set up". */
+    progress: (done: number, total: number) => `${done} of ${total} set up`,
+    done: "Done",
+    notDone: "Not set up",
+    /** A row the person chose to leave, kept in their own tips. */
+    skip: "Skip",
+    skipped: "Skipped",
+    more: (row: string) => `More for ${row}`,
+    provider: {
+      title: "Model provider",
+      answers: (name: string) => `${name} answers`,
+      unreadable: "Key unreadable",
+      notSet: "Not set",
+      setUp: "Set Up",
+      change: "Change",
+    },
+    core: {
+      title: "Writer and analyst",
+      installed: "Installed",
+      notInstalled: "Not installed",
+      install: "Install Core",
+      installing: "Installing…",
+      /** What each of Core's agents is granted, in the confirm. */
+      tools: (tools: string[]) => (tools.length ? tools.join(", ") : "No tools"),
+      cancel: "Cancel",
+      failed: "Core could not be installed. Try again.",
+    },
+    spend: {
+      title: "Spend limit",
+      notSet: "Not set",
+      set: (amount: string, period: string) => `${amount} a ${period}`,
+      action: "Set a Spend Limit",
+    },
+    notifications: {
+      title: "Notifications",
+      off: "Off",
+      /** The priorities that reach the person, and how: "Urgent: Immediately, Normal: Digest". */
+      on: (parts: string[]) => parts.join(", "),
+      action: "Open Notifications",
+    },
+    apps: {
+      title: "Slack or GitHub",
+      notConnected: "Not connected",
+      connected: (names: string[]) => `${names.join(" and ")} connected`,
+      action: "Connect",
+    },
+    people: {
+      title: "People",
+      waiting: (n: number) => `${n} waiting`,
+      none: "Nobody waiting",
+      action: "Open People",
+    },
   },
   /** The chat bar's + menu and what it selects for a conversation. */
   /** Voice notes recorded in the composer and transcribed by the deployment's speech kind. */
@@ -4867,6 +4943,16 @@ export const defaultCopy = {
     agentsFailed: "Agents could not be loaded.",
     /** Home's suggestions, as a list. */
     suggestions: "Suggested prompts",
+    /**
+     * The + menu's starters into the entry agent, which every workspace has:
+     * each writes its words in the chat bar (RFC 0019). Core's and Review's
+     * starters follow once the Store package is installed.
+     */
+    starters: {
+      build: { label: "Build an Agent", text: "Build an agent that " },
+      connect: { label: "Connect My Tools", text: "Help me connect my tools." },
+      explore: { label: "What Can Agents Do Here", text: "What can agents do in this workspace?" },
+    },
     scrollBack: "Scroll Back",
     scrollOn: "Scroll On",
     /** The selection could not be saved on the conversation. */
@@ -4951,6 +5037,19 @@ export const defaultCopy = {
         .join(", "),
     /** People are tagged by handle; agents by name. */
     roles: (roles: string[]) => (roles.length ? roles.join(", ") : "No role"),
+    /** People's tabs: everyone with a role, and who signed in holding none (RFC 0019). */
+    views: { label: "People views", people: "People", waiting: "Waiting" },
+    waiting: {
+      empty: "Nobody is waiting.",
+      failed: "Who is waiting could not be read.",
+      /** When they last signed in, as `ago` says it: "Signed in yesterday". */
+      seen: (when: string) => `Signed in ${when}`,
+      /** What a grant names under primary sign-in. */
+      id: (subject: string) => `Person ID ${subject}`,
+      /** The identity provider groups that grant each role, for an admin to add them to. */
+      grants: "Groups that grant a role",
+      grant: (role: string, groups: string[]) => `${role}: ${groups.join(", ")}`,
+    },
   },
   /** Raising a limit to an amount the reader types. */
   raiseLimit: "Raise Limit",
@@ -5087,6 +5186,10 @@ export const defaultCopy = {
     reachSlack: (handle: string) =>
       `Mention **@${handle}** in a channel, send me a message, or start from here.`,
     askLabel: "What should we work on?",
+    /** In the composer's place while agents cannot answer (`ready` on GET /api/me). */
+    notReady: "Agents cannot answer yet",
+    /** Its one action for someone who may fix why: the page that does. */
+    setUp: "Set Up",
     askPlaceholder: "Ask anything",
     ask: "Ask",
     attach: "Attach a File",

@@ -409,7 +409,7 @@ test("the Projects page keeps its search, kind and sort in its address, last act
 test("old hubs resolve to the seven-entry information architecture", () => {
   const links: [string, Route][] = [
     ["/history?status=needs&q=review", { page: "sessions", status: "waiting", q: "review" }],
-    ["/notifications?message=old", { page: "alerts" }],
+    ["/notifications?message=old", { page: "alerts", tab: "updates", message: "old" }],
     ["/inbox?alert=a1", { page: "alerts", alert: "a1" }],
     ["/alerts/rules", { page: "alerts", tab: "watching" }],
     ["/?view=alerts", { page: "alerts" }],
@@ -473,6 +473,51 @@ test("settings opens on its list at its own address, and each section keeps its 
   // The list and a section are two screens on a phone.
   assert.notEqual(screenOf(list), screenOf({ page: "settings", section: "profile" }));
   assert.equal(documentTitle(list), "Settings - Humagen");
+});
+
+test("Set up, Limits with a spend limit filled in, and People waiting have addresses of their own", () => {
+  const setup = { page: "settings", section: "setup" } as const;
+  assert.equal(href(setup), "/settings/setup");
+  assert.deepEqual(at("/settings/setup"), setup);
+  assert.equal(documentTitle(setup), "Set up - Humagen");
+  const draft = { page: "settings", section: "limits", draft: "spend" } as const;
+  assert.equal(href(draft), "/settings/limits?draft=spend");
+  assert.deepEqual(at(href(draft)), draft);
+  // Only a known draft is read, and Limits stays Limits without one.
+  assert.deepEqual(at("/settings/limits?draft=all"), { page: "settings", section: "limits" });
+  assert.equal(href({ page: "settings", section: "limits" }), "/settings/limits");
+  const waiting = { page: "directory", tab: "people", view: "waiting" } as const;
+  assert.equal(href(waiting), "/settings/people/waiting");
+  assert.deepEqual(at(href(waiting)), waiting);
+  assert.deepEqual(at("/settings/people/elsewhere"), { page: "directory", tab: "people" });
+  assert.equal(documentTitle(waiting), "People - Humagen");
+});
+
+test("the mailbox is Alerts > Updates, and every old inbox address opens it", () => {
+  const updates = { page: "alerts", tab: "updates" } as const;
+  assert.equal(href(updates), "/alerts/updates");
+  for (const route of [
+    updates,
+    { page: "alerts", tab: "updates", message: "m 1", kind: "result", view: "hidden" },
+  ] as Route[])
+    assert.deepEqual(at(href(route)), route, href(route));
+  // What the mailbox was reached by, and emailed links, land on it, at the message they name.
+  for (const [url, route] of [
+    ["/inbox", updates],
+    ["/notifications", updates],
+    ["/inbox?message=m-1", { ...updates, message: "m-1" }],
+    ["/?message=m-1", { ...updates, message: "m-1" }],
+    ["/?view=inbox&message=m-1", { ...updates, message: "m-1" }],
+    ["/inbox?kind=alert&view=unread", { ...updates, kind: "alert", view: "unread" }],
+    // An alert's link stays on Alerts.
+    ["/?view=inbox&alert=al-3", { page: "alerts", alert: "al-3" }],
+  ] as [string, Route][])
+    assert.deepEqual(at(url), route, url);
+  // A route the console still holds for the mailbox is written as Updates.
+  assert.equal(href({ page: "notifications", message: "m-1" }), "/alerts/updates?message=m-1");
+  assert.equal(href({ page: "inbox", alert: "a1" }), "/alerts?alert=a1");
+  // A tab is the same screen as its siblings.
+  assert.equal(screenOf(updates), screenOf({ page: "alerts" }));
 });
 
 test("the browser tab names a place as its navigation does", () => {

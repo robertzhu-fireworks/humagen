@@ -82,6 +82,7 @@ export type SettingsSection =
   | "notifications"
   | "profile"
   | "appearance"
+  | "setup"
   | "workspace"
   | "providers"
   | "models"
@@ -94,6 +95,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   "notifications",
   "profile",
   "appearance",
+  "setup",
   "workspace",
   "providers",
   "models",
@@ -218,12 +220,16 @@ export type Route =
   | { page: "message"; id: string }
   | {
       page: "alerts";
-      tab?: "watching";
+      /** Updates is the mailbox: results, files and mentions, at `message`, narrowed by `kind` and `view`. */
+      tab?: "watching" | "updates";
       state?: "open" | "snoozed" | "resolved";
       priority?: "urgent" | "normal" | "low";
       mine?: boolean;
       source?: string;
       alert?: string;
+      message?: string;
+      kind?: string;
+      view?: NotificationView;
     }
   | {
       page: "history";
@@ -354,13 +360,15 @@ export type Route =
   | { page: "connections"; provider?: string; scope?: "apps" }
   /** A GitHub app's repositories, or one ("owner/name") with `repo`. */
   | { page: "repositories"; client: string; repo?: string }
-  | { page: "directory"; tab: DirectoryTab }
+  /** People; `view: "waiting"` is who signed in holding no role. */
+  | { page: "directory"; tab: DirectoryTab; view?: "waiting" }
   /**
    * A settings section. `index` is the list of every section, at `/settings`:
    * on a phone it is the grouped list a section opens from; elsewhere the
-   * list is beside the section, so it shows the section.
+   * list is beside the section, so it shows the section. `draft: "spend"`
+   * opens Limits with a spend limit filled in, saved only on Save.
    */
-  | { page: "settings"; section: SettingsSection; index?: boolean };
+  | { page: "settings"; section: SettingsSection; index?: boolean; draft?: "spend" };
 
 export type Page = Route["page"];
 
@@ -467,6 +475,8 @@ export function settingsSectionTitle(section: SettingsSection): string {
       return nav[section];
     case "providers":
       return defaultCopy.modelProviders.title;
+    case "setup":
+      return defaultCopy.workspaceSetup.title;
     case "images":
       return defaultCopy.images.title;
     case "voice":
@@ -511,10 +521,18 @@ export function href(r: Route): string {
       return `/items/${enc(r.address)}`;
     case "alerts": {
       const q = new URLSearchParams();
-      for (const key of ["state", "priority", "source", "alert"] as const)
+      for (const key of [
+        "state",
+        "priority",
+        "source",
+        "alert",
+        "message",
+        "kind",
+        "view",
+      ] as const)
         if (r[key]) q.set(key, r[key]);
       if (r.mine === false) q.set("mine", "false");
-      return `/alerts${r.tab === "watching" ? "/watching" : ""}${q.size ? `?${q}` : ""}`;
+      return `/alerts${r.tab ? `/${r.tab}` : ""}${q.size ? `?${q}` : ""}`;
     }
     case "history":
       return href({
@@ -677,7 +695,12 @@ export function href(r: Route): string {
           : "/sessions";
     case "notifications":
     case "inbox":
-      return href({ page: "alerts", alert: r.alert });
+      // The mailbox is Alerts > Updates; an alert's link stays on Alerts.
+      return href(
+        r.alert
+          ? { page: "alerts", alert: r.alert }
+          : { page: "alerts", tab: "updates", message: r.message, kind: r.kind, view: r.view },
+      );
     case "knowledge":
       return "/knowledge";
     case "corpus":
@@ -729,23 +752,30 @@ export function href(r: Route): string {
         ? "/agents"
         : r.tab === "projects"
           ? "/projects"
-          : "/settings/people";
+          : r.view === "waiting"
+            ? "/settings/people/waiting"
+            : "/settings/people";
     case "settings": {
       if (r.index) return "/settings";
       if (r.section === "connections") return "/settings/plugins";
+      if (r.section === "limits" && r.draft) return `/settings/limits?draft=${r.draft}`;
       return `/settings/${r.section}`;
     }
   }
 }
 
+/** The old inbox's addresses: an alert opens on Alerts, anything else on Alerts > Updates. */
 function inboxAt(q: URLSearchParams): Route {
-  return {
-    page: "inbox",
-    message: q.get("message") ?? undefined,
-    alert: q.get("alert") ?? undefined,
-    kind: q.get("kind") ?? undefined,
-    view: oneOf(q.get("view"), NOTIFICATION_VIEWS),
-  };
+  const alert = queryText(q, "alert", 512);
+  return alert
+    ? { page: "alerts", alert }
+    : {
+        page: "alerts",
+        tab: "updates",
+        message: queryText(q, "message", 512),
+        kind: kindParam(q.get("kind")),
+        view: oneOf(q.get("view"), NOTIFICATION_VIEWS),
+      };
 }
 
 /** Links from before pages had paths: `/?view=agents`, `/?view=alerts&alert=…`. */
@@ -757,8 +787,9 @@ function legacy(q: URLSearchParams): Route | null {
     case "chat":
     case "runs":
       return { page: "new" };
+    // An emailed link to a message (`?view=inbox&message=`) opens it in Updates.
     case "inbox":
-      return { page: "alerts" };
+      return inboxAt(q);
     case "projects":
     case "schedules":
     case "agents":
@@ -918,7 +949,7 @@ function read(pathname: string, search: string): Route {
                 : undefined,
       };
     case "notifications":
-      return { page: "alerts", alert: q.get("alert") ?? undefined };
+      return inboxAt(q);
     case "library":
       if (a === "deliverables")
         return { page: "files", tab: "deliverables", artifact: queryText(q, "artifact", 160) };
@@ -1106,6 +1137,14 @@ function read(pathname: string, search: string): Route {
     case "monitor":
       return { page: "monitor", tab: pick(a, MONITOR_TABS, "overview") };
     case "alerts":
+      if (a === "updates")
+        return {
+          page: "alerts",
+          tab: "updates",
+          message: queryText(q, "message", 512),
+          kind: kindParam(q.get("kind")),
+          view: oneOf(q.get("view"), NOTIFICATION_VIEWS),
+        };
       return {
         page: "alerts",
         tab: a === "watching" || a === "rules" ? "watching" : undefined,
@@ -1116,7 +1155,7 @@ function read(pathname: string, search: string): Route {
         alert: queryText(q, "alert", 512),
       };
     case "inbox":
-      return { page: "alerts", alert: q.get("alert") ?? undefined };
+      return inboxAt(q);
     // Knowledge lists corpora, and a corpus is `/knowledge/{corpus}`. Knowledge
     // was called Context: `/context/{source}` and the old
     // `/knowledge/{source}/{tab}` still open the source.
@@ -1200,7 +1239,14 @@ function read(pathname: string, search: string): Route {
     case "settings":
       // Every section, as one list: what a phone opens settings on.
       if (!a) return { page: "settings", section: "profile", index: true };
-      if (a === "people") return { page: "directory", tab: "people" };
+      if (a === "people")
+        return { page: "directory", tab: "people", view: b === "waiting" ? "waiting" : undefined };
+      if (a === "limits")
+        return {
+          page: "settings",
+          section: "limits",
+          draft: oneOf(q.get("draft"), ["spend"] as const),
+        };
       // Plugins is a section of your settings, with a path of its own. It was Connections.
       if (a === "plugins" || a === "connections") return { page: "connections", provider: b };
       // Apps are the workspace's installs, under Workspace settings.

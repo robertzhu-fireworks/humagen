@@ -140,8 +140,13 @@ function chain(seen: Map<string, string>, file: string): string {
  * Session in a phone's bar, and the addresses of Assignments, the agent
  * network and the settings list. Search's places and the key list itself
  * are read on demand.
+ * Raised by 8 kB for day one (RFC 0019): whether agents can answer, read with
+ * the session and said in the composer's slot with Set Up or Tell an Admin
+ * (readiness.ts), Workspace settings opening on Set up while a row is open,
+ * and the addresses of Set up, Limits filled in, People waiting and Alerts >
+ * Updates, which every old inbox link now opens. Set up itself is read on demand.
  */
-const HOME_SOURCE_BUDGET = 907_400;
+const HOME_SOURCE_BUDGET = 915_400;
 
 // main.tsx reads the console, the update prompt and the API once the branding is in.
 const main = join(src, "main.tsx");

@@ -8,11 +8,15 @@ import {
   orderUpdates,
 } from "@humagen/core";
 import { ChevronDownIcon, XIcon } from "@humagen/renderweb";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import type { Run } from "./adapter.ts";
+import { ApiError, api } from "./api.ts";
 import { BrandMark } from "./BrandMark.tsx";
 import type { Branding } from "./branding.ts";
-import { ago, button, RowButton, Section, textAction } from "./ui.tsx";
+import { follow } from "./cards.tsx";
+import { type Readiness, rereadReadiness, useReadiness } from "./readiness.ts";
+import { href } from "./route.ts";
+import { ago, button, primary, RowButton, Section, textAction } from "./ui.tsx";
 
 /** The urgency word's tint, the same tones the Notifications list uses. */
 const URGENCY_TINT: Partial<Record<string, string>> = {
@@ -94,6 +98,56 @@ function SuggestedActions({
 }
 
 /**
+ * In the composer's place while agents cannot answer: one title and one
+ * action. Set Up opens the page that fixes it for someone who may fix it
+ * there; anyone else may Tell an Admin, once a day, and is told once it is
+ * done. It is still: it waits on a person.
+ */
+function NotReady({ ready }: { ready: Readiness }) {
+  const tell = defaultCopy.supervision.fix;
+  const [state, setState] = useState<"busy" | "told" | "failed">();
+  return (
+    <div className="flex flex-col items-center gap-3 px-6 text-center">
+      <p className="font-medium text-aui-base text-aui-fg">{defaultCopy.home.notReady}</p>
+      {ready.fix ? (
+        <a href={href(ready.fix)} onClick={(event) => follow(event)} className={primary}>
+          {defaultCopy.home.setUp}
+        </a>
+      ) : state === "told" ? (
+        <output className="text-aui-sm text-aui-muted">{tell.told}</output>
+      ) : (
+        <>
+          <button
+            type="button"
+            className={button}
+            disabled={state === "busy"}
+            onClick={() => {
+              setState("busy");
+              api.tellAdmin().then(
+                () => setState("told"),
+                (error) => {
+                  // 409: they can answer by now. Read it again, and the composer comes back.
+                  const answers = error instanceof ApiError && error.status === 409;
+                  if (answers) void rereadReadiness(true);
+                  setState(answers ? undefined : "failed");
+                },
+              );
+            }}
+          >
+            {tell.tellAdmin}
+          </button>
+          {state === "failed" && (
+            <p role="alert" className="text-aui-bad text-aui-xs">
+              {tell.tellFailed}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
  * Before the first message, the prompt is the page. Chat owns its controls and submission.
  *
  * The headline mark is the product at rest: Humagen's mark, in the brand's
@@ -127,6 +181,8 @@ export function HomePage({
   onSuggestion?: (suggestion: HomeSuggestion) => void;
   children: ReactNode;
 }) {
+  // Agents cannot answer yet: the composer's slot says so instead (RFC 0019).
+  const ready = useReadiness();
   return (
     <section
       aria-label="New session"
@@ -153,6 +209,8 @@ export function HomePage({
               <p className="px-6 text-center text-aui-sm text-aui-muted">
                 You do not have permission to start conversations in this workspace.
               </p>
+            ) : ready?.ok === false ? (
+              <NotReady ready={ready} />
             ) : !hasAgents ? (
               <p className="px-6 text-center text-aui-sm text-aui-muted">
                 An agent needs to be configured before you can start a conversation.

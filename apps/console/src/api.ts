@@ -3,6 +3,7 @@ import type {
   AgentHome,
   AgentLook,
   AgentLookView,
+  AgentReadiness,
   AgentSession,
   AgentSetup,
   AgentSetupPlan,
@@ -55,6 +56,7 @@ import type {
   ProjectTemplate,
   ProjectUpdate,
   ProjectView,
+  RoleGrant,
   RoomPage,
   SessionPostInput,
   SkillUsage,
@@ -69,6 +71,7 @@ import type {
   ThreadUsage,
   VoiceSettings,
   VoiceTranscript,
+  WaitingPerson,
 } from "../../../packages/client/src/generated/types.ts";
 import type { Run, RunEvent } from "./adapter.ts";
 import { takeEarly } from "./early.ts";
@@ -168,7 +171,11 @@ export interface Me {
   first_admin?: boolean;
   /** How threads and participants name the caller: their handle, or a subject holding no address. */
   handle?: string;
+  /** Whether the workspace's agents can answer now, and if not the first thing in the way. */
+  ready?: AgentReadiness;
 }
+
+export type { AgentReadiness, RoleGrant, WaitingPerson };
 
 export interface ModelRef {
   provider: string;
@@ -561,6 +568,8 @@ export interface ModelProviderSetup {
   kinds: ModelProviderKind[];
   /** The workspace's own providers, for someone who may manage them. */
   workspace?: ModelProvider[];
+  /** For someone who may manage them, the model key variables a provider may name, such as `env:ANTHROPIC_API_KEY`. */
+  key_refs?: string[];
 }
 
 /** A provider's answer to a check, as a health component. */
@@ -862,6 +871,8 @@ export interface Preferences {
   pinned_projects?: string[];
   /** Projects whose announcements stay out of this person's own inbox. */
   muted: string[];
+  /** Their time zone was saved, by them or from their browser at first sign-in. */
+  timezone_set?: boolean;
 }
 
 export type { EvalCandidate, EvalCandidatePage };
@@ -1620,6 +1631,11 @@ export const api = {
     call<ProjectAgentsView>("GET", `/api/projects/${projectPath(name)}/agents`),
   setProjectAgents: (name: string, input: ProjectAgentsInput) =>
     call<ProjectAgentsView>("PUT", `/api/projects/${projectPath(name)}/agents`, input),
+  /** Who signed in holding no role, newest first, and the groups that grant each role (people:read). */
+  peopleWaiting: () =>
+    call<{ waiting?: WaitingPerson[]; grants?: RoleGrant[] }>("GET", "/api/people?view=waiting"),
+  /** Tell the workspace's admins its agents cannot answer: once a day for each person, 409 once they can. */
+  tellAdmin: () => call<{ cause: string; at: string }>("POST", "/api/me/tell-admin"),
   /** One page of the directory, by handle. `next` is the cursor for the page after, null at the end. */
   people: (q: { q?: string; before?: string; limit?: number } = {}) => {
     const params = new URLSearchParams();
@@ -1717,6 +1733,8 @@ export const api = {
       pinned_projects?: string[];
       muted?: string[];
       personal?: PersonalPreferences;
+      /** The browser's IANA zone, saved only while the person has set none (`timezone_set`). */
+      browser_timezone?: string;
     },
   ) => call<Preferences>("PUT", "/api/preferences", p),
   /** What voice the workspace has: whether recordings are heard, voice mode, the largest recording. */

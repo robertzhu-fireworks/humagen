@@ -82,6 +82,7 @@ import {
   YourConnections,
 } from "./pages.ts";
 import { usePreferences } from "./preferences.ts";
+import { knowReadiness } from "./readiness.ts";
 import {
   type AgentTab,
   documentTitle,
@@ -149,6 +150,7 @@ export function App({
       .me()
       // A caller with no permission at all is sent null, not an empty list.
       .then((me) => {
+        knowReadiness(me);
         const huePath = agentHuePath(me.permissions ?? []);
         configureAgentHues(huePath ? (names) => api.agentHues(names, huePath) : undefined);
         // The workspace's branding is read before the console draws, so its
@@ -469,23 +471,15 @@ function Console({
   const tabs = hub ? hubTabs(hub, route, can) : [];
   const drawer = open && narrow;
 
-  // With no model provider at all, nothing can answer: an administrator's first stop is
-  // enabling one. Asked once per load; a person who cannot set one up is not moved, and
-  // later navigation is the person's own.
+  // While no model provider answers, nothing can: someone who may set one up
+  // lands on Set up, as `ready` on GET /api/me says. Once per load; a person
+  // who cannot set one up is not moved, and later navigation is their own.
   // biome-ignore lint/correctness/useExhaustiveDependencies: on arrival only, not on every route
   useEffect(() => {
-    if (!can("clients:write")) return;
-    let live = true;
-    api
-      .modelProviders()
-      .then((all) => {
-        if (live && !all.some((p) => p.declared) && route.page !== "settings")
-          go({ page: "settings", section: "providers" }, { replace: true });
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
+    const ready = me.ready;
+    const provider = ready && !ready.ok && ready.cause !== "sandbox_down";
+    if (provider && can("clients:write") && route.page !== "settings")
+      go({ page: "settings", section: "setup" }, { replace: true });
   }, [can]);
 
   const loadAgents = useCallback(() => {
@@ -1869,6 +1863,8 @@ function Console({
                       onPrefs={setPrefs}
                       onWorkspace={setWorkspace}
                       projects={projectNames}
+                      limitDraft={route.draft}
+                      onAgentsChanged={loadAgents}
                     />
                   )}
                 </>
