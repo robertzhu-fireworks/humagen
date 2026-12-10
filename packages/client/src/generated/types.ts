@@ -3913,6 +3913,10 @@ export interface Preferences {
   muted: string[];
   /** The person's time zone was saved, by them or from their browser the first time they signed in. Absent until then, while it is UTC and `browser_timezone` may set it once. */
   timezone_set?: boolean;
+  /** Kinds of suggestion kept from the person's Alerts. A kind is muted after they dismiss three of it in 90 days, and they turn it on again in Notifications. */
+  muted_suggestions: string[];
+  /** When the person last turned each kind of suggestion on again, by kind. Dismissals from before it do not count toward muting it again. */
+  suggestions_on?: Record<string, string>;
 }
 
 /** A cron schedule as a caller writes it. */
@@ -8237,6 +8241,7 @@ export interface UpdatePreferencesBody {
   pinned?: string[];
   pinned_projects?: string[];
   muted?: string[];
+  muted_suggestions?: string[];
   browser_timezone?: string;
 }
 

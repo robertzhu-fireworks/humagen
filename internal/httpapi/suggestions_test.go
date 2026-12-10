@@ -206,3 +206,31 @@ func mustAlert(t *testing.T, f *fixture, tenant, id string) alerts.Alert {
 	}
 	return a
 }
+
+// A kind of suggestion a person muted stays out of their Alerts list, and
+// out of nobody else's; they turn it on again with muted_suggestions, which
+// names only kinds there are.
+func TestAMutedKindStaysOutOfThatPersonsList(t *testing.T) {
+	f := newFixture(t)
+	ana := f.person(t, "acme", "00u-ana", "Ana", "humagen-admins")
+	adm := f.person(t, "acme", "00u-adm", "Adm", "humagen-admins")
+	a := suggestFor(t, f, "acme", "scout", "role:admin")
+	out := want(t, f, ana, "PUT", "/api/preferences", `{"theme":"system","accent":"blue","muted_suggestions":["agent.flagged"]}`, http.StatusOK)
+	if got := sliceOf(out["muted_suggestions"]); len(got) != 1 || got[0] != "agent.flagged" {
+		t.Fatalf("muted_suggestions = %v", out["muted_suggestions"])
+	}
+	if listsAlert(want(t, f, ana, "GET", "/api/alerts", "", http.StatusOK), a.ID) {
+		t.Fatal("a muted kind is listed for the person who muted it")
+	}
+	if !listsAlert(want(t, f, adm, "GET", "/api/alerts", "", http.StatusOK), a.ID) {
+		t.Fatal("one person's muting hid it from another admin")
+	}
+	want(t, f, ana, "PUT", "/api/preferences", `{"theme":"system","accent":"blue","muted_suggestions":["agent.nope"]}`, http.StatusBadRequest)
+	out = want(t, f, ana, "PUT", "/api/preferences", `{"theme":"system","accent":"blue","muted_suggestions":[]}`, http.StatusOK)
+	if got := sliceOf(out["muted_suggestions"]); len(got) != 0 {
+		t.Fatalf("turned on, muted_suggestions = %v", got)
+	}
+	if !listsAlert(want(t, f, ana, "GET", "/api/alerts", "", http.StatusOK), a.ID) {
+		t.Fatal("turned on again, the kind is still left out")
+	}
+}

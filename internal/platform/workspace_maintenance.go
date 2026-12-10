@@ -365,7 +365,7 @@ func (p *Platform) settleSuggestions(tenant string, cfg *Suggestions, all []aler
 	now, by := p.now(), p.cfg.EntryAgent
 	wanted := map[string]suggestion{}
 	for _, s := range want {
-		if cfg.on(s.kind) {
+		if cfg.on(s.kind) && !p.mutedFor(tenant, s.who, s.kind) {
 			wanted[s.key] = s
 		}
 	}
@@ -380,8 +380,8 @@ func (p *Platform) settleSuggestions(tenant string, cfg *Suggestions, all []aler
 		switch {
 		case now.Sub(a.At) >= suggestionLife:
 			failed = append(failed, p.expireSuggestion(tenant, a, now))
-		case !cfg.on(kind) || decided(a.Rule) && !still:
-			// Done: the cause is gone, or the kind is off.
+		case !cfg.on(kind) || decided(a.Rule) && !still || p.mutedFor(tenant, recipientOf(a), kind):
+			// Done: the cause is gone, the kind is off, or its person muted it.
 			_, err := p.AckAlert(tenant, a.ID, by)
 			failed = append(failed, err)
 		default:
@@ -493,6 +493,9 @@ func (p *Platform) ChangeSuggestion(tenant string, a alerts.Alert, by string, ne
 				p.log.Warn("platform: a dismissal of a suggestion that stayed open could not be forgotten", "tenant", tenant, "alert", a.ID, "error", forget)
 			}
 		}
+		if err == nil && kept {
+			p.muteAfterDismissals(tenant, by, a.Rule)
+		}
 		return out, err
 	case next == alerts.OpenState:
 		out, err := p.Alerts.ChangeState(tenant, a.ID, by, next, until, now)
@@ -502,6 +505,58 @@ func (p *Platform) ChangeSuggestion(tenant string, a alerts.Alert, by string, ne
 		return out, p.Alerts.ForgetDismissal(tenant, a.Rule)
 	}
 	return p.Alerts.ChangeState(tenant, a.ID, by, next, until, now)
+}
+
+// muteAfter is how many suggestions of one kind a person dismisses, within
+// alerts.DismissalLife and since they last turned the kind on, before it is
+// muted for them.
+const muteAfter = 3
+
+// SuggestionKind is the kind of a suggestion, from its key, and "" for any
+// other alert.
+func SuggestionKind(a alerts.Alert) string {
+	if a.Kind != alerts.Suggestion {
+		return ""
+	}
+	kind, _ := suggestionParts(a.Rule)
+	return kind
+}
+
+// muteAfterDismissals mutes a kind for a person once they have dismissed
+// muteAfter of it. A failure is logged: muting never fails the dismissal.
+func (p *Platform) muteAfterDismissals(tenant, by, key string) {
+	kind, _ := suggestionParts(key)
+	if kind == "" || p.Prefs == nil {
+		return
+	}
+	pref, err := p.Prefs.Get(tenant, by)
+	if err != nil || slices.Contains(pref.MutedSuggestions, kind) {
+		return
+	}
+	now := p.now()
+	since := now.Add(-alerts.DismissalLife)
+	// Only dismissals after the kind was last turned on count.
+	if on := pref.SuggestionsOn[kind]; !on.Before(since) {
+		since = on.Add(time.Nanosecond)
+	}
+	kept, err := p.Alerts.DismissalsBy(tenant, by, suggestionKey(kind, ""), since, now)
+	if err == nil && len(kept) >= muteAfter {
+		_, err = p.Prefs.MuteSuggestion(tenant, by, kind)
+	}
+	if err != nil {
+		p.log.Warn("platform: whether a kind of suggestion is muted could not be kept", "tenant", tenant, "kind", kind, "error", err)
+	}
+}
+
+// mutedFor reports whether a suggestion's recipient is a person who muted its
+// kind. A role is never muted: each person in it hides the kind for
+// themselves when their Alerts are listed.
+func (p *Platform) mutedFor(tenant, who, kind string) bool {
+	if who == "" || strings.HasPrefix(who, alerts.RolePrefix) || p.Prefs == nil {
+		return false
+	}
+	pref, err := p.Prefs.Get(tenant, who)
+	return err == nil && slices.Contains(pref.MutedSuggestions, kind)
 }
 
 // recipient is whom a suggestion is for, and which runs its counts may hold.

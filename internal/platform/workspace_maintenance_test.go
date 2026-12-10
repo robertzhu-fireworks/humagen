@@ -688,3 +688,57 @@ func TestABurstOfWritesWaitsAsOnePass(t *testing.T) {
 		t.Fatalf("a later write ran %d passes in all, want 3", got)
 	}
 }
+
+// Three dismissals of one kind by one person in 90 days mute the kind for
+// them: no suggestion of it is raised for them, and one open is closed.
+// Turning it on again lets it return, and only dismissals after that count
+// toward muting it again. Another person's dismissals count for them alone.
+func TestThreeDismissalsOfAKindMuteItForThatPerson(t *testing.T) {
+	m := maintainedWorkspace(t, Config{}, "a-bot", "b-bot", "c-bot", "d-bot")
+	m.person("ana", "manager")
+	for _, agent := range []string{"a-bot", "b-bot", "c-bot", "d-bot"} {
+		m.manage(agent, "ana")
+	}
+	dismiss := func(agent string) {
+		t.Helper()
+		a, ok := m.open()[agent]
+		if !ok {
+			t.Fatalf("no suggestion about %s to dismiss", agent)
+		}
+		if _, err := m.p.ChangeSuggestion(suggesting, a, "ana", alerts.Resolved, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	muted := func() []string { return mustRead(m.p.Prefs.Get(suggesting, "ana")).MutedSuggestions }
+	for _, agent := range []string{"a-bot", "b-bot"} {
+		m.rate(m.answer(agent, ""), "rae", "wrong")
+		dismiss(agent)
+	}
+	if got := muted(); len(got) != 0 {
+		t.Fatalf("muted after two dismissals: %v", got)
+	}
+	m.rate(m.answer("d-bot", ""), "rae", "wrong")
+	m.rate(m.answer("c-bot", ""), "rae", "wrong")
+	dismiss("c-bot")
+	if got := muted(); !slices.Equal(got, []string{spec.SuggestionFlagged}) {
+		t.Fatalf("after three dismissals muted = %v", got)
+	}
+	// The open one about d-bot is closed, and nothing new is raised.
+	m.pass()
+	if got := m.open(); len(got) != 0 {
+		t.Fatalf("a muted kind stays open: %+v", got)
+	}
+	// Turned on again, it returns; one more dismissal does not mute it.
+	if _, err := m.p.Prefs.SetMutedSuggestions(suggesting, "ana", nil, m.clock.now()); err != nil {
+		t.Fatal(err)
+	}
+	m.clock.add(time.Minute)
+	m.pass()
+	if _, ok := m.open()["d-bot"]; !ok {
+		t.Fatal("turned on again, the kind did not return")
+	}
+	dismiss("d-bot")
+	if got := muted(); len(got) != 0 {
+		t.Fatalf("dismissals from before it was turned on muted it again: %v", got)
+	}
+}

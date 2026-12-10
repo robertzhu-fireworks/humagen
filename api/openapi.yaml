@@ -9766,6 +9766,17 @@ paths:
                   type: array
                   maxItems: 100
                   items: {type: string, maxLength: 63}
+                muted_suggestions:
+                  description: |
+                    Replaces the kinds of suggestion kept from the caller's
+                    Alerts, at most 16, each a kind the workspace has
+                    (`agent.flagged`, `agent.unused`, `agent.no_manager`,
+                    `project.weekly_update`; 400 otherwise). A kind left out
+                    is turned on: only dismissals after it count toward muting
+                    it again. Absent leaves them as they are.
+                  type: array
+                  maxItems: 16
+                  items: {type: string, maxLength: 64}
                 browser_timezone:
                   description: |
                     The IANA time zone the caller's browser reports, such as
@@ -19333,7 +19344,7 @@ components:
     Preferences:
       description: A person's own settings.
       type: object
-      required: [display_name, theme, accent, has_photo, photo_version, pinned, pinned_projects, muted, personal]
+      required: [display_name, theme, accent, has_photo, photo_version, pinned, pinned_projects, muted, muted_suggestions, personal]
       properties:
         personal: {$ref: '#/components/schemas/PersonalPreferences'}
         display_name: {type: string}
@@ -19362,6 +19373,15 @@ components:
         timezone_set:
           description: The person's time zone was saved, by them or from their browser the first time they signed in. Absent until then, while it is UTC and `browser_timezone` may set it once.
           type: boolean
+        muted_suggestions:
+          description: Kinds of suggestion kept from the person's Alerts. A kind is muted after they dismiss three of it in 90 days, and they turn it on again in Notifications.
+          type: array
+          maxItems: 16
+          items: {type: string}
+        suggestions_on:
+          description: When the person last turned each kind of suggestion on again, by kind. Dismissals from before it do not count toward muting it again.
+          type: object
+          additionalProperties: {type: string, format: date-time}
 
     Schedule:
       description: A cron schedule as a caller writes it.

@@ -214,3 +214,37 @@ func dismissed(t *testing.T, e *Engine, tenant string) []string {
 	}
 	return out
 }
+
+// A person's dismissals of one kind are read back newest first, since a
+// time and within DismissalLife, and nobody else's are among them.
+func TestDismissalsByOnePersonOfOneKind(t *testing.T) {
+	statetest.Each(t, func(t *testing.T, open func(*testing.T) state.Store) {
+		e, err := Open(open(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		keep := func(key, by string, at time.Time) {
+			t.Helper()
+			if err := e.KeepDismissal("acme", Dismissal{Key: key, By: by, At: at}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		keep("suggestion/agent.unused/a", "ana", t0)
+		keep("suggestion/agent.unused/b", "ana", t0.Add(2*time.Hour))
+		keep("suggestion/agent.unused/c", "bob", t0.Add(3*time.Hour))
+		keep("suggestion/agent.flagged/a", "ana", t0.Add(4*time.Hour))
+		got, err := e.DismissalsBy("acme", "ana", "suggestion/agent.unused/", t0, t0.Add(5*time.Hour))
+		if err != nil || len(got) != 2 || got[0].Key != "suggestion/agent.unused/b" || got[1].Key != "suggestion/agent.unused/a" {
+			t.Fatalf("ana's unused dismissals = %+v, %v", got, err)
+		}
+		if got, _ := e.DismissalsBy("acme", "ana", "suggestion/agent.unused/", t0.Add(time.Hour), t0.Add(5*time.Hour)); len(got) != 1 {
+			t.Fatalf("since an hour in, %+v", got)
+		}
+		if got, _ := e.DismissalsBy("acme", "ana", "suggestion/agent.unused/", t0, t0.Add(DismissalLife+time.Hour)); len(got) != 1 {
+			t.Fatalf("past the first's life, %+v", got)
+		}
+		if _, err := e.DismissalsBy("acme", "", "", t0, t0); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("no person = %v", err)
+		}
+	})
+}

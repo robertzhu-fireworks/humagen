@@ -379,6 +379,9 @@ func (s *Server) listAlerts(w http.ResponseWriter, r *http.Request, who auth.Pri
 		visible[a.ID] = !suggestionHidden(a, who) && seer.Alert(a)
 	}
 	sees := func(id string) bool { return visible[id] }
+	// A kind of suggestion the reader muted stays out of their list; it is
+	// still theirs to open by its address.
+	muted := s.P.PreferencesOf(who.Tenant, who.Subject).MutedSuggestions
 	for _, a := range all {
 		a = a.View(time.Now().UTC())
 		if v := q.Get("state"); v != "" && string(a.State) != v {
@@ -394,6 +397,9 @@ func (s *Server) listAlerts(w http.ResponseWriter, r *http.Request, who auth.Pri
 			continue
 		}
 		if q.Get("mine") == "true" && !alertFor(a, who) {
+			continue
+		}
+		if kind := platform.SuggestionKind(a); kind != "" && slices.Contains(muted, kind) {
 			continue
 		}
 		if visible[a.ID] {

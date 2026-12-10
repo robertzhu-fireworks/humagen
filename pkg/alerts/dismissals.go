@@ -129,3 +129,26 @@ func (e *Engine) ForgetDismissal(tenant, key string) error {
 	}
 	return wrap(e.kept.Delete(tenant, dismissedKey(strings.TrimSpace(key))))
 }
+
+// DismissalsBy are the dismissals one person kept since a time, of keys
+// that start with prefix, newest first: at most MaxDismissals, the most a
+// tenant keeps. Those older than DismissalLife at now are left out.
+func (e *Engine) DismissalsBy(tenant, by, prefix string, since, now time.Time) ([]Dismissal, error) {
+	if tenant == "" || by == "" {
+		return nil, fmt.Errorf("%w: a tenant and a person are required", ErrInvalid)
+	}
+	items, _, err := e.kept.List(tenant, state.Query{Prefix: dismissedPrefix, Limit: state.MaxList})
+	if err != nil {
+		return nil, fmt.Errorf("alerts: read: %w", err)
+	}
+	var out []Dismissal
+	for _, it := range items {
+		d := it.Value.Dismissed
+		if d == nil || d.By != by || !strings.HasPrefix(d.Key, prefix) || d.At.Before(since) || !d.lives(now) {
+			continue
+		}
+		out = append(out, *d)
+	}
+	slices.SortFunc(out, func(x, y Dismissal) int { return y.At.Compare(x.At) })
+	return out, nil
+}
