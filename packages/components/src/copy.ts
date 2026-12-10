@@ -4000,6 +4000,13 @@ export const defaultCopy = {
       settingDescription:
         "When an alert opens, this agent is asked for a probable cause, a severity, a next step and related alerts. It only suggests: it never resolves or changes an alert. With none, the rules suggest them.",
       none: "None, the rules suggest",
+      /** Sets the alert's priority to the one the triage's severity suggests. */
+      usePriority: "Use This Priority",
+      /** Says the triage is wrong; an agent's waits in its Evals review. */
+      notRight: "Not Right",
+      applied: (priority: string) => `Its priority is in use: ${priority}.`,
+      wrong: "Marked not right.",
+      judgeFailed: "That could not be saved. Try again.",
     },
   },
   /** A text file attached to a message, shown as a card that opens it. */

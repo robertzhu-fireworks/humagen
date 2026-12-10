@@ -25,6 +25,9 @@ export const sessionCenter = {
   waiting: () => call<AlertCount>("GET", "/api/alerts/count").then((r) => r.waiting),
   change: (id: string, body: ChangeAlertStateBody) =>
     call<Alert>("PATCH", `/api/alerts/${encodeURIComponent(id)}`, body),
+  /** Use an alert's triage priority, or say its triage is not right. */
+  judgeTriage: (id: string, verdict: "applied" | "wrong") =>
+    call<Alert>("POST", `/api/alerts/${encodeURIComponent(id)}/triage`, { verdict }),
   /** Open the session where the reader reviews an alert: it starts with the agent's recap. */
   review: (id: string) =>
     call<AgentSession>("POST", `/api/alerts/${encodeURIComponent(id)}/review`),

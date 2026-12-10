@@ -620,6 +620,16 @@ export function AlertsPage({
                           <TriageDetail
                             id={a.id}
                             triage={a.triage}
+                            priority={a.priority}
+                            onJudge={
+                              canWrite
+                                ? (verdict) =>
+                                    sessionCenter.judgeTriage(a.id, verdict).then(() => {
+                                      refresh();
+                                      onChanged();
+                                    })
+                                : undefined
+                            }
                             related={(id) => {
                               const to: Route = { ...route, alert: id };
                               return { href: href(to), open: () => go(to) };
