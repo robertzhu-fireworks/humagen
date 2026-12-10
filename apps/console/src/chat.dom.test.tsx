@@ -943,23 +943,33 @@ test("Home shows each available starter as a row in the labelled list", async ()
   const builtin = [...agents, agent("humagen-analyst"), agent("humagen"), agent("humagen-writer")];
   openChat(workspace("lead"), { agents: builtin });
   const list = await openPrompts();
-  assert.equal(within(list).getAllByRole("listitem").length, 2);
-  assert.equal(within(list).getAllByRole("button").length, 2);
+  // The entry agent's three, then the analyst's and the writer's.
+  assert.equal(within(list).getAllByRole("listitem").length, 5);
+  assert.equal(within(list).getAllByRole("button").length, 5);
   assert.ok(
     [...list.querySelectorAll("li")].every((row) => !row.className.split(/\s+/).includes("hidden")),
   );
 });
 
 // A workspace that has not installed Core or Review from the store is
-// offered no way into their agents, and Home offers no Build an Agent chip:
-// that is /agent-creator in the / menu and the Agents page's own button.
-test("starters for store agents the workspace has not installed are not offered", async () => {
+// offered no way into their agents. Every workspace has the entry agent, so
+// the + menu offers its three starters (RFC 0019); Home itself shows none.
+test("a new workspace's starters are the entry agent's, and none names a Store agent it lacks", async () => {
   openChat(workspace("lead"), { agents: [...agents, agent("humagen")] });
   await screen.findByRole("textbox", { name: "Message" });
   assert.equal(screen.queryByRole("list", { name: chat.suggestions }), null);
-  const menu = await settings();
-  assert.equal(within(menu).queryByRole("button", { name: chat.suggestions }), null);
-  assert.equal(screen.queryByRole("button", { name: "Build an agent" }), null);
+  const s = chat.starters;
+  assert.equal(screen.queryByRole("button", { name: s.build.label }), null, "no chip on Home");
+  const list = await openPrompts();
+  assert.deepEqual(
+    within(list)
+      .getAllByRole("button")
+      .map((b) => b.textContent),
+    [s.build.label, s.connect.label, s.explore.label],
+  );
+  // A starter writes its words for the entry agent.
+  fireEvent.click(within(list).getByRole("button", { name: s.explore.label }));
+  await waitFor(() => assert.equal(box().value, `@humagen ${s.explore.text}`));
 });
 
 test("a suggestion @mentions its agent, and the settings menu mentions as many agents as are picked", async () => {
