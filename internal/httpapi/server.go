@@ -160,6 +160,9 @@ func (s *Server) Handlers() (public, machine http.Handler) {
 	mux.HandleFunc("GET /api/handoffs", s.authed(auth.RunsRead, s.listHandoffs))
 	mux.HandleFunc("GET /api/agent-network", s.authed(auth.AgentsRead, s.agentNetwork))
 	mux.HandleFunc("GET /api/me", s.authed("", s.me))
+	// A person whose workspace cannot answer tells its admins, at most once
+	// a day: reading runs is all it takes (readiness.go).
+	mux.HandleFunc("POST /api/me/tell-admin", s.authed(auth.RunsRead, s.tellAdmin))
 	// The humagen MCP: the API's management operations as tools, each served
 	// by its own route below as the caller (mcp.go).
 	mux.HandleFunc("POST /api/mcp", s.authed("", s.mcpEndpoint))
@@ -523,7 +526,7 @@ func (w *recordedResponse) FlushError() error {
 // Unwrap gives http.ResponseController the writer's deadlines and duplex.
 func (w *recordedResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-func (s *Server) me(w http.ResponseWriter, _ *http.Request, who auth.Principal) {
+func (s *Server) me(w http.ResponseWriter, r *http.Request, who auth.Principal) {
 	// first_admin says the caller is the one who should set the workspace
 	// up: an admin, in a workspace nobody has set up yet.
 	first := who.Can(auth.AgentsWrite) && s.P.Settings(who.Tenant).SetupAt.IsZero()
@@ -531,6 +534,11 @@ func (s *Server) me(w http.ResponseWriter, _ *http.Request, who auth.Principal) 
 	// created_by and participants name people: their handle, or their
 	// subject when they have none and it holds no address.
 	out := map[string]any{"principal": who, "permissions": who.Granted(), "first_admin": first, "handle": s.P.Names(who.Tenant).Key(who.Subject), "email_notifications_available": s.P.EmailAvailable(who)}
+	// ready says whether the workspace's agents can answer, and why not,
+	// before anyone sends a message. Someone signed in with no role waits
+	// for an admin, who sees them under People.
+	out["ready"] = s.P.Readiness(r.Context(), who.Tenant)
+	s.P.SeeWaiting(who)
 	if who.Kind == auth.User && who.Subject != "" && who.Tenant != "" && len(who.Granted()) > 0 {
 		personal, err := s.P.PersonalProject(who)
 		if err != nil {
@@ -1806,6 +1814,9 @@ func (s *Server) modelProviders(w http.ResponseWriter, _ *http.Request, who auth
 	out := map[string]any{"providers": s.P.ModelProviderChoices(who.Tenant), "kinds": platform.ModelProviderKinds()}
 	if who.Can(auth.ClientsWrite) {
 		out["workspace"] = s.P.ModelProviders(who.Tenant)
+		// The model keys the server lets this workspace name, such as the
+		// ones humagen start found in its environment.
+		out["key_refs"] = s.P.ModelKeyRefs(who.Tenant)
 	}
 	ok(w, http.StatusOK, out)
 }

@@ -50,11 +50,21 @@ func (s *Server) putPreferences(w http.ResponseWriter, r *http.Request, who auth
 		// inbox, and the workspace is never muted.
 		Muted    *[]string       `json:"muted"`
 		Personal *prefs.Personal `json:"personal"`
+		// BrowserTimezone is the time zone the caller's browser reports. It
+		// is saved only while the caller has set none: the console sends it
+		// the first time they sign in, and a zone they chose stays.
+		BrowserTimezone string `json:"browser_timezone"`
 	}
 	if !decode(w, r, &body) {
 		return
 	}
 	// Everything is checked before anything is saved.
+	if body.BrowserTimezone != "" {
+		if err := prefs.CheckTimezone(body.BrowserTimezone); err != nil {
+			s.problem(w, err)
+			return
+		}
+	}
 	if body.Personal != nil {
 		clean, err := prefs.CleanPersonal(*body.Personal)
 		if err != nil {
@@ -144,6 +154,12 @@ func (s *Server) putPreferences(w http.ResponseWriter, r *http.Request, who auth
 
 	if body.Onboarded {
 		if next, err = s.P.Prefs.MarkOnboarded(who.Tenant, who.Subject, time.Now()); err != nil {
+			s.problem(w, err)
+			return
+		}
+	}
+	if body.BrowserTimezone != "" {
+		if next, err = s.P.Prefs.SetBrowserTimezone(who.Tenant, who.Subject, body.BrowserTimezone); err != nil {
 			s.problem(w, err)
 			return
 		}

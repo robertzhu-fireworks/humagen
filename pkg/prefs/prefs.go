@@ -86,6 +86,10 @@ type Preferences struct {
 	// person's own inbox. They stay in each project's inbox, and the
 	// workspace itself cannot be muted.
 	Muted []string `json:"muted"`
+	// TimezoneSet says the person's time zone was saved: by them, with
+	// their personal settings, or from their browser the first time they
+	// signed in (SetBrowserTimezone). Until then it is UTC.
+	TimezoneSet bool `json:"timezone_set,omitempty"`
 }
 
 // Defaults is what a person has before they choose anything.
@@ -126,6 +130,11 @@ func Open(st state.Store) (*Store, error) {
 func normal(p Preferences) Preferences {
 	if p.Personal.Timezone == "" {
 		p.Personal.Timezone = "UTC"
+	}
+	// A release before TimezoneSet kept no mark: a zone other than the
+	// default was chosen.
+	if p.Personal.Timezone != "UTC" {
+		p.TimezoneSet = true
 	}
 	if p.Personal.Notifications == nil {
 		p.Personal.Notifications = map[string]Delivery{}
@@ -220,7 +229,7 @@ func (s *Store) Set(tenant, subject string, next Preferences, personal ...Person
 			case p.EmailVersion != e.Personal.EmailVersion+1:
 				return ErrVersion
 			}
-			e.Personal = p
+			e.Personal, e.TimezoneSet = p, true
 		}
 		e.DisplayName, e.Theme, e.Accent = next.DisplayName, next.Theme, next.Accent
 		return nil

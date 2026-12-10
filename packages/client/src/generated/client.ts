@@ -5,6 +5,7 @@ import type {
   ActionPolicy,
   ActionPolicyInput,
   AddKnowledgeDocumentBody,
+  AdminsTold,
   AgentChange,
   AgentControl,
   AgentControlInput,
@@ -2252,6 +2253,28 @@ sign-in card. Anything else gets the reason in plain text, not JSON.
   async getMeRaw(options?: RequestOptions): Promise<ApiResponse<Me>> {
     const path = "/api/me";
     return this.rawRequest<Me>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** Raises one workspace alert (kind `workspace`, Normal) to `role:admin`,
+saying why the caller's agents cannot answer, as `ready` on
+`GET /api/me` says it, and opening the page that fixes it. While it is
+open it is the one alert, whoever asks, and it resolves itself once
+agents can answer. One person asks at most once a day: a second ask
+within the day raises nothing and answers when they asked. A
+workspace whose agents can answer has nothing to tell: 409.
+ */
+  async tellAdmin(options?: RequestOptions): Promise<AdminsTold> {
+    const path = "/api/me/tell-admin";
+    return this.request<AdminsTold>("POST", path, {
+      ...options,
+    });
+  }
+
+  async tellAdminRaw(options?: RequestOptions): Promise<ApiResponse<AdminsTold>> {
+    const path = "/api/me/tell-admin";
+    return this.rawRequest<AdminsTold>("POST", path, {
       ...options,
     });
   }
@@ -9596,12 +9619,13 @@ claim, since a grant names no tenant), at most 5,000 a workspace.
 `next` is the cursor for the page after this one, or null at the
 end; pass it back as `before`.
  */
-  async listPeople(q?: string, limit?: number, before?: string, options?: RequestOptions): Promise<ListPeopleResponse> {
+  async listPeople(q?: string, limit?: number, before?: string, view?: "waiting", options?: RequestOptions): Promise<ListPeopleResponse> {
     let path = "/api/people";
     const _q = new URLSearchParams();
     if (q !== undefined && q !== null) _q.set("q", String(q));
     if (limit !== undefined && limit !== null) _q.set("limit", String(limit));
     if (before !== undefined && before !== null) _q.set("before", String(before));
+    if (view !== undefined && view !== null) _q.set("view", String(view));
     const _qs = _q.toString();
     if (_qs) path += `?${_qs}`;
     return this.request<ListPeopleResponse>("GET", path, {
@@ -9609,12 +9633,13 @@ end; pass it back as `before`.
     });
   }
 
-  async listPeopleRaw(q?: string, limit?: number, before?: string, options?: RequestOptions): Promise<ApiResponse<ListPeopleResponse>> {
+  async listPeopleRaw(q?: string, limit?: number, before?: string, view?: "waiting", options?: RequestOptions): Promise<ApiResponse<ListPeopleResponse>> {
     let path = "/api/people";
     const _q = new URLSearchParams();
     if (q !== undefined && q !== null) _q.set("q", String(q));
     if (limit !== undefined && limit !== null) _q.set("limit", String(limit));
     if (before !== undefined && before !== null) _q.set("before", String(before));
+    if (view !== undefined && view !== null) _q.set("view", String(view));
     const _qs = _q.toString();
     if (_qs) path += `?${_qs}`;
     return this.rawRequest<ListPeopleResponse>("GET", path, {

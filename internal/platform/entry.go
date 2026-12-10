@@ -133,17 +133,9 @@ func (p *Platform) entryTurn(ctx context.Context, req runtime.Request) bool {
 // entryReady reports why the entry agent cannot run in tenant now, or nil:
 // its models name no provider the workspace has enabled, or a model policy
 // it no longer has. It is what a turn of it would find before its first
-// model call (resolveModel), asked without starting one.
+// model call (resolveModel), asked without starting one (entryChain).
 func (p *Platform) entryReady(ctx context.Context, tenant string) error {
-	r, err := p.Catalog().Get(ctx, tenant, p.cfg.EntryAgent, 0)
-	if err != nil {
-		return err
-	}
-	def, err := wire.EvaluationDefinition(r.Spec)
-	if err != nil {
-		return err
-	}
-	_, err = p.resolveModel(runtime.Request{Tenant: tenant, Definition: def})
+	_, err := p.entryChain(ctx, tenant)
 	return err
 }
 

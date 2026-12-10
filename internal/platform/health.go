@@ -56,12 +56,24 @@ type healthBook struct {
 	mu      sync.Mutex
 	last    Health
 	history map[string][]HealthSample
+	// ready is what readiness keeps between requests (readiness.go).
+	ready readyBook
+}
+
+// readyBook is the readiness checks' cache: each key and the sandbox, by
+// what was checked, and whether this process raised an alert telling a
+// workspace's admins its agents cannot answer, by tenant.
+type readyBook struct {
+	mu     sync.Mutex
+	checks map[string]checkedAt
+	told   map[string]bool
 }
 
 // Health checks each component the deployment runs on, at most once every
-// healthEvery: the API, its stores and bus, and every model provider. With
-// no model provider set up, agents cannot answer, and Health says so as an
-// outage rather than leaving the list empty.
+// healthEvery: the API, its stores and bus, the sandbox, and every model
+// provider. With no model provider set up, agents cannot answer, and Health
+// says so as an outage rather than leaving the list empty. A store or bus in
+// memory is degraded: it is lost on restart.
 func (p *Platform) Health(ctx context.Context) Health {
 	b := &p.health
 	b.mu.Lock()
@@ -72,8 +84,9 @@ func (p *Platform) Health(ctx context.Context) Health {
 	}
 	comps := []HealthComponent{
 		{ID: "api", Name: "API", Group: "Platform", Status: HealthOperational, Detail: "Answering requests"},
-		{ID: "stores", Name: "Stores", Group: "Platform", Status: HealthOperational, Detail: kept(p.cfg.Backends.State != nil)},
-		{ID: "bus", Name: "Event bus", Group: "Platform", Status: HealthOperational, Detail: kept(p.cfg.Bus != nil || p.cfg.Backends.Bus != nil)},
+		kept("stores", "Stores", p.cfg.Backends.State != nil),
+		kept("bus", "Event bus", p.cfg.Bus != nil || p.cfg.Backends.Bus != nil),
+		p.sandboxHealth(ctx),
 	}
 	comps = append(comps, p.providerHealth(ctx)...)
 	if b.history == nil {
@@ -135,11 +148,32 @@ func (p *Platform) HealthFor(ctx context.Context, tenant string) Health {
 	return h
 }
 
-func kept(durable bool) string {
-	if durable {
-		return "Durable"
+// kept is a platform component that keeps state: operational when it is
+// durable, and degraded in memory, where it is lost on restart.
+func kept(id, name string, durable bool) HealthComponent {
+	c := HealthComponent{ID: id, Name: name, Group: "Platform", Status: HealthOperational, Detail: "Durable"}
+	if !durable {
+		c.Status, c.Detail = HealthDegraded, "Lost on restart"
 	}
-	return "In memory: lost on restart"
+	return c
+}
+
+// sandboxHealth is where agents' tools run: down when the sandbox cannot
+// start an instance (sandboxCheck), degraded when tools run on this host,
+// and operational in an isolated sandbox that contains them.
+func (p *Platform) sandboxHealth(ctx context.Context) HealthComponent {
+	c := HealthComponent{ID: "sandbox", Name: "Sandbox", Group: "Platform", Status: HealthOperational, Detail: p.cfg.Sandbox.String()}
+	start := time.Now()
+	switch err := p.sandboxCheck(ctx); {
+	case !p.cfg.Sandbox.Isolated():
+		c.Status, c.Detail = HealthDegraded, "Not isolated: tools run on this host"
+	case err != nil:
+		c.Status, c.Detail = HealthDown, err.Error()
+	case !p.cfg.SandboxContained:
+		c.Status, c.Detail = HealthDegraded, "Not contained: "+p.cfg.Sandbox.String()+" runs tools as processes on this host"
+	}
+	c.LatencyMS = time.Since(start).Milliseconds()
+	return c
 }
 
 func probeComponent(ctx context.Context, id, name string, probe Probe) HealthComponent {

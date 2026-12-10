@@ -2146,6 +2146,30 @@ paths:
               schema: {$ref: "#/components/schemas/Me"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "500": {$ref: "#/components/responses/ServerError"}
+  /api/me/tell-admin:
+    post:
+      operationId: tellAdmin
+      tags: [session]
+      summary: Tell the workspace's admins its agents cannot answer
+      description: |
+        Raises one workspace alert (kind `workspace`, Normal) to `role:admin`,
+        saying why the caller's agents cannot answer, as `ready` on
+        `GET /api/me` says it, and opening the page that fixes it. While it is
+        open it is the one alert, whoever asks, and it resolves itself once
+        agents can answer. One person asks at most once a day: a second ask
+        within the day raises nothing and answers when they asked. A
+        workspace whose agents can answer has nothing to tell: 409.
+      x-permission: runs:read
+      responses:
+        "200":
+          description: The admins were told, now or earlier today.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminsTold"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
 
   /api/a2a:
     post:
@@ -2801,6 +2825,16 @@ paths:
                     type: array
                     maxItems: 16
                     items: {$ref: "#/components/schemas/ModelProvider"}
+                  key_refs:
+                    description: |
+                      For a caller with clients:write, the model key variables
+                      this server lets the workspace name as a provider's
+                      `key_ref`, such as those `humagen start` found set:
+                      `env:ANTHROPIC_API_KEY`, `env:OPENAI_API_KEY` or
+                      `env:GOOGLE_API_KEY`. Only names, never values.
+                    type: array
+                    maxItems: 3
+                    items: {type: string}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "500": {$ref: "#/components/responses/ServerError"}
@@ -9693,6 +9727,14 @@ paths:
                   type: array
                   maxItems: 100
                   items: {type: string, maxLength: 63}
+                browser_timezone:
+                  description: |
+                    The IANA time zone the caller's browser reports, such as
+                    America/Vancouver. It is saved only while the caller has
+                    set none (`timezone_set`): the console sends it the first
+                    time they sign in, and a zone they chose is never replaced.
+                  type: string
+                  maxLength: 128
       responses:
         "200":
           description: The preferences as saved.
@@ -11006,6 +11048,15 @@ paths:
           in: query
           description: The `next` cursor of the previous page.
           schema: {type: string}
+        - name: view
+          in: query
+          description: |
+            `waiting` lists the people who signed in holding no role, in
+            `waiting`, whoever signed in most recently first, at most 50, each
+            seen in the last 30 days, with the group that would grant each
+            role in `grants`. `people` is then empty, `next` null, and `q`,
+            `limit` and `before` are not read.
+          schema: {type: string, enum: [waiting]}
       responses:
         "200":
           description: One page.
@@ -11020,6 +11071,16 @@ paths:
                     maxItems: 50
                     items: {$ref: "#/components/schemas/Person"}
                   next: {type: [string, "null"]}
+                  waiting:
+                    description: With `view=waiting`, the people waiting.
+                    type: array
+                    maxItems: 50
+                    items: {$ref: "#/components/schemas/WaitingPerson"}
+                  grants:
+                    description: With `view=waiting`, each role the policy declares, in its order, and the groups that grant it.
+                    type: array
+                    maxItems: 32
+                    items: {$ref: "#/components/schemas/RoleGrant"}
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
@@ -14367,6 +14428,74 @@ components:
             their subject when they have none and it holds no address. Empty
             when neither.
           type: string
+        ready: {$ref: "#/components/schemas/AgentReadiness"}
+    AgentReadiness:
+      description: |
+        Whether the workspace's agents can answer now, said before anyone
+        sends a message. Any signed-in caller reads it. It asks what a turn
+        of the entry agent would find before its first model call, whether
+        a provider it would run on has a key that can be read, and the
+        sandbox, and calls no provider.
+      type: object
+      required: [ok]
+      properties:
+        ok: {type: boolean}
+        cause:
+          description: |
+            Why not, the first found of: `no_provider`, none of the entry
+            agent's models runs on a provider that is set up and on;
+            `key_unreadable`, a provider is set up but no key it would run on
+            can be read; `sandbox_down`, the sandbox cannot start the
+            instances tools run in. Absent when `ok`.
+          type: string
+          enum: [no_provider, key_unreadable, sandbox_down]
+    AdminsTold:
+      description: What telling the admins came to.
+      type: object
+      required: [cause, at]
+      properties:
+        cause:
+          description: Why agents cannot answer, as `ready` says it.
+          type: string
+          enum: [no_provider, key_unreadable, sandbox_down]
+        at:
+          description: When the caller told the admins, now or earlier within the day.
+          type: string
+          format: date-time
+    WaitingPerson:
+      description: |
+        Someone who signed in holding no role, waiting for an admin to grant
+        one. They are not in the directory: they hold no handle and cannot be
+        tagged.
+      type: object
+      required: [first_seen, seen_at]
+      properties:
+        subject:
+          description: |
+            Who they are to sign-in, which a grant names: under primary
+            sign-in their person ID. Absent when it holds an email address.
+          type: string
+        name:
+          description: The name they signed in with. Absent when it was none, or an email address.
+          type: string
+        first_seen: {type: string, format: date-time}
+        seen_at:
+          description: When they last signed in with no role.
+          type: string
+          format: date-time
+    RoleGrant:
+      description: |
+        One of the policy's roles and the identity provider groups whose
+        members it grants the role. Empty where no group grants it, as under
+        primary sign-in, where the policy grants roles to person IDs alone.
+      type: object
+      required: [role, groups]
+      properties:
+        role: {type: string}
+        groups:
+          type: array
+          maxItems: 8
+          items: {type: string}
 
     AgentSource:
       type: object
@@ -19036,6 +19165,9 @@ components:
           type: array
           maxItems: 100
           items: {type: string}
+        timezone_set:
+          description: The person's time zone was saved, by them or from their browser the first time they signed in. Absent until then, while it is UTC and `browser_timezone` may set it once.
+          type: boolean
 
     Schedule:
       description: A cron schedule as a caller writes it.
@@ -19960,8 +20092,10 @@ components:
       description: |
         `budget` is raised by a billing policy, never by a rule, and a rule
         cannot be created with it. `eval` is raised when an answer fails its
-        online checks, on that answer, and never by a rule.
-      enum: [run_failed, failure_rate, slow_run, eval_below, eval, spend, budget, session, mention, source, approval, clarification, failure, operation, alert, connection, knowledge]
+        online checks, on that answer, and never by a rule. `workspace` is
+        raised by the platform about the workspace itself, such as a person
+        telling its admins its agents cannot answer, never by a rule.
+      enum: [run_failed, failure_rate, slow_run, eval_below, eval, spend, budget, session, mention, source, approval, clarification, failure, operation, alert, connection, knowledge, workspace]
     AlertSeverity:
       type: string
       enum: [warning, critical]

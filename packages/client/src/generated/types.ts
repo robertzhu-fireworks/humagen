@@ -710,6 +710,57 @@ their subject when they have none and it holds no address. Empty
 when neither.
  */
   handle?: string;
+  ready?: AgentReadiness;
+}
+
+/** Whether the workspace's agents can answer now, said before anyone
+sends a message. Any signed-in caller reads it. It asks what a turn
+of the entry agent would find before its first model call, whether
+a provider it would run on has a key that can be read, and the
+sandbox, and calls no provider.
+ */
+export interface AgentReadiness {
+  ok: boolean;
+  /** Why not, the first found of: `no_provider`, none of the entry
+agent's models runs on a provider that is set up and on;
+`key_unreadable`, a provider is set up but no key it would run on
+can be read; `sandbox_down`, the sandbox cannot start the
+instances tools run in. Absent when `ok`.
+ */
+  cause?: "no_provider" | "key_unreadable" | "sandbox_down";
+}
+
+/** What telling the admins came to. */
+export interface AdminsTold {
+  /** Why agents cannot answer, as `ready` says it. */
+  cause: "no_provider" | "key_unreadable" | "sandbox_down";
+  /** When the caller told the admins, now or earlier within the day. */
+  at: string;
+}
+
+/** Someone who signed in holding no role, waiting for an admin to grant
+one. They are not in the directory: they hold no handle and cannot be
+tagged.
+ */
+export interface WaitingPerson {
+  /** Who they are to sign-in, which a grant names: under primary
+sign-in their person ID. Absent when it holds an email address.
+ */
+  subject?: string;
+  /** The name they signed in with. Absent when it was none, or an email address. */
+  name?: string;
+  first_seen: string;
+  /** When they last signed in with no role. */
+  seen_at: string;
+}
+
+/** One of the policy's roles and the identity provider groups whose
+members it grants the role. Empty where no group grants it, as under
+primary sign-in, where the policy grants roles to person IDs alone.
+ */
+export interface RoleGrant {
+  role: string;
+  groups: string[];
 }
 
 export interface AgentSource {
@@ -3748,6 +3799,8 @@ export interface Preferences {
   pinned_projects: string[];
   /** Projects whose announcements are left out of the person's own inbox. They stay in each project's inbox, and the workspace itself is never muted. */
   muted: string[];
+  /** The person's time zone was saved, by them or from their browser the first time they signed in. Absent until then, while it is UTC and `browser_timezone` may set it once. */
+  timezone_set?: boolean;
 }
 
 /** A cron schedule as a caller writes it. */
@@ -4427,9 +4480,11 @@ export interface Span {
 
 /** `budget` is raised by a billing policy, never by a rule, and a rule
 cannot be created with it. `eval` is raised when an answer fails its
-online checks, on that answer, and never by a rule.
+online checks, on that answer, and never by a rule. `workspace` is
+raised by the platform about the workspace itself, such as a person
+telling its admins its agents cannot answer, never by a rule.
  */
-export type AlertKind = "run_failed" | "failure_rate" | "slow_run" | "eval_below" | "eval" | "spend" | "budget" | "session" | "mention" | "source" | "approval" | "clarification" | "failure" | "operation" | "alert" | "connection" | "knowledge";
+export type AlertKind = "run_failed" | "failure_rate" | "slow_run" | "eval_below" | "eval" | "spend" | "budget" | "session" | "mention" | "source" | "approval" | "clarification" | "failure" | "operation" | "alert" | "connection" | "knowledge" | "workspace";
 
 export type AlertSeverity = "warning" | "critical";
 
@@ -7577,6 +7632,7 @@ export interface ListModelProvidersResponse {
   providers: ListModelProvidersResponseProvidersItem[];
   kinds: ("anthropic" | "google" | "openai")[];
   workspace?: ModelProvider[];
+  key_refs?: string[];
 }
 
 export interface SetModelProviderBody {
@@ -7991,6 +8047,7 @@ export interface UpdatePreferencesBody {
   pinned?: string[];
   pinned_projects?: string[];
   muted?: string[];
+  browser_timezone?: string;
 }
 
 export interface FindHelpResponse {
@@ -8040,6 +8097,8 @@ export interface ListMentionsResponse {
 export interface ListPeopleResponse {
   people: Person[];
   next: string | null;
+  waiting?: WaitingPerson[];
+  grants?: RoleGrant[];
 }
 
 export interface ListPoliciesResponse {

@@ -1108,6 +1108,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	exerciseBackgroundContract(t, c)
 	exerciseBigQueryContract(t, c)
 	exerciseImagesContract(t, c)
+	exerciseReadinessContract(t, c)
 	sessionContract := exerciseSessionContract(t, c)
 	exerciseBrowserContract(t, c, sessionContract["token"])
 	contractSource(t, f, c, sourceFake)
