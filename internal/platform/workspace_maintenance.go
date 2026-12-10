@@ -69,8 +69,8 @@ const (
 	// maxMaintainedAgents bounds the agents a pass over a workspace reads.
 	maxMaintainedAgents = 200
 	// maxFlaggedCandidates and maxFlaggedChecks bound what agent.flagged
-	// reads of one agent: its rated-down answers and its check results.
-	maxFlaggedCandidates = 50
+	// counts of one agent: its newest rated-down answers and its check results.
+	maxFlaggedCandidates = 200
 	maxFlaggedChecks     = 200
 	// flaggedWindow is how far back a failed check counts.
 	flaggedWindow = 7 * 24 * time.Hour
@@ -610,9 +610,16 @@ func (f flaggedAnswers) find(ctx context.Context, tenant, agent string) (suggest
 	if err != nil {
 		return suggestion{}, false, err
 	}
-	candidates, err := p.Evals.Candidates(tenant, agent, maxFlaggedCandidates)
+	// The store lists candidates by key, a hash, so the newest are found by
+	// reading the review queue's own window and sorting it, never by cutting
+	// the listing short: a dismissal returns on the newest evidence.
+	candidates, err := p.Evals.OpenCandidates(tenant, agent)
 	if err != nil {
 		return suggestion{}, false, err
+	}
+	slices.SortStableFunc(candidates, func(a, b evals.Candidate) int { return b.At.Compare(a.At) })
+	if len(candidates) > maxFlaggedCandidates {
+		candidates = candidates[:maxFlaggedCandidates]
 	}
 	results, err := p.Evals.OnlineFor(tenant, agent, maxFlaggedChecks)
 	if err != nil {

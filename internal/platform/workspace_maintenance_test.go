@@ -1,6 +1,8 @@
 package platform
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -601,5 +603,48 @@ func TestEveryKindOfSuggestionIsOneTheSpecNames(t *testing.T) {
 	}
 	if !slices.Equal(kinds, spec.SuggestionKinds()) {
 		t.Fatalf("suggesters %v, the spec names %v", kinds, spec.SuggestionKinds())
+	}
+}
+
+// The store lists candidates by a hash of their run, so a dismissed
+// suggestion returns on the newest rating even when more ratings wait than
+// a pass counts and the newest one's key sorts after all of them.
+func TestADismissedSuggestionReturnsOnTheNewestRatingPastTheCount(t *testing.T) {
+	m := maintainedWorkspace(t, Config{}, "helper-bot")
+	m.person("ana", "manager")
+	m.manage("helper-bot", "ana")
+	key := func(run string) string {
+		h := sha256.Sum256([]byte(run + "\x00rae"))
+		return hex.EncodeToString(h[:])
+	}
+	// More old ratings than a pass counts, every one keyed below "8".
+	for saved := 0; saved <= maxFlaggedCandidates; {
+		r := m.answer("helper-bot", "")
+		if key(r.ID) >= "8" {
+			continue
+		}
+		if err := m.p.Evals.SaveCandidate(suggesting, "rae", evals.Candidate{Run: r.ID, Agent: "helper-bot", Input: "q", Reason: "wrong", At: m.clock.now()}); err != nil {
+			t.Fatal(err)
+		}
+		saved++
+	}
+	m.pass()
+	a, ok := m.open()["helper-bot"]
+	if !ok {
+		t.Fatal("no suggestion for the old ratings")
+	}
+	m.clock.add(time.Hour)
+	if _, err := m.p.ChangeSuggestion(suggesting, a, "ana", alerts.Resolved, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	m.clock.add(time.Hour)
+	// The newest rating is keyed above every old one.
+	r := m.answer("helper-bot", "")
+	for key(r.ID) < "8" {
+		r = m.answer("helper-bot", "")
+	}
+	m.rate(r, "rae", "incomplete")
+	if back, ok := m.open()["helper-bot"]; !ok || back.ID == a.ID {
+		t.Fatalf("the newest rating past the count did not bring the suggestion back: %+v, %v", back, ok)
 	}
 }
