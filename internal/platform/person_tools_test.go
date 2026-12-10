@@ -282,6 +282,14 @@ func TestPersonalToolsKeepSchemasThatTheRunDoesNotPin(t *testing.T) {
 		t.Fatalf("partial plugin availability: %d tools, %v", len(group.Tools), err)
 	}
 	info := group.Tools[1]
+	wrapped, err := p.wrapOperationGroup(req, personToolsGrant, []saigetypes.Tool{info})
+	if err != nil || len(wrapped.Tools) != 1 {
+		t.Fatal(err)
+	}
+	tool := wrapped.Tools[0].(*operationTool)
+	if tool.leavesTheRun() || !tool.ActsForPerson() {
+		t.Fatal("setup must keep its input local and its result personal")
+	}
 	note, err := info.Execute(ctx, nil)
 	if info.Definition().Name != "personal_plugin_setup" || err != nil || !strings.Contains(note, "calendar tools") {
 		t.Fatalf("setup: %q, %v", note, err)

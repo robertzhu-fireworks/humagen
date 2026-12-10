@@ -348,6 +348,16 @@ func TestRunCallsOnlyItsProjectCredentials(t *testing.T) {
 		t.Fatal("disconnected account made an outgoing request", err)
 	}
 
+	for _, which := range []string{"home", "excluded"} {
+		if err := p.ConnectionAuth.DisconnectCredential(ctx, tenant, owner, "notion", id[which]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	group, err = p.personalToolGroup(ctx, req, PersonActor(owner), false)
+	if len(group.Tools) != 0 || !errors.As(err, &note) || !strings.Contains(note.ModelNote(), "Reconnect in Settings > Plugins") {
+		t.Fatalf("disconnected: %v", err)
+	}
+
 }
 
 func TestProjectMustExplicitlyAllowCredentials(t *testing.T) {

@@ -281,12 +281,12 @@ func (p *Platform) personalToolGroup(ctx context.Context, req runtime.Request, a
 			if strings.HasPrefix(server.OAuth, "workspace-") {
 				continue
 			}
-			named, err := p.projectAccountTools(ctx, req, person, server, approved, c.Settings.Ceilings.Credentials)
+			named, note, err := p.projectAccountTools(ctx, req, person, server, approved, c.Settings.Ceilings.Credentials)
 			if err != nil {
 				return native.ToolGroup{}, err
 			}
-			if len(named) == 0 {
-				notes = append(notes, server.Name+" has approved tools but no eligible account for this run. Use a private conversation in a project with a grant for the connected account. Ask the workspace operator to check the project credential grant in run.ceilings.credentials.")
+			if note != "" {
+				notes = append(notes, note)
 			}
 			out = append(out, named...)
 			continue
