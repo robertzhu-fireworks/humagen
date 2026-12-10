@@ -248,20 +248,36 @@ export function ScheduleForm({
         )}
       </div>
       <div className="grid grid-cols-1 gap-3 @md:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">
-        <Label
-          text="When"
-          hint={copy.whenHint(
-            said === draft.expression ? undefined : said,
-            runs === undefined ? undefined : copy.runsADay(runs),
-          )}
-        >
-          <input
-            className={`${field} font-aui-mono`}
-            value={draft.expression}
-            required
-            onChange={(e) => set({ expression: e.target.value })}
-          />
-        </Label>
+        {/* The quick picks stay under When at every width, the zone beside or below them. */}
+        <div className="flex min-w-0 flex-col gap-2">
+          <Label
+            text="When"
+            hint={copy.whenHint(
+              said === draft.expression ? undefined : said,
+              runs === undefined ? undefined : copy.runsADay(runs),
+            )}
+          >
+            <input
+              className={`${field} font-aui-mono`}
+              value={draft.expression}
+              required
+              onChange={(e) => set({ expression: e.target.value })}
+            />
+          </Label>
+          <div className="flex flex-wrap gap-1.5">
+            {presets.map((p) => (
+              <button
+                key={p.expression}
+                type="button"
+                aria-pressed={draft.expression === p.expression}
+                className={`${button} h-6 px-2 text-aui-xs aria-pressed:border-aui-accent`}
+                onClick={() => set({ expression: p.expression })}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <Label text={copy.zone}>
           <input
             className={field}
@@ -272,19 +288,6 @@ export function ScheduleForm({
             onChange={(e) => set({ timezone: e.target.value })}
           />
         </Label>
-      </div>
-      <div className="-mt-2 flex flex-wrap gap-1.5">
-        {presets.map((p) => (
-          <button
-            key={p.expression}
-            type="button"
-            aria-pressed={draft.expression === p.expression}
-            className={`${button} h-6 px-2 text-aui-xs aria-pressed:border-aui-accent`}
-            onClick={() => set({ expression: p.expression })}
-          >
-            {p.label}
-          </button>
-        ))}
       </div>
       <Label text="What to ask">
         <textarea
