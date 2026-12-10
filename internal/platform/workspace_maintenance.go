@@ -115,6 +115,9 @@ type workspaceMaintenance struct {
 	running sync.WaitGroup
 	// locks has one workspace's passes take turns.
 	locks threadLocks
+	// waiting holds, by workspace, kind and target, the pass after a write
+	// that waits for its turn (maintainSoon).
+	waiting sync.Map
 	// noAdmin holds the workspaces told once that role:admin names nobody.
 	noAdmin sync.Map
 	// broken, when set, fails every pass. Only tests set it.
@@ -186,26 +189,38 @@ func recipientOf(a alerts.Alert) string { return strings.Join(a.Who, ",") }
 // maintainSoon runs a pass for one target of a kind in the background, after
 // the write that gave it cause. A pass that fails is logged: it never fails
 // that write, and the leader's next pass tries again.
+//
+// At most one pass waits for each target: a write that finds one waiting
+// leaves it to that pass, which has not read anything yet. So a burst of
+// ratings costs one pass going and one waiting, not one each.
 func (p *Platform) maintainSoon(tenant string, k suggester, target string) {
 	if tenant == "" || target == "" {
+		return
+	}
+	waiting := tenant + "\x00" + k.kind() + "\x00" + target
+	if _, queued := p.maintenance.waiting.LoadOrStore(waiting, struct{}{}); queued {
 		return
 	}
 	p.maintenance.running.Add(1)
 	go func() {
 		defer p.maintenance.running.Done()
+		lock := p.maintenance.locks.of(tenant, "")
+		lock.Lock()
+		defer lock.Unlock()
+		// From here a new write queues the next pass.
+		p.maintenance.waiting.Delete(waiting)
+		// The pass's time starts once it has its turn.
 		ctx, cancel := context.WithTimeout(context.Background(), maintainTimeout)
 		defer cancel()
-		if err := p.maintainTarget(ctx, tenant, k, target); err != nil {
+		if err := p.maintainHeld(ctx, tenant, k, target); err != nil {
 			p.log.Warn("platform: a suggestion could not be brought up to date; the next pass tries again", "tenant", tenant, "kind", k.kind(), "target", target, "error", err)
 		}
 	}()
 }
 
-// maintainTarget is one pass for one target of a kind.
-func (p *Platform) maintainTarget(ctx context.Context, tenant string, k suggester, target string) error {
-	lock := p.maintenance.locks.of(tenant, "")
-	lock.Lock()
-	defer lock.Unlock()
+// maintainHeld is one pass for one target of a kind, by a caller holding
+// the workspace's maintenance lock.
+func (p *Platform) maintainHeld(ctx context.Context, tenant string, k suggester, target string) error {
 	if err := p.maintenanceBroken(); err != nil {
 		return err
 	}

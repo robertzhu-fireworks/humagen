@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -646,5 +648,43 @@ func TestADismissedSuggestionReturnsOnTheNewestRatingPastTheCount(t *testing.T) 
 	m.rate(r, "rae", "incomplete")
 	if back, ok := m.open()["helper-bot"]; !ok || back.ID == a.ID {
 		t.Fatalf("the newest rating past the count did not bring the suggestion back: %+v, %v", back, ok)
+	}
+}
+
+// countingKind counts the passes that look for a target.
+type countingKind struct{ finds *atomic.Int32 }
+
+func (countingKind) kind() string { return spec.SuggestionFlagged }
+func (countingKind) targets(context.Context, string) ([]string, error) {
+	return nil, nil
+}
+func (k countingKind) find(context.Context, string, string) (suggestion, bool, error) {
+	k.finds.Add(1)
+	return suggestion{}, false, nil
+}
+func (countingKind) returns(suggestion, alerts.Dismissal) bool { return false }
+
+// A burst of writes about one target while a pass holds the workspace costs
+// one more pass, not one each: the pass waiting has read nothing yet.
+func TestABurstOfWritesWaitsAsOnePass(t *testing.T) {
+	m := maintainedWorkspace(t, Config{}, "helper-bot")
+	var finds atomic.Int32
+	k := countingKind{&finds}
+	lock := m.p.maintenance.locks.of(suggesting, "")
+	lock.Lock()
+	for range 500 {
+		m.p.maintainSoon(suggesting, k, "helper-bot")
+	}
+	m.p.maintainSoon(suggesting, k, "other-bot")
+	lock.Unlock()
+	m.p.WaitMaintenance()
+	if got := finds.Load(); got != 2 {
+		t.Fatalf("500 writes about one agent and one about another ran %d passes, want 2", got)
+	}
+	// A write after the burst is looked at again.
+	m.p.maintainSoon(suggesting, k, "helper-bot")
+	m.p.WaitMaintenance()
+	if got := finds.Load(); got != 3 {
+		t.Fatalf("a later write ran %d passes in all, want 3", got)
 	}
 }
