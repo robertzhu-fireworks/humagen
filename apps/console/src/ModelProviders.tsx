@@ -409,6 +409,7 @@ export function ModelProviderSettings({
             <ProviderForm
               editing={editor}
               taken={configured.map((m) => m.name)}
+              found={setup?.key_refs ?? []}
               busy={saving}
               setBusy={setSaving}
               onCancel={() => setEditor(null)}
@@ -428,6 +429,7 @@ export function ModelProviderSettings({
 function ProviderForm({
   editing,
   taken,
+  found,
   busy,
   setBusy,
   onCancel,
@@ -435,6 +437,8 @@ function ProviderForm({
 }: {
   editing: Editing;
   taken: string[];
+  /** The model key variables the server lets the workspace name (`key_refs`), such as `env:ANTHROPIC_API_KEY`. */
+  found: string[];
   busy: boolean;
   setBusy: (busy: boolean) => void;
   onCancel: () => void;
@@ -443,10 +447,13 @@ function ProviderForm({
   const kind = editing.kind;
   const server = !editing.name || !KINDS.some((k) => k.kind === editing.name);
   const existing = editing.provider;
+  // A kind set up anew starts on the variable the server found for it, such as ANTHROPIC_API_KEY.
+  const own =
+    existing || server ? undefined : found.find((ref) => ref.toLowerCase().includes(kind));
   const [name, setName] = useState(editing.name ?? "");
-  const [keyWay, setKeyWay] = useState<"value" | "env">(existing?.key_ref ? "env" : "value");
+  const [keyWay, setKeyWay] = useState<"value" | "env">(existing?.key_ref || own ? "env" : "value");
   const [key, setKey] = useState("");
-  const [keyRef, setKeyRef] = useState(existing?.key_ref ?? "");
+  const [keyRef, setKeyRef] = useState(existing?.key_ref ?? own ?? "");
   const [baseURL, setBaseURL] = useState(existing?.base_url ?? "");
   const [vertex, setVertex] = useState(!!existing?.vertex);
   const [project, setProject] = useState(existing?.vertex?.project ?? "");
@@ -569,15 +576,38 @@ function ProviderForm({
               />
             </Label>
           ) : (
-            <Label text="Variable" hint="One the server's configuration gives this workspace.">
-              <input
-                className={field}
-                placeholder="env:HUMAGEN_ANTHROPIC_KEY"
-                required={!keyOptional}
-                value={keyRef}
-                onChange={(e) => setKeyRef(e.target.value)}
-              />
-            </Label>
+            <div className="flex min-w-0 flex-col gap-3">
+              {found.length > 0 && (
+                <Label text="Variable" hint={words.foundHint}>
+                  <NativeSelect
+                    aria-label="Variable"
+                    value={found.includes(keyRef) ? keyRef : ""}
+                    onChange={(e) => setKeyRef(e.target.value)}
+                  >
+                    {found.map((ref) => (
+                      <option key={ref} value={ref}>
+                        {ref.replace(/^env:/, "")}
+                      </option>
+                    ))}
+                    <option value="">{words.otherVariable}</option>
+                  </NativeSelect>
+                </Label>
+              )}
+              {!found.includes(keyRef) && (
+                <Label
+                  text={found.length ? words.otherVariable : "Variable"}
+                  hint="One the server's configuration gives this workspace."
+                >
+                  <input
+                    className={field}
+                    placeholder="env:HUMAGEN_ANTHROPIC_KEY"
+                    required={!keyOptional}
+                    value={keyRef}
+                    onChange={(e) => setKeyRef(e.target.value)}
+                  />
+                </Label>
+              )}
+            </div>
           )}
         </div>
         <Problem message={problem} />

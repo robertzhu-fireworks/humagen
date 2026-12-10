@@ -227,3 +227,58 @@ test("a chain no enabled provider answers says which it needs", async () => {
     assert.ok(screen.getByText(/Runs once an administrator enables anthropic, openai or google/)),
   );
 });
+
+test("a model key the server found where it started is offered by its name, first for its own kind", async () => {
+  let workspace: ModelProvider[] = [];
+  net = stubFetch({
+    "GET /api/model-providers": () => ({
+      ...setup(workspace),
+      key_refs: ["env:OPENAI_API_KEY", "env:ANTHROPIC_API_KEY"],
+    }),
+    "PUT /api/model-providers/anthropic": (body) => {
+      workspace = [{ name: "anthropic", kind: "anthropic", key_ref: "env:ANTHROPIC_API_KEY" }];
+      return { ...workspace[0], ...(body as object) };
+    },
+    "POST /api/model-providers/anthropic/check": () => ({
+      id: "provider:anthropic",
+      name: "anthropic",
+      status: "operational",
+      latency_ms: 1,
+    }),
+  });
+  render(<ModelProviderSettings canEdit />);
+  fireEvent.click(await screen.findByRole("button", { name: "Set Up Anthropic" }));
+  const form = screen.getByRole("form", { name: "Model provider" });
+  // The key is the variable found for Anthropic, by its name alone; another may be typed.
+  const variable = within(form).getByRole("combobox", { name: "Variable" }) as HTMLSelectElement;
+  assert.equal(variable.value, "env:ANTHROPIC_API_KEY");
+  assert.deepEqual(
+    [...variable.options].map((o) => o.textContent),
+    ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "Another variable"],
+  );
+  assert.equal(within(form).queryByLabelText(/^Value/), null);
+  fireEvent.click(within(form).getByRole("button", { name: "Set Up" }));
+  await screen.findByText("Answering");
+  const put = net.seen.find((r) => r.method === "PUT");
+  assert.deepEqual(put?.body, { kind: "anthropic", key_ref: "env:ANTHROPIC_API_KEY" });
+});
+
+test("another variable is typed, and a server added by address starts on a pasted key", async () => {
+  net = stubFetch({
+    "GET /api/model-providers": () => ({ ...setup([]), key_refs: ["env:OPENAI_API_KEY"] }),
+  });
+  render(<ModelProviderSettings canEdit />);
+  fireEvent.click(await screen.findByRole("button", { name: "Add OpenAI-Compatible Server" }));
+  const server = screen.getByRole("form", { name: "Model provider" });
+  // OPENAI_API_KEY is OpenAI's own, not a server's.
+  assert.ok(within(server).getByLabelText(/^Value/));
+  fireEvent.change(within(server).getByRole("combobox", { name: "How the key is given" }), {
+    target: { value: "env" },
+  });
+  const variable = within(server).getByRole("combobox", { name: "Variable" }) as HTMLSelectElement;
+  assert.equal(variable.value, "");
+  fireEvent.change(within(server).getByLabelText(/^Another variable/), {
+    target: { value: "env:GROQ_KEY" },
+  });
+  assert.equal(variable.value, "");
+});

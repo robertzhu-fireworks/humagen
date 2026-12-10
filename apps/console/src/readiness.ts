@@ -42,6 +42,8 @@ export function rereadReadiness(now = false): Promise<void> {
   return api.me().then(knowReadiness, () => {});
 }
 
+const now = () => known;
+
 function watch(tell: () => void): () => void {
   watchers.add(tell);
   return () => {
@@ -51,7 +53,7 @@ function watch(tell: () => void): () => void {
 
 /** What is known, kept current while agents cannot answer. Undefined from a server that does not say. */
 export function useReadiness(): Readiness | undefined {
-  const ready = useSyncExternalStore(watch, () => known);
+  const ready = useSyncExternalStore(watch, now, now);
   const waiting = ready?.ok === false;
   useEffect(() => {
     if (!waiting) return;
