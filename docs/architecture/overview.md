@@ -625,8 +625,8 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
   no project; `humagen setup` says first whether Docker answers and which
   key is set. Tested in `internal/platform` (`readiness_test.go`),
   `internal/httpapi` (`readiness_test.go`, and the contract) and
-  `internal/app` (`first_run_test.go`). Not built: the console's readiness
-  title, Set up list and Tell an Admin, which are the console's step.
+  `internal/app` (`first_run_test.go`). The console says it on Home and
+  lists what is left in Workspace settings > Set up (DES-154).
 - Reach the person, backend (RFC 0019, slice 3). A new person starts on
   Urgent Immediately, Normal Digest and Low Off, with approvals and
   questions Immediately (`prefs.DefaultPersonal`); preferences saved before
@@ -638,9 +638,10 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
   the policy grants each role. Under primary sign-in no group grants a
   role, so setup does not ask for an admin group: a grant names the person
   ID the list shows. Tested in `pkg/prefs`, `pkg/people`,
-  `internal/platform` and `internal/httpapi`. Not built: browser
-  notifications, deliveries on every page, Alerts > Updates and the People
-  Waiting view, which are the console's step.
+  `internal/platform` and `internal/httpapi`. The console reads deliveries
+  on every page and shows them as browser notifications when a person turns
+  those on, saves the browser's zone at first sign-in, and adds Alerts >
+  Updates and People's Waiting tab (DES-155).
 - The project week and projects, backend (RFC 0019, slice 5, part B). A
   schedule takes `timezone`, an IANA name, and its cron is read in that
   zone. A new schedule that names none takes its creator's saved zone, else

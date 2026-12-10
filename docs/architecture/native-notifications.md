@@ -6,10 +6,14 @@ delivery projection; acknowledging a delivery does not resolve its alert or
 mark a session read. Compatibility inbox rows carry transport receipts while
 canonical alert state decides whether attention remains open.
 
-The authenticated console worker polls deliveries while the console is open.
-Reader changes and revoked access clear the projection. Loading, empty and
-failed reads have distinct states, with retry on failure. Personal notification
-settings choose delivery and quiet hours.
+The authenticated console worker polls deliveries while the console is open,
+on every page. Reader changes and revoked access clear the projection. Loading,
+empty and failed reads have distinct states, with retry on failure. Personal
+notification settings choose delivery and quiet hours. A person who turns on
+Browser notifications there, which is kept on that device alone, is shown each
+delivery that arrives while the console is in the background; what was waiting
+when the console opened is not shown again. The mailbox those deliveries come
+from is Alerts > Updates, at `/alerts/updates`.
 
 Session alerts select Immediately, Digest or Off by priority (Urgent, Normal,
 Low). Older transport-only rows keep their per-kind setting during migration.
