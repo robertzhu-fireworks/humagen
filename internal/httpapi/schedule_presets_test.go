@@ -25,6 +25,7 @@ func TestPresetsAreSchedulesMadeWithOnePress(t *testing.T) {
 	want(t, f, ana, "GET", "/api/agents", "", http.StatusOK)
 	want(t, f, ana, "POST", "/api/projects", `{"name":"Field"}`, http.StatusCreated)
 
+	contract := loadSpec(t).component(t, "SchedulePreset")
 	preset := func(tok, query, kind string) map[string]any {
 		t.Helper()
 		list := want(t, f, tok, "GET", "/api/schedules"+query, "", http.StatusOK)
@@ -38,6 +39,9 @@ func TestPresetsAreSchedulesMadeWithOnePress(t *testing.T) {
 			return nil
 		case len(presets) != 1 || obj(presets[0])["kind"] != kind:
 			t.Fatalf("GET /api/schedules%s offers %v, want %s", query, presets, kind)
+		}
+		if err := contract.Validate(presets[0]); err != nil {
+			t.Fatalf("the %s preset is not the contract's: %v", kind, err)
 		}
 		return obj(obj(presets[0])["schedule"])
 	}
