@@ -1952,11 +1952,17 @@ paths:
       responses:
         "200":
           description: Ready.
+          headers:
+            Humagen-Server: {description: Always 1. Clients use it to tell a Humagen server from another process on the port., schema: {type: string, enum: ["1"]}}
+            Humagen-Storage: {description: Where this server keeps its state. Memory loses it on stop., schema: {type: string, enum: [memory, postgres]}}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Readiness"}
         "503":
           description: Starting, draining, or a check failed.
+          headers:
+            Humagen-Server: {description: Always 1. Clients use it to tell a Humagen server from another process on the port., schema: {type: string, enum: ["1"]}}
+            Humagen-Storage: {description: Where this server keeps its state. Memory loses it on stop., schema: {type: string, enum: [memory, postgres]}}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Readiness"}

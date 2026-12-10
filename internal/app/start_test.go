@@ -707,3 +707,46 @@ func TestSetupKeepsAnExistingIAPSignIn(t *testing.T) {
 		t.Errorf("setup took iap for a file not on it:\n%s", out.String())
 	}
 }
+
+func TestSetupIfMissingKeepsAValidFileAndRefusesAnInvalidOne(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "humagen.yaml")
+	if err := runSetup(bufio.NewReader(strings.NewReader("")), io.Discard, path); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(path)
+	var out bytes.Buffer
+	if err := setupCmd(Options{}, []string{"-if-missing", "-o", path}, strings.NewReader(""), &out); err != nil {
+		t.Fatalf("a valid file: %v", err)
+	}
+	if after, _ := os.ReadFile(path); !bytes.Equal(before, after) || out.Len() != 0 {
+		t.Fatalf("-if-missing changed the file or asked: %q", out.String())
+	}
+	bad := filepath.Join(t.TempDir(), "humagen.yaml")
+	if err := os.WriteFile(bad, []byte("api_version: humagen/v1\nkind: Sys\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := setupCmd(Options{}, []string{"-if-missing", "-o", bad}, strings.NewReader(""), io.Discard); err == nil || !strings.Contains(err.Error(), "not valid") {
+		t.Fatalf("an invalid file: %v", err)
+	}
+}
+
+func TestSetupWarnsAboutMemoryStorageOnlyOnMemory(t *testing.T) {
+	for kind, stores := range map[string]string{
+		"memory":   "{kind: memory}",
+		"postgres": "{kind: postgres, postgres: {url: {ref: env:HUMAGEN_POSTGRES_URL}}}",
+	} {
+		warns := kind == "memory"
+		path := filepath.Join(t.TempDir(), "humagen.yaml")
+		doc := "api_version: humagen/v1\nkind: System\nmetadata: {name: acme}\nspec:\n  stores: " + stores + "\n"
+		if err := os.WriteFile(path, []byte(doc), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		if err := runSetup(bufio.NewReader(strings.NewReader("")), &out, path); err != nil {
+			t.Fatalf("%s: %v\n%s", kind, err, out.String())
+		}
+		if got := strings.Contains(out.String(), "Memory storage loses runs"); got != warns {
+			t.Errorf("%s stores: memory warning shown %v, want %v", kind, got, warns)
+		}
+	}
+}

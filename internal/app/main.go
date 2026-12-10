@@ -728,7 +728,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		}()
 	}
 	if serves {
-		public, machine := (&httpapi.Server{P: p, Authn: authn, Log: log, WebDir: *webDir, Branding: brand, Ready: gate, StateBackend: *stateKind.kind, Metrics: counted, A2A: a2a, A2APublicURL: *publicURL}).Handlers()
+		public, machine := (&httpapi.Server{P: p, Authn: authn, Log: log, WebDir: *webDir, Branding: brand, Ready: gate, StateBackend: stateKind.backend(), Metrics: counted, A2A: a2a, A2APublicURL: *publicURL}).Handlers()
 		srv = &http.Server{
 			Addr:              *addr,
 			Handler:           tracePipelines.HTTP(public),

@@ -19,7 +19,7 @@ import (
 // setupCmd is `humagenctl setup`: the first-run questions on their own.
 func setupCmd(o Options, args []string, in io.Reader, out io.Writer) error {
 	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
-	missing := fs.Bool("if-missing", false, "keep an existing configuration")
+	missing := fs.Bool("if-missing", false, "keep an existing configuration when it is valid, and ask nothing")
 	path := fs.String("o", "", "the spec file to write. Empty means humagen.yaml in HUMAGEN_HOME, else the user config directory")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -33,6 +33,13 @@ func setupCmd(o Options, args []string, in io.Reader, out io.Writer) error {
 	}
 	if *missing {
 		if _, err := os.Stat(*path); err == nil {
+			cfg, err := loadSpec(o, *path)
+			if err == nil {
+				err = cfg.Check(o.kinds())
+			}
+			if err != nil {
+				return fmt.Errorf("setup: the existing configuration %s is not valid: %w", *path, err)
+			}
 			return nil
 		} else if !os.IsNotExist(err) {
 			return err
@@ -63,7 +70,9 @@ func runSetup(r *bufio.Reader, out io.Writer, path string) error {
 	q := asker{r: r, out: out}
 	fmt.Fprintln(out, "Setting up Humagen. Press Enter to take the default in brackets. Nothing here asks for a key; you name where each one is kept.")
 
-	fmt.Fprintln(out, "Memory storage loses runs and settings when the server stops. Configure Postgres to keep them across restarts.")
+	if sys.Spec.Stores.Kind != "postgres" {
+		fmt.Fprintln(out, "Memory storage loses runs and settings when the server stops. Configure Postgres to keep them across restarts.")
+	}
 	sys.Metadata.DisplayName = q.text("What should people see it called?", sys.Metadata.DisplayName, nonEmpty)
 	// IAP is set up with its load balancer, whose backend service is its
 	// audience, so setup does not offer it; a file that already uses it may

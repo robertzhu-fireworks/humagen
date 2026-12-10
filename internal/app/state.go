@@ -43,6 +43,14 @@ func addStateFlags(fs *flag.FlagSet, getenv func(string) string) stateFlags {
 	}
 }
 
+// backend names the store the flags select: memory or postgres.
+func (f stateFlags) backend() string {
+	if k := strings.TrimSpace(*f.kind); k != "" {
+		return k
+	}
+	return "memory"
+}
+
 // openState returns the backends the flags name, a function that lets them
 // go, to be called once the platform has stopped, and the readiness checks
 // of the connections they hold. The zero Backends with no error means

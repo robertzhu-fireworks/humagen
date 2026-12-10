@@ -1,5 +1,21 @@
 # Upgrading
 
+## Server command renamed to humagenctl
+
+The server executable is now `humagenctl`. The `humagen` name belongs to the
+workspace client in `urmzd/humagen-cli`. The image runs `humagenctl` as its
+entrypoint, so the chart and the compose project need no change.
+
+1. Replace `humagen` with `humagenctl` in systemd units, scripts and runbooks
+   that run the server, for example `humagenctl serve` and `humagenctl migrate`.
+2. Replace `go install github.com/urmzd/humagen/cmd/humagen` with
+   `go install github.com/urmzd/humagen/cmd/humagenctl`.
+3. Rerun `install.sh`. It installs `humagenctl` and leaves an existing
+   `humagen` in place. Remove that file if it is the earlier server.
+
+Release archives keep their names. Each archive also holds `humagen` as a link
+to `humagenctl`, so installers from earlier releases still work.
+
 ## Humagen SDK import path
 
 Humagen exposes types from `github.com/urmzd/humagen-sdk`. When you upgrade

@@ -15,7 +15,8 @@ or a Kubernetes cluster). Both read `-f PATH` (repeatable; a directory reads its
 `*.yaml`, `*.yml` and `*.json`). With no `-f` they read `humagen.yaml` from
 `HUMAGEN_HOME`, else the user config directory, and `humagenctl start` runs on defaults,
 with example agents, if there is none. `humagenctl setup` writes one by asking a few
-questions.
+questions. `humagenctl setup -if-missing` asks nothing when the file exists and
+is valid, and fails when it exists but is not valid.
 
 `humagenctl serve` is the command for a server: what the image, the chart and the
 compose project run. It reads only the files `-f` names, seeds nothing, never
