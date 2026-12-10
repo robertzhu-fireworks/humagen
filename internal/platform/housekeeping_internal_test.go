@@ -161,6 +161,13 @@ func TestASpendLimitHoldsHousekeeping(t *testing.T) {
 			t.Fatalf("%s is not held past the workspace's spend limit", job)
 		}
 	}
+	// A spend limit is the place's own and has its budget alerts: the held
+	// day's workspace alert is only for the housekeeping ceiling.
+	for _, a := range mustRead(p.Alerts.Alerts("acme")) {
+		if workspaceCauseOf(a.Rule) == causeHousekeepingHeld {
+			t.Fatalf("a spend limit's hold raised %+v", a)
+		}
+	}
 }
 
 // A job's failures in a row are kept until it answers again; a stopped run

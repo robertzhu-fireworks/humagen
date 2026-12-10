@@ -20,23 +20,27 @@ import (
 // Workspace alerts (RFC 0019, slice 4). Broken machinery is not a
 // suggestion: workspace maintenance raises a Normal alert of kind workspace
 // for it, which sits in its recipient's alert session, counts in the badge,
-// and resolves itself once its cause is gone. It has four causes:
+// and resolves itself once its cause is gone. It has five causes:
 //
 //   - a schedule failed 3 times in a row: for whoever wrote what it runs,
 //     else role:admin;
 //   - a housekeeping job keeps failing: its last 3 runs failed;
+//   - the day's housekeeping ceiling holds its jobs, or the day's tally
+//     could not be read: raised as the first job is held, once a UTC day,
+//     and resolved as the day ends;
 //   - automatic review paused on a pull request in the last week;
 //   - automatic review is on while the agent that reviews is a Store agent
 //     the workspace has not installed.
 //
-// The last three are for role:admin. There is no cap. One a person resolves
-// while its cause stays returns after workspaceQuiet. Each key is
+// All but the first are for role:admin. There is no cap. One a person
+// resolves while its cause stays returns after workspaceQuiet. Each key is
 // workspace/<cause>/<target>.
 
 // The causes of a workspace alert, as its key names them.
 const (
 	causeScheduleFailing     = "schedule.failing"
 	causeHousekeepingFailing = "housekeeping.failing"
+	causeHousekeepingHeld    = "housekeeping.held"
 	causeReviewPaused        = "review.paused"
 	causeReviewMissing       = "review.missing"
 )
@@ -59,7 +63,7 @@ const (
 
 // workspaceCauses are the causes, in the order a pass reads them.
 func workspaceCauses() []string {
-	return []string{causeScheduleFailing, causeHousekeepingFailing, causeReviewPaused, causeReviewMissing}
+	return []string{causeScheduleFailing, causeHousekeepingFailing, causeHousekeepingHeld, causeReviewPaused, causeReviewMissing}
 }
 
 func workspaceAlertKey(cause, target string) string { return "workspace/" + cause + "/" + target }
@@ -140,20 +144,24 @@ func (p *Platform) settleWorkspaceAlerts(ctx context.Context, tenant string, all
 		if quiet[key] {
 			continue
 		}
-		a.At = now
-		raised, ok, err := p.Alerts.Raise(tenant, key, a)
-		if err != nil {
-			failed = append(failed, err)
-			continue
-		}
-		if ok {
-			// Its recipients' alert session, where it counts in the badge.
-			if err := p.inboxAlertCompletion(tenant, raised); err != nil {
-				p.log.Warn("platform: a workspace alert's message could not be kept", "tenant", tenant, "alert", raised.ID, "error", err)
-			}
-		}
+		failed = append(failed, p.raiseWorkspaceAlert(tenant, key, a))
 	}
 	return errors.Join(failed...)
+}
+
+// raiseWorkspaceAlert raises a workspace alert under key unless one is open,
+// with a message in its recipients' alert session, where it counts in the
+// badge.
+func (p *Platform) raiseWorkspaceAlert(tenant, key string, a alerts.Alert) error {
+	a.At = p.now()
+	raised, ok, err := p.Alerts.Raise(tenant, key, a)
+	if err != nil || !ok {
+		return err
+	}
+	if err := p.inboxAlertCompletion(tenant, raised); err != nil {
+		p.log.Warn("platform: a workspace alert's message could not be kept", "tenant", tenant, "alert", raised.ID, "error", err)
+	}
+	return nil
 }
 
 // workspaceCause is what one cause finds now, by key.
@@ -163,6 +171,8 @@ func (p *Platform) workspaceCause(ctx context.Context, tenant, cause string) (ma
 		return p.failingSchedules(ctx, tenant)
 	case causeHousekeepingFailing:
 		return p.failingHousekeeping(tenant)
+	case causeHousekeepingHeld:
+		return p.heldHousekeeping(tenant)
 	case causeReviewPaused:
 		return p.pausedReviews(tenant)
 	case causeReviewMissing:
@@ -270,6 +280,84 @@ func (p *Platform) failingHousekeeping(tenant string) (map[string]alerts.Alert, 
 			"/settings/workspace", "It answers again.")
 	}
 	return out, nil
+}
+
+// heldForTheDay tells admins that the day's ceiling holds housekeeping, at
+// most once a UTC day however many jobs it holds. The day's tally keeps why,
+// so every process tells it once; when the tally cannot be read or kept,
+// this process keeps it instead. A spend or token limit a place falls under
+// is not told here: it is the place's own limit, and runs held by it raise
+// its budget alerts.
+func (p *Platform) heldForTheDay(tenant, why string, unread bool) {
+	now := p.now()
+	first := false
+	if !unread {
+		created := false
+		_, err := p.meter().days.Update(tenant, dayKey(now), func(v housekeepingDay, ok bool) (housekeepingDay, error) {
+			first, created = false, !ok
+			if v.Held != "" {
+				return v, state.ErrUnchanged
+			}
+			first, v.Held = true, why
+			return v, nil
+		})
+		switch {
+		case err != nil:
+			p.log.Warn("platform: a held housekeeping day could not be kept", "tenant", tenant, "error", err)
+			unread = true
+		case created:
+			p.dropOldHousekeeping(tenant, now)
+		}
+	}
+	date := now.UTC().Format(time.DateOnly)
+	_, told := p.maintenance.heldDays.LoadOrStore(tenant+"/"+date, why)
+	p.maintenance.heldDays.Delete(tenant + "/" + now.UTC().AddDate(0, 0, -1).Format(time.DateOnly))
+	if told || (!unread && !first) {
+		return
+	}
+	admins, ok := p.admins(tenant)
+	if !ok {
+		return
+	}
+	if err := p.raiseWorkspaceAlert(tenant, workspaceAlertKey(causeHousekeepingHeld, date), p.heldAlert(admins, why)); err != nil {
+		p.log.Warn("platform: a held housekeeping day could not be told", "tenant", tenant, "error", err)
+	}
+}
+
+// heldHousekeeping is today's alert while the day's ceiling holds
+// housekeeping, by the day's tally, else by what this process kept.
+func (p *Platform) heldHousekeeping(tenant string) (map[string]alerts.Alert, error) {
+	now := p.now()
+	day, err := p.meter().days.Lookup(tenant, dayKey(now))
+	if err != nil && !errors.Is(err, state.ErrNotFound) {
+		return nil, err
+	}
+	date := now.UTC().Format(time.DateOnly)
+	why := day.Value.Held
+	if v, ok := p.maintenance.heldDays.Load(tenant + "/" + date); ok && why == "" {
+		why, _ = v.(string)
+	}
+	out := map[string]alerts.Alert{}
+	if why == "" {
+		return out, nil
+	}
+	admins, ok := p.admins(tenant)
+	if !ok {
+		return out, nil
+	}
+	out[workspaceAlertKey(causeHousekeepingHeld, date)] = p.heldAlert(admins, why)
+	return out, nil
+}
+
+// heldAlert is what admins are told when the day's ceiling holds
+// housekeeping: what stopped, and where the ceiling is raised.
+func (p *Platform) heldAlert(admins []string, why string) alerts.Alert {
+	return p.workspaceAlert(admins, p.cfg.EntryAgent, "",
+		"Housekeeping is held for the rest of the day",
+		strings.ToUpper(why[:1])+why[1:]+". Until the UTC day ends, sessions keep their first-message titles, no memory or conversation notes are written, "+
+			"long histories keep only their extract, and Auto approvals wait for a person. "+
+			"To raise the limit, set workspace.housekeeping (daily_runs, daily_spend_micros) in the spec file.",
+		"/settings/workspace", "The UTC day ends.")
 }
 
 // githubClients are the workspace's GitHub clients that are on.

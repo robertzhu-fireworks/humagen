@@ -122,9 +122,11 @@ type housekeepingMeter struct {
 	streaks *state.Table[housekeepingStreak]
 }
 
-// housekeepingDay is one UTC day's tallies, by job.
+// housekeepingDay is one UTC day's tallies, by job, and why its ceiling
+// first held a job, once one has.
 type housekeepingDay struct {
 	Jobs map[string]jobTally `json:"jobs"`
+	Held string              `json:"held,omitempty"`
 }
 
 // jobTally is what one job started and spent in a day.
@@ -171,7 +173,9 @@ func (p *Platform) housekeepingHeld(tenant, project, agent, job string) string {
 		ceiling := p.Settings(tenant).Housekeeping
 		day, err := p.meter().days.Lookup(tenant, dayKey(now))
 		if err != nil && !errors.Is(err, state.ErrNotFound) {
-			return "the day's housekeeping could not be read"
+			why := "the day's housekeeping could not be read"
+			p.heldForTheDay(tenant, why, true)
+			return why
 		}
 		var runs int
 		var micros int64
@@ -180,11 +184,18 @@ func (p *Platform) housekeepingHeld(tenant, project, agent, job string) string {
 				runs, micros = runs+t.Runs, micros+t.Micros
 			}
 		}
+		why := ""
 		switch {
 		case runs >= ceiling.DailyRuns:
-			return fmt.Sprintf("the workspace's housekeeping has started its %d runs for the day", ceiling.DailyRuns)
+			why = fmt.Sprintf("the workspace's housekeeping has started its %d runs for the day", ceiling.DailyRuns)
 		case micros >= ceiling.DailySpendMicros:
-			return fmt.Sprintf("the workspace's housekeeping has spent its %s for the day", money(ceiling.DailySpendMicros))
+			why = fmt.Sprintf("the workspace's housekeeping has spent its %s for the day", money(ceiling.DailySpendMicros))
+		}
+		if why != "" {
+			if day.Value.Held == "" {
+				p.heldForTheDay(tenant, why, false)
+			}
+			return why
 		}
 	}
 	project = projectOf(project)
@@ -247,11 +258,16 @@ func (p *Platform) countHousekeeping(tenant, job string, micros int64, failed, s
 	}
 	// A day's first count drops the day that just left the week.
 	if first {
-		if err := m.days.Delete(tenant, dayKey(now.AddDate(0, 0, -keepHousekeepingDays))); err != nil && !errors.Is(err, state.ErrNotFound) {
-			p.log.Warn("platform: an old housekeeping tally could not be dropped", "tenant", tenant, "error", err)
-		}
+		p.dropOldHousekeeping(tenant, now)
 	}
 	return nil
+}
+
+// dropOldHousekeeping drops the day that just left the week.
+func (p *Platform) dropOldHousekeeping(tenant string, now time.Time) {
+	if err := p.meter().days.Delete(tenant, dayKey(now.AddDate(0, 0, -keepHousekeepingDays))); err != nil && !errors.Is(err, state.ErrNotFound) {
+		p.log.Warn("platform: an old housekeeping tally could not be dropped", "tenant", tenant, "error", err)
+	}
 }
 
 // meterHousekeepingRun keeps an ended housekeeping run in its job's tally,

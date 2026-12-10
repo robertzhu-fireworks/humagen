@@ -2127,6 +2127,7 @@ resolves itself once its cause is gone. There is no cap.
 | --- | --- | --- | --- |
 | A schedule's last 3 ended runs failed. | Whoever wrote what it runs, when they may read alerts and its agent. Else `role:admin`. | `/schedules/<name>` | A run of it ends without failing, or it is paused or deleted. |
 | A housekeeping job's last 3 runs failed, the latest in the last 7 days. | `role:admin` | `/settings/workspace` | It answers again, or nobody is assigned the job. |
+| The day's housekeeping ceiling held a job, or the day's tally could not be read. Raised as the first job is held, at most once a UTC day. | `role:admin` | `/settings/workspace` | The UTC day ends. |
 | Automatic review paused on a pull request in the last 7 days. | `role:admin` | The repository's settings | Review resumes on every paused pull request, or a week passes. |
 | Automatic review is on while the agent that reviews is a Store agent the workspace has not installed. | `role:admin` | `/agent-store/<package>` | The agent is installed, or automatic review is off. |
 
@@ -2159,6 +2160,12 @@ at the ceiling, each job does without its model:
 | History summaries | History keeps only its extract. |
 | Approval decisions | The question waits for a person. |
 | Alert triage | Admitted under the limits like any run, not held by the ceiling: the rules' suggestion stands at a limit. |
+
+The first job the ceiling holds in a UTC day raises one workspace alert to
+`role:admin`: what stopped, that Auto approvals wait for a person, and that
+`workspace.housekeeping` raises the ceiling. It resolves as the day ends. A
+spend or token limit that holds housekeeping raises no workspace alert, as
+the limit's own budget alerts tell it.
 
 Each naming call is counted in the usage ledger toward the workspace, the
 session's project and its agent, priced as a turn's calls are.

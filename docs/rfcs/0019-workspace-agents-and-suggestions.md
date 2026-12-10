@@ -140,10 +140,11 @@ Workspace maintenance raises a suggestion with `Engine.Raise(tenant, key, alert)
 
 The manager is the person Agent controls names, when they may approve changes and see the agent. Otherwise the suggestion is for `role:admin`.
 
-Broken machinery is not a suggestion. From slice 4, maintenance raises a Normal alert of kind `workspace` for it. That alert sits in the recipient's alert session, counts in the badge, and resolves itself. It has four causes:
+Broken machinery is not a suggestion. From slice 4, maintenance raises a Normal alert of kind `workspace` for it. That alert sits in the recipient's alert session, counts in the badge, and resolves itself. It has five causes:
 
 - A schedule failed 3 times in a row.
 - A housekeeping job keeps failing.
+- The day's housekeeping cap holds its jobs, or the day's tally cannot be read. It is raised as the first job is held, at most once a UTC day, and resolves as the day ends. A spend or token limit that holds housekeeping raises no workspace alert: it is the place's own limit, and its budget alerts already tell it.
 - Automatic review paused.
 - Automatic review is on while Review is missing.
 
@@ -236,11 +237,11 @@ Slice 2 adds Set up as the first section of Workspace settings, at `/settings/se
 | Memory and triage | Off, and the rules label alerts. No built-in agent fits. | Still off. The Housekeeper is preselected when an admin turns one on. | Each spends on every turn or alert. | Agent assignments, or `workspace.memory_agent` and `workspace.triage_agent`. | 4 |
 | Session naming | On, on small models, with no meter and no cap. | On, metered as "Session naming", and held to the housekeeping cap. | No model spend should happen outside the ledger. | `workspace.housekeeping` | 4 |
 | Tools in housekeeping runs | Title and memory runs get their agent's tools. | Every housekeeping run gets no tools. | A chore only answers. | Not a setting. | 4 |
-| Housekeeping cap (`workspace.housekeeping`) | Memory, summaries and approval decisions skip every limit. | The workspace limits apply, plus 2,000 runs and $5 a day. Each job's fallback runs at the cap. | Background spend needs a ceiling. | `workspace.housekeeping`, or Workspace settings > Limits. | 4 |
+| Housekeeping cap (`workspace.housekeeping`) | Memory, summaries and approval decisions skip every limit. | The workspace limits apply, plus 2,000 runs and $5 a day. Each job's fallback runs at the cap, and admins get one workspace alert that day. | Background spend needs a ceiling. | `workspace.housekeeping` in the spec file. A Workspace settings > Limits control is still to do. | 4 |
 | Weekly Brief and Weekly Update | None. | Offered with one action, and never made silently. | A weekly run spends every week. | Automations, or the Scheduled sheet. | 5 |
 | Schedule quick picks | "Every minute" is first, in UTC. | "Weekdays at 9:00" is first, in the person's zone. "Every minute" is last. Runs a day show under When. | The common choice comes first, and the cost is visible. | Any preset, or a cron expression. | 5 |
 
-At the housekeeping cap, these fallbacks run. A session keeps its first-message title. No memory note is written. History keeps only the extract. An approval question goes to the person.
+At the housekeeping cap, these fallbacks run. A session keeps its first-message title. No memory note is written. History keeps only the extract. An approval question goes to the person, so Auto approvals wait. The first job held each UTC day raises one workspace alert to admins that says what stopped and how to raise the cap.
 
 ### 5. Screens
 
@@ -291,7 +292,7 @@ Later slices change these:
 | `humagenctl start` adds the three model key variables to its secret references. | None | 2 |
 | `GET /api/people?view=waiting` lists signed-in people with no role, and the group that would grant each role. | `people:read` | 3 |
 | `AlertKind` gains `workspace`. | None | 4 |
-| `workspace.housekeeping: {daily_runs: 2000, daily_spend_micros: 5000000}` | The file, or `billing:write` in Limits | 4 |
+| `workspace.housekeeping: {daily_runs: 2000, daily_spend_micros: 5000000}` | The file. A Limits control for `billing:write` is still to do. | 4 |
 | Schedules, handoffs, client defaults and GitHub rules refuse a platform role with 400. | Each route's own | 4 |
 | A schedule gains `timezone`. | `schedules:write` | 5 |
 | `project_changes` gains an Open Work section, at most 50 rows. | A run tool | 5 |

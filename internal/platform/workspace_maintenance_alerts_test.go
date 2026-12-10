@@ -3,6 +3,7 @@ package platform
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +15,8 @@ import (
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
 	"github.com/urmzd/humagen/pkg/runs"
+	"github.com/urmzd/humagen/pkg/state"
+	"github.com/urmzd/humagen/pkg/state/statetest"
 )
 
 // scheduledRun records one ended run a schedule raised.
@@ -155,5 +158,106 @@ func TestAutomaticReviewTroubleIsToldToAdmins(t *testing.T) {
 		if a, open := m.openWith(workspaceAlertKey(cause, "gh")); open {
 			t.Fatalf("%s stays open once its cause is gone: %+v", cause, a)
 		}
+	}
+}
+
+// heldOnce counts the alerts, open or not, a held day raised under key.
+func (m *maintained) heldOnce(key string) int {
+	m.t.Helper()
+	n := 0
+	for _, a := range mustRead(m.p.Alerts.Alerts(suggesting)) {
+		if a.Rule == key {
+			n++
+		}
+	}
+	return n
+}
+
+// The day's housekeeping ceiling, once reached, is told to admins as the
+// first job is held, once that UTC day however many jobs are held, and the
+// alert resolves itself as the day ends. One an admin resolves does not
+// return the same day.
+func TestAHeldHousekeepingDayIsToldToAdminsOnce(t *testing.T) {
+	m := maintainedWorkspace(t, Config{}, "scout")
+	m.person("00u-ana", "admin")
+	if err := m.p.SetHousekeeping(suggesting, Housekeeping{DailyRuns: 2, DailySpendMicros: 1_000_000}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 10, false, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key := workspaceAlertKey(causeHousekeepingHeld, "2026-12-01")
+	for _, job := range []string{HousekeepingApproval, HousekeepingNaming, HousekeepingMemory, HousekeepingSummaries, HousekeepingApproval} {
+		if why := m.p.housekeepingHeld(suggesting, "", "scout", job); why == "" {
+			t.Fatalf("%s is not held at the ceiling", job)
+		}
+	}
+	a, open := m.openWith(key)
+	if !open || a.Kind != alerts.Workspace || a.Priority != alerts.Normal || !slices.Equal(a.Who, []string{"role:admin"}) ||
+		a.Title != "Housekeeping is held for the rest of the day" || a.Action != "/settings/workspace" || a.Session == "" ||
+		!strings.HasPrefix(a.Body, "The workspace's housekeeping has started its 2 runs for the day.") ||
+		!strings.Contains(a.Body, "Auto approvals wait for a person") || !strings.Contains(a.Body, "workspace.housekeeping") {
+		t.Fatalf("the held day's alert = %+v (open %v)", a, open)
+	}
+	m.pass()
+	if n := m.heldOnce(key); n != 1 {
+		t.Fatalf("the held day raised %d alerts, want 1", n)
+	}
+	// An admin resolves it: more held jobs and passes that day raise nothing.
+	if _, err := m.p.AckAlert(suggesting, a.ID, "00u-ana"); err != nil {
+		t.Fatal(err)
+	}
+	m.p.housekeepingHeld(suggesting, "", "scout", HousekeepingMemory)
+	m.pass()
+	if n := m.heldOnce(key); n != 1 {
+		t.Fatalf("a resolved held day raised again: %d alerts", n)
+	}
+	// The next day, spend holds it: a new alert, resolved as that day ends.
+	m.clock.add(24 * time.Hour)
+	if err := m.p.countHousekeeping(suggesting, HousekeepingApproval, 1_000_000, false, false); err != nil {
+		t.Fatal(err)
+	}
+	m.p.housekeepingHeld(suggesting, "", "scout", HousekeepingNaming)
+	next := workspaceAlertKey(causeHousekeepingHeld, "2026-12-02")
+	if a, open := m.openWith(next); !open || !strings.HasPrefix(a.Body, "The workspace's housekeeping has spent its $1.00 for the day.") {
+		t.Fatalf("the second day's alert = %+v (open %v)", a, open)
+	}
+	m.clock.add(24 * time.Hour)
+	m.pass()
+	if _, open := m.openWith(next); open {
+		t.Fatal("a held day's alert stays open after the day ended")
+	}
+}
+
+// When the day's tally cannot keep that it was told, the process that held
+// a job keeps it, so the alert is still raised once.
+func TestAHeldDayIsToldOnceWhenItsTallyCannotKeepIt(t *testing.T) {
+	m := maintainedWorkspace(t, Config{}, "scout")
+	m.person("00u-ana", "admin")
+	if err := m.p.SetHousekeeping(suggesting, Housekeeping{DailyRuns: 1, DailySpendMicros: 1_000_000}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+		t.Fatal(err)
+	}
+	fault := statetest.NewFaulty(state.NewMemory())
+	meter := m.p.meter()
+	days := mustRead(meter.days.Lookup(suggesting, dayKey(m.clock.now())))
+	meter.days = state.NewTable[housekeepingDay](fault, "housekeeping-days")
+	if err := meter.days.Put(suggesting, dayKey(m.clock.now()), days.Value); err != nil {
+		t.Fatal(err)
+	}
+	fault.Fail(statetest.ErrInjected)
+	for range 3 {
+		if why := m.p.housekeepingHeld(suggesting, "", "scout", HousekeepingApproval); why == "" {
+			t.Fatal("approval is not held at the ceiling")
+		}
+	}
+	key := workspaceAlertKey(causeHousekeepingHeld, "2026-12-01")
+	m.pass()
+	if _, open := m.openWith(key); !open || m.heldOnce(key) != 1 {
+		t.Fatalf("a held day whose tally cannot keep it raised %d alerts (open %v)", m.heldOnce(key), open)
 	}
 }

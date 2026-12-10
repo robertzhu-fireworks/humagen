@@ -661,8 +661,9 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
   view gains `coordinator`, the agent that answers it and where that is
   set. Workspace maintenance gains `agent.unused` and `agent.no_manager`,
   and raises Normal workspace alerts that resolve themselves: a schedule
-  whose last 3 runs failed, a housekeeping job that keeps failing,
-  automatic review paused, and automatic review on while its reviewer is
+  whose last 3 runs failed, a housekeeping job that keeps failing, a day
+  whose housekeeping ceiling held a job (once that UTC day), automatic
+  review paused, and automatic review on while its reviewer is
   not installed. Tested in `pkg/spec`, `internal/platform`,
   `internal/httpapi` and `internal/app`. Not built: setting the ceiling in
   Workspace settings > Limits (`billing:write`), and the console's Agents

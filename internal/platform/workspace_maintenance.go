@@ -122,6 +122,9 @@ type workspaceMaintenance struct {
 	// housekeeping is where housekeeping's tallies are kept
 	// (housekeeping.go).
 	housekeeping housekeepingMeter
+	// heldDays holds, by workspace/date, why the day's ceiling held
+	// housekeeping when the day's tally could not keep it.
+	heldDays sync.Map
 }
 
 // WaitMaintenance returns once every pass of workspace maintenance going on
