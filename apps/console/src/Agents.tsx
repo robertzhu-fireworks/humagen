@@ -24,13 +24,16 @@ import { useAgentJobs } from "./workers.ts";
 const words = defaultCopy.agentOperations;
 const table = words.table;
 
-/** A link inside a row, above the row's own link. */
+/**
+ * A link inside a row, above the row's own link. Its padding makes it 24px
+ * tall to press (WCAG 2.5.8) and moves nothing: it is inline.
+ */
 function RowLink({ to, children }: { to: Route; children: ReactNode }) {
   return (
     <a
       href={href(to)}
       onClick={(event) => follow(event)}
-      className="relative z-10 text-aui-fg underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-aui-accent"
+      className="relative z-10 py-1.5 text-aui-fg underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-aui-accent"
     >
       {children}
     </a>
@@ -54,9 +57,12 @@ function HealthCell({ name, health }: { name: string; health?: AgentEvaluationHe
         {health.samples > 0 ? ` ${Math.round(health.pass_rate)}%` : ""}
       </Pill>
       {!!health.flagged && (
-        <RowLink to={{ page: "agent", name, tab: "evals" }}>
-          {table.flagged(health.flagged, health.flagged_more)}
-        </RowLink>
+        // In a span, so the link stays inline and its padding moves nothing.
+        <span>
+          <RowLink to={{ page: "agent", name, tab: "evals" }}>
+            {table.flagged(health.flagged, health.flagged_more)}
+          </RowLink>
+        </span>
       )}
     </span>
   );

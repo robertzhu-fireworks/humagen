@@ -188,7 +188,8 @@ export function ConversationPage({
                   <a
                     href={projectTo}
                     onClick={(event) => follow(event)}
-                    className="rounded-aui hover:text-aui-fg hover:underline focus-visible:outline-2 focus-visible:outline-aui-accent"
+                    // 24px tall to press (WCAG 2.5.8); the margin takes the padding back, so the line keeps its height.
+                    className="-my-1.5 rounded-aui py-1.5 hover:text-aui-fg hover:underline focus-visible:outline-2 focus-visible:outline-aui-accent"
                   >
                     {project}
                   </a>
