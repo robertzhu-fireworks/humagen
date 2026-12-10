@@ -1,6 +1,6 @@
 import { defaultCopy } from "@humagen/components";
 import { ActionId, type UiAction } from "@humagen/core";
-import { WebSurface } from "@humagen/renderweb";
+import { ActionsExtraContext, WebSurface } from "@humagen/renderweb";
 import { AgentMessage, AgentNameContext, type railEntry, Thread } from "@humagen/web";
 import { type Dispatch, type ReactNode, type SetStateAction, useMemo } from "react";
 import { ActiveRuns } from "./ActiveRuns.tsx";
@@ -14,6 +14,7 @@ import type { ComposerSeed } from "./Composer.tsx";
 import { type ConversationForkActions, ConversationForkPanels } from "./ConversationForkPanels.tsx";
 import { ConversationInfo, ConversationPage } from "./ConversationShell.tsx";
 import { Deliverables, revisionPrompt } from "./Deliverables.tsx";
+import { useFailureFix } from "./FailureFix.tsx";
 import { GitHubTab, reviewView } from "./GitHubTab.tsx";
 import { itemActions } from "./itemActions.tsx";
 import { MessageReactions, useMessageReactions } from "./MessageReactions.tsx";
@@ -96,6 +97,8 @@ function TurnView({
       ? { ...asked, failure: { ...asked.failure, retryNotOffered: refused } }
       : asked;
   }, [drawn, refused, ask]);
+  // What fixes the failure, for a reader who may do it, beside Retry in its row.
+  const fix = useFailureFix(shown.failure, run.agent);
 
   return (
     <article
@@ -115,23 +118,27 @@ function TurnView({
         <RunFeedbackHost turn={shown}>
           {(rated) => (
             <CallThreads run={run} calls={rated.tasks.some((t) => t.subagent)}>
-              <AgentMessage
-                actions={actions}
-                stop={stop}
-                itemStops={itemStops}
-                disclaimer={false}
-                activity={false}
-                timestamp={<MessageTime at={answeredAt(run)} />}
-                turn={rated}
-                copy={copyFor(ask)}
-                decisionAllowed={(i) =>
-                  !ask?.some((question) => question.question === i.id && !question.yours)
-                }
-                itemActions={itemActions(run)}
-                capabilities={{ regenerate: !refused }}
-                onAskAgent={onAsk}
-                onRedirect={onRedirect}
-              />
+              <ActionsExtraContext.Provider
+                value={fix ? (block) => (block === `failure:${rated.id}` ? fix : null) : null}
+              >
+                <AgentMessage
+                  actions={actions}
+                  stop={stop}
+                  itemStops={itemStops}
+                  disclaimer={false}
+                  activity={false}
+                  timestamp={<MessageTime at={answeredAt(run)} />}
+                  turn={rated}
+                  copy={copyFor(ask)}
+                  decisionAllowed={(i) =>
+                    !ask?.some((question) => question.question === i.id && !question.yours)
+                  }
+                  itemActions={itemActions(run)}
+                  capabilities={{ regenerate: !refused }}
+                  onAskAgent={onAsk}
+                  onRedirect={onRedirect}
+                />
+              </ActionsExtraContext.Provider>
             </CallThreads>
           )}
         </RunFeedbackHost>

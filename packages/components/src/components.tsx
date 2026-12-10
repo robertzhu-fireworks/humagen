@@ -454,6 +454,9 @@ function ApprovalCardBase({
                   label={copy.decline}
                   action={{ id: ActionId.deny, payload }}
                   accessibilityLabel={`${denyLabel}: ${summary}`}
+                  // What to do instead goes with the decline, to the agent. A call that acts as
+                  // the person takes words only from them, and a card cannot tell who reads it.
+                  note={approval.actsForPerson ? undefined : copy.supervision.declineNote}
                 />
               )}
               <Button

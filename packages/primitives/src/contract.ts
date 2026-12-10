@@ -119,6 +119,13 @@ export interface ButtonProps {
   collects?: string;
   /** Show the text field in place of this button when the web host owns the reply. */
   textEntry?: string;
+  /**
+   * A note that may go with the action, such as what an agent should do
+   * instead of a declined call: the placeholder of its field. A surface that
+   * takes words asks first and sends what was written as `text`, or nothing
+   * when it was left empty; one that cannot sends the action alone.
+   */
+  note?: string;
 }
 
 /** A group of checkboxes whose selection rides along with a Button that names it in `collects`. */

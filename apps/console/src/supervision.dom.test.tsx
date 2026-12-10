@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { answerOfAction } from "@humagen/adapter/question";
+import { failureOf } from "@humagen/adapter/run";
+import { ApprovalCard, FailureAlert } from "@humagen/components";
+import type { Approval, UiAction } from "@humagen/core";
+import { ActionsExtraContext, WebSurface } from "@humagen/renderweb";
 import type { Me, ThreadSummary } from "./api.ts";
 import { stubFetch } from "./dom.ts";
+import { forgetFailureFixes, useFailureFix } from "./FailureFix.tsx";
 import { unreadPrefs } from "./preferences.ts";
 import { SessionsPage } from "./SessionsPage.tsx";
 import { Sidebar } from "./Sidebar.tsx";
@@ -272,4 +278,132 @@ test("a sidebar row offers no Stop to a reader who may not write runs, or when n
   fireEvent.click(await screen.findByRole("button", { name: "Manage Running" }));
   await screen.findByRole("menuitem", { name: "Pin" });
   assert.equal(screen.queryByRole("menuitem", { name: /^Stop/ }), null);
+});
+
+/** A failed answer as a session draws it: its failure row, with the fix the console adds. */
+function Failed({ error, agent = "writer" }: { error: string; agent?: string }) {
+  const failure = failureOf(error, "r1");
+  const fix = useFailureFix(failure, agent);
+  return (
+    <WebSurface>
+      <ActionsExtraContext.Provider value={(block) => (block === "failure:r1" ? fix : null)}>
+        <FailureAlert turnId="r1" failure={failure} agent="Writer" />
+      </ActionsExtraContext.Provider>
+    </WebSurface>
+  );
+}
+const signedIn = (permissions: string[]): Me => ({
+  principal: { subject: "ada", tenant: "acme", kind: "user", name: "Ada", roles: [] },
+  permissions,
+});
+
+test("a failure that names its fix offers the page that does it to a reader who may", async () => {
+  const cases: [string, string, string, string][] = [
+    [
+      "agent writer needs a model provider: none is enabled",
+      "clients:write",
+      "Open Model Providers",
+      "/settings/providers",
+    ],
+    ["run budget exceeded: spend limit reached", "billing:write", "Open Limits", "/settings/limits"],
+    ["tool call failed: permission denied", "agents:write", "Open Agent Access", "/agents/writer/access"],
+    ["post failed: undeliverable", "clients:write", "Open Apps", "/settings/apps"],
+  ];
+  for (const [error, permission, label, path] of cases) {
+    forgetFailureFixes();
+    net = stubFetch({ "GET /api/me": () => signedIn([permission]) });
+    render(<Failed error={error} />);
+    const link = await screen.findByRole("link", { name: label });
+    assert.equal(new URL((link as HTMLAnchorElement).href).pathname, path, label);
+    // It sits in the failure's own row, beside whatever else the row offers.
+    assert.ok(link.closest('[data-aui-block-id="failure:r1"]'), `${label} is in the failure row`);
+    cleanup();
+    net.restore();
+    net = undefined;
+  }
+});
+
+test("a reader who may not fix it is offered no page, and the cause's sentence says who can", async () => {
+  forgetFailureFixes();
+  net = stubFetch({ "GET /api/me": () => signedIn(["runs:write"]) });
+  render(<Failed error="agent writer needs a model provider: none is enabled" />);
+  await screen.findByText(/An admin can turn it on/);
+  await waitFor(() => assert.ok(net?.seen.some((r) => r.path === "/api/me")));
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(screen.queryByRole("link", { name: "Open Model Providers" }), null);
+  // Nobody is offered Retry where it cannot succeed until an admin acts.
+  assert.equal(screen.queryByRole("button", { name: /Retry/ }), null);
+});
+
+test("a failure no page fixes asks nothing more of the reader's permissions", async () => {
+  forgetFailureFixes();
+  net = stubFetch({ "GET /api/me": () => signedIn(["clients:write", "billing:write"]) });
+  render(<Failed error="model call failed: rate limit exceeded (429)" />);
+  await screen.findByRole("button", { name: /Retry/ });
+  assert.equal(document.querySelector("[data-failure-fix]"), null);
+  assert.equal(net.seen.filter((r) => r.path === "/api/me").length, 0);
+});
+
+const writePlan: Approval = {
+  type: "approval",
+  id: "q1",
+  summary: "Write plan.md",
+  tool: "file_write",
+  decision: { kind: "pending" },
+};
+
+test("Decline asks what the agent should do instead, and sends the note with the denial", () => {
+  const seen: UiAction[] = [];
+  render(
+    <WebSurface onAction={(a) => seen.push(a)}>
+      <ApprovalCard turnId="r1" approval={writePlan} />
+    </WebSurface>,
+  );
+  const decline = screen.getByRole("button", { name: "Decline: Write plan.md" });
+  fireEvent.click(decline);
+  assert.equal(decline.getAttribute("aria-expanded"), "true");
+  assert.equal(seen.length, 0, "nothing is sent until the person declines");
+  const note = screen.getByRole("textbox", { name: "What should it do instead? (optional)" });
+  fireEvent.change(note, { target: { value: "Put it in the launch doc instead" } });
+  fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+  assert.equal(seen.length, 1);
+  assert.deepEqual(answerOfAction(seen[0] as UiAction), {
+    run: "r1",
+    question: "q1",
+    body: { action: "deny", note: "Put it in the launch doc instead" },
+  });
+});
+
+test("a Decline left without a note declines as before", () => {
+  const seen: UiAction[] = [];
+  render(
+    <WebSurface onAction={(a) => seen.push(a)}>
+      <ApprovalCard turnId="r1" approval={writePlan} />
+    </WebSurface>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Decline: Write plan.md" }));
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "What should it do instead? (optional)" }), {
+    key: "Enter",
+  });
+  assert.deepEqual(answerOfAction(seen[0] as UiAction), {
+    run: "r1",
+    question: "q1",
+    body: { action: "deny" },
+  });
+});
+
+test("a call that acts as the person is declined with no note, which only that person may add", () => {
+  const seen: UiAction[] = [];
+  render(
+    <WebSurface onAction={(a) => seen.push(a)}>
+      <ApprovalCard turnId="r1" approval={{ ...writePlan, actsForPerson: true }} />
+    </WebSurface>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Decline: Write plan.md" }));
+  assert.equal(screen.queryByRole("textbox"), null);
+  assert.deepEqual(answerOfAction(seen[0] as UiAction), {
+    run: "r1",
+    question: "q1",
+    body: { action: "deny" },
+  });
 });

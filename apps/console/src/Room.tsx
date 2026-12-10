@@ -77,6 +77,7 @@ import { type Completion, useCompletion } from "./completion.ts";
 import { deriveTitle } from "./conversationList.ts";
 import { Deliverables, revisionPrompt } from "./Deliverables.tsx";
 import { useDockArrival } from "./dockArrival.ts";
+import { useFailureFix } from "./FailureFix.tsx";
 import { ForkContext, ImportContext } from "./ForkConversation.tsx";
 import { GitHubTab, reviewView } from "./GitHubTab.tsx";
 import { HumanActivityList, HumanActivityNote } from "./humanActivity.tsx";
@@ -749,6 +750,15 @@ function AnswerView({
       ? { ...asked, failure: { ...asked.failure, retryNotOffered: retryInRoom(run, me) } }
       : asked;
   }, [drawn, run, me, ask]);
+  // What fixes the failure, for a reader who may do it: beside Retry, before the alert's own controls.
+  const fix = useFailureFix(shown.failure, run.agent);
+  const extra =
+    fix || failureControls ? (
+      <>
+        {fix}
+        {failureControls}
+      </>
+    ) : null;
   return (
     <article
       ref={at}
@@ -771,11 +781,7 @@ function AnswerView({
             <RetryCallContext.Provider value={ownsRun ? retryCalls : null}>
               <CallThreads run={run} calls={rated.tasks.some((t) => t.subagent)}>
                 <ActionsExtraContext.Provider
-                  value={
-                    failureControls
-                      ? (block) => (block === `failure:${rated.id}` ? failureControls : null)
-                      : null
-                  }
+                  value={extra ? (block) => (block === `failure:${rated.id}` ? extra : null) : null}
                 >
                   <AgentMessage
                     actions={actions}
