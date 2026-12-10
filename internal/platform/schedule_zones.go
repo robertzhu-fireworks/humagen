@@ -122,5 +122,11 @@ func (p *Platform) ScheduleZone(tenant, person, zone string) (string, error) {
 	if zone != "" {
 		return zone, checkZone(zone)
 	}
-	return p.personTimezone(tenant, person), nil
+	// A zone saved before it was checked as strictly as a schedule's (such
+	// as "Local") is read as UTC rather than refusing every schedule.
+	saved := p.personTimezone(tenant, person)
+	if checkZone(saved) != nil {
+		return "", nil
+	}
+	return saved, nil
 }

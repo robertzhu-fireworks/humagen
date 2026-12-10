@@ -70,11 +70,8 @@ func CleanPersonal(next Personal) (Personal, error) {
 	if next.Timezone == "" {
 		next.Timezone = "UTC"
 	}
-	if len(next.Timezone) > 128 {
-		return Personal{}, ErrInvalid
-	}
-	if _, err := time.LoadLocation(next.Timezone); err != nil {
-		return Personal{}, fmt.Errorf("%w: unknown time zone", ErrInvalid)
+	if err := CheckTimezone(next.Timezone); err != nil {
+		return Personal{}, err
 	}
 	if (next.QuietStart == "") != (next.QuietEnd == "") {
 		return Personal{}, fmt.Errorf("%w: quiet hours need a start and an end", ErrInvalid)
@@ -147,7 +144,9 @@ func (p Personal) NotificationDelivery(kind string, at time.Time) Delivery {
 // CheckTimezone refuses what is not a time zone a browser names: an IANA
 // name, such as America/Vancouver, of at most 128 bytes.
 func CheckTimezone(zone string) error {
-	if zone == "" || len(zone) > 128 {
+	// "Local" is the server's own zone, which no person means, and a
+	// schedule refuses it.
+	if zone == "" || len(zone) > 128 || zone == "Local" || strings.TrimSpace(zone) != zone {
 		return fmt.Errorf("%w: a time zone is an IANA name, such as America/Vancouver", ErrInvalid)
 	}
 	if _, err := time.LoadLocation(zone); err != nil {

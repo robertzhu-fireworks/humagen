@@ -66,6 +66,18 @@ func TestInvalidPersonalSettingsLeaveAllChoicesUnchanged(t *testing.T) {
 	if _, err := s.SetPersonal("acme", "ada", next); err == nil {
 		t.Fatal("bad timezone accepted")
 	}
+	// The server's own zone, and a name with spaces around it, are no zone a
+	// schedule reads, so neither is kept here or sent from a browser.
+	for _, zone := range []string{"Local", " UTC"} {
+		next = DefaultPersonal()
+		next.Timezone = zone
+		if _, err := s.SetPersonal("acme", "ada", next); err == nil {
+			t.Fatalf("the zone %q was kept", zone)
+		}
+		if CheckTimezone(zone) == nil {
+			t.Fatalf("the browser zone %q was taken", zone)
+		}
+	}
 }
 
 // A record written before notification modes and quiet hours existed has no
