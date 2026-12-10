@@ -688,8 +688,13 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
   `projects_members_test.go`) and `internal/httpapi`
   (`schedule_zones_test.go`, `project_people_test.go`, and the contract).
   Not built: zones for the platform file's schedules and for assignments,
-  which stay UTC. The console's zone field, quick picks, Start From, Private
-  in the composer's New Project and the name picker are the console's step.
+  which stay UTC. The console's zone field and quick picks are the console's
+  step. Start From, Private in the composer's New Project and the name picker
+  are built in the console (DES-162).
+- Project files for project runs: not built. Files keeps a project's own
+  files (`scope=project-files`) and the project page lists them (DES-162),
+  but a run filed in the project cannot read them: `saved_file_context`
+  reads the asking person's My Files only.
 
 Private coding sessions can open draft GitHub pull requests from a selected
 checkout. The platform checks the linked requester and repository grant. The

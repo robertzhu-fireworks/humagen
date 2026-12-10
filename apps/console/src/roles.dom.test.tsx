@@ -48,7 +48,7 @@ test("an owner changes who holds a role, and the whole list is sent with the ver
   });
   render(<ProjectPeople project={owner} onChanged={() => {}} />);
   await screen.findByText("ana");
-  fireEvent.change(screen.getByLabelText(/subject, or role:/), {
+  fireEvent.change(screen.getByLabelText(/@handle, or role:/), {
     target: { value: "role:field-eng" },
   });
   fireEvent.click(screen.getByText("Add Person"));

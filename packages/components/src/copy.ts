@@ -4421,7 +4421,13 @@ export const defaultCopy = {
     theWorkspace: "the workspace",
     remove: "Remove",
     who: "Who",
-    whoHint: "A person's subject, or role:<name> for everyone who holds a role.",
+    whoHint: "A name, email address or @handle, or role:<name> for everyone who holds a role.",
+    /** The people in the directory whose name or handle holds what is typed in Who. */
+    whoFound: "People who match",
+    /** A person in that list: "Add Ana Lima (@ana)". */
+    addOne: (name: string, handle: string) => `Add ${name} (@${handle})`,
+    /** An announcement the server refused for no reason it gave. */
+    postFailed: "The announcement could not be posted.",
     role: "Role",
     saveMembers: "Save Members",
     everyoneNeeded: "Everyone is at least a member of a company-wide project.",
@@ -5401,6 +5407,8 @@ export const defaultCopy = {
     saveChanges: "Save Changes",
     saving: "Saving…",
     cancel: "Cancel",
+    /** New Project in the composer's project picker goes back to the list. */
+    back: "Back",
     newTask: "New Conversation",
     form: {
       heading: "New project",
@@ -5424,6 +5432,10 @@ export const defaultCopy = {
       accessWorkspaceHint: "Everyone in the workspace",
       /** A name with nothing in it a project's name can hold. */
       nameNeeded: "Use at least one letter or digit.",
+      /** Above the templates a new project may start from, Blank first (`projectTemplates.blank`). */
+      startFrom: "Start from",
+      /** A name another project has. */
+      taken: (name: string) => `A project named "${name}" already exists. Choose another name.`,
       /** Under the kind, for an account: who sees it. */
       accountMembersOnly:
         "Accounts are members only: you, the people you add and the owners above see it. Under a project everyone owns, everyone sees it.",
@@ -5531,6 +5543,47 @@ export const defaultCopy = {
       save: "Save",
       saving: "Saving…",
       cancel: "Cancel",
+      /**
+       * How the project stands, in one muted line under its title, each
+       * fact a field of its own: "2 running", "1 unread", "14 sessions".
+       */
+      standing: {
+        /** The line, for assistive technology. */
+        label: "How it stands",
+        running: (n: number) => `${n} running`,
+        unread: (n: number) => `${n} unread`,
+        sessions: (n: number) => `${n} ${n === 1 ? "session" : "sessions"}`,
+        subProjects: (n: number) => `${n} ${n === 1 ? "sub-project" : "sub-projects"}`,
+        /** The one dot on its row in Projects: runs in flight, else something unread. */
+        dot: { working: "Working", unread: "Unread" },
+      },
+      /** Post Update in the project's ⋯: an announcement to its members, in a sheet. */
+      update: {
+        menu: "Post Update",
+        heading: "Post update",
+        post: "Post Update",
+        posted: "Update posted",
+        failed: "The update could not be posted. Try again.",
+      },
+      /** History in the project's ⋯: what changed on it, in a sheet. */
+      history: {
+        menu: "History",
+        heading: "History",
+      },
+      files: {
+        title: "Files",
+        /** How many files it holds: "3 files". */
+        count: (n: number) => `${n} ${n === 1 ? "file" : "files"}`,
+        add: "Add",
+        view: "View",
+        addLabel: "Add Files",
+        viewLabel: "View Files",
+        /** The sheet of a project with no files: its title, over Open Files. */
+        none: "No files yet",
+        /** The rest past the first files the sheet lists: "and 12 more". */
+        more: (n: number) => `and ${n} more`,
+        open: "Open Files",
+      },
       instructions: {
         title: "Instructions",
         add: "Add",
@@ -5558,6 +5611,8 @@ export const defaultCopy = {
         viewLabel: "View Context",
         /** The sheet, when the reader may read no corpus. */
         noCorpora: "No corpora to attach",
+        /** Under No corpora to attach, for someone who may add knowledge: it opens Knowledge. */
+        addSource: "Add Source",
         failed: "The context could not be saved. Try again.",
         stale:
           "Someone changed this project's context since you opened it. Its latest is shown now.",
@@ -5622,6 +5677,8 @@ export const defaultCopy = {
         channelHint: "Starts with C, or G for a private channel",
         invalid: "Use a Slack channel ID that starts with C or G.",
         noClients: "No Slack app is connected",
+        /** Under No Slack app is connected: it opens Slack in Apps. */
+        connect: "Connect Slack",
         link: "Link Channel",
         remove: "Remove",
         /** One link on the card: "#C0123 via Acme Slack". */
@@ -5638,6 +5695,14 @@ export const defaultCopy = {
         change: "Change",
         changeLabel: "Change Access",
         heading: "Who can see this project",
+        /** Who owns it, after who can see it: "Owned by Ana", "Owned by Ana and Ben", "Owned by Ana and 2 others". */
+        ownedBy: (names: string[]) =>
+          names.length <= 2
+            ? `Owned by ${names.join(" and ")}`
+            : `Owned by ${names[0]} and ${names.length - 1} others`,
+        /** An owner entry for everyone, or for a role's holders, inside Owned by. */
+        everyone: "everyone",
+        holders: (role: string) => `everyone who holds ${role}`,
       },
     },
     failed: {

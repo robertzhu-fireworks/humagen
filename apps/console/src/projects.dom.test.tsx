@@ -131,6 +131,8 @@ function open(
     "GET /api/schedules": () => ({ schedules: [] }),
     [`GET /api/projects/${address}/channels`]: () => ({ channels: [] }),
     "GET /api/clients": () => ({ clients: [], caps: { max: 10, max_per_surface: 5 } }),
+    // The project's own files, none yet, which an owner may add.
+    "GET /api/memory/files": () => ({ entries: [], proposals: [], version: 0, can_write: true }),
     ...opts.routes,
   });
   const can = opts.can ?? everything;
@@ -208,7 +210,14 @@ test("a project page is one surface: a trail back to Projects and its menu at th
   assert.ok(await card("Recents"));
   const side = screen.getByRole("complementary", { name: "Project settings" });
   assert.ok(within(side).getByRole("heading", { level: 2, name: "Setup" }));
-  assert.deepEqual(setupKeys(), ["instructions", "context", "memory", "scheduled", "references"]);
+  assert.deepEqual(setupKeys(), [
+    "instructions",
+    "context",
+    "memory",
+    "files",
+    "scheduled",
+    "references",
+  ]);
   assert.ok(within(side).getByRole("heading", { level: 3, name: "Access" }));
   assert.ok(!document.querySelector(".rounded-aui-lg.border"), "no boxed cards");
 });
@@ -218,14 +227,21 @@ test("a new project leads with its setup as steps to get started, each done or n
   open({ ...globexDetail, project: fresh });
   assert.ok(await screen.findByRole("heading", { level: 2, name: "Get started" }));
   await waitFor(() =>
-    assert.equal(document.querySelector("[data-progress]")?.textContent, "0 of 5 set up"),
+    assert.equal(document.querySelector("[data-progress]")?.textContent, "0 of 6 set up"),
   );
   assert.ok(!screen.queryByRole("heading", { name: "Recents" }), "nothing to resume yet");
   assert.ok(
     net.seen.every((r) => !r.path.startsWith("/api/sessions")),
     "Recents is not read for a project with none",
   );
-  for (const name of ["Instructions", "Context", "Memory", "Scheduled", "External references"]) {
+  for (const name of [
+    "Instructions",
+    "Context",
+    "Memory",
+    "Files",
+    "Scheduled",
+    "External references",
+  ]) {
     const li = await row(name);
     assert.equal(li.dataset.done, "false", name);
     assert.ok(within(li).getByText("Not set up"), `${name} says it is not set up`);
@@ -243,7 +259,7 @@ test("a new project leads with its setup as steps to get started, each done or n
     { routes: { "GET /api/projects/Globex/corpora": () => globexCorpora } },
   );
   await waitFor(() =>
-    assert.equal(document.querySelector("[data-progress]")?.textContent, "3 of 5 set up"),
+    assert.equal(document.querySelector("[data-progress]")?.textContent, "3 of 6 set up"),
   );
   assert.equal((await row("Instructions")).dataset.done, "true");
   assert.ok(within(await row("Instructions")).getByText("Done"));
@@ -260,6 +276,12 @@ test("once everything is set up the setup reads as a summary, with no count of s
       routes: {
         "GET /api/projects/Globex/corpora": () => globexCorpora,
         "GET /api/schedules": () => ({ schedules: [schedule("globex-weekly", "Globex")] }),
+        "GET /api/memory/files": () => ({
+          entries: [{ path: "/renewal-plan.md", hash: "a", size: 12 }],
+          proposals: [],
+          version: 1,
+          can_write: true,
+        }),
         "GET /api/projects/Globex/channels": () => ({
           channels: [
             {
@@ -290,6 +312,7 @@ test("once everything is set up the setup reads as a summary, with no count of s
     "InstructionsNever promise dates.",
     "Context1 corpus",
     "Memory2 notes",
+    "Files1 file",
     "Scheduled1 schedule",
     "External references1 channel",
   ]);
@@ -329,6 +352,7 @@ test("each row's action opens its own sheet beside the page, and closing it retu
     ["Add Instructions", "Instructions"],
     ["Add Context", "Context"],
     ["Add Memory", "Memory"],
+    ["Add Files", "Files"],
     ["Add Schedule", "Scheduled"],
     ["Add External Reference", "External references"],
     ["Change Access", "Who can see this project"],
@@ -343,7 +367,7 @@ test("each row's action opens its own sheet beside the page, and closing it retu
   }
 });
 
-test("the More menu holds Pin, Edit, Fork, then Archive and Delete after a rule; Edit opens a sheet", async () => {
+test("the More menu holds Pin, Edit, Fork, Post Update and History, then Archive and Delete after a rule; Edit opens a sheet", async () => {
   const puts: unknown[] = [];
   open(globexDetail, {
     onPin: async () => {},
@@ -358,6 +382,8 @@ test("the More menu holds Pin, Edit, Fork, then Archive and Delete after a rule;
     "Pin Project",
     "Edit Project",
     "Fork Project",
+    "Post Update",
+    "History",
     "---",
     "Archive Project",
     "Delete Project",
@@ -779,12 +805,19 @@ test("a reader who may not edit the project sees what it holds and no way to cha
         "GET /api/projects/Globex/memory": () => ({
           notes: [note("n1", "Renewals close in March."), note("n2", "Prefers email.", "pending")],
         }),
+        "GET /api/memory/files": () => ({
+          entries: [],
+          proposals: [],
+          version: 0,
+          can_write: false,
+        }),
       },
     },
   );
   const side = await screen.findByRole("complementary", { name: "Project settings" });
   await within(side).findByText("Never promise dates.");
   await waitFor(() => assert.ok(net.seen.some((r) => r.path.startsWith("/api/schedules"))));
+  await waitFor(() => assert.ok(net.seen.some((r) => r.path.startsWith("/api/memory/files"))));
   const buttons = within(side)
     .getAllByRole("button")
     .map((b) => b.getAttribute("aria-label") ?? b.textContent);
@@ -793,7 +826,13 @@ test("a reader who may not edit the project sees what it holds and no way to cha
     ["View Instructions", "View Memory"],
     "only ways to read the instructions and the notes",
   );
-  assert.ok(!screen.queryByRole("button", { name: "More" }), "no menu with nothing in it");
+  // Its menu holds only what reads: the project's history.
+  fireEvent.click(screen.getByRole("button", { name: "More" }));
+  assert.deepEqual(
+    screen.getAllByRole("menuitem").map((m) => m.textContent),
+    ["History"],
+  );
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
   fireEvent.click(within(side).getByRole("button", { name: "View Memory" }));
   const sheet = await screen.findByRole("dialog", { name: "Memory" });
   await within(sheet).findByText("Prefers email.");
@@ -993,7 +1032,9 @@ test("New Project makes a private project, owned by the one who makes it, then o
   const { made } = list();
   const form = newProject();
   assert.ok(!within(form).queryByRole("combobox", { name: "Kind" }), "no kinds of its own");
-  assert.ok(!within(form).queryByText(/Start From|Inside/), "no template or parent to pick");
+  assert.ok(!within(form).queryByText(/Inside/), "no parent to pick");
+  // A server with no templates offers nothing to start from but blank.
+  await waitFor(() => assert.ok(!within(form).queryByText("Start from")));
   const isPrivate = within(form).getByRole("radio", { name: /^Private/ }) as HTMLInputElement;
   assert.ok(isPrivate.checked, "private is the default");
   fireEvent.change(within(form).getByRole("textbox", { name: "Name" }), {
@@ -1008,7 +1049,7 @@ test("New Project makes a private project, owned by the one who makes it, then o
     name: "Q4 launch",
     title: "Q4: launch!",
     description: "The fourth quarter's launch.",
-    members: [{ who: "ada", role: "owner" }],
+    visibility: "private",
   });
   await waitFor(() => assert.deepEqual(made, ["Q4 launch"]));
   await waitFor(() => assert.ok(!screen.queryByRole("form", { name: "New project" })));
@@ -1066,7 +1107,7 @@ test("New Project asks for a kind only where the workspace defines its own, and 
   assert.deepEqual(posts[0], {
     name: "Acme partners",
     kind: "partner",
-    members: [{ who: "ada", role: "owner" }],
+    visibility: "private",
   });
   assert.ok(await within(form).findByRole("alert"));
   assert.deepEqual(made, []);

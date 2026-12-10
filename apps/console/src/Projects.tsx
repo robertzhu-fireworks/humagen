@@ -6,6 +6,7 @@ import {
   CircleIcon,
   DatabaseIcon,
   ExternalLinkIcon,
+  FileIcon,
   FolderIcon,
   FolderPlusIcon,
   LayersIcon,
@@ -41,32 +42,28 @@ import {
   type ProjectCorpora,
   type ProjectDetail,
   type ProjectKind,
-  type ProjectKindSpec,
+  type ProjectMembers,
   type ProjectView,
   type ProjectVisibility,
   type Revision,
   type ScheduleView,
 } from "./api.ts";
-import { FilterSelect, itemGrid, Tag } from "./cards.tsx";
+import { FilterSelect, follow, itemGrid, Tag } from "./cards.tsx";
 import { inWords, presets } from "./cron.ts";
 import { DataTable } from "./DataTable.tsx";
 import { age } from "./format.ts";
+import { NewProjectForm } from "./NewProject.tsx";
 import { ProjectActionItems } from "./ProjectActionItems.tsx";
-import { ProjectPeople } from "./ProjectTabs.tsx";
+import { PostUpdate, ProjectHistory, ProjectPeople } from "./ProjectTabs.tsx";
 import {
   cardsOf,
   groupWord,
   isPrivate,
   kindsOf,
-  kindsUnder,
-  kindWord,
   lastActive,
-  nameFrom,
   titleOf,
   updateOf,
-  validName,
   visibilityOf,
-  WORKSPACE,
 } from "./projects.ts";
 import { href, type ProjectSort } from "./route.ts";
 import { type AgentSessionSummary, isRootSession, sessionCenter } from "./sessionCenter.ts";
@@ -157,7 +154,7 @@ export function ProjectsPage({
   canCreate: boolean;
   /** May make company-wide projects, offered only among the workspace's kinds. */
   canGovern: boolean;
-  /** The signed-in subject: the owner of a private project made here. */
+  /** The signed-in subject. With one, New Project offers Private first, and the server makes them its owner. */
   me: string;
   /** The names of the projects the reader pinned. */
   pinned?: readonly string[];
@@ -272,10 +269,13 @@ export function ProjectsPage({
               name: "Updated",
               // A phone says it in the fewest characters, so the name keeps its width.
               cell: (p) => (
-                <time dateTime={lastActive(p)} title={ago(lastActive(p))}>
-                  <span className="sm:hidden">{age(lastActive(p))}</span>
-                  <span className="max-sm:hidden">{ago(lastActive(p))}</span>
-                </time>
+                <span className="inline-flex items-center gap-2">
+                  <StandingDot project={p} />
+                  <time dateTime={lastActive(p)} title={ago(lastActive(p))}>
+                    <span className="sm:hidden">{age(lastActive(p))}</span>
+                    <span className="max-sm:hidden">{ago(lastActive(p))}</span>
+                  </time>
+                </span>
               ),
             },
           ]}
@@ -301,8 +301,8 @@ export function ProjectsPage({
           <SheetHeader>
             <SheetTitle className="text-aui-base">{words.form.heading}</SheetTitle>
           </SheetHeader>
-          <CreateProject
-            me={me}
+          <NewProjectForm
+            canPrivate={!!me}
             kinds={kinds}
             canGovern={canGovern}
             onCancel={() => setCreating(false)}
@@ -321,6 +321,41 @@ export function ProjectsPage({
 const grid = itemGrid;
 /** The cards that stand in for the grid while it loads. */
 const LOADING_CARDS = ["a", "b", "c", "d", "e", "f"];
+
+/**
+ * How a project stands, as one still dot before when it last changed: the
+ * accent while runs are in flight, else the unread color while something
+ * waits unread for the reader, else nothing. Its word is its title, and is
+ * said to assistive technology.
+ */
+function StandingDot({ project: p }: { project: ProjectView }) {
+  const state = p.active > 0 ? "working" : p.unread > 0 ? "unread" : null;
+  if (!state) return null;
+  const said = here.standing.dot[state];
+  return (
+    <span data-standing={state} title={said} className="inline-flex shrink-0 items-center">
+      <span
+        aria-hidden
+        className={`size-2 rounded-full ${state === "working" ? "bg-aui-accent" : "bg-[var(--humagen-unread)]"}`}
+      />
+      <span className="sr-only">{said}</span>
+    </span>
+  );
+}
+
+/**
+ * How a project stands, in words for its page: what runs now, what waits
+ * unread, how many sessions it holds and how many projects sit below it.
+ * Each is left out at zero, so a new project says nothing.
+ */
+function standingOf(p: ProjectView): string[] {
+  return [
+    p.active > 0 ? here.standing.running(p.active) : "",
+    p.unread > 0 ? here.standing.unread(p.unread) : "",
+    p.conversations > 0 ? here.standing.sessions(p.conversations) : "",
+    p.children > 0 ? here.standing.subProjects(p.children) : "",
+  ].filter(Boolean);
+}
 
 /** A project's ⋯ menu: Pin or Unpin, with a note when that fails. */
 function ProjectMenu({
@@ -352,148 +387,6 @@ function ProjectMenu({
       />
       <FlashNote flash={flash} align="right" />
     </span>
-  );
-}
-
-/**
- * The New Project sheet: a name, a description and who reads it, at the top
- * level. Private names the person making it its one owner; Workspace leaves
- * the members to the platform's default. A kind is asked for only when the
- * workspace defines kinds of its own.
- */
-function CreateProject({
-  me,
-  kinds,
-  canGovern,
-  onCreated,
-  onCancel,
-}: {
-  me: string;
-  kinds: ProjectKindSpec[];
-  canGovern: boolean;
-  onCreated: (project: ProjectView) => void;
-  onCancel: () => void;
-}) {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [access, setAccess] = useState<"private" | "workspace">(me ? "private" : "workspace");
-  const offered = kinds.length > 0 ? kindsUnder(WORKSPACE, canGovern, kinds) : [];
-  const [kind, setKind] = useState<ProjectKind>("team");
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (saving) return;
-    const shown = title.trim();
-    const name = nameFrom(shown);
-    if (!validName(name)) {
-      setProblem(words.form.nameNeeded);
-      return;
-    }
-    setSaving(true);
-    setProblem(null);
-    api
-      .createProject({
-        name,
-        ...(shown !== name ? { title: shown } : {}),
-        ...(description.trim() ? { description: description.trim() } : {}),
-        ...(offered.includes(kind) && kind !== "team" ? { kind } : {}),
-        ...(access === "private" && me ? { members: [{ who: me, role: "owner" as const }] } : {}),
-      })
-      .then(onCreated)
-      .catch(fail(setProblem, words.failed.create))
-      .finally(() => setSaving(false));
-  };
-
-  const choices = [
-    ...(me
-      ? [
-          {
-            id: "private" as const,
-            label: words.form.accessPrivate,
-            hint: words.form.accessPrivateHint,
-          },
-        ]
-      : []),
-    {
-      id: "workspace" as const,
-      label: words.form.accessWorkspace,
-      hint: words.form.accessWorkspaceHint,
-    },
-  ];
-
-  return (
-    <form onSubmit={submit} aria-label={words.form.heading} className="flex min-w-0 flex-col gap-4">
-      <Label text={words.form.name}>
-        <input
-          // biome-ignore lint/a11y/noAutofocus: the sheet opens because the person asked to make a project
-          autoFocus
-          className={field}
-          value={title}
-          required
-          maxLength={80}
-          disabled={saving}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-      </Label>
-      <Label text={words.form.description}>
-        <textarea
-          className={`${field} h-auto min-h-20 py-2`}
-          value={description}
-          maxLength={500}
-          disabled={saving}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-      </Label>
-      {offered.length > 0 && (
-        <Label text={words.form.kind}>
-          <select
-            className={field}
-            value={kind}
-            disabled={saving}
-            onChange={(e) => setKind(e.target.value)}
-          >
-            {offered.map((k) => (
-              <option key={k} value={k}>
-                {kindWord(k, kinds)}
-              </option>
-            ))}
-          </select>
-        </Label>
-      )}
-      <fieldset disabled={saving} className="flex min-w-0 flex-col gap-2">
-        <legend className="pb-1 text-aui-xs font-medium text-aui-muted">{words.form.access}</legend>
-        {choices.map((c) => (
-          <label
-            key={c.id}
-            className="flex min-h-11 cursor-pointer items-start gap-3 rounded-aui border border-aui-border px-3 py-2.5 has-[:checked]:border-aui-accent has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-aui-accent"
-          >
-            <input
-              type="radio"
-              name="access"
-              value={c.id}
-              checked={access === c.id}
-              onChange={() => setAccess(c.id)}
-              className="mt-0.5 size-4 shrink-0 accent-[var(--aui-accent)] outline-none"
-            />
-            <span className="min-w-0">
-              <span className="block text-aui-sm text-aui-fg">{c.label}</span>
-              <span className="block text-aui-xs text-aui-muted">{c.hint}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      <Problem message={problem} />
-      <div className="flex flex-wrap justify-end gap-2">
-        <button type="button" className={button} disabled={saving} onClick={onCancel}>
-          {words.cancel}
-        </button>
-        <button type="submit" className={primary} disabled={saving || !title.trim()}>
-          {saving ? words.creating : words.createProject}
-        </button>
-      </div>
-    </form>
   );
 }
 
@@ -733,15 +626,34 @@ function SetupRow({ item, step }: { item: SetupItem; step: boolean }) {
 }
 
 /**
- * Who can see the project, as one muted line under the setup, with Change
- * for whoever may edit it.
+ * Who owns a project, in words for its access line: each person by the name
+ * the platform has for them, never by subject, an entry for everyone or for
+ * a role's holders in words, each once.
+ */
+function ownerNames(owners: ProjectMembers["owners"]): string[] {
+  const named = owners.map((o) =>
+    o.who === "*"
+      ? here.visibility.everyone
+      : o.who.startsWith("role:")
+        ? here.visibility.holders(o.who.slice("role:".length))
+        : (o.name ?? ""),
+  );
+  return [...new Set(named.filter(Boolean))];
+}
+
+/**
+ * Who can see the project and who owns it, as one muted line under the
+ * setup, with Change for whoever may edit it.
  */
 function AccessLine({
   visibility,
+  owners = [],
   action,
   sheet,
 }: {
   visibility: ProjectVisibility;
+  /** Who owns it, in words, its own owners first. */
+  owners?: string[];
   action?: CardAction;
   sheet: () => ReactNode;
 }) {
@@ -760,7 +672,16 @@ function AccessLine({
         <span aria-hidden className="inline-flex shrink-0">
           {VISIBILITY_ICON[visibility]}
         </span>
-        {here.visibility[visibility]}
+        {/* Separate fields with a gap between them, never a dot (DES-002). */}
+        <span className="flex min-w-0 flex-wrap gap-x-2">
+          <span>{here.visibility[visibility]}</span>
+          {owners.length > 0 && (
+            <span data-owners className="min-w-0 break-words">
+              <span className="sr-only">, </span>
+              {here.visibility.ownedBy(owners)}
+            </span>
+          )}
+        </span>
       </span>
       {action && (
         <>
@@ -1070,11 +991,33 @@ function InstructionsForm({
   );
 }
 
-/** The corpora a project attaches, chosen from those the reader may read, saved as a whole. */
+/**
+ * A sheet with nothing in it yet: its title, and the one way to add
+ * something, a link to the page that does it, for whoever may.
+ */
+function EmptySheet({ title, action }: { title: string; action?: { text: string; to: string } }) {
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-3">
+      <p className="text-aui-sm font-medium text-aui-fg">{title}</p>
+      {action && (
+        <a href={action.to} onClick={(e) => follow(e)} className={button}>
+          {action.text}
+        </a>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The corpora a project attaches, chosen from those the reader may read,
+ * saved as a whole. With none to choose, it offers Add Source, which opens
+ * Knowledge, to whoever may add knowledge.
+ */
 function ContextForm({
   project,
   attached,
   corpora,
+  canAddSource,
   onSaved,
   onStale,
   onCancel,
@@ -1082,6 +1025,7 @@ function ContextForm({
   project: string;
   attached: ProjectCorpora;
   corpora: CorpusBrief[];
+  canAddSource: boolean;
   onSaved: (next: ProjectCorpora) => void;
   onStale: () => void;
   onCancel: () => void;
@@ -1116,7 +1060,16 @@ function ContextForm({
       });
   };
   if (offered.length === 0)
-    return <p className="text-aui-sm text-aui-muted">{here.context.noCorpora}</p>;
+    return (
+      <EmptySheet
+        title={here.context.noCorpora}
+        action={
+          canAddSource
+            ? { text: here.context.addSource, to: href({ page: "knowledge" }) }
+            : undefined
+        }
+      />
+    );
   return (
     <form onSubmit={save} className="flex min-w-0 flex-col gap-4">
       <fieldset disabled={saving} className="flex min-w-0 flex-col gap-1">
@@ -1426,7 +1379,17 @@ function SlackForm({
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const words = here.slack;
-  if (clients.length === 0) return <p className="text-aui-sm text-aui-muted">{words.noClients}</p>;
+  // Only someone who may link channels sees this, and they may connect Slack in Apps.
+  if (clients.length === 0)
+    return (
+      <EmptySheet
+        title={words.noClients}
+        action={{
+          text: words.connect,
+          to: href({ page: "connections", scope: "apps", provider: "slack" }),
+        }}
+      />
+    );
   const link = (e: FormEvent) => {
     e.preventDefault();
     if (saving) return;
@@ -1567,6 +1530,86 @@ function useProjectLinks(project: string, tick: number, canReadClients: boolean)
   const links =
     channels === null ? null : channels.filter((c): c is SlackLink => !!c.slack && !c.archived);
   return { links, clients, reread: () => setReads((n) => n + 1) };
+}
+
+/**
+ * Who owns the project, its own owners first and then those of the projects
+ * above, nearest first, as its members answer: null until read, and when
+ * they cannot be.
+ */
+function useProjectOwners(project: string, tick: number, reads: number) {
+  const [owners, setOwners] = useState<ProjectMembers["owners"] | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tick and reads are signals to read again
+  useEffect(() => {
+    let live = true;
+    api.projectMembers(project).then(
+      // An older server lists no owners.
+      (m) => live && setOwners(m.owners ?? []),
+      () => live && setOwners(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [project, tick, reads]);
+  return owners;
+}
+
+/** A file the project keeps under Files. */
+type ProjectFile = Awaited<ReturnType<typeof api.memoryFiles>>["entries"][number];
+
+/**
+ * The project's own files, as Files keeps them, and whether the reader may
+ * add one: undefined while they are read, null where there are none to read
+ * (the workspace, a Personal project, a reader who may not read runs) or they
+ * cannot be read.
+ */
+function useProjectFiles(project: string, tick: number, enabled: boolean) {
+  const [files, setFiles] = useState<{ entries: ProjectFile[]; canAdd: boolean } | null>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: tick is a signal to read again
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    api.memoryFiles({ scope: "project-files", project }).then(
+      (tree) => live && setFiles({ entries: tree.entries, canAdd: tree.can_write }),
+      () => live && setFiles(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [project, tick, enabled]);
+  return enabled ? files : null;
+}
+
+/** How many of a project's files its sheet lists; Open Files shows them all. */
+const FILES_SHOWN = 20;
+
+/**
+ * The Files sheet: the project's files by path, the first of them, then Open
+ * Files, which opens them under Files, where they are added and changed.
+ * With none, it is a title and Open Files.
+ */
+function FilesSheet({ project, files }: { project: string; files: ProjectFile[] }) {
+  const words = here.files;
+  const open = { text: words.open, to: href({ page: "files", tab: "project", project }) };
+  if (files.length === 0) return <EmptySheet title={words.none} action={open} />;
+  const shown = [...files].sort((a, b) => a.path.localeCompare(b.path)).slice(0, FILES_SHOWN);
+  return (
+    <div className="flex min-w-0 flex-col gap-5">
+      <ul className={hairlines}>
+        {shown.map((f) => (
+          <li key={f.path} className="min-w-0 break-words py-2.5 text-aui-sm text-aui-fg">
+            {f.path.replace(/^\//, "")}
+          </li>
+        ))}
+      </ul>
+      {files.length > shown.length && (
+        <p className="text-aui-xs text-aui-muted">{words.more(files.length - shown.length)}</p>
+      )}
+      <a href={open.to} onClick={(e) => follow(e)} className={`${button} self-start`}>
+        {open.text}
+      </a>
+    </div>
+  );
 }
 
 /** The Scheduled sheet: this project's schedules in words, then a new one for whoever may add. */
@@ -1739,6 +1782,9 @@ export function ProjectPage({
   const [missing, setMissing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  // Post Update and History, each a sheet the ⋯ menu opens.
+  const [posting, setPosting] = useState(false);
+  const [reading, setReading] = useState(false);
   const [reads, setReads] = useState(0);
   // Deleting cannot be undone, so it is asked twice.
   const [deleting, setDeleting] = useState(false);
@@ -1773,6 +1819,13 @@ export function ProjectPage({
   const context = useProjectContext(name, tick, canEdit, can("knowledge:read"));
   const timers = useProjectSchedules(name, tick, can("schedules:read"));
   const linked = useProjectLinks(name, tick, can("clients:read"));
+  const owners = useProjectOwners(name, tick, reads);
+  // The workspace and a Personal project keep no project files.
+  const files = useProjectFiles(
+    name,
+    tick,
+    !!p && p.name !== "" && !p.personal_owner && can("runs:read"),
+  );
   const composed = !!detail && !!composer;
   useComposerDock({ enabled: composed, host, dock, scroller });
   // The composer draws nothing for someone who may not start a run, or with
@@ -1842,6 +1895,9 @@ export function ProjectPage({
     ...(can("projects:write") && !root && !p.personal_owner && onFork
       ? [{ label: defaultCopy.projectFork.title, onSelect: onFork }]
       : []),
+    // An update reaches the project's members; who may post is the project's to say.
+    ...(may("announce") ? [{ label: here.update.menu, onSelect: () => setPosting(true) }] : []),
+    { label: here.history.menu, onSelect: () => setReading(true) },
     ...(may("archive")
       ? [
           {
@@ -1940,6 +1996,7 @@ export function ProjectPage({
                 project={p.name}
                 attached={context.attached as ProjectCorpora}
                 corpora={context.corpora as CorpusBrief[]}
+                canAddSource={can("knowledge:write")}
                 onCancel={close}
                 onStale={context.reread}
                 onSaved={(next) => {
@@ -1979,6 +2036,28 @@ export function ProjectPage({
         />
       ),
     },
+    // The project's own files, kept under Files. Absent where there are none to read.
+    ...(files === null
+      ? []
+      : [
+          {
+            key: "files",
+            title: here.files.title,
+            icon: <FileIcon size={16} />,
+            state:
+              files && files.entries.length > 0
+                ? here.files.count(files.entries.length)
+                : undefined,
+            done: files ? files.entries.length > 0 : undefined,
+            action:
+              files && files.entries.length > 0
+                ? { text: here.files.view, label: here.files.viewLabel, heading: here.files.title }
+                : files?.canAdd
+                  ? { text: here.files.add, label: here.files.addLabel, heading: here.files.title }
+                  : undefined,
+            sheet: () => <FilesSheet project={p.name} files={files?.entries ?? []} />,
+          } satisfies SetupItem,
+        ]),
     ...(can("schedules:read")
       ? [
           {
@@ -2050,12 +2129,14 @@ export function ProjectPage({
 
   // A project people have worked in leads with that work; a new one, with getting it ready.
   const recents = can("runs:read") && p.conversations > 0;
+  const standing = standingOf(p);
   const width = recents ? "max-w-[68rem]" : "max-w-3xl";
   const columns = recents ? "@3xl:grid @3xl:grid-cols-[minmax(0,1fr)_17rem] @3xl:gap-x-12" : "";
   const setup = (
     <Setup items={items} steps={!recents} foldable={recents}>
       <AccessLine
         visibility={visibility}
+        owners={owners ? ownerNames(owners) : []}
         action={
           may("edit")
             ? {
@@ -2122,6 +2203,21 @@ export function ProjectPage({
             <div className="flex min-w-0 flex-col gap-1.5">
               <h1 className={`${pageTitle} whitespace-normal break-words`}>{title}</h1>
               {p.description && <p className={pageLede}>{p.description}</p>}
+              {standing.length > 0 && (
+                // Each fact its own field with a gap between, never a dot (DES-002).
+                <p
+                  data-standing
+                  className="flex flex-wrap gap-x-3 text-aui-xs text-aui-muted tabular-nums"
+                >
+                  <span className="sr-only">{here.standing.label}: </span>
+                  {standing.map((fact, i) => (
+                    <span key={fact}>
+                      {i > 0 && <span className="sr-only">, </span>}
+                      {fact}
+                    </span>
+                  ))}
+                </p>
+              )}
               {p.fork?.ready && (
                 <p className="text-aui-xs text-aui-muted">
                   {p.fork.source
@@ -2227,6 +2323,34 @@ export function ProjectPage({
               }}
             />
           )}
+        </SheetContent>
+      </Sheet>
+      <Sheet open={posting} onOpenChange={(next) => !next && setPosting(false)}>
+        <SheetContent aria-describedby={undefined}>
+          <SheetHeader>
+            <SheetTitle className="text-aui-base">{here.update.heading}</SheetTitle>
+          </SheetHeader>
+          {posting && (
+            <PostUpdate
+              project={p}
+              action={here.update.post}
+              fallback={here.update.failed}
+              onCancel={() => setPosting(false)}
+              onPosted={() => {
+                setPosting(false);
+                say(here.update.posted);
+                onChanged();
+              }}
+            />
+          )}
+        </SheetContent>
+      </Sheet>
+      <Sheet open={reading} onOpenChange={(next) => !next && setReading(false)}>
+        <SheetContent aria-describedby={undefined}>
+          <SheetHeader>
+            <SheetTitle className="text-aui-base">{here.history.heading}</SheetTitle>
+          </SheetHeader>
+          {reading && <ProjectHistory project={p} tick={tick} />}
         </SheetContent>
       </Sheet>
     </div>

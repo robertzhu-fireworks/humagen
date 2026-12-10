@@ -174,7 +174,7 @@ test("a kind filter shows only when the workspace defines kinds of its own", () 
   );
 });
 
-test("a row is its title, when it last changed and a pin: no agents, counts or unread marks", () => {
+test("a row is its title, when it last changed, one still state dot and a pin: no agents or counts", () => {
   const busy = {
     ...dated("Busy", "2026-10-01T09:00:00Z", "2026-10-02T09:00:00Z"),
     unread: 2,
@@ -184,13 +184,19 @@ test("a row is its title, when it last changed and a pin: no agents, counts or u
   };
   const out = page({ projects: [busy], onPin: async () => {} });
   assert.doesNotMatch(out, /\blead\b|\bhelper\b/);
-  assert.doesNotMatch(out, /Unread updates|1 running|4 conversations/);
+  assert.doesNotMatch(out, /Unread updates|1 running|2 unread|4 conversations/);
   assert.match(
     out,
     /<time dateTime="2026-10-02T09:00:00Z" title="[^"]+ ago">/,
     "last activity, not last change",
   );
+  // Runs in flight come before what is unread, and the dot stays still.
+  assert.match(out, /data-standing="working" title="Working"/);
   assert.doesNotMatch(out, /animate-/);
+  const unread = page({ projects: [{ ...busy, active: 0 }] });
+  assert.match(unread, /data-standing="unread" title="Unread"/);
+  const quiet = page({ projects: [{ ...busy, active: 0, unread: 0 }] });
+  assert.doesNotMatch(quiet, /data-standing/, "nothing to say, no dot");
 });
 
 test("a pinned project shows its pin and comes first; a row has a ⋯ menu only with a way to save pins", () => {
