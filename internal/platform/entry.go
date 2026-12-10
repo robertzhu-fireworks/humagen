@@ -71,6 +71,13 @@ When the person asks about their own mail, calendar, files or other connected pl
 // run.ceilings.tool_servers is default deny, and run.ceilings.tools without
 // person_tools takes it away.
 func (p *Platform) entrySpec(base wire.AgentSpec) wire.AgentSpec {
+	coding := "For an explicit draft PR request in a linked private Slack DM, use github_draft_base for the named repository. Submit small edits with github_open_draft_pull_request, show the exact changes for approval, and report the returned URL. Disclose tests you could not run. If those tools are unavailable or the change needs a sandbox, help them continue in their own private coding conversation. Have them select the repository and branch, send their request to @" + BuiltinCoder + ", and approve the tested changes there. Explain that an operator must grant the coding agent draft PR access to that repository if the action is unavailable."
+	if u, ok := p.consoleBase(); ok {
+		q := u.Query()
+		q.Set("agent", BuiltinCoder)
+		u.RawQuery = q.Encode()
+		coding += " Give them this coding conversation link exactly as supplied: " + u.String()
+	}
 	return wire.AgentSpec{
 		Name:         p.cfg.EntryAgent,
 		Description:  "Answers for the workspace, calls the right specialists, and builds and changes agents with you",
@@ -78,8 +85,8 @@ func (p *Platform) entrySpec(base wire.AgentSpec) wire.AgentSpec {
 		Model:        base.Model,
 		Fallbacks:    slices.Clone(base.Fallbacks),
 		Effort:       "medium",
-		SystemPrompt: entryPrompt + "\n\n" + helperPrompt + "\n\nTo explain how agents are doing or why something failed, read runs_summary and list_alerts first.",
-		Tools:        append(append(BuilderTools(), AnalystTools()...), ToolGetContext, ToolOutcome, ToolSearchConversations, ToolSavedFileContext, ToolGitHubMerge, ToolGitHubRecentMerges, "github_workflow_status", "person_tools"),
+		SystemPrompt: entryPrompt + "\n\n" + coding + "\n\n" + helperPrompt + "\n\nTo explain how agents are doing or why something failed, read runs_summary and list_alerts first.",
+		Tools:        append(append(BuilderTools(), AnalystTools()...), ToolGetContext, ToolOutcome, ToolSearchConversations, ToolSavedFileContext, ToolGitHubMerge, ToolGitHubDraftBase, ToolGitHubDraft, ToolGitHubRecentMerges, "github_workflow_status", "person_tools"),
 		Approvals:    []string{ToolSaveAgent},
 		Approvers:    []string{"role:admin", "role:manager"},
 		SelfApproval: true,

@@ -36,6 +36,9 @@ type githubDraft struct {
 }
 
 func (p *Platform) githubDraftOffered(turn *ToolTurn) error {
+	if _, err := p.slackDraftRun(turn.Request); err == nil {
+		return p.slackDraftOffered(turn)
+	}
 	run, _, err := p.githubPrivateWriteScope(turn.Request, errDraftUnavailable)
 	if err == nil {
 		for _, repo := range p.sessionRepos(run.Tenant, run.Thread) {
@@ -50,6 +53,9 @@ func (p *Platform) githubDraftOffered(turn *ToolTurn) error {
 }
 
 func (p *Platform) githubDraftRequest(req runtime.Request, args map[string]any) (githubDraft, error) {
+	if run, err := p.slackDraftRun(req); err == nil {
+		return p.slackDraftRequest(req, run, args)
+	}
 	run, person, err := p.githubPrivateWriteScope(req, errDraftUnavailable)
 	if err != nil {
 		return githubDraft{}, err
@@ -123,7 +129,7 @@ func (p *Platform) readDraftManifest(ctx context.Context, tenant string, manifes
 }
 
 func (p *Platform) githubDraftTool(req runtime.Request) types.Tool {
-	return &types.ToolFunc{Def: types.ToolDef{
+	tool := &types.ToolFunc{Def: types.ToolDef{
 		Name:        ToolGitHubDraft,
 		Description: "Open a GitHub draft pull request from the coding session's checked-out revision. Publish a JSON manifest containing the exact tested files first. The requester must approve that artifact and the destination in this conversation. Returns the pull request URL, branch and head SHA.",
 		Parameters: schema([]string{"repository", "base", "base_sha", "title", "body", "manifest"}, map[string]string{
@@ -155,9 +161,22 @@ func (p *Platform) githubDraftTool(req runtime.Request) types.Tool {
 		if err := p.authorizeLinkedFixPull(ctx, api, req.Tenant, draft.person, account.ID, draft.ref); err != nil {
 			return "", err
 		}
-		draft.request.Changes, err = p.readDraftManifest(ctx, req.Tenant, draft.manifest)
-		if err != nil {
-			return "", err
+		if draft.manifest.ID == "" {
+			if err := p.MarkPrivateContext(req.Tenant, req.RunID); err != nil {
+				return "", err
+			}
+			base, err := draftDefaultBranch(ctx, api, draft.ref)
+			if err != nil {
+				return "", err
+			}
+			if base != draft.request.Base {
+				return "", errors.New("the default branch or its head changed; read the base again and approve the current draft")
+			}
+		} else {
+			draft.request.Changes, err = p.readDraftManifest(ctx, req.Tenant, draft.manifest)
+			if err != nil {
+				return "", err
+			}
 		}
 		repo := draft.ref.Owner + "/" + draft.ref.Repo
 		current, err := p.githubDraftRequest(req, args)
@@ -171,4 +190,11 @@ func (p *Platform) githubDraftTool(req runtime.Request) types.Tool {
 		link := fmt.Sprintf("https://github.com/%s/pull/%d", repo, result.Number)
 		return fmt.Sprintf("GitHub confirmed %s from branch %s at head %s.", link, result.Branch, result.SHA), nil
 	}}
+	if _, err := p.slackDraftRun(req); err == nil {
+		tool.Def.Description = "Propose a small text change as a draft pull request from this private Slack DM. First call github_draft_base. The requester must approve the exact destination and changes."
+		tool.Def.Parameters = schema([]string{"repository", "base", "base_sha", "title", "body", "changes"}, map[string]string{
+			"repository": "GitHub owner/repository", "base": "Default branch returned by github_draft_base", "base_sha": "Full SHA returned by github_draft_base", "title": "Draft PR title", "body": "Draft PR description", "changes": "Exact JSON change object with message and files. Each file has path and content, or delete:true. Short text changes only.",
+		})
+	}
+	return tool
 }

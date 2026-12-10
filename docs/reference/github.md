@@ -1242,6 +1242,17 @@ commit, with a total of 500,000 content bytes. The source checkout stays
 read-only. Workflow files, binary changes and file mode changes require a
 separate delivery path.
 
+### Request a small draft from a Slack DM
+
+Link both Slack and GitHub. Route the workspace coordinator through the GitHub
+installation and grant its draft action on the exact repository. Ask in a
+one-to-one DM with the embedded Humagen app. The coordinator reads the default
+branch and commit after it checks your current repository write permission.
+Review the destination, title, description, commit message and exact file edits
+before approving. In a workspace with primary sign-in, approve in the signed-in
+console. The result returns to the DM. For larger changes or sandbox tests,
+open a private coding session.
+
 ## Merge from a private session
 
 To enable `github_merge_pull_request`, add it to the GitHub App installation's
