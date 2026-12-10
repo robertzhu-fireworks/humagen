@@ -1,27 +1,28 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { answerOfAction } from "@humagen/adapter/question";
 import { failureOf } from "@humagen/adapter/run";
 import { ApprovalCard, FailureAlert } from "@humagen/components";
 import type { Approval, UiAction } from "@humagen/core";
 import { ActionsExtraContext, WebSurface } from "@humagen/renderweb";
-import { AlertsPage } from "./AlertsPage.tsx";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useEffect } from "react";
+import { AlertsPage } from "./AlertsPage.tsx";
 import type { Me, Revision, ThreadPage, ThreadSummary, ThreadTurn } from "./api.ts";
 import { stubEventSource, stubFetch } from "./dom.ts";
 import { forgetFailureFixes, useFailureFix } from "./FailureFix.tsx";
 import { useMarks } from "./marks.ts";
+import { unreadPrefs } from "./preferences.ts";
 import { tree } from "./projects.fixtures.ts";
 import { ThreadRoom } from "./Room.tsx";
-import { unreadPrefs } from "./preferences.ts";
 import { SessionsPage } from "./SessionsPage.tsx";
 import { Sidebar } from "./Sidebar.tsx";
 import type { AgentSessionSummary, Alert } from "./sessionCenter.ts";
 
 // Supervising work from where it is listed (gap register, Supervision): what
-// a session waits on, Stop on its row and on a selection, read from the
-// listing the run ledger decides.
+// a session waits on, Stop on its row, its title menu and a selection, read
+// from the listing the run ledger decides; a failure's next action; the note
+// a Decline carries; Alerts in plain words; and where new messages start.
 
 let net: ReturnType<typeof stubFetch> | undefined;
 afterEach(() => {
