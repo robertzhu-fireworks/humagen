@@ -722,6 +722,25 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
   its quick picks and Every minute last (DES-157). Start From, Private in
   the composer's New Project and the name picker are built in the console
   (DES-162).
+- Learning, backend and console (RFC 0019, slice 6). Three dismissals of one
+  suggestion kind by one person in 90 days mute that kind for them
+  (`muted_suggestions` in their preferences, at most 16). A muted kind is
+  neither raised for nor listed to that person, and turning it on again
+  counts only dismissals after that. The Undo notice says once that the
+  kind is muted, and Your settings > Notifications lists muted kinds with
+  Turn On. A next step on Home is dismissed from its ⋯, kept in the
+  person's marks by the run that proposed it (`POST /api/marks/steps`, at
+  most 50). `record_outcome` takes up to 8 `next_actions`, one line each,
+  which a project's Action items lists as Proposed and starts one at a time.
+  The triage under an alert's row offers Use This Priority and Not Right
+  (`POST /api/alerts/{id}/triage`, `alerts:write`); Not Right on an agent's
+  triage records feedback for that agent. Tested in `pkg/alerts`,
+  `pkg/prefs`, `pkg/marks`, `pkg/runs`, `internal/platform`
+  (`workspace_maintenance_test.go`, `project_open_work_test.go`),
+  `internal/httpapi` (and the contract), and the
+  console (`suggestions`, `reach`, `home`, `project-action-items` and
+  `alert-triage` DOM tests). Not built: muting for roles, and a console
+  list of a person's dismissed next steps.
 - Project files for project runs: not built. Files keeps a project's own
   files (`scope=project-files`) and the project page lists them (DES-162),
   but a run filed in the project cannot read them: `saved_file_context`

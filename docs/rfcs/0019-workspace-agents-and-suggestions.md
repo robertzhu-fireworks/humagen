@@ -1,6 +1,6 @@
 # Workspace agents and suggestions
 
-Status: slices 1 to 5 are built (#810), and slice 6 is proposed. What each slice built and left out is in the [architecture overview](../architecture/overview.md). The gaps this RFC answers are in the [gap register](../plans/2026-12-gap-register.md).
+Status: slices 1 to 6 are built (#810). What each slice built and left out is in the [architecture overview](../architecture/overview.md). The gaps this RFC answers are in the [gap register](../plans/2026-12-gap-register.md).
 
 ## Goal
 
@@ -77,7 +77,7 @@ Three designs were compared. The criteria were the owner's decisions, `AGENTS.md
 | An agent that names sessions | Not built. Naming already runs on small models. Slice 4 meters and caps it. | `session_titles.go` names every session. A naming agent would duplicate it. |
 | The Housekeeper's jobs | Memory, conversation notes, history summaries and triage. It is assigned to nothing. | Each job spends on every turn or alert, so it stays an admin's choice. |
 | Setup items | Rows in a Set up list, worked out from state. They are not suggestions. | A setup row is done or not done. It needs no lifecycle, and it shows in one place. |
-| Learning from dismissals | A dismissed key returns only on newer evidence, else after 90 days. Muting a kind comes in slice 6. | Start with a simple rule, and measure before muting. |
+| Learning from dismissals | A dismissed key returns only on newer evidence, else after 90 days. Slice 6 mutes a kind after three dismissals. | Start with a simple rule, and measure before muting. |
 | Who may dismiss | Only a person the suggestion is for. | Today anyone with `alerts:write` who sees an alert with no session can resolve it. |
 | How a weekly update is delivered | Through the project's existing post review. Owners publish. | No new delivery kind is needed, and #241 holds. |
 

@@ -1,5 +1,15 @@
 # Upgrading
 
+## Suggestions a person keeps dismissing are muted
+
+From this release, when one person dismisses three suggestions of the same
+kind within 90 days, that kind is muted for them. It is no longer raised
+for them or listed to them, and the Undo notice says so once. To see a
+muted kind again, use Turn On in Your settings > Notifications, or Undo on
+the dismissal that muted it; only dismissals after that count toward
+muting it again. The kinds are saved in
+the person's preferences as `muted_suggestions`.
+
 ## A daily limit on housekeeping
 
 Housekeeping is the model work the platform does on its own: naming
