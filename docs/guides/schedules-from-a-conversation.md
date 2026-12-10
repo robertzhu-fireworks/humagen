@@ -15,7 +15,8 @@ tells you when it runs next, and you can run it once now to see it work.
    when it would next run, in your own time zone.
 3. You approve. The schedule exists, filed in the conversation's project and
    owned by you. The tool answers with its next runs in UTC (`next_run`,
-   RFC 3339 such as `2026-11-20T14:15:00Z`), and the agent confirms the time.
+   RFC 3339 such as `2026-11-20T14:15:00Z`) and with a line that says the
+   next run in the schedule's time zone (`say`). The agent confirms the time.
 4. The agent offers to run it once now. `run_schedule` is approved the same
    way (**Run plaud-new once now**), and its run acts for you.
 
@@ -50,8 +51,11 @@ Deleting a schedule stays in the console and the API.
 | `github` | A comment on an issue (`to`, `owner/repo#12`) through a GitHub connection |
 | `inbox` | Your inbox |
 
-A cron is five fields, read in UTC: `*/15 * * * *` is every 15 minutes,
-`0 9 * * 1-5` weekdays at 09:00 UTC.
+A cron is five fields, read in the schedule's time zone: `*/15 * * * *` is
+every 15 minutes, `0 9 * * 1-5` weekdays at 09:00. A new schedule is read in
+the time zone you saved in your settings, else UTC. The agent may name
+another zone with `timezone`, an IANA name such as `Europe/Paris`. A change
+that names no zone keeps the schedule's.
 
 ## Who may do what
 
