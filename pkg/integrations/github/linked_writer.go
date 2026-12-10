@@ -20,16 +20,21 @@ type LinkedWriterAPI interface {
 // GitHub's repository permission is for the same ID. A renamed or reassigned
 // login cannot transfer the grant to a different account.
 func (a *HTTPAPI) CanWriteAs(ctx context.Context, ref Ref, id int64) (bool, error) {
+	_, permission, err := a.linkedPermission(ctx, ref, id)
+	return permission == "write" || permission == "admin", err
+}
+
+func (a *HTTPAPI) linkedPermission(ctx context.Context, ref Ref, id int64) (string, string, error) {
 	var account struct {
 		ID    int64  `json:"id"`
 		Login string `json:"login"`
 	}
 	found, err := a.readLinkedWriter(ctx, fmt.Sprintf("/user/%d", id), &account)
 	if err != nil || !found {
-		return false, err
+		return "", "", err
 	}
 	if account.ID != id || id <= 0 || address.ValidWorkspace(account.Login) != nil {
-		return false, fmt.Errorf("github: could not verify the linked GitHub identity")
+		return "", "", fmt.Errorf("github: could not verify the linked GitHub identity")
 	}
 	var collaborator struct {
 		Permission string `json:"permission"`
@@ -40,9 +45,12 @@ func (a *HTTPAPI) CanWriteAs(ctx context.Context, ref Ref, id int64) (bool, erro
 	path := fmt.Sprintf("/repos/%s/%s/collaborators/%s/permission", url.PathEscape(ref.Owner), url.PathEscape(ref.Repo), url.PathEscape(account.Login))
 	found, err = a.readLinkedWriter(ctx, path, &collaborator)
 	if err != nil || !found {
-		return false, err
+		return "", "", err
 	}
-	return collaborator.User.ID == id && (collaborator.Permission == "write" || collaborator.Permission == "admin"), nil
+	if collaborator.User.ID != id {
+		return "", "", nil
+	}
+	return account.Login, collaborator.Permission, nil
 }
 
 func (a *HTTPAPI) readLinkedWriter(ctx context.Context, path string, result any) (bool, error) {

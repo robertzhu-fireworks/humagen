@@ -161,8 +161,12 @@ func TestPersonalToolsTrustedWorkerSnapshotsAndRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(group.Tools) != 1 {
-		t.Fatalf("group: %+v", group)
+	if len(group.Tools) != 2 || group.Tools[1].Definition().Name != "personal_plugin_setup" {
+		t.Fatalf("expected the available server and setup for the broken server, got %+v", group)
+	}
+	detail, err := group.Tools[1].Execute(ctx, nil)
+	if err != nil || !strings.Contains(detail, "broken tools are unavailable") {
+		t.Fatalf("setup for broken server: %q %v", detail, err)
 	}
 	text, err := group.Tools[0].Execute(ctx, nil)
 	if err != nil || !strings.Contains(text, "a note") {
@@ -265,13 +269,43 @@ func TestPersonalToolsKeepSchemasThatTheRunDoesNotPin(t *testing.T) {
 	if text, err := group.Tools[0].Execute(ctx, map[string]any{"query": "x"}); err != nil || text != "found" {
 		t.Fatalf("execute: %q %v", text, err)
 	}
+	// One approved service is usable and the other still needs review.
+	calendar := personctx.ToolServer{Name: "calendar", URL: httpServer.URL + "/calendar"}
+	if _, err := p.SetPersonContext(ctx, who, personctx.Input{Version: 1, ToolServers: []personctx.ToolServer{host, calendar}}); err != nil {
+		t.Fatal(err)
+	}
+	c, err = p.newRunContext("acme", "", nil, "ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	req = requestWith(t, c)
+	req.Tenant, req.RunID = "acme", ownPrivateRun(t, p, "acme", "ana")
+	req.Definition.Spec.Tools = []string{personToolsGrant}
+	group, err = p.personalToolGroup(ctx, req, PersonActor("ana"), false)
+	if err != nil || len(group.Tools) != 2 {
+		t.Fatalf("partial plugin availability: %d tools, %v", len(group.Tools), err)
+	}
+	info := group.Tools[1]
+	wrapped, err := p.wrapOperationGroup(req, personToolsGrant, []saigetypes.Tool{info})
+	if err != nil || len(wrapped.Tools) != 1 {
+		t.Fatal(err)
+	}
+	tool := wrapped.Tools[0].(*operationTool)
+	if tool.leavesTheRun() || !tool.ActsForPerson() {
+		t.Fatal("setup must keep its input local and its result personal")
+	}
+	note, err := info.Execute(ctx, nil)
+	if info.Definition().Name != "personal_plugin_setup" || err != nil || !strings.Contains(note, "calendar tools") {
+		t.Fatalf("setup: %q, %v", note, err)
+	}
+
 }
 
 // A run granted the person's tools for a person with none approved is told
 // so, with what to do, instead of being handed an empty group. A model that
 // was told nothing guessed names such as mcp__gmail__list_threads.
 func TestPersonalToolsWithNoneApprovedTellTheModel(t *testing.T) {
-	p, err := New(Config{Workspace: t.TempDir()})
+	p, err := New(Config{Workspace: t.TempDir(), PublicURL: "https://console.example"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +322,7 @@ func TestPersonalToolsWithNoneApprovedTellTheModel(t *testing.T) {
 	if !errors.As(err, &note) || len(group.Tools) != 0 {
 		t.Fatalf("no approved server: %d tools, err %v; want a note for the model", len(group.Tools), err)
 	}
-	for _, want := range []string{"Settings > Connections", "Gmail"} {
+	for _, want := range []string{"Settings > Plugins", "Gmail", "https://console.example/settings/plugins"} {
 		if !strings.Contains(note.ModelNote(), want) {
 			t.Errorf("the note %q does not say %q", note.ModelNote(), want)
 		}

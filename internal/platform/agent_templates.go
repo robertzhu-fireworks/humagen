@@ -98,7 +98,7 @@ var agentTemplates = []AgentTemplate{{
 	Description: "Researches a question on the web and answers with the sources it used.",
 	Greeting:    "I look things up and answer with the sources, so you can check every claim.",
 	Shape:       "drop",
-	Prompt:      "Answer research questions with evidence. Search the web, read the most relevant pages, and cite each claim with its source. Separate facts from assumptions. Say when sources disagree or when you could not find an answer.",
+	Prompt:      "Answer research questions with evidence. Search the web, read the most relevant pages, and cite each claim with its source. For the latest stable release, fetch the publisher's current release index, check the stable version and publication date there, then read the matching notes for changes. Cite the index and notes. If the index is unavailable or ambiguous, say which facts you could not verify. Separate facts from assumptions. Say when sources disagree or when you could not find an answer.",
 	Tools:       []string{ToolWebSearch, ToolWebFetch, ToolOutcome},
 	Starters: []AgentTemplateStarter{
 		{Title: "Compare two vendors", Prompt: "Compare two vendors I name on price, limits and support, and recommend one with sources."},

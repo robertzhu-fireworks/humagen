@@ -48,22 +48,31 @@ func (p *Platform) liveProjectCredentials(req runtime.Request, person string, se
 	return live.Ceilings.Credentials, nil
 }
 
-func (p *Platform) projectAccountTools(ctx context.Context, req runtime.Request, person string, server personctx.ToolServer, approved []toolprovider.Tool, pinned []string) ([]saigetypes.Tool, error) {
+func (p *Platform) projectAccountTools(ctx context.Context, req runtime.Request, person string, server personctx.ToolServer, approved []toolprovider.Tool, pinned []string) ([]saigetypes.Tool, string, error) {
+	grantNote := server.Name + " has approved tools but no eligible project credential grant. Use a private conversation in a project that allows the connected account. The workspace operator sets run.ceilings.credentials for that project."
 	if len(pinned) == 0 {
-		return nil, nil
+		return nil, grantNote, nil
 	}
 	live, err := p.liveProjectCredentials(req, person, server)
-	if err != nil || len(live) == 0 {
-		return nil, err
+	if err != nil {
+		return nil, "", err
+	}
+	if len(live) == 0 {
+		return nil, grantNote, nil
 	}
 	creds, err := p.ConnectionAuth.Credentials(ctx, req.Tenant, person)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
+	connected := false
 	accounts := map[string]connectionauth.Credential{}
 	for _, c := range creds {
+		if c.Provider != server.OAuth || c.Resource != server.URL {
+			continue
+		}
+		connected = true
 		pinnedIndex := slices.Index(pinned, c.ID)
-		if c.Provider == server.OAuth && c.Resource == server.URL && pinnedIndex >= 0 && slices.Contains(live, c.ID) {
+		if pinnedIndex >= 0 && slices.Contains(live, c.ID) {
 			selector := c.Label + "/" + c.ID
 			if p.cfg.ProtectedChat != nil {
 				// Index the durable run's full allow-list. Disconnecting or
@@ -73,8 +82,11 @@ func (p *Platform) projectAccountTools(ctx context.Context, req runtime.Request,
 			accounts[selector] = c
 		}
 	}
+	if !connected {
+		return nil, server.Name + " has no connected account for this service. Reconnect in Settings > Plugins.", nil
+	}
 	if len(accounts) == 0 {
-		return nil, nil
+		return nil, grantNote, nil
 	}
 	server.Tools = approved
 	out := make([]saigetypes.Tool, 0, len(approved))
@@ -82,7 +94,7 @@ func (p *Platform) projectAccountTools(ctx context.Context, req runtime.Request,
 	for _, tool := range approved {
 		def, err := mcptools.ApprovedDefinition("person-"+server.Name, tool, slog.New(slog.DiscardHandler))
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		params := &def.Parameters
 		_, nested := params.Properties["account"]
@@ -99,7 +111,7 @@ func (p *Platform) projectAccountTools(ctx context.Context, req runtime.Request,
 		t := &projectAccountTool{p: p, req: req, person: person, server: server, def: def, accounts: accounts, nested: nested}
 		out = append(out, &personServerTool{Tool: t, p: p, req: req, server: server, person: person})
 	}
-	return out, nil
+	return out, "", nil
 }
 func (t *projectAccountTool) Definition() saigetypes.ToolDef { return t.def }
 

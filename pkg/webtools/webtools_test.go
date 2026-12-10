@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"go/version"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -407,4 +408,43 @@ func TestNewChoosesTheSearchPages(t *testing.T) {
 	if got := New(WithSearchURL("https://search.example/")).searchURLs; len(got) != 1 || got[0] != "https://search.example/" {
 		t.Errorf("a host's page = %v, want it alone", got)
 	}
+}
+
+func TestFetchPreservesReleaseDates(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		fmt.Fprint(w, `<p>Current stable 2.3: <time datetime="2026-12-04">five days ago</time></p><p>2.2: <time datetime="2026-11-01">2026-11-01</time></p>`)
+	}))
+	defer srv.Close()
+	page, err := New(allowInternal()).Fetch(t.Context(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "Current stable 2.3: five days ago (2026-12-04)\n2.2: 2026-11-01"; page.Text != want {
+		t.Fatalf("release index = %q, want %q", page.Text, want)
+	}
+}
+
+// TestLiveGoStable checks both sources through the same fetch path an agent uses.
+func TestLiveGoStable(t *testing.T) {
+	if os.Getenv("HUMAGEN_WEB_LIVE") != "1" {
+		t.Skip("set HUMAGEN_WEB_LIVE=1 to reach go.dev")
+	}
+	c := New()
+	current, err := c.Fetch(t.Context(), "https://go.dev/VERSION?m=text")
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, _, _ := strings.Cut(current.Text, "\n")
+	if !version.IsValid(release) || strings.ContainsAny(strings.TrimPrefix(release, "go"), "abcdefghijklmnopqrstuvwxyz") {
+		t.Fatalf("unexpected stable release %q", release)
+	}
+	history, err := c.Fetch(t.Context(), "https://go.dev/doc/devel/release")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(strings.Fields(history.Text), " "), release+" (released ") {
+		t.Fatalf("release history does not corroborate %s (truncated=%v, first 400 bytes: %q)", release, history.Truncated, history.Text[:min(400, len(history.Text))])
+	}
+	t.Logf("verified %s against %s", release, history.URL)
 }

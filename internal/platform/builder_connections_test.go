@@ -128,7 +128,7 @@ func TestConnectionToolsAreOfferedOnlyWhereTheyWork(t *testing.T) {
 		}
 		_, err := lookup(shared, name)
 		var note native.ModelNote
-		if !errors.As(err, &note) || !strings.Contains(note.ModelNote(), "Settings > Connections") {
+		if !errors.As(err, &note) || !strings.Contains(note.ModelNote(), "Settings > Plugins") {
 			t.Fatalf("%s in a shared conversation: err = %v, want a note for the model", name, err)
 		}
 		// The call is still checked, and says why it is refused.

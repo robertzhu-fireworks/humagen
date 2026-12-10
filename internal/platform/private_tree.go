@@ -45,6 +45,12 @@ var staysInTheRun = []string{ToolMemorySearch, ToolBackgroundList, ToolReadEvals
 // provider's group, including every personal MCP tool, or a tool the registry
 // does not know.
 func (t *operationTool) leavesTheRun() bool {
+	// Plugin setup reports local connection state only to its owner. Its
+	// output is personal, but the tool sends no input to a provider.
+	if _, ok := t.Tool.(*pluginSetupTool); ok {
+		return false
+	}
+
 	// The person's own MCP server receives the call's arguments even when it
 	// marks the operation read-only. Read and write classify the action, not
 	// whether data leaves the run.

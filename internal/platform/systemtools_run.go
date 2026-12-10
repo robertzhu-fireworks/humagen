@@ -147,6 +147,7 @@ func (p *Platform) registerRunTools() error {
 		{Name: ToolGitHubMerge, Category: operations.ExternalMessages, Also: write, Destructive: true, Approval: p.githubMergeApproval(), Offered: p.githubMergeOffered, Run: of(p.githubMergeTool)},
 		{Name: ToolGitHubDraft, Category: operations.ExternalMessages, Also: write, Destructive: true, Approval: p.githubDraftApproval(), Offered: p.githubDraftOffered, Run: of(p.githubDraftTool)},
 		reads(SystemTool{Name: ToolGitHubDraftBase, Category: read, ActsForPerson: true, Offered: p.slackDraftOffered, Run: of(p.slackDraftBaseTool)}),
+		reads(SystemTool{Name: ToolGitHubPersonalPulls, Category: read, ActsForPerson: true, Offered: p.githubHistoryOffered, Run: of(p.githubPersonalPullsTool)}),
 		reads(SystemTool{Name: ToolGitHubRecentMerges, Category: read, ActsForPerson: true, Offered: p.githubHistoryOffered, Run: of(p.githubHistoryTool)}),
 
 		// The analyst's.
