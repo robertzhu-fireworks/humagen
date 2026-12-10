@@ -339,6 +339,15 @@ func readable(body []byte) (title, text string) {
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
 			walk(c)
 		}
+		// Release indexes often show a relative age and carry the publication date
+		// only in the time element's datetime attribute.
+		if n.Type == html.ElementNode && n.DataAtom == atom.Time {
+			for _, a := range n.Attr {
+				if a.Key == "datetime" && a.Val != "" && (n.FirstChild == nil || n.FirstChild != n.LastChild || n.FirstChild.Data != a.Val) {
+					b.WriteString(" (" + a.Val + ")")
+				}
+			}
+		}
 		if n.Type == html.ElementNode && blocks[n.DataAtom] {
 			b.WriteByte('\n')
 		}
