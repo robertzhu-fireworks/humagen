@@ -124,10 +124,11 @@ session, counts in the badge and resolves itself once its cause is gone:
    schedule runs, else `role:admin`.
 2. A housekeeping job's last 3 runs failed: session naming, memory notes,
    history summaries, approval decisions or alert triage.
-3. The day's housekeeping limit was reached: until the UTC day ends,
-   sessions keep their first titles, no notes or summaries are written, and
-   Auto approvals wait for a person. It is raised once that day and
-   resolves as the day ends. Raise the limit with
+3. The day's housekeeping limit was reached: until the UTC day ends or the
+   limit is raised, sessions keep their first titles, no notes or summaries
+   are written, and Auto approvals wait for a person. It is raised once each
+   time the limit holds the day, and resolves as the day ends or once the
+   day is no longer at the limit. Raise the limit with
    `workspace.housekeeping` in the spec file.
 4. Automatic review paused on a pull request in the last week.
 5. Automatic review is on while the agent that reviews is not installed.

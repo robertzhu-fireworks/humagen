@@ -298,7 +298,8 @@ func (p *Platform) countHousekeeping(tenant, job string, micros int64, failed, s
 		t.Micros += max(micros, 0)
 		t.Going = max(t.Going-1, 0)
 		jobs[job] = t
-		return housekeepingDay{Jobs: jobs, Held: v.Held}, nil
+		v.Jobs = jobs
+		return v, nil
 	})
 	if err != nil {
 		return err

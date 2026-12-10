@@ -19,11 +19,12 @@ of its own, on top of the workspace's spend and token limits. Left unset,
 `workspace.housekeeping` is 2,000 runs and $5 a UTC day across those jobs.
 Alert triage is counted but not held by it.
 
-At the limit each job does without its model until the UTC day ends. A
-session keeps its first-message title, no note is written, history keeps
-only its extract, and approval questions in Auto sessions wait for a
-person. The first job held that day raises one workspace alert to admins,
-which resolves itself as the day ends.
+At the limit each job does without its model until the UTC day ends or the
+limit is raised. A session keeps its first-message title, no note is
+written, history keeps only its extract, and approval questions in Auto
+sessions wait for a person. The first job held that day raises one
+workspace alert to admins, which resolves itself as the day ends, or once
+a raised limit is applied and the day is under it.
 
 A busy workspace may reach the defaults. To raise the limit, set it in the
 `Platform` document of the spec file and restart the server, which applies

@@ -144,7 +144,7 @@ Broken machinery is not a suggestion. From slice 4, maintenance raises a Normal 
 
 - A schedule failed 3 times in a row.
 - A housekeeping job keeps failing.
-- The day's housekeeping cap holds its jobs, or the day's tally cannot be read. It is raised as the first job is held, at most once a UTC day, and resolves as the day ends. A spend or token limit that holds housekeeping raises no workspace alert: it is the place's own limit, and its budget alerts already tell it.
+- The day's housekeeping cap holds its jobs, or the day's tally cannot be read. It is raised as the first job is held, once each time the cap holds the day, and resolves as the day ends or once the day is no longer at the cap (the cap was raised, or the tally reads again). A spend or token limit that holds housekeeping raises no workspace alert: it is the place's own limit, and its budget alerts already tell it.
 - Automatic review paused.
 - Automatic review is on while Review is missing.
 
@@ -241,7 +241,7 @@ Slice 2 adds Set up as the first section of Workspace settings, at `/settings/se
 | Weekly Brief and Weekly Update | None. | Offered with one action, and never made silently. | A weekly run spends every week. | Automations, or the Scheduled sheet. | 5 |
 | Schedule quick picks | "Every minute" is first, in UTC. | "Weekdays at 9:00" is first, in the person's zone. "Every minute" is last. Runs a day show under When. | The common choice comes first, and the cost is visible. | Any preset, or a cron expression. | 5 |
 
-At the housekeeping cap, these fallbacks run. A session keeps its first-message title. No memory note is written. History keeps only the extract. An approval question goes to the person, so Auto approvals wait. The first job held each UTC day raises one workspace alert to admins that says what stopped and how to raise the cap.
+At the housekeeping cap, these fallbacks run. A session keeps its first-message title. No memory note is written. History keeps only the extract. An approval question goes to the person, so Auto approvals wait. The first job held each UTC day raises one workspace alert to admins that says what stopped and how to raise the cap. Raising the cap mid-day resolves it at the next maintenance pass, and a later hold that day raises it again.
 
 ### 5. Screens
 

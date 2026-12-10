@@ -199,7 +199,7 @@ func TestAHeldHousekeepingDayIsToldToAdminsOnce(t *testing.T) {
 	}
 	a, open := m.openWith(key)
 	if !open || a.Kind != alerts.Workspace || a.Priority != alerts.Normal || !slices.Equal(a.Who, []string{"role:admin"}) ||
-		a.Title != "Housekeeping is held for the rest of the day" || a.Action != "/settings/workspace" || a.Session == "" ||
+		a.Title != "Housekeeping is held for today" || a.Action != "/settings/workspace" || a.Session == "" ||
 		!strings.HasPrefix(a.Body, "The workspace's housekeeping has started its 2 runs for the day.") ||
 		!strings.Contains(a.Body, "Auto approvals wait for a person") || !strings.Contains(a.Body, "workspace.housekeeping") {
 		t.Fatalf("the held day's alert = %+v (open %v)", a, open)
@@ -344,5 +344,117 @@ func TestJobsHeldAtOnceTellTheDayOnce(t *testing.T) {
 	key := workspaceAlertKey(causeHousekeepingHeld, "2026-12-01")
 	if _, open := m.openWith(key); !open || m.heldOnce(key) != 1 {
 		t.Fatalf("jobs held at once raised %d alerts (open %v), want 1 open", m.heldOnce(key), open)
+	}
+}
+
+// brokenTally fails every Lookup while fail is set, and counts writes.
+type brokenTally struct {
+	*statetest.Faulty
+	fail   atomic.Bool
+	writes atomic.Int32
+}
+
+func (s *brokenTally) Lookup(ctx context.Context, namespace, tenant, key string) (state.Record, error) {
+	if s.fail.Load() {
+		return state.Record{}, statetest.ErrInjected
+	}
+	return s.Faulty.Lookup(ctx, namespace, tenant, key)
+}
+
+func (s *brokenTally) Write(ctx context.Context, namespace string, ops ...state.Op) error {
+	s.writes.Add(1)
+	return s.Faulty.Write(ctx, namespace, ops...)
+}
+
+// overTally moves the day's tally onto a store the test breaks, as it is.
+func (m *maintained) overTally() *brokenTally {
+	m.t.Helper()
+	st := &brokenTally{Faulty: statetest.NewFaulty(state.NewMemory())}
+	meter := m.p.meter()
+	day, err := meter.days.Lookup(suggesting, dayKey(m.clock.now()))
+	meter.days = state.NewTable[housekeepingDay](st, "housekeeping-days")
+	if err == nil {
+		if err := meter.days.Put(suggesting, dayKey(m.clock.now()), day.Value); err != nil {
+			m.t.Fatal(err)
+		}
+	}
+	st.writes.Store(0)
+	return st
+}
+
+// A tally that could not be read holds housekeeping and tells it, and the
+// alert resolves once the tally reads again under the ceiling.
+func TestAHeldDayResolvesOnceItsTallyReadsAgain(t *testing.T) {
+	m := maintainedWorkspace(t, Config{}, "scout")
+	m.person("00u-ana", "admin")
+	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+		t.Fatal(err)
+	}
+	st := m.overTally()
+	st.fail.Store(true)
+	if why := m.p.housekeepingHeld(suggesting, "", "scout", HousekeepingApproval); why != "the day's housekeeping could not be read" {
+		t.Fatalf("an unread tally held approval for %q", why)
+	}
+	key := workspaceAlertKey(causeHousekeepingHeld, "2026-12-01")
+	if _, open := m.openWith(key); !open {
+		t.Fatal("an unread tally was not told")
+	}
+	st.fail.Store(false)
+	if why := m.p.housekeepingHeld(suggesting, "", "scout", HousekeepingApproval); why != "" {
+		t.Fatalf("a tally that reads again under the ceiling held approval for %q", why)
+	}
+	m.pass()
+	if a, open := m.openWith(key); open {
+		t.Fatalf("the alert stays open once the tally reads again: %+v", a)
+	}
+}
+
+// Raising the ceiling mid-day resolves the held day's alert and lets the
+// tally forget the hold, so a later hold that day is told again, once.
+func TestRaisingTheCeilingResolvesTheHeldDay(t *testing.T) {
+	m := maintainedWorkspace(t, Config{}, "scout")
+	m.person("00u-ana", "admin")
+	if err := m.p.SetHousekeeping(suggesting, Housekeeping{DailyRuns: 1, DailySpendMicros: 1_000_000}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+		t.Fatal(err)
+	}
+	m.p.housekeepingHeld(suggesting, "", "scout", HousekeepingApproval)
+	key := workspaceAlertKey(causeHousekeepingHeld, "2026-12-01")
+	// A run that ends while the day is held keeps the hold in the tally.
+	if err := m.p.countHousekeeping(suggesting, HousekeepingTriage, 0, false, false); err != nil {
+		t.Fatal(err)
+	}
+	m.p.housekeepingHeld(suggesting, "", "scout", HousekeepingApproval)
+	m.pass()
+	if _, open := m.openWith(key); !open || m.heldOnce(key) != 1 {
+		t.Fatalf("the held day raised %d alerts (open %v), want 1 open", m.heldOnce(key), open)
+	}
+	if err := m.p.SetHousekeeping(suggesting, Housekeeping{DailyRuns: 3, DailySpendMicros: 1_000_000}); err != nil {
+		t.Fatal(err)
+	}
+	m.pass()
+	if a, open := m.openWith(key); open {
+		t.Fatalf("the alert stays open once the ceiling is raised: %+v", a)
+	}
+	if day := mustRead(m.p.meter().days.Lookup(suggesting, dayKey(m.clock.now()))); day.Value.Held != "" {
+		t.Fatalf("the tally still holds the day: %+v", day.Value)
+	}
+	if why := m.p.housekeepingHeld(suggesting, "", "scout", HousekeepingApproval); why != "" {
+		t.Fatalf("approval is held under the raised ceiling: %q", why)
+	}
+	// The day reaches the new ceiling: told again, once however many jobs.
+	for range 2 {
+		if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 3 {
+		m.p.housekeepingHeld(suggesting, "", "scout", HousekeepingNaming)
+	}
+	m.pass()
+	if _, open := m.openWith(key); !open || m.heldOnce(key) != 2 {
+		t.Fatalf("a second hold raised %d alerts in all (open %v), want 2", m.heldOnce(key), open)
 	}
 }

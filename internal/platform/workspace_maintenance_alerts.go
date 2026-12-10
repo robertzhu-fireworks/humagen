@@ -26,8 +26,9 @@ import (
 //     else role:admin;
 //   - a housekeeping job keeps failing: its last 3 runs failed;
 //   - the day's housekeeping ceiling holds its jobs, or the day's tally
-//     could not be read: raised as the first job is held, once a UTC day,
-//     and resolved as the day ends;
+//     could not be read: raised as the first job is held, once for each
+//     hold, and resolved as the day ends or once the day is no longer at
+//     the ceiling;
 //   - automatic review paused on a pull request in the last week;
 //   - automatic review is on while the agent that reviews is a Store agent
 //     the workspace has not installed.
@@ -282,13 +283,13 @@ func (p *Platform) failingHousekeeping(tenant string) (map[string]alerts.Alert, 
 	return out, nil
 }
 
-// heldForTheDay tells admins that the day's ceiling holds housekeeping, at
-// most once a UTC day however many jobs it holds. The day's tally keeps why,
-// and only the job whose write kept it raises the alert, so every process
-// tells it once between them; when the tally cannot be read or kept, this
-// process keeps it instead and tells it once. A spend or token limit a
-// place falls under is not told here: it is the place's own limit, and runs
-// held by it raise its budget alerts.
+// heldForTheDay tells admins that the day's ceiling holds housekeeping:
+// once for each time the ceiling holds the day, however many jobs it holds.
+// The day's tally keeps why, and only the job whose write kept it raises the
+// alert, so every process tells it once between them; when the tally cannot
+// be read or kept, this process keeps it instead and tells it once. A spend
+// or token limit a place falls under is not told here: it is the place's
+// own limit, and runs held by it raise its budget alerts.
 func (p *Platform) heldForTheDay(tenant, why string, unread bool) {
 	now := p.now()
 	date := now.UTC().Format(time.DateOnly)
@@ -332,28 +333,49 @@ func (p *Platform) tellHeld(tenant, date, why string) {
 	}
 }
 
-// heldHousekeeping is today's alert while the day's ceiling holds
-// housekeeping, by the day's tally, else by what this process kept.
+// heldHousekeeping is today's alert while the day's tally is at the ceiling
+// and a job was held, by the tally, else by what this process kept. A day
+// no longer at the ceiling, because the tally reads again or the ceiling
+// was raised, has none: its tally forgets the hold in the same versioned
+// write, so a later hold that day tells it again.
 func (p *Platform) heldHousekeeping(tenant string) (map[string]alerts.Alert, error) {
 	now := p.now()
-	day, err := p.meter().days.Lookup(tenant, dayKey(now))
+	date := now.UTC().Format(time.DateOnly)
+	mark := tenant + "/" + date
+	days := p.meter().days
+	day, err := days.Lookup(tenant, dayKey(now))
 	if err != nil && !errors.Is(err, state.ErrNotFound) {
 		return nil, err
 	}
-	date := now.UTC().Format(time.DateOnly)
-	why := day.Value.Held
-	if v, ok := p.maintenance.heldDays.Load(tenant + "/" + date); ok && why == "" {
-		why, _ = v.(string)
-	}
 	out := map[string]alerts.Alert{}
+	ceiling := p.Settings(tenant).Housekeeping
+	why := overCeiling(day.Value, ceiling)
 	if why == "" {
+		p.maintenance.heldDays.Delete(mark)
+		if day.Value.Held == "" {
+			return out, nil
+		}
+		_, err := days.Update(tenant, dayKey(now), func(v housekeepingDay, ok bool) (housekeepingDay, error) {
+			if !ok || v.Held == "" || overCeiling(v, ceiling) != "" {
+				return v, state.ErrUnchanged
+			}
+			v.Held = ""
+			return v, nil
+		})
+		return out, err
+	}
+	held := day.Value.Held
+	if _, kept := p.maintenance.heldDays.Load(mark); kept && held == "" {
+		held = why
+	}
+	if held == "" {
 		return out, nil
 	}
 	admins, ok := p.admins(tenant)
 	if !ok {
 		return out, nil
 	}
-	out[workspaceAlertKey(causeHousekeepingHeld, date)] = p.heldAlert(admins, why)
+	out[workspaceAlertKey(causeHousekeepingHeld, date)] = p.heldAlert(admins, held)
 	return out, nil
 }
 
@@ -361,11 +383,11 @@ func (p *Platform) heldHousekeeping(tenant string) (map[string]alerts.Alert, err
 // housekeeping: what stopped, and where the ceiling is raised.
 func (p *Platform) heldAlert(admins []string, why string) alerts.Alert {
 	return p.workspaceAlert(admins, p.cfg.EntryAgent, "",
-		"Housekeeping is held for the rest of the day",
-		strings.ToUpper(why[:1])+why[1:]+". Until the UTC day ends, sessions keep their first-message titles, no memory or conversation notes are written, "+
+		"Housekeeping is held for today",
+		strings.ToUpper(why[:1])+why[1:]+". Until the UTC day ends or the limit is raised, sessions keep their first-message titles, no memory or conversation notes are written, "+
 			"long histories keep only their extract, and Auto approvals wait for a person. "+
 			"To raise the limit, set workspace.housekeeping (daily_runs, daily_spend_micros) in the spec file.",
-		"/settings/workspace", "The UTC day ends.")
+		"/settings/workspace", "The UTC day ends, or the limit is raised.")
 }
 
 // githubClients are the workspace's GitHub clients that are on.
