@@ -32,10 +32,15 @@ const SuggestionUnused = "agent.unused"
 // agents.
 const SuggestionNoManager = "agent.no_manager"
 
+// SuggestionWeeklyUpdate is the suggestion about a project that had 5
+// sessions from 2 people in 14 days and has no schedule: a weekly update
+// would tell its people what moved.
+const SuggestionWeeklyUpdate = "project.weekly_update"
+
 // SuggestionKinds are the kinds of suggestion, by the names
 // workspace.suggestions.off takes.
 func SuggestionKinds() []string {
-	return []string{SuggestionFlagged, SuggestionUnused, SuggestionNoManager}
+	return []string{SuggestionFlagged, SuggestionUnused, SuggestionNoManager, SuggestionWeeklyUpdate}
 }
 
 // On reports whether suggestions are on: they are unless enabled is false.

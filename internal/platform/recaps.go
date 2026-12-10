@@ -32,6 +32,19 @@ import (
 // and a person's run now carry it into a run.
 const MetaDeliver = "humagen.deliver"
 
+// MetaAgentPosts is the schedule meta key that holds every answer a
+// schedule posts in its project for the project's owners, whatever the
+// project's own agent_posts says: projects.AgentPostsReview, or absent for
+// the project's setting. A schedule may only add review, never take it
+// away, and only the server writes it, as it writes MetaDeliver.
+const MetaAgentPosts = "humagen.agent_posts"
+
+// heldForOwners reports whether a scheduled run's answer waits for its
+// project's owners because its schedule says so (MetaAgentPosts).
+func heldForOwners(run runs.Run) bool {
+	return wire.Meta(run.Tag())[MetaAgentPosts] == projects.AgentPostsReview
+}
+
 // metaCreatedBy is the schedule meta key naming who created it.
 const metaCreatedBy = "created_by"
 
@@ -145,10 +158,11 @@ const MaxOpenDrafts = 20
 // deliverToProject posts a scheduled run's answer in the run's project, as an
 // announcement from the agent that wrote it, which reaches the members of the
 // project and of every project below it. A project whose agent posts are
-// reviewed holds it as a draft for its owners instead. An answer that cannot
-// be posted, because the project's announcements for the day are used up or
-// its owners already hold as many drafts as they may, goes to the schedule's
-// creator, saying why, so nobody's answer is lost.
+// reviewed, or a schedule that holds its posts for review (MetaAgentPosts,
+// as a Weekly Update does), holds it as a draft for its owners instead. An
+// answer that cannot be posted, because the project's announcements for the
+// day are used up or its owners already hold as many drafts as they may,
+// goes to the schedule's creator, saying why, so nobody's answer is lost.
 func (p *Platform) deliverToProject(run runs.Run) error {
 	subject, text, post := announcementOf(run.Answer)
 	if !post {
@@ -166,7 +180,7 @@ func (p *Platform) deliverToProject(run runs.Run) error {
 		return p.heldBack(run, subject, text, "its project is gone")
 	}
 	where := p.whereOf(run.Tenant, tree, run.Project)
-	if projects.EffectiveAgentPosts(tree, run.Project) == projects.AgentPostsPublish {
+	if projects.EffectiveAgentPosts(tree, run.Project) == projects.AgentPostsPublish && !heldForOwners(run) {
 		_, err := p.postFromAgent(run.Tenant, inbox.DraftPart{
 			Project: run.Project, Agent: run.Agent, Run: run.ID, Subject: subject, Text: text,
 		}, "")

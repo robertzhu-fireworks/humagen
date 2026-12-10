@@ -668,6 +668,32 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
   Workspace settings > Limits (`billing:write`), and the console's Agents
   table, job tags, Who coordinates and Agent assignments' job lines, which
   are the console's step.
+- The project week, backend (RFC 0019, slice 5, part A). Workspace
+  maintenance gains `project.weekly_update`: a project 2 people had 5
+  sessions in over 14 days, with no schedule filed in it, is suggested to
+  its owners (the nearest project on its chain that names owners who may
+  read alerts and write schedules, else `role:admin`). Only sessions a
+  person asked for in the project itself count, none in a private
+  conversation or a restricted channel, read from the pass's one read of
+  the runs; the root and Personal projects are never suggested. Its action
+  is `/projects/<name>?sheet=scheduled`, and filing a schedule in the
+  project starts a pass that resolves it. `GET /api/schedules` gains
+  `presets`, each a whole schedule of the entry agent that
+  `POST /api/schedules` takes as it is (`schedule_presets.go`): with
+  `project`, that project's Weekly Update (Mondays at a minute past 08:00
+  its name decides, the prompt in the server asking `project_changes` for a
+  headline, what changed, what is open and what needs a decision, or NONE,
+  `deliver: project`); without, the caller's Weekly Brief (`runs_summary`
+  and `list_alerts`, `deliver: inbox`, so it lands in their Updates). A
+  preset is left out once made, and for anyone who may not make it. A
+  schedule gains `agent_posts: review`, which holds what it posts in its
+  project as a draft for the owners whatever the project says; run now
+  carries it, and an edit that leaves it out keeps it. Tested in
+  `internal/platform` (`workspace_maintenance_weekly_test.go`,
+  `schedule_presets_test.go`, `schedule_presets_internal_test.go`) and
+  `internal/httpapi` (`schedule_presets_test.go`, and the contract). The
+  Weekly Update and Start a Weekly Brief buttons, and the route for
+  `?sheet=scheduled`, are the console's step.
 - The project week and projects, backend (RFC 0019, slice 5, part B). A
   schedule takes `timezone`, an IANA name, and its cron is read in that
   zone. A new schedule that names none takes its creator's saved zone, else

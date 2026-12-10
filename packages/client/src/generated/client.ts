@@ -5851,7 +5851,9 @@ spends on their keys.
 those filed in one project (`~` is the workspace itself). Each run
 of a schedule is a session in its project, under
 `schedule://<name>`: `GET /api/sessions?parent=schedule://<name>`
-lists them.
+lists them. `presets` are the schedules the caller may make there
+with one press: with `project`, that project's Weekly Update;
+without, the caller's Weekly Brief. Each is left out once made.
  */
   async listSchedules(project?: string, options?: RequestOptions): Promise<ListSchedulesResponse> {
     let path = "/api/schedules";
@@ -5900,7 +5902,8 @@ resuming, running or deleting one filed there.
 
   /** Replaces the schedule's expression, agent, text, project and
 description, and its time zone when `timezone` is given: left out,
-the zone is kept. A schedule filed in a project, or moved into one, is
+the zone is kept. `agent_posts` left out is kept while the schedule
+still posts to its project. A schedule filed in a project, or moved into one, is
 changed by a member of it. The name cannot change: a `name` in the body must match
 the path, or be left out. Whether the schedule is paused, who created
 it and the runs it raised are kept. The agent, and the project if one

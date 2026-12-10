@@ -62,21 +62,29 @@ var errUndecided = errors.New("platform: the pass could not decide")
 // activity is what one pass reads of the runs in hygieneWindow, newest
 // first: how many runs each agent made, evaluations left out, and each
 // schedule's latest ended runs. Complete is false when the read stopped at
-// maxActivityRuns before the window's start.
+// maxActivityRuns before the window's start. weeks are, by project, the
+// sessions people had there in weeklyWindow (workspace_maintenance_weekly.go),
+// and weekComplete is whether the read reached that window's start.
 type activity struct {
-	complete  bool
-	runs      map[string]int
-	scheduled map[string][]runs.Status
+	complete     bool
+	runs         map[string]int
+	scheduled    map[string][]runs.Status
+	weeks        map[string]*projectWeek
+	weekComplete bool
 }
 
 type activityKey struct{}
 
 // activityOnce reads a workspace's activity once for a pass, however many
-// targets ask.
+// targets ask, and the projects its schedules are filed in.
 type activityOnce struct {
 	once sync.Once
 	a    activity
 	err  error
+
+	filedOnce sync.Once
+	filed     map[string]bool
+	filedErr  error
 }
 
 // withActivity has the pass under ctx read the runs at most once.
@@ -95,9 +103,10 @@ func (p *Platform) activity(ctx context.Context, tenant string) (activity, error
 }
 
 func (p *Platform) readActivity(tenant string) (activity, error) {
-	since := p.now().Add(-hygieneWindow)
-	out := activity{runs: map[string]int{}, scheduled: map[string][]runs.Status{}}
-	read, past := 0, false
+	now := p.now()
+	since, week := now.Add(-hygieneWindow), now.Add(-weeklyWindow)
+	out := activity{runs: map[string]int{}, scheduled: map[string][]runs.Status{}, weeks: map[string]*projectWeek{}}
+	read, past, reached := 0, false, false
 	err := p.Runs.Each(tenant, func(r runs.Run) bool {
 		if r.CreatedAt.Before(since.Add(-activitySlack)) {
 			past = true
@@ -106,6 +115,9 @@ func (p *Platform) readActivity(tenant string) (activity, error) {
 		if read++; read > maxActivityRuns {
 			return false
 		}
+		if r.CreatedAt.Before(week.Add(-activitySlack)) {
+			reached = true
+		}
 		if r.CreatedAt.Before(since) || IsEvaluation(r) {
 			return true
 		}
@@ -113,12 +125,16 @@ func (p *Platform) readActivity(tenant string) (activity, error) {
 		if r.Schedule != "" && r.Status.Terminal() && len(out.scheduled[r.Schedule]) < latestEnded {
 			out.scheduled[r.Schedule] = append(out.scheduled[r.Schedule], r.Status)
 		}
+		if !r.CreatedAt.Before(week) {
+			out.noteSession(r)
+		}
 		return true
 	})
 	if err != nil {
 		return activity{}, err
 	}
 	out.complete = past || read <= maxActivityRuns
+	out.weekComplete = out.complete || reached
 	return out, nil
 }
 

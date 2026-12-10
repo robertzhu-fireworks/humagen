@@ -3750,8 +3750,12 @@ agent the workspace made 30 days ago or more has not run in 30
 days; for its manager, else `role:admin`. `agent.no_manager`: an
 agent ran 5 times in 30 days with no manager, while 2 or more
 people may change agents; for `role:admin`.
+`project.weekly_update`: a project had 5 sessions from 2 people in
+14 days and has no schedule; for its owners, else `role:admin`. Its
+`action` is `/projects/<name>?sheet=scheduled`, the project's page
+with its Scheduled sheet open.
  */
-export type SuggestionKind = "agent.flagged" | "agent.unused" | "agent.no_manager";
+export type SuggestionKind = "agent.flagged" | "agent.unused" | "agent.no_manager" | "project.weekly_update";
 
 /** What the workspace's housekeeping started and spent: today (UTC)
 against its daily ceiling, and each job over the last 7 days, today
@@ -3930,9 +3934,10 @@ the GitHub connection `deliver_client`. Either takes clients:read,
 a connection that is on and serves that place (400 otherwise),
 and only that connection posts it. An answer that may hold
 private context or a person's own credentials is kept for the
-schedule's creator instead. Older schedules may still say `inbox`
-(the creator) or `project` (an announcement in its project). An
-answer of NONE goes nowhere.
+schedule's creator instead. `inbox` sends it to the schedule's
+creator alone, in their Updates, as a Weekly Brief does;
+`project` posts it in its project as an announcement from the
+agent, as a Weekly Update does. An answer of NONE goes nowhere.
  */
   deliver?: "slack" | "github" | "inbox" | "project";
   /** The Slack or GitHub connection a `slack` or `github` delivery goes out through. */
@@ -3948,6 +3953,33 @@ hour skipped forward does not happen that day, and one in the
 hour that repeats happens once.
  */
   timezone?: string;
+  /** `review`, the one value, holds every answer the schedule posts
+in its project as a draft for the project's owners, who publish
+or discard it, whatever the project's own `agent_posts` says.
+Only `deliver: project` takes it, and any other value is 400.
+Left out of a new schedule, the project's setting decides; left
+out of a change, a schedule that still posts to its project
+keeps it.
+ */
+  agent_posts?: string;
+}
+
+/** A schedule a person makes with one press, in the server's words.
+`weekly_update` is a project's Weekly Update: the entry agent drafts
+the update each Monday morning from `project_changes` (a headline,
+what changed, what is open and what needs a decision, or NONE when
+nothing changed), posted in the project and held for its owners
+(`agent_posts: review`). `weekly_brief` is the caller's Weekly
+Brief: the entry agent's brief of the workspace's week each Monday
+morning, sent to the caller alone, in their Updates
+(`deliver: inbox`). Each fires at a minute past 08:00 in the
+caller's saved zone, and its name ends in 8 hex digits so it is
+unique across workspaces. Send `schedule` as it is to
+`POST /api/schedules`, which checks it as any other.
+ */
+export interface SchedulePreset {
+  kind: "weekly_update" | "weekly_brief";
+  schedule: Schedule;
 }
 
 /** A schedule with whether it is running, when it fires next, and how its recent occurrences went. */
@@ -3966,6 +3998,8 @@ export interface ScheduleView {
   deliver_to?: string;
   /** The IANA time zone the expression is read in, `UTC` for a schedule made before zones. Always present. */
   timezone?: string;
+  /** `review` while every answer the schedule posts in its project waits for the project's owners. Absent when the project's setting decides. */
+  agent_posts?: string;
   paused: boolean;
   /** `file` while the platform file declares the schedule: it can be paused, resumed and run here, and changing or deleting it answers 409. */
   managed: "file";
@@ -7985,6 +8019,7 @@ export interface SetApprovalModeBody {
 
 export interface ListSchedulesResponse {
   schedules: ScheduleView[];
+  presets: SchedulePreset[];
 }
 
 export interface ListInboxResponse {

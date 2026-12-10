@@ -161,7 +161,7 @@ type suggester interface {
 // suggesters are the kinds of suggestion, one for each of
 // spec.SuggestionKinds.
 func (p *Platform) suggesters() []suggester {
-	return []suggester{flaggedAnswers{p}, unusedAgents{p}, unmanagedAgents{p}}
+	return []suggester{flaggedAnswers{p}, unusedAgents{p}, unmanagedAgents{p}, weeklyUpdates{p}}
 }
 
 func suggestionKey(kind, target string) string { return suggestionPrefix + kind + "/" + target }

@@ -105,6 +105,15 @@ manager, else `role:admin`. `agent.no_manager` is an agent that ran 5 times
 in 30 days with no manager, while 2 or more people may change agents, for
 `role:admin`. Setting the manager in Agent controls resolves it at once.
 
+`project.weekly_update` watches a busy project with no schedule. A project
+had 5 sessions from 2 people in the last 14 days, and no schedule is filed
+in it. Its title names the project, such as "Field has no weekly update",
+and its body counts sessions and people, never a session in a private
+conversation or a restricted channel. It is for the project's owners, else
+`role:admin`. Add Weekly Update opens the project's Scheduled sheet
+(`/projects/<name>?sheet=scheduled`). Filing any schedule in the project
+resolves it at once.
+
 ## Workspace alerts
 
 Broken machinery is not a suggestion. Workspace maintenance raises a Normal

@@ -1937,6 +1937,22 @@ refused when it fires, with an alert saying which package to install (Core for
 `humagen-analyst`). Its `project_changes` tool reads only
 the project and the projects below it.
 
+The console makes two such schedules with one press, from presets the
+server writes (`presets` on `GET /api/schedules`), each sent as it is to
+`POST /api/schedules`. Neither is made unless a person presses for it, and
+each is left out once made:
+
+| Preset | Offered | What it is |
+| --- | --- | --- |
+| Weekly Update (`weekly_update`) | On a project's list (`?project=<name>`), to a person who may file a schedule there. Never the workspace itself or a Personal project. | The entry agent, Mondays at a minute past 08:00, asked for the project's update from `project_changes`: a headline, what changed, what is open and what needs a decision, or NONE when nothing changed. `deliver: project` with `agent_posts: review`, so each post waits as a draft for the project's owners, whatever the project's own `agent_posts` says. |
+| Weekly Brief (`weekly_brief`) | On the workspace's list, to a person who may write schedules. | The entry agent, Mondays at a minute past 08:00, asked for a brief of the workspace's week from `runs_summary` and `list_alerts`, or NONE when nothing ran and no alert is open. `deliver: inbox`, so it lands in its creator's Updates alone. |
+
+Each is read in its creator's saved zone, and its name ends in 8 hex digits
+from its workspace and its project or person, as a schedule's name is
+unique across workspaces. `agent_posts: review` on a schedule made through
+the API holds its project posts the same way; an edit that leaves it out
+keeps it while the schedule posts to its project.
+
 ### Release notes
 
 `workspace.release_notes: true` (off by default) posts what the release of
@@ -2061,6 +2077,7 @@ names one is 400. A pass resolves the open suggestions of a kind turned off.
 | `agent.flagged` | Answers rated down with a reason wait on Agent > Evals, or answers on the agent's current revision failed their online checks in the last 7 days. | The agent's manager in Agent controls, when they may approve agent changes and see the agent. Else `role:admin`. | `/agents/<name>/evals` | No rated-down answer waits, and no answer on the current revision failed its checks in 7 days. |
 | `agent.unused` | An agent the workspace made 30 days ago or more has not run in 30 days. | As `agent.flagged`. | `/agents/<name>` | It runs, or it is retired. |
 | `agent.no_manager` | An agent the workspace made, or a Store agent, ran 5 times in 30 days with no manager, while 2 or more people may change agents. | `role:admin`. | `/agents/<name>/control` | A manager is set. |
+| `project.weekly_update` | A project had 5 sessions from 2 people in the last 14 days, and no schedule is filed in it. Only sessions a person asked for in the project itself count, none in a private conversation or a restricted channel. Never the workspace itself or a Personal project. | The owners the nearest project on its chain names, who may read alerts and write schedules. Else `role:admin`. | `/projects/<name>?sheet=scheduled`, the project's Scheduled sheet | A schedule is filed in the project, or it goes quiet. |
 
 - **Who sees it.** Only the people in its `who`. Nobody else finds it in
   `GET /api/alerts`, with `mine` or without, and `PATCH /api/alerts/{id}`
@@ -2070,7 +2087,9 @@ names one is 400. A pass resolves the open suggestions of a kind turned off.
   Writer: 2 flagged answers", with counts by reason in its body, such as
   "Incomplete 1, Wrong 1". It never quotes a message. A count holds only the
   runs its reader may read in their own right; a count for `role:admin` holds
-  none in a private conversation or a members-only project.
+  none in a private conversation or a members-only project. A weekly update
+  names the project's title, "Field has no weekly update", and counts its
+  sessions and people, "5 sessions from 2 people in 14 days".
 - **Caps.** At most 3 open for each person or role, and 20 in a workspace,
   ranked by how many answers each counts, then by age. Another waits until
   one closes.
@@ -2088,7 +2107,11 @@ names one is 400. A pass resolves the open suggestions of a kind turned off.
   rated-down answers and 200 check results for each, and once the runs of
   the last 30 days, at most 5,000 of them. Where those runs do not reach 30
   days back, `agent.unused` and `agent.no_manager` leave an agent as it is.
-  Setting an agent's manager starts a pass for that agent.
+  Setting an agent's manager starts a pass for that agent. The same read
+  counts each project's sessions of the last 14 days, at most 200 a
+  project, for at most 200 projects; where it does not reach 14 days back,
+  `project.weekly_update` leaves a project that does not look busy as it
+  is. Filing a schedule in a project starts a pass for that project.
 - **A policy with no admin role.** A suggestion that would be for
   `role:admin` is not raised, and the server logs it once.
 

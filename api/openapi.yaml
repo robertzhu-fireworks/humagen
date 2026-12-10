@@ -6533,7 +6533,9 @@ paths:
         those filed in one project (`~` is the workspace itself). Each run
         of a schedule is a session in its project, under
         `schedule://<name>`: `GET /api/sessions?parent=schedule://<name>`
-        lists them.
+        lists them. `presets` are the schedules the caller may make there
+        with one press: with `project`, that project's Weekly Update;
+        without, the caller's Weekly Brief. Each is left out once made.
       x-permission: schedules:read
       x-readonly: true
       parameters:
@@ -6544,16 +6546,20 @@ paths:
           schema: {type: string, minLength: 1, maxLength: 63}
       responses:
         "200":
-          description: Every schedule, with its next fires and recent runs.
+          description: Every schedule, with its next fires and recent runs, and the presets the caller may make.
           content:
             application/json:
               schema:
                 type: object
-                required: [schedules]
+                required: [schedules, presets]
                 properties:
                   schedules:
                     type: array
                     items: {$ref: "#/components/schemas/ScheduleView"}
+                  presets:
+                    type: array
+                    maxItems: 1
+                    items: {$ref: "#/components/schemas/SchedulePreset"}
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
@@ -6595,7 +6601,8 @@ paths:
       description: |
         Replaces the schedule's expression, agent, text, project and
         description, and its time zone when `timezone` is given: left out,
-        the zone is kept. A schedule filed in a project, or moved into one, is
+        the zone is kept. `agent_posts` left out is kept while the schedule
+        still posts to its project. A schedule filed in a project, or moved into one, is
         changed by a member of it. The name cannot change: a `name` in the body must match
         the path, or be left out. Whether the schedule is paused, who created
         it and the runs it raised are kept. The agent, and the project if one
@@ -19147,8 +19154,12 @@ components:
         days; for its manager, else `role:admin`. `agent.no_manager`: an
         agent ran 5 times in 30 days with no manager, while 2 or more
         people may change agents; for `role:admin`.
+        `project.weekly_update`: a project had 5 sessions from 2 people in
+        14 days and has no schedule; for its owners, else `role:admin`. Its
+        `action` is `/projects/<name>?sheet=scheduled`, the project's page
+        with its Scheduled sheet open.
       type: string
-      enum: [agent.flagged, agent.unused, agent.no_manager]
+      enum: [agent.flagged, agent.unused, agent.no_manager, project.weekly_update]
     HousekeepingUsage:
       description: |
         What the workspace's housekeeping started and spent: today (UTC)
@@ -19374,9 +19385,10 @@ components:
             a connection that is on and serves that place (400 otherwise),
             and only that connection posts it. An answer that may hold
             private context or a person's own credentials is kept for the
-            schedule's creator instead. Older schedules may still say `inbox`
-            (the creator) or `project` (an announcement in its project). An
-            answer of NONE goes nowhere.
+            schedule's creator instead. `inbox` sends it to the schedule's
+            creator alone, in their Updates, as a Weekly Brief does;
+            `project` posts it in its project as an announcement from the
+            agent, as a Weekly Update does. An answer of NONE goes nowhere.
           type: string
           enum: [slack, github, inbox, project]
         deliver_client:
@@ -19398,6 +19410,38 @@ components:
             hour that repeats happens once.
           type: string
           maxLength: 128
+        agent_posts:
+          description: |
+            `review`, the one value, holds every answer the schedule posts
+            in its project as a draft for the project's owners, who publish
+            or discard it, whatever the project's own `agent_posts` says.
+            Only `deliver: project` takes it, and any other value is 400.
+            Left out of a new schedule, the project's setting decides; left
+            out of a change, a schedule that still posts to its project
+            keeps it.
+          type: string
+          maxLength: 16
+    SchedulePreset:
+      description: |
+        A schedule a person makes with one press, in the server's words.
+        `weekly_update` is a project's Weekly Update: the entry agent drafts
+        the update each Monday morning from `project_changes` (a headline,
+        what changed, what is open and what needs a decision, or NONE when
+        nothing changed), posted in the project and held for its owners
+        (`agent_posts: review`). `weekly_brief` is the caller's Weekly
+        Brief: the entry agent's brief of the workspace's week each Monday
+        morning, sent to the caller alone, in their Updates
+        (`deliver: inbox`). Each fires at a minute past 08:00 in the
+        caller's saved zone, and its name ends in 8 hex digits so it is
+        unique across workspaces. Send `schedule` as it is to
+        `POST /api/schedules`, which checks it as any other.
+      type: object
+      required: [kind, schedule]
+      properties:
+        kind:
+          type: string
+          enum: [weekly_update, weekly_brief]
+        schedule: {$ref: "#/components/schemas/Schedule"}
     ScheduleView:
       description: A schedule with whether it is running, when it fires next, and how its recent occurrences went.
       type: object
@@ -19421,6 +19465,9 @@ components:
           type: string
         timezone:
           description: The IANA time zone the expression is read in, `UTC` for a schedule made before zones. Always present.
+          type: string
+        agent_posts:
+          description: "`review` while every answer the schedule posts in its project waits for the project's owners. Absent when the project's setting decides."
           type: string
         paused: {type: boolean}
         managed:
