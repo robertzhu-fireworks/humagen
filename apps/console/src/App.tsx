@@ -33,6 +33,7 @@ import { signInAddress } from "./consentReturn.ts";
 import { forgetEarly } from "./early.ts";
 import { coordinatorSuggestions } from "./HomePage.tsx";
 import type { Source as About } from "./mail.ts";
+import { useMarks } from "./marks.ts";
 import { useNotifications } from "./notificationDelivery.ts";
 import {
   ActionPolicies,
@@ -312,6 +313,10 @@ function Console({
 }) {
   const can = useCallback((p: string) => me.permissions.includes(p), [me]);
   const [route, go] = useRoute();
+  // The next steps the reader dismissed on Home, kept with their marks.
+  const { marks: ownMarks, dismissStep } = useMarks(
+    me.principal.kind === "user" && me.permissions.includes("runs:read"),
+  );
   // The workspace lists the page on view shows (shellLists.ts): read when a
   // page that shows them opens, and kept current only while one is open.
   const listKey = [...shellLists(route)].sort().join(",");
@@ -1288,9 +1293,15 @@ function Console({
                       }
                       suggestions={
                         !thread && me.principal.kind === "user"
-                          ? coordinatorSuggestions(runs, branding.entry_agent, me.principal.subject)
+                          ? coordinatorSuggestions(
+                              runs,
+                              branding.entry_agent,
+                              me.principal.subject,
+                              ownMarks.steps ?? [],
+                            )
                           : undefined
                       }
+                      onDismissSuggestion={({ run }) => dismissStep(run)}
                       onSuggestion={({ thread, action }) => {
                         setSuggestedReply({
                           thread,

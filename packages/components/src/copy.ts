@@ -5258,6 +5258,9 @@ export const defaultCopy = {
   home: {
     suggestedActions: "Suggested next steps",
     draftAction: "Draft a reply",
+    /** A next step's ⋯, and its one row, which leaves it off Home. */
+    stepMore: "More for this step",
+    dismissStep: "Dismiss",
     nextActionDraft: (action: string) => `Continue with this next step:\n\n${action}`,
     greeting: (first: string, assistant: string) => `Hi ${first}, I'm ${assistant}.`,
     /** Follows the host's intro: how to reach the assistant from here. */

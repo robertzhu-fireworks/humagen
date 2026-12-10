@@ -521,6 +521,8 @@ export interface Marks {
   archived: string[];
   read: Record<string, string>;
   tips: string[];
+  /** The next steps they dismissed on Home, by the run that proposed each. */
+  steps?: string[];
   /** When they first marked anything. A conversation unchanged since reads as read. */
   since?: string;
 }
@@ -2807,6 +2809,8 @@ export const coworking = {
     call<Marks>("PATCH", `${threadPath(id)}/marks`, mark),
   /** Dismisses a one-time tip for the caller. */
   dismissTip: (name: string) => call<Marks>("POST", "/api/marks/tips", { name }),
+  /** Dismisses a next step on the caller's Home, by the run that proposed it. */
+  dismissStep: (run: string) => call<Marks>("POST", "/api/marks/steps", { run }),
   /** Archives a conversation: hidden now, queued for an admin to delete in 30 days, or at once with deleteNow. */
   archive: (id: string, deleteNow = false) =>
     call<Thread>("POST", `${threadPath(id)}/archive`, { delete_now: deleteNow }),

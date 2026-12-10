@@ -14,7 +14,7 @@ import { BrandMark } from "./BrandMark.tsx";
 import type { Branding } from "./branding.ts";
 import { NotReady } from "./pages.ts";
 import { useReadiness } from "./readiness.ts";
-import { ago, button, RowButton, Section, textAction } from "./ui.tsx";
+import { ago, button, MoreMenu, RowButton, Section, textAction } from "./ui.tsx";
 
 /** The urgency word's tint, the same tones the Notifications list uses. */
 const URGENCY_TINT: Partial<Record<string, string>> = {
@@ -22,13 +22,18 @@ const URGENCY_TINT: Partial<Record<string, string>> = {
   warning: "text-aui-warn",
 };
 
-export type HomeSuggestion = { thread: string; summary: string; action: string };
+export type HomeSuggestion = { thread: string; run: string; summary: string; action: string };
 
-/** Use the latest coordinator reply in each of the reader's own conversations. */
+/**
+ * Use the latest coordinator reply in each of the reader's own conversations.
+ * A step the reader dismissed (by its run) is left out, and an older reply in
+ * its conversation does not take its place: a newer reply proposes one anew.
+ */
 export function coordinatorSuggestions(
   runs: readonly Run[],
   coordinator: string,
   subject: string,
+  dismissed: readonly string[] = [],
 ): HomeSuggestion[] {
   const own = runs
     .filter(
@@ -47,7 +52,8 @@ export function coordinatorSuggestions(
     const outcome = run.outcome;
     const action = outcome?.next_action?.trim();
     if (run.status !== "completed" || outcome?.kind !== "recommendation" || !action) continue;
-    suggestions.push({ thread: run.thread, summary: outcome.summary, action });
+    if (dismissed.includes(run.id)) continue;
+    suggestions.push({ thread: run.thread, run: run.id, summary: outcome.summary, action });
     if (suggestions.length === 3) break;
   }
   return suggestions;
@@ -56,9 +62,12 @@ export function coordinatorSuggestions(
 function SuggestedActions({
   suggestions,
   onDraft,
+  onDismiss,
 }: {
   suggestions: readonly HomeSuggestion[];
   onDraft: (suggestion: HomeSuggestion) => void;
+  /** Leaves the step out for the reader, from its ⋯. */
+  onDismiss?: (suggestion: HomeSuggestion) => void;
 }) {
   const first = suggestions[0];
   if (!first) return null;
@@ -81,13 +90,27 @@ function SuggestedActions({
           <li key={suggestion.thread} className="flex min-w-0 flex-col items-start gap-2 p-4">
             <p className="w-full break-words font-medium text-aui-sm">{suggestion.action}</p>
             <p className="w-full break-words text-aui-xs text-aui-muted">{suggestion.summary}</p>
-            <button
-              type="button"
-              className={`${button} pointer-coarse:min-h-11`}
-              onClick={() => onDraft(suggestion)}
-            >
-              {copy.draftAction}
-            </button>
+            <span className="flex items-center gap-2">
+              <button
+                type="button"
+                className={`${button} pointer-coarse:min-h-11`}
+                onClick={() => onDraft(suggestion)}
+              >
+                {copy.draftAction}
+              </button>
+              {onDismiss && (
+                <MoreMenu
+                  label={copy.stepMore}
+                  items={[
+                    {
+                      label: copy.dismissStep,
+                      icon: <XIcon size={16} />,
+                      onSelect: () => onDismiss(suggestion),
+                    },
+                  ]}
+                />
+              )}
+            </span>
           </li>
         ))}
       </ul>
@@ -114,6 +137,7 @@ export function HomePage({
   below,
   suggestions = [],
   onSuggestion,
+  onDismissSuggestion,
   children,
 }: {
   banner?: HomeAnnouncement;
@@ -127,6 +151,8 @@ export function HomePage({
   below?: ReactNode;
   suggestions?: readonly HomeSuggestion[];
   onSuggestion?: (suggestion: HomeSuggestion) => void;
+  /** Dismisses a next step for the reader, from its ⋯. */
+  onDismissSuggestion?: (suggestion: HomeSuggestion) => void;
   children: ReactNode;
 }) {
   // Agents cannot answer yet: the composer's slot says so instead (RFC 0019).
@@ -149,7 +175,11 @@ export function HomePage({
               {greeting}
             </h1>
             {canRun && onSuggestion && (
-              <SuggestedActions suggestions={suggestions} onDraft={onSuggestion} />
+              <SuggestedActions
+                suggestions={suggestions}
+                onDraft={onSuggestion}
+                onDismiss={onDismissSuggestion}
+              />
             )}
           </div>
           <div className="humagen-home-prompt">

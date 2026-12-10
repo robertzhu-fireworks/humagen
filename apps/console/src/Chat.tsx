@@ -214,6 +214,7 @@ export function Chat({
   suggestedReply,
   suggestions,
   onSuggestion,
+  onDismissSuggestion,
   startChannel,
   focus,
   sharing,
@@ -281,6 +282,7 @@ export function Chat({
   suggestedReply?: string;
   suggestions?: readonly HomeSuggestion[];
   onSuggestion?: (suggestion: HomeSuggestion) => void;
+  onDismissSuggestion?: (suggestion: HomeSuggestion) => void;
   /** The channel of the project a new conversation starts in, as a shared thread. */
   startChannel?: string;
   /** A message of a shared thread to open at. */
@@ -1211,6 +1213,7 @@ export function Chat({
         below={home}
         suggestions={suggestions}
         onSuggestion={onSuggestion}
+        onDismissSuggestion={onDismissSuggestion}
       >
         {composer}
       </HomePage>

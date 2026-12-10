@@ -4,7 +4,7 @@ import { defaultCopy } from "@humagen/components";
 import type { HomeNotification, HomeUpdate } from "@humagen/core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { FindHelp } from "./FindHelp.tsx";
-import { HomeBoxes, HomePage } from "./HomePage.tsx";
+import { coordinatorSuggestions, HomeBoxes, HomePage } from "./HomePage.tsx";
 
 // The loader runs every DOM file in one process, so this cleans up only after its own tests.
 let rendered = false;
@@ -160,4 +160,57 @@ test("agent and project discovery exposes a real failed request as a retryable e
   fireEvent.change(screen.getByLabelText(c.label), { target: { value: "renewal" } });
   fireEvent.click(screen.getByRole("button", { name: c.search }));
   assert.match((await screen.findByRole("alert")).textContent ?? "", /Try again/);
+});
+
+test("a next step on Home is dismissed from its ⋯, and a dismissed one is left out", () => {
+  const runs = [
+    {
+      id: "r-2",
+      thread: "th-a",
+      agent: "humagen",
+      actor: { user: "ada" },
+      origin: "api",
+      status: "completed",
+      updated_at: "2026-10-21T11:00:00Z",
+      outcome: {
+        kind: "recommendation",
+        summary: "The plan is ready.",
+        next_action: "Send it to Ana",
+      },
+    },
+    {
+      id: "r-1",
+      thread: "th-a",
+      agent: "humagen",
+      actor: { user: "ada" },
+      origin: "api",
+      status: "completed",
+      updated_at: "2026-10-20T11:00:00Z",
+      outcome: { kind: "recommendation", summary: "Older.", next_action: "Draft the plan" },
+    },
+  ] as unknown as Parameters<typeof coordinatorSuggestions>[0];
+  const steps = coordinatorSuggestions(runs, "humagen", "ada");
+  assert.deepEqual(
+    steps.map((s) => [s.run, s.action]),
+    [["r-2", "Send it to Ana"]],
+  );
+  // Dismissed, the step is left out, and the older reply in its conversation does not return.
+  assert.deepEqual(coordinatorSuggestions(runs, "humagen", "ada", ["r-2"]), []);
+  const dismissed: string[] = [];
+  rendered = true;
+  render(
+    <HomePage
+      greeting="Hello"
+      canRun
+      hasAgents
+      suggestions={steps}
+      onSuggestion={() => {}}
+      onDismissSuggestion={(s) => dismissed.push(s.run)}
+    >
+      <div />
+    </HomePage>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: defaultCopy.home.stepMore }));
+  fireEvent.click(screen.getByRole("menuitem", { name: defaultCopy.home.dismissStep }));
+  assert.deepEqual(dismissed, ["r-2"]);
 });

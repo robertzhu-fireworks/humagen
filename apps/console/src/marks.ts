@@ -132,5 +132,18 @@ export function useMarks(enabled: boolean) {
     },
     [keep],
   );
-  return { marks, loaded, archive, read, dismissTip };
+  const dismissStep = useCallback(
+    (run: string) => {
+      setMarks((m) => {
+        const steps = m.steps ?? [];
+        return steps.includes(run) ? m : { ...m, steps: [...steps, run] };
+      });
+      coworking
+        .dismissStep(run)
+        .then(keep)
+        .catch(() => {});
+    },
+    [keep],
+  );
+  return { marks, loaded, archive, read, dismissTip, dismissStep };
 }
