@@ -130,7 +130,7 @@ before(async () => {
   if (!enabled) return;
   dir = mkdtempSync(join(tmpdir(), "humagen-slack-"));
   const bin = join(dir, "humagen");
-  execFileSync("go", ["build", "-o", bin, "./cmd/humagen"], { cwd: root, stdio: "inherit" });
+  execFileSync("go", ["build", "-o", bin, "./cmd/humagenctl"], { cwd: root, stdio: "inherit" });
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
   const idpPort = await freePort();

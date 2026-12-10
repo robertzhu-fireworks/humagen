@@ -24,8 +24,8 @@ besides a provider key (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or
 `GOOGLE_API_KEY`):
 
 ```sh
-humagen config check -f examples/cloud-documents/humagen.yaml
-humagen start -f examples/cloud-documents/humagen.yaml
+humagenctl config check -f examples/cloud-documents/humagen.yaml
+humagenctl start -f examples/cloud-documents/humagen.yaml
 ```
 
 The workspace's `run.ceilings.tool_servers` lists `docsmcp.googleapis.com`
@@ -66,7 +66,7 @@ not historical content, and provider history can coalesce revisions.
 
 ## What was checked, and what was not
 
-The profile passes `humagen config check` with no variables set, and starts
+The profile passes `humagenctl config check` with no variables set, and starts
 and stops with throwaway values for the two variables above and no provider
 key. On that server, `GET /api/connections/presets` listed `google-docs` and
 `google-drive` as available and the other Google presets as blocked by the

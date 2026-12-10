@@ -22,7 +22,7 @@ npx skills add urmzd/humagen --skill humagen-deploy -a claude-code -g   # one sk
 Then ask your agent for the task, for example "upgrade our Humagen Helm
 release to the latest version". The skill reads the
 [deployment guide](../guides/deploy.md) for the release you run and checks each
-change with `humagen config check` before it applies it.
+change with `humagenctl config check` before it applies it.
 
 ## Skills or the MCP
 

@@ -771,7 +771,7 @@ func TestImportArguments(t *testing.T) {
 	}
 	for _, args := range [][]string{{"--help"}, {"sessions", "--help"}, {"skills", "-h"}, {"agents", "-h"}} {
 		var out bytes.Buffer
-		if err := importCmd(args, &out); !errors.Is(err, flag.ErrHelp) || !strings.Contains(out.String(), "usage: humagen import") {
+		if err := importCmd(args, &out); !errors.Is(err, flag.ErrHelp) || !strings.Contains(out.String(), "usage: humagenctl import") {
 			t.Fatalf("%v: err = %v, out = %s", args, err, out.String())
 		}
 	}

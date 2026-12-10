@@ -209,7 +209,7 @@ func TestMigrateJournalRewritesRequestsToTheRequestAsItWasAsked(t *testing.T) {
 		t.Fatal("a dry run wrote to the store")
 	}
 	for _, want := range []string{
-		"humagen migrate journal (dry run: nothing is written",
+		"humagenctl migrate journal (dry run: nothing is written",
 		"store: postgres db/humagen", "unmatched requests: leave", "tenants: acme\n",
 		"tenant acme: 5 requests read",
 		"request rewritten: e:", "run " + runtime.RunID("acme", "one-passages") + " (3 records)",
@@ -327,7 +327,7 @@ func TestMigrateJournalRefusesTheMemoryStore(t *testing.T) {
 		t.Fatal("an unknown -unmatched was accepted")
 	}
 	out.Reset()
-	if err := migrateCmd([]string{"help"}, &out); err != nil || !strings.Contains(out.String(), "humagen migrate journal") {
+	if err := migrateCmd([]string{"help"}, &out); err != nil || !strings.Contains(out.String(), "humagenctl migrate journal") {
 		t.Fatalf("the usage does not name the journal migration: %v\n%s", err, out.String())
 	}
 	out.Reset()

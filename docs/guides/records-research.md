@@ -13,7 +13,7 @@ Set a provider key in the shell (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or
 `GOOGLE_API_KEY`; the agent tries them in that order), then start the example:
 
 ```sh
-humagen start -f examples/records-research/humagen.yaml
+humagenctl start -f examples/records-research/humagen.yaml
 ```
 
 In another terminal, put the records into a new conversation's working
@@ -81,7 +81,7 @@ answer gives and find the sentence.
 
 ## What was checked, and what was not
 
-The native profile starts and passes `humagen config check`, and
+The native profile starts and passes `humagenctl config check`, and
 `conversation-files.sh` was checked against a running server (a conversation
 started with no run, six records put, two fetched back byte for byte). It has
 not been run with a live model: rerun the prompt above and the checker before

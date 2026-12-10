@@ -100,7 +100,7 @@ type Provenance struct {
 }
 
 // ViaImport marks a revision drafted from a skill folder on someone's
-// machine (humagen import skills), as distinct from one saved in the editor.
+// machine (humagenctl import skills), as distinct from one saved in the editor.
 const ViaImport = "import"
 
 type Revision struct {

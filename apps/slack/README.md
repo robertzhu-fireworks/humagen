@@ -149,7 +149,7 @@ app was last asked there, as [thread history](#thread-history) does. The
 channel's stop button stops the turn in flight in it, and Retry pressed there
 asks again there.
 
-Turning it on changes the manifest: `humagen slack manifest -f humagen.yaml`
+Turning it on changes the manifest: `humagenctl slack manifest -f humagen.yaml`
 then adds the `code_channels` feature and the `code_channels:manage`,
 `channels:read` and `groups:read` scopes. Push the manifest and reinstall the
 app, or Slack refuses the call. Every refusal leaves things as they were:
@@ -274,7 +274,7 @@ events.
    reach.
 
 `HUMAGEN_CLIENT` is the id of the client record this app is. An app that
-`humagen serve` starts is given it by the server, and only when the Platform
+`humagenctl serve` starts is given it by the server, and only when the Platform
 document maps people (`surfaces.slack.people`): the server keeps the record
 `slack-app-<team id in lowercase>` with that map and its own machine, routing
 to any agent with no default, so who answers is as it is with no client. With

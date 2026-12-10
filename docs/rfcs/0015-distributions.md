@@ -69,7 +69,7 @@ makes it unnecessary for the cases an enterprise has.
    can satisfy that interface, but it cannot name it, and no document
    describes it.
 2. **Nothing proves the seam from outside.** The repository has one `go.mod`.
-   The only callers of `humagen.Main` are `cmd/humagen` and
+   The only callers of `humagen.Main` are `cmd/humagenctl` and
    `scripts/screens/fixture-host`, both inside the module. A change that adds
    an internal type to an option passes every check today.
 3. **The seam is partly undocumented.** `humagen.go` exports a constant for

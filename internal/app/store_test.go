@@ -72,7 +72,7 @@ func TestStoreAPI(t *testing.T) {
 		{name: "remove customized", args: []string{"remove", "core"}, request: "DELETE /api/store/packages/core ", fails: []string{"HTTP 409", "writer has changes", "pass --force"}},
 		{name: "remove forced", args: []string{"remove", "core", "--force"}, request: "DELETE /api/store/packages/core?force=true ", output: "Removed humagen/review, retired: code-reviewer\n"},
 		{name: "forbidden", args: []string{"install", "review"}, token: "reader", request: "POST /api/store/packages/review/install Bearer reader", fails: []string{"HTTP 403", "agents:write", "--token REF or HUMAGEN_TOKEN"}},
-		{name: "unknown package", args: []string{"install", "nope"}, request: "POST /api/store/packages/nope/install ", fails: []string{"HTTP 404", "no package named nope", "humagen store list"}},
+		{name: "unknown package", args: []string{"install", "nope"}, request: "POST /api/store/packages/nope/install ", fails: []string{"HTTP 404", "no package named nope", "humagenctl store list"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -169,7 +169,7 @@ func TestStoreHelp(t *testing.T) {
 		if err := storeCmd(args, &out); !errors.Is(err, flag.ErrHelp) {
 			t.Errorf("%v: error = %v; want flag.ErrHelp", args, err)
 		}
-		if !strings.Contains(out.String(), "usage: humagen store") {
+		if !strings.Contains(out.String(), "usage: humagenctl store") {
 			t.Errorf("%v: help = %q", args, out.String())
 		}
 	}

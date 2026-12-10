@@ -33,7 +33,7 @@ image (`docker pull python:3.13-alpine`). Set a provider key in the shell
 them in that order) and start the example:
 
 ```sh
-humagen start -f examples/finance-exports/humagen.yaml
+humagenctl start -f examples/finance-exports/humagen.yaml
 ```
 
 In another terminal, put the folder's files into a new conversation with the
@@ -124,7 +124,7 @@ the exports themselves.
 
 On this native profile:
 
-- It passes `humagen config check` and starts and stops with no provider key.
+- It passes `humagenctl config check` and starts and stops with no provider key.
 - `reconcile.py` ran unchanged in `python:3.13-alpine` with no network, outside
   Humagen: 33 transactions, 4 duplicate rows removed, the card export reported
   as not reconciling.

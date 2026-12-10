@@ -1,12 +1,12 @@
 ## Install an app
 
-`humagen install` registers the app with the service in your browser and
+`humagenctl install` registers the app with the service in your browser and
 connects it, so there is nothing to copy by hand for GitHub and two tokens to
 paste for Slack.
 
 ```sh
-humagen install slack
-humagen install github --webhook-url https://hooks.example.com/connectors/github
+humagenctl install slack
+humagenctl install github --webhook-url https://hooks.example.com/connectors/github
 ```
 
 `install slack` creates the app from Humagen's manifest, checks the bot token
@@ -18,17 +18,17 @@ API with the key and webhook secret GitHub issued. See the
 
 ## Connect a surface
 
-`humagen create` creates a client in the running platform's store through the
-same API as the console. Run `humagen start` first. The command does not edit a
-spec file. `humagen create --help` lists the supported kinds.
+`humagenctl create` creates a client in the running platform's store through the
+same API as the console. Run `humagenctl start` first. The command does not edit a
+spec file. `humagenctl create --help` lists the supported kinds.
 
 ```sh
-humagen create github --app-id 123 --installation 456 \
+humagenctl create github --app-id 123 --installation 456 \
   --private-key env:HUMAGEN_GITHUB_KEY \
   --webhook-secret env:HUMAGEN_GITHUB_SECRET \
   --repo acme/service --name acme-github
 
-humagen create slack --app-id A0123 --team T0123 \
+humagenctl create slack --app-id A0123 --team T0123 \
   --bot-token env:HUMAGEN_SLACK_TOKEN \
   --signing-secret env:HUMAGEN_SLACK_SECRET --name acme-slack
 ```
@@ -51,7 +51,7 @@ the server does not let this workspace read HUMAGEN_GITHUB_KEY, HUMAGEN_GITHUB_S
 Grant those exact names when starting the server:
 
 ```sh
-humagen serve -secret-refs "default=HUMAGEN_GITHUB_KEY,HUMAGEN_GITHUB_SECRET"
+humagenctl serve -secret-refs "default=HUMAGEN_GITHUB_KEY,HUMAGEN_GITHUB_SECRET"
 ```
 
 Or add the grant to the System document's `spec`:
@@ -108,16 +108,16 @@ for app setup, webhook verification and routing.
 
 ## Use the agent store
 
-`humagen store` lists, installs and removes the agent store's packages in a
+`humagenctl store` lists, installs and removes the agent store's packages in a
 running platform, through the same API as the console's Store page. Run
-`humagen start` first. The command only sends the request and prints the
+`humagenctl start` first. The command only sends the request and prints the
 server's answer: the server decides what is installed, what an install adds and
 what a removal retires.
 
 ```sh
-humagen store list
-humagen store install review
-humagen store remove review
+humagenctl store list
+humagenctl store install review
+humagenctl store remove review
 ```
 
 | Verb | Request | Behavior |
@@ -137,11 +137,11 @@ come before or after it.
 | `--force` | `remove` only: sends `force=true`, which also retires agents changed in the workspace |
 
 ```sh
-humagen store list --json
-humagen store remove core --force --server https://humagen.example.com --token op://vault/humagen/token
+humagenctl store list --json
+humagenctl store remove core --force --server https://humagen.example.com --token op://vault/humagen/token
 ```
 
-There is no `humagen store update`: the API has no call that takes a package
+There is no `humagenctl store update`: the API has no call that takes a package
 update. `list` shows where the server offers one (`update_available`, per
 agent), and the API does not report an installed version separate from the
 package's current `version`.
@@ -154,7 +154,7 @@ reached names `--server` and `HUMAGEN_URL`.
 
 ### Resume coding work in a cloud session
 
-Install the Code package with `humagen store install code`. Start an isolated
+Install the Code package with `humagenctl store install code`. Start an isolated
 session with `humagen-coder`. Select the repository and pin its branch, tag
 or commit. Select an environment with the required test tools and dependencies.
 
@@ -169,7 +169,7 @@ test result for handoff.
 
 ## Import sessions, skills and agents
 
-`humagen import` brings what you already have in other assistants into a
+`humagenctl import` brings what you already have in other assistants into a
 running platform, through its API. What the server already has is left as it
 is, so a second run sends only what is new. The one thing it replaces, in
 place, is a session's document that would now read differently. A skill
@@ -177,14 +177,14 @@ folder that changed is not a replacement: it is drafted as a new revision
 beside the ones the library holds.
 
 ```sh
-humagen import sessions
-humagen import sessions --since 720h --match humagen
-humagen import sessions --from none --export ~/Downloads/conversations.json
-humagen import sessions --from none --project field-notes \
+humagenctl import sessions
+humagenctl import sessions --since 720h --match humagen
+humagenctl import sessions --from none --export ~/Downloads/conversations.json
+humagenctl import sessions --from none --project field-notes \
   --export ~/Downloads/conversations.json
-humagen import skills
-humagen import skills ~/.agents/skills --only ship,pr --scope workspace
-humagen import agents --provider anthropic --model claude-sonnet-5-5
+humagenctl import skills
+humagenctl import skills ~/.agents/skills --only ship,pr --scope workspace
+humagenctl import agents --provider anthropic --model claude-sonnet-5-5
 ```
 
 | Verb | Reads | Sends |
@@ -551,7 +551,7 @@ An import that is not a dry run fails when the server cannot be reached.
 
 | Flag | Behavior |
 | --- | --- |
-| `--server URL`, `--token REF`, `--json` | As for `humagen store` |
+| `--server URL`, `--token REF`, `--json` | As for `humagenctl store` |
 | `--dry-run` | Say what would be sent and send nothing. For `sessions` and `agents` it does not ask the server what is already there. For `skills` it reads the library, so it reports what would be added, updated, present and in conflict; when the library cannot be read it lists the valid folders as unknown |
 | `--from LIST` | `sessions`: which tools' files to read: `claude`, `codex`, both (the default) or `none` |
 | `--export FILE` | `sessions`: a `conversations.json` from a ChatGPT or claude.ai export; may repeat |

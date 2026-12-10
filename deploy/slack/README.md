@@ -2,7 +2,7 @@
 
 This directory is a [Slack CLI](https://docs.slack.dev/tools/slack-cli/) project for the
 Socket Mode Slack app. It has no manifest file of its own: the CLI's `get-manifest` hook runs
-`humagen slack manifest`, so the app Slack sees is generated from the same code that serves it.
+`humagenctl slack manifest`, so the app Slack sees is generated from the same code that serves it.
 `apps/slack/manifest.json` is the same output, kept in step by a test.
 
 ## Once per machine

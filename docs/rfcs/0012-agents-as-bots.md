@@ -248,7 +248,7 @@ manifest written for it, the bot user id copied into `bots` or
 `HUMAGEN_SLACK_BOTS`), and the mapping is read only for messages the same app
 received. Three changes make it a button.
 
-**1. The manifest comes from the agent.** `humagen slack manifest --agent
+**1. The manifest comes from the agent.** `humagenctl slack manifest --agent
 barbara`, and `GET /api/agents/{name}/slack-manifest` for the console, write
 the shared app's manifest (`slackManifest`, so scopes and events never drift)
 with the agent's identity in place of the workspace's:

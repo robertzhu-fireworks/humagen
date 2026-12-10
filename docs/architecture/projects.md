@@ -1926,9 +1926,9 @@ spec:
 ```
 
 `Workspace.Baseline` is removed in phase 3; a file that still sets it fails
-`humagen config check` with "baseline is now workspace.agents.default".
+`humagenctl config check` with "baseline is now workspace.agents.default".
 
-**`Platform.check`** runs these, so `humagen config check` catches them, each
+**`Platform.check`** runs these, so `humagenctl config check` catches them, each
 error with its path, such as `workspace.projects[2].parent`:
 
 1. Names match the project regex and are unique ignoring case; channel slugs
@@ -2298,7 +2298,7 @@ reinstalled from the generated manifest to grant them.
 
    Committed as `feat(projects)!` with a `BREAKING CHANGE` footer.
 6. Machine tokens with explicit scopes (the Slack app, CI) need
-   `projects:read` to list projects. `humagen config check` warns when a
+   `projects:read` to list projects. `humagenctl config check` warns when a
    configured machine has `runs:read` but not `projects:read`. People are
    unaffected under `default.authz`. A custom policy file adds `projects` to
    its write rules; [docs/reference/authorization.md](../reference/authorization.md#upgrading-from-before-projects-had-their-own-permissions)

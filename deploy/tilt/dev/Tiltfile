@@ -16,7 +16,7 @@
 #                 again when a spec file changes, and the API waits on it
 #   postgres      the database conversations are kept in (Docker), unless
 #                 state is "memory" or postgres_url names your own
-#   api           humagen serve, restarted when the binary or a spec file
+#   api           humagenctl serve, restarted when the binary or a spec file
 #                 (branding, agents) changes; ready when /healthz answers
 #   console-deps  pnpm install, again when the lockfile changes
 #   console       the Vite dev server: hot reload, never restarts the API
@@ -60,7 +60,7 @@ def humagen_dev(
         specs = [],
         agent_specs = [],
         go_dir = None,
-        go_package = './cmd/humagen',
+        go_package = './cmd/humagenctl',
         go_watch = None,
         humagen_dir = None,
         port = 8080,
@@ -113,7 +113,7 @@ def humagen_dev(
     credentials: variables the project needs, such as ANTHROPIC_API_KEY.
         doctor says which are not set.
     strict_credentials: True holds the API back while one is missing.
-    extra_args: more flags for humagen serve; they win over the spec.
+    extra_args: more flags for humagenctl serve; they win over the spec.
     """
     main = config.main_dir
     root = _abs(main, humagen_dir) if humagen_dir else _ROOT
@@ -124,7 +124,7 @@ def humagen_dev(
     data = _abs(main, data_dir)
     specs = [_abs(main, p) for p in specs]
     agent_specs = [_abs(main, p) for p in agent_specs]
-    building_humagen = go_dir == root and go_package == './cmd/humagen'
+    building_humagen = go_dir == root and go_package == './cmd/humagenctl'
     if go_watch == None:
         go_watch = _HUMAGEN_GO if building_humagen else ['.']
     go_watch = [_abs(go_dir, p) for p in go_watch]

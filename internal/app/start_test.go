@@ -134,11 +134,11 @@ func TestStartHelpAsksNothingAndWritesNothing(t *testing.T) {
 	}
 	// Help asked for is not a failure.
 	if code := Execute(Options{}, []string{"start", "-h"}); code != 0 {
-		t.Errorf("humagen start -h exited %d", code)
+		t.Errorf("humagenctl start -h exited %d", code)
 	}
 }
 
-// Ctrl-C at a first-run question stops humagen start there and then, as it
+// Ctrl-C at a first-run question stops humagenctl start there and then, as it
 // would anywhere else, and writes nothing: the person asked to stop, not to
 // take the defaults.
 func TestStartCtrlCAtAQuestionStopsAndWritesNothing(t *testing.T) {
@@ -173,9 +173,9 @@ func TestStartCtrlCAtAQuestionStopsAndWritesNothing(t *testing.T) {
 	select {
 	case <-out.seen:
 	case <-exited:
-		t.Fatalf("humagen start ended before asking: %v\n%s", waited, out)
+		t.Fatalf("humagenctl start ended before asking: %v\n%s", waited, out)
 	case <-time.After(30 * time.Second):
-		t.Fatalf("humagen start did not ask %q:\n%s", question, out)
+		t.Fatalf("humagenctl start did not ask %q:\n%s", question, out)
 	}
 	if err := cmd.Process.Signal(os.Interrupt); err != nil {
 		t.Fatal(err)
@@ -183,16 +183,16 @@ func TestStartCtrlCAtAQuestionStopsAndWritesNothing(t *testing.T) {
 	select {
 	case <-exited:
 		if waited == nil {
-			t.Errorf("humagen start exited 0 after Ctrl-C:\n%s", out)
+			t.Errorf("humagenctl start exited 0 after Ctrl-C:\n%s", out)
 		}
 	case <-time.After(10 * time.Second):
-		t.Errorf("humagen start was still asking 10s after Ctrl-C:\n%s", out)
+		t.Errorf("humagenctl start was still asking 10s after Ctrl-C:\n%s", out)
 		// Enter through the rest, as the person might, to see what it does.
 		_, _ = io.WriteString(stdin, strings.Repeat("\n", 40))
 		time.Sleep(time.Second)
 	}
 	if _, err := os.Stat(filepath.Join(home, "humagen.yaml")); !os.IsNotExist(err) {
-		t.Errorf("humagen start wrote humagen.yaml after Ctrl-C: %v", err)
+		t.Errorf("humagenctl start wrote humagen.yaml after Ctrl-C: %v", err)
 	}
 }
 
@@ -473,7 +473,7 @@ func TestTheSlackManifestIsWhatHumagenGenerates(t *testing.T) {
 	_ = json.Unmarshal(got.Bytes(), &a)
 	_ = json.Unmarshal(want, &b)
 	if !reflect.DeepEqual(a, b) {
-		t.Errorf("apps/slack/manifest.json is out of date: run `go run ./cmd/humagen slack manifest > apps/slack/manifest.json`\n%s", got.String())
+		t.Errorf("apps/slack/manifest.json is out of date: run `go run ./cmd/humagenctl slack manifest > apps/slack/manifest.json`\n%s", got.String())
 	}
 }
 
@@ -705,5 +705,48 @@ func TestSetupKeepsAnExistingIAPSignIn(t *testing.T) {
 	_ = runSetup(bufio.NewReader(strings.NewReader("\niap\n")), &out, fresh)
 	if !strings.Contains(out.String(), "one of dev, tailscale, oidc") {
 		t.Errorf("setup took iap for a file not on it:\n%s", out.String())
+	}
+}
+
+func TestSetupIfMissingKeepsAValidFileAndRefusesAnInvalidOne(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "humagen.yaml")
+	if err := runSetup(bufio.NewReader(strings.NewReader("")), io.Discard, path); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(path)
+	var out bytes.Buffer
+	if err := setupCmd(Options{}, []string{"-if-missing", "-o", path}, strings.NewReader(""), &out); err != nil {
+		t.Fatalf("a valid file: %v", err)
+	}
+	if after, _ := os.ReadFile(path); !bytes.Equal(before, after) || out.Len() != 0 {
+		t.Fatalf("-if-missing changed the file or asked: %q", out.String())
+	}
+	bad := filepath.Join(t.TempDir(), "humagen.yaml")
+	if err := os.WriteFile(bad, []byte("api_version: humagen/v1\nkind: Sys\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := setupCmd(Options{}, []string{"-if-missing", "-o", bad}, strings.NewReader(""), io.Discard); err == nil || !strings.Contains(err.Error(), "not valid") {
+		t.Fatalf("an invalid file: %v", err)
+	}
+}
+
+func TestSetupWarnsAboutMemoryStorageOnlyOnMemory(t *testing.T) {
+	for kind, stores := range map[string]string{
+		"memory":   "{kind: memory}",
+		"postgres": "{kind: postgres, postgres: {url: {ref: env:HUMAGEN_POSTGRES_URL}}}",
+	} {
+		warns := kind == "memory"
+		path := filepath.Join(t.TempDir(), "humagen.yaml")
+		doc := "api_version: humagen/v1\nkind: System\nmetadata: {name: acme}\nspec:\n  stores: " + stores + "\n"
+		if err := os.WriteFile(path, []byte(doc), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		if err := runSetup(bufio.NewReader(strings.NewReader("")), &out, path); err != nil {
+			t.Fatalf("%s: %v\n%s", kind, err, out.String())
+		}
+		if got := strings.Contains(out.String(), "Memory storage loses runs"); got != warns {
+			t.Errorf("%s stores: memory warning shown %v, want %v", kind, got, warns)
+		}
 	}
 }

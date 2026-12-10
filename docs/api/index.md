@@ -34,7 +34,7 @@ site to generate a client in another language.
 
 Humagen issues no API keys of its own. Get the access token from the identity
 provider that `auth.oidc` names. Its audience must be `auth.oidc.audience`.
-An ID token is refused. The `humagen` command line reads its token from
+An ID token is refused. The `humagenctl` command line reads its token from
 `HUMAGEN_TOKEN`.
 
 To try sign-in on your machine, run `make dev-signin`. It starts a loopback

@@ -301,10 +301,10 @@ func readPersonas(path string) ([]mockidp.Person, []mockidp.Machine, error) {
 	return p.People, p.Machines, nil
 }
 
-// runAuthz is "humagen authz": checking a policy file, and explaining a
+// runAuthz is "humagenctl authz": checking a policy file, and explaining a
 // decision for a token's claims the way the server would make it.
 func runAuthz(args []string, stdout io.Writer, getenv func(string) string) error {
-	const usage = "usage: humagen authz check FILE | authz explain [-claims FILE] [-tenant-claim C] [-groups-claim C] [-*-group G] PERMISSION"
+	const usage = "usage: humagenctl authz check FILE | authz explain [-claims FILE] [-tenant-claim C] [-groups-claim C] [-*-group G] PERMISSION"
 	if len(args) == 0 {
 		return errors.New(usage)
 	}
@@ -318,7 +318,7 @@ func runAuthz(args []string, stdout io.Writer, getenv func(string) string) error
 			return err
 		}
 		if *tenant == "" || fs.NArg() != 1 || !people.ValidPersonID(fs.Arg(0)) {
-			return errors.New("usage: humagen authz disable-person -tenant TENANT PERSON_ID")
+			return errors.New("usage: humagenctl authz disable-person -tenant TENANT PERSON_ID")
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), state.Timeout)
 		defer cancel()

@@ -953,7 +953,7 @@ approval, disabled early approval, restoration, refusal and the combined menu.
   under an unknown name fail the start.
 - The text is the spec's too: the welcome announcement, the suggestions on
   an empty conversation, notification emails and any of the console's own
-  text by key (`branding.copy`, keys from `humagen config copy-keys`). Humagen's
+  text by key (`branding.copy`, keys from `humagenctl config copy-keys`). Humagen's
   own welcome and email text say the product's name in place of Humagen.
 - The console reads the workspace's branding before its modules load, so its
   text, tab titles and logo are in place from the first frame and one brand
@@ -2094,7 +2094,7 @@ inset, the status bar, the offline screen, the drawer (Escape, focus, inert,
 swipe) and the prompt; `go test ./internal/httpapi ./internal/branding` covers
 the cache headers and the branded manifest. `make screens` passes at
 390x844 and 1280x800, and with `SCREENS_VIEWPORTS=320x568,375x667,430x932,844x390`.
-Offline: the production build served by `humagen serve`, loaded once, then
+Offline: the production build served by `humagenctl serve`, loaded once, then
 the network cut: a reload shows the offline screen, and Try Again with the
 network back loads the console.
 

@@ -35,7 +35,7 @@ func loadBody(t *testing.T, body string) (Config, error) {
 	return Load(path)
 }
 
-// Each of the tree's checks refuses the file at start and in humagen config
+// Each of the tree's checks refuses the file at start and in humagenctl config
 // check, naming the document and the path of the entry that breaks it.
 func TestEachProjectCheckNamesItsPath(t *testing.T) {
 	companies := make([]string, 11)
@@ -313,7 +313,7 @@ func TestWhatHumagenWritesOfATreeItReads(t *testing.T) {
 	}
 }
 
-// The language's bounds are the store's, so a file humagen config check passes
+// The language's bounds are the store's, so a file humagenctl config check passes
 // is one the store takes, and one it refuses the store would refuse too.
 func TestTheLanguagesBoundsAreTheProjectStores(t *testing.T) {
 	caps := projects.DefaultCaps()

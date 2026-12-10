@@ -1,6 +1,6 @@
 # GitHub and Slack trial
 
-To install either app, use `humagen install`: see the [Slack](slack.md) and
+To install either app, use `humagenctl install`: see the [Slack](slack.md) and
 [GitHub](github.md) guides. This page covers a manual trial with environment
 variables and one credential item.
 
@@ -23,7 +23,7 @@ Startup replaces the `YOUR_MODEL_ID` placeholder using `HUMAGEN_AGENT_MODEL`.
 An offline test is not evidence that a paid model has been exercised.
 
 ```sh
-go run ./cmd/humagen serve -auth=dev -tenant=trial \
+go run ./cmd/humagenctl serve -auth=dev -tenant=trial \
   -webhook-addr=127.0.0.1:8383 \
   -agent-specs=examples/github-review/agent.json,examples/github-review/fixer.json
 # In another terminal:
@@ -102,7 +102,7 @@ Replace its app name, webhook URL and callback URL.
 
 The callback receiver must keep credentials out of browser responses and logs.
 The template's localhost callback is a placeholder, not a receiver started by
-`humagen serve`. Registration callback and 1Password-writing automation are not
+`humagenctl serve`. Registration callback and 1Password-writing automation are not
 implemented here. The transcript's temporary setup page is not bundled, and its
 passkey prompt does not establish that an app was created.
 

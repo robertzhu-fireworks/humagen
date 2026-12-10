@@ -140,7 +140,7 @@ completion step then speaks it and uploads it as an audio clip in the same
 thread ("Spoken answer"). It runs once a run, after the run has ended; when
 it cannot speak (no voice provider, a spend limit, no words, Slack refusing
 the upload) it logs why and leaves the written answer. The Slack app needs the
-`files:write` scope (in `humagen slack manifest` and the Slack connection's
+`files:write` scope (in `humagenctl slack manifest` and the Slack connection's
 OAuth scopes); an installation from before it was added reinstalls to grant it.
 
 `POST /api/runs/{id}/speech` makes the same clip for any caller: the answer

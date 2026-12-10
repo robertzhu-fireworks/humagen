@@ -30,7 +30,7 @@ untrusted text.
   its memory, the thread, the message. A later layer wins.
 - **Skills**: pinned on an agent, or loaded mid-run with `use_skill` when the
   agent's spec has `skills: {loadable: [...]}`, run by `skill-runner`.
-  `humagen import skills DIR` drafts SKILL.md folders into the reviewed
+  `humagenctl import skills DIR` drafts SKILL.md folders into the reviewed
   library. `pkg/skillfiles` places a pinned skill's files on the host for a
   model whose program reads files itself.
 - **GitHub reads**: `github_read_context` and `github_read_file` read at an
@@ -213,7 +213,7 @@ Two paths, both kept:
 
 The repository settings preview has "Import into library" on each skill. It
 reuses `pkg/library/package.go`, the same path as
-`humagen import skills`, with the source recorded as
+`humagenctl import skills`, with the source recorded as
 `github.com/<owner>/<repo>/<path>@<sha>`.
 
 Commands and prompts (`.claude/commands`, `.gemini/commands`, Cursor manual

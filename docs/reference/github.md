@@ -386,7 +386,7 @@ tool and specifies the structured review contract. Replace `YOUR_MODEL_ID`
 with a model available to your configured Anthropic provider, then register it:
 
 ```sh
-humagen serve -agent-specs examples/github-review/agent.json
+humagenctl serve -agent-specs examples/github-review/agent.json
 ```
 
 ### Reply or review
@@ -860,7 +860,7 @@ Enable mutations and register the optional
 
 ```sh
 export HUMAGEN_GITHUB_MUTATIONS=true
-humagen serve -agent-specs examples/github-review/fixer.json
+humagenctl serve -agent-specs examples/github-review/fixer.json
 ```
 
 A repository writer can request a fix in a PR conversation or review thread:

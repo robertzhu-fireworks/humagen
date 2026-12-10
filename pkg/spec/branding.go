@@ -64,7 +64,7 @@ type Branding struct {
 	// Humagen's.
 	Starters []Starter `json:"starters,omitempty"`
 	// Copy replaces the console's own text by key, such as
-	// navigation.agents: Assistants. `humagen config copy-keys` lists the
+	// navigation.agents: Assistants. `humagenctl config copy-keys` lists the
 	// keys.
 	Copy map[string]string `json:"copy,omitempty"`
 	// Email is what notification emails say.

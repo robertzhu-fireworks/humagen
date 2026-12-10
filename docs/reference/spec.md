@@ -9,15 +9,16 @@ of two kinds, each with one owner.
 | `Platform` | what one workspace offers: its models, tools, agents, Slack and GitHub, settings | that workspace's admins | at start, with the console building on it |
 
 Both can live in one `humagen.yaml`, separated by `---`, or in separate files.
-Two commands use it. `humagen start` runs the platform here; `humagen deploy` runs it
+Two commands use it. `humagenctl start` runs the platform here; `humagenctl deploy` runs it
 where the System document's `deploy` slot says (here, a Docker Compose project,
 or a Kubernetes cluster). Both read `-f PATH` (repeatable; a directory reads its
 `*.yaml`, `*.yml` and `*.json`). With no `-f` they read `humagen.yaml` from
-`HUMAGEN_HOME`, else the user config directory, and `humagen start` runs on defaults,
-with example agents, if there is none. `humagen setup` writes one by asking a few
-questions.
+`HUMAGEN_HOME`, else the user config directory, and `humagenctl start` runs on defaults,
+with example agents, if there is none. `humagenctl setup` writes one by asking a few
+questions. `humagenctl setup -if-missing` asks nothing when the file exists and
+is valid, and fails when it exists but is not valid.
 
-`humagen serve` is the command for a server: what the image, the chart and the
+`humagenctl serve` is the command for a server: what the image, the chart and the
 compose project run. It reads only the files `-f` names, seeds nothing, never
 asks, and signs in with `oidc` unless a flag or a System document says
 otherwise. A System document sets sign-in like any other field, so one that
@@ -43,9 +44,9 @@ Four rules hold for every field:
    binary has. A choice is a file or an interface, never a fork.
 4. **Unknown fields are errors**, with the document and path they are in.
 
-Flags still work and win over the file, so `humagen start -addr 127.0.0.1:9090`
-needs no edit. `humagen config check -f humagen.yaml` validates without starting and
-lists every `env:` reference the shell it runs in has not set; `humagen config
+Flags still work and win over the file, so `humagenctl start -addr 127.0.0.1:9090`
+needs no edit. `humagenctl config check -f humagen.yaml` validates without starting and
+lists every `env:` reference the shell it runs in has not set; `humagenctl config
 print` writes the result with every default filled in.
 
 ## System
@@ -238,7 +239,7 @@ spec:
 
   extensions: []            # process-wide parts a binary registered, each a slot
 
-  deploy:                   # slot: local | compose | kubernetes. Read by humagen deploy
+  deploy:                   # slot: local | compose | kubernetes. Read by humagenctl deploy
     kind: compose
     compose:
       image: ""             # empty builds one from `build`, a humagen checkout
@@ -290,7 +291,7 @@ never chosen for you: name them in the spec or with `-sandbox`. The Docker
 daemon must have `runsc` registered for the default. `runc` shares the host's
 kernel, so a kernel bug is a way out of every instance: it is refused unless
 `insecure_development_runtime` (or `-sandbox-insecure-development-runtime`)
-is set, and then the server warns at start. `humagen start`, the `make dev`
+is set, and then the server warns at start. `humagenctl start`, the `make dev`
 targets and the Tilt stack use `docker` with `runc`, the runtime Docker has
 on a developer's machine, and set it for you. A `docker` sandbox whose CLI is
 missing, or whose runtime is refused, does not stop the server: it logs why,
@@ -802,7 +803,7 @@ million people in one room").
 | `api` | the API, sign-in, the event stream and webhooks; it admits runs onto the queue and executes none | as `all` |
 | `worker` | the turns on the run queue (anchor's worker) and what they need: models, tools, the sandbox | nothing but `metrics_addr` when set |
 
-`humagen worker` is `humagen serve` with the `worker` role, whatever the
+`humagenctl worker` is `humagenctl serve` with the `worker` role, whatever the
 file's `server.role` says; a different `-role` on its command line is
 refused. `api` and `worker` hand runs to each other through the run ledger
 and queue, so both need `stores.kind: postgres`, and a split role on memory
@@ -811,15 +812,15 @@ stores is refused at start.
 `server.replicas` (or `-replicas`) declares how many server processes the
 deployment runs, 1 when left out. Humagen does not count its replicas; the
 number is what the operator says. More than one on the in-memory bus is
-refused, by `humagen config check` and at start, because each process has
+refused, by `humagenctl config check` and at start, because each process has
 its own in-memory bus and would miss the other's events: set
 `stores.kind: postgres` and leave `bus` out (or `bus.kind: postgres`), or
 set `server.replicas: 1`. The Helm chart refuses the same combination from
 `replicaCount` and `autoscaling.maxReplicas`.
 
 ```bash
-humagen serve -f humagen.yaml -role api     # behind the load balancer
-humagen worker -f humagen.yaml              # as many as the queue needs
+humagenctl serve -f humagen.yaml -role api     # behind the load balancer
+humagenctl worker -f humagen.yaml              # as many as the queue needs
 ```
 
 Whatever its role, every process on one database campaigns for leadership,
@@ -861,7 +862,7 @@ sign-in kind a program built on the
 workspace, so its messages keep their link whatever this says.
 
 ```bash
-humagen serve -f humagen.yaml -github-links never
+humagenctl serve -f humagen.yaml -github-links never
 ```
 
 ## Platform
@@ -1015,7 +1016,7 @@ spec:
       bot_token: {ref: env:SLACK_BOT_TOKEN}
       app_token: {ref: env:SLACK_APP_TOKEN}
       operators: [U0123456]
-      command: /agent       # `humagen slack manifest -f humagen.yaml` writes the app's manifest
+      command: /agent       # `humagenctl slack manifest -f humagen.yaml` writes the app's manifest
       description: Acme's agents in Slack     # the manifest's; each left out is Humagen's
       background_color: "#1a1a2e"
       command_description: Ask Acme's agents
@@ -1048,7 +1049,7 @@ spec:
     welcome: {title: "Welcome to {name}", text: Ask the field team anything. Your drafts stay private until you share them.}
     starters:               # replace the suggestions on an empty conversation; [] shows none
       - {agent: lead, label: Plan the week, text: "Plan this week's customer visits for "}
-    copy:                   # the console's own text, by key: humagen config copy-keys lists them
+    copy:                   # the console's own text, by key: humagenctl config copy-keys lists them
       navigation.projects: Accounts
 ```
 
@@ -1255,7 +1256,7 @@ the workspace signs in.
 | `entry_agent` | The agent people talk to the deployment through, `humagen` when left out: lowercase kebab case. It owns each root session that names nobody, answers simple asks and calls specialists as child sessions (docs/architecture/projects.md#the-entry-agent). The GitHub check run is named for it by `name` | System |
 | `welcome` | `{title, text}` of the announcement a workspace's people find first in its inbox. Left out, Humagen's, with the product's name in place of Humagen. It is posted once, so a change reaches only a workspace not yet welcomed | both |
 | `starters` | Up to 6 `{agent, label, text}` suggestions on an empty conversation, each shown only where its agent can answer. `[]` shows none | both |
-| `copy` | The console's own text by key, such as `navigation.agents: Assistants`. `humagen config copy-keys` lists the keys; an unknown one is an error. A workspace's keys are merged over the deployment's | both |
+| `copy` | The console's own text by key, such as `navigation.agents: Assistants`. `humagenctl config copy-keys` lists the keys; an unknown one is an error. A workspace's keys are merged over the deployment's | both |
 | `email` | What notification emails say: `subject`, `single` (one update), `multiple` (with `{count}`) and `footer`. `{name}` is the product's name in each. Left out, Humagen's under the product's name | both |
 | `terms_url` | The `https` address of your page of terms, in plain ASCII: `https` in lower case, a host name, an optional port and a path. Write a name in another script in its encoded form. The console shows "{name} is AI and can make mistakes." under the composer, with `name` for {name}, and adds a Terms link to this address when it is set. Left out, the line has no link. The copy key `dock.aiNotice` rewords the sentence; `{name}` is the one placeholder it takes | both |
 
@@ -1336,7 +1337,7 @@ builds on:
 - **Agents** in the file are created, or revised to the file's spec. An
   unchanged spec makes no new revision. An edit made in the console to an agent
   the file declares lasts until the next start. `auto` and `sme` are reserved,
-  so never an agent's name (`humagen config check` refuses one written inline, the
+  so never an agent's name (`humagenctl config check` refuses one written inline, the
   start one read from a file), and a new agent named like a handle a person
   in the workspace goes by fails the start with "a person goes by @dana", as
   the API answers 409.
@@ -1487,7 +1488,7 @@ The approval agent ships with a schema of `decision` (allow, ask or deny),
 `decision`, a required string whose enum is drawn from allow, ask and deny, and
 `reason`, a required string. Any other field, such as `risk`, `conditions` or
 `notify`, is recorded with each judgement in the audit as `field.<name>` and
-shown on the approval card. `humagen config check` refuses a schema without
+shown on the approval card. `humagenctl config check` refuses a schema without
 that core. An answer that is missing or does not hold to the schema leaves the
 call for a person.
 
@@ -1565,7 +1566,7 @@ The app is given its tokens, its workspace and Humagen's address, plus `PATH`,
 `SLACK_BRANDING` and `SLACK_SOCKET_*`, when they are set. Nothing else of
 Humagen's environment reaches it.
 
-`humagen slack manifest -f humagen.yaml` writes the app's manifest from the
+`humagenctl slack manifest -f humagen.yaml` writes the app's manifest from the
 surface: its name (`app_name`, else the workspace's or deployment's
 `display_name`), `command`, `description`, `background_color`,
 `command_description` and `command_usage_hint`, each Humagen's when left out.
@@ -1735,7 +1736,7 @@ whose handle is `<name>`). Left out, a workspace has the built-in kinds only.
 Only the file declares them; the console completes each kind's items as a
 person types.
 
-`humagen config check` refuses a mistake with its path, such as
+`humagenctl config check` refuses a mistake with its path, such as
 `workspace.projects[2].parent: "Feild" is not a project in this file`. A
 parent must be in the same file, because one made only in the console cannot
 be checked before start. A workspace has at most 500 projects, and the start
@@ -1818,7 +1819,7 @@ person with no credential of their own is never given a shared one. Its
 server is not reached at start, since there is no credential to reach it
 with, so each tool in `accept` carries its `description` and `input_schema`
 as the server offers them, and is accepted in that form when its
-`schema_hash` is the hash of that schema (`humagen config check` prints the
+`schema_hash` is the hash of that schema (`humagenctl config check` prints the
 hash it computed when they differ). A stdio one needs `credential_as`.
 
 A run that acts for someone, of an agent granted a person-scoped tool, asks
@@ -1944,7 +1945,7 @@ start. A release of fixes alone posts nothing, and so does a build that is
 not a release: `dev`, a local build or a pseudo-version. The release is the
 version a release build stamps (`-ldflags "-X main.version=v0.16.0"`, as the
 Dockerfile does), else the version Go records for Humagen's module
-(`go install github.com/urmzd/humagen/cmd/humagen@latest`, or a program that
+(`go install github.com/urmzd/humagen/cmd/humagenctl@latest`, or a program that
 imports Humagen at that version). It counts against the workspace's 20
 announcements a day; a start past them posts it at the next start. The
 Slack app connects after the start and catches up when it does, so it posts
@@ -1957,7 +1958,7 @@ them starts a thread seeded with them, from Humagen ([Slack](slack.md)).
 `workspace.inbox_retention` is how long the workspace's inbox keeps what was
 settled for everyone: a message resolved, dismissed or withdrawn. It is whole
 days, such as `90d`, or a duration, such as `2160h`; left out, it is 90
-days, and it is at least `7d` and at most 100 years (`humagen config check`
+days, and it is at least `7d` and at most 100 years (`humagenctl config check`
 refuses less or more). At start and every hour after, Humagen drops each
 message settled longer ago than that, with everything recorded about it:
 its outcomes, who read or hid it, and where a client posted it. What is open or snoozed is never dropped, nor a
@@ -2056,23 +2057,23 @@ wait to be labelled leaves them unlabelled.
 
 ## Deploying it
 
-`humagen deploy` takes the same documents anywhere, so nobody writes compose files
+`humagenctl deploy` takes the same documents anywhere, so nobody writes compose files
 or Helm values by hand:
 
-| `deploy.kind` | What `humagen deploy` does |
+| `deploy.kind` | What `humagenctl deploy` does |
 |---------------|-------------------------|
-| `local` (the default) | `humagen start` on this machine |
+| `local` (the default) | `humagenctl start` on this machine |
 | `compose` | writes a Docker Compose project (Humagen, and Postgres when asked) and brings it up. Sign-in that only answers on loopback runs on the host's network, so it stays on this machine |
 | `kubernetes` | installs the Helm chart Humagen carries, with the spec as its values, into the cluster the block names |
 
-`humagen deploy -o DIR` writes the project or the chart and values and stops, for
+`humagenctl deploy -o DIR` writes the project or the chart and values and stops, for
 review or for GitOps (the Flux example in `deploy/flux` applies the same
 chart). A secret never lands in a written file: an `env:` reference is passed
 from the deploying shell's environment, and a `keychain:` or `op://` one is
 read on this machine and handed to the target as a variable the written spec
 references. The `kubernetes` block's `values` are merged over the chart
 values Humagen derives, but may not set `system` or `platforms`: those are the
-spec's documents, whose references `humagen deploy` carries and checks, so set
+spec's documents, whose references `humagenctl deploy` carries and checks, so set
 them there.
 
 That is for the spec's own references. A person's reference
@@ -2081,13 +2082,13 @@ when a run uses it, so there is nothing to read or pass when deploying:
 
 - A `keychain:` or `op://` start in `person_refs` names this machine's
   keychain or the 1Password account it signed in to, which a container cannot
-  reach. `humagen deploy` refuses one for `compose` and `kubernetes`, naming the
+  reach. `humagenctl deploy` refuses one for `compose` and `kubernetes`, naming the
   entry. For those targets list an `env:` start instead, let people store
   their credential with Humagen (`workspace.person_credentials.values: true`), or
   deploy `local`.
 - An `env:` start names one variable per person and tool
   (`env:HUMAGEN_PERSON_{subject}_` holds Ana's `HUMAGEN_PERSON_ANA_ISSUES`), which
-  nobody knows when deploying, so `humagen deploy` does not pass them, and says
+  nobody knows when deploying, so `humagenctl deploy` does not pass them, and says
   so in what it prints and in the file it writes. Set each in the target:
   for `compose` in the Humagen service's environment, for example in a
   `compose.override.yaml` beside the `compose.yaml` it writes, and for

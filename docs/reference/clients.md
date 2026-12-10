@@ -205,7 +205,7 @@ without knowing its value. So a reference is default deny: a variable is read
 for a workspace only if the operator gave that exact name to that workspace.
 
 ```sh
-humagen serve -secret-refs 'acme=HUMAGEN_SLACK_TOKEN_DOCS,HUMAGEN_SLACK_SECRET_DOCS;globex=HUMAGEN_GH_GLOBEX'
+humagenctl serve -secret-refs 'acme=HUMAGEN_SLACK_TOKEN_DOCS,HUMAGEN_SLACK_SECRET_DOCS;globex=HUMAGEN_GH_GLOBEX'
 ```
 
 | Rule | Detail |

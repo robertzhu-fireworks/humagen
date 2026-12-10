@@ -18,7 +18,7 @@ Set a provider key in the shell (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or
 `GOOGLE_API_KEY`; each agent tries them in that order) and start the example:
 
 ```sh
-humagen start -f examples/travel-refund/humagen.yaml
+humagenctl start -f examples/travel-refund/humagen.yaml
 ```
 
 In another terminal, put the records into a new conversation with the files
@@ -101,7 +101,7 @@ anything else was written under `out/`.
 
 ## What was checked, and what was not
 
-The native profile starts and passes `humagen config check`; it has
+The native profile starts and passes `humagenctl config check`; it has
 not been run with a live model. `web_fetch` returns at most 40,000 characters
 of a page, so a long regulation comes back cut: rerun the prompts and the
 checker before relying on it.
