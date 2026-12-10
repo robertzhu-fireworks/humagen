@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.271.0 -->
+## 0.271.0 (2026-12-10)
+
+### Features
+
+- **coding**: open approved draft PRs from sessions (#804) ([449c027](https://github.com/urmzd/humagen/commit/449c027d2146893fe1084a741508535ec7346fe5))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.270.4...v0.271.0)
+
+
 <!-- sr:release 0.270.4 -->
 ## 0.270.4 (2026-12-10)
 
