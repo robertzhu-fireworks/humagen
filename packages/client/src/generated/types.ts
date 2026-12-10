@@ -1616,6 +1616,8 @@ export interface RunOutcome {
   summary: string;
   decisions?: string[];
   next_action?: string;
+  /** Further follow-ups the agent proposes, each one line. A project lists them, after next_action, as its action items. */
+  next_actions?: string[];
 }
 
 export interface SourceDependency {
@@ -2066,6 +2068,8 @@ export interface ProjectActionItem {
   state?: string;
   run_status?: string;
   can_start: boolean;
+  /** The agent proposed it among further follow-ups (`next_actions`), beside the next action it recorded. */
+  proposed?: boolean;
 }
 
 export interface ProjectActionItems {
@@ -7964,6 +7968,7 @@ export interface PutMessageReactionBody {
 
 export interface AssignProjectActionItemBody {
   agent: string;
+  item?: string;
 }
 
 export interface DiscoverWorkspaceResponse {

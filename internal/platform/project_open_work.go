@@ -105,16 +105,21 @@ func (p *Platform) openActions(scope changesScope, where func(string) string) []
 	for _, id := range ids {
 		t, list := shown[id], turns[id]
 		for i := len(list) - 1; i >= 0; i-- {
-			item, ok := actionOf(p.ShownRun(scope.tenant, list[i]))
-			if !ok || seen[item.ID] {
-				continue
+			for _, item := range actionsOf(p.ShownRun(scope.tenant, list[i])) {
+				if seen[item.ID] {
+					continue
+				}
+				seen[item.ID] = true
+				if _, held, err := p.Operations.Assignment(scope.tenant, item.ID); err != nil || held {
+					continue
+				}
+				what := "the next action"
+				if item.Proposed {
+					what = "a proposed next action"
+				}
+				text := row("%s #%s: %q, %s in %q, not started", where(t.Project), t.Channel, item.Text, what, t.Title)
+				out = append(out, changeRow{list[i].UpdatedAt, text})
 			}
-			seen[item.ID] = true
-			if _, held, err := p.Operations.Assignment(scope.tenant, item.ID); err != nil || held {
-				continue
-			}
-			text := row("%s #%s: %q, the next action in %q, not started", where(t.Project), t.Channel, item.Text, t.Title)
-			out = append(out, changeRow{list[i].UpdatedAt, text})
 		}
 	}
 	return out

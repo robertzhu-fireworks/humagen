@@ -744,6 +744,7 @@ const maxOutcomeDecisions = 20
 func outcomeParams() saigetypes.ParameterSchema {
 	params := schema([]string{"kind", "summary"}, map[string]string{"kind": "recommendation, decision or update", "summary": "Result summary, up to 4000 bytes", "next_action": "Next action, up to 2000 bytes"})
 	params.Properties["decisions"] = saigetypes.PropertyDef{Type: saigetypes.SchemaArray, Description: fmt.Sprintf("At most %d decisions, each up to 1000 bytes", maxOutcomeDecisions), Items: &saigetypes.PropertyDef{Type: saigetypes.SchemaString}}
+	params.Properties["next_actions"] = saigetypes.PropertyDef{Type: saigetypes.SchemaArray, Description: fmt.Sprintf("Further follow-ups you propose, at most %d, each one line of up to 300 bytes. In a project they are listed as its action items for a person to start or leave", runs.MaxNextActions), Items: &saigetypes.PropertyDef{Type: saigetypes.SchemaString}}
 	return params
 }
 
@@ -785,6 +786,35 @@ func outcomeDecisions(v any) ([]string, error) {
 		var out []string
 		if len(d) > 22000 || json.Unmarshal([]byte(d), &out) != nil {
 			return nil, bad
+		}
+		return out, nil
+	}
+	return nil, bad
+}
+
+// outcomeLines reads an array of strings record_outcome takes, such as
+// next_actions: absent or null is none. runs.Outcome.Validate bounds each.
+func outcomeLines(v any, most int, name string) ([]string, error) {
+	bad := fmt.Errorf("outcome: %s must be an array of at most %d strings", name, most)
+	switch d := v.(type) {
+	case nil:
+		return nil, nil
+	case []string:
+		if len(d) > most {
+			return nil, bad
+		}
+		return d, nil
+	case []any:
+		if len(d) > most {
+			return nil, bad
+		}
+		out := make([]string, 0, len(d))
+		for _, each := range d {
+			s, ok := each.(string)
+			if !ok {
+				return nil, bad
+			}
+			out = append(out, s)
 		}
 		return out, nil
 	}
@@ -897,6 +927,9 @@ func (p *Platform) fileTool(name string, req runtime.Request, action func(event.
 					return "", err
 				}
 				outcome.Decisions = decisions
+				if outcome.NextActions, err = outcomeLines(args["next_actions"], runs.MaxNextActions, "next_actions"); err != nil {
+					return "", err
+				}
 				if err := outcome.Validate(); err != nil {
 					return "", err
 				}

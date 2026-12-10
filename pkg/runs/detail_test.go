@@ -3,6 +3,7 @@ package runs
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -59,5 +60,24 @@ func TestOutcomeAndEvidenceProjectionIsBoundedAndTenantConfined(t *testing.T) {
 	got, _ := index.Get("acme", "r1")
 	if got.Outcome != nil || len(got.Citations) != MaxCitations {
 		t.Fatalf("projection bounds: %+v", got)
+	}
+}
+
+// An outcome proposes at most 8 further next actions, each one line of at
+// most 300 bytes.
+func TestOutcomeNextActionsAreBoundedLines(t *testing.T) {
+	ok := Outcome{Kind: "update", Summary: "Done.", NextActions: []string{"Send it.", "Book it."}}
+	if err := ok.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range [][]string{
+		{"one\ntwo"},
+		{""},
+		{strings.Repeat("x", 301)},
+		{"1", "2", "3", "4", "5", "6", "7", "8", "9"},
+	} {
+		if err := (Outcome{Kind: "update", Summary: "Done.", NextActions: bad}).Validate(); err == nil {
+			t.Errorf("%q was taken", bad)
+		}
 	}
 }

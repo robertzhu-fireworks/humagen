@@ -2,6 +2,7 @@ package platform_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -19,7 +20,7 @@ import (
 // nextAction records a completed run in a new conversation of a project
 // whose outcome names a next action, as record_outcome does, and returns
 // the conversation.
-func nextAction(t *testing.T, p *platform.Platform, project, id string, visibility threads.Visibility, text string) string {
+func nextAction(t *testing.T, p *platform.Platform, project, id string, visibility threads.Visibility, text string, proposed ...string) string {
 	t.Helper()
 	at := time.Now()
 	th, _, err := p.Threads.Start(tenant, threads.Thread{Project: project, Channel: "general", Title: id, Visibility: visibility},
@@ -34,7 +35,7 @@ func nextAction(t *testing.T, p *platform.Platform, project, id string, visibili
 	if err := p.Runs.Record(id, tag, 1); err != nil {
 		t.Fatal(err)
 	}
-	outcome, _ := json.Marshal(runs.Outcome{Kind: "update", Summary: "Reviewed.", NextAction: text})
+	outcome, _ := json.Marshal(runs.Outcome{Kind: "update", Summary: "Reviewed.", NextAction: text, NextActions: proposed})
 	p.Runs.Observe(event.Envelope{Tenant: tenant, Run: id, Type: event.TypeAction, Time: at, Data: event.Action{Name: platform.ToolOutcome, Data: outcome}})
 	p.Runs.End(tenant, id, runs.Completed, "Reviewed.", "", at.Add(time.Second))
 	return th.ID
@@ -118,5 +119,36 @@ func TestProjectChangesOpensWithTheOpenWork(t *testing.T) {
 		if strings.Contains(section, never) {
 			t.Errorf("the open work carries %q:\n%s", never, section)
 		}
+	}
+}
+
+// The further follow-ups an outcome proposes are action items too, after its
+// next action and marked proposed, each once; one is started by its id, and
+// the run's next action stays the one started without an id.
+func TestProposedNextActionsAreActionItems(t *testing.T) {
+	p := start(t, call.Limits{})
+	project(t, p, "Field")
+	nextAction(t, p, "Field", "venue", threads.Shared, "Book the venue.", "Send the invitations.", "Book the venue.", "Order the badges.")
+	items, err := p.ProjectActions(admin, "Field", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	badges := ""
+	for _, item := range items.Items {
+		got = append(got, fmt.Sprintf("%s %v", item.Text, item.Proposed))
+		if item.Text == "Order the badges." {
+			badges = item.ID
+		}
+	}
+	if strings.Join(got, "; ") != "Book the venue. false; Send the invitations. true; Order the badges. true" {
+		t.Fatalf("the action items = %v", got)
+	}
+	started, err := p.StartProjectAction(t.Context(), admin, "Field", "venue", badges, "helper")
+	if err != nil || started.ID != badges || started.Text != "Order the badges." {
+		t.Fatalf("starting the badges = %+v, %v", started, err)
+	}
+	if _, err := p.StartProjectAction(t.Context(), admin, "Field", "venue", "project-action-nope", "helper"); err == nil {
+		t.Fatal("an item the run never recorded was started")
 	}
 }

@@ -5615,6 +5615,9 @@ paths:
               required: [agent]
               properties:
                 agent: {type: string}
+                item:
+                  description: Which of the run's action items, by its id. Left out, the run's next action.
+                  type: string
       responses:
         "200":
           description: Action item with its assignment state.
@@ -15843,6 +15846,11 @@ components:
         summary: {type: string, minLength: 1, maxLength: 4000}
         decisions: {type: array, maxItems: 20, items: {type: string, maxLength: 1000}}
         next_action: {type: string, maxLength: 2000}
+        next_actions:
+          description: Further follow-ups the agent proposes, each one line. A project lists them, after next_action, as its action items.
+          type: array
+          maxItems: 8
+          items: {type: string, maxLength: 300}
     SourceDependency:
       type: object
       required: [id, title, relation]
@@ -16567,6 +16575,9 @@ components:
         state: {type: string}
         run_status: {type: string}
         can_start: {type: boolean}
+        proposed:
+          description: The agent proposed it among further follow-ups (`next_actions`), beside the next action it recorded.
+          type: boolean
     ProjectActionItems:
       type: object
       required: [items, next]
