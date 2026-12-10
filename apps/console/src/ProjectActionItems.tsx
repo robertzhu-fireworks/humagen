@@ -45,7 +45,8 @@ function statusOf(item: ProjectActionItem) {
     case "accepted":
       return words.status.ready;
     default:
-      return words.status.open;
+      // Not started: one its agent proposed among further follow-ups says so.
+      return item.proposed ? words.status.proposed : words.status.open;
   }
 }
 
@@ -97,7 +98,8 @@ function AssignAction({
         call<ProjectActionItem>(
           "POST",
           `${actionItemsPath(project)}/${encodeURIComponent(item.source_run)}/assign`,
-          { agent },
+          // The run's item by its id: a run can record several.
+          { agent, item: item.id },
         )
           .then(onStarted)
           .catch((error) => {

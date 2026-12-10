@@ -5423,6 +5423,8 @@ export const defaultCopy = {
       completed: "Results",
       status: {
         open: "Open",
+        /** An item the agent proposed beside its next action (record_outcome's next_actions). */
+        proposed: "Proposed",
         ready: "Ready to start",
         active: "In progress",
         waiting: "Needs input",
