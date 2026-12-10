@@ -24,9 +24,18 @@ import (
 
 type draftGitHub struct {
 	*github.Fake
-	writes int
-	ref    github.Ref
-	draft  transport.DraftPullRequest
+	afterReadBase func()
+	writes        int
+	ref           github.Ref
+	draft         transport.DraftPullRequest
+}
+
+func (d *draftGitHub) ReadDefaultBranch(ctx context.Context, ref github.Ref) (transport.RepositoryBase, error) {
+	base, err := d.Fake.ReadDefaultBranch(ctx, ref)
+	if d.afterReadBase != nil {
+		d.afterReadBase()
+	}
+	return base, err
 }
 
 func (d *draftGitHub) InstallationRepositories(context.Context, int) ([]string, error) {
@@ -211,5 +220,14 @@ func testSlackDraftReceipt(t *testing.T, p *Platform, run runs.Run, owner string
 	args["changes"] = `{"message":"other","files":[{"path":"another","content":"changed"}]}`
 	if _, err = p.githubDraftTool(req).Execute(call, args); !errors.Is(err, operations.ErrDenied) || peer.writes != 1 {
 		t.Fatal("unapproved file changes published")
+	}
+	peer.afterReadBase = func() {
+		c.Capabilities.Actions = nil
+		if _, err := p.Clients.Update(run.Tenant, c, p.now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if data, err := p.slackDraftBaseTool(req).Execute(ctx, map[string]any{"repository": repo}); err == nil || data != "" {
+		t.Fatalf("metadata escaped a revoked repository grant: %q, %v", data, err)
 	}
 }
