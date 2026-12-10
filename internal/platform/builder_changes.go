@@ -250,7 +250,7 @@ func (p *Platform) builderRecordEvalTool(req runtime.Request) types.Tool {
 				Error  string
 			}
 			if err := json.Unmarshal([]byte(raw), &edit); err != nil {
-				return "", err
+				return "", fmt.Errorf("%w: fork needs a call number at, a result and an optional error", evals.ErrInvalid)
 			}
 			if edit.Result == nil {
 				return "", fmt.Errorf("%w: fork needs a result", evals.ErrInvalid)
@@ -264,7 +264,7 @@ func (p *Platform) builderRecordEvalTool(req runtime.Request) types.Tool {
 		if args["inspect_at"] != nil {
 			at, err := strconv.Atoi(numArg(args, "inspect_at"))
 			if err != nil {
-				return "", err
+				return "", fmt.Errorf("%w: inspect_at must be a call number", evals.ErrInvalid)
 			}
 			snapshot, err := c.Trace.History(at)
 			if err != nil {

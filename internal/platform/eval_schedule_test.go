@@ -85,7 +85,9 @@ func TestCandidateToolReplayUsesRecordedResultsWithoutLiveTools(t *testing.T) {
 // platform takes when a deployment runs turns on a host runtime, and through
 // Case.Run, the path the CLI's trace run takes. The host runtime brings its
 // own models and tools, so a fork must never reach it: only the isolated
-// replay gives the model the recorded prefix, which ends at the edit.
+// replay gives the model the recorded prefix, which ends at the edit. The
+// recorded tools look the same on both paths; the hosted path also offers the
+// agent's other granted tools, and a call to one fails closed.
 func TestHostedForkReplaysAsTheLocalCaseRuns(t *testing.T) {
 	fixture := func() *agenttest.ScriptedProvider {
 		return &agenttest.ScriptedProvider{Responses: [][]types.Delta{agenttest.TextResponse("finished")}}
@@ -148,8 +150,20 @@ func TestHostedForkReplaysAsTheLocalCaseRuns(t *testing.T) {
 		if !reflect.DeepEqual(h[i].Messages, l[i].Messages) {
 			t.Fatalf("request %d messages: hosted %+v, local %+v", i, h[i].Messages, l[i].Messages)
 		}
-		if tools := byName(h[i].Tools); len(tools) == 0 || !reflect.DeepEqual(tools, byName(l[i].Tools)) {
-			t.Fatalf("request %d tools: hosted %+v, local %+v", i, h[i].Tools, l[i].Tools)
+		hostedTools, localTools := byName(h[i].Tools), byName(l[i].Tools)
+		var shared, extra []types.ToolDef
+		for _, def := range hostedTools {
+			if slices.ContainsFunc(localTools, func(d types.ToolDef) bool { return d.Name == def.Name }) {
+				shared = append(shared, def)
+			} else {
+				extra = append(extra, def)
+			}
+		}
+		if len(localTools) == 0 || !reflect.DeepEqual(shared, localTools) {
+			t.Fatalf("request %d recorded tools: hosted %+v, local %+v", i, hostedTools, localTools)
+		}
+		if len(extra) != 1 || extra[0].Name != "search" {
+			t.Fatalf("request %d: hosted offers %+v besides the recorded tools, want the granted search", i, extra)
 		}
 	}
 	// The fork discards the call after the edit, so the model sees only the edit.
