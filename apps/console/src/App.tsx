@@ -313,10 +313,7 @@ function Console({
 }) {
   const can = useCallback((p: string) => me.permissions.includes(p), [me]);
   const [route, go] = useRoute();
-  // The next steps the reader dismissed on Home, kept with their marks.
-  const { marks: ownMarks, dismissStep } = useMarks(
-    me.principal.kind === "user" && me.permissions.includes("runs:read"),
-  );
+  const { marks: ownMarks, dismissStep } = useMarks(can("runs:read"));
   // The workspace lists the page on view shows (shellLists.ts): read when a
   // page that shows them opens, and kept current only while one is open.
   const listKey = [...shellLists(route)].sort().join(",");

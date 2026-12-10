@@ -521,7 +521,7 @@ export interface Marks {
   archived: string[];
   read: Record<string, string>;
   tips: string[];
-  /** The next steps they dismissed on Home, by the run that proposed each. */
+  /** Home next steps dismissed, by run. */
   steps?: string[];
   /** When they first marked anything. A conversation unchanged since reads as read. */
   since?: string;
@@ -879,7 +879,7 @@ export interface Preferences {
   muted: string[];
   /** Their time zone was saved, by them or from their browser at first sign-in. */
   timezone_set?: boolean;
-  /** Kinds of suggestion kept from their Alerts: muted after three dismissals, turned on in Notifications. */
+  /** Suggestion kinds muted after three dismissals. */
   muted_suggestions?: string[];
 }
 
@@ -1742,7 +1742,7 @@ export const api = {
       pinned?: string[];
       pinned_projects?: string[];
       muted?: string[];
-      /** Replaces the muted kinds of suggestion; a kind left out is turned on. */
+      /** A kind left out is turned on. */
       muted_suggestions?: string[];
       personal?: PersonalPreferences;
       /** The browser's IANA zone, saved only while the person has set none (`timezone_set`). */
@@ -2809,7 +2809,7 @@ export const coworking = {
     call<Marks>("PATCH", `${threadPath(id)}/marks`, mark),
   /** Dismisses a one-time tip for the caller. */
   dismissTip: (name: string) => call<Marks>("POST", "/api/marks/tips", { name }),
-  /** Dismisses a next step on the caller's Home, by the run that proposed it. */
+  /** Dismisses a Home next step by its run. */
   dismissStep: (run: string) => call<Marks>("POST", "/api/marks/steps", { run }),
   /** Archives a conversation: hidden now, queued for an admin to delete in 30 days, or at once with deleteNow. */
   archive: (id: string, deleteNow = false) =>

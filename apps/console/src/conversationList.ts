@@ -39,7 +39,7 @@ export function rowSource(t: Pick<ThreadSummary, "origin" | "source">): RowSourc
 export const GROUP_ROWS = 5;
 
 /** No marks yet: nothing is unread. */
-export const NO_MARKS: Marks = { archived: [], read: {}, tips: [], steps: [] };
+export const NO_MARKS: Marks = { archived: [], read: {}, tips: [] };
 
 /**
  * Whether an agent said something in a conversation since its reader last

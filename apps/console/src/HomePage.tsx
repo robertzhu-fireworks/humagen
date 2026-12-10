@@ -24,11 +24,7 @@ const URGENCY_TINT: Partial<Record<string, string>> = {
 
 export type HomeSuggestion = { thread: string; run: string; summary: string; action: string };
 
-/**
- * Use the latest coordinator reply in each of the reader's own conversations.
- * A step the reader dismissed (by its run) is left out, and an older reply in
- * its conversation does not take its place: a newer reply proposes one anew.
- */
+/** Use the latest coordinator reply in each of the reader's own conversations but dismissed ones. */
 export function coordinatorSuggestions(
   runs: readonly Run[],
   coordinator: string,
@@ -66,7 +62,6 @@ function SuggestedActions({
 }: {
   suggestions: readonly HomeSuggestion[];
   onDraft: (suggestion: HomeSuggestion) => void;
-  /** Leaves the step out for the reader, from its ⋯. */
   onDismiss?: (suggestion: HomeSuggestion) => void;
 }) {
   const first = suggestions[0];
@@ -151,7 +146,6 @@ export function HomePage({
   below?: ReactNode;
   suggestions?: readonly HomeSuggestion[];
   onSuggestion?: (suggestion: HomeSuggestion) => void;
-  /** Dismisses a next step for the reader, from its ⋯. */
   onDismissSuggestion?: (suggestion: HomeSuggestion) => void;
   children: ReactNode;
 }) {

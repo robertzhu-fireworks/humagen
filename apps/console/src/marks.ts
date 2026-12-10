@@ -134,14 +134,8 @@ export function useMarks(enabled: boolean) {
   );
   const dismissStep = useCallback(
     (run: string) => {
-      setMarks((m) => {
-        const steps = m.steps ?? [];
-        return steps.includes(run) ? m : { ...m, steps: [...steps, run] };
-      });
-      coworking
-        .dismissStep(run)
-        .then(keep)
-        .catch(() => {});
+      setMarks((m) => ({ ...m, steps: [...(m.steps ?? []), run] }));
+      coworking.dismissStep(run).then(keep, () => {});
     },
     [keep],
   );
