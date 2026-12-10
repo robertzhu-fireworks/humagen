@@ -192,7 +192,11 @@ export type HistorySource = "all" | "chat" | "github" | "slack" | "scheduled" | 
 /** What History keeps by what a conversation is doing. */
 export type HistoryStatus = "needs" | "running" | "failed";
 export type CustomizeSection = "agents" | "skills" | "connections" | "tools";
-export type SessionStatus = "working" | "waiting" | "done" | "failed" | "stopped";
+/**
+ * A session state the Sessions list filters by. `needs` is a waiting session
+ * whose question is the reader's to answer (`waiting_on_you`).
+ */
+export type SessionStatus = "working" | "waiting" | "done" | "failed" | "stopped" | "needs";
 /** Where a session started, as the Sessions list filters it. */
 export const SESSION_PLACES = ["slack", "github", "schedule", "console"] as const;
 export type SessionPlaceFilter = (typeof SESSION_PLACES)[number];
@@ -844,6 +848,7 @@ function read(pathname: string, search: string): Route {
         workspaceSection: oneOf(q.get("workspaceSection"), WORKSPACE_SECTIONS),
         sandbox: queryText(q, "sandbox", 512),
         scratchpad: queryText(q, "scratchpad", 512),
+            "needs",
         memoryRun: queryText(q, "memoryRun", 512),
         tabs: q.get("tabs")?.split(",").map(dec),
         active: queryText(q, "active", 512),

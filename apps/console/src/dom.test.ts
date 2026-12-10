@@ -24,6 +24,7 @@ await loadTests([
   "/src/title-card.dom.test.tsx",
   "/src/composer-overlay.dom.test.tsx",
   "/src/active-runs.dom.test.tsx",
+  "/src/supervision.dom.test.tsx",
   "/src/pane-menu.dom.test.tsx",
   "/src/bigquery-connection.dom.test.tsx",
   "/src/transcript.dom.test.tsx",

@@ -75,6 +75,7 @@ import { href, type Route, type Page as RoutePage } from "./route.ts";
 import type { BulkSessionAction } from "./SessionBulkControls.tsx";
 import { type Alert, holdsAnAlertOnly, openAlert, orderAlerts } from "./sessionCenter.ts";
 import { useSessionSelection } from "./sessionSelection.ts";
+import { StopMark, useSessionStops } from "./sessionStops.tsx";
 import { Avatar, workspaceSettingsRoute } from "./settingsLinks.tsx";
 import {
   applySidebarWidth,
@@ -431,6 +432,8 @@ function TaskRow({
   onRename,
   onArchive,
   onDelete,
+  onStop,
+  stopping = false,
   bulk,
   flash = null,
 }: {
@@ -455,6 +458,10 @@ function TaskRow({
   onArchive?: (on: boolean) => void;
   /** Asks an admin to delete it. */
   onDelete?: () => void;
+  /** Stops the work going in it, and in its child sessions. */
+  onStop?: () => void;
+  /** Its Stop was asked and the list still has work going in it. */
+  stopping?: boolean;
   bulk?: {
     active: boolean;
     checked: boolean;
@@ -472,7 +479,11 @@ function TaskRow({
   const actions = useRef<HTMLDivElement>(null);
   const trigger = () =>
     actions.current?.querySelector<HTMLButtonElement>("[data-row-menu] button") ?? null;
-  const hasMenu = onPin || onRename || onArchive || onDelete;
+  const hasMenu = onPin || onRename || onArchive || onDelete || onStop;
+  // It waits on the reader: the row says so in words, as a Pill, in place of the dot.
+  const needsYou =
+    state?.tone === "warn" &&
+    (state.kind === "approval" || state.kind === "question" || state.kind === "waiting");
   const save = (next: string) => {
     setRenaming(false);
     const t = next.trim();
@@ -568,16 +579,23 @@ function TaskRow({
             className="flex h-4 min-w-0 items-center gap-2 pr-7 text-aui-2xs text-aui-muted tabular-nums pointer-coarse:pr-10"
           >
             {ageText && <span className="shrink-0 whitespace-nowrap">{ageText}</span>}
+            {needsYou && (
+              <span data-needs-you aria-hidden className="inline-flex shrink-0">
+                <Pill size="compact" tone="warn">
+                  {defaultCopy.supervision.needsYou}
+                </Pill>
+              </span>
+            )}
             <SourceLabel source={source} />
           </span>
-          {(state || unread) && (
+          {((state && !needsYou) || unread) && (
             // The status sits in the menu button's column, centered under it, on the second line.
             <span
               data-row-status
               // Centered under the ⋯ button, which is 28px on a mouse so the two never meet.
               className="absolute right-0.5 bottom-1.5 flex h-4 w-8 items-center justify-center pointer-coarse:bottom-2 pointer-coarse:w-11 [@media(pointer:fine)]:w-7"
             >
-              {state ? (
+              {state && !needsYou ? (
                 <RowStatusBadge state={state} />
               ) : (
                 <span
@@ -615,6 +633,14 @@ function TaskRow({
                 <RowMenu
                   pinned={pinned}
                   archived={archived}
+                  stopping={stopping}
+                  onStop={
+                    onStop &&
+                    (() => {
+                      close();
+                      onStop();
+                    })
+                  }
                   onPin={
                     onPin &&
                     (() => {
@@ -670,6 +696,8 @@ const menuItem =
 function RowMenu({
   pinned,
   archived,
+  stopping = false,
+  onStop,
   onPin,
   onRename,
   onArchive,
@@ -677,6 +705,8 @@ function RowMenu({
 }: {
   pinned: boolean;
   archived: boolean;
+  stopping?: boolean;
+  onStop?: () => void;
   onPin?: () => void;
   onRename?: () => void;
   onArchive?: () => void;
@@ -688,6 +718,14 @@ function RowMenu({
     root.current?.querySelector<HTMLButtonElement>("button")?.focus();
   }, [confirming]);
   const items = [
+    // Work going in it can be stopped from here; it reads Stopping until the list has none.
+    onStop && {
+      key: "s",
+      label: stopping ? defaultCopy.supervision.stopping : defaultCopy.supervision.stop,
+      icon: <StopMark />,
+      run: onStop,
+      disabled: stopping,
+    },
     onPin && { key: "p", label: pinned ? "Unpin" : "Pin", icon: <PinIcon size={15} />, run: onPin },
     onRename && { key: "r", label: "Rename", icon: <PencilIcon size={15} />, run: onRename },
     onArchive && {
@@ -739,7 +777,7 @@ function RowMenu({
       onKeyDown={(e) => {
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         const hit = items.find((i) => i.key === e.key.toLowerCase());
-        if (hit) {
+        if (hit && !("disabled" in hit && hit.disabled)) {
           e.preventDefault();
           hit.run();
         }
@@ -752,6 +790,7 @@ function RowMenu({
             type="button"
             role="menuitem"
             aria-keyshortcuts={i.key}
+            disabled={"disabled" in i && i.disabled}
             onClick={i.run}
             className={`${menuItem} ${i.danger ? "text-aui-bad" : ""}`}
           >
@@ -1245,6 +1284,19 @@ export function Sidebar({
   const known = new Map(
     [...threads, ...recents].filter((t) => !gone.has(t.id)).map((t) => [t.id, shown(t)]),
   );
+  // A session's Stop reads Stopping until its row, which the run ledger decides, has nothing live.
+  const going = (id: string) => (known.get(id)?.active ?? 0) > 0;
+  const stops = useSessionStops(going);
+  const stopRow = (t: ThreadSummary) => {
+    unsay();
+    stops.stop(t.id).catch((error) => {
+      setFlashed(t.id);
+      say(
+        defaultCopy.supervision.stopFailed(error instanceof Error ? error.message : String(error)),
+        true,
+      );
+    });
+  };
   const lists = partition(
     [...known.values()].sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
     pinned,
@@ -1305,7 +1357,8 @@ export function Sidebar({
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkOpened, setBulkOpened] = useState(false);
   const actInRecents: BulkSessionAction = async (action, id, destination) => {
-    if (action === "pin") await onPin(id, true);
+    if (action === "stop") await stops.stop(id);
+    else if (action === "pin") await onPin(id, true);
     else if (action === "move" && destination !== undefined) await coworking.move(id, destination);
     else if (action === "delete") {
       await coworking.archive(id, true);
@@ -1365,10 +1418,14 @@ export function Sidebar({
       current={isCurrent(t)}
       pinned={opts.pinned ?? false}
       archived={archivedSet.has(t.id)}
-      state={rowState(t, defaultCopy.sidebar.state, {
-        session: sessionMode,
-        alert: alertBySession.get(t.id),
-      })}
+      state={
+        stops.stopping(t.id)
+          ? { kind: "working", tone: "neutral", text: defaultCopy.supervision.stopping }
+          : rowState(t, defaultCopy.sidebar.state, {
+              session: sessionMode,
+              alert: alertBySession.get(t.id),
+            })
+      }
       unread={isUnread(t, marks)}
       ageText={defaultCopy.sidebar.movedAgo(age(t.updated_at, now))}
       to={href({ page: "conversation", id: t.id })}
@@ -1381,6 +1438,8 @@ export function Sidebar({
       onRename={can("runs:write") ? (title) => rename(t, title) : undefined}
       onArchive={canPin ? (on) => toggleArchive(t, on) : undefined}
       onDelete={can("runs:write") ? () => remove(t) : undefined}
+      onStop={can("runs:write") && t.active > 0 ? () => stopRow(t) : undefined}
+      stopping={stops.stopping(t.id)}
       bulk={
         opts.selectable
           ? {
@@ -1708,6 +1767,7 @@ export function Sidebar({
                         setBulkBusy(busy);
                       }}
                       act={actInRecents}
+                      live={going}
                     />
                   </Suspense>
                 </div>

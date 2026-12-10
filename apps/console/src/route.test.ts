@@ -267,6 +267,9 @@ test("canonical sessions and alerts retain filters and anchors", () => {
   const routes: Route[] = [
     { page: "sessions" },
     { page: "sessions", q: "code review", project: "a b", agent: "reviewer", status: "waiting" },
+    // What waits on the reader, and what was stopped, are filters of their own.
+    { page: "sessions", status: "needs" },
+    { page: "sessions", status: "stopped" },
     { page: "alerts" },
     { page: "alerts", tab: "watching" },
     {

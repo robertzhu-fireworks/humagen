@@ -2,7 +2,7 @@ import { defaultCopy } from "@humagen/components";
 import { useEffect, useRef, useState } from "react";
 import { coworking, type ProjectView } from "./api.ts";
 import { agentShown } from "./branding.ts";
-import { AgentCell, FilterSelect, StatusDot } from "./cards.tsx";
+import { AgentCell, FilterSelect } from "./cards.tsx";
 import { type Column, DataTable } from "./DataTable.tsx";
 import { useMarks } from "./marks.ts";
 import { type ProjectRef, readableProject } from "./projects.ts";
@@ -20,6 +20,8 @@ import {
   sessionSource,
 } from "./sessionCenter.ts";
 import { useSessionSelection } from "./sessionSelection.ts";
+import { needsYou, SessionRowMenu, SessionStatus, sessionLive } from "./sessionStatus.tsx";
+import { useSessionStops } from "./sessionStops.tsx";
 import { sessionSourceLink } from "./sourceLink.ts";
 import { referenceOf } from "./trace.ts";
 import {
@@ -35,6 +37,7 @@ import {
 
 const places = defaultCopy.places;
 const selectWords = defaultCopy.sessionSelection;
+const supervision = defaultCopy.supervision;
 
 /** Where a root session started, as the place filter names it. */
 export function placeOfSession(s: AgentSessionSummary): SessionPlaceFilter | undefined {
@@ -58,7 +61,7 @@ export function placeOfSession(s: AgentSessionSummary): SessionPlaceFilter | und
 
 const failure = (error: unknown) =>
   error instanceof Error ? error.message : "This could not be loaded. Try again.";
-type SessionState = "working" | "waiting" | "done" | "failed" | "stopped";
+type SessionState = "working" | "waiting" | "done" | "failed" | "stopped" | "needs";
 
 /**
  * Where a session started. A GitHub one links to its issue or pull request,
@@ -86,6 +89,7 @@ function sessionColumns(
   alerts: Alert[],
   projects: ProjectRef[],
   workspaceName?: string,
+  stopping: (id: string) => boolean = () => false,
 ): Column<AgentSessionSummary>[] {
   return [
     {
@@ -112,7 +116,10 @@ function sessionColumns(
       hide: "sm",
       cell: (s) => <AgentCell name={s.agent} shown={agentShown(s.agent)} />,
     },
-    { name: "Status", cell: (s) => <StatusDot status={s.status} /> },
+    {
+      name: "Status",
+      cell: (s) => <SessionStatus session={s} stopping={stopping(s.id)} />,
+    },
     {
       name: "Project",
       hide: "md",
@@ -155,7 +162,8 @@ export function SessionsPage({
   const filters = {
     roots: "true",
     mine: "true",
-    ...(route.status ? { status: route.status } : {}),
+    // What needs the reader is a waiting session whose question is theirs, read from its listing.
+    ...(route.status ? { status: route.status === "needs" ? "waiting" : route.status } : {}),
     ...(route.project ? { project: route.project } : {}),
     ...(route.agent ? { agent: route.agent } : {}),
     // An item's sessions are the ones rooted at its address.
@@ -210,7 +218,8 @@ export function SessionsPage({
       (!route.project || s.project === route.project) &&
       !holdsAnAlertOnly(s.conversation) &&
       (!route.q || `${s.title} ${s.agent}`.toLowerCase().includes(route.q.toLowerCase())) &&
-      (!route.place || placeOfSession(s) === route.place),
+      (!route.place || placeOfSession(s) === route.place) &&
+      (route.status !== "needs" || needsYou(s.conversation)),
   );
   shown.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   const bulkScope = JSON.stringify([key, route.q, route.place]);
@@ -218,8 +227,21 @@ export function SessionsPage({
     shown.map((s) => s.id),
     bulkScope,
   );
+  // A row's Stop reads Stopping until the listing, which the run ledger decides, has nothing live.
+  const live = (id: string) => {
+    const s = sessions?.find((row) => row.id === id);
+    return !!s && sessionLive(s);
+  };
+  const stops = useSessionStops(live);
+  const stopOne = (s: AgentSessionSummary) => {
+    setProblem(undefined);
+    stops
+      .stop(s.id)
+      .catch((e) => setProblem(supervision.stopFailed(e instanceof Error ? e.message : String(e))));
+  };
   const bulkAction: BulkSessionAction = async (action, id, destination) => {
-    if (action === "archive" || action === "restore") await archive(id, action === "archive");
+    if (action === "stop") await stops.stop(id);
+    else if (action === "archive" || action === "restore") await archive(id, action === "archive");
     else if (action === "pin" && onPin) await onPin(id, true);
     else if (action === "move" && destination !== undefined) {
       const moved = await coworking.move(id, destination);
@@ -245,10 +267,12 @@ export function SessionsPage({
           value={route.status ?? "any"}
           options={[
             { id: "any", label: "Any" },
+            { id: "needs", label: supervision.filters.needsYou },
             { id: "working", label: "Working" },
             { id: "waiting", label: "Waiting" },
             { id: "done", label: "Done" },
             { id: "failed", label: "Failed" },
+            { id: "stopped", label: supervision.filters.stopped },
           ]}
           onChange={(v) => go({ ...route, status: v === "any" ? undefined : v })}
         />
@@ -306,7 +330,7 @@ export function SessionsPage({
           </div>
         )}
       </div>
-      <Problem message={problem ?? null} />
+      <Problem message={problem ?? stops.problem ?? null} />
       <div className="sticky top-0 z-10 bg-aui-bg">
         <SessionBulkControls
           key={bulkScope}
@@ -321,6 +345,7 @@ export function SessionsPage({
           onComplete={bulk.complete}
           onBusy={setBulkBusy}
           act={bulkAction}
+          live={live}
         />
       </div>
       {!sessions && !problem ? (
@@ -330,7 +355,20 @@ export function SessionsPage({
           label="Sessions"
           rows={shown}
           rowKey={(s) => s.id}
-          columns={sessionColumns(alerts, projects, workspaceName)}
+          columns={sessionColumns(alerts, projects, workspaceName, stops.stopping)}
+          control={
+            canWrite
+              ? (s) =>
+                  sessionLive(s) ? (
+                    <SessionRowMenu
+                      title={s.title || agentShown(s.agent)}
+                      stopping={stops.stopping(s.id)}
+                      onStop={() => stopOne(s)}
+                    />
+                  ) : null
+              : undefined
+          }
+          controlLabel={supervision.stop}
           selection={{
             selected: (s) => bulk.picked.includes(s.id),
             header: (

@@ -143,10 +143,9 @@ test("Recent lists sessions newest first with their source, time, and compact st
     description: "Waiting for you",
   });
   assert.doesNotMatch(waiting.textContent ?? "", /Spring launch/);
-  assert.equal(
-    waiting.querySelector('[data-state="waiting"]')?.getAttribute("title"),
-    "Waiting for you",
-  );
+  // What waits on the reader says so in words: a Needs you Pill, in place of the dot.
+  assert.equal(waiting.querySelector("[data-needs-you]")?.textContent, "Needs you");
+  assert.equal(waiting.querySelector("[data-state]"), null);
   assert.equal(waiting.querySelector("[data-dot]"), null);
   assert.equal(
     list
@@ -272,14 +271,17 @@ test("status badges distinguish approvals, questions, failures, and running work
   });
   render(<Bar sessionMode />);
   const list = within(await screen.findByRole("list", { name: "Recents" }));
+  // What waits on the reader is a Needs you Pill in place of the dot; its details stay its description.
+  for (const [name, reason] of [
+    [/^Approve contract/, "Waiting for you: approve file_write"],
+    [/^Pick a scope/, "Waiting for you: Which repositories should I check?"],
+  ] as const) {
+    const row = await list.findByRole("link", { name, description: reason });
+    assert.equal(row.querySelector("[data-needs-you]")?.textContent, "Needs you");
+    assert.equal(row.querySelector("[data-state]"), null, "the Pill is its one status");
+    assert.ok(!row.textContent?.includes(reason), "the details stay out of the visible text");
+  }
   const statuses = [
-    [/^Approve contract/, "approval", "Waiting for you: approve file_write", "bg-aui-warn"],
-    [
-      /^Pick a scope/,
-      "question",
-      "Waiting for you: Which repositories should I check?",
-      "bg-aui-warn",
-    ],
     [/^Someone else's call/, "approval", "Waiting for approval: deploy", "bg-aui-muted/70"],
     [/^Broke/, "failed", "Failed: provider: rate limited (429)", "bg-aui-bad", true],
     [/^Deploying/, "working", "Working", "bg-aui-muted/70"],
@@ -624,11 +626,18 @@ test("a session waiting on someone else never reads as waiting for you, as the l
   assert.ok(far.pill?.classList.contains("bg-aui-muted/70"));
   assert.ok(!far.pill?.classList.contains("bg-aui-warn"));
   assert.equal(far.row.querySelector("[data-dot]"), null);
-  const ada = await badge(/^Ship the docs/, "Waiting for you: approve publish");
-  assert.ok(ada.pill?.classList.contains("bg-aui-warn"));
+  // Only the reader's own says Needs you, as a Pill in place of the dot.
+  const ada = await list.findByRole("link", {
+    name: /^Ship the docs/,
+    description: "Waiting for you: approve publish",
+  });
+  assert.equal(ada.querySelector("[data-needs-you]")?.textContent, "Needs you");
+  assert.equal(ada.querySelector("[data-state]"), null);
   for (const row of document.querySelectorAll("[data-thread-row]"))
-    if (!row.textContent?.startsWith("Ship the docs"))
+    if (!row.textContent?.startsWith("Ship the docs")) {
       assert.doesNotMatch(row.parentElement?.innerHTML ?? "", /Waiting for you/);
+      assert.equal(row.querySelector("[data-needs-you]"), null);
+    }
 });
 
 test("the row menu archives a session, and Archived brings it back", async () => {

@@ -1,0 +1,100 @@
+import { defaultCopy } from "@humagen/components";
+import type { ThreadSummary } from "./api.ts";
+import { Pill, StatusDot } from "./cards.tsx";
+import { rowState } from "./conversationList.ts";
+import type { AgentSessionSummary } from "./sessionCenter.ts";
+import { StopMark } from "./sessionStops.tsx";
+import { MoreMenu } from "./ui.tsx";
+
+/*
+ * How a session stands where it is listed, in words: whether it waits on the
+ * reader and for what, and whether its work is still going, so the list can
+ * offer Stop. The listing decides all of it, from the run ledger and the
+ * reader's own questions (`waiting_on_you`), never the console.
+ */
+
+const words = defaultCopy.supervision;
+
+/** It waits on the reader: one of its runs asks them something they may answer. */
+export function needsYou(t: Pick<ThreadSummary, "waiting" | "waiting_on_you">): boolean {
+  return (t.waiting ?? 0) > 0 && t.waiting_on_you === true;
+}
+
+/** Work in it is still going, a run working or waiting on a person, so Stop can end it. */
+export function sessionLive(s: Pick<AgentSessionSummary, "status" | "conversation">): boolean {
+  return s.status === "working" || s.status === "waiting" || s.conversation.active > 0;
+}
+
+/**
+ * A Sessions row's status. One that waits on the reader is a "Needs you"
+ * Pill with what it waits for, such as "approve plan.md"; one that waits on
+ * someone else says so with what for, beside a quiet dot; any other is the
+ * state's dot and word. A stop asked and not yet recorded reads Stopping.
+ */
+export function SessionStatus({
+  session,
+  stopping = false,
+}: {
+  session: AgentSessionSummary;
+  stopping?: boolean;
+}) {
+  const t = session.conversation;
+  if (stopping) return <StatusDot status="stopping" />;
+  if (needsYou(t)) {
+    const what = words.needsYouFor(t.waiting_for ?? "", t.waiting_kind);
+    return (
+      <span className="flex min-w-0 items-center gap-2" data-status="needs-you">
+        <Pill tone="warn">{words.needsYou}</Pill>
+        {what && (
+          <span className="min-w-0 truncate text-aui-muted text-aui-xs" title={what}>
+            {what}
+          </span>
+        )}
+      </span>
+    );
+  }
+  const waits =
+    (t.waiting ?? 0) > 0 ? rowState(t, defaultCopy.sidebar.state, { session: true }) : undefined;
+  if (waits)
+    return (
+      <span
+        className="flex min-w-0 items-center gap-2 text-aui-muted text-aui-xs"
+        data-status="waiting"
+      >
+        <span aria-hidden className="size-2 shrink-0 rounded-full bg-aui-muted/70" />
+        <span className="min-w-0 truncate" title={waits.text}>
+          {waits.text}
+        </span>
+      </span>
+    );
+  return <StatusDot status={session.status} />;
+}
+
+/**
+ * A listed session's ⋯ while its work goes, for a person who may stop it:
+ * Stop asks the session and its child sessions to stop. It reads Stopping,
+ * and cannot be pressed again, until the listing has no live run.
+ */
+export function SessionRowMenu({
+  title,
+  stopping,
+  onStop,
+}: {
+  title: string;
+  stopping: boolean;
+  onStop: () => void;
+}) {
+  return (
+    <MoreMenu
+      label={words.moreFor(title)}
+      items={[
+        {
+          label: stopping ? words.stopping : words.stop,
+          icon: <StopMark />,
+          disabled: stopping,
+          onSelect: onStop,
+        },
+      ]}
+    />
+  );
+}

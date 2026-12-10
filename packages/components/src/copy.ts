@@ -6242,6 +6242,8 @@ export const defaultCopy = {
         tools ? `${tools} ${tools === 1 ? "tool" : "tools"}` : "",
       ]
         .filter(Boolean)
+    /** A listed session's ⋯, by its title. */
+    moreFor: (title: string) => `More for ${title}`,
         .join(" · "),
     working: (time: string) => `Working ${time}`,
     /** How a response that did not finish ended, once, in plain words. */
