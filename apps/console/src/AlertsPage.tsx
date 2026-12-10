@@ -140,9 +140,12 @@ export function AlertsPage({
     ...(route.priority ? { priority: route.priority } : {}),
     ...(route.source ? { source: route.source } : {}),
   });
+  const mailboxOn = updates !== undefined;
   const refresh = useCallback(() => {
     const generation = ++request.current;
-    if (route.tab === "updates") return;
+    // Updates is the mailbox's, when this reader has one; otherwise the Open
+    // list stands in its place and is read.
+    if (route.tab === "updates" && mailboxOn) return;
     if (route.tab === "watching")
       api.alertRuleConfigs().then(
         (r) => {
@@ -164,7 +167,7 @@ export function AlertsPage({
           if (generation === request.current) setProblem(failure(e));
         },
       );
-  }, [key, route.tab]);
+  }, [key, route.tab, mailboxOn]);
   useEffect(() => {
     setRows(undefined);
     setSelected(new Set());
@@ -259,7 +262,7 @@ export function AlertsPage({
   const shown = (rows ?? []).filter((a) => !route.source || a.kind === route.source);
   const picked = shown.filter((a) => selected.has(a.id));
   const named = defaultCopy.attention.tabs;
-  const reads = updates !== undefined;
+  const reads = mailboxOn;
   const mailbox = reads && route.tab === "updates";
   // The Updates tab's count is the mailbox's own, never the sidebar's: read
   // here, and kept current by the mailbox while it is open.

@@ -352,6 +352,26 @@ test("on the Alerts tab, the Updates tab still says how many are unread, read fr
   assert.deepEqual(went.at(-1), { page: "alerts", tab: "updates" });
 });
 
+test("an Updates address for a reader with no mailbox reads the Alerts list in its place", async () => {
+  net = stubFetch({ "GET /api/alerts": () => ({ alerts: [] }) });
+  render(
+    <AlertsPage
+      route={{ page: "alerts", tab: "updates" }}
+      go={() => {}}
+      canWrite
+      onChanged={() => {}}
+      tick={0}
+      signal={0}
+    />,
+  );
+  await waitFor(() => assert.ok(net?.seen.some((r) => r.path.startsWith("/api/alerts"))));
+  const tabs = screen.getByRole("tablist", { name: defaultCopy.attention.tabs.label });
+  assert.equal(
+    within(tabs).getByRole("tab", { selected: true }).textContent?.replace(/\d/g, ""),
+    "Alerts",
+  );
+});
+
 test("People: Waiting lists who signed in holding no role, with the groups that grant one", async () => {
   net = stubFetch({
     "GET /api/people": (_, q) =>
