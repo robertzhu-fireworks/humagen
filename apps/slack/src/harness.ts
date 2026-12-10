@@ -62,7 +62,30 @@ export interface Call {
   args: Record<string, unknown>;
 }
 
-/** A Slack that answers every call and remembers it. */
+/** One change of an agent session's status, and the call that made it. */
+export interface SessionChange {
+  /** The session: `channel/thread`, or `channel/` for a whole code channel. */
+  session: string;
+  status: string;
+  by: string;
+}
+
+/**
+ * A Slack that answers every call and remembers it. It keeps what Slack
+ * keeps about agent sessions and streams (docs.slack.dev/ai/agent-sessions):
+ *
+ * - Three calls set a session's status: `agents.sessions.setStatus`,
+ *   `chat.startStream` (processing) and `chat.stopStream` (its
+ *   `session_status`, active when left out). `assistant.threads.setStatus`
+ *   reaches it through Slack's bridge: words set processing, "" sets active.
+ * - A stream Slack closed refuses appends and stops with
+ *   `message_not_in_streaming_state`: one whose time ran out (`expire`, or
+ *   10 minutes on `now` when a test gives the fake a clock, which also sets
+ *   the session active) or one a person stopped (`pressStop`).
+ * - A code channel (`codeChannels`) is one session: its status takes no
+ *   thread, and every stream in it belongs to that one session.
+ * - An append or a stop that names no message is refused.
+ */
 export class FakeSlack implements SlackApi {
   readonly calls: Call[] = [];
   readonly responses: { url: string; body: Record<string, unknown> }[] = [];
@@ -72,13 +95,104 @@ export class FakeSlack implements SlackApi {
   readonly replies = new Map<string, { ts: string; user?: string; text?: string }[]>();
   /** Who `users.info` says each Slack person is, by display name. */
   readonly users = new Map<string, string>();
+  /** Each change of a session's status, in order, whichever call made it. */
+  readonly sessionChanges: SessionChange[] = [];
+  /** Channels that are code channels: the whole channel is one session. */
+  readonly codeChannels = new Set<string>();
+  /** The clock streams age by. Without one, a stream's time never runs out on its own. */
+  now?: () => number;
+  private readonly sessions = new Map<string, string>();
+  /** Every stream opened, by its message, and whether Slack still takes appends to it. */
+  private readonly streams = new Map<
+    string,
+    { session: string; open: boolean; openedAt: number }
+  >();
+
+  /** A session's key: its thread, or the whole channel in a code channel. */
+  private where(channel: unknown, thread: unknown): string {
+    const c = String(channel);
+    if (this.codeChannels.has(c)) return `${c}/`;
+    return `${c}/${typeof thread === "string" ? thread : ""}`;
+  }
   private clock = 1_800_000_000;
+
+  private setSession(session: string, status: string, by: string) {
+    if (this.sessions.get(session) === status) return;
+    this.sessions.set(session, status);
+    this.sessionChanges.push({ session, status, by });
+  }
+
+  /** A session's status now, or undefined before anything set it. */
+  sessionOf(channel: string, threadTs?: string): string | undefined {
+    return this.sessions.get(this.where(channel, threadTs));
+  }
+
+  /** The streamed messages Slack still takes appends to. */
+  get openStreams(): string[] {
+    return [...this.streams].filter(([, s]) => s.open).map(([ts]) => ts);
+  }
+
+  /** A stream's time ran out: Slack keeps what it shows, refuses the rest, and sets the session active. */
+  expire(ts: string) {
+    const s = this.streams.get(ts);
+    if (!s?.open) return;
+    s.open = false;
+    this.setSession(s.session, "active", "timeout");
+  }
+
+  /**
+   * A person pressed Stop in a thread: Slack closes the app's open streams
+   * there and leaves the session's status to the app. The messages it
+   * closed are what `agent_session_stopped` names in `streaming_message_ts`.
+   */
+  pressStop(channel: string, threadTs?: string): string[] {
+    // A code channel's press names no thread: it covers every stream in the channel.
+    const at = (session: string) =>
+      threadTs === undefined
+        ? session.startsWith(`${channel}/`)
+        : session === this.where(channel, threadTs);
+    const closed: string[] = [];
+    for (const [ts, s] of this.streams) {
+      if (!s.open || !at(s.session)) continue;
+      s.open = false;
+      closed.push(ts);
+    }
+    return closed;
+  }
+
+  /** What Slack does to sessions and streams on a call it takes. */
+  private keep(method: string, args: Record<string, unknown>) {
+    if (method === "agents.sessions.setStatus") {
+      if (this.codeChannels.has(String(args.channel_id)) && args.thread_ts) {
+        throw new SlackError(method, "thread_ts_not_allowed");
+      }
+      this.setSession(this.where(args.channel_id, args.thread_ts), String(args.status), method);
+    } else if (method === "assistant.threads.setStatus") {
+      this.setSession(
+        this.where(args.channel_id, args.thread_ts),
+        args.status ? "processing" : "active",
+        method,
+      );
+    } else if (method === "chat.appendStream" || method === "chat.stopStream") {
+      if (!args.ts) throw new SlackError(method, "invalid_arguments");
+      const s = this.streams.get(String(args.ts));
+      // Slack ends a stream 10 minutes after it opened, however busy it was.
+      if (s?.open && this.now && this.now() - s.openedAt >= 10 * 60_000)
+        this.expire(String(args.ts));
+      if (s && !s.open) throw new SlackError(method, "message_not_in_streaming_state");
+      if (s && method === "chat.stopStream") {
+        s.open = false;
+        this.setSession(s.session, String(args.session_status ?? "active"), method);
+      }
+    }
+  }
 
   async call<T>(method: string, args: Record<string, unknown> = {}): Promise<T> {
     this.calls.push({ method, args });
     const fail = this.failing[method];
     const code = typeof fail === "function" ? fail(args) : fail;
     if (code) throw new SlackError(method, code);
+    this.keep(method, args);
     if (method === "conversations.replies") {
       return { ok: true, messages: this.replies.get(`${args.channel}/${args.ts}`) ?? [] } as T;
     }
@@ -91,7 +205,13 @@ export class FakeSlack implements SlackApi {
     if (method === "chat.startStream" || method === "chat.postMessage") {
       this.clock += 1;
       const channel = String(args.channel).startsWith("U") ? DM : args.channel;
-      return { ok: true, ts: `${this.clock}.000100`, channel } as T;
+      const ts = `${this.clock}.000100`;
+      if (method === "chat.startStream") {
+        const session = this.where(args.channel, args.thread_ts);
+        this.streams.set(ts, { session, open: true, openedAt: this.now?.() ?? 0 });
+        this.setSession(session, "processing", method);
+      }
+      return { ok: true, ts, channel } as T;
     }
     return { ok: true } as T;
   }
@@ -109,14 +229,12 @@ export class FakeSlack implements SlackApi {
     return this.calls.filter((c) => c.method === method).map((c) => c.args);
   }
 
-  /** Session statuses in the order they were set. */
+  /**
+   * Session statuses as a person sees them change, in order, whichever call
+   * changed them: each change once.
+   */
   get statuses(): string[] {
-    return this.of("agents.sessions.setStatus").map((a) => String(a.status));
-  }
-
-  /** Status lines above the reply box in the order they were set, "" for a clear. */
-  get lines(): string[] {
-    return this.of("assistant.threads.setStatus").map((a) => String(a.status));
+    return this.sessionChanges.map((c) => c.status);
   }
 
   /** Everything streamed as answer text, joined. */
@@ -1000,8 +1118,8 @@ export function world(
   const slack = from?.slack ?? new FakeSlack();
   const humagen = from?.humagen ?? new FakeHumagen();
   const logs: string[] = [];
-  const make = () =>
-    new App(slack, humagen, {
+  const make = () => {
+    const app = new App(slack, humagen, {
       team: TEAM,
       botUser: BOT,
       subject: SUBJECT,
@@ -1013,6 +1131,11 @@ export function world(
       log: (line) => logs.push(line),
       ...opts,
     });
+    // Slack closes the app's streams in the thread before it delivers the press, and names them.
+    const handle = app.handle.bind(app);
+    app.handle = (e: Envelope) => handle(stopsStreams(slack, e));
+    return app;
+  };
   return { slack, humagen, app: make(), logs, restart: make };
 }
 
@@ -1093,6 +1216,25 @@ export const stopPressed = (threadTs: string, channel = CHANNEL): Envelope =>
     team_id: TEAM,
     event: { type: "agent_session_stopped", channel, thread_ts: threadTs, user: USER },
   });
+
+/**
+ * A stop press as Slack delivers it: the streams it closed in that thread
+ * are closed in `slack` and named in `streaming_message_ts`. An envelope that
+ * names them already, or is no press, is passed on as it is.
+ */
+export function stopsStreams(slack: FakeSlack, e: Envelope): Envelope {
+  const event = (e.payload as { event?: Record<string, unknown> } | undefined)?.event;
+  if (event?.type !== "agent_session_stopped" || "streaming_message_ts" in event) return e;
+  const channel = String(event.channel ?? event.channel_id ?? "");
+  const thread = typeof event.thread_ts === "string" ? event.thread_ts : undefined;
+  return {
+    ...e,
+    payload: {
+      ...e.payload,
+      event: { ...event, streaming_message_ts: slack.pressStop(channel, thread) },
+    },
+  };
+}
 
 export const homeOpened = (user = USER): Envelope =>
   envelope("events_api", {

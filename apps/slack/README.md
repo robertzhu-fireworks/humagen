@@ -63,12 +63,13 @@ app's credential any run that names no such person. See
 | Home tab | For a person the client maps, the shared Home read as them: what needs them, what's new in their projects and their projects, with Ask a Question, Build an Agent and Search Context. Anyone else sees the mailbox (an operator the whole inbox, anyone else nothing) and acts on none of it. |
 
 A turn streams with `chat.startStream`, `appendStream` and `stopStream`, and
-the session status follows it: processing while it works, active when it ends.
-While it works, one line above the reply box says what it is doing, such as
-"Checking recent deploys": the running step's title, else the plan's, else
-"Thinking", set with `assistant.threads.setStatus` and cleared when the run
-waits on a person or ends. See
-[the status line](../../docs/reference/slack.md#the-slack-apps-status-line).
+the session status follows it: processing while it works, suspended while it
+waits on a person, active when it ends. The stream opens with the turn's first
+content; until then Slack's own "Working" indicator, with its Stop button,
+shows the run has begun. Every `stopStream` says the session's status, since
+Slack sets it on each close. A message is closed after 9 minutes and the turn
+goes on in a new one, before Slack's 10-minute limit. See
+[the session and the stream](../../docs/reference/slack.md#the-slack-apps-session-and-stream).
 Where native streaming is refused, the turn is posted once and edited. A
 message sent while a turn is running waits for it, as in the console.
 
@@ -322,11 +323,12 @@ process serves one client: run one more, with that client as
 ## Each agent in its own name
 
 One app answers for every agent, and it posts each turn as the agent that
-answers it: the answer, its stream, and the status line above the reply box
-carry the agent's display name and its picture (`username` and `icon_url`,
-which Slack takes on `chat.postMessage`, `chat.startStream` and
-`assistant.threads.setStatus` with the `chat:write.customize` scope the
-manifest asks for). Slack still marks every one APP and names the app on
+answers it: the answer, its stream, and the session's "Working" indicator
+with its Stop button carry the agent's display name and its picture
+(`username` and `icon_url`, which Slack takes on `chat.postMessage`,
+`chat.startStream` and `agents.sessions.setStatus` with the
+`chat:write.customize` scope the manifest asks for). A workspace that refuses
+them on the session still shows the agent on its messages. Slack still marks every one APP and names the app on
 hover. Both come from the agent's look, set on its Look tab in the console
 (`pkg/agentlooks`), which `GET /api/agents` carries: the picture is the one
 the console drew when the look was saved, served at an unguessable address
@@ -418,14 +420,19 @@ Slack redelivery joins the run it started, and the app asks Humagen before
 starting it. The stop button asks Humagen which runs in the thread are still
 going.
 
-Two things are kept on disk. The first is the Slack streams this process has open (channel,
-message and thread, nothing else), in `SLACK_STREAM_JOURNAL`, by default
+Two things are kept on disk. The first is the Slack streams this process has
+open, and the sessions it set working (channel, message and thread, nothing
+else), in `SLACK_STREAM_JOURNAL`, by default
 `$XDG_STATE_HOME/humagen-slack/streams-<team>.json` (`~/.local/state` when
-unset). A process that crashes or is killed mid-turn leaves its streams open;
-the next one closes each with a note that the answer was cut off and asks
-again, and sets the thread's session to active, before it connects. A close
-that fails for want of the network is tried again at the next start. One
-journal file serves one process.
+unset). A session is kept apart from its stream because a turn opens a stream
+only when it has something to show. A process that crashes or is killed
+mid-turn leaves its streams open and its sessions working; the next one closes
+each stream with a note that the answer was cut off and asks again, which
+sets the thread's session to active, and sets any session still working to
+active, before it connects. A stream Slack already closed (Stop, or its 10
+minutes) is let go and its session left as it is. A close that fails for want
+of the network is tried again at the next start. One journal file serves one
+process.
 
 Beside it, in `plan-canvases-<team>.json`, is which canvas is each code
 channel's plan and which of its comments the agent has been shown: Slack ids
