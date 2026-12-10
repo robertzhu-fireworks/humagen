@@ -124,10 +124,7 @@ func (p *Platform) subjectByName(tenant, name string) (string, bool, error) {
 	case 1:
 		return holders[0].Subject, true, nil
 	}
-	handles := make([]string, len(holders))
-	for i, h := range holders {
-		handles[i] = "@" + h.Handle
-	}
-	slices.Sort(handles)
-	return "", true, fmt.Errorf("%w: %d people go by %q: name one by their handle, %s", projects.ErrInvalid, len(holders), name, strings.Join(handles, " or "))
+	// Which handles they hold is the directory's to say, to whoever may
+	// read it.
+	return "", true, fmt.Errorf("%w: %d people go by %q: name one by their @handle", projects.ErrInvalid, len(holders), name)
 }

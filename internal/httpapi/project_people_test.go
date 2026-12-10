@@ -81,7 +81,7 @@ func TestAMemberIsAddedByHandleEmailOrName(t *testing.T) {
 	// A member who does not own it is refused before any name is looked up.
 	want(t, f, eve, "PUT", "/api/projects/Launch/members", body, http.StatusForbidden)
 	ambiguous := `{"version":` + strconv.Itoa(version) + `,"members":[{"who":"00u-ana","role":"owner"},{"who":"*","role":"member"},{"who":"Sam","role":"viewer"}]}`
-	if res, out := f.do(t, nil, "PUT", "/api/projects/Launch/members", ana, ambiguous); res.StatusCode != http.StatusBadRequest || !strings.Contains(projectJSON(t, out), "@sam") {
+	if res, out := f.do(t, nil, "PUT", "/api/projects/Launch/members", ana, ambiguous); res.StatusCode != http.StatusBadRequest || !strings.Contains(projectJSON(t, out), `2 people go by \"Sam\"`) {
 		t.Fatalf("a name two people go by = %d %v", res.StatusCode, out)
 	}
 
