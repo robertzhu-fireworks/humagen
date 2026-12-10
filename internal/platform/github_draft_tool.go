@@ -162,6 +162,9 @@ func (p *Platform) githubDraftTool(req runtime.Request) types.Tool {
 			return "", err
 		}
 		if draft.manifest.ID == "" {
+			if err := p.MarkPrivateContext(req.Tenant, req.RunID); err != nil {
+				return "", err
+			}
 			base, err := draftDefaultBranch(ctx, api, draft.ref)
 			if err != nil {
 				return "", err

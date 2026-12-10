@@ -181,6 +181,11 @@ func testSlackDraftReceipt(t *testing.T, p *Platform, run runs.Run, owner string
 	peer.SeedDefaultBranch(github.Ref{Owner: "acme", Repo: "repo"}, transport.RepositoryBase{Name: "main", SHA: sha})
 	p.surfaces[github.Name].seats = []*seat{{client: c, commenter: peer, peer: &githubActionPeer{}, installed: github.NewInstalledRepos(peer, p.now, nil)}}
 	req := runtime.Request{Tenant: run.Tenant, RunID: run.ID, Park: true, Definition: native.Revision{Spec: native.Spec{Name: run.Agent}}}
+	for _, deniedRepo := range []string{"acme/.", "acme/..", "acme/another"} {
+		if _, err := p.slackDraftBaseTool(req).Execute(ctx, map[string]any{"repository": deniedRepo}); err == nil {
+			t.Fatalf("exposed base for %s", deniedRepo)
+		}
+	}
 	base, err := p.slackDraftBaseTool(req).Execute(ctx, map[string]any{"repository": repo})
 	if err != nil || !strings.Contains(base, sha) {
 		t.Fatalf("read pinned base = %s, %v", base, err)

@@ -21,7 +21,7 @@ const ToolGitHubDraftBase = "github_draft_base"
 
 func (p *Platform) slackDraftRun(req runtime.Request) (runs.Run, error) {
 	run, err := p.Runs.Get(req.Tenant, req.RunID)
-	if err != nil || !req.Park || IsEvaluation(run) || !p.linkedSlackDMRun(run) || p.foreign(req.Tenant, req.RunID) || p.aloneWith(req, personOf(run.Actor)) != nil {
+	if err != nil || run.Agent != req.Agent() || !req.Park || IsEvaluation(run) || !p.linkedSlackDMRun(run) || p.foreign(req.Tenant, req.RunID) || p.aloneWith(req, personOf(run.Actor)) != nil {
 		return runs.Run{}, errDraftUnavailable
 	}
 	if _, err = p.Accounts.Of(req.Tenant, accounts.GitHub, personOf(run.Actor)); err != nil {
@@ -49,12 +49,12 @@ func (p *Platform) slackDraftBaseTool(req runtime.Request) types.Tool {
 			return "", err
 		}
 		repo := arg(args, "repository")
-		if !mergeRepo.MatchString(repo) {
+		if !validDraftRepo(repo) || !p.readableElsewhere(req.Tenant, repo) {
 			return "", errDraftUnavailable
 		}
 		owner, name, _ := strings.Cut(repo, "/")
 		ref := github.Ref{Owner: owner, Repo: name}
-		_, api, err := p.githubWriteAPI(ctx, req, ref, ToolGitHubDraft, errDraftUnavailable)
+		chosen, api, err := p.githubWriteAPI(ctx, req, ref, ToolGitHubDraft, errDraftUnavailable)
 		if err != nil {
 			return "", err
 		}
@@ -70,6 +70,15 @@ func (p *Platform) slackDraftBaseTool(req runtime.Request) types.Tool {
 		if err != nil {
 			return "", err
 		}
+		if _, err := p.slackDraftRun(req); err != nil {
+			return "", err
+		}
+		if !p.githubWriteSeat(chosen, req.Tenant, req.Agent(), repo, ToolGitHubDraft) || !p.readableElsewhere(req.Tenant, repo) {
+			return "", errDraftUnavailable
+		}
+		if err := p.authorizeLinkedFixPull(ctx, api, req.Tenant, person, account.ID, ref); err != nil {
+			return "", err
+		}
 		return fmt.Sprintf("%s branch %s at %s", repo, base.Name, base.SHA), nil
 	}}
 }
@@ -77,11 +86,11 @@ func (p *Platform) slackDraftBaseTool(req runtime.Request) types.Tool {
 func (p *Platform) slackDraftRequest(req runtime.Request, run runs.Run, args map[string]any) (githubDraft, error) {
 	repo, base, sha := arg(args, "repository"), arg(args, "base"), arg(args, "base_sha")
 	raw, title, body := arg(args, "changes"), arg(args, "title"), arg(args, "body")
-	if len(args) != 6 || !mergeRepo.MatchString(repo) || !mergeBranch.MatchString(base) || !transport.ValidCheckoutRef(base) || !mergeHead.MatchString(sha) || len(title) > 180 || strings.TrimSpace(title) == "" || strings.ContainsAny(title, "\r\n") || len(raw) > native.MaxQuestionText || len(body) > native.MaxQuestionText {
+	if len(args) != 6 || !validDraftRepo(repo) || !mergeBranch.MatchString(base) || !transport.ValidCheckoutRef(base) || !mergeHead.MatchString(sha) || len(title) > 180 || strings.TrimSpace(title) == "" || strings.ContainsAny(title, "\r\n") || len(raw) > native.MaxQuestionText || len(body) > native.MaxQuestionText {
 		return githubDraft{}, errDraftUnavailable
 	}
 	owner, name, _ := strings.Cut(repo, "/")
-	if name == "." || name == ".." || !p.readableElsewhere(req.Tenant, repo) {
+	if !p.readableElsewhere(req.Tenant, repo) {
 		return githubDraft{}, errDraftUnavailable
 	}
 	grants := 0
@@ -119,4 +128,9 @@ func draftDefaultBranch(ctx context.Context, api github.API, ref github.Ref) (tr
 		return transport.RepositoryBase{}, errDraftUnavailable
 	}
 	return reader.ReadDefaultBranch(ctx, ref)
+}
+
+func validDraftRepo(repo string) bool {
+	_, name, _ := strings.Cut(repo, "/")
+	return mergeRepo.MatchString(repo) && name != "." && name != ".."
 }
