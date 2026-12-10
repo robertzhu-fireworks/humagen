@@ -139,6 +139,8 @@ test("Enter in search opens the first result, which is shown chosen while the pe
   // Nothing typed: Enter opens nothing, and nothing is shown chosen.
   await screen.findByRole("link", { name: /^Launch plan/ });
   assert.equal(document.querySelector("[data-preselected]"), null);
+  assert.equal(box.hasAttribute("aria-activedescendant"), false);
+  assert.equal(document.querySelector("[aria-selected]"), null);
   fireEvent.keyDown(box, { key: "Enter" });
   assert.deepEqual(went, []);
   // A place found by its name comes first, so Enter opens it.
@@ -148,6 +150,10 @@ test("Enter in search opens the first result, which is shown chosen while the pe
   });
   assert.ok(usage.hasAttribute("data-preselected"));
   assert.equal(document.querySelectorAll("[data-preselected]").length, 1);
+  // The field names the chosen row as its active descendant, so it is announced.
+  assert.equal(box.getAttribute("aria-activedescendant"), usage.id);
+  assert.equal(usage.getAttribute("aria-selected"), "true");
+  assert.equal(document.querySelectorAll("[aria-selected]").length, 1);
   fireEvent.keyDown(box, { key: "Enter" });
   assert.deepEqual(went, [{ page: "usage" }]);
   assert.equal(closed, 1);
@@ -155,12 +161,16 @@ test("Enter in search opens the first result, which is shown chosen while the pe
   fireEvent.change(box, { target: { value: "launch" } });
   const plan = await screen.findByRole("link", { name: /^Launch plan/ });
   assert.ok(plan.hasAttribute("data-preselected"));
+  assert.equal(box.getAttribute("aria-activedescendant"), plan.id);
+  assert.equal(plan.getAttribute("aria-selected"), "true");
   fireEvent.keyDown(box, { key: "Enter" });
   assert.deepEqual(went.at(-1), { page: "conversation", id: "th-a", message: "m-2" });
   // Once the arrows move into the results, the focused row is the one, not the first.
   fireEvent.keyDown(box, { key: "ArrowDown" });
   fireEvent.blur(box);
   assert.equal(document.querySelector("[data-preselected]"), null);
+  assert.equal(box.hasAttribute("aria-activedescendant"), false);
+  assert.equal(document.querySelector("[aria-selected]"), null);
 });
 
 test("search lists no place or action the person may not use, and a kind narrows it to records", async () => {

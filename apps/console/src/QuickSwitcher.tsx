@@ -46,6 +46,9 @@ function destination(item: DiscoveryItem): Route {
 const plain = (event: MouseEvent) =>
   event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
+/** The id of the result Enter opens from the field. */
+const chosenRow = "workspace-search-chosen";
+
 /** A row of the Go To and Actions groups: one line, its glyph, and its keys at the end. */
 const shortRow =
   "flex min-h-11 w-full min-w-0 items-center gap-3 rounded-aui px-3 py-1.5 text-left text-aui-sm hover:bg-aui-hover data-preselected:bg-aui-hover focus-visible:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent";
@@ -139,7 +142,9 @@ export function QuickSwitcher({
         : actions[0]
           ? `action:${actions[0].id}`
           : items[0] && `item:${items[0].kind}:${items[0].id}`;
-  const chosen = (key: string) => (key === first ? { "data-preselected": "" } : {});
+  // The chosen row is the field's active descendant, so a screen reader names it as it changes.
+  const chosen = (key: string) =>
+    key === first ? { "data-preselected": "", id: chosenRow, "aria-selected": true } : {};
   const enter = (event: KeyboardEvent) => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing || !first) return;
     const row = results.current?.querySelector<HTMLElement>("[data-preselected]");
@@ -222,6 +227,7 @@ export function QuickSwitcher({
           aria-label={words.search}
           aria-describedby="workspace-search-hint"
           aria-controls="workspace-search-results"
+          aria-activedescendant={first ? chosenRow : undefined}
           className="min-w-0 flex-1 bg-transparent py-1 text-aui-base text-aui-fg outline-none placeholder:text-aui-muted"
           type="search"
           placeholder={words.search}
