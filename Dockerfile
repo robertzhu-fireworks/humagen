@@ -54,7 +54,7 @@ COPY *.go ./
 # The changelog the root package embeds, for workspace.release_notes.
 COPY CHANGELOG.md ./
 COPY api ./api
-# The Helm chart `humagen deploy` carries, embedded by deploy/chart.go.
+# The Helm chart `humagenctl deploy` carries, embedded by deploy/chart.go.
 COPY deploy/chart.go ./deploy/
 COPY deploy/helm/humagen ./deploy/helm/humagen
 ARG VERSION=dev
@@ -65,7 +65,7 @@ ARG TARGETARCH
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath \
       -ldflags="-s -w -X main.version=${VERSION} -X main.commit=${COMMIT} -X main.date=${DATE}" \
-      -o /out/humagen ./cmd/humagen
+      -o /out/humagenctl ./cmd/humagenctl
 
 # 3. The runtime: a small Alpine image, so the healthcheck has wget and an
 # operator has a shell. Node is here for the one program the server starts
@@ -79,7 +79,11 @@ RUN apk add --no-cache ca-certificates tzdata docker-cli \
  && adduser -S -D -H -u 10001 -G humagen -h /var/lib/humagen humagen \
  && mkdir -p /var/lib/humagen /etc/humagen \
  && chown humagen:humagen /var/lib/humagen
-COPY --from=go /out/humagen /usr/local/bin/humagen
+COPY --from=go /out/humagenctl /usr/local/bin/humagenctl
+# Earlier images had the server at /usr/local/bin/humagen. No workspace client
+# runs in the image, so the old name stays as a link for Jobs and runbooks
+# that name it.
+RUN ln -s humagenctl /usr/local/bin/humagen
 COPY --from=web /src/apps/console/dist /usr/share/humagen/web
 # Node, with the C++ runtime it links, and the Slack app bundle where the
 # server looks for it (HUMAGEN_SLACK_APP_DIR). The app starts only when a
@@ -102,7 +106,7 @@ EXPOSE 8080
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1
 
-ENTRYPOINT ["/usr/local/bin/humagen"]
+ENTRYPOINT ["/usr/local/bin/humagenctl"]
 # The spec is mounted at /etc/humagen; the listen address and the console are the
 # image's, as flags, which win over the spec.
 CMD ["serve", "-f", "/etc/humagen", "-addr", "0.0.0.0:8080", "-web", "/usr/share/humagen/web"]

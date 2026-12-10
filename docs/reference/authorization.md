@@ -112,7 +112,7 @@ before then takes this one-line change, or only admins make projects:
 People are unaffected under the built-in policy, whose viewer reads `*`. A
 machine gets exactly the scopes on its token, so one with explicit scopes
 (the Slack app, CI) needs `humagen:projects:read` to list projects.
-`humagen config check` warns of a Slack app whose `humagen_client` holds
+`humagenctl config check` warns of a Slack app whose `humagen_client` holds
 `humagen:runs:read` but not `humagen:projects:read`, the one machine a spec
 configures; a CI token's scopes are the identity provider's to check.
 
@@ -195,7 +195,7 @@ gives it back to them.
 
 ```sh
 export HUMAGEN_AUTHZ_POLICY=/etc/humagen/policy.authz
-humagen serve ...
+humagenctl serve ...
 ```
 
 Without it, the built-in policy (`pkg/auth/default.authz`) declares `viewer`,
@@ -224,9 +224,9 @@ call it.
 From the command line, with the same environment and flags as `serve`:
 
 ```sh
-humagen authz check policy.authz
+humagenctl authz check policy.authz
 HUMAGEN_AUTHZ_POLICY=policy.authz \
-  humagen authz explain -claims id-token-claims.json billing:read
+  humagenctl authz explain -claims id-token-claims.json billing:read
 ```
 
 ```

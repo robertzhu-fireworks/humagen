@@ -609,7 +609,7 @@ func (s *Store) place(tenantName string, cur Thread, next *head, w *write, at ti
 
 // Redate sets when a thread was started and when it was last active, and
 // moves it in the activity order to match. It is how a record opened for
-// past work (humagen migrate sessions) takes the times of that work, not
+// past work (humagenctl migrate sessions) takes the times of that work, not
 // the time it was opened. It changes nothing else, not even the record's
 // version. An updated time before the created time is the created time,
 // and one before the thread's latest message, read with the record in the

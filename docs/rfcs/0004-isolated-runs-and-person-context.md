@@ -21,7 +21,7 @@ or in saige v0.45.1. Nothing was run for this list.
 | 4 | Tools run through a run's instance | Built | #127; `internal/platform/isolation.go` |
 | 5 | The run context: person store, setting kinds, resolution, pinning at admission, narrowing for called runs | Built | #122; `pkg/runctx`, `pkg/settings`, `pkg/personctx`, `internal/platform/runcontext.go` |
 | 6 | Memory as files, and `memory_search` | Built | #128, #152; `pkg/memory/files.go`, `internal/platform/memory_files.go`. `pkg/memory` is kept |
-| 7 | `humagen worker`, and admission and spend counters in the shared store | Built | #163, #120; `-role` in `internal/app/main.go` |
+| 7 | `humagenctl worker`, and admission and spend counters in the shared store | Built | #163, #120; `-role` in `internal/app/main.go` |
 | 8 | Large rooms: coalesced reads, per-room admission | Built | #125; `pkg/rooms`. Coalescing is per replica |
 | 9 | Stores read and write per request, striped counters, the single-writer lock gone | Built | #124, #130, #176, #175; `pkg/usage/shared.go`; `pkg/state/postgres.go` locks migrations only |
 | 9 | The schema distributed by its shard keys | Not built | The tenant is the shard key in the key layout only; nothing distributes the tables |
@@ -36,7 +36,7 @@ people in it.
 
 ## Current boundary
 
-- **Execution.** Every turn runs in the `humagen serve` process. sandbox's
+- **Execution.** Every turn runs in the `humagenctl serve` process. sandbox's
   sandbox is policy confinement over the workspace, not process isolation:
   the platform builds its plane on `inproc` nodes
   (`internal/platform/platform.go`).
@@ -226,8 +226,8 @@ three roles that scale independently:
 
 | Role | Holds | Scales by |
 |------|-------|-----------|
-| `humagen serve` | The API, sign-in, the event stream | Replicas behind a load balancer, stateless |
-| `humagen worker` | Agent loops: anchor activities from the run queue | Replicas, as the queue grows |
+| `humagenctl serve` | The API, sign-in, the event stream | Replicas behind a load balancer, stateless |
+| `humagenctl worker` | Agent loops: anchor activities from the run queue | Replicas, as the queue grows |
 | Sandbox hosts | The instance pool | Nodes, as concurrent runs grow |
 
 The numbers that drive it, for one room of 1,000,000 people where 1% post once
@@ -326,7 +326,7 @@ admissions near the limit is less fair.
 | 4 | humagen (orchestration) | Tools run through a run's instance: the file tools, the shell, stdio MCP servers | 2 |
 | 5 | humagen | The run context: the person store, setting kinds, resolution and pinning at admission | |
 | 6 | humagen | Memory as files, and the export from `pkg/memory` | 4, 5 |
-| 7 | humagen | `humagen worker`, and admission and spend counters in the shared store | 5 |
+| 7 | humagen | `humagenctl worker`, and admission and spend counters in the shared store | 5 |
 | 8 | humagen | Large rooms: coalesced reads, per-room admission | 7 |
 | 9 | humagen | Horizontal data: stores read and write per request, keys carry their shard key, striped counters, then the single-writer lock goes | 7 |
 

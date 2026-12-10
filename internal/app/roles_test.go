@@ -28,7 +28,7 @@ func TestProcessRole(t *testing.T) {
 		{flag: "worker", want: platform.RoleWorker},
 		{flag: "", want: platform.RoleAll},
 		{flag: "scheduler", err: "not all, api or worker"},
-		// humagen worker is the worker role whatever the spec says.
+		// humagenctl worker is the worker role whatever the spec says.
 		{flag: "api", fixed: platform.RoleWorker, want: platform.RoleWorker},
 		{flag: "worker", args: []string{"-role=worker"}, fixed: platform.RoleWorker, want: platform.RoleWorker},
 		{flag: "api", args: []string{"-role", "api"}, fixed: platform.RoleWorker, err: "runs the worker role"},
@@ -52,7 +52,7 @@ func TestASplitRoleNeedsPostgres(t *testing.T) {
 	o := Options{ctx: t.Context(), ready: func(string) { t.Error("a refused role listened") }}
 	err := serve(o, []string{"-addr", "127.0.0.1:0", "-auth", "dev"}, serveDefaults{role: platform.RoleWorker})
 	if err == nil || !strings.Contains(err.Error(), "-state=postgres") {
-		t.Fatalf("humagen worker on memory: %v", err)
+		t.Fatalf("humagenctl worker on memory: %v", err)
 	}
 	err = serve(o, []string{"-addr", "127.0.0.1:0", "-auth", "dev", "-role", "api"}, serveDefaults{})
 	if err == nil || !strings.Contains(err.Error(), "-state=postgres") {
@@ -60,7 +60,7 @@ func TestASplitRoleNeedsPostgres(t *testing.T) {
 	}
 }
 
-// humagen worker runs the platform, leads as the only process, and starts no
+// humagenctl worker runs the platform, leads as the only process, and starts no
 // listener: not the API, not sign-in.
 func TestAWorkerStartsNoHTTPServer(t *testing.T) {
 	base := os.Getenv("HUMAGEN_POSTGRES_TEST_URL")

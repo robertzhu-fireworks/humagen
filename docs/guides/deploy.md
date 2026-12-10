@@ -1,6 +1,6 @@
 # Deploy
 
-Humagen is one process. `humagen serve` holds the API, sign-in, the event stream,
+Humagen is one process. `humagenctl serve` holds the API, sign-in, the event stream,
 schedules and agent execution, and serves the built console with `-web`. The
 console and the Slack app are clients of it. Everything here runs that one
 process with its stores beside it.
@@ -14,14 +14,14 @@ the chart from `oci://ghcr.io/urmzd/charts`), start with [Install](install.md).
 
 | Where | What | Files |
 |-------|------|-------|
-| Your machine, no containers | `humagen start`, or `make dev` and `make web` | [README](https://github.com/urmzd/humagen/blob/main/README.md#quick-start) |
+| Your machine, no containers | `humagenctl start`, or `make dev` and `make web` | [README](https://github.com/urmzd/humagen/blob/main/README.md#quick-start) |
 | Your machine, while developing | `make dev` and `make web`: the API and the console with hot reload; `make tilt` runs both and Postgres under Tilt | [develop](develop.md) |
 | A local Kubernetes cluster | `make kind`: this checkout's image on kind through the chart | [below](#local-kubernetes-with-kind) |
 | Your machine or one host | Docker Compose: Humagen, Postgres, optional MinIO | [`deploy/compose`](https://github.com/urmzd/humagen/tree/main/deploy/compose) |
 | Private VM on Google Cloud | Docker Compose behind Tailscale, with Vertex AI | [Private Google Cloud VM](deploy-gcp-vm.md) |
 | Kubernetes | A Helm chart | [`deploy/helm/humagen`](https://github.com/urmzd/humagen/tree/main/deploy/helm/humagen) |
 | Kubernetes, from Git | Flux deploying that chart | [`deploy/flux`](https://github.com/urmzd/humagen/tree/main/deploy/flux) |
-| Wherever the spec says | `humagen deploy`: the spec's `deploy` slot picks `local`, `compose` or `kubernetes`, and `-o DIR` writes what it would apply and stops | [the spec](../reference/spec.md#deploying-it) |
+| Wherever the spec says | `humagenctl deploy`: the spec's `deploy` slot picks `local`, `compose` or `kubernetes`, and `-o DIR` writes what it would apply and stops | [the spec](../reference/spec.md#deploying-it) |
 
 ## What to know first
 
@@ -30,7 +30,7 @@ the chart from `oci://ghcr.io/urmzd/charts`), start with [Install](install.md).
   listeners, sign-in, stores, bus, files, limits. It belongs to whoever runs
   the process, so here it is the compose file's `config/humagen.yaml` or the
   chart's `system` value. A `Platform` document per workspace says what that
-  workspace offers: models, tools, agents, Slack and GitHub. `humagen serve -f
+  workspace offers: models, tools, agents, Slack and GitHub. `humagenctl serve -f
   PATH` reads them, and flags win over them: every setup below forces only the
   listen address and the console's directory as flags, and the chart adds
   the drain timings.
@@ -43,7 +43,7 @@ the chart from `oci://ghcr.io/urmzd/charts`), start with [Install](install.md).
   is read by the server when a run uses it. A container has no keychain and
   no 1Password session, so there a start is an `env:` one, and each person's
   variable (`HUMAGEN_PERSON_ANA_ISSUES`) is set in its environment like any other
-  secret. `humagen deploy` refuses the others for a container
+  secret. `humagenctl deploy` refuses the others for a container
   ([Deploying it](../reference/spec.md#deploying-it)).
 - **Replicas.** The stores read and write Postgres per request, delivery and
   the observer share work through consumer groups, and the work done once per
@@ -91,8 +91,8 @@ apart, so each scales on its own:
 
 | Pods | Command | Probes |
 |------|---------|--------|
-| API, behind the load balancer | `humagen serve -f humagen.yaml -role api` (or `server.role: api`) | `/healthz` on `server.addr` |
-| Workers, as many as the run queue needs | `humagen worker -f humagen.yaml` | none over HTTP: a worker listens on nothing, so check the process |
+| API, behind the load balancer | `humagenctl serve -f humagen.yaml -role api` (or `server.role: api`) | `/healthz` on `server.addr` |
+| Workers, as many as the run queue needs | `humagenctl worker -f humagen.yaml` | none over HTTP: a worker listens on nothing, so check the process |
 
 Both read the same spec and the same Postgres; runs pass between them through
 the durable ledger and queue. A split role on memory stores is refused at start.
@@ -129,7 +129,7 @@ leases it. Saved workspace files and conversation history stay with the session.
 
 A Kubernetes driver that runs each run's instance as its own pod is not
 built yet
-([status](../architecture/overview.md#status)). `humagen deploy` deploys the
+([status](../architecture/overview.md#status)). `humagenctl deploy` deploys the
 spec you give it: set `sandbox` there for compose and kubernetes targets too.
 
 ### Upgrading: runc is refused by default
@@ -149,11 +149,11 @@ From this release a library skill may hold 256 files, 1 MiB a supporting
 file and 2 MiB in all, where it held 64 files, 128 KiB a file and 512 KiB
 ([managed library](../architecture/managed-library.md#skills-are-immutable-packages)).
 The change is forward-only once one skill past the earlier bounds is drafted,
-by `humagen import skills` or through the API. A release before this one
+by `humagenctl import skills` or through the API. A release before this one
 cannot read that skill's record, and fails the listing of its whole scope:
 
 - `GET /api/library/skills` for that scope answers 400 `library: invalid`, so
-  the console's Library page for that scope and `humagen import skills` into
+  the console's Library page for that scope and `humagenctl import skills` into
   it fail.
 - Its skills drop out of what a message can complete in that scope. A
   published skill of the scope other than the large one is still used when a
@@ -165,7 +165,7 @@ names that record under `unreadable`.
 
 ### Upgrading: what an imported skill limits
 
-From this release a skill drafted by `humagen import skills` limits the tools
+From this release a skill drafted by `humagenctl import skills` limits the tools
 of a run that uses it only as its `SKILL.md` declares in `allowed-tools`
 ([managed library](../architecture/managed-library.md#skills-are-immutable-packages)).
 Before, the import wrote an empty tool list whatever the folder said, which
@@ -214,13 +214,13 @@ deployment that has used that route has some to lose.
 
 The [`Dockerfile`](https://github.com/urmzd/humagen/blob/main/Dockerfile) at the root builds the console and the
 Slack app bundle (`pnpm install`, then `turbo run build --filter=@humagen/console
---filter=humagen-slack`) and a static `humagen` (`CGO_ENABLED=0`, as `make
+--filter=humagen-slack`) and a static `humagenctl` (`CGO_ENABLED=0`, as `make
 build`), and ships them on Alpine with Node.js for the Slack app. It builds for
 linux/amd64 and linux/arm64: the console, the bundle and the binary are built
 on the builder's platform and cross-compiled, so only the last stage runs
 under emulation (`docker buildx build --platform linux/arm64 .`).
 
-- `humagen` at `/usr/local/bin/humagen` is the entrypoint, the console is at
+- `humagenctl` at `/usr/local/bin/humagenctl` is the entrypoint, the console is at
   `/usr/share/humagen/web` and the Slack app at `/usr/share/humagen/slack/main.mjs`.
 - It runs as uid 10001, with `HOME` and `XDG_CACHE_HOME` under the
   `/var/lib/humagen` volume, so the workspace (agents' files, and `blobs/` with
@@ -347,7 +347,7 @@ replaces lists, so a `platforms` override replaces the default list.
 
 `make chart-check` (`deploy/helm/check.sh`) lints the chart, renders it with
 each file in `ci/` and the Flux values, runs `kubeconform` on the manifests
-when it is installed, and runs `humagen config check` on the `humagen.yaml` each
+when it is installed, and runs `humagenctl config check` on the `humagen.yaml` each
 render produces, so the chart cannot render a spec Humagen refuses. It also checks
 the compose stack's two specs.
 
@@ -398,11 +398,11 @@ and shared blobs, the same rule as `replicaCount`.
 
 ### Workers and KEDA
 
-`worker.enabled` adds a second Deployment running `humagen worker -f
+`worker.enabled` adds a second Deployment running `humagenctl worker -f
 /etc/humagen/humagen.yaml`: the same image, spec, Secret, volumes and security
 context, no Service, the same drain flags and grace period, and its own
 resources and disruption budget. A worker claims turns from the Postgres
-queue and serves no API. It needs a release with the `humagen worker`
+queue and serves no API. It needs a release with the `humagenctl worker`
 command, Postgres stores and a bucket (`s3` or `gcs`); rendering fails
 otherwise. Off by default.
 
@@ -538,7 +538,7 @@ database. For example, a GCS deployment can
 preview one batch with:
 
 ```sh
-humagen migrate working-blobs -tenant default -storage gcs \
+humagenctl migrate working-blobs -tenant default -storage gcs \
   -gcs-bucket YOUR_BUCKET -gcs-prefix YOUR_PREFIX
 ```
 
@@ -563,7 +563,7 @@ The Helm chart job runs `make chart-check` on every pull request:
 `helm lint --strict`, `kubeconform -strict` on the renders of the default
 values and of each file in
 [`deploy/helm/humagen/ci/`](https://github.com/urmzd/humagen/tree/main/deploy/helm/humagen/ci),
-`humagen config check` on each rendered `humagen.yaml`, and the same check on
+`humagenctl config check` on each rendered `humagen.yaml`, and the same check on
 both compose specs. `config check` does not resolve references or read the
 files a spec names, so an unset variable or a missing file shows only at
 start.

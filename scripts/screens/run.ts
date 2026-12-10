@@ -66,7 +66,7 @@ import { workspaceScreens } from "./workspace.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../..");
-const bin = resolve(process.env.HUMAGEN_BIN ?? join(repo, "bin/humagen"));
+const bin = resolve(process.env.HUMAGEN_BIN ?? join(repo, "bin/humagenctl"));
 const web = resolve(process.env.HUMAGEN_WEB ?? join(repo, "apps/console/dist"));
 const out = screenOutput(repo, process.env.SCREENS_OUT);
 const showcaseOnly = process.env.SCREENS_SHOWCASE_ONLY === "1";

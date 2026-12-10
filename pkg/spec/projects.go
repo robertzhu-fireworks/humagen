@@ -11,7 +11,7 @@ import (
 )
 
 // The project tree's bounds, as the project store (pkg/projects) enforces
-// them at start. They are checked here too, so humagen config check finds a
+// them at start. They are checked here too, so humagenctl config check finds a
 // mistake before a start does; a test holds the two to the same values.
 const (
 	maxProjects     = 500

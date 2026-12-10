@@ -2,7 +2,7 @@
 #
 # humagen is configured by the documents in docs/reference/spec.md. `system` and
 # `platforms` below are rendered verbatim into one humagen.yaml the pod reads
-# with `humagen serve -f`. Everything else is the chart's own: image, volume,
+# with `humagenctl serve -f`. Everything else is the chart's own: image, volume,
 # Service, Ingress, probes.
 #
 # Secrets never go in this file. A credential in the spec is a reference,
@@ -182,7 +182,7 @@ webhooks:
   enabled: false
   port: 8090
 
-# -- Further flags for `humagen serve`, appended last.
+# -- Further flags for `humagenctl serve`, appended last.
 extraArgs: []
 # -- Further environment variables, as container env entries.
 extraEnv: []
@@ -285,7 +285,7 @@ startupProbe:
   periodSeconds: 2
   failureThreshold: 60
 
-# -- Graceful shutdown, passed as `humagen serve` (and `humagen worker`) flags
+# -- Graceful shutdown, passed as `humagenctl serve` (and `humagenctl worker`) flags
 # -drain-grace and -shutdown-timeout, which need a release that has them. On
 # SIGTERM humagen stops claiming work and reports not ready, lets turns in
 # flight finish for drainGrace, releases the leases of those still running so
@@ -334,9 +334,9 @@ autoscaling:
   metrics: []
   behavior: {}
 
-# -- Worker pods that run `humagen worker -f /etc/humagen/humagen.yaml`: they
+# -- Worker pods that run `humagenctl worker -f /etc/humagen/humagen.yaml`: they
 # claim turns from the Postgres queue and run them, with no API and no
-# Service. Needs a humagen release with the `humagen worker` command, Postgres
+# Service. Needs a humagen release with the `humagenctl worker` command, Postgres
 # stores and a bucket for blobs (s3 or gcs). Same image, spec, Secret,
 # volumes and security context as the server; the workspace is an emptyDir.
 worker:
@@ -349,7 +349,7 @@ worker:
       memory: 512Mi
     limits:
       memory: 2Gi
-  # Further flags for `humagen worker`, appended last.
+  # Further flags for `humagenctl worker`, appended last.
   extraArgs: []
   # No probes until the worker serves health; set any as for the server.
   startupProbe: {}

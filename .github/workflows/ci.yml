@@ -44,6 +44,14 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      - name: Check SDK dependency direction
+        shell: bash
+        run: |
+          set -o pipefail
+          go list -m -f '{{.Path}}{{with .Replace}} {{.Path}}{{end}}' all |
+            awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^github[.]com\/urmzd\/humagen-cli(\/|$)/) {
+              print "Forbidden application dependency: " $i > "/dev/stderr"; exit 1
+            } }'
       - uses: golangci/golangci-lint-action@v7
 
   # The Go tests in three shards, each on its own runner with its own
@@ -190,7 +198,7 @@ jobs:
       # binary took it, the template would prove nothing.
       - name: The stock binary refuses that spec
         run: |
-          if go run ./cmd/humagen config check -f examples/distribution/humagen.yaml 2> refused.txt; then
+          if go run ./cmd/humagenctl config check -f examples/distribution/humagen.yaml 2> refused.txt; then
             echo "humagen accepted a spec that selects the template's own kinds"
             exit 1
           fi

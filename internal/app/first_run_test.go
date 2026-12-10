@@ -17,7 +17,7 @@ import (
 	"github.com/urmzd/humagen/pkg/spec"
 )
 
-// startFor runs humagen start with args and stdin until the test ends, and
+// startFor runs humagenctl start with args and stdin until the test ends, and
 // returns where it listens.
 func startFor(t *testing.T, stdin string, args ...string) string {
 	t.Helper()

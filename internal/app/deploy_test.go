@@ -355,7 +355,7 @@ spec:
 
 // A person's reference is read where humagen runs, when a run uses it, not
 // when deploying, so a container cannot read one in this machine's keychain
-// or 1Password. humagen deploy refuses such a start for a compose or kubernetes
+// or 1Password. humagenctl deploy refuses such a start for a compose or kubernetes
 // target, naming the entry and what to do instead, and writes nothing.
 func TestDeployRefusesPersonRefsTheTargetCannotRead(t *testing.T) {
 	for _, c := range []struct{ kind, start, names string }{
@@ -390,7 +390,7 @@ func TestDeployRefusesPersonRefsTheTargetCannotRead(t *testing.T) {
 }
 
 // The kubernetes block's values are merged over the spec's documents after
-// humagen deploy has carried and checked them, so they may not set the chart's
+// humagenctl deploy has carried and checked them, so they may not set the chart's
 // system or platforms: a person's keychain start, or one of the spec's own
 // references, would otherwise reach the cluster unread and unchecked.
 func TestDeployRefusesValuesThatReplaceTheSpec(t *testing.T) {
@@ -432,7 +432,7 @@ spec:
 }
 
 // An env: start names variables, one per person and tool, that nobody knows
-// when deploying, so humagen deploy cannot pass them. It says so, in what it
+// when deploying, so humagenctl deploy cannot pass them. It says so, in what it
 // prints and in the file it writes, so whoever deploys sets them in the
 // target.
 func TestDeploySaysPeoplesVariablesAreTheTargetsToSet(t *testing.T) {
@@ -448,7 +448,7 @@ func TestDeploySaysPeoplesVariablesAreTheTargetsToSet(t *testing.T) {
 				t.Fatal(err)
 			}
 			for where, text := range map[string]string{"what it printed": said.String(), file: string(written)} {
-				for _, want := range []string{"env:HUMAGEN_PERSON_{subject}_", "which humagen deploy does not pass"} {
+				for _, want := range []string{"env:HUMAGEN_PERSON_{subject}_", "which humagenctl deploy does not pass"} {
 					if !strings.Contains(text, want) {
 						t.Errorf("%s does not say %q:\n%s", where, want, text)
 					}

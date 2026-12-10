@@ -1,5 +1,25 @@
 # Changelog
 
+<!-- sr:release 0.275.0 -->
+## 0.275.0 (2026-12-10)
+
+### Breaking
+
+- rename the server command to humagenctl (#812) ([7de7304](https://github.com/urmzd/humagen/commit/7de7304fdeb830b274bc0ec9555cd8ebca774838))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.274.0...v0.275.0)
+
+
+<!-- sr:release 0.274.0 -->
+## 0.274.0 (2026-12-10)
+
+### Features
+
+- **evals**: use SDK replay for recorded eval cases and forks (#811) ([9bc0ed1](https://github.com/urmzd/humagen/commit/9bc0ed108197748460edf8042d86aff1df4a8c0a))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.273.0...v0.274.0)
+
+
 <!-- sr:release 0.273.0 -->
 ## 0.273.0 (2026-12-10)
 

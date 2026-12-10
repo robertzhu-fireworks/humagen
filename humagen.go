@@ -12,7 +12,7 @@
 //	}
 //
 // The common cases need no Go at all: a spec file (docs/reference/spec.md) declares
-// stores, models, MCP tools, agents and surfaces, and `humagen setup` writes one.
+// stores, models, MCP tools, agents and surfaces, and `humagenctl setup` writes one.
 // Go adds what a file cannot: a kind the file then selects by name
 // (WithKind), or a provider, tool source or connector directly. Options and
 // the file combine; a model or tool provider declared by both is an error
@@ -43,7 +43,7 @@ import (
 	"github.com/urmzd/humagen/pkg/toolprovider"
 )
 
-// Version is the build metadata `humagen version` reports.
+// Version is the build metadata `humagenctl version` reports.
 type Version struct {
 	Version string
 	Commit  string

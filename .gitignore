@@ -43,7 +43,7 @@ dist/
 # Local compose settings
 deploy/compose/.env
 
-# Projects `humagen deploy` writes beside a spec.
+# Projects `humagenctl deploy` writes beside a spec.
 .humagen/
 
 # The development Tilt extension's state, and your own kind values

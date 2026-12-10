@@ -1,4 +1,4 @@
-// Package deploy carries the Helm chart `humagen deploy` installs, so the
+// Package deploy carries the Helm chart `humagenctl deploy` installs, so the
 // binary that reads a spec can also put it in a cluster without a checkout.
 package deploy
 

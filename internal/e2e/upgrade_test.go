@@ -20,7 +20,7 @@ import (
 // scripts/upgrade-from-release.sh builds one from a tag and sets it.
 const OldBinEnv = "HUMAGEN_E2E_OLD_BIN"
 
-// TestUpgradeFromRelease starts an earlier release's `humagen serve` on a
+// TestUpgradeFromRelease starts an earlier release's server (`humagen serve`) on a
 // fresh database, has it do real work (sessions, a finished run, a run
 // parked on a question, a schedule, a delivery to GitHub that is still
 // pending), stops it, and starts this build on the same database, workspace

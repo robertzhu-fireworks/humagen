@@ -4,7 +4,7 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/urmzd/humagen/main/install.sh | sh
 #
-# Then `humagen start` and open http://127.0.0.1:8080.
+# Then `humagenctl start` and open http://127.0.0.1:8080.
 #
 # HUMAGEN_VERSION   a release tag such as v0.250.0 (default: the latest)
 # HUMAGEN_INSTALL   the directory for the binary (default: ~/.local/bin)
@@ -66,14 +66,22 @@ fi
 
 tar -xzf "$tmp/$asset" -C "$tmp"
 mkdir -p "$bindir"
-install -m 0755 "$tmp/humagen" "$bindir/humagen" 2>/dev/null || {
-	cp "$tmp/humagen" "$bindir/humagen"
-	chmod 0755 "$bindir/humagen"
+binary="$tmp/humagenctl"
+# Older release archives used the original executable name.
+[ -f "$binary" ] || binary="$tmp/humagen"
+install -m 0755 "$binary" "$bindir/humagenctl" 2>/dev/null || {
+	cp "$binary" "$bindir/humagenctl"
+	chmod 0755 "$bindir/humagenctl"
 }
-say "installed $("$bindir/humagen" version 2>/dev/null || echo humagen) to $bindir/humagen"
+say "installed $("$bindir/humagenctl" version 2>/dev/null || echo humagen) to $bindir/humagenctl"
+# Earlier releases installed the server as humagen. That name now belongs to
+# the workspace client, so leave the file and say what to check.
+if [ -e "$bindir/humagen" ]; then
+	say "$bindir/humagen is also installed. If it is the server from an earlier release, remove it and run humagenctl instead"
+fi
 
 case ":$PATH:" in
 	*":$bindir:"*) ;;
 	*) say "add $bindir to your PATH, for example: export PATH=\"$bindir:\$PATH\"" ;;
 esac
-say "next: humagen start, then open http://127.0.0.1:8080"
+say "next: humagenctl start, then open http://127.0.0.1:8080"

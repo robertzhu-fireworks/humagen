@@ -15,10 +15,10 @@ func agentSuite(cases ...Case) Suite {
 
 func TestScoreAnswer(t *testing.T) {
 	c := Case{ID: "c1", Input: "hi", Checks: []Check{
-		{Contains, "Release Bot"},
-		{NotContains, "by hand is fine"},
-		{Matches, `v\d+\.\d+`},
-		{Within, "500"},
+		{Kind: Contains, Value: "Release Bot"},
+		{Kind: NotContains, Value: "by hand is fine"},
+		{Kind: Matches, Value: `v\d+\.\d+`},
+		{Kind: Within, Value: "500"},
 	}}
 	good, err := ScoreAnswer(context.Background(), c, "The release bot tags v1.2 for you.", 120*time.Millisecond)
 	if err != nil {
@@ -54,7 +54,7 @@ func TestScoreAnswer(t *testing.T) {
 }
 
 func TestScoringIsDeterministic(t *testing.T) {
-	c := Case{ID: "c1", Input: "hi", Checks: []Check{{Equals, "42"}}}
+	c := Case{ID: "c1", Input: "hi", Checks: []Check{{Kind: Equals, Value: "42"}}}
 	for range 3 {
 		res, err := ScoreAnswer(context.Background(), c, "  42\n", time.Millisecond)
 		if err != nil || !res.Passed {
@@ -107,19 +107,19 @@ func TestFinish(t *testing.T) {
 }
 
 func TestValidate(t *testing.T) {
-	ok := Case{ID: "c1", Input: "hi", Checks: []Check{{Contains, "x"}}}
+	ok := Case{ID: "c1", Input: "hi", Checks: []Check{{Kind: Contains, Value: "x"}}}
 	for name, s := range map[string]Suite{
 		"bad name":         {Name: "Bad Name", Target: Agent, Subject: "lead", Cases: []Case{ok}},
 		"no target":        {Name: "s", Subject: "lead", Cases: []Case{ok}},
 		"no subject":       {Name: "s", Target: Agent, Cases: []Case{ok}},
 		"no cases":         {Name: "s", Target: Agent, Subject: "lead"},
 		"duplicate ids":    agentSuite(ok, ok),
-		"no input":         agentSuite(Case{ID: "c1", Checks: []Check{{Contains, "x"}}}),
+		"no input":         agentSuite(Case{ID: "c1", Checks: []Check{{Kind: Contains, Value: "x"}}}),
 		"no checks":        agentSuite(Case{ID: "c1", Input: "hi"}),
-		"empty check":      agentSuite(Case{ID: "c1", Input: "hi", Checks: []Check{{Contains, ""}}}),
-		"unknown check":    agentSuite(Case{ID: "c1", Input: "hi", Checks: []Check{{"vibes", "good"}}}),
-		"bad regex":        agentSuite(Case{ID: "c1", Input: "hi", Checks: []Check{{Matches, "("}}}),
-		"bad duration":     agentSuite(Case{ID: "c1", Input: "hi", Checks: []Check{{Within, "soon"}}}),
+		"empty check":      agentSuite(Case{ID: "c1", Input: "hi", Checks: []Check{{Kind: Contains, Value: ""}}}),
+		"unknown check":    agentSuite(Case{ID: "c1", Input: "hi", Checks: []Check{{Kind: "vibes", Value: "good"}}}),
+		"bad regex":        agentSuite(Case{ID: "c1", Input: "hi", Checks: []Check{{Kind: Matches, Value: "("}}}),
+		"bad duration":     agentSuite(Case{ID: "c1", Input: "hi", Checks: []Check{{Kind: Within, Value: "soon"}}}),
 		"nothing expected": {Name: "s", Target: Knowledge, Subject: "handbook", Cases: []Case{{ID: "q", Input: "x"}}},
 		"pass rate":        {Name: "s", Target: Agent, Subject: "lead", Cases: []Case{ok}, PassRate: 140},
 	} {
@@ -134,7 +134,7 @@ func TestValidate(t *testing.T) {
 
 func TestStore(t *testing.T) {
 	s := NewStore()
-	suite := agentSuite(Case{ID: "c1", Input: "hi", Checks: []Check{{Contains, "x"}}})
+	suite := agentSuite(Case{ID: "c1", Input: "hi", Checks: []Check{{Kind: Contains, Value: "x"}}})
 	if err := s.Put("acme", suite, false); err != nil {
 		t.Fatal(err)
 	}

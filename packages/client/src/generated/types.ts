@@ -3881,7 +3881,7 @@ export interface Branding {
   style: string | null;
   /** The suggestions on an empty conversation, each shown only where its agent can answer. Null is the console's own; empty shows none. */
   starters: BrandingStarter[] | null;
-  /** The console's own text the branding replaces, by key (humagen config copy-keys). */
+  /** The console's own text the branding replaces, by key (humagenctl config copy-keys). */
   copy: Record<string, string>;
 }
 
@@ -5212,7 +5212,7 @@ export interface KnowledgeDocument {
   structure_digest?: string;
 }
 
-/** The structure of a session `humagen import sessions` wrote a document from: its main path as data. It is the importer's assertion, kept with who sent it and when; the server cannot verify that the session came from the tool it names. It is trusted only for the revision of the document it was written with, and an ordinary edit leaves it untrusted. A structure past a bound is refused with the document (400): the importer cuts and counts what it cut. */
+/** The structure of a session `humagenctl import sessions` wrote a document from: its main path as data. It is the importer's assertion, kept with who sent it and when; the server cannot verify that the session came from the tool it names. It is trusted only for the revision of the document it was written with, and an ordinary edit leaves it untrusted. A structure past a bound is refused with the document (400): the importer cuts and counts what it cut. */
 export interface ImportedSession {
   tool: "claude" | "codex" | "chatgpt" | "claude-ai";
   /** The conversation's id in that tool, at most 256 bytes with no control characters. The document's `uri` is the tool, a colon and this id. */
@@ -7166,14 +7166,23 @@ export interface SessionCoordinator {
 export interface EvalTrace {
   run: string;
   tools: EvalToolOutcome[];
+  fixtures?: EvalToolOutcome[];
   retrieval?: EvalRetrieval;
 }
 
 export interface EvalToolOutcome {
   name: string;
+  synthetic?: boolean;
+  effects?: EvalStateEffect[];
   arguments: Record<string, unknown>;
   result?: string;
   error?: string;
+}
+
+export interface EvalStateEffect {
+  key: string;
+  before?: unknown;
+  after?: unknown;
 }
 
 export interface EvalRetrieval {

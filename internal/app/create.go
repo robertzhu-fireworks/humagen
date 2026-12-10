@@ -20,14 +20,14 @@ import (
 	"github.com/urmzd/humagen/pkg/credref"
 )
 
-const createUsage = `usage: humagen create KIND [flags]
+const createUsage = `usage: humagenctl create KIND [flags]
 
 Kinds:
   github  Connect a GitHub App installation (default agent: code-reviewer, from the Review package)
   slack   Connect a Slack Events API app (default agent: workspace default)
 
 Common flags: --server URL, --token REF, --name NAME, --agent NAME, --force, --json
-Run humagen create KIND --help for kind-specific flags.`
+Run humagenctl create KIND --help for kind-specific flags.`
 
 type createOptions struct {
 	kind, name, agent, server, token                               string
@@ -44,7 +44,7 @@ func parseCreate(args []string, out io.Writer) (createOptions, error) {
 		if _, err := fmt.Fprintln(out, createUsage); err != nil {
 			return c, err
 		}
-		return c, errors.New("humagen create needs a kind: github or slack")
+		return c, errors.New("humagenctl create needs a kind: github or slack")
 	}
 	switch args[0] {
 	case "help", "-h", "-help", "--help":
@@ -83,7 +83,7 @@ func parseCreate(args []string, out io.Writer) (createOptions, error) {
 	}
 	fs.Usage = func() {
 		fs.SetOutput(out)
-		fmt.Fprintf(out, "usage: humagen create %s [flags]\n", c.kind)
+		fmt.Fprintf(out, "usage: humagenctl create %s [flags]\n", c.kind)
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args[1:]); err != nil {
@@ -95,7 +95,7 @@ func parseCreate(args []string, out io.Writer) (createOptions, error) {
 		}
 	})
 	if fs.NArg() != 0 {
-		return c, errors.New("unexpected arguments; use humagen create " + c.kind + " --help")
+		return c, errors.New("unexpected arguments; use humagenctl create " + c.kind + " --help")
 	}
 	if strings.TrimSpace(c.name) == "" || len(c.name) > 80 || strings.ContainsAny(c.name, "\r\n") {
 		return c, errors.New("--name must be non-empty and at most 80 characters without newlines")

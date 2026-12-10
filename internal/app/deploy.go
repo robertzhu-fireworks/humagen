@@ -27,8 +27,8 @@ import (
 	"github.com/urmzd/humagen/pkg/spec"
 )
 
-// deployCmd is `humagen deploy`: run the spec where its System document's
-// deploy slot says. local is `humagen start` here; compose writes a Docker
+// deployCmd is `humagenctl deploy`: run the spec where its System document's
+// deploy slot says. local is `humagenctl start` here; compose writes a Docker
 // Compose project and brings it up; kubernetes installs the chart humagen
 // carries with Helm. -o writes what would be applied and stops.
 //
@@ -84,7 +84,7 @@ func deploy(o Options, args []string, in io.Reader, out io.Writer, keys credref.
 	switch d.Kind {
 	case "", "local":
 		if *outDir != "" {
-			return errors.New("deploy: local has nothing to write; it is humagen start")
+			return errors.New("deploy: local has nothing to write; it is humagenctl start")
 		}
 		var startArgs []string
 		for _, p := range paths {
@@ -152,7 +152,7 @@ func personEnvNote(starts []string, where string) string {
 	if len(starts) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("people's own tool credentials are read from variables under %s, one per person and tool, which humagen deploy does not pass. "+
+	return fmt.Sprintf("people's own tool credentials are read from variables under %s, one per person and tool, which humagenctl deploy does not pass. "+
 		"Set each %s", strings.Join(starts, ", "), where)
 }
 
@@ -284,7 +284,7 @@ func deployCompose(ctx context.Context, cfg spec.Config, b spec.Compose, paths [
 	if err != nil {
 		return err
 	}
-	note := personEnvNote(people, "in the humagen service's environment yourself, for example in a compose.override.yaml beside compose.yaml, which humagen deploy does not write")
+	note := personEnvNote(people, "in the humagen service's environment yourself, for example in a compose.override.yaml beside compose.yaml, which humagenctl deploy does not write")
 	// Postgres beside humagen: the stores point at it, by a variable the
 	// project sets.
 	if b.Postgres {
@@ -381,7 +381,7 @@ func deployCompose(ctx context.Context, cfg spec.Config, b spec.Compose, paths [
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	header := "# Written by `humagen deploy` from the spec. Edit the spec and deploy again;\n# secrets are passed from the environment and are not in this file.\n" + comment(note)
+	header := "# Written by `humagenctl deploy` from the spec. Edit the spec and deploy again;\n# secrets are passed from the environment and are not in this file.\n" + comment(note)
 	if err := os.WriteFile(filepath.Join(dir, "compose.yaml"), append([]byte(header), project...), 0o600); err != nil {
 		return err
 	}
@@ -464,7 +464,7 @@ func deployKubernetes(ctx context.Context, cfg spec.Config, b spec.Kubernetes, o
 	if err != nil {
 		return err
 	}
-	header := "# Written by `humagen deploy` from the spec. Secrets are in the Secret named\n# by existingSecret, created from the deploying shell; none are in here.\n" + comment(note)
+	header := "# Written by `humagenctl deploy` from the spec. Secrets are in the Secret named\n# by existingSecret, created from the deploying shell; none are in here.\n" + comment(note)
 	if err := os.WriteFile(filepath.Join(dir, "values.yaml"), append([]byte(header), raw...), 0o600); err != nil {
 		return err
 	}
@@ -510,7 +510,7 @@ func deployKubernetes(ctx context.Context, cfg spec.Config, b spec.Kubernetes, o
 func ownValues(b spec.Kubernetes) error {
 	for _, k := range []string{"system", "platforms"} {
 		if _, ok := b.Values[k]; ok {
-			return fmt.Errorf("deploy: kubernetes values.%s: the chart's %s is written from the spec, whose references humagen deploy carries and checks, "+
+			return fmt.Errorf("deploy: kubernetes values.%s: the chart's %s is written from the spec, whose references humagenctl deploy carries and checks, "+
 				"and values are merged over it unchecked; set it in the spec's documents instead", k, k)
 		}
 	}

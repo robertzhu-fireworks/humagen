@@ -225,7 +225,7 @@ Slice 2 adds Set up as the first section of Workspace settings, at `/settings/se
 | Draft a Fix | Nothing drafts a change. | Only a person's press starts it. | A draft spends model calls and proposes a change to an agent. | Not a setting. | 1 |
 | Not installed hint | The entry agent answers with text only. | It names the Store package that would do the job. | The person learns what to install when they need it. | Install the package, or ignore the line. | 1 |
 | Readiness on Home | The composer shows when no provider answers. | One title and one action take the composer's slot. | A person learns why before they send. | It clears when a provider answers. | 2 |
-| Model key on `humagen start` | `-yes` declares no provider. | Start reads `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `GOOGLE_API_KEY`, and declares the first one found. | A pasted key in the memory store is lost at restart. | Declare models in `humagen.yaml`, or unset the variable. | 2 |
+| Model key on `humagenctl start` | `-yes` declares no provider. | Start reads `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `GOOGLE_API_KEY`, and declares the first one found. | A pasted key in the memory store is lost at restart. | Declare models in `humagen.yaml`, or unset the variable. | 2 |
 | Core package | Not installed, and offered nowhere. | Still not installed. Set up offers Install Core with a confirm. | An optional package is a choice. | Agents > Store. | 2 |
 | Spend limit | None. | None until a person saves one. Set up offers it prefilled. | A provider key should not run with no ceiling. | Workspace settings > Limits. | 2 |
 | Composer starters | They name Store agents, so a new workspace shows none. | Build an Agent, Connect My Tools, and What Can Agents Do Here. Core and Review starters follow their install. | Every workspace has the entry agent. | `branding.starters` | 2 |
@@ -288,7 +288,7 @@ Later slices change these:
 | --- | --- | --- |
 | `GET /api/me` gains `ready: {ok, cause}`, where the cause is `no_provider`, `key_unreadable` or `sandbox_down`. | Any signed-in person | 2 |
 | `POST /api/me/tell-admin` raises one workspace alert to admins, at most once a day for each person. | `runs:read` | 2 |
-| `humagen start` adds the three model key variables to its secret references. | None | 2 |
+| `humagenctl start` adds the three model key variables to its secret references. | None | 2 |
 | `GET /api/people?view=waiting` lists signed-in people with no role, and the group that would grant each role. | `people:read` | 3 |
 | `AlertKind` gains `workspace`. | None | 4 |
 | `workspace.housekeeping: {daily_runs: 2000, daily_spend_micros: 5000000}` | The file, or `billing:write` in Limits | 4 |
@@ -401,7 +401,7 @@ Slice 5 needs schedule zones and Alerts > Updates. Until both land, a brief runs
 | Automatic review is off by default (DES-092). | Install Review shows only where someone turned automatic review on. |
 | Optional packages are installed by choice. | Core is offered and named, and never installed silently. |
 | Production is live and denies by default. | Nothing is granted, installed, spent or posted without a person's press. |
-| Production uses Anthropic and OpenAI through workload identity. | Reading model keys from the environment applies only to `humagen start` on loopback. |
+| Production uses Anthropic and OpenAI through workload identity. | Reading model keys from the environment applies only to `humagenctl start` on loopback. |
 
 ## Open questions
 

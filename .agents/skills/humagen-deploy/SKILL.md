@@ -21,7 +21,7 @@ CLI and templates and report the mismatch.
 
 | Target | Starting point |
 | --- | --- |
-| Local trial | [Install](https://docs.withhumagen.com/guides/install/): `install.sh`, then `humagen start` |
+| Local trial | [Install](https://docs.withhumagen.com/guides/install/): `install.sh`, then `humagenctl start` |
 | Development with hot reload | [Develop](https://docs.withhumagen.com/guides/develop/): `make dev` and `make web` |
 | One host | [Docker Compose](https://docs.withhumagen.com/guides/deploy/#docker-compose) |
 | Kubernetes | The chart at `oci://ghcr.io/urmzd/charts/humagen` ([Install](https://docs.withhumagen.com/guides/install/#kubernetes), [Helm](https://docs.withhumagen.com/guides/deploy/#kubernetes-with-helm)) |
@@ -35,10 +35,10 @@ CLI and templates and report the mismatch.
    workspace models, agents, tools and connectors. Check the service's flags
    and rendered spec together. Keep credentials in references and report
    missing reference names without printing their values.
-2. **Validate the planned change.** Run `humagen config check -f PATH` with
+2. **Validate the planned change.** Run `humagenctl config check -f PATH` with
    the target release. For Compose or Helm, validate the rendered
    configuration too. With a Compose or Kubernetes deploy slot configured,
-   `humagen deploy -f PATH -o DIR` writes files for review. Choose a new
+   `humagenctl deploy -f PATH -o DIR` writes files for review. Choose a new
    output directory. The local target has no render mode. Rendering can
    consult credential stores when the spec names them. Use env references
    in a plan that should avoid credential-store access. For a plan-only

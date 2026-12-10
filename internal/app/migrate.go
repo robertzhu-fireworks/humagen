@@ -18,13 +18,13 @@ import (
 	"github.com/urmzd/humagen/pkg/state"
 )
 
-const migrateUsage = `usage: humagen migrate sessions -state postgres [-tenant NAME] [-server-tenant NAME] [-apply]
-       humagen migrate journal -state postgres [-tenant NAME] [-unmatched leave|replace] [-apply]
-       humagen migrate working-blobs -tenant NAME -storage KIND [storage flags] [-apply]
-       humagen migrate ownership-inventory -tenant NAME
-       humagen migrate ownership-transfer -mapping FILE [-apply]
-       humagen migrate legacy-postgres-tables [-apply]
-       humagen migrate private-placement -tenant NAME -owner ID -project NAME [-apply]
+const migrateUsage = `usage: humagenctl migrate sessions -state postgres [-tenant NAME] [-server-tenant NAME] [-apply]
+       humagenctl migrate journal -state postgres [-tenant NAME] [-unmatched leave|replace] [-apply]
+       humagenctl migrate working-blobs -tenant NAME -storage KIND [storage flags] [-apply]
+       humagenctl migrate ownership-inventory -tenant NAME
+       humagenctl migrate ownership-transfer -mapping FILE [-apply]
+       humagenctl migrate legacy-postgres-tables [-apply]
+       humagenctl migrate private-placement -tenant NAME -owner ID -project NAME [-apply]
 
 The data migrations read the stores -state names (postgres reads
 $HUMAGEN_POSTGRES_URL) and write through them. They write nothing unless -apply is given:
@@ -90,7 +90,7 @@ legacy-postgres-tables  previews or renames legacy Humagen tables in place.
                         It reads $HUMAGEN_POSTGRES_URL. Stop all Humagen
                         processes on the database before applying.`
 
-// migrateCmd runs humagen migrate.
+// migrateCmd runs humagenctl migrate.
 func migrateCmd(args []string, out io.Writer) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "-help" || args[0] == "--help" || args[0] == "help" {
 		fmt.Fprintln(out, migrateUsage)
@@ -120,7 +120,7 @@ func migrateCmd(args []string, out io.Writer) error {
 // for. Every migration wraps it, after its own name where it has one.
 var errNothingToMigrate = errors.New("nothing to migrate")
 
-// migrateSessions is humagen migrate sessions.
+// migrateSessions is humagenctl migrate sessions.
 func migrateSessions(ctx context.Context, args []string, out io.Writer, getenv func(string) string) error {
 	fs := flag.NewFlagSet("migrate sessions", flag.ContinueOnError)
 	fs.SetOutput(out)
@@ -230,7 +230,7 @@ func backfill(ctx context.Context, p *platform.Platform, store, envClients, tena
 	if apply {
 		mode = "applied"
 	}
-	fmt.Fprintf(out, "humagen migrate sessions (%s)\nstore: %s\nenvironment clients: %s\ntenants: %s\n", mode, store, envClients, strings.Join(tenants, ", "))
+	fmt.Fprintf(out, "humagenctl migrate sessions (%s)\nstore: %s\nenvironment clients: %s\ntenants: %s\n", mode, store, envClients, strings.Join(tenants, ", "))
 	total := 0
 	for _, t := range tenants {
 		rep, err := p.BackfillSessions(ctx, t, apply)

@@ -297,7 +297,7 @@ func (s *skillShelf) tested(t *testing.T, d library.Definition, imported bool) l
 	var r library.Revision
 	var err error
 	if imported {
-		// What `humagen import skills` sends: no tool list.
+		// What `humagenctl import skills` sends: no tool list.
 		d.Tools = nil
 		r, err = s.p.ImportSkill(s.who, s.scope, d, 0)
 	} else {

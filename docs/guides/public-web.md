@@ -20,8 +20,8 @@ Set a provider key in the shell (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY` or
 `GOOGLE_API_KEY`; the agent tries them in that order), then:
 
 ```sh
-humagen config check -f examples/public-web/humagen.yaml
-humagen start -f examples/public-web/humagen.yaml
+humagenctl config check -f examples/public-web/humagen.yaml
+humagenctl start -f examples/public-web/humagen.yaml
 ```
 
 The profile uses development sign-in and memory state for trusted local

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # What humagen_dev (deploy/tilt/dev/Tiltfile) is running and whether it can:
 # tool and humagen versions, the addresses, where state is kept, the spec
-# checked with `humagen config check`, and the credentials that are not set.
+# checked with `humagenctl config check`, and the credentials that are not set.
 # Tilt reruns it whenever a spec file changes.
 #
 # Exits non-zero when the spec does not check, or when a credential is missing

@@ -29,12 +29,12 @@ if [ -z "${HUMAGEN_E2E_OLD_BIN:-}" ]; then
 	# The release is built from its own source, in a worktree of its own.
 	old="$tmp/release"
 	git worktree add --detach "$old" "$from" >/dev/null
-	(cd "$old" && $GO build -o "$tmp/humagen-release" ./cmd/humagen)
+	(cd "$old" && entry=./cmd/humagenctl && { [ -d "$entry" ] || entry=./cmd/humagen; } && $GO build -o "$tmp/humagen-release" "$entry")
 	export HUMAGEN_E2E_OLD_BIN="$tmp/humagen-release"
 fi
 
 if [ -z "${HUMAGEN_E2E_BIN:-}" ]; then
-	$GO build -o "$tmp/humagen" ./cmd/humagen
+	$GO build -o "$tmp/humagen" ./cmd/humagenctl
 	export HUMAGEN_E2E_BIN="$tmp/humagen"
 fi
 

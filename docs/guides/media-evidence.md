@@ -57,8 +57,8 @@ chain and checks that a WAV reaches it as audio.
 Set `GOOGLE_API_KEY` in the shell. Then:
 
 ```sh
-humagen config check -f examples/media-evidence/humagen.yaml
-humagen start -f examples/media-evidence/humagen.yaml
+humagenctl config check -f examples/media-evidence/humagen.yaml
+humagenctl start -f examples/media-evidence/humagen.yaml
 ```
 
 The profile uses development sign-in and memory state, for a trusted local

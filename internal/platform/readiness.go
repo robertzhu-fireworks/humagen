@@ -291,13 +291,13 @@ func (p *Platform) PeopleWaiting(tenant string) ([]people.Waiting, error) {
 	return p.People.Waiting(tenant, p.now())
 }
 
-// ModelKeyEnv are the environment variables humagen start reads a model
+// ModelKeyEnv are the environment variables humagenctl start reads a model
 // provider's key from, in the order it takes the first one set.
 var ModelKeyEnv = []string{"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GOOGLE_API_KEY"}
 
 // ModelKeyRefs are the references to ModelKeyEnv a workspace's model
 // providers may name as their key: the ones the server's configuration
-// gives the workspace and that hold a value, as humagen start gives what it
+// gives the workspace and that hold a value, as humagenctl start gives what it
 // found.
 func (p *Platform) ModelKeyRefs(tenant string) []string {
 	out := []string{}
@@ -313,7 +313,7 @@ func (p *Platform) ModelKeyRefs(tenant string) []string {
 // modelEnvSecret reads the key an "env:NAME" reference names for one of
 // tenant's model providers: a variable a client may reference (envSecret),
 // or a model key variable (ModelKeyEnv) the server's configuration gives the
-// workspace (Config.SecretRefs), as humagen start gives the ones it found.
+// workspace (Config.SecretRefs), as humagenctl start gives the ones it found.
 // A client never sends a model key to its surface, so envSecret refuses
 // those names.
 func (p *Platform) modelEnvSecret(tenant, ref string) (string, bool) {

@@ -30,7 +30,7 @@ fi
 
 if [ -z "${HUMAGEN_E2E_A_URL:-}" ] && [ -z "${HUMAGEN_E2E_BIN:-}" ]; then
 	bin=$(mktemp -d)/humagen
-	$GO build -o "$bin" ./cmd/humagen
+	$GO build -o "$bin" ./cmd/humagenctl
 	export HUMAGEN_E2E_BIN="$bin"
 fi
 

@@ -19,9 +19,10 @@ import (
 	"github.com/urmzd/humagen/pkg/spec"
 )
 
-// setupCmd is `humagen setup`: the first-run questions on their own.
+// setupCmd is `humagenctl setup`: the first-run questions on their own.
 func setupCmd(o Options, args []string, in io.Reader, out io.Writer) error {
 	fs := flag.NewFlagSet("setup", flag.ContinueOnError)
+	missing := fs.Bool("if-missing", false, "keep an existing configuration when it is valid, and ask nothing")
 	path := fs.String("o", "", "the spec file to write. Empty means humagen.yaml in HUMAGEN_HOME, else the user config directory")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -32,6 +33,20 @@ func setupCmd(o Options, args []string, in io.Reader, out io.Writer) error {
 			return err
 		}
 		*path = p
+	}
+	if *missing {
+		if _, err := os.Stat(*path); err == nil {
+			cfg, err := loadSpec(o, *path)
+			if err == nil {
+				err = cfg.Check(o.kinds())
+			}
+			if err != nil {
+				return fmt.Errorf("setup: the existing configuration %s is not valid: %w", *path, err)
+			}
+			return nil
+		} else if !os.IsNotExist(err) {
+			return err
+		}
 	}
 	return runSetup(bufio.NewReader(in), out, *path)
 }
@@ -59,6 +74,9 @@ func runSetup(r *bufio.Reader, out io.Writer, path string) error {
 	fmt.Fprintln(out, "Setting up Humagen. Press Enter to take the default in brackets. Nothing here asks for a key; you name where each one is kept.")
 	setupChecks(out, os.Getenv, setupDocker)
 
+	if sys.Spec.Stores.Kind != "postgres" {
+		fmt.Fprintln(out, "Memory storage loses runs and settings when the server stops. Configure Postgres to keep them across restarts.")
+	}
 	sys.Metadata.DisplayName = q.text("What should people see it called?", sys.Metadata.DisplayName, nonEmpty)
 	// IAP is set up with its load balancer, whose backend service is its
 	// audience, so setup does not offer it; a file that already uses it may
@@ -158,7 +176,7 @@ func runSetup(r *bufio.Reader, out io.Writer, path string) error {
 			sl = &spec.Slack{BotToken: &spec.Ref{Ref: "env:SLACK_BOT_TOKEN"}, AppToken: &spec.Ref{Ref: "env:SLACK_APP_TOKEN"}}
 		}
 		sl.Enabled = true
-		fmt.Fprintln(out, "  `humagen install slack` does this for you. By hand: create the app from `humagen slack manifest`, install it, and make an app-level token with connections:write.")
+		fmt.Fprintln(out, "  `humagenctl install slack` does this for you. By hand: create the app from `humagenctl slack manifest`, install it, and make an app-level token with connections:write.")
 		sl.Team = q.text("Slack team id (T...)", sl.Team, nonEmpty)
 		sl.BotToken = &spec.Ref{Ref: q.text("Where is the bot token (xoxb-)?", sl.BotToken.Ref, parseRef)}
 		sl.AppToken = &spec.Ref{Ref: q.text("Where is the app token (xapp-)?", sl.AppToken.Ref, parseRef)}
@@ -196,7 +214,7 @@ func runSetup(r *bufio.Reader, out io.Writer, path string) error {
 	if err := saveSpec(cfg, path); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "Wrote %s. Edit it any time (docs/reference/spec.md); `humagen setup` asks again.\n", path)
+	fmt.Fprintf(out, "Wrote %s. Edit it any time (docs/reference/spec.md); `humagenctl setup` asks again.\n", path)
 	return nil
 }
 
@@ -204,7 +222,7 @@ func runSetup(r *bufio.Reader, out io.Writer, path string) error {
 // A test may replace it.
 var setupDocker = dockerDaemon("", "")
 
-// setupChecks say, before the first question, what humagen start finds on
+// setupChecks say, before the first question, what humagenctl start finds on
 // this machine: whether Docker answers, since agents' tools run in its
 // sandbox, and which model key the environment holds (platform.ModelKeyEnv).
 // They change nothing and ask nothing.
@@ -219,7 +237,7 @@ func setupChecks(out io.Writer, getenv func(string) string, docker func(context.
 	if found := modelKeysSet(getenv); len(found) > 0 {
 		fmt.Fprintf(out, "  Model key: $%s is set. Pick its provider below, and Humagen reads the key from it when used.\n", found[0])
 	} else {
-		fmt.Fprintf(out, "  Model key: none of $%s is set. Export one before humagen start, or say below where yours is kept.\n", strings.Join(platform.ModelKeyEnv, ", $"))
+		fmt.Fprintf(out, "  Model key: none of $%s is set. Export one before humagenctl start, or say below where yours is kept.\n", strings.Join(platform.ModelKeyEnv, ", $"))
 	}
 }
 

@@ -28,9 +28,9 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-const importUsage = `usage: humagen import sessions [flags]
-       humagen import skills [DIR] [flags]
-       humagen import agents [DIR] --provider NAME --model NAME [flags]
+const importUsage = `usage: humagenctl import sessions [flags]
+       humagenctl import skills [DIR] [flags]
+       humagenctl import agents [DIR] --provider NAME --model NAME [flags]
 
 Bring what you already have in other assistants into a running server,
 through its API.
@@ -52,7 +52,7 @@ agents    creates an agent from each Markdown agent file in DIR (default
           agent the workspace already has is skipped.
 
 Flags: --server URL (HUMAGEN_URL), --token REF (env:HUMAGEN_TOKEN), --dry-run, --json
-Run humagen import VERB --help for a verb's flags.`
+Run humagenctl import VERB --help for a verb's flags.`
 
 // importOptions are the flags both verbs take, and each verb's own.
 type importOptions struct {
@@ -97,7 +97,7 @@ func parseImport(args []string, out io.Writer) (importOptions, error) {
 		if _, err := fmt.Fprintln(out, importUsage); err != nil {
 			return c, err
 		}
-		return c, errors.New("humagen import needs a verb: sessions, skills or agents")
+		return c, errors.New("humagenctl import needs a verb: sessions, skills or agents")
 	}
 	switch args[0] {
 	case "help", "-h", "-help", "--help":
@@ -143,11 +143,11 @@ func parseImport(args []string, out io.Writer) (importOptions, error) {
 		fs.SetOutput(out)
 		switch c.verb {
 		case "skills":
-			fmt.Fprintln(out, "usage: humagen import skills [DIR] [flags]")
+			fmt.Fprintln(out, "usage: humagenctl import skills [DIR] [flags]")
 		case "agents":
-			fmt.Fprintln(out, "usage: humagen import agents [DIR] --provider NAME --model NAME [flags]")
+			fmt.Fprintln(out, "usage: humagenctl import agents [DIR] --provider NAME --model NAME [flags]")
 		default:
-			fmt.Fprintln(out, "usage: humagen import sessions [flags]")
+			fmt.Fprintln(out, "usage: humagenctl import sessions [flags]")
 		}
 		fs.PrintDefaults()
 	}
@@ -174,9 +174,9 @@ func parseImport(args []string, out io.Writer) (importOptions, error) {
 	})
 	switch {
 	case c.verb == "sessions" && len(rest) != 0:
-		return c, errors.New("unexpected arguments; use humagen import sessions --help")
+		return c, errors.New("unexpected arguments; use humagenctl import sessions --help")
 	case len(rest) > 1:
-		return c, fmt.Errorf("humagen import %s takes one directory", c.verb)
+		return c, fmt.Errorf("humagenctl import %s takes one directory", c.verb)
 	case c.verb != "sessions" && len(rest) == 1:
 		c.dir = rest[0]
 	case c.verb != "sessions":
@@ -211,7 +211,7 @@ func parseImport(args []string, out io.Writer) (importOptions, error) {
 	} else if c.verb == "agents" && (strings.TrimSpace(c.provider) == "" || strings.TrimSpace(c.model) == "") {
 		// An agent file names a model as its own tool calls it, which is not
 		// a name this server's providers take.
-		return c, errors.New("humagen import agents needs --provider NAME and --model NAME: the model every imported agent runs on")
+		return c, errors.New("humagenctl import agents needs --provider NAME and --model NAME: the model every imported agent runs on")
 	}
 	if c.token != "" {
 		ref, err := credref.Parse(c.token)
@@ -1117,7 +1117,7 @@ func (k *sessionSink) file() {
 		err := k.api.do(k.ctx, http.MethodGet, "/api/corpora/"+url.PathEscape(name), nil, &have)
 		if status(err) == http.StatusNotFound {
 			err = k.api.do(k.ctx, http.MethodPost, "/api/corpora", map[string]any{
-				"name": name, "title": "Imported sessions", "description": "Sessions imported from other assistants with humagen import sessions.",
+				"name": name, "title": "Imported sessions", "description": "Sessions imported from other assistants with humagenctl import sessions.",
 			}, &have)
 			if status(err) == http.StatusConflict {
 				// It is there and not this token's to read: another

@@ -1683,7 +1683,7 @@ paths:
                   type: integer
                   minimum: 0
                 via:
-                  description: "`import` for a draft read from a skill folder (`humagen import skills`), which the revision records. Left out for one saved in the editor. Any other value answers 400. An import's tool limit is what its `SKILL.md` declares: a non-empty `tools` with it answers 400, and an empty one, which imports before this release sent, reads as none."
+                  description: "`import` for a draft read from a skill folder (`humagenctl import skills`), which the revision records. Left out for one saved in the editor. Any other value answers 400. An import's tool limit is what its `SKILL.md` declares: a non-empty `tools` with it answers 400, and an empty one, which imports before this release sent, reads as none."
                   type: string
                   maxLength: 6
       responses:
@@ -1952,11 +1952,17 @@ paths:
       responses:
         "200":
           description: Ready.
+          headers:
+            Humagen-Server: {description: Always 1. Clients use it to tell a Humagen server from another process on the port., schema: {type: string, enum: ["1"]}}
+            Humagen-Storage: {description: Where this server keeps its state. Memory loses it on stop., schema: {type: string, enum: [memory, postgres]}}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Readiness"}
         "503":
           description: Starting, draining, or a check failed.
+          headers:
+            Humagen-Server: {description: Always 1. Clients use it to tell a Humagen server from another process on the port., schema: {type: string, enum: ["1"]}}
+            Humagen-Storage: {description: Where this server keeps its state. Memory loses it on stop., schema: {type: string, enum: [memory, postgres]}}
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Readiness"}
@@ -2829,7 +2835,7 @@ paths:
                     description: |
                       For a caller with clients:write, the model key variables
                       this server lets the workspace name as a provider's
-                      `key_ref`, such as those `humagen start` found set:
+                      `key_ref`, such as those `humagenctl start` found set:
                       `env:ANTHROPIC_API_KEY`, `env:OPENAI_API_KEY` or
                       `env:GOOGLE_API_KEY`. Only names, never values.
                     type: array
@@ -9517,7 +9523,7 @@ paths:
       operationId: importKnowledgeDocument
       tags: [knowledge]
       summary: Add an imported session's document with its structure
-      description: "What `humagen import sessions` sends. Besides this route's knowledge:import, the caller must hold knowledge:write, since the text is written too: 403 otherwise, whose `error` is `you need knowledge:write`, as a refusal of knowledge:import is `you need knowledge:import`. The document and the session's structure are one write, and the structure is kept as the caller's assertion: the server keeps who sent it and when, and cannot verify that the session came from the tool it names. It is trusted only for this revision of the document. A structure that is not of the conversation the `uri` names (the tool, a colon and the id), thin or past a bound is refused with the document (400). The structures of one source's documents are at most 8 MiB together: past that the write is refused (400, `limit reached`)."
+      description: "What `humagenctl import sessions` sends. Besides this route's knowledge:import, the caller must hold knowledge:write, since the text is written too: 403 otherwise, whose `error` is `you need knowledge:write`, as a refusal of knowledge:import is `you need knowledge:import`. The document and the session's structure are one write, and the structure is kept as the caller's assertion: the server keeps who sent it and when, and cannot verify that the session came from the tool it names. It is trusted only for this revision of the document. A structure that is not of the conversation the `uri` names (the tool, a colon and the id), thin or past a bound is refused with the document (400). The structures of one source's documents are at most 8 MiB together: past that the write is refused (400, `limit reached`)."
       x-permission: knowledge:import
       parameters:
         - {$ref: "#/components/parameters/SourceName"}
@@ -19314,7 +19320,7 @@ components:
           items: {$ref: "#/components/schemas/BrandingStarter"}
         copy:
           type: object
-          description: The console's own text the branding replaces, by key (humagen config copy-keys).
+          description: The console's own text the branding replaces, by key (humagenctl config copy-keys).
           additionalProperties: {type: string}
     BrandingStarter:
       description: A suggestion on an empty conversation.
@@ -21139,7 +21145,7 @@ components:
           description: The digest of the imported session's structure, recorded by the write that kept the structure with this revision and removed by an ordinary edit. Absent when `structure_bytes` is, and also on a document whose structure an earlier release kept, until it is imported again. With `digest`, it is what `POST /api/knowledge/{name}/documents/{id}/continue` pins. A recorded digest does not by itself make the structure trusted; the continuation checks it again.
     ImportedSession:
       type: object
-      description: "The structure of a session `humagen import sessions` wrote a document from: its main path as data. It is the importer's assertion, kept with who sent it and when; the server cannot verify that the session came from the tool it names. It is trusted only for the revision of the document it was written with, and an ordinary edit leaves it untrusted. A structure past a bound is refused with the document (400): the importer cuts and counts what it cut."
+      description: "The structure of a session `humagenctl import sessions` wrote a document from: its main path as data. It is the importer's assertion, kept with who sent it and when; the server cannot verify that the session came from the tool it names. It is trusted only for the revision of the document it was written with, and an ordinary edit leaves it untrusted. A structure past a bound is refused with the document (400): the importer cuts and counts what it cut."
       required: [tool, id, turns, branches, omitted]
       properties:
         tool: {type: string, enum: [claude, codex, chatgpt, claude-ai]}
@@ -24225,15 +24231,25 @@ components:
       properties:
         run: {type: string}
         tools: {type: array, items: {$ref: "#/components/schemas/EvalToolOutcome"}}
+        fixtures: {type: array, items: {$ref: "#/components/schemas/EvalToolOutcome"}}
         retrieval: {$ref: "#/components/schemas/EvalRetrieval"}
     EvalToolOutcome:
       type: object
       required: [name, arguments]
       properties:
         name: {type: string}
+        synthetic: {type: boolean}
+        effects: {type: array, items: {$ref: "#/components/schemas/EvalStateEffect"}}
         arguments: {type: object, additionalProperties: true}
         result: {type: string}
         error: {type: string}
+    EvalStateEffect:
+      type: object
+      required: [key]
+      properties:
+        key: {type: string}
+        before: {}
+        after: {}
     EvalRetrieval:
       type: object
       required: [input, query, sources, prompt, blocks, digest]

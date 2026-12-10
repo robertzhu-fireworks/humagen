@@ -52,7 +52,7 @@ func start(t *testing.T, mut func(*mockidp.Config)) *mockidp.Server {
 	return s
 }
 
-// verifier is the platform's real verifier, configured the way cmd/humagen
+// verifier is the platform's real verifier, configured the way cmd/humagenctl
 // configures it for the mock, with the built-in policy and default groups.
 func verifier(t *testing.T, s *mockidp.Server) *auth.Verifier {
 	t.Helper()

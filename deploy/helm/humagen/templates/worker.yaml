@@ -1,4 +1,4 @@
-{{- /* Optional worker pods: `humagen worker` claims and runs turns from the
+{{- /* Optional worker pods: `humagenctl worker` claims and runs turns from the
 shared Postgres queue and serves no API. Needs a humagen release that has the
 worker command. */}}
 {{- $w := .Values.worker | default dict -}}

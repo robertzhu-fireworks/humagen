@@ -217,7 +217,7 @@ func TestInstallSlackKeepsTokensAndWritesWhereTheyAre(t *testing.T) {
 			t.Fatalf("a token was written or printed: %q", where)
 		}
 	}
-	if !strings.Contains(out.String(), "humagen start") {
+	if !strings.Contains(out.String(), "humagenctl start") {
 		t.Fatalf("output = %q", out.String())
 	}
 }

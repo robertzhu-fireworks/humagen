@@ -115,7 +115,7 @@ The `Distribution` job in CI runs `make distribution` on every change:
 
 1. It vets, tests and builds the template from its own module.
 2. It checks the template's spec with the binary it built.
-3. It checks that the stock `humagen` binary refuses that spec.
+3. It checks that the stock `humagenctl` binary refuses that spec.
 4. It starts the template and reads `/healthz` and the spec's agent.
 
 The template can import nothing under `internal/`, so a change that makes an

@@ -21,7 +21,7 @@ import (
 	"github.com/urmzd/humagen/pkg/threads"
 )
 
-// Past work is filed into sessions once (humagen migrate sessions), so it
+// Past work is filed into sessions once (humagenctl migrate sessions), so it
 // is listed in Recent and Sessions as work from now on is:
 //
 //   - A GitHub run from before GitHub sessions is filed in the session of
