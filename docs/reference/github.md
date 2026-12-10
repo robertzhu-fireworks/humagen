@@ -1221,6 +1221,27 @@ answer's arrow is: `/go/session/<token>` and `/go/alert/<token>`, which needs
 `alerts:read` and an alert the person may read. An invalid or revoked pinned
 source fails closed. No alert is guessed from other open alerts in a session.
 
+## Open a draft from a coding session
+
+In the GitHub App's setup, list the exact repository under
+**Repositories allowed for write actions** and route the coding agent through
+that installation. Open **Events, links and actions**, then **Actions**, and
+enable the draft pull request action. The GitHub App needs Contents and Pull requests
+write permissions. The person approving needs a linked GitHub account with
+current write access to the repository.
+
+Select the repository and branch for a private coding session with the Code
+package. Ask the agent to edit, test and open a draft PR. Open the JSON manifest
+in the conversation to review its commit message and file contents. Approve
+the exact artifact, repository, branch and commit. Humagen creates a new branch
+and returns the GitHub URL and head SHA. If the destination branch has advanced,
+inspect and test at its current commit before approving a new draft.
+
+The action supports up to 20 text additions, replacements or deletions in one
+commit, with a total of 500,000 content bytes. The source checkout stays
+read-only. Workflow files, binary changes and file mode changes require a
+separate delivery path.
+
 ## Merge from a private session
 
 To enable `github_merge_pull_request`, add it to the GitHub App installation's
