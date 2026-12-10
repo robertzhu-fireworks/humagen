@@ -592,6 +592,9 @@ func applyWorkspace(ctx context.Context, p *platform.Platform, doc spec.Platform
 	if w.TriageAgent != nil {
 		s.TriageAgent = *w.TriageAgent
 	}
+	if sg := w.Suggestions; sg != nil {
+		s.Suggestions = &platform.Suggestions{Enabled: sg.On(), Off: append([]string{}, sg.Off...)}
+	}
 	if r := w.Router; r != nil {
 		s.Router = platform.Router{Enabled: r.Enabled, Provider: r.Provider, Model: r.Model}
 	}
