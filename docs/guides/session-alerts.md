@@ -128,7 +128,9 @@ session, counts in the badge and resolves itself once its cause is gone:
    limit is raised, sessions keep their first titles, no notes or summaries
    are written, and Auto approvals wait for a person. It is raised once each
    time the limit holds the day, and resolves as the day ends or once the
-   day is no longer at the limit. Raise the limit with
+   limit is changed and the day is under it. A run that was let through
+   and then could not start gives its place back without resolving it.
+   Raise the limit with
    `workspace.housekeeping` in the spec file.
 4. Automatic review paused on a pull request in the last week.
 5. Automatic review is on while the agent that reviews is not installed.

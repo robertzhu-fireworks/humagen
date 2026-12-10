@@ -2127,7 +2127,7 @@ resolves itself once its cause is gone. There is no cap.
 | --- | --- | --- | --- |
 | A schedule's last 3 ended runs failed. | Whoever wrote what it runs, when they may read alerts and its agent. Else `role:admin`. | `/schedules/<name>` | A run of it ends without failing, or it is paused or deleted. |
 | A housekeeping job's last 3 runs failed, the latest in the last 7 days. | `role:admin` | `/settings/workspace` | It answers again, or nobody is assigned the job. |
-| The day's housekeeping ceiling held a job, or the day's tally could not be read. Raised as the first job is held, once each time the ceiling holds the day; while the tally cannot be written, once in each server process. | `role:admin` | `/settings/workspace` | The UTC day ends, or the day is no longer at the ceiling. |
+| The day's housekeeping ceiling held a job, or the day's tally could not be read. Raised as the first job is held, once each time the ceiling holds the day; while the tally cannot be written, once in each server process. | `role:admin` | `/settings/workspace` | The UTC day ends, or the ceiling changes and the day is under it. |
 | Automatic review paused on a pull request in the last 7 days. | `role:admin` | The repository's settings | Review resumes on every paused pull request, or a week passes. |
 | Automatic review is on while the agent that reviews is a Store agent the workspace has not installed. | `role:admin` | `/agent-store/<package>` | The agent is installed, or automatic review is off. |
 
@@ -2167,7 +2167,9 @@ The first job the ceiling holds in a UTC day raises one workspace alert to
 at the next maintenance pass once the day is no longer at the ceiling: the
 ceiling was raised and the server restarted, or a tally that could not be
 read reads again under it. The day's tally then forgets the hold, so a job
-held later that day raises it again, once. While the tally cannot be
+held later that day raises it again, once. A start given back below the
+ceiling the day was held under (a run let through that then could not start)
+does not resolve it, since the next job takes that place again. While the tally cannot be
 written, each server process keeps the hold itself and raises the alert once
 (one alert stays open however many raise it), and the pass writes the hold
 to the tally once it can. A spend or token limit that holds housekeeping raises no workspace alert, as

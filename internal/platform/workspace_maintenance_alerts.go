@@ -300,13 +300,14 @@ func (p *Platform) heldForTheDay(tenant, why string, unread bool) {
 	}
 	var err error
 	if !unread {
+		under := *p.Settings(tenant).Housekeeping
 		first, created := false, false
 		_, err = p.meter().days.Update(tenant, dayKey(now), func(v housekeepingDay, ok bool) (housekeepingDay, error) {
 			first, created = false, !ok
 			if v.Held != "" {
 				return v, state.ErrUnchanged
 			}
-			first, v.Held = true, why
+			first, v.Held, v.HeldUnder = true, why, &under
 			return v, nil
 		})
 		if err == nil {
@@ -354,9 +355,12 @@ func (p *Platform) tellHeld(tenant, date, why string) {
 // heldHousekeeping is today's alert while the day's tally is at the ceiling
 // and a job was held, by the tally, else by what this process kept. A day
 // no longer at the ceiling, because the tally reads again or the ceiling
-// was raised, has none: its tally forgets the hold in the same versioned
-// write, so a later hold that day tells it again. A hold this process kept
-// is written to the tally once it can be.
+// was changed, has none: its tally forgets the hold in the same versioned
+// write, so a later hold that day tells it again. A day the tally held
+// stays held under the ceiling it was held under, even when it falls below
+// it: only a start given back (release) does that, and the next job takes
+// the place again, so resolving then would tell the hold again and again.
+// A hold this process kept is written to the tally once it can be.
 func (p *Platform) heldHousekeeping(tenant string) (map[string]alerts.Alert, error) {
 	now := p.now()
 	date := now.UTC().Format(time.DateOnly)
@@ -369,16 +373,16 @@ func (p *Platform) heldHousekeeping(tenant string) (map[string]alerts.Alert, err
 	out := map[string]alerts.Alert{}
 	ceiling := p.Settings(tenant).Housekeeping
 	why := overCeiling(day.Value, ceiling)
-	if why == "" {
+	if why == "" && !heldUnder(day.Value, ceiling) {
 		p.maintenance.heldDays.Delete(mark)
 		if day.Value.Held == "" {
 			return out, nil
 		}
 		_, err := days.Update(tenant, dayKey(now), func(v housekeepingDay, ok bool) (housekeepingDay, error) {
-			if !ok || v.Held == "" || overCeiling(v, ceiling) != "" {
+			if !ok || v.Held == "" || overCeiling(v, ceiling) != "" || heldUnder(v, ceiling) {
 				return v, state.ErrUnchanged
 			}
-			v.Held = ""
+			v.Held, v.HeldUnder = "", nil
 			return v, nil
 		})
 		return out, err
@@ -386,11 +390,12 @@ func (p *Platform) heldHousekeeping(tenant string) (map[string]alerts.Alert, err
 	held := day.Value.Held
 	if _, kept := p.maintenance.heldDays.Load(mark); kept && held == "" {
 		held = why
+		under := *ceiling
 		_, err := days.Update(tenant, dayKey(now), func(v housekeepingDay, _ bool) (housekeepingDay, error) {
 			if v.Held != "" {
 				return v, state.ErrUnchanged
 			}
-			v.Held = why
+			v.Held, v.HeldUnder = why, &under
 			return v, nil
 		})
 		if err == nil {
@@ -406,6 +411,13 @@ func (p *Platform) heldHousekeeping(tenant string) (map[string]alerts.Alert, err
 	}
 	out[workspaceAlertKey(causeHousekeepingHeld, date)] = p.heldAlert(admins, held)
 	return out, nil
+}
+
+// heldUnder reports whether the day's tally held it under this very
+// ceiling: it stays held until the ceiling changes (heldHousekeeping). A
+// tally kept before the ceiling was written with the hold has none.
+func heldUnder(day housekeepingDay, ceiling *Housekeeping) bool {
+	return day.Held != "" && day.HeldUnder != nil && *day.HeldUnder == *ceiling
 }
 
 // heldAlert is what admins are told when the day's ceiling holds

@@ -502,3 +502,36 @@ func TestAHeldDayIsNotWrittenAgainWhileItsTallyFails(t *testing.T) {
 		t.Fatal("this process still keeps a hold the tally now keeps")
 	}
 }
+
+// A start given back at the ceiling takes the day below it only until the
+// next job takes the place again, so it does not resolve the held day's
+// alert: the hold is told once, not once for each start given back.
+func TestAStartGivenBackAtTheCeilingKeepsTheHeldDay(t *testing.T) {
+	m := maintainedWorkspace(t, Config{}, "scout")
+	m.person("00u-ana", "admin")
+	if err := m.p.SetHousekeeping(suggesting, Housekeeping{DailyRuns: 2, DailySpendMicros: 1_000_000}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, "", 0, false, false); err != nil {
+		t.Fatal(err)
+	}
+	key := workspaceAlertKey(causeHousekeepingHeld, "2026-12-01")
+	for range 3 {
+		why, _, release := m.p.startHousekeeping(suggesting, "", "scout", HousekeepingMemory)
+		if why != "" {
+			t.Fatalf("the second place was not let through: %q", why)
+		}
+		if why, _, _ := m.p.startHousekeeping(suggesting, "", "scout", HousekeepingApproval); why == "" {
+			t.Fatal("a third run started under a ceiling of 2")
+		}
+		// The run that took the place never started.
+		release()
+		m.pass()
+		if _, open := m.openWith(key); !open {
+			t.Fatal("a start given back at the ceiling resolved the held day")
+		}
+	}
+	if n := m.heldOnce(key); n != 1 {
+		t.Fatalf("the held day raised %d alerts, want 1", n)
+	}
+}

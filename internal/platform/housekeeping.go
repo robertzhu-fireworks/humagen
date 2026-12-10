@@ -127,6 +127,12 @@ type housekeepingMeter struct {
 type housekeepingDay struct {
 	Jobs map[string]jobTally `json:"jobs"`
 	Held string              `json:"held,omitempty"`
+	// HeldUnder is the ceiling the day was held under. The day's hold is
+	// resolved only once the ceiling differs from it and the day is under
+	// the new one (heldHousekeeping): a start given back at the ceiling
+	// takes the day below it for a moment, and the next job takes it back,
+	// so resolving then would tell the hold again and again.
+	HeldUnder *Housekeeping `json:"held_under,omitempty"`
 }
 
 // jobTally is what one job ran and spent in a day, and how many of its runs
