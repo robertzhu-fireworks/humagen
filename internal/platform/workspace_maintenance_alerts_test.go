@@ -1,9 +1,12 @@
 package platform
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -259,5 +262,87 @@ func TestAHeldDayIsToldOnceWhenItsTallyCannotKeepIt(t *testing.T) {
 	m.pass()
 	if _, open := m.openWith(key); !open || m.heldOnce(key) != 1 {
 		t.Fatalf("a held day whose tally cannot keep it raised %d alerts (open %v)", m.heldOnce(key), open)
+	}
+}
+
+// pausedWrites holds the first write it lets through, once armed, until
+// release is closed, and closes written when it has committed.
+type pausedWrites struct {
+	state.Store
+	armed            atomic.Bool
+	once             sync.Once
+	written, release chan struct{}
+}
+
+func (s *pausedWrites) Write(ctx context.Context, namespace string, ops ...state.Op) error {
+	err := s.Store.Write(ctx, namespace, ops...)
+	if err == nil && s.armed.Load() {
+		s.once.Do(func() {
+			close(s.written)
+			<-s.release
+		})
+	}
+	return err
+}
+
+// A job that lost the write of the day's tally to another tells nothing,
+// and the job that won still tells it.
+func TestTheJobThatKeepsTheHeldDayTellsIt(t *testing.T) {
+	m := maintainedWorkspace(t, Config{}, "scout")
+	m.person("00u-ana", "admin")
+	if err := m.p.SetHousekeeping(suggesting, Housekeeping{DailyRuns: 1, DailySpendMicros: 1_000_000}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+		t.Fatal(err)
+	}
+	paused := &pausedWrites{Store: state.NewMemory(), written: make(chan struct{}), release: make(chan struct{})}
+	meter := m.p.meter()
+	day := mustRead(meter.days.Lookup(suggesting, dayKey(m.clock.now())))
+	meter.days = state.NewTable[housekeepingDay](paused, "housekeeping-days")
+	if err := meter.days.Put(suggesting, dayKey(m.clock.now()), day.Value); err != nil {
+		t.Fatal(err)
+	}
+	paused.armed.Store(true)
+	why := "the workspace's housekeeping has started its 1 runs for the day"
+	won := make(chan struct{})
+	go func() {
+		defer close(won)
+		m.p.heldForTheDay(suggesting, why, false)
+	}()
+	<-paused.written
+	// It finds the day already held, after the winner wrote it and before
+	// the winner told it.
+	m.p.heldForTheDay(suggesting, why, false)
+	close(paused.release)
+	<-won
+	key := workspaceAlertKey(causeHousekeepingHeld, "2026-12-01")
+	if _, open := m.openWith(key); !open || m.heldOnce(key) != 1 {
+		t.Fatalf("the held day raised %d alerts (open %v), want 1 open", m.heldOnce(key), open)
+	}
+}
+
+// Many jobs held at once raise the held day's alert once.
+func TestJobsHeldAtOnceTellTheDayOnce(t *testing.T) {
+	m := maintainedWorkspace(t, Config{}, "scout")
+	m.person("00u-ana", "admin")
+	if err := m.p.SetHousekeeping(suggesting, Housekeeping{DailyRuns: 1, DailySpendMicros: 1_000_000}); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for range 16 {
+		wg.Go(func() {
+			if why := m.p.housekeepingHeld(suggesting, "", "scout", HousekeepingApproval); why == "" {
+				t.Error("approval is not held at the ceiling")
+			}
+		})
+	}
+	wg.Wait()
+	key := workspaceAlertKey(causeHousekeepingHeld, "2026-12-01")
+	if _, open := m.openWith(key); !open || m.heldOnce(key) != 1 {
+		t.Fatalf("jobs held at once raised %d alerts (open %v), want 1 open", m.heldOnce(key), open)
 	}
 }

@@ -284,15 +284,16 @@ func (p *Platform) failingHousekeeping(tenant string) (map[string]alerts.Alert, 
 
 // heldForTheDay tells admins that the day's ceiling holds housekeeping, at
 // most once a UTC day however many jobs it holds. The day's tally keeps why,
-// so every process tells it once; when the tally cannot be read or kept,
-// this process keeps it instead. A spend or token limit a place falls under
-// is not told here: it is the place's own limit, and runs held by it raise
-// its budget alerts.
+// and only the job whose write kept it raises the alert, so every process
+// tells it once between them; when the tally cannot be read or kept, this
+// process keeps it instead and tells it once. A spend or token limit a
+// place falls under is not told here: it is the place's own limit, and runs
+// held by it raise its budget alerts.
 func (p *Platform) heldForTheDay(tenant, why string, unread bool) {
 	now := p.now()
-	first := false
+	date := now.UTC().Format(time.DateOnly)
 	if !unread {
-		created := false
+		first, created := false, false
 		_, err := p.meter().days.Update(tenant, dayKey(now), func(v housekeepingDay, ok bool) (housekeepingDay, error) {
 			first, created = false, !ok
 			if v.Held != "" {
@@ -301,20 +302,27 @@ func (p *Platform) heldForTheDay(tenant, why string, unread bool) {
 			first, v.Held = true, why
 			return v, nil
 		})
-		switch {
-		case err != nil:
-			p.log.Warn("platform: a held housekeeping day could not be kept", "tenant", tenant, "error", err)
-			unread = true
-		case created:
-			p.dropOldHousekeeping(tenant, now)
+		if err == nil {
+			if created {
+				p.dropOldHousekeeping(tenant, now)
+			}
+			if first {
+				p.tellHeld(tenant, date, why)
+			}
+			return
 		}
+		p.log.Warn("platform: a held housekeeping day could not be kept", "tenant", tenant, "error", err)
 	}
-	date := now.UTC().Format(time.DateOnly)
-	_, told := p.maintenance.heldDays.LoadOrStore(tenant+"/"+date, why)
-	p.maintenance.heldDays.Delete(tenant + "/" + now.UTC().AddDate(0, 0, -1).Format(time.DateOnly))
-	if told || (!unread && !first) {
+	// The first job here to find the tally out of reach tells it.
+	if _, told := p.maintenance.heldDays.LoadOrStore(tenant+"/"+date, why); told {
 		return
 	}
+	p.maintenance.heldDays.Delete(tenant + "/" + now.UTC().AddDate(0, 0, -1).Format(time.DateOnly))
+	p.tellHeld(tenant, date, why)
+}
+
+// tellHeld raises the held day's alert for admins.
+func (p *Platform) tellHeld(tenant, date, why string) {
 	admins, ok := p.admins(tenant)
 	if !ok {
 		return
