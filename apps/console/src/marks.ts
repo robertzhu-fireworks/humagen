@@ -1,10 +1,50 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { coworking, type Marks } from "./api.ts";
 import { NO_MARKS } from "./conversationList.ts";
 
 /** Keep header and sidebar marks in sync after an accepted mutation. */
 export function publishMarks(marks: Marks) {
   window.dispatchEvent(new CustomEvent("humagen:marks", { detail: marks }));
+}
+
+/**
+ * When the reader had last read the session they opened, as it stood before
+ * opening it marked it read: the thread draws "New since you looked" above
+ * what came after. It is kept once a visit, when a session is opened, so an
+ * answer that arrives while it is open does not move it.
+ */
+const opened: { id: string; before?: string } = { id: "" };
+const openedWatchers = new Set<() => void>();
+
+function keepOpened(id: string, before: string | undefined) {
+  opened.id = id;
+  opened.before = before;
+  for (const watch of openedWatchers) watch();
+}
+
+/**
+ * When the reader last read this session before they opened it this time,
+ * or nothing: before their first mark, and while it is not known yet. The
+ * visit ends when the session's view goes, so coming back to it later waits
+ * for that visit's own, never the last one's.
+ */
+export function useSeenBefore(id: string): string | undefined {
+  const [at, setAt] = useState(() => (opened.id === id ? opened.before : undefined));
+  useEffect(() => {
+    const look = () => {
+      if (opened.id === id) setAt(opened.before);
+    };
+    look();
+    openedWatchers.add(look);
+    return () => {
+      openedWatchers.delete(look);
+      if (opened.id === id) {
+        opened.id = "";
+        opened.before = undefined;
+      }
+    };
+  }, [id]);
+  return at;
 }
 
 /**
@@ -17,49 +57,80 @@ export function useMarks(enabled: boolean) {
   // Whether the saved marks have been read: a one-time tip waits for them,
   // so one already dismissed never flashes in.
   const [loaded, setLoaded] = useState(false);
+  // The marks as last read, and the first read, for what an opened session had been read up to.
+  const latest = useRef<Marks>(NO_MARKS);
+  const first = useRef<Promise<void>>(undefined);
+  const keep = useCallback((m: Marks) => {
+    latest.current = m;
+    setMarks(m);
+  }, []);
   useEffect(() => {
     if (!enabled) return;
-    const changed = (event: Event) => setMarks((event as CustomEvent<Marks>).detail);
+    const changed = (event: Event) => keep((event as CustomEvent<Marks>).detail);
     window.addEventListener("humagen:marks", changed);
-    coworking
+    first.current = coworking
       .marks()
       .then((m) => {
-        setMarks(m);
+        keep(m);
         setLoaded(true);
       })
       .catch(() => {});
     return () => window.removeEventListener("humagen:marks", changed);
-  }, [enabled]);
-  const archive = useCallback((id: string, on: boolean) => {
-    let was: Marks = NO_MARKS;
-    setMarks((m) => {
-      was = m;
-      const rest = m.archived.filter((a) => a !== id);
-      return { ...m, archived: on ? [id, ...rest] : rest };
-    });
-    return coworking.markThread(id, { archived: on }).then(
-      (next) => {
-        setMarks(next);
-        publishMarks(next);
-      },
-      (err) => {
-        setMarks(was);
-        throw err;
-      },
-    );
-  }, []);
-  const read = useCallback((id: string) => {
-    coworking
-      .markThread(id, { read: true })
-      .then(setMarks)
-      .catch(() => {});
-  }, []);
-  const dismissTip = useCallback((name: string) => {
-    setMarks((m) => (m.tips.includes(name) ? m : { ...m, tips: [...m.tips, name] }));
-    coworking
-      .dismissTip(name)
-      .then(setMarks)
-      .catch(() => {});
-  }, []);
+  }, [enabled, keep]);
+  const archive = useCallback(
+    (id: string, on: boolean) => {
+      let was: Marks = NO_MARKS;
+      setMarks((m) => {
+        was = m;
+        const rest = m.archived.filter((a) => a !== id);
+        return { ...m, archived: on ? [id, ...rest] : rest };
+      });
+      return coworking.markThread(id, { archived: on }).then(
+        (next) => {
+          keep(next);
+          publishMarks(next);
+        },
+        (err) => {
+          setMarks(was);
+          throw err;
+        },
+      );
+    },
+    [keep],
+  );
+  /**
+   * Mark a session read. `opening` says the reader has just opened it: what
+   * they had read up to is kept first (useSeenBefore), once the saved marks
+   * are in, so the thread can show where the new part starts.
+   */
+  const read = useCallback(
+    (id: string, opening = false) => {
+      const mark = () =>
+        coworking
+          .markThread(id, { read: true })
+          .then(keep)
+          .catch(() => {});
+      if (!opening) {
+        void mark();
+        return;
+      }
+      void (first.current ?? Promise.resolve()).then(() => {
+        const m = latest.current;
+        keepOpened(id, m.read[id] ?? m.since);
+        return mark();
+      });
+    },
+    [keep],
+  );
+  const dismissTip = useCallback(
+    (name: string) => {
+      setMarks((m) => (m.tips.includes(name) ? m : { ...m, tips: [...m.tips, name] }));
+      coworking
+        .dismissTip(name)
+        .then(keep)
+        .catch(() => {});
+    },
+    [keep],
+  );
   return { marks, loaded, archive, read, dismissTip };
 }

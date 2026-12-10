@@ -85,6 +85,8 @@ import { itemActions } from "./itemActions.tsx";
 import { MessageReactions, useMessageReactions } from "./MessageReactions.tsx";
 import { AnswerRefs, CallThreads } from "./MessageRefs.tsx";
 import { MessageTime } from "./MessageTime.tsx";
+import { useSeenBefore } from "./marks.ts";
+import { NewSinceRule, useNewSince } from "./newSince.tsx";
 import { OutcomeActions } from "./OutcomeActions.tsx";
 import { PaneRadioRow } from "./PaneMenu.tsx";
 import { PersonMark } from "./PersonMark.tsx";
@@ -124,6 +126,7 @@ import { offersSideThread } from "./SideThread.tsx";
 import { sessionPage } from "./sessionAdapter.ts";
 import { type Alert, openAlert } from "./sessionCenter.ts";
 import { useSessionOptions } from "./sessionOptions.ts";
+import { useSessionStops } from "./sessionStops.tsx";
 import { useItemStops, useSessionBackground, useSessionStop } from "./stops.tsx";
 import { topicsOf } from "./topics.ts";
 import { mergeTurns } from "./turns.ts";
@@ -972,6 +975,15 @@ export function ThreadRoom({
         return approval ? [{ run: t.run.id, question: approval.id }] : [];
       })[0],
   );
+  // A returning reader's new part: the rule above it, and where the thread opens
+  // when no decision waits and no message is named.
+  const seenBefore = useSeenBefore(id);
+  const newSince = useNewSince(
+    id,
+    turns,
+    seenBefore,
+    (by) => by === me || (!!handle && by === handle),
+  );
   // The thread's wave: a tick per message and per answer, previewing what each says.
   const wave = useMemo(() => waveOf(turns), [turns]);
   // A pull request or issue named by its address anywhere in the session reads that way in every answer.
@@ -1194,6 +1206,9 @@ export function ThreadRoom({
   // A run waiting on a person, such as an expert's answer, is shown still.
   const busy = turns.some((t) => t.run && isWorking(t.run.status));
   const sessionRuns = turns.flatMap((turn) => (turn.run ? [turn.run] : []));
+  // The title menu's Stop, while work goes, waiting on a person too: Stopping until the runs end.
+  const going = sessionRuns.some((run) => isWorking(run.status) || run.status === "parked");
+  const titleStops = useSessionStops((session) => session === id && going);
   const activeAsks = new Map(
     turns.flatMap((turn) => (turn.run ? [[turn.run.id, asksOf(turn)]] : [])),
   );
@@ -1375,6 +1390,20 @@ export function ThreadRoom({
       posts && forkActions?.onSide && offersSideThread(th, me) ? forkActions.onSide : undefined,
     projects,
     personalProject,
+    stop:
+      posts && going
+        ? {
+            stopping: titleStops.stopping(id),
+            onStop: () =>
+              void titleStops
+                .stop(id)
+                .catch((e) =>
+                  setProblem(
+                    defaultCopy.supervision.stopFailed(e instanceof Error ? e.message : String(e)),
+                  ),
+                ),
+          }
+        : undefined,
   };
   return (
     <SessionDetailsProvider panel={shownView.panel} onPanel={(panel) => openPanel(panel)}>
@@ -1566,7 +1595,7 @@ export function ThreadRoom({
                     busy={busy}
                     label="Thread"
                     turns={wave}
-                    focus={focus}
+                    focus={focus ?? (initialApproval ? undefined : newSince)}
                     initialApproval={initialApproval}
                     directDecisions={posts}
                     footer={
@@ -1731,6 +1760,7 @@ export function ThreadRoom({
                     />
                     {turns.map((t, i) => (
                       <Fragment key={t.announcement?.id ?? t.message?.id ?? t.run?.id}>
+                        {newSince !== undefined && newSince === turnKey(t) && <NewSinceRule />}
                         {t.announcement ? (
                           <AnnouncementView key={`a:${t.announcement.id}`} a={t.announcement} />
                         ) : t.message ? (

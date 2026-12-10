@@ -4,8 +4,9 @@ import { Button } from "@humagen/renderweb/ui/button";
 import { Modal } from "@humagen/web";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { TriageDetail } from "./AlertTriage.tsx";
+import { alertSource, alertTitle } from "./alertWords.ts";
 import { type AlertRuleConfig, api } from "./api.ts";
-import { FilterSelect, follow, Pill } from "./cards.tsx";
+import { FilterSelect, follow } from "./cards.tsx";
 import { href, type Route } from "./route.ts";
 import { AlertMark } from "./SessionCenter.tsx";
 import {
@@ -350,7 +351,7 @@ export function AlertsPage({
                   { value: "", label: "All sources" },
                   ...[...new Set((rows ?? []).map((a) => a.kind))].map((kind) => ({
                     value: kind,
-                    label: `${kind[0]?.toUpperCase() ?? ""}${kind.slice(1).replaceAll("_", " ")}`,
+                    label: alertSource(kind),
                   })),
                 ]}
               />
@@ -419,6 +420,8 @@ export function AlertsPage({
                 {shown.map((a) => {
                   const to = alertDestination(a);
                   const label = alertActionLabel(a);
+                  // The agent it is about by the name people see, not its handle.
+                  const said = alertTitle(a);
                   const title = "min-w-0 max-w-full font-medium text-aui-sm text-aui-fg";
                   return (
                     <li
@@ -430,7 +433,7 @@ export function AlertsPage({
                         {canWrite && (
                           <input
                             type="checkbox"
-                            aria-label={`Select ${a.title}`}
+                            aria-label={`Select ${said}`}
                             checked={selected.has(a.id)}
                             onChange={(e) =>
                               setSelected((old) => {
@@ -451,47 +454,35 @@ export function AlertsPage({
                             onClick={(event) => follow(event, () => go(to))}
                             // The title is as tall as a pointer needs, and on a touch screen as a finger does.
                             className={`${title} group/title rounded-aui-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-aui-accent inline-flex min-h-6 items-center pointer-coarse:min-h-11`}
-                            title={a.title}
+                            title={said}
                           >
-                            <span className={alertTitleLines}>{a.title}</span>
+                            <span className={alertTitleLines}>{said}</span>
                           </a>
                         ) : (
-                          <span className={`${title} ${alertTitleLines}`} title={a.title}>
-                            {a.title}
+                          <span className={`${title} ${alertTitleLines}`} title={said}>
+                            {said}
                           </span>
                         )}
                         {a.triage && (
                           // What the triage suggests, in one line; pressed, it opens under the row.
+                          // The row's one Pill is its priority: the triage's severity is in its panel.
                           <button
                             type="button"
                             aria-expanded={route.alert === a.id}
                             aria-controls={`triage-${a.id}`}
-                            aria-label={words.triage.show(a.title)}
+                            aria-label={words.triage.show(said)}
                             onClick={() =>
                               go({ ...route, alert: route.alert === a.id ? undefined : a.id })
                             }
                             className="flex min-h-6 min-w-0 max-w-full items-center gap-2 rounded-aui-sm text-left text-aui-xs text-aui-muted hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent pointer-coarse:min-h-11"
                           >
-                            <Pill
-                              size="compact"
-                              tone={
-                                a.triage.severity === "critical"
-                                  ? "bad"
-                                  : a.triage.severity === "warning"
-                                    ? "warn"
-                                    : "neutral"
-                              }
-                            >
-                              {words.triage.severity[a.triage.severity]}
-                            </Pill>
                             <span className="min-w-0 truncate">{a.triage.cause}</span>
                           </button>
                         )}
                       </span>
                       <span className="col-start-2 flex min-w-0 items-center gap-3 @3xl:pointer-fine:contents">
                         <span className="min-w-0 truncate text-aui-xs text-aui-muted">
-                          {a.kind[0]?.toUpperCase()}
-                          {a.kind.slice(1).replaceAll("_", " ")}
+                          {alertSource(a.kind)}
                         </span>
                         <span className="shrink-0">
                           <AlertMark alert={a} />

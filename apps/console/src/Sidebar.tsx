@@ -1359,7 +1359,8 @@ export function Sidebar({
       Date.parse(selectedUpdated) <= was.opened
     )
       return;
-    if (selected && can("runs:read")) markRead(selected);
+    // A session newly opened keeps what the reader had read up to, for "New since you looked".
+    if (selected && can("runs:read")) markRead(selected, !same);
   }, [selected, selectedUpdated, markRead, can]);
   const noConversations = recents.length === 0 && unpinned.length === 0;
   // Nothing to list under Recents: it says so once, in words that fit why, and

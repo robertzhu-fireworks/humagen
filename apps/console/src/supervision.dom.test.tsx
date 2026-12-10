@@ -6,13 +6,18 @@ import { failureOf } from "@humagen/adapter/run";
 import { ApprovalCard, FailureAlert } from "@humagen/components";
 import type { Approval, UiAction } from "@humagen/core";
 import { ActionsExtraContext, WebSurface } from "@humagen/renderweb";
-import type { Me, ThreadSummary } from "./api.ts";
-import { stubFetch } from "./dom.ts";
+import { AlertsPage } from "./AlertsPage.tsx";
+import { useEffect } from "react";
+import type { Me, Revision, ThreadPage, ThreadSummary, ThreadTurn } from "./api.ts";
+import { stubEventSource, stubFetch } from "./dom.ts";
 import { forgetFailureFixes, useFailureFix } from "./FailureFix.tsx";
+import { useMarks } from "./marks.ts";
+import { tree } from "./projects.fixtures.ts";
+import { ThreadRoom } from "./Room.tsx";
 import { unreadPrefs } from "./preferences.ts";
 import { SessionsPage } from "./SessionsPage.tsx";
 import { Sidebar } from "./Sidebar.tsx";
-import type { AgentSessionSummary } from "./sessionCenter.ts";
+import type { AgentSessionSummary, Alert } from "./sessionCenter.ts";
 
 // Supervising work from where it is listed (gap register, Supervision): what
 // a session waits on, Stop on its row and on a selection, read from the
@@ -305,8 +310,18 @@ test("a failure that names its fix offers the page that does it to a reader who 
       "Open Model Providers",
       "/settings/providers",
     ],
-    ["run budget exceeded: spend limit reached", "billing:write", "Open Limits", "/settings/limits"],
-    ["tool call failed: permission denied", "agents:write", "Open Agent Access", "/agents/writer/access"],
+    [
+      "run budget exceeded: spend limit reached",
+      "billing:write",
+      "Open Limits",
+      "/settings/limits",
+    ],
+    [
+      "tool call failed: permission denied",
+      "agents:write",
+      "Open Agent Access",
+      "/agents/writer/access",
+    ],
     ["post failed: undeliverable", "clients:write", "Open Apps", "/settings/apps"],
   ];
   for (const [error, permission, label, path] of cases) {
@@ -382,9 +397,12 @@ test("a Decline left without a note declines as before", () => {
     </WebSurface>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Decline: Write plan.md" }));
-  fireEvent.keyDown(screen.getByRole("textbox", { name: "What should it do instead? (optional)" }), {
-    key: "Enter",
-  });
+  fireEvent.keyDown(
+    screen.getByRole("textbox", { name: "What should it do instead? (optional)" }),
+    {
+      key: "Enter",
+    },
+  );
   assert.deepEqual(answerOfAction(seen[0] as UiAction), {
     run: "r1",
     question: "q1",
@@ -406,4 +424,271 @@ test("a call that acts as the person is declined with no note, which only that p
     question: "q1",
     body: { action: "deny" },
   });
+});
+
+test("an Alerts row names the agent as people see it, its source in plain words, and one Pill", async () => {
+  const health: Alert = {
+    id: "a1",
+    rule: "",
+    kind: "eval",
+    severity: "warning",
+    priority: "normal",
+    state: "open",
+    session: "s_root",
+    agent: "screens-reader",
+    title: "screens-reader needs review: step_limit",
+    at: now,
+    triage: {
+      source: "rules",
+      cause: "The answer hit its step limit.",
+      severity: "critical",
+      next_step: "Ask for less at once.",
+      at: now,
+    },
+  };
+  const failed: Alert = {
+    ...health,
+    id: "a2",
+    kind: "run_failed",
+    agent: "lead",
+    title: "lead failed",
+    triage: undefined,
+  };
+  // A handle that only begins a longer word is not the agent.
+  const other: Alert = { ...failed, id: "a3", agent: "lead", title: "leader board is stale" };
+  net = stubFetch({ "GET /api/alerts": () => ({ alerts: [health, failed, other] }) });
+  render(
+    <AlertsPage route={{ page: "alerts" }} go={() => {}} canWrite onChanged={() => {}} tick={0} />,
+  );
+  const list = within(await screen.findByRole("list", { name: "Alerts" }));
+  const first = list
+    .getByText("Screens Reader needs review: step_limit")
+    .closest("li") as HTMLElement;
+  assert.ok(first, "the title names the agent by its shown name");
+  assert.ok(within(first).getByText("Answer checks"), "the source is said in plain words");
+  assert.ok(list.getByText("Lead failed"));
+  assert.ok(
+    within(list.getByText("Lead failed").closest("li") as HTMLElement).getByText("Failed run"),
+  );
+  assert.ok(list.getByText("leader board is stale"));
+  // One Pill on the row, its priority: the triage's severity is in its panel.
+  const line = within(first).getByRole("button", {
+    name: /Show suggested triage for Screens Reader/,
+  });
+  assert.doesNotMatch(line.textContent ?? "", /Critical/);
+  assert.ok(within(first).getByText("Normal"));
+  // The source filter offers the same words.
+  fireEvent.click(screen.getByRole("combobox", { name: "Alert source" }));
+  assert.ok(await screen.findByRole("option", { name: "Answer checks" }));
+  assert.ok(screen.getByRole("option", { name: "Failed run" }));
+});
+
+const room = "th-0123456789abcdef";
+const helper = {
+  spec: {
+    name: "helper",
+    description: "Renewals",
+    model: "offline",
+    provider: "offline",
+    system_prompt: "Help.",
+  },
+  rev: 1,
+} as unknown as Revision;
+const said = (id: string, by: string, text: string, at: string): ThreadTurn => ({
+  kind: "message",
+  message: { id, thread: room, by, name: by, text, mentions: [], via: "console", at },
+});
+const answered = (id: string, answer: string, at: string): ThreadTurn => ({
+  kind: "run",
+  run: {
+    id,
+    agent: "helper",
+    status: "completed",
+    answer,
+    text: answer,
+    thread: room,
+    created_at: at,
+    updated_at: at,
+  } as never,
+});
+const history: ThreadPage = {
+  thread: {
+    id: room,
+    project: "Globex",
+    channel: "renewals",
+    visibility: "shared",
+    participants: [
+      { kind: "person", name: "ana", owner: true, at: "2026-10-01T09:00:00Z" },
+      { kind: "agent", name: "helper", at: "2026-10-01T09:00:00Z" },
+    ],
+    version: 1,
+    created_by: "ana",
+    created_at: "2026-10-01T09:00:00Z",
+    updated_at: "2026-10-01T10:01:00Z",
+  },
+  turns: [
+    said("m-1", "ana", "When does Globex renew?", "2026-10-01T09:00:00Z"),
+    answered("r1", "It renews on May 3.", "2026-10-01T09:01:00Z"),
+    said("m-2", "dana", "Can we move it to June?", "2026-10-01T10:00:00Z"),
+    answered("r2", "June 1 works.", "2026-10-01T10:01:00Z"),
+  ],
+  next: null,
+  answers: { agent: "helper", from: "channel" },
+} as unknown as ThreadPage;
+
+/** Opens the session as the sidebar does: marking it read, after keeping what the reader had read up to. */
+function Opened() {
+  const { read } = useMarks(true);
+  useEffect(() => read(room, true), [read]);
+  return null;
+}
+
+function openRoom(
+  lastRead: string | undefined,
+  page: ThreadPage = history,
+  more: Record<string, (body: unknown) => unknown> = {},
+) {
+  net = stubFetch({
+    [`GET /api/threads/${room}`]: () => page,
+    "GET /api/projects/Globex/agents": () => ({
+      version: 1,
+      available: { all: true, names: [] },
+      homes: [],
+      default_resolved: null,
+    }),
+    "GET /api/people": () => ({ people: [], next: null }),
+    "GET /api/runs/r1/events": () => ({ events: [] }),
+    "GET /api/runs/r2/events": () => ({ events: [] }),
+    "GET /api/marks": () => ({
+      archived: [],
+      read: lastRead ? { [room]: lastRead } : {},
+      tips: [],
+      ...(lastRead ? { since: "2026-09-01T00:00:00Z" } : {}),
+    }),
+    [`PATCH /api/threads/${room}/marks`]: () => ({
+      archived: [],
+      read: { [room]: new Date().toISOString() },
+      tips: [],
+      since: "2026-09-01T00:00:00Z",
+    }),
+    ...more,
+  });
+  render(
+    <>
+      <Opened />
+      <ThreadRoom
+        id={room}
+        me="ana"
+        initial={page}
+        tick={0}
+        agents={[helper]}
+        projects={tree}
+        root={null}
+        workspaceName="Acme"
+        canRun
+        onOpenChannel={() => {}}
+        onChanged={() => {}}
+      />
+    </>,
+  );
+}
+
+test("a returning reader sees where the new part of a session starts", async () => {
+  openRoom("2026-10-01T09:30:00Z");
+  const rule = await waitFor(() => {
+    const el = document.querySelector("[data-new-since]");
+    assert.ok(el, "the rule is drawn");
+    return el as HTMLElement;
+  });
+  assert.equal(rule.textContent, "New since you looked");
+  // It sits right above the first thing someone else said after the last read.
+  const next = rule.nextElementSibling as HTMLElement | null;
+  assert.equal(next?.getAttribute("data-turn-id"), "m-2");
+  assert.equal(document.querySelectorAll("[data-new-since]").length, 1);
+  // The session opens there, not at its end: the way back to the latest shows.
+  assert.ok(await screen.findByRole("button", { name: "Jump to latest" }));
+  // The read is marked only after what the reader had read up to was kept.
+  assert.ok(net?.seen.some((r) => r.method === "PATCH" && r.path === `/api/threads/${room}/marks`));
+});
+
+test("nothing new, the reader's own words, and a first look draw no rule", async () => {
+  // Read after everything in it.
+  openRoom("2026-10-01T11:00:00Z");
+  await waitFor(() => assert.ok(net?.seen.some((r) => r.method === "PATCH")));
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(document.querySelector("[data-new-since]"), null);
+  // With nothing new it opens at the end, as before.
+  assert.equal(screen.queryByRole("button", { name: "Jump to latest" }), null);
+  cleanup();
+  net?.restore();
+  // Only the reader spoke since: what they said is not new to them.
+  const own: ThreadPage = {
+    ...history,
+    turns: [...history.turns.slice(0, 2), said("m-3", "ana", "Thanks", "2026-10-01T10:00:00Z")],
+  };
+  openRoom("2026-10-01T09:30:00Z", own);
+  await waitFor(() => assert.ok(net?.seen.some((r) => r.method === "PATCH")));
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(document.querySelector("[data-new-since]"), null);
+  cleanup();
+  net?.restore();
+  // Never marked anything: there is no last look to measure from.
+  openRoom(undefined);
+  await waitFor(() => assert.ok(net?.seen.some((r) => r.method === "PATCH")));
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(document.querySelector("[data-new-since]"), null);
+});
+
+test("the session's title menu stops work that waits on a person, Stopping until its runs end", async () => {
+  const waiting: ThreadPage = {
+    ...history,
+    turns: [
+      ...history.turns.slice(0, 2),
+      {
+        kind: "run",
+        run: {
+          ...(answered("r3", "", "2026-10-01T10:00:00Z").run as object),
+          status: "parked",
+        } as never,
+      },
+    ],
+  };
+  const restoreEvents = stubEventSource();
+  try {
+    openRoom("2026-10-01T11:00:00Z", waiting, {
+      [`POST /api/sessions/${room}/stop`]: () => undefined,
+      "GET /api/runs/r3/events": () => ({ events: [] }),
+    });
+    const title = await waitFor(() => {
+      const el = document.querySelector<HTMLElement>('h1 button[aria-haspopup="menu"]');
+      assert.ok(el, "the title is the session's menu");
+      return el;
+    });
+    fireEvent.click(title);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Stop" }));
+    await waitFor(() =>
+      assert.ok(
+        net?.seen.some((r) => r.method === "POST" && r.path === `/api/sessions/${room}/stop`),
+      ),
+    );
+    // Asked, not ended: the menu says so until the session's runs end.
+    fireEvent.click(title);
+    const again = await screen.findByRole("menuitem", { name: "Stopping" });
+    assert.equal((again as HTMLButtonElement).disabled, true);
+  } finally {
+    cleanup();
+    restoreEvents();
+  }
+});
+
+test("a session with nothing going has no Stop in its title menu", async () => {
+  openRoom("2026-10-01T11:00:00Z");
+  const title = await waitFor(() => {
+    const el = document.querySelector<HTMLElement>('h1 button[aria-haspopup="menu"]');
+    assert.ok(el);
+    return el;
+  });
+  fireEvent.click(title);
+  await screen.findAllByRole("menuitem");
+  assert.equal(screen.queryByRole("menuitem", { name: /^Stop/ }), null);
 });
