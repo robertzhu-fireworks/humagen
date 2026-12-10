@@ -814,10 +814,9 @@ func New(cfg Config) (*Platform, error) {
 	// Schedules are a trigger like any other: the cron connector raises tags
 	// and never learns what a runtime is. It reads the store on every tick,
 	// so a schedule created through the API takes effect without a restart.
-	clock, err := cron.New(cron.Config{Store: p.Schedules, Log: log})
-	if err != nil {
-		return nil, fmt.Errorf("platform: cron: %w", err)
-	}
+	// The clock runs one connector for each zone schedules are read in
+	// (schedule_clock.go).
+	clock := newScheduleClock(p.Schedules, log)
 	if err := p.sinks.Register(clock); err != nil {
 		return nil, fmt.Errorf("platform: register cron: %w", err)
 	}

@@ -56,6 +56,10 @@ type About struct {
 	CreatedAt time.Time
 	// Managed is ManagedFile while the platform file declares the schedule.
 	Managed string `json:",omitempty"`
+	// Timezone is the IANA zone the schedule's expression is read in, or
+	// "" for UTC (schedule_zones.go). The clock reads it; the agent is not
+	// shown it.
+	Timezone string `json:",omitempty"`
 }
 
 // authorOf is who wrote what a schedule runs (About.WrittenBy).
@@ -70,7 +74,7 @@ func (a About) validate() error {
 	if len(a.Description) > MaxScheduleDescription {
 		return fmt.Errorf("%w: a description is at most %d characters", ErrScheduleInvalid, MaxScheduleDescription)
 	}
-	return nil
+	return checkZone(a.Timezone)
 }
 
 // Schedules is the store the cron connector reads. It reads and writes the
@@ -327,30 +331,18 @@ var _ cron.Store = (*Schedules)(nil)
 // resumed schedule does not fire for the occurrences it slept through.
 //
 // An edited schedule is left out of one read for the same reason.
+//
+// It says nothing of zones: the platform's clock reads each schedule in its
+// own (Schedules.due, scheduleClock).
 func (s *Schedules) Schedules(context.Context) ([]cron.Schedule, error) {
-	now := time.Now()
-	s.mu.Lock()
-	since := s.read
-	s.mu.Unlock()
-	var out []cron.Schedule
-	err := s.tenants.Each(func(tenant string) error {
-		all, err := s.all(tenant)
-		if err != nil {
-			return err
-		}
-		for _, r := range all {
-			if !r.Paused && r.EditedAt.Before(since) {
-				out = append(out, r.Schedule)
-			}
-		}
-		return nil
-	})
+	due, err := s.due()
 	if err != nil {
 		return nil, err
 	}
-	s.mu.Lock()
-	s.read = now
-	s.mu.Unlock()
+	out := make([]cron.Schedule, len(due))
+	for i, d := range due {
+		out[i] = d.Schedule
+	}
 	return out, nil
 }
 
@@ -399,23 +391,10 @@ func (s *Schedules) SetPaused(tenant, name string, paused bool) error {
 	})
 }
 
-// Upcoming returns the next n times an expression fires after a time, in UTC.
+// Upcoming returns the next n times an expression read in UTC fires after a
+// time, in UTC (UpcomingIn reads it in a zone).
 func Upcoming(expression string, after time.Time, n int) []time.Time {
-	spec, err := cron.Parse(expression)
-	if err != nil {
-		return nil
-	}
-	out := make([]time.Time, 0, n)
-	t := after.UTC()
-	for range n {
-		next, ok := spec.Next(t)
-		if !ok {
-			break
-		}
-		out = append(out, next)
-		t = next
-	}
-	return out
+	return UpcomingIn(expression, "", after, n)
 }
 
 // List returns one tenant's schedules, by name.
