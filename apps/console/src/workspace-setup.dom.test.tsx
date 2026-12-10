@@ -56,11 +56,11 @@ function homePage() {
   );
 }
 
-test("Home: while agents cannot answer, the composer's slot says so, and Set Up opens Set up for someone who may fix it", () => {
+test("Home: while agents cannot answer, the composer's slot says so, and Set Up opens Set up for someone who may fix it", async () => {
   net = stubFetch({});
   knowReadiness({ ...admin, ready: { ok: false, cause: "no_provider" } });
   homePage();
-  assert.ok(screen.getByText(home.notReady));
+  assert.ok(await screen.findByText(home.notReady));
   const setUp = screen.getByRole("link", { name: home.setUp });
   assert.equal(setUp.getAttribute("href"), "/settings/setup");
   assert.equal(screen.queryByRole("form", { name: "Message" }), null);
@@ -69,12 +69,12 @@ test("Home: while agents cannot answer, the composer's slot says so, and Set Up 
   assert.equal(net.seen.length, 0, "what the session read is not read again at once");
 });
 
-test("Home: a sandbox that cannot start sends someone who may fix it to Health", () => {
+test("Home: a sandbox that cannot start sends someone who may fix it to Health", async () => {
   net = stubFetch({});
   knowReadiness({ ...admin, ready: { ok: false, cause: "sandbox_down" } });
   homePage();
   assert.equal(
-    screen.getByRole("link", { name: home.setUp }).getAttribute("href"),
+    (await screen.findByRole("link", { name: home.setUp })).getAttribute("href"),
     "/settings/health",
   );
 });
@@ -83,7 +83,7 @@ test("Home: anyone else may Tell an Admin, and is told once it is done", async (
   net = stubFetch({ "POST /api/me/tell-admin": () => ({ cause: "key_unreadable", at }) });
   knowReadiness({ ...member, ready: { ok: false, cause: "key_unreadable" } });
   homePage();
-  assert.ok(screen.getByText(home.notReady));
+  assert.ok(await screen.findByText(home.notReady));
   assert.equal(screen.queryByRole("link", { name: home.setUp }), null);
   fireEvent.click(screen.getByRole("button", { name: tell.tellAdmin }));
   await screen.findByText(tell.told);
@@ -102,7 +102,7 @@ test("Home: agents that can answer by the time someone tells the admins give the
   });
   knowReadiness({ ...member, ready: { ok: false, cause: "no_provider" } });
   homePage();
-  fireEvent.click(screen.getByRole("button", { name: tell.tellAdmin }));
+  fireEvent.click(await screen.findByRole("button", { name: tell.tellAdmin }));
   await screen.findByRole("form", { name: "Message" });
   assert.equal(screen.queryByText(home.notReady), null);
 });

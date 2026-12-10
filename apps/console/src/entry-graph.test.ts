@@ -144,7 +144,8 @@ function chain(seen: Map<string, string>, file: string): string {
  * the session and said in the composer's slot with Set Up or Tell an Admin
  * (readiness.ts), Workspace settings opening on Set up while a row is open,
  * and the addresses of Set up, Limits filled in, People waiting and Alerts >
- * Updates, which every old inbox link now opens. Set up itself is read on demand.
+ * Updates, which every old inbox link now opens. Set up itself, and the
+ * slot's own view (NotReady.tsx), are read on demand.
  * Raised by 4.6 kB for reaching the person (RFC 0019): deliveries read on
  * every page and shown by the browser while Humagen is in the background,
  * when the person turned that on, and the browser's zone saved at first

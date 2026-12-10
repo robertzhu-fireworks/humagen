@@ -173,6 +173,12 @@ export const Monitor = lazyPage(
   () => import("./Monitor.tsx"),
   (m) => m.Monitor,
 );
+/** Home's slot while agents cannot answer (NotReady.tsx), which only a new workspace needs. */
+export const NotReady = lazyPage(
+  () => import("./NotReady.tsx"),
+  (m) => m.NotReady,
+  { frame: "none" },
+);
 export const NotificationsPage = lazyPage(
   () => import("./Notifications.tsx"),
   (m) => m.NotificationsPage,
