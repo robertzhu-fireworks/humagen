@@ -47,7 +47,11 @@ func TestPersonalPullsFromLinkedSlackDM(t *testing.T) {
 	for _, channel := range []string{"D01", "C01"} {
 		th := threads.Thread{Visibility: threads.Private, Participants: participantsNamed("ana"), Surface: &threads.Surface{Client: "slack", Channel: channel, TS: "1700000000.000100"}}
 		req := runtime.Request{Tenant: tenant, RunID: recordRunIn(t, p, tenant, BuiltinEntry, "ana", th), Definition: native.Revision{Spec: native.Spec{Name: BuiltinEntry}}}
-		got, err := p.githubPersonalPullsTool(req).Execute(t.Context(), map[string]any{})
+		decl, ok := p.runTool(ToolGitHubPersonalPulls)
+		if !ok || !decl.ActsForPerson {
+			t.Fatal("personal PR reads must use the person-scoped operation gate")
+		}
+		got, err := p.operationTool(req, p.githubPersonalPullsTool(req), decl).Execute(t.Context(), map[string]any{})
 		if channel == "C01" {
 			if err == nil || got != "" {
 				t.Fatal("shared message returned personal activity")
@@ -56,6 +60,10 @@ func TestPersonalPullsFromLinkedSlackDM(t *testing.T) {
 		}
 		if err != nil || !strings.Contains(got, "acme/one") || !strings.Contains(got, "acme/two") {
 			t.Fatalf("DM: %q %v", got, err)
+		}
+		run, err := p.Runs.Get(tenant, req.RunID)
+		if err != nil || !run.UsesPrivateContext() || !p.threadMarked(tenant, run.Thread) {
+			t.Fatalf("returned personal GitHub content without durable private context: %v", err)
 		}
 	}
 }
