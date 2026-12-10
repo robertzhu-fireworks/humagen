@@ -37,7 +37,9 @@ claim. A search snippet alone does not establish what the current page says.
 Ask for an unknown when a field is not in the retrieved material.
 
 For example, find the current stable Go release on `go.dev`, open its download
-feed, and report the version with the exact opened URL. Ask for a release date
+feed or `https://go.dev/VERSION?m=text`, then check the version and publication
+date in `https://go.dev/doc/devel/release`. Read that version's notes for
+feature highlights. Cite both the release index and the matching notes. Ask for a release date
 only when an opened source supplies it. Read the run's tool events to confirm
 that `web_search` and `web_fetch` ran; a plausible answer alone is not proof.
 

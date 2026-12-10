@@ -62,7 +62,7 @@ func (p *Platform) webSearchTool(runtime.Request) saigetypes.Tool {
 func (p *Platform) webFetchTool(runtime.Request) saigetypes.Tool {
 	return &saigetypes.ToolFunc{
 		Def: saigetypes.ToolDef{Name: ToolWebFetch,
-			Description: "Read one public web page as text: an http or https address. Returns the page's title and what a reader sees, without scripts or styling, up to 40000 characters (truncated says there was more). Addresses inside a private network are refused, and so is content that is not text, such as a PDF or an image.",
+			Description: "Read one public web page as text: an http or https address. For current versions, open the publisher's release index first. Returns the page's title and what a reader sees, without scripts or styling, up to 40000 characters (truncated says there was more). Addresses inside a private network are refused, and so is content that is not text, such as a PDF or an image.",
 			Parameters:  schema([]string{"url"}, map[string]string{"url": "The address to read, starting with http:// or https://"})},
 		Fn: func(ctx context.Context, args map[string]any) (string, error) {
 			page, err := p.web().Fetch(ctx, arg(args, "url"))
