@@ -161,8 +161,12 @@ func TestPersonalToolsTrustedWorkerSnapshotsAndRevocation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(group.Tools) != 1 {
-		t.Fatalf("group: %+v", group)
+	if len(group.Tools) != 2 || group.Tools[1].Definition().Name != "personal_plugin_setup" {
+		t.Fatalf("expected the available server and setup for the broken server, got %+v", group)
+	}
+	detail, err := group.Tools[1].Execute(ctx, nil)
+	if err != nil || !strings.Contains(detail, "broken tools are unavailable") {
+		t.Fatalf("setup for broken server: %q %v", detail, err)
 	}
 	text, err := group.Tools[0].Execute(ctx, nil)
 	if err != nil || !strings.Contains(text, "a note") {
