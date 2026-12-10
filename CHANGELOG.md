@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.276.0 -->
+## 0.276.0 (2026-12-10)
+
+### Features
+
+- **console**: show agents and failures inside background tasks (#814) ([d15f3b8](https://github.com/urmzd/humagen/commit/d15f3b870dfe9b099033509b7337e8df7091813a))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.275.1...v0.276.0)
+
+
 <!-- sr:release 0.275.1 -->
 ## 0.275.1 (2026-12-10)
 
