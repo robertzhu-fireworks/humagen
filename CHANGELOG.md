@@ -1,5 +1,20 @@
 # Changelog
 
+<!-- sr:release 0.273.0 -->
+## 0.273.0 (2026-12-10)
+
+### Features
+
+- **github**: report personal pull requests across authorized repositories (#809) ([4b5373f](https://github.com/urmzd/humagen/commit/4b5373f3a6541c1106c9773d4318c856c0db20fe))
+
+### Bug Fixes
+
+- **plugins**: explain missing project account grants in private runs (#805) ([566fd6c](https://github.com/urmzd/humagen/commit/566fd6c40c0fd0a0e39f51be8d230a31dff37509))
+- **research**: verify current releases against publisher indexes (#807) ([d01de59](https://github.com/urmzd/humagen/commit/d01de595257010c20fca958288afbd2cb1f16e3c))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.272.0...v0.273.0)
+
+
 <!-- sr:release 0.271.1 -->
 ## 0.271.1 (2026-12-10)
 
