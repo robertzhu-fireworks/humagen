@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.275.0 -->
+## 0.275.0 (2026-12-10)
+
+### Breaking
+
+- rename the server command to humagenctl (#812) ([7de7304](https://github.com/urmzd/humagen/commit/7de7304fdeb830b274bc0ec9555cd8ebca774838))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.274.0...v0.275.0)
+
+
 <!-- sr:release 0.274.0 -->
 ## 0.274.0 (2026-12-10)
 
