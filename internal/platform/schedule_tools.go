@@ -170,6 +170,9 @@ func (p *Platform) scheduleBody(req runtime.Request, th threads.Thread, args map
 		"project":     th.Project,
 		"description": strings.TrimSpace(arg(args, "description")),
 	}
+	if zone := strings.TrimSpace(arg(args, "timezone")); zone != "" {
+		body["timezone"] = zone
+	}
 	deliver, client, to, err := scheduleDelivery(th, args)
 	if err != nil {
 		return nil, err
@@ -209,12 +212,14 @@ func scheduleDelivery(th threads.Thread, args map[string]any) (deliver, client, 
 }
 
 // ScheduleToolView is what a schedule tool answers about a schedule: when it
-// runs next, in UTC, written so the agent can say it to the person exactly.
+// runs next, in its time zone and in UTC, written so the agent can say it to
+// the person exactly.
 type ScheduleToolView struct {
 	Name       string `json:"name"`
 	Expression string `json:"cron"`
-	// Every is the cron expression in words.
-	Every    string `json:"every"`
+	// Every is the cron expression in words, in its zone.
+	Every string `json:"every"`
+	// Timezone is the IANA zone the cron is read in.
 	Timezone string `json:"timezone"`
 	Agent    string `json:"agent"`
 	Project  string `json:"project,omitempty"`
@@ -241,12 +246,14 @@ func scheduleViewOf(out string, th threads.Thread) (ScheduleToolView, error) {
 		DeliverTo     string      `json:"deliver_to"`
 		Paused        bool        `json:"paused"`
 		Next          []time.Time `json:"next"`
+		Timezone      string      `json:"timezone"`
 	}
 	if err := json.Unmarshal([]byte(out), &v); err != nil {
 		return ScheduleToolView{}, fmt.Errorf("platform: the schedule could not be read: %w", err)
 	}
+	zone := ZoneName(v.Timezone)
 	view := ScheduleToolView{
-		Name: v.Name, Expression: v.Expression, Every: CronInWords(v.Expression), Timezone: "UTC",
+		Name: v.Name, Expression: v.Expression, Every: CronInWordsIn(v.Expression, zone), Timezone: zone,
 		Agent: v.Agent, Project: v.Project, PostsIn: postsIn(th, v.Deliver, v.DeliverTo), Paused: v.Paused, Next: []string{},
 	}
 	for i, t := range v.Next {
@@ -260,7 +267,7 @@ func scheduleViewOf(out string, th threads.Thread) (ScheduleToolView, error) {
 		view.Say = fmt.Sprintf("%s is paused: it runs again once resumed.", v.Name)
 	case len(view.Next) > 0:
 		view.NextRun = view.Next[0]
-		view.Say = fmt.Sprintf("%s runs %s. Next run: %s (%s).", v.Name, view.Every, v.Next[0].UTC().Format("Mon 2 Jan 2006 15:04 MST"), view.NextRun)
+		view.Say = fmt.Sprintf("%s runs %s. Next run: %s (%s).", v.Name, view.Every, v.Next[0].In(scheduleLocation(zone)).Format("Mon 2 Jan 2006 15:04 MST"), view.NextRun)
 	default:
 		view.Say = fmt.Sprintf("%s has no run coming: its cron %q never fires again.", v.Name, v.Expression)
 	}
@@ -291,7 +298,8 @@ func postsIn(th threads.Thread, deliver, to string) string {
 func scheduleParams(required []string) saigetypes.ParameterSchema {
 	return schema(required, map[string]string{
 		"name":        "The schedule's name: short, lowercase, with dashes, such as plaud-new-recordings. It cannot change later",
-		"cron":        "When it runs: a cron expression of five fields (minute hour day month weekday), read in UTC, such as */15 * * * * for every 15 minutes or 0 9 * * 1-5 for weekdays at 09:00 UTC",
+		"cron":        "When it runs: a cron expression of five fields (minute hour day month weekday), read in the schedule's time zone, such as */15 * * * * for every 15 minutes or 0 9 * * 1-5 for weekdays at 09:00",
+		"timezone":    "The IANA time zone the cron is read in, such as Europe/Paris. Leave it out for the person's own zone on a new schedule, or to keep the schedule's zone on a change",
 		"check":       "What each run does, complete enough to do with nobody present: what to check, with which tools, and what counts as something to report. Each run must answer NONE when there is nothing to report: only other answers are posted",
 		"agent":       "The agent that runs it. Defaults to you",
 		"description": "What the schedule is for, for the people who read the list of schedules",
@@ -307,7 +315,7 @@ func (p *Platform) createScheduleTool(req runtime.Request) saigetypes.Tool {
 		Name: ToolCreateSchedule,
 		Description: "Set up recurring work for the person you work for: an agent runs on a cron and posts what it finds. " +
 			"The person approves every schedule before it exists, on a card that says what it checks, how often, which agent and where it posts. " +
-			"Once approved, tell them when it runs next, exactly as next_run says (UTC), and offer run_schedule to try it once now.",
+			"Once approved, tell them when it runs next, exactly as say gives it, in the schedule's time zone, and offer run_schedule to try it once now.",
 		Parameters: scheduleParams([]string{"name", "cron", "check"}),
 	}, Fn: func(ctx context.Context, args map[string]any) (string, error) {
 		who, th, err := p.scheduleCaller(req)
@@ -331,7 +339,7 @@ func (p *Platform) updateScheduleTool(req runtime.Request) saigetypes.Tool {
 	return &saigetypes.ToolFunc{Def: saigetypes.ToolDef{
 		Name: ToolUpdateSchedule,
 		Description: "Change a schedule of this conversation's project: when it runs, what it checks, its agent, or where it posts. Give every field as it should now be, not only what changes. " +
-			"The person approves the change first. Then tell them when it runs next, exactly as next_run says (UTC).",
+			"The person approves the change first. Then tell them when it runs next, exactly as say gives it, in the schedule's time zone.",
 		Parameters: scheduleParams([]string{"name", "cron", "check"}),
 	}, Fn: func(ctx context.Context, args map[string]any) (string, error) {
 		who, th, err := p.scheduleCaller(req)
@@ -357,7 +365,7 @@ func (p *Platform) updateScheduleTool(req runtime.Request) saigetypes.Tool {
 // pauseScheduleTool pauses or resumes a schedule of the conversation's
 // project.
 func (p *Platform) pauseScheduleTool(req runtime.Request, pause bool) saigetypes.Tool {
-	name, op, does := ToolResumeSchedule, ToolResumeSchedule, "Resume a paused schedule of this conversation's project. Then tell the person when it runs next, exactly as next_run says (UTC)."
+	name, op, does := ToolResumeSchedule, ToolResumeSchedule, "Resume a paused schedule of this conversation's project. Then tell the person when it runs next, exactly as say gives it, in the schedule's time zone."
 	if pause {
 		name, op, does = ToolPauseSchedule, ToolPauseSchedule, "Pause a schedule of this conversation's project: it does not run until resumed."
 	}
@@ -483,7 +491,7 @@ func (p *Platform) updateSchedulePrompt(q ApprovalCall) string {
 func (p *Platform) scheduleChangePrompt(q ApprovalCall, lead string) string {
 	args := scheduleArgs(q)
 	th := p.scheduleThread(q.Request)
-	parts := []string{fmt.Sprintf(lead, words(arg(args, "name"))), CronInWords(words(arg(args, "cron")))}
+	parts := []string{fmt.Sprintf(lead, words(arg(args, "name"))), CronInWordsIn(words(arg(args, "cron")), p.promptZone(q, th, args))}
 	if agent := words(arg(args, "agent")); agent != "" && agent != q.Request.Agent() {
 		parts = append(parts, "run by "+agent)
 	}
@@ -494,6 +502,27 @@ func (p *Platform) scheduleChangePrompt(q ApprovalCall, lead string) string {
 		parts = append(parts, postsIn(th, deliver, words(to)))
 	}
 	return strings.Join(parts, ", ")
+}
+
+// promptZone is the zone a schedule call's cron is read in, for its question:
+// the zone it names, else the zone of the schedule of that name in the
+// conversation's project (a change keeps it), else the person's own (a new
+// schedule takes it).
+func (p *Platform) promptZone(q ApprovalCall, th threads.Thread, args map[string]any) string {
+	if zone := words(arg(args, "timezone")); zone != "" {
+		return zone
+	}
+	name := strings.TrimSpace(arg(args, "name"))
+	if p.scheduleHere(q.Request.Tenant, th, name) == nil {
+		if e, err := p.Schedules.Entry(q.Request.Tenant, name); err == nil {
+			return ZoneName(e.About.Timezone)
+		}
+	}
+	who, _, _, err := p.schedulePerson(q.Request)
+	if err != nil {
+		return ZoneName("")
+	}
+	return p.personTimezone(who.Tenant, who.Subject)
 }
 
 // pauseSchedulePrompt, resumeSchedulePrompt and runSchedulePrompt ask about
@@ -513,9 +542,14 @@ func runSchedulePrompt(q ApprovalCall) string {
 // CronInWords is a schedule's cron expression, read in UTC, in words for a
 // person: "every 15 minutes", "weekdays at 09:00 UTC". A shape it does not
 // know is the expression itself, said to be cron in UTC.
-func CronInWords(expression string) string {
+func CronInWords(expression string) string { return CronInWordsIn(expression, "UTC") }
+
+// CronInWordsIn is CronInWords read in a time zone: "weekdays at 09:00
+// America/Vancouver".
+func CronInWordsIn(expression, zone string) string {
+	zone = ZoneName(zone)
 	f := strings.Fields(expression)
-	fallback := fmt.Sprintf("on the cron schedule %q (UTC)", strings.Join(f, " "))
+	fallback := fmt.Sprintf("on the cron schedule %q (%s)", strings.Join(f, " "), zone)
 	if len(f) != 5 || f[2] != "*" || f[3] != "*" {
 		return fallback
 	}
@@ -567,7 +601,7 @@ func CronInWords(expression string) string {
 	if !ok {
 		return fallback
 	}
-	at := fmt.Sprintf("%02d:%02d UTC", h, m)
+	at := fmt.Sprintf("%02d:%02d %s", h, m, zone)
 	days := []string{"Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"}
 	switch weekday {
 	case "*":

@@ -6585,7 +6585,8 @@ paths:
       summary: Change a schedule
       description: |
         Replaces the schedule's expression, agent, text, project and
-        description. A schedule filed in a project, or moved into one, is
+        description, and its time zone when `timezone` is given: left out,
+        the zone is kept. A schedule filed in a project, or moved into one, is
         changed by a member of it. The name cannot change: a `name` in the body must match
         the path, or be left out. Whether the schedule is paused, who created
         it and the runs it raised are kept. The agent, and the project if one
@@ -19263,6 +19264,17 @@ components:
           description: A Slack channel id such as C0123ABC, or a GitHub issue as owner/repo#number.
           type: string
           maxLength: 160
+        timezone:
+          description: |
+            The IANA time zone the expression is read in, such as
+            America/Vancouver. Left out of a new schedule, it is the zone
+            the creator saved in their preferences, else UTC; left out of a
+            change, the schedule keeps its zone. A name that is not a zone
+            is 400. In a zone with daylight saving, an occurrence in the
+            hour skipped forward does not happen that day, and one in the
+            hour that repeats happens once.
+          type: string
+          maxLength: 128
     ScheduleView:
       description: A schedule with whether it is running, when it fires next, and how its recent occurrences went.
       type: object
@@ -19284,6 +19296,9 @@ components:
         deliver_to:
           description: A Slack channel id, or a GitHub issue as owner/repo#number.
           type: string
+        timezone:
+          description: The IANA time zone the expression is read in, `UTC` for a schedule made before zones. Always present.
+          type: string
         paused: {type: boolean}
         managed:
           description: "`file` while the platform file declares the schedule: it can be paused, resumed and run here, and changing or deleting it answers 409."
@@ -19298,7 +19313,7 @@ components:
           type: string
         updated_at: {type: string, format: date-time}
         next:
-          description: The next three fires. Empty while paused.
+          description: The next three fires, read in `timezone` and given in UTC. Empty while paused.
           type: array
           items: {type: string, format: date-time}
         recent:

@@ -5899,7 +5899,8 @@ resuming, running or deleting one filed there.
   }
 
   /** Replaces the schedule's expression, agent, text, project and
-description. A schedule filed in a project, or moved into one, is
+description, and its time zone when `timezone` is given: left out,
+the zone is kept. A schedule filed in a project, or moved into one, is
 changed by a member of it. The name cannot change: a `name` in the body must match
 the path, or be left out. Whether the schedule is paused, who created
 it and the runs it raised are kept. The agent, and the project if one

@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"maps"
 	"net/http"
 	"strings"
@@ -36,6 +37,10 @@ type schedule struct {
 	// DeliverTo is a Slack channel id, or owner/repo#number for a GitHub
 	// issue.
 	DeliverTo string `json:"deliver_to,omitempty"`
+	// Timezone is the IANA zone the expression is read in. A new schedule
+	// that names none takes its creator's saved zone, else UTC, and an edit
+	// that names none keeps the schedule's. A view always says it.
+	Timezone string `json:"timezone,omitempty"`
 }
 
 // scheduleView is a schedule with what a person needs to trust it: whether it
@@ -68,6 +73,7 @@ func (s *Server) viewOf(seer *platform.Seer, e platform.ScheduleEntry, now time.
 			Name: sc.Name, Expression: sc.Expression, Agent: sc.Agent, Text: sc.Text,
 			Project: sc.Context[runs.MetaProject], Description: about.Description, Deliver: sc.Context[platform.MetaDeliver],
 			DeliverClient: sc.Context[platform.MetaDeliverClient], DeliverTo: sc.Context[platform.MetaDeliverTo],
+			Timezone: platform.ZoneName(about.Timezone),
 		},
 		Paused:        e.Paused,
 		Managed:       about.Managed,
@@ -79,7 +85,7 @@ func (s *Server) viewOf(seer *platform.Seer, e platform.ScheduleEntry, now time.
 		Recent:        orEmpty(s.P.Runs.ForSchedule(sc.Tenant, sc.Name, 20, seer.Run)),
 	}
 	if !v.Paused {
-		v.Next = orEmpty(platform.Upcoming(sc.Expression, now, 3))
+		v.Next = orEmpty(platform.UpcomingIn(sc.Expression, about.Timezone, now, 3))
 	}
 	return v
 }
@@ -131,8 +137,14 @@ func (s *Server) createSchedule(w http.ResponseWriter, r *http.Request, who auth
 		Tenant:  who.Tenant,
 		Context: meta,
 	}
+	// The creator's 09:00 is the schedule's, unless the body names a zone.
+	zone, err := s.P.ScheduleZone(who.Tenant, who.Subject, body.Timezone)
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
 	if err := s.filed(who.Tenant, meta[runs.MetaProject], func() error {
-		return s.P.Schedules.Add(sc, platform.About{Description: strings.TrimSpace(body.Description), CreatedAt: time.Now().UTC()})
+		return s.P.Schedules.Add(sc, platform.About{Description: strings.TrimSpace(body.Description), CreatedAt: time.Now().UTC(), Timezone: zone})
 	}); err != nil {
 		s.problem(w, err)
 		return
@@ -175,7 +187,7 @@ func (s *Server) updateSchedule(w http.ResponseWriter, r *http.Request, who auth
 	}
 	about := platform.About{
 		Description: strings.TrimSpace(body.Description), UpdatedBy: who.Subject, UpdatedAt: time.Now().UTC(),
-		CreatedAt: old.About.CreatedAt,
+		CreatedAt: old.About.CreatedAt, Timezone: cmp.Or(body.Timezone, old.About.Timezone),
 	}
 	if err := s.filed(who.Tenant, meta[runs.MetaProject], func() error { return s.P.Schedules.Replace(sc, about) }); err != nil {
 		s.problem(w, err)

@@ -3852,6 +3852,15 @@ answer of NONE goes nowhere.
   deliver_client?: string;
   /** A Slack channel id such as C0123ABC, or a GitHub issue as owner/repo#number. */
   deliver_to?: string;
+  /** The IANA time zone the expression is read in, such as
+America/Vancouver. Left out of a new schedule, it is the zone
+the creator saved in their preferences, else UTC; left out of a
+change, the schedule keeps its zone. A name that is not a zone
+is 400. In a zone with daylight saving, an occurrence in the
+hour skipped forward does not happen that day, and one in the
+hour that repeats happens once.
+ */
+  timezone?: string;
 }
 
 /** A schedule with whether it is running, when it fires next, and how its recent occurrences went. */
@@ -3868,6 +3877,8 @@ export interface ScheduleView {
   deliver_client?: string;
   /** A Slack channel id, or a GitHub issue as owner/repo#number. */
   deliver_to?: string;
+  /** The IANA time zone the expression is read in, `UTC` for a schedule made before zones. Always present. */
+  timezone?: string;
   paused: boolean;
   /** `file` while the platform file declares the schedule: it can be paused, resumed and run here, and changing or deleting it answers 409. */
   managed: "file";
@@ -3877,7 +3888,7 @@ export interface ScheduleView {
   /** Who last changed the schedule. Absent until it is changed. */
   updated_by?: string;
   updated_at?: string;
-  /** The next three fires. Empty while paused. */
+  /** The next three fires, read in `timezone` and given in UTC. Empty while paused. */
   next: string[];
   /** Up to 20 recent runs the caller may read, newest first. A schedule's runs are found by its name, so they are those of every schedule that has had it, each where it was filed: one moved out of a project, or a name used again, lists only those the caller may read where they live. */
   recent: Run[];
