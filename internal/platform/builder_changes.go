@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	types "github.com/urmzd/humagen-sdk/agent/types"
@@ -181,6 +182,10 @@ func checksParam(desc string) types.PropertyDef {
 func recordEvalParams() types.ParameterSchema {
 	params := schema([]string{"suite", "run", "case", "checks"}, map[string]string{"suite": "Existing suite name", "run": "Readable source run id", "case": "Unique case id"})
 	params.Properties["checks"] = checksParam(fmt.Sprintf("1 to %d deterministic checks. Every one must pass", evals.MaxChecks))
+	params.Properties["inspect_at"] = types.PropertyDef{Type: types.SchemaInteger, Description: "Return recorded calls, tool schemas and state after this many calls without adding the case. Zero inspects the starting point."}
+	params.Properties["fork"] = types.PropertyDef{Type: types.SchemaObject, Description: "Start a separate case at a recorded call with an edited result. Calls are numbered from one.", Required: []string{"at", "result"}, Properties: map[string]types.PropertyDef{
+		"at": {Type: types.SchemaInteger}, "result": {Type: types.SchemaString}, "error": {Type: types.SchemaString},
+	}}
 	return params
 }
 
@@ -210,22 +215,63 @@ func (p *Platform) builderRecordEvalTool(req runtime.Request) types.Tool {
 		if err != nil {
 			return "", err
 		}
-		// Cases are retained for the suite's audience, which can be broader
-		// than the builder session that is recording this example.
-		suiteHome, _ := p.ProjectTree(req.Tenant).Home(suite.Subject)
-		c, err := p.recordedEvalCase(req.Tenant, suiteHome, arg(args, "run"), arg(args, "case"), checks)
-		if err != nil {
-			return "", err
+		// Access is checked before any of the run's data is read, so a
+		// person who cannot see the run gets the same refusal for every
+		// fork and inspection, and learns nothing about its calls.
+		runID := arg(args, "run")
+		who, err := p.builderPerson(req)
+		if err != nil || !p.Seer(who).RunID(runID) {
+			return "", ErrForbidden
 		}
-		source, err := p.Runs.Get(req.Tenant, c.Trace.Run)
+		source, err := p.Runs.Get(req.Tenant, runID)
 		if err != nil || source.Agent != suite.Subject {
 			return "", ErrBuilder
 		}
-		who, err := p.builderPerson(req)
+		// Cases are retained for the suite's audience, which can be broader
+		// than the builder session that is recording this example.
+		suiteHome, _ := p.ProjectTree(req.Tenant).Home(suite.Subject)
+		c, err := p.recordedEvalCase(req.Tenant, suiteHome, runID, arg(args, "case"), checks)
+		if err != nil {
+			return "", err
+		}
 		candidate := suite
 		candidate.Cases = []evals.Case{c}
-		if err != nil || !p.EvalSuiteSourcesVisible(who, candidate) {
+		if !p.EvalSuiteSourcesVisible(who, candidate) {
 			return "", ErrForbidden
+		}
+		if args["fork"] != nil {
+			raw, err := jsonArg(args, "fork", types.SchemaObject)
+			if err != nil {
+				return "", err
+			}
+			var edit struct {
+				At     int
+				Result *string
+				Error  string
+			}
+			if err := json.Unmarshal([]byte(raw), &edit); err != nil {
+				return "", fmt.Errorf("%w: fork needs a call number at, a result and an optional error", evals.ErrInvalid)
+			}
+			if edit.Result == nil {
+				return "", fmt.Errorf("%w: fork needs a result", evals.ErrInvalid)
+			}
+			c, err = c.Fork(edit.At, *edit.Result, edit.Error)
+			if err != nil {
+				return "", err
+			}
+		}
+		// Null is absent, as for every other argument.
+		if args["inspect_at"] != nil {
+			at, err := strconv.Atoi(numArg(args, "inspect_at"))
+			if err != nil {
+				return "", fmt.Errorf("%w: inspect_at must be a call number", evals.ErrInvalid)
+			}
+			snapshot, err := c.Trace.History(at)
+			if err != nil {
+				return "", err
+			}
+			raw, err := json.Marshal(snapshot)
+			return string(raw), err
 		}
 		suite.Cases = append(suite.Cases, c)
 		suite.CreatedBy = who.Subject

@@ -6933,14 +6933,23 @@ export interface AgentSession {
 export interface EvalTrace {
   run: string;
   tools: EvalToolOutcome[];
+  fixtures?: EvalToolOutcome[];
   retrieval?: EvalRetrieval;
 }
 
 export interface EvalToolOutcome {
   name: string;
+  synthetic?: boolean;
+  effects?: EvalStateEffect[];
   arguments: Record<string, unknown>;
   result?: string;
   error?: string;
+}
+
+export interface EvalStateEffect {
+  key: string;
+  before?: unknown;
+  after?: unknown;
 }
 
 export interface EvalRetrieval {

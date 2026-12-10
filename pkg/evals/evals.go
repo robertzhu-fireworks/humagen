@@ -34,15 +34,15 @@ import (
 	"time"
 
 	saigeeval "github.com/urmzd/humagen-sdk/eval"
+	evaltrace "github.com/urmzd/humagen-sdk/eval/trace"
 	rageval "github.com/urmzd/humagen-sdk/rag/eval"
 	ragtypes "github.com/urmzd/humagen-sdk/rag/types"
-
 	"github.com/urmzd/humagen/pkg/state"
 )
 
 // Errors.
 var (
-	ErrInvalid  = errors.New("evals: invalid")
+	ErrInvalid  = evaltrace.ErrInvalid
 	ErrExists   = errors.New("evals: suite already exists")
 	ErrNotFound = errors.New("evals: not found")
 	ErrBusy     = errors.New("evals: suite is already running")
@@ -75,40 +75,17 @@ const (
 // should return rather than checks on an answer.
 func (t Target) Retrieves() bool { return t == Knowledge || t == Corpus }
 
-// CheckKind is one deterministic test of an answer.
-type CheckKind string
+type CheckKind = evaltrace.CheckKind
+type Check = evaltrace.Check
+type Case = evaltrace.Case
 
 const (
-	// Contains passes when the answer includes the value, ignoring case.
-	Contains CheckKind = "contains"
-	// NotContains passes when the answer does not include the value.
-	NotContains CheckKind = "not_contains"
-	// Matches passes when the answer matches the value as a regular expression.
-	Matches CheckKind = "matches"
-	// Equals passes when the answer is the value, ignoring surrounding space.
-	Equals CheckKind = "equals"
-	// Within passes when the run ended within the value, in milliseconds.
-	Within CheckKind = "within_ms"
+	Contains    = evaltrace.Contains
+	NotContains = evaltrace.NotContains
+	Matches     = evaltrace.Matches
+	Equals      = evaltrace.Equals
+	Within      = evaltrace.Within
 )
-
-// Check is one test applied to an agent's answer.
-type Check struct {
-	Kind  CheckKind `json:"kind"`
-	Value string    `json:"value"`
-}
-
-// Case is one input and what a good result looks like.
-type Case struct {
-	Trace *Trace `json:"trace,omitempty"`
-	ID    string `json:"id"`
-	// Input is the request sent to an agent, or the query sent to a source.
-	Input string `json:"input"`
-	// Checks apply to an agent's answer. Every one must pass.
-	Checks []Check `json:"checks,omitempty"`
-	// Expect names the documents, by title, that a knowledge query should
-	// retrieve. The case passes when at least one ranks in the top K.
-	Expect []string `json:"expect,omitempty"`
-}
 
 // Suite is a named list of cases against one target.
 type Suite struct {
