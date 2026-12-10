@@ -123,6 +123,19 @@ export const isSuggestion = (a: Pick<Alert, "kind">) => a.kind === "suggestion";
 export const suggestionSnooze = 7 * 24 * 60 * 60 * 1000;
 
 /**
+ * What Undo sends for an alert it puts back. A suggestion opens again, which
+ * forgets its dismissal, even one dismissed while snoozed: put back as
+ * snoozed, its dismissal would stay. Any other alert returns as it was.
+ */
+export function undoChange(a: Alert): ChangeAlertStateBody {
+  if (isSuggestion(a)) return { state: "open" };
+  return {
+    state: a.state ?? "open",
+    ...(a.snoozed_until ? { snoozed_until: a.snoozed_until } : {}),
+  };
+}
+
+/**
  * A suggestion's kind, from its key `suggestion/<kind>/<target>`, such as
  * `agent.flagged`. Empty for any other alert.
  */

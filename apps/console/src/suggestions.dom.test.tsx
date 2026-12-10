@@ -136,6 +136,35 @@ test("Undo after Dismiss opens the suggestion again with state open", async () =
   assert.ok(await suggestionRow());
 });
 
+test("Undo after dismissing a snoozed suggestion opens it, so its dismissal is forgotten", async () => {
+  const snoozed: Alert = {
+    ...flagged,
+    state: "snoozed",
+    snoozed_until: new Date(Date.now() + 3 * day).toISOString(),
+  };
+  const sent: unknown[] = [];
+  net = stubFetch({
+    "GET /api/alerts": () => ({ alerts: sent.length ? [] : [snoozed] }),
+    "PATCH /api/alerts/sg1": (body) => {
+      sent.push(body);
+      return { ...snoozed, ...(body as object) };
+    },
+  });
+  render(
+    <AlertsPage
+      route={{ page: "alerts", state: "snoozed" }}
+      go={() => {}}
+      canWrite
+      onChanged={() => {}}
+      tick={0}
+    />,
+  );
+  fireEvent.click(within(await suggestionRow()).getByRole("button", { name: "Dismiss" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  // Put back as snoozed, it would keep its dismissal, and the next pass would close it again.
+  await waitFor(() => assert.deepEqual(sent, [{ state: "resolved" }, { state: "open" }]));
+});
+
 test("a suggestion's button is named by its kind, and an unknown kind's reads Open", () => {
   const kinds: Record<string, string> = {
     "agent.flagged": "Review Feedback",

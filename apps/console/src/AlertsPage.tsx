@@ -19,6 +19,7 @@ import {
   reviewable,
   sessionCenter,
   suggestionSnooze,
+  undoChange,
 } from "./sessionCenter.ts";
 import {
   ago,
@@ -172,10 +173,7 @@ export function AlertsPage({
         await sessionCenter.change(
           a.id,
           restore
-            ? {
-                state: a.state ?? "open",
-                ...(a.snoozed_until ? { snoozed_until: a.snoozed_until } : {}),
-              }
+            ? undoChange(a)
             : {
                 state,
                 ...(state === "snoozed"
