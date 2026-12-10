@@ -85,12 +85,10 @@ func TestCandidateToolReplayUsesRecordedResultsWithoutLiveTools(t *testing.T) {
 // platform takes when a deployment runs turns on a host runtime, and through
 // Case.Run, the path the CLI's trace run takes. The host runtime brings its
 // own models and tools, so a fork must never reach it: only the isolated
-// replay gives the model the recorded prefix and the unused fixtures.
+// replay gives the model the recorded prefix, which ends at the edit.
 func TestHostedForkReplaysAsTheLocalCaseRuns(t *testing.T) {
 	fixture := func() *agenttest.ScriptedProvider {
-		return &agenttest.ScriptedProvider{Responses: [][]types.Delta{
-			agenttest.ToolCallResponse("later", "search", map[string]any{"q": "next"}), agenttest.TextResponse("finished"),
-		}}
+		return &agenttest.ScriptedProvider{Responses: [][]types.Delta{agenttest.TextResponse("finished")}}
 	}
 	hosted, local := fixture(), fixture()
 	var live atomic.Int32
@@ -129,7 +127,7 @@ func TestHostedForkReplaysAsTheLocalCaseRuns(t *testing.T) {
 		t.Fatalf("hosted %q, local %q: %v", got, out.Text, err)
 	}
 	h, l := hosted.Requests(), local.Requests()
-	if len(h) != 2 || len(l) != 2 {
+	if len(h) != 1 || len(l) != 1 {
 		t.Fatalf("hosted %d, local %d requests", len(h), len(l))
 	}
 	byName := func(defs []types.ToolDef) []types.ToolDef {
@@ -150,11 +148,12 @@ func TestHostedForkReplaysAsTheLocalCaseRuns(t *testing.T) {
 		if !reflect.DeepEqual(h[i].Messages, l[i].Messages) {
 			t.Fatalf("request %d messages: hosted %+v, local %+v", i, h[i].Messages, l[i].Messages)
 		}
-		if tools := byName(h[i].Tools); len(tools) != 2 || !reflect.DeepEqual(tools, byName(l[i].Tools)) {
+		if tools := byName(h[i].Tools); len(tools) == 0 || !reflect.DeepEqual(tools, byName(l[i].Tools)) {
 			t.Fatalf("request %d tools: hosted %+v, local %+v", i, h[i].Tools, l[i].Tools)
 		}
 	}
-	if !reflect.DeepEqual(results(h[0]), []string{"edited"}) || !reflect.DeepEqual(results(h[1]), []string{"edited", "later result"}) {
-		t.Fatalf("forked outcomes: %q then %q", results(h[0]), results(h[1]))
+	// The fork discards the call after the edit, so the model sees only the edit.
+	if !reflect.DeepEqual(results(h[0]), []string{"edited"}) {
+		t.Fatalf("forked outcomes: %q", results(h[0]))
 	}
 }

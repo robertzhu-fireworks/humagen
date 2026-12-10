@@ -61,6 +61,11 @@ func (p *Platform) evaluateCandidate(ctx context.Context, tenant string, spec wi
 			}
 			options := slices.Concat(p.nativeOptions(), p.cfg.AgentOptions)
 			if c.Trace != nil {
+				// Offer only the granted tools the case recorded, as Case.Run
+				// does, so a hosted replay and a local run show the model the
+				// same tools.
+				recorded := c.Trace.Names()
+				def.Spec.Tools = slices.DeleteFunc(slices.Clone(def.Spec.Tools), func(name string) bool { return !slices.Contains(recorded, name) })
 				var replayErr error
 				engine, replayErr = c.Trace.Runtime(append(options, native.WithRetriever(retriever))...)
 				if replayErr != nil {
