@@ -75,9 +75,11 @@ install -m 0755 "$binary" "$bindir/humagenctl" 2>/dev/null || {
 }
 say "installed $("$bindir/humagenctl" version 2>/dev/null || echo humagen) to $bindir/humagenctl"
 # Earlier releases installed the server as humagen. That name now belongs to
-# the workspace client, so leave the file and say what to check.
-if [ -e "$bindir/humagen" ]; then
-	say "$bindir/humagen is also installed. If it is the server from an earlier release, remove it and run humagenctl instead"
+# the workspace client, so leave the file alone and warn only when it is the
+# server: a server binary holds its own package path, and the client may not
+# import this module.
+if [ -f "$bindir/humagen" ] && LC_ALL=C grep -q 'github.com/urmzd/humagen/internal/app' "$bindir/humagen" 2>/dev/null; then
+	say "$bindir/humagen is the server from an earlier release. Remove it and run humagenctl instead"
 fi
 
 case ":$PATH:" in
