@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -177,6 +178,7 @@ func openSandbox(ctx context.Context, o Options, l loaded, f sandboxFlags, log *
 			stop()
 			return isolation.Sandbox{}, none, fmt.Errorf("sandbox: docker: %w", err)
 		}
+		leaser.check = dockerDaemon(host, dcfg.TLSDir)
 		decisions.from(leaser)
 		return isolation.Sandbox{Leaser: leaser, Name: name, Egress: gated}, both(closer(leaser), stop), nil
 	default:
@@ -243,4 +245,37 @@ type unavailable struct{ err error }
 
 func (u unavailable) Lease(context.Context, isolation.Request) (isolation.Instance, error) {
 	return nil, u.err
+}
+
+// Check says why the sandbox cannot start an instance: readiness and Health
+// ask it (platform/readiness.go).
+func (u unavailable) Check(context.Context) error { return u.err }
+
+// dockerDaemon checks that the Docker daemon a sandbox starts instances on
+// answers: the sandbox host, else the one the docker CLI's own configuration
+// names. It starts nothing.
+func dockerDaemon(host, tlsDir string) func(context.Context) error {
+	return func(ctx context.Context) error {
+		cmd := exec.CommandContext(ctx, "docker", "info", "--format", "{{.ServerVersion}}")
+		cmd.Env = os.Environ()
+		if host != "" {
+			cmd.Env = append(cmd.Env, "DOCKER_HOST="+host)
+		}
+		if tlsDir != "" {
+			cmd.Env = append(cmd.Env, "DOCKER_TLS_VERIFY=1", "DOCKER_CERT_PATH="+tlsDir)
+		}
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			why := strings.TrimSpace(stderr.String())
+			if i := strings.LastIndex(why, "\n"); i >= 0 {
+				why = strings.TrimSpace(why[i+1:])
+			}
+			if why == "" {
+				why = err.Error()
+			}
+			return fmt.Errorf("the Docker daemon does not answer: %s", why)
+		}
+		return nil
+	}
 }

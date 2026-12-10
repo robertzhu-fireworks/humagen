@@ -13,14 +13,25 @@ Two commands use it. `humagen start` runs the platform here; `humagen deploy` ru
 where the System document's `deploy` slot says (here, a Docker Compose project,
 or a Kubernetes cluster). Both read `-f PATH` (repeatable; a directory reads its
 `*.yaml`, `*.yml` and `*.json`). With no `-f` they read `humagen.yaml` from
-`HUMAGEN_HOME`, else the user config directory, and `humagen start` runs on defaults,
-with example agents, if there is none. `humagen setup` writes one by asking a few
-questions.
+`HUMAGEN_HOME`, else the user config directory, and `humagen start` runs on defaults
+if there is none, with the platform's own agents and no example ones. `humagen setup`
+writes one by asking a few questions, after it says whether Docker answers and which
+model key the environment holds.
+
+Every first run of `humagen start`, the questions asked or not (`-yes`, or no
+terminal), is seeded the same: one alert rule, `any-run-fails`, and no project.
+`-seed=false` seeds nothing, and a run that reads a spec written before is not
+seeded. On a loopback address, `humagen start` also reads `ANTHROPIC_API_KEY`,
+`OPENAI_API_KEY` and `GOOGLE_API_KEY` as references, never as values: the
+workspace's model providers may name each one set (`env:NAME`, listed in Model
+providers), and when no Platform document declares a model, the first one set
+is declared as a provider named for its kind (`anthropic`, `openai` or `google`),
+which the platform's own agents run on. `humagen serve` reads none of them.
 
 `humagen serve` is the command for a server: what the image, the chart and the
-compose project run. It reads only the files `-f` names, seeds nothing, never
-asks, and signs in with `oidc` unless a flag or a System document says
-otherwise. A System document sets sign-in like any other field, so one that
+compose project run. It reads only the files `-f` names, seeds nothing unless
+`-seed` says so, never asks, and signs in with `oidc` unless a flag or a System
+document says otherwise. A System document sets sign-in like any other field, so one that
 leaves `auth` out is `dev`, which answers only on loopback; Platform documents
 alone leave `serve` on `oidc`.
 
@@ -250,7 +261,8 @@ spec:
 
 Email recipient mappings use the exact authenticated tenant and subject. Delivery
 checks current standing permissions and preferences. It sends a readable update
-count and an inbox link, with event kinds and email off by default. The explicit
+count and an inbox link, for what the person's notification settings deliver,
+and email is off until the person opts in. The explicit
 `insecure_loopback` TLS mode accepts only literal loopback addresses without
 credentials. See [Email notifications](../guides/email-notifications.md) for quiet hours,
 retry behavior and consent records.

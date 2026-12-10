@@ -602,6 +602,43 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
   entry agent's hints name a missing Store package for a message that
   strongly matches it. Tested in `pkg/alerts`, `internal/platform` and
   `internal/httpapi`. [Suggestions](../reference/spec.md#suggestions)
+- Day one tells the truth, backend (RFC 0019, slice 2). `GET /api/me` says
+  whether the workspace's agents can answer before anyone sends a message
+  (`ready: {ok, cause}`, any signed-in caller): `no_provider` when the entry
+  agent's model chain runs on no provider that is set up and on,
+  `key_unreadable` when no provider it would run on has a key that can be
+  read (a workspace's own key, or `Extensions.Keys` for a declared one), and
+  `sandbox_down` when the sandbox's `Check` fails (a Docker CLI that could
+  not be found, or a daemon that does not answer). Key and sandbox checks
+  run a program at most every 30 seconds and call no provider
+  (`internal/platform/readiness.go`). `POST /api/me/tell-admin`
+  (`runs:read`) raises one Normal alert of kind `workspace` to `role:admin`,
+  at most once a day for each person, and resolves it once agents can
+  answer. Health gains a Sandbox row, and a store or bus in memory reads
+  Degraded, Lost on restart. `humagen start` on loopback takes
+  `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `GOOGLE_API_KEY` as references
+  the workspace's model providers may name (`key_refs` on
+  `GET /api/model-providers`), declares the first one set when no file
+  declares a model, and seeds every first run with the one alert rule and
+  no project; `humagen setup` says first whether Docker answers and which
+  key is set. Tested in `internal/platform` (`readiness_test.go`),
+  `internal/httpapi` (`readiness_test.go`, and the contract) and
+  `internal/app` (`first_run_test.go`). Not built: the console's readiness
+  title, Set up list and Tell an Admin, which are the console's step.
+- Reach the person, backend (RFC 0019, slice 3). A new person starts on
+  Urgent Immediately, Normal Digest and Low Off, with approvals and
+  questions Immediately (`prefs.DefaultPersonal`); preferences saved before
+  keep what they say. `PUT /api/preferences` takes `browser_timezone`,
+  saved once while the person has set no zone (`timezone_set`). A person
+  signed in with no role is kept waiting outside the directory, at most 50
+  a workspace for 30 days (`pkg/people`, `people.waiting`), and
+  `GET /api/people?view=waiting` (`people:read`) lists them with the groups
+  the policy grants each role. Under primary sign-in no group grants a
+  role, so setup does not ask for an admin group: a grant names the person
+  ID the list shows. Tested in `pkg/prefs`, `pkg/people`,
+  `internal/platform` and `internal/httpapi`. Not built: browser
+  notifications, deliveries on every page, Alerts > Updates and the People
+  Waiting view, which are the console's step.
 
 Private coding sessions can open draft GitHub pull requests from a selected
 checkout. The platform checks the linked requester and repository grant. The

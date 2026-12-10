@@ -7,22 +7,27 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"golang.org/x/term"
 
 	"github.com/urmzd/humagen/internal/console"
+	"github.com/urmzd/humagen/internal/platform"
+	"github.com/urmzd/humagen/pkg/spec"
 )
 
 // envWebDir names a built console, overriding the search.
 const envWebDir = "HUMAGEN_WEB_DIR"
 
 // start runs the platform with nothing configured: dev sign-in, memory
-// stores, disk files, seeded example agents and the console. It reads
+// stores, disk files, the platform's own agents and the console. It reads
 // humagen.yaml from the config directory when there is one, and on a terminal
 // with none it asks the first-run questions, every one with a default Enter
-// accepts. Every serve flag works here too and wins over the file. These are
-// a laptop's defaults; serve keeps a server's.
+// accepts. Every first run, the questions asked or not, is seeded the same
+// (seedWorkspace), and a model key in the environment is taken as a
+// reference (envModels). Every serve flag works here too and wins over the
+// file. These are a laptop's defaults; serve keeps a server's.
 func start(o Options, args []string, in io.Reader, out io.Writer) error {
 	fs := flag.NewFlagSet("start", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -43,12 +48,12 @@ func start(o Options, args []string, in io.Reader, out io.Writer) error {
 	if i := indexOf(rest, "--"); i >= 0 {
 		rest = append(rest[:i:i], rest[i+1:]...)
 	}
-	// Example agents are seeded only when nothing is configured: a spec
-	// declares its own agents.
+	// A first run is seeded: no spec yet, the questions asked now or not. A
+	// spec written down before, or named with -f, is a later run.
 	// On the developer's own machine runc is the runtime Docker has, and
 	// sandbox refuses it unless told it is for development; a server
 	// defaults to runsc and refuses runc.
-	d := serveDefaults{auth: "dev", seed: true, web: webDir(os.Getenv), notes: out, sandboxRuntime: "runc", sandboxInsecure: true}
+	d := serveDefaults{auth: "dev", seed: true, web: webDir(os.Getenv), notes: out, sandboxRuntime: "runc", sandboxInsecure: true, envModels: true}
 	if len(scanFiles(rest)) > 0 {
 		d.seed = false
 	} else {
@@ -64,7 +69,7 @@ func start(o Options, args []string, in io.Reader, out io.Writer) error {
 		// asks and writes nothing.
 		setup := *ask || (!exists && !*yes && interactive(in))
 		if exists || setup {
-			d.files, d.seed = []string{path}, false
+			d.files, d.seed = []string{path}, !exists
 			d.prepare = func() error {
 				if setup {
 					if err := runSetup(bufio.NewReader(in), out, path); err != nil {
@@ -165,4 +170,46 @@ func given(fs *flag.FlagSet, name string) bool {
 	set := false
 	fs.Visit(func(f *flag.Flag) { set = set || f.Name == name })
 	return set
+}
+
+// modelKeysSet are the model key variables (platform.ModelKeyEnv) that
+// getenv holds a value for, in the order start takes them.
+func modelKeysSet(getenv func(string) string) []string {
+	var out []string
+	for _, name := range platform.ModelKeyEnv {
+		if strings.TrimSpace(getenv(name)) != "" {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+// envModel is the model provider start declares for a model key variable:
+// named for its kind, as the platform's agents' chain names providers
+// (platform.BuiltinChain), with its key read from the variable when used.
+func envModel(variable string) spec.Model {
+	kind := map[string]string{"ANTHROPIC_API_KEY": "anthropic", "OPENAI_API_KEY": "openai", "GOOGLE_API_KEY": "google"}[variable]
+	return spec.Model{
+		Slot:        spec.Slot{Kind: kind, Block: spec.MustJSON(spec.ModelBlock{Key: &spec.Ref{Ref: "env:" + variable}})},
+		ModelShared: spec.ModelShared{Name: kind},
+	}
+}
+
+// declaresModels reports whether any Platform document declares a model.
+func declaresModels(cfg spec.Config) bool {
+	for _, p := range cfg.Platforms {
+		if len(p.Spec.Models) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// withModel is cfg with m declared in tenant's workspace, in a Platform
+// document of its own: what the models are built from, never written down.
+func withModel(cfg spec.Config, tenant string, m spec.Model) spec.Config {
+	out := cfg
+	out.Platforms = append(slices.Clone(cfg.Platforms), spec.Platform{Metadata: spec.Metadata{Name: tenant}})
+	out.Platforms[len(out.Platforms)-1].Spec.Models = []spec.Model{m}
+	return out
 }

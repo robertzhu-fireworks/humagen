@@ -40,7 +40,6 @@ import (
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/knowledge"
 	"github.com/urmzd/humagen/pkg/metrics"
-	"github.com/urmzd/humagen/pkg/projects"
 	"github.com/urmzd/humagen/pkg/rooms"
 	"github.com/urmzd/humagen/pkg/spec"
 )
@@ -192,9 +191,9 @@ func run(o Options, args []string) error {
 
 // serveDefaults are what a command changes of serve's own defaults, which
 // are a server's: OIDC sign-in, nothing seeded, no file but -f. start signs
-// in as the developer, seeds an example project and reads the spec in the config
-// directory. A System document sets sign-in over either, and a flag wins
-// over all of them.
+// in as the developer, seeds a first run, reads the spec in the config
+// directory and takes a model key from its environment. A System document
+// sets sign-in over either, and a flag wins over all of them.
 type serveDefaults struct {
 	// auth is -auth's default. Empty is oidc.
 	auth string
@@ -220,6 +219,12 @@ type serveDefaults struct {
 	// is the worker role. A spec's server.role does not change it, and a
 	// different -role on the command line is refused.
 	role platform.ProcessRole
+	// envModels, start's, reads the model key variables
+	// (platform.ModelKeyEnv) on a server that listens on loopback: each one
+	// set becomes a secret reference the workspace's model providers may
+	// name, and when no file declares a model the first one set is
+	// declared (envModel). Only names are kept, never a key.
+	envModels bool
 }
 
 func serve(o Options, args []string, d serveDefaults) error {
@@ -258,7 +263,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 	entryAgent := fs.String("entry-agent", "humagen", "the workspace's entry agent, which owns each root session that names nobody")
 	maxDepth := fs.Int("max-depth", 4, "deepest an agent-to-agent call may land")
 	maxFanOut := fs.Int("max-fan-out", 16, "most calls one run may make")
-	seed := fs.Bool("seed", d.seed, "create an example project and alert rule; agents wait for an administrator to set up a model provider")
+	seed := fs.Bool("seed", d.seed, "create the alert rule a new workspace starts with, on any run that fails")
 	personRefsFlag := fs.String("person-refs", "", `how the references each tenant's people may give for their own tool credentials start, with {subject} where each person's subject goes, as "tenant=op://People/{subject}/,keychain:humagen-people-{subject}/;tenant=env:HUMAGEN_PERSON_{subject}_". The server reads them with its own access, so a person may give only their own. A tenant not listed may reference nothing`)
 	secretRefsFlag := fs.String("secret-refs", "", `environment variables each tenant's clients may reference as secrets, as "tenant=NAME,NAME;tenant=NAME". A tenant not listed may reference none`)
 	agentSpecs := fs.String("agent-specs", "", "comma-separated agent JSON files to register on startup")
@@ -428,6 +433,26 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if err != nil {
 		return err
 	}
+	// On this machine alone, start takes a model key from its environment:
+	// the workspace may name each one set, and with no model declared the
+	// first one set is declared, so its agents answer.
+	var keyed []string
+	if d.envModels && loopback(*addr) {
+		keyed = modelKeysSet(getenv)
+		for _, name := range keyed {
+			if !slices.Contains(refs[*tenant], name) {
+				refs[*tenant] = append(refs[*tenant], name)
+			}
+		}
+	}
+	models := file.cfg
+	if len(keyed) > 0 && !declaresModels(file.cfg) {
+		m := envModel(keyed[0])
+		models = withModel(file.cfg, *tenant, m)
+		if d.notes != nil {
+			fmt.Fprintf(d.notes, "humagen: agents answer on %s, its key read from $%s when used\n", m.Name, keyed[0])
+		}
+	}
 	people, err := personRefs(*personRefsFlag)
 	if err != nil {
 		return err
@@ -492,7 +517,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 	if guardedChat && (len(o.Ext.Providers) != 0 || len(o.Ext.Native) != 0) {
 		return fmt.Errorf("model: custom providers lack a guarded transport")
 	}
-	fromFile, err := fileExtensions(ctx, o, file.cfg, keys, watch, protectedChat)
+	fromFile, err := fileExtensions(ctx, o, models, keys, watch, protectedChat)
 	if err != nil {
 		return err
 	}
@@ -584,7 +609,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		ConfiguredModelsOnly: true,
 		ShipBuiltins:         true,
 		ModelKinds:           modelKinds,
-		DeclaredKinds:        declaredKinds(file.cfg),
+		DeclaredKinds:        declaredKinds(models),
 		Blobs:                blobs,
 		Embedder:             embedder,
 		UnprotectedEmbedder:  unprotectedEmbedder,
@@ -932,16 +957,12 @@ func loopback(addr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// seedWorkspace creates an example project and one alert rule, so a
-// developer's console has somewhere to start. It creates no agent: an agent
-// needs a model, and a model needs a provider an administrator set up.
-func seedWorkspace(ctx context.Context, p *platform.Platform, tenant string) error {
-	if _, err := p.CreateProject(ctx, tenant, projects.Writer{By: "seed"}, platform.ProjectInput{
-		Name: "Launch", Description: "Everything for the Q4 launch",
-	}); err != nil && !errors.Is(err, projects.ErrExists) {
-		return fmt.Errorf("seed project: %w", err)
-	}
-	// One rule, so a failure shows up somewhere before anyone configures alerts.
+// seedWorkspace is what every first run of humagen start begins with, the
+// questions asked or not: one alert rule, so a failure shows up somewhere
+// before anyone configures alerts. It creates no project and no agent: the
+// workspace's own agents are the platform's, and run once a provider is set
+// up.
+func seedWorkspace(_ context.Context, p *platform.Platform, tenant string) error {
 	err := p.Alerts.AddRule(tenant, alerts.Rule{Name: "any-run-fails", Kind: alerts.RunFailed, Severity: alerts.Critical, CreatedBy: "seed"})
 	if err != nil && !errors.Is(err, alerts.ErrExists) {
 		return fmt.Errorf("seed alert rule: %w", err)

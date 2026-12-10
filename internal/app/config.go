@@ -369,7 +369,7 @@ func checkReplicas(replicas int, broker bus.Bus) error {
 // fileExtensions are the Platform documents' models and tools, as the
 // platform takes them.
 func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credref.Resolver, watch *platform.ModelFactories, protected *platform.ProtectedChat) (platform.Extensions, error) {
-	ext := platform.Extensions{Providers: map[string]native.ProviderFunc{}, Probes: map[string]platform.Probe{}}
+	ext := platform.Extensions{Providers: map[string]native.ProviderFunc{}, Probes: map[string]platform.Probe{}, Keys: map[string]platform.Probe{}}
 	for _, p := range cfg.Platforms {
 		tenant := p.Metadata.Name
 		for _, m := range p.Spec.Models {
@@ -396,6 +396,9 @@ func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credre
 					}
 				}
 				ext.Probes[m.Name] = modelProbe(m.Kind, b, keys)
+				if check := modelKeyCheck(b, keys); check != nil {
+					ext.Keys[m.Name] = check
+				}
 			default:
 				if protected != nil {
 					return ext, fmt.Errorf("model %q: custom providers lack a guarded transport", m.Name)
