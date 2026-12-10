@@ -3,7 +3,7 @@
 Two terminals are enough: the API and the console with hot reload.
 
 ```sh
-make dev        # humagen serve on 127.0.0.1:8080: dev sign-in, an example project
+make dev        # humagenctl serve on 127.0.0.1:8080: dev sign-in, an example project
 make web        # the console on http://127.0.0.1:5173, proxying /api and /auth to :8080
 ```
 
@@ -48,9 +48,9 @@ chart instead, see [`make kind`](deploy.md#local-kubernetes-with-kind).
 | Resource | What it is | Runs again when |
 |----------|------------|-----------------|
 | `binary` | `go build` of the command into `.humagen-dev/bin` | a watched Go file changes |
-| `doctor` | Versions, addresses, where state is kept, `humagen config check` on the spec, credentials not set | a spec file or the env file changes; the API waits for it at start |
+| `doctor` | Versions, addresses, where state is kept, `humagenctl config check` on the spec, credentials not set | a spec file or the env file changes; the API waits for it at start |
 | `postgres` | Postgres 17 in Docker on `127.0.0.1:5434`, volume `NAME-dev_postgres-data` | never; `tilt down` stops it and keeps the volume |
-| `api` | `humagen serve` on `127.0.0.1:8080`; ready when `/healthz` answers | the binary or a spec file (branding, agents) changes |
+| `api` | `humagenctl serve` on `127.0.0.1:8080`; ready when `/healthz` answers | the binary or a spec file (branding, agents) changes |
 | `console-deps` | `pnpm install --frozen-lockfile` | the lockfile changes |
 | `console` | The Vite dev server on `127.0.0.1:5173`, proxying `/api` and `/auth` to the API | never: Vite reloads the page itself, and the API keeps running |
 
@@ -103,7 +103,7 @@ Relative paths are from the Tiltfile that calls `humagen_dev`.
 | `specs` | none | Spec files or directories passed as `-f`, watched |
 | `agent_specs` | none | Agent JSON files passed as `-agent-specs`, watched |
 | `go_dir` | the calling Tiltfile's directory | The Go module the binary is built in |
-| `go_package` | `./cmd/humagen` | The main package |
+| `go_package` | `./cmd/humagenctl` | The main package |
 | `go_watch` | humagen's Go sources, else `go_dir` | What rebuilds the binary |
 | `humagen_dir` | the checkout the extension is in | Where the console runs from |
 | `port`, `console_port` | `8080`, `5173` | Loopback ports |
@@ -117,7 +117,7 @@ Relative paths are from the Tiltfile that calls `humagen_dev`.
 | `env_file`, `env` | none | Variables for every process; `env` wins |
 | `credentials` | none | Variables the project needs; `doctor` lists those not set |
 | `strict_credentials` | `False` | `True` holds the API back while one is missing |
-| `extra_args` | none | More `humagen serve` flags; they win over the spec |
+| `extra_args` | none | More `humagenctl serve` flags; they win over the spec |
 
 ## Preview the documentation
 

@@ -85,7 +85,7 @@ git clone https://github.com/urmzd/humagen.git
 cd humagen
 pnpm install
 pnpm --filter @humagen/console build
-go run ./cmd/humagen start
+go run ./cmd/humagenctl start
 ```
 
 See [Develop](docs/guides/develop.md) for hot reload and Postgres.
@@ -93,14 +93,14 @@ See [Develop](docs/guides/develop.md) for hot reload and Postgres.
 ## Quick Start
 
 ```sh
-humagen start
+humagenctl start
 ```
 
 1. Answer the first-start questions in the terminal (name, sign-in, model providers, MCP tools, Slack). They write `humagen.yaml` to your config directory.
 2. Open <http://127.0.0.1:8080>. In **Settings → Model providers**, enable Anthropic, OpenAI, Google, Vertex AI or an OpenAI-compatible server such as Ollama.
 3. Start a session and send `@humagen What can you help me do in this workspace?`
 
-`humagen start` runs everything in one process: loopback sign-in, in-memory state, an example project and the console. A new workspace has the entry agent, `humagen`, and the approval agent. Install the writer, the analyst and the code reviewers from the Store on the Agents page. Set `HUMAGEN_POSTGRES_URL` to keep work across restarts.
+`humagenctl start` runs everything in one process: loopback sign-in, in-memory state, an example project and the console. A new workspace has the entry agent, `humagen`, and the approval agent. Install the writer, the analyst and the code reviewers from the Store on the Agents page. Set `HUMAGEN_POSTGRES_URL` to keep work across restarts.
 
 <p align="center">
   <picture>
@@ -136,8 +136,8 @@ A local server with development sign-in needs no token. Each tool is an API oper
 
 | Surface | Set it up |
 |---------|-----------|
-| Slack | `humagen install slack`, then the [Slack guide](https://docs.withhumagen.com/guides/slack/) |
-| GitHub | `humagen install github`, then the [GitHub guide](https://docs.withhumagen.com/guides/github/) |
+| Slack | `humagenctl install slack`, then the [Slack guide](https://docs.withhumagen.com/guides/slack/) |
+| GitHub | `humagenctl install github`, then the [GitHub guide](https://docs.withhumagen.com/guides/github/) |
 | Browser, Mac desktop, mail, calendar, cloud documents | The [guides](https://docs.withhumagen.com/guides/) |
 
 ## API
@@ -179,7 +179,7 @@ One file, two documents:
 | `System` | Sign-in, stores, bus, files, voice notes, limits |
 | `Platform` | Models, tools, agents, Slack, GitHub, workspace settings (one per workspace) |
 
-Name where each secret lives (`env:NAME`, `keychain:SERVICE`, `op://VAULT/ITEM/FIELD`). Humagen reads it when used and never stores it. Flags override the file (`humagen start -addr 127.0.0.1:9090`). See [Configuration](https://docs.withhumagen.com/reference/spec/).
+Name where each secret lives (`env:NAME`, `keychain:SERVICE`, `op://VAULT/ITEM/FIELD`). Humagen reads it when used and never stores it. Flags override the file (`humagenctl start -addr 127.0.0.1:9090`). See [Configuration](https://docs.withhumagen.com/reference/spec/).
 
 ## Examples
 

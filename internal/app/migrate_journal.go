@@ -15,7 +15,7 @@ import (
 	"github.com/urmzd/humagen/pkg/runs"
 )
 
-// journalTarget is what humagen migrate journal reads besides its store.
+// journalTarget is what humagenctl migrate journal reads besides its store.
 type journalTarget struct {
 	// tenant is the one tenant to migrate, "" for every one.
 	tenant string
@@ -25,7 +25,7 @@ type journalTarget struct {
 	apply, allowEmpty bool
 }
 
-// migrateJournal is humagen migrate journal.
+// migrateJournal is humagenctl migrate journal.
 func migrateJournal(ctx context.Context, args []string, out io.Writer, getenv func(string) string) error {
 	fs := flag.NewFlagSet("migrate journal", flag.ContinueOnError)
 	fs.SetOutput(out)
@@ -83,7 +83,7 @@ func journalWith(ctx context.Context, backends platform.Backends, store string, 
 	if at.replace {
 		unmatched = "replace with " + sessionstate.UnkeptRequest
 	}
-	fmt.Fprintf(out, "humagen migrate journal (%s)\nstore: %s\nunmatched requests: %s\ntenants: %s\n", mode, store, unmatched, strings.Join(tenants, ", "))
+	fmt.Fprintf(out, "humagenctl migrate journal (%s)\nstore: %s\nunmatched requests: %s\ntenants: %s\n", mode, store, unmatched, strings.Join(tenants, ", "))
 	m, err := p.StartJournalMigration(ctx)
 	if err != nil {
 		return err

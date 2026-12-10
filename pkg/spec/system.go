@@ -111,8 +111,8 @@ type SystemSpec struct {
 	// workspace or across two. A tenant not listed may reference nothing.
 	PersonRefs map[string][]string `json:"person_refs,omitempty"`
 	Extensions []Slot              `json:"extensions,omitempty"`
-	// Deploy is where `humagen deploy` runs this: local, compose or
-	// kubernetes. It is read by humagen deploy, not by the server.
+	// Deploy is where `humagenctl deploy` runs this: local, compose or
+	// kubernetes. It is read by humagenctl deploy, not by the server.
 	Deploy Slot `json:"deploy,omitzero"`
 }
 

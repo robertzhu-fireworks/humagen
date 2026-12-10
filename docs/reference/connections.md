@@ -140,7 +140,7 @@ Linking is off until all of this is set. Each surface is on by itself.
    | Surface | In the application's settings | Given to Humagen as |
    |---------|-------------------------------|---------------------|
    | GitHub | The GitHub App's **Callback URL** is `redirect_url`. Generate a **client secret**. **Expire user authorization tokens** on. No user permission is needed: only `GET /user` is read | `connections.github` (`client_id`, `client_secret`) where the console installs the app, else `HUMAGEN_GITHUB_CLIENT_ID` and `HUMAGEN_GITHUB_CLIENT_SECRET` |
-   | Slack | Under OAuth & Permissions, add `redirect_url` to **Redirect URLs**, and the **User Token Scopes** `openid` and `profile`. `humagen slack manifest -redirect-url <redirect_url>` writes both into the manifest. Leave PKCE off: Humagen sends its client secret | `connections.clients.slack` (`client_id`, `client_secret`) where the console installs the app, else `HUMAGEN_SLACK_OAUTH_CLIENT_ID` and `HUMAGEN_SLACK_OAUTH_CLIENT_SECRET` |
+   | Slack | Under OAuth & Permissions, add `redirect_url` to **Redirect URLs**, and the **User Token Scopes** `openid` and `profile`. `humagenctl slack manifest -redirect-url <redirect_url>` writes both into the manifest. Leave PKCE off: Humagen sends its client secret | `connections.clients.slack` (`client_id`, `client_secret`) where the console installs the app, else `HUMAGEN_SLACK_OAUTH_CLIENT_ID` and `HUMAGEN_SLACK_OAUTH_CLIENT_SECRET` |
 
 3. For Slack, an enabled Slack client of the workspace whose team is the one
    people sign in from.

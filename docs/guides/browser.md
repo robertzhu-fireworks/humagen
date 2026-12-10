@@ -24,7 +24,7 @@ In another terminal, make your model provider credential available through the
 reference in `examples/browser/humagen.yaml`, then start Humagen:
 
 ```sh
-humagen start -f examples/browser/humagen.yaml
+humagenctl start -f examples/browser/humagen.yaml
 ```
 
 Open `http://127.0.0.1:8080` and message `@browser`. The example uses development
@@ -350,7 +350,7 @@ repository root:
 
 ```sh
 npm install --prefix /tmp/humagen-browser-tools @playwright/mcp@0.0.85
-go build -o /tmp/humagen-browser ./cmd/humagen
+go build -o /tmp/humagen-browser ./cmd/humagenctl
 HUMAGEN_BROWSER_LIVE=1 \
 HUMAGEN_BROWSER_TOOL_DIR=/tmp/humagen-browser-tools \
 HUMAGEN_BROWSER_BINARY=/tmp/humagen-browser \

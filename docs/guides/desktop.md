@@ -34,7 +34,7 @@ and have a working provider credential. The standalone example reads
 `ANTHROPIC_API_KEY` and starts with:
 
 ```sh
-humagen start -f examples/desktop/humagen.yaml
+humagenctl start -f examples/desktop/humagen.yaml
 ```
 
 The standalone example uses development sign-in and memory state for trusted

@@ -87,6 +87,8 @@ type Server struct {
 	Branding *branding.Set
 	// Ready answers /readyz. Nil is ready whenever the server answers.
 	Ready *ready.Gate
+	// StateBackend names the configured storage engine, without credentials.
+	StateBackend string
 	// Metrics counts and times every request by its route, and tells each
 	// caller how long the server took (Server-Timing). Nil counts nothing.
 	Metrics *metrics.Set
@@ -1702,6 +1704,10 @@ func decode(w http.ResponseWriter, r *http.Request, v any) bool {
 // readyz is the readiness probe: 200 when this process should be sent
 // traffic, 503 while it starts, drains or cannot reach what it needs.
 func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Humagen-Server", "1")
+	if s.StateBackend != "" {
+		w.Header().Set("Humagen-Storage", s.StateBackend)
+	}
 	if s.Ready == nil {
 		ok(w, http.StatusOK, ready.Report{Status: ready.Ready, Checks: []ready.Result{}})
 		return

@@ -31,13 +31,13 @@ import (
 	"github.com/urmzd/humagen/pkg/spec"
 )
 
-const installUsage = `usage: humagen install KIND [flags]
+const installUsage = `usage: humagenctl install KIND [flags]
 
 Kinds:
   github  Register a GitHub App in your browser, install it on your repositories, and connect it
   slack   Create the Slack app from Humagen's manifest in your browser, then keep its two tokens
 
-Run humagen install KIND --help for kind-specific flags.`
+Run humagenctl install KIND --help for kind-specific flags.`
 
 // installer is what install reads of the world, so a test can give its own:
 // the browser, the two services, the keychain and the terminal.
@@ -82,7 +82,7 @@ func installCmd(o Options, args []string, in io.Reader, out io.Writer) error {
 	}
 	if len(args) == 0 {
 		fmt.Fprintln(out, installUsage)
-		return errors.New("humagen install needs a kind: github or slack")
+		return errors.New("humagenctl install needs a kind: github or slack")
 	}
 	switch args[0] {
 	case "help", "-h", "-help", "--help":
@@ -187,7 +187,7 @@ func (i installer) github(args []string) error {
 	fs.Func("repo", "repository owner/name another surface may read; repeatable", func(v string) error { repos = append(repos, v); return nil })
 	fs.Usage = func() {
 		fs.SetOutput(i.out)
-		fmt.Fprintln(i.out, "usage: humagen install github --webhook-url URL [flags]")
+		fmt.Fprintln(i.out, "usage: humagenctl install github --webhook-url URL [flags]")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -284,7 +284,7 @@ func (i installer) github(args []string) error {
 		defer mu.Unlock()
 		code := r.URL.Query().Get("code")
 		if subtle.ConstantTimeCompare([]byte(r.URL.Query().Get("state")), []byte(state)) != 1 || !githubCode.MatchString(code) || app.ID != 0 {
-			show(w, http.StatusBadRequest, "That link is not from this setup", "Run humagen install github again.")
+			show(w, http.StatusBadRequest, "That link is not from this setup", "Run humagenctl install github again.")
 			return
 		}
 		got, err := i.githubConvert(r.Context(), code)
@@ -301,7 +301,7 @@ func (i installer) github(args []string) error {
 		defer mu.Unlock()
 		id := r.URL.Query().Get("installation_id")
 		if app.ID == 0 || !clients.ValidGitHubID(id) {
-			show(w, http.StatusBadRequest, "That link is not from this setup", "Run humagen install github again.")
+			show(w, http.StatusBadRequest, "That link is not from this setup", "Run humagenctl install github again.")
 			return
 		}
 		// The address bar is not evidence: GitHub is asked, as the app, whose installation this is.
@@ -483,7 +483,7 @@ func (i installer) slack(o Options, args []string) error {
 	quiet := fs.Bool("no-browser", false, "print the link instead of opening it")
 	fs.Usage = func() {
 		fs.SetOutput(i.out)
-		fmt.Fprintln(i.out, "usage: humagen install slack [flags]")
+		fmt.Fprintln(i.out, "usage: humagenctl install slack [flags]")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {
@@ -595,8 +595,8 @@ func (i installer) slack(o Options, args []string) error {
 		fmt.Fprintln(i.out, "Export SLACK_BOT_TOKEN and SLACK_APP_TOKEN where Humagen runs.")
 	}
 	if err := sl.CheckSignIn(sys.Spec.Auth.Kind); err != nil {
-		fmt.Fprintf(i.out, "One thing is left: %v. `humagen setup` asks for it.\n", err)
+		fmt.Fprintf(i.out, "One thing is left: %v. `humagenctl setup` asks for it.\n", err)
 	}
-	fmt.Fprintf(i.out, "Next: run `humagen start`, then message %s in Slack.\n", *name)
+	fmt.Fprintf(i.out, "Next: run `humagenctl start`, then message %s in Slack.\n", *name)
 	return nil
 }

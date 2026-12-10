@@ -110,7 +110,7 @@ shape of a separate project:
 | `orchestration/AGENTS.md` | Reduced to what is specific to the layer, or merged into the root `AGENTS.md` |
 | `orchestration/CHANGELOG.md` | Frozen with a line that says later changes are in Humagen's changelog, then removed after the final standalone release |
 | Root package `orchestration` (`orchestration.New`, options, `status.go`) | Removed. `humagen.Main` and its options are the one public face. Its tests that still hold move to the packages they test |
-| `cmd/orchestration` (`orchestration run`) | Becomes a `humagen` subcommand that runs a definition locally, or is removed if `humagen start` covers it |
+| `cmd/orchestration` (`orchestration run`) | Becomes a `humagen` subcommand that runs a definition locally, or is removed if `humagenctl start` covers it |
 | `orchestration/examples/` | `local` folds into the subcommand's docs; `downstream` is covered by Humagen's own downstream example |
 | `HUMAGEN_RUNS_POSTGRES_TEST_URL`, the `orchestration-postgres` compose service | One integration database for the whole module |
 
@@ -254,7 +254,7 @@ RFC 0004 change 9, and it waits for changes 4 to 6 here.
 ## Open questions
 
 - Whether `cmd/orchestration`'s local run earns a `humagen` subcommand, or
-  `humagen start` with the offline provider already covers it.
+  `humagenctl start` with the offline provider already covers it.
 - How long a consumer group's lease should be, against how long a slow sink
   may hold a delivery.
 - Whether anchor can take the caller's transaction, so a ledger step and its

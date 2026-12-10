@@ -21,7 +21,7 @@ The header separates the server from the network. A request that takes
 Set `server.metrics_addr` in the spec, or pass `-metrics-addr`:
 
 ```sh
-humagen serve -metrics-addr=127.0.0.1:9090
+humagenctl serve -metrics-addr=127.0.0.1:9090
 curl -s http://127.0.0.1:9090/metrics
 ```
 
@@ -215,7 +215,7 @@ start a server on it:
 
 ```sh
 HUMAGEN_PERF_SEED_URL='postgres://...' go test ./internal/httpapi -run 'TestSeedPerfDatabase$' -count=1 -timeout 30m
-HUMAGEN_POSTGRES_URL='postgres://...' humagen serve -auth=dev -state=postgres -metrics-addr=127.0.0.1:9090
+HUMAGEN_POSTGRES_URL='postgres://...' humagenctl serve -auth=dev -state=postgres -metrics-addr=127.0.0.1:9090
 ```
 
 Ask for one path, then read `humagen_db_statements_total` and the path's

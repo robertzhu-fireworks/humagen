@@ -4,7 +4,7 @@
 
 | | Webhook connector | Slack app |
 |---|---|---|
-| Where | Go, in `humagen serve` (`pkg/integrations/slack`) | TypeScript, `apps/slack`, a separate process |
+| Where | Go, in `humagenctl serve` (`pkg/integrations/slack`) | TypeScript, `apps/slack`, a separate process |
 | How Slack reaches it | Signed webhooks to a public URL | Socket Mode, no public URL |
 | How it reaches Humagen | In process | The HTTP API, as a machine. Under `tailscale` or `iap` sign-in the server that starts it makes its credential ([security](../architecture/security.md#the-slack-app-under-tailscale)) |
 | A run looks like | One plain message per run, edited with `chat.update` | Humagen components: native streaming, plans, tool steps, failures with Retry, files. See [steps, command output and run details](#steps-command-output-and-run-details) |
@@ -116,7 +116,7 @@ whom the client's team maps, writing from the client's own Slack team.
 | A mention, a direct message, a message with a file | Starts a run that acts for them | Acknowledged to Slack, nothing read further or run. While Slack account linking is configured, someone from the client's team whom nobody linked is told how to link, once in each conversation (below) |
 | A reply in a thread the client answered in | Continues with the agent that answered | Acknowledged, nothing run, told as above |
 | A slash command (`/connectors/slack/commands`) | Starts a run that acts for them | Told privately that their Slack account is not linked and how to link it (while linking is configured; else that it is not connected), nothing run |
-| A button or shortcut, where a program serves the connector's interactivity path (`humagen serve` does not) | Read as before (the connector acts on none today) | Acknowledged, not read |
+| A button or shortcut, where a program serves the connector's interactivity path (`humagenctl serve` does not) | Read as before (the connector acts on none today) | Acknowledged, not read |
 | The stop button, or a raised-hand reaction on an answer | Stops the run | Stops the run only if they asked for it |
 
 A person is linked when they linked their Slack user in the client's team
@@ -692,7 +692,7 @@ slash commands. Responses use one message per run, edited as events arrive.
 
 [`examples/slack/manifest.json`](https://github.com/urmzd/humagen/blob/main/examples/slack/manifest.json) declares
 the app: an agent view, a bot user, code channels, and the scopes and events the
-connector uses. Replace `YOUR_HOST` with the public address of `humagen serve`,
+connector uses. Replace `YOUR_HOST` with the public address of `humagenctl serve`,
 then create the app from the manifest at <https://api.slack.com/apps>.
 
 | Manifest entry | Why the connector needs it |
@@ -713,7 +713,7 @@ before anything is parsed.
 ## The About page
 
 Slack shows an app's About page when a person opens the app's name. The
-manifest that `humagen slack manifest` writes (`internal/slackmanifest`) sets
+manifest that `humagenctl slack manifest` writes (`internal/slackmanifest`) sets
 most of it:
 
 | About page part | Where it comes from | Humagen |

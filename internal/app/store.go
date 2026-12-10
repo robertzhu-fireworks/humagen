@@ -17,15 +17,15 @@ import (
 	"github.com/urmzd/humagen/pkg/credref"
 )
 
-const storeUsage = `usage: humagen store list [flags]
-       humagen store install NAME [flags]
-       humagen store remove NAME [--force] [flags]
+const storeUsage = `usage: humagenctl store list [flags]
+       humagenctl store install NAME [flags]
+       humagenctl store remove NAME [--force] [flags]
 
 The agent store of a running server, through its API. NAME is a package's
 name (humagen/core) or its last part (core).
 
 Flags: --server URL (HUMAGEN_URL), --token REF (env:HUMAGEN_TOKEN), --json
-Run humagen store VERB --help for a verb's flags.`
+Run humagenctl store VERB --help for a verb's flags.`
 
 type storeOptions struct {
 	verb, name, server, token  string
@@ -53,7 +53,7 @@ func parseStore(args []string, out io.Writer) (storeOptions, error) {
 		if _, err := fmt.Fprintln(out, storeUsage); err != nil {
 			return c, err
 		}
-		return c, errors.New("humagen store needs a verb: list, install or remove")
+		return c, errors.New("humagenctl store needs a verb: list, install or remove")
 	}
 	switch args[0] {
 	case "help", "-h", "-help", "--help":
@@ -64,7 +64,7 @@ func parseStore(args []string, out io.Writer) (storeOptions, error) {
 	case "list", "install", "remove":
 		c.verb = args[0]
 	case "update":
-		return c, errors.New("the API has no call that takes a package update; humagen store list shows where one is offered")
+		return c, errors.New("the API has no call that takes a package update; humagenctl store list shows where one is offered")
 	default:
 		return c, errors.New("unknown store verb; choose list, install or remove")
 	}
@@ -80,9 +80,9 @@ func parseStore(args []string, out io.Writer) (storeOptions, error) {
 	fs.Usage = func() {
 		fs.SetOutput(out)
 		if named {
-			fmt.Fprintf(out, "usage: humagen store %s NAME [flags]\n", c.verb)
+			fmt.Fprintf(out, "usage: humagenctl store %s NAME [flags]\n", c.verb)
 		} else {
-			fmt.Fprintf(out, "usage: humagen store %s [flags]\n", c.verb)
+			fmt.Fprintf(out, "usage: humagenctl store %s [flags]\n", c.verb)
 		}
 		fs.PrintDefaults()
 	}
@@ -105,9 +105,9 @@ func parseStore(args []string, out io.Writer) (storeOptions, error) {
 	})
 	switch {
 	case !named && len(names) != 0:
-		return c, errors.New("unexpected arguments; use humagen store list --help")
+		return c, errors.New("unexpected arguments; use humagenctl store list --help")
 	case named && (len(names) != 1 || strings.TrimSpace(names[0]) == ""):
-		return c, fmt.Errorf("humagen store %s needs one package name; humagen store list shows them", c.verb)
+		return c, fmt.Errorf("humagenctl store %s needs one package name; humagenctl store list shows them", c.verb)
 	case named:
 		c.name = names[0]
 	}
@@ -267,7 +267,7 @@ func (c storeOptions) request(ctx context.Context, token, method, path string) (
 			hint = "; this token lacks " + need + ", use one that has it with --token REF or HUMAGEN_TOKEN"
 		case http.StatusNotFound:
 			if c.name != "" {
-				hint = "; no package named " + c.name + " on this server, see humagen store list"
+				hint = "; no package named " + c.name + " on this server, see humagenctl store list"
 			} else {
 				hint = "; this server has no agent store, check --server or HUMAGEN_URL"
 			}

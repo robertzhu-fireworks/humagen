@@ -92,7 +92,7 @@ func checkStarters(ss []Starter) error {
 func checkCopy(c map[string]string) error {
 	for k, v := range c {
 		if !copyKeys[k] {
-			return fmt.Errorf("branding.copy: the console has no text called %q; `humagen config copy-keys` lists them", k)
+			return fmt.Errorf("branding.copy: the console has no text called %q; `humagenctl config copy-keys` lists them", k)
 		}
 		if v == "" {
 			return fmt.Errorf("branding.copy.%s is empty; leave it out to keep the console's own", k)

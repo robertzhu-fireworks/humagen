@@ -36,8 +36,8 @@ The server does not start without these two, besides a provider key
 | `HUMAGEN_GOOGLE_CLIENT_SECRET` | The OAuth client's secret |
 
 ```sh
-humagen config check -f examples/mail-calendar/humagen.yaml
-humagen start -f examples/mail-calendar/humagen.yaml
+humagenctl config check -f examples/mail-calendar/humagen.yaml
+humagenctl start -f examples/mail-calendar/humagen.yaml
 ```
 
 The workspace's `run.ceilings.tool_servers` lists `gmailmcp.googleapis.com`
@@ -91,7 +91,7 @@ write; do not treat it as an atomic guarded update.
 
 ## What was checked, and what was not
 
-The profile passes `humagen config check` with no variables set, and starts
+The profile passes `humagenctl config check` with no variables set, and starts
 and stops with throwaway values for the two variables above and no provider
 key. On that server, `GET /api/connections/presets` listed `gmail` and
 `google-calendar` as available and the other Google presets as blocked by the

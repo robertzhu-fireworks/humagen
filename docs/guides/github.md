@@ -6,7 +6,7 @@ connects it to Humagen.
 
 ## Before you start
 
-- Humagen is running, and you can reach its API. `humagen start` on this
+- Humagen is running, and you can reach its API. `humagenctl start` on this
   machine is enough.
 - You may register a GitHub App on your account or organization.
 - GitHub can reach Humagen. See [a public address](#a-public-address).
@@ -21,7 +21,7 @@ Start Humagen with a separate listener for webhooks, then expose only that
 port:
 
 ```sh
-humagen start -webhook-addr=127.0.0.1:8383
+humagenctl start -webhook-addr=127.0.0.1:8383
 ```
 
 Forward port 8383 with the tunnel or reverse proxy you already use. Do not
@@ -32,7 +32,7 @@ command is the public one, for example
 ## Install
 
 ```sh
-humagen install github --webhook-url https://hooks.example.com/connectors/github
+humagenctl install github --webhook-url https://hooks.example.com/connectors/github
 ```
 
 Your browser opens GitHub twice:
@@ -50,7 +50,7 @@ printed, shown in the browser or written to a file on this machine.
 To register the app under an organization:
 
 ```sh
-humagen install github --org acme --webhook-url https://hooks.example.com/connectors/github
+humagenctl install github --org acme --webhook-url https://hooks.example.com/connectors/github
 ```
 
 ## Use it

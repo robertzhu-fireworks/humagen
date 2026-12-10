@@ -25,7 +25,7 @@ The built-in one declares these four, and the group flags grant them:
 |------|-------------|
 | `viewer` | `agents:read`, `runs:read`, `schedules:read`, `alerts:read`, `knowledge:read`, `evals:read`, `billing:read`, `artifacts:read`, `clients:read`, `projects:read`, `people:read` |
 | `operator` | viewer, plus `runs:write`, `schedules:write`, `alerts:write`, `evals:write`, `artifacts:write`, `projects:write`, `speech:write` |
-| `manager` | operator, plus `agents:write`, `knowledge:write`, `knowledge:import`. Writing agents covers their call policies, so a manager is the natural approver of calls between agents. `knowledge:import` is writing an imported session's document with its structure (`humagen import sessions`); it went with `knowledge:write` before it had a permission of its own, and an import needs both: the import routes check `knowledge:import`, and the platform also requires `knowledge:write` |
+| `manager` | operator, plus `agents:write`, `knowledge:write`, `knowledge:import`. Writing agents covers their call policies, so a manager is the natural approver of calls between agents. `knowledge:import` is writing an imported session's document with its structure (`humagenctl import sessions`); it went with `knowledge:write` before it had a permission of its own, and an import needs both: the import routes check `knowledge:import`, and the platform also requires `knowledge:write` |
 | `admin` | manager, plus `billing:write`, `clients:write`, `projects:govern` |
 
 Recording a voice note in the console (`speech:write`) is an operator's,
@@ -248,7 +248,7 @@ no permission, grants nothing.
   no call, skill test or inbox retry, so an old or forged app starts nothing
   as itself (403). There is no setting that opens a Slack app to everyone
   ([who can start a run](../reference/slack.md#who-can-start-a-run)). The
-  webhook connector in `humagen serve` still answers an unmapped Slack user
+  webhook connector in `humagenctl serve` still answers an unmapped Slack user
   for nobody outside a bound channel.
 - **A person posts only as themselves.** A message in a shared thread is
   the caller's, or, for a credential, the person its client maps through
@@ -443,7 +443,7 @@ kinds, and they are kept differently:
   is not read when it is given, so connecting one says nothing about whether
   it names anything, and a refused reference gets one message whatever the
   reason. In a container the server's access is its environment alone, so
-  `humagen deploy` refuses a `keychain:` or `op://` start for a compose or
+  `humagenctl deploy` refuses a `keychain:` or `op://` start for a compose or
   kubernetes target ([Deploying it](../reference/spec.md#deploying-it)).
 - **A value is stored.** Only where the Platform document sets
   `workspace.person_credentials.values: true`, which is off by default. It is
@@ -499,7 +499,7 @@ reach that person's tools with that person's credential
 without an identity provider. The server refuses to start in this mode on any
 address that is not loopback. Never put it behind a proxy.
 
-It is `humagen start`'s default, for a laptop. `humagen serve` signs in with OIDC
+It is `humagenctl start`'s default, for a laptop. `humagenctl serve` signs in with OIDC
 unless a flag or the spec's System document says otherwise; a System document
 that names no `auth.kind` means `dev`, so a server's spec names one.
 
@@ -530,7 +530,7 @@ export HUMAGEN_OIDC_ISSUER="https://<org>.okta.com/oauth2/default"
 export HUMAGEN_OIDC_CLIENT_ID="<web app client id>"
 export HUMAGEN_OIDC_CLIENT_SECRET="<from your secret store>"
 export HUMAGEN_OIDC_AUDIENCE="api://humagen"
-humagen serve -public-url https://humagen.example.com
+humagenctl serve -public-url https://humagen.example.com
 ```
 
 Any OpenID Connect provider works the same way. Group names, the groups claim
@@ -559,7 +559,7 @@ grant admin to subject "tailscale:operator@example.com"
 
 ```sh
 export HUMAGEN_AUTHZ_POLICY=/etc/humagen/tailnet.authz
-humagen serve -auth=tailscale -development-tailscale-sign-in -addr 127.0.0.1:8080 \
+humagenctl serve -auth=tailscale -development-tailscale-sign-in -addr 127.0.0.1:8080 \
   -public-url https://humagen.your-tailnet.ts.net -tenant acme \
   -web apps/console/dist
 # In another terminal on the same host:
@@ -600,7 +600,7 @@ and pass `X-Goog-Iap-Jwt-Assertion` through unchanged.
 
 ```sh
 export HUMAGEN_AUTHZ_POLICY=/etc/humagen/iap.authz
-humagen serve -auth=iap -addr 127.0.0.1:8080 \
+humagenctl serve -auth=iap -addr 127.0.0.1:8080 \
   -public-url https://platform.example.com -tenant acme \
   -iap-audience /projects/123456/global/backendServices/7890 \
   -iap-domain example.com
@@ -668,7 +668,7 @@ Explicit group mappings also prevent startup. For a new deployment:
 To offboard a person immediately, disable their Cloud Identity account and disable their Humagen binding:
 
 ```sh
-humagen authz disable-person -tenant TENANT PERSON_ID
+humagenctl authz disable-person -tenant TENANT PERSON_ID
 ```
 
 For automatic offboarding, enable the Google Directory job for the tenant. It checks Google every minute for suspended, archived and recently deleted accounts. It matches the Google account ID to an existing sign-in. Google uses the same ID in the Directory API and the sign-in token. [Google user ID tokens](https://docs.cloud.google.com/docs/authentication/token-types)

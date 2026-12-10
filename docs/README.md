@@ -35,7 +35,7 @@ From the same checkout, install Node.js 24 and the pnpm version in [package.json
 ```sh
 pnpm install --frozen-lockfile
 pnpm --filter @humagen/console build
-go run ./cmd/humagen start
+go run ./cmd/humagenctl start
 ```
 
 1. Follow the first-start questions in the terminal. Open <http://127.0.0.1:8080>.

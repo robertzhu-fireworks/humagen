@@ -39,7 +39,7 @@ var slackCodeChannelScopes = slackmanifest.CodeChannelScopes
 
 func slackManifest(name string, c slackCopy) SlackManifest { return slackmanifest.Build(name, c) }
 
-// slackCmd is `humagen slack manifest`. With -f, the name and copy come from
+// slackCmd is `humagenctl slack manifest`. With -f, the name and copy come from
 // the spec: the workspace's Slack surface, else its display name, else the
 // deployment's. Flags win. With -redirect-url, the manifest also asks for
 // what linking a Slack account needs: that URL as a redirect URL, and the
@@ -47,7 +47,7 @@ func slackManifest(name string, c slackCopy) SlackManifest { return slackmanifes
 // can build the manifest without a spec.
 func slackCmd(args []string, out io.Writer) error {
 	if len(args) == 0 || args[0] != "manifest" {
-		return errors.New("usage: humagen slack manifest [-f PATH] [-workspace NAME] [-name NAME] [-redirect-url URL]")
+		return errors.New("usage: humagenctl slack manifest [-f PATH] [-workspace NAME] [-name NAME] [-redirect-url URL]")
 	}
 	fs := flag.NewFlagSet("slack manifest", flag.ContinueOnError)
 	var paths files

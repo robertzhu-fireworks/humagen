@@ -6,7 +6,7 @@ specialists using the conversation's context and permissions.
 
 ## Before you start
 
-- Humagen is installed and `humagen start` runs on this machine.
+- Humagen is installed and `humagenctl start` runs on this machine.
 - You may add apps to your Slack workspace.
 
 The app connects out to Slack over Socket Mode, so this machine needs no
@@ -15,7 +15,7 @@ public address.
 ## Install
 
 ```sh
-humagen install slack
+humagenctl install slack
 ```
 
 Your browser opens Slack's own page with the app already described: its name,
@@ -47,7 +47,7 @@ workspace app is installed.
 ## Use it
 
 ```sh
-humagen start
+humagenctl start
 ```
 
 In Slack, open a direct message with the app, or invite it to a channel with
@@ -72,7 +72,7 @@ people:
 A Slack user id is in a person's Slack profile, under **More**, then **Copy
 member ID**. A subject under `tailscale` sign-in is `tailscale:` followed by
 the person's Tailscale login. Under `tailscale` sign-in that is all: run
-`humagen start` again. Under any other
+`humagenctl start` again. Under any other
 sign-in also write `machine`, the subject the app's own credential signs in
 as, and give that credential `humagen:clients:read`. Anyone you do not map is
 told privately that their account is not connected, and nothing starts for
@@ -105,7 +105,7 @@ before you install, as `surfaces.slack.background_color` in the spec.
 | `under tailscale sign-in the server makes the Slack app's credential and knows its subject` | Remove `machine` from `surfaces.slack`. |
 | `people need machine` | Under a sign-in other than `tailscale`, write `machine` beside `people`: the subject the app's credential signs in as. |
 | `slack app's client from the file not applied, so the app acts for nobody` in the log | Another client already has the id `slack-app-<team>`. Remove or rename that client, then start again. |
-| The app does not answer | Check that `humagen start` is running and that the app is in the channel. |
+| The app does not answer | Check that `humagenctl start` is running and that the app is in the channel. |
 
 To remove the app, delete it at <https://api.slack.com/apps> and set
 `surfaces.slack.enabled` to `false`.

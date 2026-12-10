@@ -28,7 +28,7 @@ import (
 // The example profiles are configuration people copy and start. When the
 // claude-code and codex model kinds were removed, twelve of them stopped
 // starting and nothing noticed. These tests read every one the way
-// `humagen config check` does, hold each agent to tools that exist and to
+// `humagenctl config check` does, hold each agent to tools that exist and to
 // the media its guide says it reads, and hold the docs and the examples'
 // own comments to files that exist.
 
@@ -74,10 +74,10 @@ func TestEveryExampleProfilePassesConfigCheck(t *testing.T) {
 		t.Run(exampleName(path), func(t *testing.T) {
 			var out bytes.Buffer
 			if err := configCmd(Options{}, []string{"check", "-f", path}, &out); err != nil {
-				t.Fatalf("humagen config check -f %s: %v", path, err)
+				t.Fatalf("humagenctl config check -f %s: %v", path, err)
 			}
 			if !strings.Contains(out.String(), "ok: ") {
-				t.Fatalf("humagen config check -f %s said:\n%s", path, out.String())
+				t.Fatalf("humagenctl config check -f %s said:\n%s", path, out.String())
 			}
 		})
 	}

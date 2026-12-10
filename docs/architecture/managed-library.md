@@ -82,7 +82,7 @@ revisions appear as a generated `SKILL.md`; merely opening one does not rewrite
 it. Supporting files are omitted from list responses and loaded when a skill is
 opened. Binary content is downloaded rather than shown as editable text.
 
-`humagen import skills` writes through the same draft route. A folder the
+`humagenctl import skills` writes through the same draft route. A folder the
 library lacks becomes a skill's first revision; a folder that differs from
 the newest revision becomes one more draft after it, never a published
 revision and never a change to a revision already there. Every answer
@@ -141,7 +141,7 @@ allows. `allowed-tools` narrows the list, and narrows an absent list to the
 tools it names. A list or an `allowed-tools` holds at most 128 names of at
 most 128 characters. The editor shows an absent list as not limited, and its
 "Limit the tools" box sets an empty one; for an imported revision it says the
-limit is what `SKILL.md` declares. `humagen import skills` and a folder
+limit is what `SKILL.md` declares. `humagenctl import skills` and a folder
 opened in the editor send no list, so an imported skill limits a run only as
 its `SKILL.md` declares; `allowed-tools: ""` allows none. The draft route
 refuses a tool list with `via: import`, other than the empty one an import

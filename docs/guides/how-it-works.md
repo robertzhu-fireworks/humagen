@@ -37,18 +37,18 @@ flowchart LR
 | Files | Conversation files and attachments | Disk, or a bucket (`gcs`) for more than one replica ([Blobs and the volume](deploy.md#blobs-and-the-volume)) |
 | Browser | An optional headless browser agents drive over MCP | `deploy/browser`: the chart's `browser.enabled`, the `compose.browser.yaml` Compose overlay ([browser](browser.md)) |
 
-So the console and the Slack app are not services to start: `humagen start`
-or `humagen serve` brings both. The things you may run beside it are
+So the console and the Slack app are not services to start: `humagenctl start`
+or `humagenctl serve` brings both. The things you may run beside it are
 Postgres, a bucket and the browser.
 
 ## Running it together
 
-One process does everything, which is what `humagen start`, `install.sh`, the
+One process does everything, which is what `humagenctl start`, `install.sh`, the
 Compose file and a one-replica chart give you:
 
 ```sh
-humagen start                              # your machine: memory state, sign-in as you
-humagen serve -f humagen.yaml              # a server: OIDC, Postgres from the spec
+humagenctl start                              # your machine: memory state, sign-in as you
+humagenctl serve -f humagen.yaml              # a server: OIDC, Postgres from the spec
 ```
 
 ## Running it apart
@@ -57,9 +57,9 @@ With Postgres, the same binary runs in roles:
 
 | Command | Runs |
 |---------|------|
-| `humagen serve` (`-role=all`) | The API, the console, Slack apps and turns |
-| `humagen serve -role=api` | The API, the console and Slack apps; turns go to the queue |
-| `humagen worker` | Only the turns on the queue; serves nothing and starts no Slack app |
+| `humagenctl serve` (`-role=all`) | The API, the console, Slack apps and turns |
+| `humagenctl serve -role=api` | The API, the console and Slack apps; turns go to the queue |
+| `humagenctl worker` | Only the turns on the queue; serves nothing and starts no Slack app |
 
 API replicas and workers share the run queue in Postgres, so you scale each
 on its own: the chart's worker Deployment, with KEDA reading the queue

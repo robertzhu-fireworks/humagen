@@ -45,7 +45,7 @@ import (
 	"github.com/urmzd/humagen/pkg/spec"
 )
 
-// Version is the build metadata `humagen version` reports.
+// Version is the build metadata `humagenctl version` reports.
 type Version struct {
 	Version, Commit, Date string
 }
@@ -89,26 +89,26 @@ type Options struct {
 	notes *legacy.Notes
 }
 
-const usage = `usage: humagen start [-f PATH] [flags]     run the platform here; no file needs no configuration
-       humagen serve [-f PATH] [flags]     run it as a server: OIDC sign-in, nothing seeded, no questions
-       humagen worker [-f PATH] [flags]    run only the turns on the shared run queue, with no API (needs -state=postgres)
-       humagen deploy [-f PATH] [-o DIR]  run it where the spec's deploy says: local, compose or kubernetes
-       humagen setup                      answer a few questions and write humagen.yaml
-       humagen install github|slack       register the GitHub or Slack app in your browser and connect it
-       humagen create github|slack [flags] connect a surface through the API
-       humagen store list|install|remove  use the agent store through the API
-       humagen import sessions|skills|agents  bring sessions, skills and agents from other assistants in, through the API
-       humagen migrate sessions [-apply]  file past work into sessions; a dry run unless -apply
-       humagen migrate working-blobs -tenant NAME [storage flags] [-apply]  reclaim unreferenced Drive content offline
-       humagen migrate journal [-apply]   rewrite each journaled request to the request as it was asked; a dry run unless -apply
-       humagen migrate ownership-inventory -tenant NAME  count legacy sign-in references in a restored Postgres database
-       humagen config check|print -f PATH check a spec, or print it with every default
-       humagen config copy-keys           list the console's text branding.copy may replace
-       humagen slack manifest [flags]     print the Slack app manifest
-       humagen authz disable-person -tenant TENANT PERSON_ID
-       humagen authz sync-google-directory -tenant TENANT -customer CUSTOMER_ID -reader READER_SERVICE_ACCOUNT
-       humagen authz check FILE | authz explain [flags] PERMISSION
-       humagen version`
+const usage = `usage: humagenctl start [-f PATH] [flags]     run the platform here; no file needs no configuration
+       humagenctl serve [-f PATH] [flags]     run it as a server: OIDC sign-in, nothing seeded, no questions
+       humagenctl worker [-f PATH] [flags]    run only the turns on the shared run queue, with no API (needs -state=postgres)
+       humagenctl deploy [-f PATH] [-o DIR]  run it where the spec's deploy says: local, compose or kubernetes
+       humagenctl setup                      answer a few questions and write humagen.yaml
+       humagenctl install github|slack       register the GitHub or Slack app in your browser and connect it
+       humagenctl create github|slack [flags] connect a surface through the API
+       humagenctl store list|install|remove  use the agent store through the API
+       humagenctl import sessions|skills|agents  bring sessions, skills and agents from other assistants in, through the API
+       humagenctl migrate sessions [-apply]  file past work into sessions; a dry run unless -apply
+       humagenctl migrate working-blobs -tenant NAME [storage flags] [-apply]  reclaim unreferenced Drive content offline
+       humagenctl migrate journal [-apply]   rewrite each journaled request to the request as it was asked; a dry run unless -apply
+       humagenctl migrate ownership-inventory -tenant NAME  count legacy sign-in references in a restored Postgres database
+       humagenctl config check|print -f PATH check a spec, or print it with every default
+       humagenctl config copy-keys           list the console's text branding.copy may replace
+       humagenctl slack manifest [flags]     print the Slack app manifest
+       humagenctl authz disable-person -tenant TENANT PERSON_ID
+       humagenctl authz sync-google-directory -tenant TENANT -customer CUSTOMER_ID -reader READER_SERVICE_ACCOUNT
+       humagenctl authz check FILE | authz explain [flags] PERMISSION
+       humagenctl version`
 
 // Execute runs the humagen command tree with args (os.Args[1:]) and returns the
 // process exit code.
@@ -134,7 +134,7 @@ func execute(o Options, args []string, s sys) int {
 		return 0
 	}
 	if err != nil {
-		fmt.Fprintln(s.Stderr, "humagen:", err)
+		fmt.Fprintln(s.Stderr, "humagenctl:", err)
 		return 1
 	}
 	return 0
@@ -216,7 +216,7 @@ type serveDefaults struct {
 	// whether a runtime that shares the host's kernel, such as runc, is
 	// accepted.
 	sandboxInsecure bool
-	// role, when set, is the only role the command runs as: humagen worker
+	// role, when set, is the only role the command runs as: humagenctl worker
 	// is the worker role. A spec's server.role does not change it, and a
 	// different -role on the command line is refused.
 	role platform.ProcessRole
@@ -728,7 +728,7 @@ func serve(o Options, args []string, d serveDefaults) error {
 		}()
 	}
 	if serves {
-		public, machine := (&httpapi.Server{P: p, Authn: authn, Log: log, WebDir: *webDir, Branding: brand, Ready: gate, Metrics: counted, A2A: a2a, A2APublicURL: *publicURL}).Handlers()
+		public, machine := (&httpapi.Server{P: p, Authn: authn, Log: log, WebDir: *webDir, Branding: brand, Ready: gate, StateBackend: *stateKind.kind, Metrics: counted, A2A: a2a, A2APublicURL: *publicURL}).Handlers()
 		srv = &http.Server{
 			Addr:              *addr,
 			Handler:           tracePipelines.HTTP(public),
@@ -882,14 +882,14 @@ func runExtensions(ctx context.Context, extensions []Extension, errc chan<- erro
 }
 
 // processRole is the role a process runs as: fixed, when the command is one
-// role (humagen worker), else what -role or the spec says. A -role on the
+// role (humagenctl worker), else what -role or the spec says. A -role on the
 // command line that contradicts the command is refused rather than ignored.
 func processRole(flagValue string, args []string, fixed platform.ProcessRole) (platform.ProcessRole, error) {
 	if fixed == "" {
 		return platform.ParseProcessRole(flagValue)
 	}
 	if v, ok := commandLineFlag(args, "role"); ok && v != string(fixed) {
-		return "", fmt.Errorf("-role=%s: this command runs the %s role; use humagen serve -role=%s", v, fixed, v)
+		return "", fmt.Errorf("-role=%s: this command runs the %s role; use humagenctl serve -role=%s", v, fixed, v)
 	}
 	return fixed, nil
 }

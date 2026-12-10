@@ -1,7 +1,7 @@
 #!/usr/bin/env sh
 # Checks the chart: lints it, renders it with each values file in ci/ (and the
 # Flux override), validates the manifests with kubeconform when it is on PATH,
-# and runs `humagen config check` on the humagen.yaml each render puts in its
+# and runs `humagenctl config check` on the humagen.yaml each render puts in its
 # ConfigMap, so the chart cannot render a spec humagen refuses.
 #
 #   deploy/helm/check.sh            # from the repository root; make chart-check
@@ -19,7 +19,7 @@ trap 'rm -rf "$work"' EXIT
 if [ -n "${HUMAGEN:-}" ]; then
 	humagen=$HUMAGEN
 else
-	(cd "$root" && go build -o "$work/humagen" ./cmd/humagen)
+	(cd "$root" && go build -o "$work/humagen" ./cmd/humagenctl)
 	humagen="$work/humagen"
 fi
 
@@ -27,12 +27,12 @@ fi
 
 # The scheduled job's subcommand must exist in the release binary and refuse
 # to start without an explicit tenant, customer and reader.
-"$humagen" help | grep -F 'humagen authz'
+"$humagen" help | grep -F 'humagenctl authz'
 if "$humagen" authz sync-google-directory >"$work/directory-usage" 2>&1; then
 	echo "directory sync accepted an empty configuration" >&2
 	exit 1
 fi
-grep -F 'usage: humagen authz sync-google-directory -tenant' "$work/directory-usage"
+grep -F 'usage: humagenctl authz sync-google-directory -tenant' "$work/directory-usage"
 
 for values in "$chart"/ci/*.yaml "$root/deploy/flux/app/values.yaml" "$root/deploy/kind/values.yaml"; do
 	name=$(basename "$(dirname "$values")")-$(basename "$values" .yaml)

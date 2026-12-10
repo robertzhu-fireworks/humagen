@@ -18,7 +18,7 @@ func syncGoogleDirectory(args []string, getenv func(string) string) error {
 		return err
 	}
 	if *tenant == "" || !googledirectory.ValidCustomer(*customer) || *reader == "" || fs.NArg() != 0 {
-		return errors.New("usage: humagen authz sync-google-directory -tenant TENANT -customer CUSTOMER_ID -reader READER_SERVICE_ACCOUNT")
+		return errors.New("usage: humagenctl authz sync-google-directory -tenant TENANT -customer CUSTOMER_ID -reader READER_SERVICE_ACCOUNT")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()

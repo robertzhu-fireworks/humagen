@@ -55,7 +55,7 @@ const (
 	KnowledgeRead  Permission = "knowledge:read"
 	KnowledgeWrite Permission = "knowledge:write"
 	// KnowledgeImport is writing a document with the structure of the
-	// session it was imported from (`humagen import sessions`). The server
+	// session it was imported from (`humagenctl import sessions`). The server
 	// keeps the structure as this caller's assertion, naming them: it cannot
 	// verify that the session came from the tool it names.
 	KnowledgeImport Permission = "knowledge:import"

@@ -134,11 +134,11 @@ func TestStartHelpAsksNothingAndWritesNothing(t *testing.T) {
 	}
 	// Help asked for is not a failure.
 	if code := Execute(Options{}, []string{"start", "-h"}); code != 0 {
-		t.Errorf("humagen start -h exited %d", code)
+		t.Errorf("humagenctl start -h exited %d", code)
 	}
 }
 
-// Ctrl-C at a first-run question stops humagen start there and then, as it
+// Ctrl-C at a first-run question stops humagenctl start there and then, as it
 // would anywhere else, and writes nothing: the person asked to stop, not to
 // take the defaults.
 func TestStartCtrlCAtAQuestionStopsAndWritesNothing(t *testing.T) {
@@ -173,9 +173,9 @@ func TestStartCtrlCAtAQuestionStopsAndWritesNothing(t *testing.T) {
 	select {
 	case <-out.seen:
 	case <-exited:
-		t.Fatalf("humagen start ended before asking: %v\n%s", waited, out)
+		t.Fatalf("humagenctl start ended before asking: %v\n%s", waited, out)
 	case <-time.After(30 * time.Second):
-		t.Fatalf("humagen start did not ask %q:\n%s", question, out)
+		t.Fatalf("humagenctl start did not ask %q:\n%s", question, out)
 	}
 	if err := cmd.Process.Signal(os.Interrupt); err != nil {
 		t.Fatal(err)
@@ -183,16 +183,16 @@ func TestStartCtrlCAtAQuestionStopsAndWritesNothing(t *testing.T) {
 	select {
 	case <-exited:
 		if waited == nil {
-			t.Errorf("humagen start exited 0 after Ctrl-C:\n%s", out)
+			t.Errorf("humagenctl start exited 0 after Ctrl-C:\n%s", out)
 		}
 	case <-time.After(10 * time.Second):
-		t.Errorf("humagen start was still asking 10s after Ctrl-C:\n%s", out)
+		t.Errorf("humagenctl start was still asking 10s after Ctrl-C:\n%s", out)
 		// Enter through the rest, as the person might, to see what it does.
 		_, _ = io.WriteString(stdin, strings.Repeat("\n", 40))
 		time.Sleep(time.Second)
 	}
 	if _, err := os.Stat(filepath.Join(home, "humagen.yaml")); !os.IsNotExist(err) {
-		t.Errorf("humagen start wrote humagen.yaml after Ctrl-C: %v", err)
+		t.Errorf("humagenctl start wrote humagen.yaml after Ctrl-C: %v", err)
 	}
 }
 
@@ -473,7 +473,7 @@ func TestTheSlackManifestIsWhatHumagenGenerates(t *testing.T) {
 	_ = json.Unmarshal(got.Bytes(), &a)
 	_ = json.Unmarshal(want, &b)
 	if !reflect.DeepEqual(a, b) {
-		t.Errorf("apps/slack/manifest.json is out of date: run `go run ./cmd/humagen slack manifest > apps/slack/manifest.json`\n%s", got.String())
+		t.Errorf("apps/slack/manifest.json is out of date: run `go run ./cmd/humagenctl slack manifest > apps/slack/manifest.json`\n%s", got.String())
 	}
 }
 

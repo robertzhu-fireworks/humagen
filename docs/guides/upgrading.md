@@ -14,7 +14,7 @@ A group mapping, domain grant, or grant to everyone also prevents startup.
 Existing runs, credentials, project memberships and account links keep their stored owners.
 Transfer each legacy Tailscale identity before enabling primary OIDC or IAP sign-in.
 
-On a private database restore, run `humagen migrate ownership-inventory -tenant NAME`
+On a private database restore, run `humagenctl migrate ownership-inventory -tenant NAME`
 with `HUMAGEN_POSTGRES_URL` set to the restore. It reports candidate Tailscale
 references by store, including the legacy and current state and run ledger tables.
 The counts can include historical text. Check encoded keys and encrypted records
@@ -33,7 +33,7 @@ issuer and immutable subject from the verified identity. Email is insufficient.
    Reserve the same ID for the destination account's explicit policy grants.
 3. Provide the existing `HUMAGEN_CONNECTION_KEY` through the environment when
    the tenant has encrypted connections. Never put the key in the mapping file.
-4. Run `humagen migrate ownership-transfer -mapping FILE` on the restore.
+4. Run `humagenctl migrate ownership-transfer -mapping FILE` on the restore.
    This executes all writes in a transaction and rolls it back.
 5. Run with `-apply` on the restore. Verify a second run reports an already
    transferred mapping. Test access to a private session, a linked account,
@@ -66,8 +66,8 @@ the in-place table rename before starting this version. Back up the database
 and stop every Humagen server and worker that writes to it. Set
 `HUMAGEN_POSTGRES_URL` to the existing database.
 
-1. Run `humagen migrate legacy-postgres-tables` to preview the changes.
-2. Run `humagen migrate legacy-postgres-tables -apply` to rename the tables
+1. Run `humagenctl migrate legacy-postgres-tables` to preview the changes.
+2. Run `humagenctl migrate legacy-postgres-tables -apply` to rename the tables
    in one transaction. If both names exist for a table, the command stops.
 3. Start the new version after completing its sign-in and ownership
    prerequisites. For rollback, stop Humagen and restore the pre-upgrade
@@ -257,7 +257,7 @@ have linked:
 6. Restart. A user nobody linked now acts for nobody, as an unmapped one
    always did.
 
-`humagen migrate sessions` reads links too, so run it after people link if
+`humagenctl migrate sessions` reads links too, so run it after people link if
 past GitHub runs should be filed for them.
 
 ## Mapping people for the Slack webhook connector
@@ -306,11 +306,11 @@ A mention on a GitHub pull request or issue opens or continues that place's
 session ([GitHub sessions](../reference/github.md#sessions)). A run from
 before that release is a conversation of its own, and Recent and Sessions do
 not list it. Neither do they list a conversation from before sessions (a
-`th-` thread, a Slack thread or direct message among them). `humagen migrate
+`th-` thread, a Slack thread or direct message among them). `humagenctl migrate
 sessions` files that work into sessions once.
 
 ```
-humagen migrate sessions -state postgres [-tenant NAME] [-server-tenant NAME] [-apply]
+humagenctl migrate sessions -state postgres [-tenant NAME] [-server-tenant NAME] [-apply]
 ```
 
 | Flag | Default | Meaning |
@@ -427,7 +427,7 @@ read by administrators alone. Do the steps in this order:
 4. Run the dry run in the server's environment. It writes nothing:
 
    ```sh
-   HUMAGEN_POSTGRES_URL=... humagen migrate sessions -state postgres
+   HUMAGEN_POSTGRES_URL=... humagenctl migrate sessions -state postgres
    ```
 
 5. Read the output.
@@ -448,7 +448,7 @@ read by administrators alone. Do the steps in this order:
 6. Apply it:
 
    ```sh
-   HUMAGEN_POSTGRES_URL=... humagen migrate sessions -state postgres -apply
+   HUMAGEN_POSTGRES_URL=... humagenctl migrate sessions -state postgres -apply
    ```
 
 7. Run the dry run again. It must end with `would write 0 changes`. An
@@ -490,7 +490,7 @@ from its knowledge sources for its own request, and they stay on that
 turn's record. A turn from before
 this release journaled its request together with the passages it retrieved,
 and later turns in the same thread are shown that text as the conversation
-so far. `humagen migrate journal` rewrites each journaled request to the
+so far. `humagenctl migrate journal` rewrites each journaled request to the
 request as it was asked, once.
 
 Apply it only once every server and worker runs this release. A process
@@ -499,7 +499,7 @@ an entry it journals after the command has read its thread stays as it was
 written.
 
 ```
-humagen migrate journal -state postgres [-tenant NAME] [-unmatched leave|replace] [-apply]
+humagenctl migrate journal -state postgres [-tenant NAME] [-unmatched leave|replace] [-apply]
 ```
 
 | Flag | Default | Meaning |
@@ -536,7 +536,7 @@ write.
 3. Run the dry run. It writes nothing:
 
    ```sh
-   HUMAGEN_POSTGRES_URL=... humagen migrate journal -state postgres
+   HUMAGEN_POSTGRES_URL=... humagenctl migrate journal -state postgres
    ```
 
 4. Read the output. `store:` and `tenants:` must name the production
@@ -545,7 +545,7 @@ write.
 5. Apply it:
 
    ```sh
-   HUMAGEN_POSTGRES_URL=... humagen migrate journal -state postgres -apply
+   HUMAGEN_POSTGRES_URL=... humagenctl migrate journal -state postgres -apply
    ```
 
    Add `-unmatched replace` to replace the requests that are not matched.

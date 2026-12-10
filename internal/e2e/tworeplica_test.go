@@ -1,6 +1,6 @@
 // Package e2e drives real humagen processes end to end.
 //
-// TestTwoReplicas starts two `humagen serve` processes on one Postgres, the
+// TestTwoReplicas starts two `humagenctl serve` processes on one Postgres, the
 // way two server pods share Cloud SQL, with a fake Anthropic model so no
 // model is called. It runs only when HUMAGEN_E2E_POSTGRES_URL names a
 // database it may create databases on; scripts/two-replica.sh starts one in
@@ -338,7 +338,7 @@ func ids(es []ev) []string {
 	return out
 }
 
-// replica is one humagen serve process.
+// replica is one humagenctl serve process.
 type replica struct {
 	t                   *testing.T
 	name, bin, dir, db  string
@@ -631,7 +631,7 @@ func humagenBinary(t *testing.T) string {
 		return bin
 	}
 	bin := filepath.Join(t.TempDir(), "humagen")
-	cmd := exec.Command("go", "build", "-o", bin, "github.com/urmzd/humagen/cmd/humagen")
+	cmd := exec.Command("go", "build", "-o", bin, "github.com/urmzd/humagen/cmd/humagenctl")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}

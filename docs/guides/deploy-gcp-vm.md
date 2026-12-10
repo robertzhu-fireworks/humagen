@@ -146,7 +146,7 @@ spec:
         system_prompt: You are a helpful assistant. Answer plainly.
 ```
 
-Run `humagen config check -f config/humagen.yaml` before you ship a change. It does not resolve references or read the files a spec names, so an unset variable shows only at start.
+Run `humagenctl config check -f config/humagen.yaml` before you ship a change. It does not resolve references or read the files a spec names, so an unset variable shows only at start.
 
 ## 4. Sign in with Tailscale { #sign-in }
 
