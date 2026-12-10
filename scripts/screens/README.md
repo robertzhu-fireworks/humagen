@@ -28,6 +28,12 @@ check modal behavior below 1024 and composer reflow beside the desktop pane.
 The inline-code session replays the confirmed clipped message and a long path;
 every rendered code fragment must stay inside its paragraph's text column.
 
+`notifications-muted` lists two muted suggestion kinds with Turn On, and
+`project-action-items` shows Launch's Action items with one the agent proposed;
+both are dressed in the browser only, since the fixture dismisses no suggestions
+and the local model proposes no next actions. `alerts-triage` checks Not Right in
+the open triage, and `home-next-actions` checks the step's ⋯ (RFC 0019 slice 6).
+
 `artifacts-storage` shows storage totals with personal and named project rows.
 `sessions-agent-alignment` shows known and legacy agent names in the Sessions table.
 
