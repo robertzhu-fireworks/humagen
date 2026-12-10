@@ -90,9 +90,16 @@ test("Notifications is one page with one title: no tab strip above it", () => {
   ] as const) {
     assert.equal(workspaceHub(route), "notifications");
     const link = new URL(href(route), "http://localhost");
+    // The mailbox is Alerts > Updates (RFC 0019), at the message a link names.
     assert.deepEqual(
       parse(link.pathname, link.search),
-      route.page === "monitor" ? { page: "alerts", tab: "watching" } : { page: "alerts" },
+      route.page === "monitor"
+        ? { page: "alerts", tab: "watching" }
+        : {
+            page: "alerts",
+            tab: "updates",
+            ...("message" in route ? { message: route.message } : {}),
+          },
     );
     assert.deepEqual(
       hubTabs("notifications", route, () => true),
