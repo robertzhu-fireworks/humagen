@@ -1,0 +1,413 @@
+import assert from "node:assert/strict";
+import { afterEach, test } from "node:test";
+import { defaultCopy } from "@humagen/components";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useContext } from "react";
+import type { Me } from "./api.ts";
+import { ConversationPage } from "./ConversationShell.tsx";
+import { type Column, DataTable } from "./DataTable.tsx";
+import { stubFetch } from "./dom.ts";
+import { goToPlaces, settingsGroups } from "./navigationLists.ts";
+import { PLACE_ICONS } from "./placeIcons.tsx";
+import { unreadPrefs } from "./preferences.ts";
+import { QuickSwitcher } from "./QuickSwitcher.tsx";
+import { documentTitle } from "./route.ts";
+import { PhoneFolded } from "./SessionViews.tsx";
+import { SettingsFrame, SettingsNav } from "./Settings.tsx";
+import { ShortcutHelp } from "./ShortcutHelp.tsx";
+import { PhoneBarActions, Sidebar } from "./Sidebar.tsx";
+import { globalShortcut, keysOf, SHORTCUT_SCOPES, SHORTCUTS, shortcut } from "./shortcuts.ts";
+
+// Navigation (gap register, Navigation): search finds pages and actions, one key
+// list, both settings groups, one glyph and one name per place, a project you can
+// go back to, and places that stay in view.
+
+let net: ReturnType<typeof stubFetch> | undefined;
+afterEach(() => {
+  if (!net) return;
+  cleanup();
+  net.restore();
+  net = undefined;
+});
+
+const nav = defaultCopy.navigation;
+const words = defaultCopy.projectSwitcher;
+const keys = defaultCopy.keyboardShortcuts;
+const everything = [
+  "runs:read",
+  "runs:write",
+  "alerts:read",
+  "projects:read",
+  "projects:govern",
+  "agents:read",
+  "agents:write",
+  "schedules:read",
+  "artifacts:read",
+  "knowledge:read",
+  "people:read",
+  "clients:write",
+];
+const allowed = (granted: string[]) => (permission: string) => granted.includes(permission);
+const nothingFound = () => stubFetch({ "GET /api/discovery": () => ({ items: [] }) });
+
+test("search offers what the person may do, each action with its keys, before anything is typed", async () => {
+  net = nothingFound();
+  let shown = 0;
+  render(
+    <QuickSwitcher
+      can={allowed(everything)}
+      roles={["admin"]}
+      onShortcuts={() => shown++}
+      onClose={() => {}}
+      onGo={() => {}}
+    />,
+  );
+  const actions = within(screen.getByRole("region", { name: words.actions }));
+  assert.equal(actions.getByRole("link", { name: nav.newSession }).getAttribute("href"), "/");
+  assert.equal(
+    actions.getByRole("link", { name: nav.newAgent }).getAttribute("href"),
+    "/agents/new",
+  );
+  const help = actions.getByRole("button", { name: nav.shortcuts });
+  assert.equal(help.querySelector("kbd")?.textContent, keysOf(shortcut("shortcuts")));
+  assert.equal(help.getAttribute("aria-keyshortcuts"), "?");
+  fireEvent.click(help);
+  assert.equal(shown, 1);
+  // Places wait for a word: the list stays short until one is typed.
+  assert.equal(screen.queryByRole("region", { name: words.goTo }), null);
+  await screen.findByText(words.empty);
+});
+
+test("typing finds pages by their names: Usage and New Agent, as the gap register asked", async () => {
+  net = nothingFound();
+  const went: unknown[] = [];
+  render(
+    <QuickSwitcher
+      can={allowed(everything)}
+      roles={["admin"]}
+      onClose={() => {}}
+      onGo={(route) => went.push(route)}
+    />,
+  );
+  const box = screen.getByRole("searchbox", { name: words.search });
+  fireEvent.change(box, { target: { value: "usage" } });
+  const goTo = within(screen.getByRole("region", { name: words.goTo }));
+  const usage = goTo.getByRole("link", { name: nav.usage });
+  assert.equal(usage.getAttribute("href"), "/settings/usage");
+  fireEvent.click(usage);
+  assert.deepEqual(went, [{ page: "usage" }]);
+  fireEvent.change(box, { target: { value: "new agent" } });
+  assert.ok(
+    within(screen.getByRole("region", { name: words.actions })).getByRole("link", {
+      name: nav.newAgent,
+    }),
+  );
+  // A found place counts: the empty line is not said over it.
+  fireEvent.change(box, { target: { value: "assign" } });
+  assert.ok(
+    within(screen.getByRole("region", { name: words.goTo })).getByRole("link", {
+      name: nav.assignments,
+    }),
+  );
+  await waitFor(() => assert.equal(screen.queryByText(words.empty), null));
+  // The arrow keys move from the field through the places too.
+  fireEvent.keyDown(box, { key: "ArrowDown" });
+  assert.equal(document.activeElement?.textContent, nav.assignments);
+});
+
+test("search lists no place or action the person may not use, and a kind narrows it to records", async () => {
+  net = nothingFound();
+  render(<QuickSwitcher can={allowed(["runs:read"])} onClose={() => {}} onGo={() => {}} />);
+  const box = screen.getByRole("searchbox", { name: words.search });
+  assert.equal(screen.queryByRole("region", { name: words.actions }), null);
+  fireEvent.change(box, { target: { value: "audit" } });
+  assert.equal(screen.queryByRole("region", { name: words.goTo }), null);
+  fireEvent.change(box, { target: { value: "sessions" } });
+  assert.ok(screen.getByRole("region", { name: words.goTo }));
+  // Sessions is named as the sidebar names it.
+  fireEvent.click(screen.getByRole("button", { name: nav.sessions }));
+  assert.equal(screen.queryByRole("region", { name: words.goTo }), null);
+});
+
+test("Go To is built from the navigation a person has, once each, by the names their pages use", () => {
+  const can = allowed(everything);
+  const places = goToPlaces(can, ["admin"]);
+  const labels = places.map((p) => p.label);
+  assert.equal(new Set(labels).size, labels.length, "each place once");
+  for (const label of [nav.sessions, nav.alerts, nav.assignments, nav.usage, nav.profile])
+    assert.ok(labels.includes(label), label);
+  // Each label is the browser tab's name for that page.
+  for (const place of places) {
+    if (place.route.page === "library" || place.route.page === "knowledge") continue;
+    assert.equal(documentTitle(place.route), `${place.label} - Humagen`, place.id);
+  }
+  // A member who cannot change the workspace sees only their own settings.
+  const member = settingsGroups(allowed(["runs:read"]), ["member"]);
+  assert.deepEqual(
+    member.map((g) => g.title),
+    [nav.yourSettings, nav.workspaceSettings],
+  );
+  assert.deepEqual(
+    member[1]?.items.map((i) => i.label),
+    [nav.usage],
+  );
+  assert.deepEqual(
+    settingsGroups(() => false).map((g) => g.title),
+    [nav.yourSettings],
+  );
+});
+
+test("the keyboard shortcuts list every key in the registry, by where it works", () => {
+  let closed = 0;
+  render(<ShortcutHelp onClose={() => closed++} />);
+  const dialog = screen.getByRole("dialog", { name: keys.title });
+  for (const scope of SHORTCUT_SCOPES)
+    assert.ok(within(dialog).getByRole("region", { name: keys.scopes[scope] }), scope);
+  for (const s of SHORTCUTS) {
+    const row = dialog.querySelector(`[data-shortcut="${s.id}"]`);
+    assert.ok(row, s.id);
+    assert.match(row?.textContent ?? "", new RegExp(keys.labels[s.id].replace("+", "\\+")));
+    assert.equal(row?.querySelector("kbd")?.textContent, keysOf(s));
+  }
+  fireEvent.click(within(dialog).getByRole("button", { name: keys.close }));
+  assert.equal(closed, 1);
+  cleanup();
+});
+
+test("? opens the list from the page, never from a field or over another dialog", () => {
+  const field = document.createElement("input");
+  const dialog = document.createElement("dialog");
+  const inDialog = document.createElement("button");
+  dialog.append(inDialog);
+  document.body.append(field, dialog);
+  const press = (target: EventTarget) => {
+    const event = new KeyboardEvent("keydown", { key: "?", shiftKey: true, bubbles: true });
+    Object.defineProperty(event, "target", { value: target });
+    return globalShortcut(event);
+  };
+  assert.equal(press(document.body), "shortcuts");
+  assert.equal(press(field), null);
+  assert.equal(press(inDialog), null);
+  // Search's keys work from a field, as they always have.
+  const search = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true });
+  Object.defineProperty(search, "target", { value: field });
+  assert.equal(globalShortcut(search), "search");
+  field.remove();
+  dialog.remove();
+});
+
+const admin: Me = {
+  principal: { subject: "ada", tenant: "acme", kind: "user", name: "Ada", roles: ["admin"] },
+  permissions: everything,
+};
+
+test("settings shows yours and the workspace's together, so each reaches the other", () => {
+  net = stubFetch({});
+  const went: string[] = [];
+  render(
+    <SettingsNav
+      me={admin}
+      section="profile"
+      onSection={(s) => went.push(s)}
+      onNavigate={(r) => went.push(r.page)}
+    />,
+  );
+  const list = screen.getByRole("navigation", { name: "Settings sections" });
+  assert.ok(within(list).getByText(nav.yourSettings));
+  assert.ok(within(list).getByText(nav.workspaceSettings));
+  assert.equal(
+    within(list).getByRole("button", { name: nav.profile }).getAttribute("aria-current"),
+    "page",
+  );
+  fireEvent.click(within(list).getByRole("button", { name: nav.limits }));
+  fireEvent.click(within(list).getByRole("link", { name: nav.audit }));
+  assert.deepEqual(went, ["limits", "audit"]);
+});
+
+test("on a phone settings opens as the grouped list, and a page opened from it leads back", () => {
+  net = stubFetch({});
+  const { container, rerender } = render(
+    <SettingsNav me={admin} section="profile" index onSection={() => {}} onNavigate={() => {}} />,
+  );
+  // The list is the page on a phone; beside a section it hides there.
+  const frame = () => container.firstElementChild as HTMLElement;
+  assert.ok(!frame().className.includes("max-md:hidden"));
+  rerender(<SettingsNav me={admin} section="profile" onSection={() => {}} onNavigate={() => {}} />);
+  assert.ok(frame().className.includes("max-md:hidden"));
+  cleanup();
+  const went: unknown[] = [];
+  render(
+    <SettingsFrame
+      me={admin}
+      active={nav.usage}
+      onSection={() => {}}
+      onNavigate={(route) => went.push(route)}
+    >
+      <p>Usage</p>
+    </SettingsFrame>,
+  );
+  const back = within(screen.getByRole("navigation", { name: "Breadcrumb" })).getByRole("link", {
+    name: nav.settings,
+  });
+  assert.equal(back.getAttribute("href"), "/settings");
+  fireEvent.click(back);
+  assert.deepEqual(went, [{ page: "settings", section: "profile", index: true }]);
+});
+
+test("every place has its own glyph, and no two look alike", () => {
+  const glyphs = Object.values(PLACE_ICONS);
+  assert.equal(new Set(glyphs).size, glyphs.length, "a glyph means one place");
+  const names = glyphs.map((g) => (g as { displayName?: string }).displayName ?? "");
+  // The project is the one folder; the lightning is a skill, never a schedule.
+  assert.equal(names.filter((n) => /Folder|Project/.test(n)).length, 1);
+  assert.equal(names.filter((n) => n === "ZapIcon").length, 1);
+  assert.notEqual(PLACE_ICONS.automations, PLACE_ICONS.skills);
+  assert.notEqual(PLACE_ICONS.files, PLACE_ICONS.projects);
+  // Every place a person goes to has one.
+  for (const place of goToPlaces(allowed(everything), ["admin"]))
+    assert.ok(place.id in PLACE_ICONS, place.id);
+  // The settings list draws a different glyph on each of its rows.
+  net = stubFetch({});
+  render(<SettingsNav me={admin} section="profile" onSection={() => {}} onNavigate={() => {}} />);
+  const drawn = [
+    ...screen.getByRole("navigation", { name: "Settings sections" }).querySelectorAll("svg"),
+  ].map((svg) => svg.innerHTML);
+  assert.equal(new Set(drawn).size, drawn.length);
+});
+
+const me: Me = {
+  principal: { subject: "ada", tenant: "acme", kind: "user", name: "Ada", roles: ["member"] },
+  permissions: ["runs:read", "runs:write", "projects:read", "schedules:read", "alerts:read"],
+};
+
+test("New, Search and the places stay above the scroll area, and Search shows this device's keys", () => {
+  net = stubFetch({
+    "GET /api/marks": () => ({ archived: [], read: {}, tips: [] }),
+    "GET /api/threads": () => ({ threads: [], next: null }),
+  });
+  render(
+    <Sidebar
+      open
+      onToggle={() => {}}
+      route={{ page: "new" }}
+      go={() => {}}
+      me={me}
+      prefs={{ ...unreadPrefs, display_name: "Ada", pinned: [] }}
+      can={(p) => me.permissions.includes(p)}
+      threads={[]}
+      pinned={[]}
+      onPin={async () => {}}
+      inboxCount={0}
+      live
+      onSearch={() => {}}
+      onSignOut={() => {}}
+    />,
+  );
+  const places = screen.getByRole("navigation", { name: "Sections" });
+  const search = within(places).getByRole("button", { name: nav.search });
+  assert.equal(search.querySelector("kbd")?.textContent, keysOf(shortcut("search")));
+  assert.ok(!search.querySelector("kbd")?.className.includes("opacity-0"), "shown, not on hover");
+  const scroll = document.querySelector("[data-sidebar-scroll]");
+  assert.ok(scroll && !places.contains(scroll));
+  // Each place by its one name.
+  assert.deepEqual(
+    within(places)
+      .getAllByRole("link")
+      .map((a) => a.textContent),
+    [nav.newConversation, nav.sessions, nav.alerts, nav.projects, nav.automations, nav.files],
+  );
+});
+
+test("a phone's bar offers Search and New Session without the drawer", () => {
+  let searched = 0;
+  let started = 0;
+  const { rerender } = render(
+    <PhoneBarActions onSearch={() => searched++} onNew={() => started++} />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: nav.search }));
+  const start = screen.getByRole("link", { name: nav.newSession });
+  assert.equal(start.getAttribute("href"), "/");
+  fireEvent.click(start);
+  assert.deepEqual([searched, started], [1, 1]);
+  // Where the page is New, New is not offered again.
+  rerender(<PhoneBarActions onSearch={() => searched++} />);
+  assert.equal(screen.queryByRole("link", { name: nav.newSession }), null);
+  cleanup();
+});
+
+function Folded() {
+  const folded = useContext(PhoneFolded);
+  return (
+    <ul aria-label="Folded">
+      {folded.map((f) => (
+        <li key={f.id}>{f.label}</li>
+      ))}
+    </ul>
+  );
+}
+
+test("a session's project is a link back to it, and on a phone its menu opens it", () => {
+  render(
+    <ConversationPage
+      title="Draft the launch plan"
+      project="Spring launch"
+      projectName="launch"
+      private={false}
+      agents={[]}
+      onPanel={() => {}}
+      views={<Folded />}
+    >
+      <p>Thread</p>
+    </ConversationPage>,
+  );
+  const link = screen.getByRole("link", { name: "Spring launch" });
+  assert.equal(link.getAttribute("href"), "/projects/launch");
+  const folded = within(screen.getByRole("list", { name: "Folded" }));
+  assert.ok(folded.getByText(defaultCopy.conversation.openProject));
+  cleanup();
+  // Without its name, as an older chat passes it, the project stays words.
+  render(
+    <ConversationPage
+      title="Older chat"
+      project="Spring launch"
+      private={false}
+      agents={[]}
+      onPanel={() => {}}
+      views={<Folded />}
+    >
+      <p>Thread</p>
+    </ConversationPage>,
+  );
+  assert.equal(screen.queryByRole("link", { name: "Spring launch" }), null);
+  assert.equal(screen.queryByText(defaultCopy.conversation.openProject), null);
+  cleanup();
+});
+
+test("a table hides columns by its own width, never the window's, and its name keeps a share", () => {
+  type Row = { id: string };
+  const columns: Column<Row>[] = [
+    { name: "Name", cell: (r) => r.id },
+    { name: "Small", hide: "sm", cell: () => "s" },
+    { name: "Medium", hide: "md", cell: () => "m" },
+    { name: "Large", hide: "lg", cell: () => "l" },
+    { name: "Always", cell: () => "a" },
+  ];
+  const { container } = render(
+    <DataTable
+      label="Things"
+      rows={[{ id: "one" }]}
+      rowKey={(r) => r.id}
+      columns={columns}
+      link={() => ({ href: "/one" })}
+    />,
+  );
+  assert.match(container.firstElementChild?.className ?? "", /@container/);
+  const cells = [...container.querySelectorAll("tbody td")].map((td) => td.className);
+  assert.match(cells[1] ?? "", /hidden @min-\[36rem\]:table-cell/);
+  assert.match(cells[2] ?? "", /hidden @min-\[44rem\]:table-cell/);
+  assert.match(cells[3] ?? "", /hidden @min-\[52rem\]:table-cell/);
+  assert.ok(!cells.some((c) => /(^|\s)(sm|md|lg):table-cell/.test(c)), "no window breakpoints");
+  const name = screen.getByRole("link", { name: "one" });
+  assert.match(name.className, /min-w-\[min\(10rem,40cqw\)\]/);
+  cleanup();
+});

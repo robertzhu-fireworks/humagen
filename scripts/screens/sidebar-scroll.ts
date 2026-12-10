@@ -3,7 +3,8 @@ import type { Page } from "playwright-core";
 
 /**
  * Stress the real shell with long content, then wheel each column separately.
- * The primary links and sessions scroll together between the header and account.
+ * The sessions scroll between the places (New, Search and the destinations),
+ * which stay in view under the header, and the account row.
  */
 export async function sidebarScroll(page: Page): Promise<void> {
   const phone = (page.viewportSize()?.width ?? 0) < 768;
@@ -50,10 +51,10 @@ export async function sidebarScroll(page: Page): Promise<void> {
   assert.equal(initial.bottom, page.viewportSize()?.height, "sidebar fits the viewport");
   assert.equal(initial.header, 48, "sidebar header does not shrink");
   assert.equal(initial.footer, initial.bottom, "account controls stay at the bottom");
-  const start = list.locator("[data-sidebar-start]");
+  const start = sidebar.locator("[data-sidebar-start]");
   const startTop = () => start.evaluate((element) => element.getBoundingClientRect().top);
   const initialTop = await startTop();
-  await start.hover();
+  await list.hover();
   await page.mouse.wheel(0, 600);
   await page.waitForFunction(
     () => (document.querySelector("[data-sidebar-scroll]")?.scrollTop ?? 0) > 0,
@@ -63,7 +64,7 @@ export async function sidebarScroll(page: Page): Promise<void> {
     0,
     "sidebar scroll leaves content still",
   );
-  assert.ok((await startTop()) < initialTop, "the section links scroll with the sessions");
+  assert.equal(await startTop(), initialTop, "the places stay in view while the sessions scroll");
   assert.deepEqual(await geometry(), initial, "header and account stay fixed");
   await list.evaluate((element) => {
     element.scrollTop = element.scrollHeight;

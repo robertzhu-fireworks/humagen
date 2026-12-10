@@ -1,21 +1,32 @@
 import { defaultCopy } from "@humagen/components";
 import { useEffect, useState } from "react";
 import { api, type HandoffContract, type AgentNetwork as Network } from "./api.ts";
+import { agentShown } from "./branding.ts";
 import { OperationPersonField } from "./OperationPersonField.tsx";
-import { AgentMark, field, Label, Page, Problem, primary } from "./ui.tsx";
+import { AgentMark, button, field, Label, Page, Problem, primary, SkeletonRows } from "./ui.tsx";
 
 const words = defaultCopy.operations;
 
+/**
+ * The handoffs between agents the reader can see, or one agent's (`agent`),
+ * as its page opens them (AgentOperations, Open Handoffs).
+ */
 export function AgentNetwork({
   selectedId,
+  agent,
   canWrite = false,
   onAgent,
   onRun,
+  onAll,
 }: {
   selectedId?: string;
+  /** Only this agent's handoffs, to it or from it. */
+  agent?: string;
   canWrite?: boolean;
   onAgent: (name: string) => void;
   onRun: (id: string) => void;
+  /** Leaves one agent's handoffs for everyone's. */
+  onAll?: () => void;
 }) {
   const [network, setNetwork] = useState<Network | null>(null);
   const [contracts, setContracts] = useState<HandoffContract[]>([]);
@@ -47,12 +58,24 @@ export function AgentNetwork({
       clearInterval(timer);
     };
   }, [selectedId]);
+  const theirs = (h: { from: string; to: string }) => !agent || h.from === agent || h.to === agent;
+  const edges = network?.edges.filter(theirs) ?? [];
+  const shown = contracts.filter(theirs);
   return (
-    <Page title={words.network} lede={words.networkHint}>
+    <Page
+      title={agent ? words.networkOf(agentShown(agent)) : defaultCopy.navigation.network}
+      actions={
+        agent && onAll ? (
+          <button type="button" className={button} onClick={onAll}>
+            {words.networkAll}
+          </button>
+        ) : undefined
+      }
+    >
       <Problem message={problem} />
       {!network ? (
-        <output>{words.loading}</output>
-      ) : network.edges.length === 0 ? (
+        !problem && <SkeletonRows count={3} />
+      ) : edges.length === 0 ? (
         <p className="text-aui-sm text-aui-muted">{words.networkEmpty}</p>
       ) : (
         <>
@@ -60,7 +83,7 @@ export function AgentNetwork({
             <output className="text-aui-xs text-aui-muted">{words.truncated}</output>
           )}
           <ul className="divide-y divide-aui-line">
-            {network.edges.map((e) => (
+            {edges.map((e) => (
               <li
                 key={`${e.from}:${e.to}`}
                 className="flex flex-wrap items-center gap-x-5 gap-y-3 py-4"
@@ -103,7 +126,7 @@ export function AgentNetwork({
           <section className="mt-8">
             <h2 className="text-aui-base font-medium">{words.contracts}</h2>
             <ul className="divide-y divide-aui-line">
-              {contracts.map((h) => (
+              {shown.map((h) => (
                 <li key={h.id} className="flex flex-col gap-2 py-4">
                   <p className="text-aui-sm font-medium">{h.goal}</p>
                   <p className="text-aui-xs text-aui-muted">

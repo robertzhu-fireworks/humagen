@@ -73,6 +73,7 @@ import {
   SessionsPage,
   Settings,
   SettingsFrame,
+  ShortcutHelp,
   SkillsLibrary,
   Splash,
   Storage,
@@ -93,8 +94,9 @@ import {
 } from "./route.ts";
 import { reflects } from "./runsRead.ts";
 import { HomeStarted, useSessionAttention } from "./SessionCenter.tsx";
-import { DrawerButton, Sidebar, useEdgeSwipe } from "./Sidebar.tsx";
+import { DrawerButton, PhoneBarActions, Sidebar, useEdgeSwipe } from "./Sidebar.tsx";
 import { type ShellList, shellLists } from "./shellLists.ts";
+import { globalShortcut } from "./shortcuts.ts";
 import { DRAWER_BELOW, SIDEBAR_KEY, sidebarStartsOpen } from "./sidebarState.ts";
 import { syncThemeColor } from "./standalone.ts";
 import { preloadSignOutIntro, SignedOut, TitleCard } from "./TitleCard.tsx";
@@ -326,20 +328,24 @@ function Console({
     JSON.stringify([me.principal.tenant, me.principal.subject]),
   );
   const [searchOpen, setSearchOpen] = useState(false);
+  // The keyboard shortcuts list. It and search are never open together.
+  const [keysOpen, setKeysOpen] = useState(false);
+  // The keys that work anywhere, from the one registry (shortcuts.ts).
   useEffect(() => {
-    const search = (event: KeyboardEvent) => {
-      if (
-        (event.metaKey || event.ctrlKey) &&
-        event.key.toLowerCase() === "k" &&
-        !event.altKey &&
-        !event.isComposing
-      ) {
-        event.preventDefault();
+    const press = (event: KeyboardEvent) => {
+      const id = globalShortcut(event);
+      if (!id) return;
+      event.preventDefault();
+      if (id === "search") {
+        setKeysOpen(false);
         setSearchOpen((current) => !current);
+      } else {
+        setSearchOpen(false);
+        setKeysOpen((current) => !current);
       }
     };
-    window.addEventListener("keydown", search);
-    return () => window.removeEventListener("keydown", search);
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
   }, []);
   const page = route.page;
   const thread = route.page === "conversation" ? route.id : null;
@@ -832,6 +838,21 @@ function Console({
                 setSearchOpen(false);
                 navigate(next);
               }}
+              can={can}
+              roles={me.principal.roles ?? []}
+              onShortcuts={() => {
+                setSearchOpen(false);
+                setKeysOpen(true);
+              }}
+            />
+          )}
+        </Presence>
+        <Presence when={keysOpen} ms={170}>
+          {(leaving) => (
+            <ShortcutHelp
+              open={!leaving}
+              onClose={() => setKeysOpen(false)}
+              onUnavailable={() => setKeysOpen(false)}
             />
           )}
         </Presence>
@@ -845,7 +866,18 @@ function Console({
           {narrow && (
             <div className="humagen-phone-bar" data-phone-bar>
               <DrawerButton open={open} inboxCount={badge} onOpen={() => setOpen(true)} />
-              <div ref={setPhoneBar} className="min-w-0 flex-1" />
+              <div ref={setPhoneBar} data-phone-slot className="min-w-0 flex-1" />
+              {/* A session's header fills the bar with its own title and two controls (DES-096). */}
+              {route.page !== "conversation" && (
+                <PhoneBarActions
+                  onSearch={() => setSearchOpen(true)}
+                  onNew={
+                    can("runs:write") && route.page !== "new"
+                      ? () => go({ page: "new" })
+                      : undefined
+                  }
+                />
+              )}
             </div>
           )}
           <PageChrome.Provider
@@ -1035,9 +1067,11 @@ function Console({
                     (can("runs:read") ? (
                       <AgentNetwork
                         selectedId={route.handoff}
+                        agent={route.agent}
                         canWrite={can("runs:write")}
                         onAgent={openAgent}
                         onRun={openRun}
+                        onAll={() => go({ page: "agent-network" })}
                       />
                     ) : (
                       <Page title={defaultCopy.navigation.network}>
@@ -1824,6 +1858,7 @@ function Console({
                       agents={agents}
                       canAdmin={can("agents:write")}
                       section={route.section}
+                      index={route.index}
                       onSection={openSettings}
                       onPrefs={setPrefs}
                       onWorkspace={setWorkspace}

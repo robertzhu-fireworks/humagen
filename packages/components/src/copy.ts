@@ -653,6 +653,8 @@ export const defaultCopy = {
     failed: "Operational state could not be read. Retry to refresh it.",
     manager: (name: string) => `Manager: ${name}`,
     lastRun: "Open Last Run",
+    /** Opens the agent network at this agent's handoffs. */
+    handoffs: "Open Handoffs",
     states: {
       ready: "Ready",
       working: "Working",
@@ -1365,6 +1367,25 @@ export const defaultCopy = {
     search: "Search",
     jump: "Jump to Project",
     appearance: "Appearance",
+    /**
+     * One name for each place. The sidebar, a hub's tabs, settings, search and
+     * the browser tab all read these, so a place is called the same everywhere.
+     */
+    sessions: "Sessions",
+    alerts: "Alerts",
+    automations: "Automations",
+    files: "Files",
+    apps: "Apps",
+    plugins: "Plugins",
+    workspace: "Workspace",
+    limits: "Limits",
+    yourSettings: "Your settings",
+    workspaceSettings: "Workspace settings",
+    /** On a phone, the way back from a settings page to the list of them. */
+    settings: "Settings",
+    newSession: "New Session",
+    newAgent: "New Agent",
+    shortcuts: "Keyboard Shortcuts",
   },
   attachedFilesPrompt: "Please review the attached files.",
 
@@ -1825,6 +1846,9 @@ export const defaultCopy = {
     networkHint:
       "Recorded handoffs between agents you can read. Every count uses the same read rules as its contracts.",
     networkEmpty: "No handoffs are recorded between visible agents yet.",
+    /** The network narrowed to one agent's handoffs, and the way back to every agent's. */
+    networkOf: (agent: string) => `Handoffs of ${agent}`,
+    networkAll: "Show All Handoffs",
     from: "From",
     to: "To",
     volume: "Handoffs",
@@ -2111,16 +2135,54 @@ export const defaultCopy = {
     result: (projects: number, agents: number, memory: number) =>
       `${projects} projects, ${agents} agents and ${memory} confirmed memories`,
   },
+  /** The list of keys that ? opens (ShortcutHelp.tsx). Every key in it is one the console handles (shortcuts.ts). */
+  keyboardShortcuts: {
+    title: "Keyboard shortcuts",
+    close: "Close keyboard shortcuts",
+    scopes: {
+      anywhere: "Anywhere",
+      search: "In search",
+      composer: "In the composer",
+      editor: "In a file editor",
+    },
+    labels: {
+      search: "Search",
+      shortcuts: "Show keyboard shortcuts",
+      move: "Move through results",
+      open: "Open the result",
+      dismiss: "Close",
+      send: "Send",
+      newLine: "Add a line",
+      sendNow: "Send now, stopping what runs",
+      plus: "Open the + menu",
+      save: "Save the file",
+      find: "Find in the file",
+    },
+    /** A key as it is printed, the Mac's sign on a Mac and its name elsewhere. */
+    keys: {
+      mod: (mac: boolean) => (mac ? "⌘" : "Ctrl"),
+      shift: (mac: boolean) => (mac ? "⇧" : "Shift"),
+      enter: (mac: boolean) => (mac ? "↵" : "Enter"),
+      escape: "Esc",
+      up: "↑",
+      down: "↓",
+    },
+  },
   projectSwitcher: {
     title: "Search Workspace",
     search: "Search your workspace",
-    hint: "Search conversations, messages, projects, agents, files and sources",
+    hint: "Search pages, actions, sessions, messages, projects, agents, files and sources",
     kinds: "Search in",
     all: "All",
     projects: "Projects",
     agents: "Agents",
-    conversations: "Conversations",
+    /** Sessions, by the name the sidebar gives them. */
+    conversations: "Sessions",
     messages: "Messages",
+    /** The places the person may open, found by their names. */
+    goTo: "Go to",
+    /** What the person may do from search, each with its keys when it has some. */
+    actions: "Actions",
     files: "Files",
     sources: "Sources",
     results: "Search results",
@@ -2137,6 +2199,8 @@ export const defaultCopy = {
   },
   conversation: {
     overview: "Overview",
+    /** The project a session is filed in, opened from its header; on a phone, from its menu. */
+    openProject: "Open Project",
     activeRuns: {
       label: "Active runs",
       decisions: "Needs your input",
@@ -3718,7 +3782,6 @@ export const defaultCopy = {
     emptyOpen: "You're all caught up",
     emptyOpenHint: "Nothing is waiting on you. New approvals, alerts and artifacts land here.",
     pick: "Select a notification",
-    shortcuts: "j/k to navigate | e to hide | u to mark unread",
     pickHint: "Decisions come first, then updates.",
     back: "Back",
     needsYou: "Needs you",
@@ -6178,6 +6241,8 @@ export const defaultCopy = {
     stop: "Stop",
     stopping: "Stopping",
     stopLabel: (title: string) => `Stop ${title}`,
+    /** A listed session's ⋯, by its title. */
+    moreFor: (title: string) => `More for ${title}`,
     /** A Stop the run ledger has not recorded the end of within a minute. */
     stopDelayed: "It has not stopped yet. Try Stop again.",
     stopFailed: (reason: string) =>
@@ -6242,8 +6307,6 @@ export const defaultCopy = {
         tools ? `${tools} ${tools === 1 ? "tool" : "tools"}` : "",
       ]
         .filter(Boolean)
-    /** A listed session's ⋯, by its title. */
-    moreFor: (title: string) => `More for ${title}`,
         .join(" · "),
     working: (time: string) => `Working ${time}`,
     /** How a response that did not finish ended, once, in plain words. */

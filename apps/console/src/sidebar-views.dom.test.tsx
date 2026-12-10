@@ -122,13 +122,16 @@ test("Recent lists sessions newest first with their source, time, and compact st
   });
   render(<Bar projects={[{ name: "Launch", title: "Spring launch" } as ProjectView]} />);
   const start = screen.getByRole("link", { name: "New" });
-  assert.ok(start.closest("[data-sidebar-start]"));
   const navigation = screen.getByRole("navigation", { name: "Sections" });
+  assert.equal(start.closest("[data-sidebar-start]"), navigation);
   const sessions = screen.getByRole("link", { name: "Sessions" });
   const recents = screen.getByRole("region", { name: "Sessions" });
-  for (const item of [start, sessions, recents]) {
-    assert.equal(item.closest("[data-sidebar-scroll]"), navigation);
-  }
+  // New, Search and the places stay put above the scroll area; the sessions scroll under them.
+  for (const item of [start, sessions])
+    assert.equal(item.closest("[data-sidebar-start]"), navigation);
+  const scroll = recents.closest("[data-sidebar-scroll]");
+  assert.ok(scroll, "the sessions are in the scroll area");
+  assert.ok(!navigation.contains(scroll), "and the places are not");
   assert.ok(screen.getByRole("button", { name: "Filter conversations" }));
   assert.equal(
     screen.getByRole("region", { name: "Sessions" }).getAttribute("data-view"),

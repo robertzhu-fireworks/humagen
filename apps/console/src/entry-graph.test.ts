@@ -134,8 +134,14 @@ function chain(seen: Map<string, string>, file: string): string {
  * the still title cards (TitleCard.tsx): the card that says the platform is
  * not reachable must be in the installed app's shell, or it could not load
  * when the server cannot be reached.
+ * Raised by 11.5 kB for navigation (DES-160), which the shell holds on every
+ * page: the one registry of keys and ? (shortcuts.ts), one glyph per place
+ * (placeIcons.tsx), the sidebar's places by their one name, Search and New
+ * Session in a phone's bar, and the addresses of Assignments, the agent
+ * network and the settings list. Search's places and the key list itself
+ * are read on demand.
  */
-const HOME_SOURCE_BUDGET = 895_900;
+const HOME_SOURCE_BUDGET = 907_400;
 
 // main.tsx reads the console, the update prompt and the API once the branding is in.
 const main = join(src, "main.tsx");

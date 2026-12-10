@@ -4,6 +4,7 @@ import { coworking, type ProjectView } from "./api.ts";
 import { agentShown } from "./branding.ts";
 import { AgentCell, FilterSelect } from "./cards.tsx";
 import { type Column, DataTable } from "./DataTable.tsx";
+import { age } from "./format.ts";
 import { useMarks } from "./marks.ts";
 import { type ProjectRef, readableProject } from "./projects.ts";
 import { href, type Route, SESSION_PLACES, type SessionPlaceFilter } from "./route.ts";
@@ -84,7 +85,11 @@ function SessionWhere({ session }: { session: AgentSessionSummary }) {
     </a>
   );
 }
-/** The Sessions table's columns: what it is, who answered, how it stands, where, when. */
+/**
+ * The Sessions table's columns: what it is, who answered, how it stands, where, when.
+ * The title is the whole first cell, so the table's own width (DataTable) keeps it
+ * readable; how a session stands, its open alert's priority with it, is Status.
+ */
 function sessionColumns(
   alerts: Alert[],
   projects: ProjectRef[],
@@ -94,21 +99,7 @@ function sessionColumns(
   return [
     {
       name: "Session",
-      cell: (s) => {
-        const attention = orderAlerts(alerts.filter((a) => a.session === s.id && openAlert(a)))[0];
-        return (
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate">{s.title || agentShown(s.agent)}</span>
-            {attention && (
-              <>
-                {/* Read apart from the title: "Deploy failed, Urgent". */}
-                <span className="sr-only">, </span>
-                <AlertMark alert={attention} />
-              </>
-            )}
-          </span>
-        );
-      },
+      cell: (s) => s.title || agentShown(s.agent),
     },
     {
       name: "Agent",
@@ -118,7 +109,19 @@ function sessionColumns(
     },
     {
       name: "Status",
-      cell: (s) => <SessionStatus session={s} stopping={stopping(s.id)} />,
+      cell: (s) => {
+        const attention = orderAlerts(alerts.filter((a) => a.session === s.id && openAlert(a)))[0];
+        return (
+          // Bounded, so a long reason ends in an ellipsis instead of taking the title's room.
+          <span
+            data-status-cell
+            className="flex min-w-0 max-w-[min(16rem,45cqw)] items-center gap-2 overflow-hidden"
+          >
+            <SessionStatus session={s} stopping={stopping(s.id)} />
+            {attention && <AlertMark alert={attention} />}
+          </span>
+        );
+      },
     },
     {
       name: "Project",
@@ -128,7 +131,13 @@ function sessionColumns(
     { name: "Where", hide: "lg", cell: (s) => <SessionWhere session={s} /> },
     {
       name: "Updated",
-      cell: (s) => <time dateTime={s.updated_at}>{ago(s.updated_at)}</time>,
+      // In the fewest characters while the table is narrow (DES-096), in words once it is not.
+      cell: (s) => (
+        <time dateTime={s.updated_at} title={ago(s.updated_at)}>
+          <span className="@min-[36rem]:hidden">{age(s.updated_at)}</span>
+          <span className="hidden @min-[36rem]:inline">{ago(s.updated_at)}</span>
+        </time>
+      ),
     },
   ];
 }

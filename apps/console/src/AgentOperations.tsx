@@ -1,6 +1,7 @@
 import { defaultCopy } from "@humagen/components";
 import { useEffect, useState } from "react";
 import { type AgentControl, api } from "./api.ts";
+import { follow } from "./cards.tsx";
 import { MessageTime } from "./MessageTime.tsx";
 import { href } from "./route.ts";
 import { button, Problem } from "./ui.tsx";
@@ -88,6 +89,16 @@ export function AgentOperations({
           <button type="button" className={button} onClick={() => onRun(control.last_run!)}>
             {words.lastRun}
           </button>
+        )}
+        {/* The agent network, at this agent's handoffs: its one way in. */}
+        {canReadRuns && (
+          <a
+            className={button}
+            href={href({ page: "agent-network", agent: name })}
+            onClick={(event) => follow(event)}
+          >
+            {words.handoffs}
+          </a>
         )}
         {draft && (
           <a className={button} href={href({ page: "agent-setup", name })}>

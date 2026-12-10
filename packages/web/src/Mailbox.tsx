@@ -589,9 +589,8 @@ export function Mailbox({
   ) : (
     <div className="flex flex-1 flex-col items-center justify-center gap-1 py-16 text-center">
       <p className="font-medium text-aui-fg text-aui-sm">{copy.mailbox.pick}</p>
-      <p className="text-aui-muted text-aui-xs">
-        {views && onMark ? copy.mailbox.shortcuts : copy.mailbox.pickHint}
-      </p>
+      {/* Its keys are listed with every other key, in the console's Keyboard Shortcuts. */}
+      <p className="text-aui-muted text-aui-xs">{copy.mailbox.pickHint}</p>
     </div>
   );
 

@@ -433,8 +433,41 @@ test("consolidated hubs preserve addressed handoffs and filtered assignments", (
   assert.deepEqual(at(href(handoff)), handoff);
   const assignments = { page: "assignments", agent: "helper" } as const;
   assert.deepEqual(at(href(assignments)), assignments);
-  assert.deepEqual(at("/agent-network"), { page: "agents" });
-  assert.deepEqual(at("/assignments"), { page: "sessions" });
+});
+
+test("Assignments is a place of its own, and the network opens at one agent's handoffs", () => {
+  // A tab of the Agents hub: its bare address is the list, not Sessions.
+  assert.deepEqual(at("/assignments"), { page: "assignments" });
+  assert.equal(href({ page: "assignments" }), "/assignments");
+  // The network, everyone's or one agent's, as that agent's page opens it.
+  assert.deepEqual(at("/agent-network"), { page: "agent-network" });
+  const theirs = { page: "agent-network", agent: "humagen-writer" } as const;
+  assert.equal(href(theirs), "/agent-network?agent=humagen-writer");
+  assert.deepEqual(at(href(theirs)), theirs);
+  assert.deepEqual(at(`/agent-network?agent=${"a".repeat(201)}`), { page: "agent-network" });
+  assert.equal(documentTitle({ page: "assignments" }), "Assignments - Humagen");
+  assert.equal(documentTitle(theirs), "Agent Network - Humagen");
+});
+
+test("settings opens on its list at its own address, and each section keeps its own", () => {
+  const list = { page: "settings", section: "profile", index: true } as const;
+  assert.equal(href(list), "/settings");
+  assert.deepEqual(at("/settings"), list);
+  assert.deepEqual(at("/settings/profile"), { page: "settings", section: "profile" });
+  // The list and a section are two screens on a phone.
+  assert.notEqual(screenOf(list), screenOf({ page: "settings", section: "profile" }));
+  assert.equal(documentTitle(list), "Settings - Humagen");
+});
+
+test("the browser tab names a place as its navigation does", () => {
+  assert.equal(documentTitle(at("/settings/health")), "Health - Humagen");
+  assert.equal(documentTitle(at("/settings/people")), "People - Humagen");
+  assert.equal(documentTitle(at("/settings/apps")), "Apps - Humagen");
+  assert.equal(documentTitle(at("/settings/plugins")), "Plugins - Humagen");
+  assert.equal(documentTitle(at("/settings/notifications")), "Notifications - Humagen");
+  assert.equal(documentTitle(at("/settings/images")), "Environments - Humagen");
+  assert.equal(documentTitle({ page: "files" }), "Files - Humagen");
+  assert.equal(documentTitle({ page: "automations" }), "Automations - Humagen");
 });
 
 test("the store and each of its packages has an address", () => {

@@ -198,6 +198,12 @@ export const QuickSwitcher = lazyPage(
   (m) => m.QuickSwitcher,
   { frame: "none" },
 );
+/** The keyboard shortcuts, opened with ? or from search (ShortcutHelp.tsx). */
+export const ShortcutHelp = lazyPage(
+  () => import("./ShortcutHelp.tsx"),
+  (m) => m.ShortcutHelp,
+  { frame: "none" },
+);
 /** The skills that may fit a draft, over the chat bar (SkillSuggestions.tsx). */
 export const SkillSuggestions = lazyPage(
   () => import("./SkillSuggestions.tsx"),

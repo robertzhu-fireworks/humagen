@@ -1,6 +1,6 @@
 import { Select as SelectPrimitive } from "radix-ui";
 import type * as React from "react";
-import { CheckIcon, ChevronDownIcon } from "../icons.tsx";
+import { CheckIcon } from "../icons.tsx";
 import { cn } from "../lib/utils.ts";
 
 /** shadcn/ui Select on Radix: a styled listbox in place of the browser's native menu. */
@@ -34,10 +34,8 @@ function SelectTrigger({
       )}
       {...props}
     >
+      {/* No arrow beside its words: the owner's call on dropdowns (DES-096). */}
       {children}
-      <SelectPrimitive.Icon asChild>
-        <ChevronDownIcon className="size-4 opacity-50" />
-      </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
 }

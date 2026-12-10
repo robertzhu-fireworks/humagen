@@ -2,7 +2,6 @@ import { defaultCopy } from "@humagen/components";
 import {
   BanIcon,
   CheckIcon,
-  ChevronDownIcon,
   EllipsisIcon,
   EllipsisVerticalIcon,
   SearchIcon,
@@ -2025,11 +2024,8 @@ export function Menu<T extends string>({
         }
       >
         {shows === undefined && chosen?.mark}
+        {/* No arrow beside its words (DES-096): the owner removed the dropdown arrow. */}
         <span className="min-w-0 flex-1 truncate">{shows ?? chosen?.label ?? "Choose"}</span>
-        <ChevronDownIcon
-          size={14}
-          className={`text-aui-muted transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
-        />
       </button>
       {present.mounted && (
         // biome-ignore lint/a11y/noStaticElementInteractions: keys are handled here for the filter and the list together

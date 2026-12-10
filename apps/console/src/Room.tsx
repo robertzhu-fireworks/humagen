@@ -1449,6 +1449,7 @@ export function ThreadRoom({
                   ? ""
                   : projectTitle(projects, th.project, workspaceName, personalProject)
               }
+              projectName={th.project}
               private={th.visibility === "private"}
               agents={answering}
               people={th.participants.filter((p) => p.kind === "person").map((p) => p.name)}

@@ -63,7 +63,8 @@ export function ActionPolicies({
     }
   };
   return (
-    <Page title={words.policies} narrow>
+    // Named as settings and the browser tab name it (copy.ts `navigation`).
+    <Page title={defaultCopy.navigation.policies} narrow>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span className="text-muted-foreground">{words.policyScope}</span>
         <Badge variant="secondary">

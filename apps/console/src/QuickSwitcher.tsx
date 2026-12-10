@@ -8,11 +8,14 @@ import {
   XIcon,
 } from "@humagen/renderweb";
 import { Modal } from "@humagen/web";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import { setAgentHues } from "./agentHues.ts";
 import { api, type DiscoveryItem } from "./api.ts";
+import { found, goToPlaces, type SearchAction, searchActions } from "./navigationLists.ts";
+import { PLACE_ICONS, placeIcon } from "./placeIcons.tsx";
 import { type ProjectRef, readableProject } from "./projects.ts";
 import { href, type Route } from "./route.ts";
+import { ariaKeys, keysOf, shortcut } from "./shortcuts.ts";
 import { AgentMark, Problem } from "./ui.tsx";
 
 const words = defaultCopy.projectSwitcher;
@@ -40,7 +43,21 @@ function destination(item: DiscoveryItem): Route {
   };
 }
 
-/** A bounded server search. Every result retains its native address. */
+const plain = (event: MouseEvent) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+/** A row of the Go To and Actions groups: one line, its glyph, and its keys at the end. */
+const shortRow =
+  "flex min-h-11 w-full min-w-0 items-center gap-3 rounded-aui px-3 py-1.5 text-left text-aui-sm hover:bg-aui-hover focus-visible:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent";
+const markBox =
+  "inline-flex size-8 shrink-0 items-center justify-center rounded-aui border border-aui-border text-aui-muted";
+const groupTitle = "px-2 pb-2 text-aui-2xs text-aui-muted";
+
+/**
+ * Search: the places the person may open and what they may do (Go To and
+ * Actions, from the navigation they have), then a bounded server search.
+ * Every result keeps its own address, and an action prints its keys.
+ */
 export function QuickSwitcher({
   onClose,
   onGo,
@@ -48,6 +65,9 @@ export function QuickSwitcher({
   projects = [],
   personalProject,
   workspaceName,
+  can = () => false,
+  roles = [],
+  onShortcuts,
 }: {
   projects?: ProjectRef[];
   personalProject?: string;
@@ -55,6 +75,11 @@ export function QuickSwitcher({
   onClose: () => void;
   onGo: (route: Route) => void;
   open?: boolean;
+  /** What the person may do: Go To and Actions list only what it allows. */
+  can?: (permission: string) => boolean;
+  roles?: readonly string[];
+  /** Opens the keyboard shortcuts, which Actions then offers. */
+  onShortcuts?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<DiscoveryItem[]>([]);
@@ -62,7 +87,7 @@ export function QuickSwitcher({
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const results = useRef<HTMLUListElement>(null);
+  const results = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let current = true;
     setLoading(true);
@@ -94,15 +119,74 @@ export function QuickSwitcher({
       clearTimeout(timer);
     };
   }, [query, kind]);
+  const typed = query.trim();
+  // Places and actions are not records: a kind narrows the search to records alone.
+  const places = !kind && typed ? goToPlaces(can, roles).filter((p) => found(typed, p.label)) : [];
+  const actions = kind
+    ? []
+    : searchActions(can, { shortcuts: !!onShortcuts }).filter(
+        (a) => !typed || found(typed, a.label),
+      );
+  const nearby = places.length + (typed ? actions.length : 0);
   const move = (event: KeyboardEvent, fromInput = false) => {
     if (event.nativeEvent.isComposing || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
-    const links = [...(results.current?.querySelectorAll<HTMLAnchorElement>("a") ?? [])];
+    const links = [
+      ...(results.current?.querySelectorAll<HTMLElement>("a[href], button[data-action]") ?? []),
+    ];
     if (links.length === 0) return;
     event.preventDefault();
-    const at = links.indexOf(document.activeElement as HTMLAnchorElement);
+    const at = links.indexOf(document.activeElement as HTMLElement);
     if (fromInput) (event.key === "ArrowDown" ? links[0] : links.at(-1))?.focus();
     else if (at === 0 && event.key === "ArrowUp") input.current?.focus();
     else links[(at + (event.key === "ArrowDown" ? 1 : links.length - 1)) % links.length]?.focus();
+  };
+  const go = (route: Route) => (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!plain(event)) return;
+    event.preventDefault();
+    onGo(route);
+    onClose();
+  };
+  const act = (action: SearchAction) => {
+    const keys = action.shortcut ? shortcut(action.shortcut) : undefined;
+    const body = (
+      <>
+        <span aria-hidden className={markBox}>
+          {action.id === "new-session" ? (
+            <PLACE_ICONS.new size={16} />
+          ) : action.id === "new-agent" ? (
+            <PLACE_ICONS.agents size={16} />
+          ) : (
+            <span className="font-medium text-aui-xs">?</span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1 truncate font-medium">{action.label}</span>
+        {keys && (
+          <kbd
+            aria-hidden
+            className="shrink-0 rounded-aui-sm border border-aui-border px-1.5 py-0.5 font-aui-sans text-aui-muted text-aui-xs"
+          >
+            {keysOf(keys)}
+          </kbd>
+        )}
+      </>
+    );
+    return action.route ? (
+      <a href={href(action.route)} className={shortRow} onClick={go(action.route)}>
+        {body}
+      </a>
+    ) : (
+      <button
+        type="button"
+        data-action={action.id}
+        aria-keyshortcuts={keys ? ariaKeys(keys) : undefined}
+        className={shortRow}
+        onClick={() => {
+          if (action.id === "shortcuts") onShortcuts?.();
+        }}
+      >
+        {body}
+      </button>
+    );
   };
   return (
     <Modal open={open} title={words.title} onClose={onClose}>
@@ -144,33 +228,69 @@ export function QuickSwitcher({
           </button>
         ))}
       </fieldset>
-      <div className="aui-scroll min-h-0 flex-1 overflow-y-auto px-3 py-3" aria-busy={loading}>
-        <div className="px-2 pb-2 text-aui-2xs text-aui-muted">
-          {query.trim() ? words.results : words.recent}
-        </div>
+      {/* The arrow keys move between the links and actions inside, as they did between the results alone. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the keys are its links' and buttons', caught as they bubble */}
+      {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: as above */}
+      <div
+        ref={results}
+        onKeyDown={(event) => move(event)}
+        className="aui-scroll min-h-0 flex-1 overflow-y-auto px-3 py-3"
+        aria-busy={loading}
+      >
+        {places.length > 0 && (
+          <section aria-label={words.goTo} className="pb-3">
+            <h3 className={groupTitle}>{words.goTo}</h3>
+            <ul className="flex min-w-0 flex-col gap-1">
+              {places.map((place) => {
+                const Mark = placeIcon(place.id);
+                return (
+                  <li key={place.id}>
+                    <a href={href(place.route)} className={shortRow} onClick={go(place.route)}>
+                      {Mark && (
+                        <span className={markBox}>
+                          <Mark size={16} />
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1 truncate font-medium">{place.label}</span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+        {actions.length > 0 && (
+          <section aria-label={words.actions} className="pb-3">
+            <h3 className={groupTitle}>{words.actions}</h3>
+            <ul className="flex min-w-0 flex-col gap-1">
+              {actions.map((action) => (
+                <li key={action.id}>{act(action)}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <div className={groupTitle}>{typed ? words.results : words.recent}</div>
         <Problem message={problem} />
         <p
           role="status"
           aria-live="polite"
           className={
-            loading || (!items.length && !problem)
+            loading || (!items.length && !problem && !nearby)
               ? "px-2 py-8 text-center text-aui-sm text-aui-muted"
               : "sr-only"
           }
         >
           {loading
             ? words.loading
-            : !items.length && !problem
+            : !items.length && !problem && !nearby
               ? words.empty
               : !problem
-                ? words.resultCount(items.length)
+                ? words.resultCount(items.length + nearby)
                 : ""}
         </p>
         <ul
-          ref={results}
           id="workspace-search-results"
           aria-label={words.results}
-          onKeyDown={move}
           className="flex min-w-0 flex-col gap-1"
         >
           {items.map((item) => {
@@ -188,21 +308,9 @@ export function QuickSwitcher({
                 <a
                   href={href(route)}
                   className="group flex min-h-16 min-w-0 items-start gap-3 rounded-aui px-3 py-3 hover:bg-aui-hover focus-visible:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent"
-                  onClick={(event) => {
-                    if (
-                      event.button !== 0 ||
-                      event.metaKey ||
-                      event.ctrlKey ||
-                      event.shiftKey ||
-                      event.altKey
-                    )
-                      return;
-                    event.preventDefault();
-                    onGo(route);
-                    onClose();
-                  }}
+                  onClick={go(route)}
                 >
-                  <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-aui border border-aui-border text-aui-muted">
+                  <span className={`mt-0.5 ${markBox}`}>
                     {item.kind === "agent" ? (
                       <AgentMark name={item.id} size={18} />
                     ) : (

@@ -1001,7 +1001,6 @@ export function Chat({
                           label: defaultCopy.chat.project,
                           value: projectLabel(project, projects, personalProject),
                           icon: <ProjectIcon size={16} />,
-                          desktopOnly: true,
                         },
                         ...(sessionOptions?.isolated
                           ? [

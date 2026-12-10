@@ -919,8 +919,9 @@ html[data-gallery], html[data-gallery] body, html[data-gallery] #root {
     border-bottom: 1px solid var(--aui-border);
     background: var(--aui-bg);
   }
-  .humagen-phone-bar > :last-child:empty { display: none; }
-  .humagen-phone-bar:has(> :last-child:empty) { border-bottom-color: transparent; }
+  /* The page's own header slot; Search and New Session follow it. */
+  .humagen-phone-bar > [data-phone-slot]:empty { display: none; }
+  .humagen-phone-bar:has(> [data-phone-slot]:empty) { border-bottom-color: transparent; }
 
   .humagen-content > .humagen-home { overscroll-behavior: contain; }
   .humagen-home-prompt {

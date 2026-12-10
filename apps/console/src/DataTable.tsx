@@ -13,23 +13,28 @@ import { follow } from "./cards.tsx";
 export type Column<T> = {
   name: string;
   cell: (row: T) => ReactNode;
-  /** Hidden below this breakpoint, so a phone keeps what matters. */
+  /**
+   * Hidden while the table itself is narrower than this, so a phone, a
+   * narrow window or a page beside an open panel keeps what matters:
+   * `sm` below 36rem, `md` below 44rem, `lg` below 52rem of the table's width.
+   */
   hide?: "sm" | "md" | "lg";
   className?: string;
   headingClassName?: string;
 };
 
+// Container queries on the table's own width, not the window's (the wrapper is the container).
 const hidden = {
-  sm: "hidden sm:table-cell",
-  md: "hidden md:table-cell",
-  lg: "hidden lg:table-cell",
+  sm: "hidden @min-[36rem]:table-cell",
+  md: "hidden @min-[44rem]:table-cell",
+  lg: "hidden @min-[52rem]:table-cell",
 };
 
 /** Where every cell after this one hides, it ends the row: round it there, not square. */
 const ends = {
-  sm: "max-sm:rounded-r-aui-lg",
-  md: "max-md:rounded-r-aui-lg",
-  lg: "max-lg:rounded-r-aui-lg",
+  sm: "@max-[36rem]:rounded-r-aui-lg",
+  md: "@max-[44rem]:rounded-r-aui-lg",
+  lg: "@max-[52rem]:rounded-r-aui-lg",
 };
 function endOf(later: { hide?: keyof typeof ends }[], control: boolean): string {
   if (control || !later.length || later.some((c) => !c.hide)) return "";
@@ -74,70 +79,78 @@ export function DataTable<T>({
 }) {
   const [first, ...rest] = columns;
   if (!first) return null;
-  const cell = `${rowFill} px-4 py-3 transition-colors group-hover:bg-aui-hover group-data-[current=true]:bg-aui-hover group-data-[selected=true]:bg-aui-hover first:rounded-l-aui-lg last:rounded-r-aui-lg`;
+  // A narrow table spends less on padding, so its words keep the room.
+  const pad = "px-2 @min-[36rem]:px-4";
+  const cell = `${rowFill} ${pad} py-3 transition-colors group-hover:bg-aui-hover group-data-[current=true]:bg-aui-hover group-data-[selected=true]:bg-aui-hover first:rounded-l-aui-lg last:rounded-r-aui-lg`;
   return (
-    <Table aria-label={label} className="border-separate border-spacing-y-1.5 text-aui-sm">
-      <TableHeader className="[&_tr]:border-0">
-        <TableRow className="border-0 hover:bg-transparent">
-          {selection && <TableHead className="w-11 px-0">{selection.header}</TableHead>}
-          {columns.map((c) => (
-            <TableHead
-              key={c.name}
-              scope="col"
-              className={`h-6 px-4 font-normal text-aui-2xs text-aui-muted ${c.hide ? hidden[c.hide] : ""} ${c.className ?? ""} ${c.headingClassName ?? ""}`}
-            >
-              {c.name}
-            </TableHead>
-          ))}
-          {control && (
-            <TableHead className="h-6 w-10 px-2">
-              <span className="sr-only">{controlLabel}</span>
-            </TableHead>
-          )}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((row) => {
-          const to = link(row);
-          return (
-            <TableRow
-              key={rowKey(row)}
-              data-current={to.current ? "true" : undefined}
-              data-selected={selection?.selected(row) ? "true" : undefined}
-              className="group relative border-0 hover:bg-transparent"
-            >
-              {selection && (
-                <TableCell className={`${cell} relative z-10 w-11 !p-0`}>
-                  {selection.row(row)}
-                </TableCell>
-              )}
-              <TableCell
-                className={`${cell} w-full max-w-0 ${endOf(rest, !!control)} ${first.className ?? ""}`}
+    // The container the columns hide by: the table's own width.
+    <div data-table-width className="@container w-full min-w-0">
+      <Table aria-label={label} className="border-separate border-spacing-y-1.5 text-aui-sm">
+        <TableHeader className="[&_tr]:border-0">
+          <TableRow className="border-0 hover:bg-transparent">
+            {selection && <TableHead className="w-11 px-0">{selection.header}</TableHead>}
+            {columns.map((c) => (
+              <TableHead
+                key={c.name}
+                scope="col"
+                className={`h-6 ${pad} font-normal text-aui-2xs text-aui-muted ${c.hide ? hidden[c.hide] : ""} ${c.className ?? ""} ${c.headingClassName ?? ""}`}
               >
-                <a
-                  href={to.href}
-                  onClick={(event) => follow(event, to.onOpen)}
-                  aria-current={to.current ? "true" : undefined}
-                  className="block truncate font-medium text-aui-fg outline-none -my-3 py-3 after:absolute after:inset-0 after:rounded-aui-lg focus-visible:after:outline-2 focus-visible:after:outline-aui-accent"
-                >
-                  {first.cell(row)}
-                </a>
-              </TableCell>
-              {rest.map((c, i) => (
+                {c.name}
+              </TableHead>
+            ))}
+            {control && (
+              <TableHead className="h-6 w-10 px-2">
+                <span className="sr-only">{controlLabel}</span>
+              </TableHead>
+            )}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => {
+            const to = link(row);
+            return (
+              <TableRow
+                key={rowKey(row)}
+                data-current={to.current ? "true" : undefined}
+                data-selected={selection?.selected(row) ? "true" : undefined}
+                className="group relative border-0 hover:bg-transparent"
+              >
+                {selection && (
+                  <TableCell className={`${cell} relative z-10 w-11 !p-0`}>
+                    {selection.row(row)}
+                  </TableCell>
+                )}
                 <TableCell
-                  key={c.name}
-                  className={`${cell} text-aui-muted text-aui-xs ${c.hide ? hidden[c.hide] : ""} ${endOf(rest.slice(i + 1), !!control)} ${c.className ?? ""}`}
+                  className={`${cell} w-full max-w-0 ${endOf(rest, !!control)} ${first.className ?? ""}`}
                 >
-                  {c.cell(row)}
+                  <a
+                    href={to.href}
+                    onClick={(event) => follow(event, to.onOpen)}
+                    aria-current={to.current ? "true" : undefined}
+                    // The name keeps at least this share of the table: other columns hide first.
+                    className="block min-w-[min(10rem,40cqw)] truncate font-medium text-aui-fg outline-none -my-3 py-3 after:absolute after:inset-0 after:rounded-aui-lg focus-visible:after:outline-2 focus-visible:after:outline-aui-accent"
+                  >
+                    {first.cell(row)}
+                  </a>
                 </TableCell>
-              ))}
-              {control && (
-                <TableCell className={`${cell} relative z-10 w-10 px-2`}>{control(row)}</TableCell>
-              )}
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+                {rest.map((c, i) => (
+                  <TableCell
+                    key={c.name}
+                    className={`${cell} text-aui-muted text-aui-xs ${c.hide ? hidden[c.hide] : ""} ${endOf(rest.slice(i + 1), !!control)} ${c.className ?? ""}`}
+                  >
+                    {c.cell(row)}
+                  </TableCell>
+                ))}
+                {control && (
+                  <TableCell className={`${cell} relative z-10 w-10 !px-2`}>
+                    {control(row)}
+                  </TableCell>
+                )}
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
   );
 }

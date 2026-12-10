@@ -262,8 +262,10 @@ export type Route =
       selected?: string;
       tab?: "connect" | "resources" | "links" | "access" | "events" | "actions";
     }
+  /** Assignments, a tab of the Agents hub; `agent` starts a new one for that agent. */
   | { page: "assignments"; id?: string; agent?: string }
-  | { page: "agent-network"; handoff?: string }
+  /** The handoffs between agents, or one agent's (`agent`), opened from that agent's page. */
+  | { page: "agent-network"; handoff?: string; agent?: string }
   /** Agents › Store: the catalog of packages, or one package's page by its name (`humagen/review`). */
   | { page: "agent-store"; package?: string }
   | { page: "agent-control"; agent?: string }
@@ -353,7 +355,12 @@ export type Route =
   /** A GitHub app's repositories, or one ("owner/name") with `repo`. */
   | { page: "repositories"; client: string; repo?: string }
   | { page: "directory"; tab: DirectoryTab }
-  | { page: "settings"; section: SettingsSection };
+  /**
+   * A settings section. `index` is the list of every section, at `/settings`:
+   * on a phone it is the grouped list a section opens from; elsewhere the
+   * list is beside the section, so it shows the section.
+   */
+  | { page: "settings"; section: SettingsSection; index?: boolean };
 
 export type Page = Route["page"];
 
@@ -435,6 +442,11 @@ const NAVIGATION_TITLES: Partial<Record<Page, keyof typeof defaultCopy.navigatio
   projects: "projects",
   schedules: "schedules",
   agents: "agents",
+  sessions: "sessions",
+  alerts: "alerts",
+  automations: "automations",
+  files: "files",
+  directory: "people",
 };
 
 function pageTitle(page: Page): string {
@@ -443,10 +455,37 @@ function pageTitle(page: Page): string {
   return typeof named === "string" ? named : PAGE_TITLES[page];
 }
 
+/** A settings section by the name its page and the settings list both give it. */
+export function settingsSectionTitle(section: SettingsSection): string {
+  const nav = defaultCopy.navigation;
+  switch (section) {
+    case "profile":
+    case "notifications":
+    case "appearance":
+    case "workspace":
+    case "limits":
+      return nav[section];
+    case "providers":
+      return defaultCopy.modelProviders.title;
+    case "images":
+      return defaultCopy.images.title;
+    case "voice":
+      return defaultCopy.voiceSettings.title;
+    case "deletions":
+      return defaultCopy.deletions.title;
+    default:
+      return nav.settings;
+  }
+}
+
 /** The browser tab's title for a route: the place first, then the product, with the unread count in front. */
 export function documentTitle(r: Route, unread = 0, product = "Humagen"): string {
   let place = pageTitle(r.page);
-  if (r.page === "agent" && r.name) place = r.name;
+  const nav = defaultCopy.navigation;
+  if (r.page === "monitor" && r.tab === "health") place = nav.health;
+  else if (r.page === "connections") place = r.scope === "apps" ? nav.apps : nav.plugins;
+  else if (r.page === "settings") place = r.index ? nav.settings : settingsSectionTitle(r.section);
+  else if (r.page === "agent" && r.name) place = r.name;
   else if (r.page === "project") place = r.name === "" ? "Workspace" : r.name;
   else if (r.page === "corpus") place = r.name;
   else if (r.page === "context" && r.source) place = r.source;
@@ -514,7 +553,9 @@ export function href(r: Route): string {
     case "assignments":
       return `${r.id ? `/assignments/${enc(r.id)}` : "/assignments"}${r.agent ? `?agent=${enc(r.agent)}` : ""}`;
     case "agent-network":
-      return r.handoff ? `/agent-network/handoffs/${enc(r.handoff)}` : "/agent-network";
+      return r.handoff
+        ? `/agent-network/handoffs/${enc(r.handoff)}`
+        : `/agent-network${r.agent ? `?agent=${enc(r.agent)}` : ""}`;
     case "agent-store":
       // A package's name has a slash of its own, kept as one in the path.
       return r.package ? `/agent-store/${r.package.split("/").map(enc).join("/")}` : "/agent-store";
@@ -690,6 +731,7 @@ export function href(r: Route): string {
           ? "/projects"
           : "/settings/people";
     case "settings": {
+      if (r.index) return "/settings";
       if (r.section === "connections") return "/settings/plugins";
       return `/settings/${r.section}`;
     }
@@ -806,6 +848,7 @@ function read(pathname: string, search: string): Route {
             "done",
             "failed",
             "stopped",
+            "needs",
           ] as const),
           agent: queryText(q, "agent", 200),
           project: queryText(q, "project", 200),
@@ -848,7 +891,6 @@ function read(pathname: string, search: string): Route {
         workspaceSection: oneOf(q.get("workspaceSection"), WORKSPACE_SECTIONS),
         sandbox: queryText(q, "sandbox", 512),
         scratchpad: queryText(q, "scratchpad", 512),
-            "needs",
         memoryRun: queryText(q, "memoryRun", 512),
         tabs: q.get("tabs")?.split(",").map(dec),
         active: queryText(q, "active", 512),
@@ -928,13 +970,13 @@ function read(pathname: string, search: string): Route {
             ? oneOf(c, ["connect", "resources", "links", "access", "events", "actions"] as const)
             : undefined,
       };
-    // Generic hubs move to the new navigation; addressed work keeps its action and filters.
+    // Assignments is a tab of the Agents hub, and the network opens from an agent's handoffs.
     case "assignments":
-      return a || q.get("agent")
-        ? { page: "assignments", id: a, agent: q.get("agent") || undefined }
-        : { page: "sessions" };
+      return { page: "assignments", id: a, agent: queryText(q, "agent", 200) || undefined };
     case "agent-network":
-      return a === "handoffs" && b ? { page: "agent-network", handoff: b } : { page: "agents" };
+      return a === "handoffs" && b
+        ? { page: "agent-network", handoff: b }
+        : { page: "agent-network", agent: queryText(q, "agent", 200) || undefined };
     case "agent-store": {
       const name = parts.slice(1).join("/");
       return { page: "agent-store", package: name && name.length <= 200 ? name : undefined };
@@ -1156,6 +1198,8 @@ function read(pathname: string, search: string): Route {
       if (a === "projects") return { page: "projects" };
       return { page: "directory", tab: "people" };
     case "settings":
+      // Every section, as one list: what a phone opens settings on.
+      if (!a) return { page: "settings", section: "profile", index: true };
       if (a === "people") return { page: "directory", tab: "people" };
       // Plugins is a section of your settings, with a path of its own. It was Connections.
       if (a === "plugins" || a === "connections") return { page: "connections", provider: b };
@@ -1214,10 +1258,11 @@ export function screenOf(r: Route): string {
       return `agent-control:${r.agent ?? ""}`;
     case "action-policy":
       return `action-policy:${r.scope ?? ""}:${r.name ?? ""}`;
+    case "settings":
+      return `settings:${r.index ? "" : r.section}`;
     case "library":
     case "operations":
     case "you":
-    case "settings":
       return `${r.page}:${r.section}`;
     case "inbox":
       return "notifications";
