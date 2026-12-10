@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.275.1 -->
+## 0.275.1 (2026-12-10)
+
+### Bug Fixes
+
+- **install**: warn only when the old humagen binary is the server (#813) ([0b90624](https://github.com/urmzd/humagen/commit/0b90624be36da2ef93ca37c89317a118d14ba78c))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.275.0...v0.275.1)
+
+
 <!-- sr:release 0.275.0 -->
 ## 0.275.0 (2026-12-10)
 
