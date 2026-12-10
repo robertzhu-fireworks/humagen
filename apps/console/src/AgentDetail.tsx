@@ -349,6 +349,7 @@ export function AgentDetail({
   canGovern = false,
   canLinkSlack = false,
   builtin = false,
+  builderProtected = false,
   canEval,
   canAlert,
   canKnowledge = false,
@@ -397,6 +398,12 @@ export function AgentDetail({
   canLinkSlack?: boolean;
   /** Provided by the platform. It can be read and run, and its memory kept, but its spec is not saved here. */
   builtin?: boolean;
+  /**
+   * The builder's tools may not change it (`protected` on `GET /api/agents`):
+   * the entry agent, the analyst and the approval agent. Its Evals tab offers
+   * no Draft a Fix.
+   */
+  builderProtected?: boolean;
   canEval: boolean;
   canAlert: boolean;
   /** May create knowledge sources, to attach a new one from here. */
@@ -1271,6 +1278,8 @@ export function AgentDetail({
                 onChanged={onSuitesChanged}
                 onOpenRun={onOpenRun}
                 header={(action) => <AgentHealth name={name} actions={action} />}
+                // Draft a Fix: for a person who may change agents, on one the builder may change.
+                onDraftFix={canWrite && !builderProtected ? onBuilderSession : undefined}
               />
             )}
 

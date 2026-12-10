@@ -3439,6 +3439,46 @@ export const defaultCopy = {
     loadFailed: "The feedback could not be read.",
     acceptFailed: "The question could not be added to the suite.",
     dismissFailed: "The feedback could not be dismissed.",
+    /**
+     * Draft a Fix, at the right of the From feedback heading: the person's own
+     * message to the entry agent in the agent's manage session, which asks for
+     * a fix in four steps (RFC 0019). It names the agent by its handle in code,
+     * as the builder's tools take it, and never with an @, which would hand
+     * the message to that agent.
+     */
+    draftFix: "Draft a Fix",
+    drafting: "Opening…",
+    draftFailed: "The fix could not be started. Try again.",
+    brief: (agent: string) =>
+      [
+        `Draft a fix for \`${agent}\` from the feedback on its answers.`,
+        "",
+        "1. Read the feedback with `read_agent_evals`, and name the pattern in one or two sentences.",
+        "2. If the agent has no suite, write cases with explicit checks with `write_eval_suite`.",
+        "3. Preview one change with `preview_agent_change`, and show the change card.",
+        "4. Apply it only after approval.",
+      ].join("\n"),
+  },
+  /**
+   * A suggestion (RFC 0019): a Low alert that workspace maintenance raises for
+   * the people who can act on it, listed in Alerts under the source
+   * Suggestion. Its button opens the page that does the job, and its check
+   * mark dismisses it, which the next pass keeps.
+   */
+  suggestions: {
+    /** A suggestion's button, by its kind. A kind added later adds its row here. */
+    buttons: {
+      "agent.flagged": "Review Feedback",
+      "agent.unused": "Review Agent",
+      "agent.no_manager": "Assign Manager",
+      "project.weekly_update": "Add Weekly Update",
+    } as Record<string, string>,
+    /** The button of a kind this console does not know yet. */
+    open: "Open",
+    /** The row's check mark, which reads Dismiss on every screen, phones too. */
+    dismiss: "Dismiss",
+    /** In the row's ⋯: it opens again in a week. */
+    snoozeWeek: "Snooze a Week",
   },
   agentHealth: {
     label: "Agent health",

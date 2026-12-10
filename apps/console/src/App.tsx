@@ -380,6 +380,8 @@ function Console({
   );
   // The agents the platform provides. They run like any other and cannot be edited.
   const [builtin, setBuiltin] = useState<string[]>([]);
+  // The agents the builder's tools may not change. Unknown, every agent is one.
+  const [builderProtected, setBuilderProtected] = useState<string[]>();
   // The project each agent is homed in, which says who sees it.
   const [homes, setHomes] = useState<Record<string, string>>({});
   const [enabledIn, setEnabledIn] = useState<Record<string, string[]>>({});
@@ -501,6 +503,7 @@ function Console({
         setAgents(r.agents);
         setAgentRead("ready");
         setBuiltin(r.builtin ?? []);
+        setBuilderProtected(r.protected);
         setHomes(r.homes ?? {});
         setEnabledIn(r.enabled_in ?? {});
       })
@@ -1746,6 +1749,9 @@ function Console({
                         canGovern={can("projects:govern")}
                         canLinkSlack={can("clients:write")}
                         builtin={route.name ? builtin.includes(route.name) : false}
+                        builderProtected={
+                          !route.name || !builderProtected || builderProtected.includes(route.name)
+                        }
                         canEval={can("evals:write")}
                         canAlert={can("alerts:write")}
                         canKnowledge={can("knowledge:write")}

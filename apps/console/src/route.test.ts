@@ -299,6 +299,22 @@ test("canonical sessions and alerts retain filters and anchors", () => {
     step: "step1",
   });
 });
+test("suggestions are the Alerts list under the source suggestion, with no tab of their own", () => {
+  const suggestions: Route = { page: "alerts", source: "suggestion" };
+  assert.equal(href(suggestions), "/alerts?source=suggestion");
+  assert.deepEqual(at("/alerts?source=suggestion"), suggestions);
+  assert.deepEqual(at("/alerts?source=suggestion&state=resolved&mine=false"), {
+    ...suggestions,
+    state: "resolved",
+    mine: false,
+  });
+  // A suggestion's button opens the page that does the job, such as Agent > Evals.
+  assert.deepEqual(at("/agents/humagen-writer/evals"), {
+    page: "agent",
+    name: "humagen-writer",
+    tab: "evals",
+  });
+});
 test("old conversation and panel URLs retain selections under canonical sessions", () => {
   const links: [string, Route][] = [
     ["/conversations/abc?message=m1", { page: "conversation", id: "abc", message: "m1" }],

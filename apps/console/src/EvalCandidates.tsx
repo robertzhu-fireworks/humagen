@@ -1,5 +1,6 @@
 import { defaultCopy } from "@humagen/components";
 import { useCallback, useEffect, useState } from "react";
+import { builderSession } from "./AgentBuilder.tsx";
 import { ApiError, api, type Check, type EvalCandidate, type SuiteView } from "./api.ts";
 import { checksReady, draftChecks } from "./evalCandidates.ts";
 import {
@@ -142,17 +143,36 @@ export function EvalCandidates({
   suites,
   canWrite,
   onChanged,
+  onDraftFix,
 }: {
   agent: string;
   suites: SuiteView[];
   canWrite: boolean;
   onChanged: () => void;
+  /**
+   * Opens the agent's manage session once Draft a Fix has posted its brief
+   * there. Without it there is no Draft a Fix: the reader may not change
+   * agents, or the builder's tools may not change this one.
+   */
+  onDraftFix?: (session: string) => void;
 }) {
   const [candidates, setCandidates] = useState<EvalCandidate[] | null>(null);
   const [next, setNext] = useState("");
   const [more, setMore] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [drafting, setDrafting] = useState(false);
+  // The brief is the person's own message to the entry agent in the agent's
+  // manage session, which opens once it is posted.
+  const draftFix = (open: (session: string) => void) => {
+    if (drafting) return;
+    setDrafting(true);
+    setProblem(null);
+    builderSession(agent, words.brief(agent))
+      .then(open)
+      .catch((e) => setProblem(e instanceof ApiError ? e.message : words.draftFailed))
+      .finally(() => setDrafting(false));
+  };
 
   const read = useCallback(
     (after: string) =>
@@ -194,7 +214,19 @@ export function EvalCandidates({
       className={`${card} flex scroll-mt-4 flex-col gap-3`}
       aria-label={words.title}
     >
-      <h3 className="text-aui-base font-medium text-aui-fg">{words.title}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-aui-base font-medium text-aui-fg">{words.title}</h3>
+        {onDraftFix && (
+          <button
+            type="button"
+            className={button}
+            disabled={drafting}
+            onClick={() => draftFix(onDraftFix)}
+          >
+            {drafting ? words.drafting : words.draftFix}
+          </button>
+        )}
+      </div>
       <Problem message={problem} />
       <ul className="flex flex-col">
         {candidates.map((c) => (

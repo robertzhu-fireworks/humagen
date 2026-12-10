@@ -1367,6 +1367,8 @@ export const api = {
       enabled_in?: Record<string, string[]>;
       hues?: Record<string, number>;
       looks?: Record<string, AgentLook>;
+      /** The agents the builder's tools may not change, which Agent > Evals offers no Draft a Fix. */
+      protected?: string[];
     }>("GET", "/api/agents"),
   /** How an agent looks, its color, the colors others hold, and every choice. */
   agentLook: (name: string) =>

@@ -14,9 +14,11 @@ import {
   alertActionLabel,
   alertDestination,
   alertPage,
+  isSuggestion,
   orderAlerts,
   reviewable,
   sessionCenter,
+  suggestionSnooze,
 } from "./sessionCenter.ts";
 import {
   ago,
@@ -159,6 +161,8 @@ export function AlertsPage({
     items: Alert[],
     state: "open" | "resolved" | "snoozed",
     restore = false,
+    // How long a snooze lasts: an hour, or a week from a suggestion's ⋯.
+    snooze = 60 * 60 * 1000,
   ) => {
     setBusy(true);
     setProblem(undefined);
@@ -175,7 +179,7 @@ export function AlertsPage({
             : {
                 state,
                 ...(state === "snoozed"
-                  ? { snoozed_until: new Date(Date.now() + 60 * 60 * 1000).toISOString() }
+                  ? { snoozed_until: new Date(Date.now() + snooze).toISOString() }
                   : {}),
               },
         );
@@ -422,6 +426,9 @@ export function AlertsPage({
                   const label = alertActionLabel(a);
                   // The agent it is about by the name people see, not its handle.
                   const said = alertTitle(a);
+                  // A suggestion: its button is named by its kind, its check mark
+                  // dismisses it, its ⋯ snoozes it a week, and it has no triage.
+                  const suggestion = isSuggestion(a);
                   const title = "min-w-0 max-w-full font-medium text-aui-sm text-aui-fg";
                   return (
                     <li
@@ -463,7 +470,7 @@ export function AlertsPage({
                             {said}
                           </span>
                         )}
-                        {a.triage && (
+                        {a.triage && !suggestion && (
                           // What the triage suggests, in one line; pressed, it opens under the row.
                           // The row's one Pill is its priority: the triage's severity is in its panel.
                           <button
@@ -524,7 +531,7 @@ export function AlertsPage({
                         {canWrite && (
                           <>
                             <RowAction
-                              label={words.markDone}
+                              label={suggestion ? defaultCopy.suggestions.dismiss : words.markDone}
                               icon={<CheckIcon size={16} />}
                               disabled={busy}
                               onClick={() => void change([a], "resolved")}
@@ -532,18 +539,26 @@ export function AlertsPage({
                             <MoreMenu
                               label={words.more}
                               items={[
-                                {
-                                  label: words.snooze,
-                                  icon: <ClockIcon size={16} />,
-                                  disabled: busy,
-                                  onSelect: () => void change([a], "snoozed"),
-                                },
+                                suggestion
+                                  ? {
+                                      label: defaultCopy.suggestions.snoozeWeek,
+                                      icon: <ClockIcon size={16} />,
+                                      disabled: busy,
+                                      onSelect: () =>
+                                        void change([a], "snoozed", false, suggestionSnooze),
+                                    }
+                                  : {
+                                      label: words.snooze,
+                                      icon: <ClockIcon size={16} />,
+                                      disabled: busy,
+                                      onSelect: () => void change([a], "snoozed"),
+                                    },
                               ]}
                             />
                           </>
                         )}
                       </span>
-                      {a.triage && route.alert === a.id && (
+                      {a.triage && !suggestion && route.alert === a.id && (
                         <div className="col-span-full col-start-2 min-w-0">
                           <TriageDetail
                             id={a.id}

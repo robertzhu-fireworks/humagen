@@ -87,3 +87,14 @@ returns only for evidence newer than the dismissal. `state: open` (Undo)
 opens it again and forgets the dismissal. A role recipient shares one row,
 so one admin's dismissal closes it for every admin. `workspace.suggestions`
 turns kinds off; see [suggestions](../reference/spec.md#suggestions).
+
+In the console, a suggestion is a row in Alerts, and
+`/alerts?source=suggestion` lists only suggestions. Its button is named by
+its kind: Review Feedback opens Agent > Evals. Its check mark reads Dismiss,
+its ⋯ holds Snooze a Week, and Undo in the notice opens it again. On Agent >
+Evals, a person with `agents:write` may press Draft a Fix beside From
+feedback. It posts their brief in the agent's manage session, where the
+entry agent reads the feedback, writes checks, previews one change and
+applies it only after approval. The entry agent, the analyst and the
+approval agent offer no Draft a Fix, because the builder's tools may not
+change them.
