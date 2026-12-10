@@ -1512,6 +1512,8 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	c.call(acme, "PATCH", "/api/threads/{id}/marks", "/api/threads/"+first.str("thread")+"/marks", `{"archived":true,"read":true}`, http.StatusOK)
 	c.call(acme, "POST", "/api/marks/tips", "/api/marks/tips", `{"name":"search"}`, http.StatusOK)
 	c.call(acme, "POST", "/api/marks/tips", "/api/marks/tips", `{"name":"a b"}`, http.StatusBadRequest)
+	c.call(acme, "POST", "/api/marks/steps", "/api/marks/steps", `{"run":"run-1"}`, http.StatusOK)
+	c.call(acme, "POST", "/api/marks/steps", "/api/marks/steps", `{"run":""}`, http.StatusBadRequest)
 	c.call(acme, "POST", "/api/vitals", "/api/vitals", `{"page":"sessions","lcp_ms":812,"screen_change_ms":340,"interactions":3,"slow_interactions_ms":[120],"api_requests":30,"api_ms":900,"api_server_ms":400}`, http.StatusNoContent)
 	c.call(acme, "POST", "/api/vitals", "/api/vitals", `{"page":"sessions","person":"ana"}`, http.StatusBadRequest)
 	c.call(acme, "GET", "/api/threads", "/api/threads?limit=1", "", http.StatusOK)

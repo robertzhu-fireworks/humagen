@@ -45,6 +45,16 @@ func TestMarksArePerPersonAndConfined(t *testing.T) {
 		t.Fatalf("tips = %v", got["tips"])
 	}
 	want(t, f, dana, "POST", "/api/marks/tips", `{"name":"a b"}`, http.StatusBadRequest)
+
+	// A next step on Home is dismissed by its run, for Dana alone.
+	want(t, f, dana, "POST", "/api/marks/steps", `{"run":"run-1"}`, http.StatusOK)
+	if got := want(t, f, dana, "GET", "/api/marks", "", http.StatusOK); !reflect.DeepEqual(got["steps"], []any{"run-1"}) {
+		t.Fatalf("steps = %v", got["steps"])
+	}
+	if got := want(t, f, eve, "GET", "/api/marks", "", http.StatusOK); !reflect.DeepEqual(got["steps"], []any{}) {
+		t.Fatalf("eve's steps = %v", got["steps"])
+	}
+	want(t, f, dana, "POST", "/api/marks/steps", `{"run":""}`, http.StatusBadRequest)
 }
 
 // Marks take runs:read, so a credential without it is refused.
@@ -53,4 +63,5 @@ func TestMarksTakeRunsRead(t *testing.T) {
 	none := f.machineAs(t, "nothing", "acme", "humagen:projects:read")
 	want(t, f, none, "GET", "/api/marks", "", http.StatusForbidden)
 	want(t, f, none, "POST", "/api/marks/tips", `{"name":"search"}`, http.StatusForbidden)
+	want(t, f, none, "POST", "/api/marks/steps", `{"run":"run-1"}`, http.StatusForbidden)
 }

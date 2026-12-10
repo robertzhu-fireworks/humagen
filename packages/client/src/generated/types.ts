@@ -1961,7 +1961,8 @@ export interface Vitals {
 /** What the caller marked on the conversations they read. Archived
 here is for the caller alone: anyone else still sees the
 conversation. Bounded: 500 archived, the last read of 500
-conversations (the oldest is forgotten), 32 dismissed tips.
+conversations (the oldest is forgotten), 32 dismissed tips, 50
+dismissed next steps (the oldest is forgotten).
  */
 export interface Marks {
   /** Conversations the caller put away, most recent first. */
@@ -1970,6 +1971,8 @@ export interface Marks {
   read: Record<string, string>;
   /** The one-time tips the caller dismissed, by name. */
   tips: string[];
+  /** The next steps the caller dismissed on Home, by the run that proposed each, most recent last. */
+  steps: string[];
   /** When the caller first marked anything, absent before that. A conversation unchanged since then reads as read. */
   since?: string;
 }
@@ -8004,6 +8007,10 @@ export interface ArchiveThreadBody {
 export interface MarkThreadBody {
   archived?: boolean;
   read?: boolean;
+}
+
+export interface DismissStepBody {
+  run: string;
 }
 
 export interface DismissTipBody {

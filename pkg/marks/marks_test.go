@@ -106,3 +106,28 @@ func TestMarksOutliveAProcess(t *testing.T) {
 		}
 	})
 }
+
+// A next step is dismissed once, by its run, and past MaxSteps the oldest
+// is forgotten rather than refusing the newest.
+func TestStepsAreDismissedOnceAndTheOldestForgotten(t *testing.T) {
+	s := NewStore()
+	if m, _ := s.Get("acme", "ada"); m.Steps == nil || len(m.Steps) != 0 {
+		t.Fatalf("a new person's steps = %#v", m.Steps)
+	}
+	_, _ = s.DismissStep("acme", "ada", "run-0")
+	if m, _ := s.DismissStep("acme", "ada", "run-0"); len(m.Steps) != 1 {
+		t.Fatalf("steps = %v", m.Steps)
+	}
+	for i := 1; i <= MaxSteps; i++ {
+		if _, err := s.DismissStep("acme", "ada", fmt.Sprintf("run-%d", i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m, _ := s.Get("acme", "ada")
+	if len(m.Steps) != MaxSteps || m.Steps[0] != "run-1" || m.Steps[MaxSteps-1] != fmt.Sprintf("run-%d", MaxSteps) {
+		t.Fatalf("past the bound, steps run %v to %v (%d)", m.Steps[0], m.Steps[len(m.Steps)-1], len(m.Steps))
+	}
+	if _, err := s.DismissStep("acme", "ada", ""); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("no run: %v", err)
+	}
+}

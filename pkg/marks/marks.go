@@ -34,6 +34,9 @@ const (
 	MaxRead = 500
 	// MaxTips bounds the tips one person has dismissed.
 	MaxTips = 32
+	// MaxSteps bounds the next steps one person has dismissed. Past it the
+	// oldest is forgotten: a step that old has long been replaced on Home.
+	MaxSteps = 50
 	// maxID bounds a conversation's id and a tip's name, in bytes.
 	maxID = 128
 )
@@ -46,6 +49,9 @@ type Marks struct {
 	Read map[string]time.Time `json:"read"`
 	// Tips is the one-time tips the person dismissed, by name.
 	Tips []string `json:"tips"`
+	// Steps is the next steps the person dismissed on Home, by the run that
+	// proposed each, most recent last.
+	Steps []string `json:"steps"`
 	// Since is when the person first marked anything, zero before that. A
 	// conversation that has not changed since then reads as read, so the
 	// first mark does not make every older conversation unread.
@@ -64,6 +70,10 @@ func normal(m Marks) Marks {
 	m.Tips = slices.Clone(m.Tips)
 	if m.Tips == nil {
 		m.Tips = []string{}
+	}
+	m.Steps = slices.Clone(m.Steps)
+	if m.Steps == nil {
+		m.Steps = []string{}
 	}
 	return m
 }
@@ -194,6 +204,25 @@ func (s *Store) DismissTip(tenant, subject, name string) (Marks, error) {
 			return fmt.Errorf("%w: at most %d tips are kept", ErrInvalid, MaxTips)
 		}
 		m.Tips = append(m.Tips, name)
+		return nil
+	})
+}
+
+// DismissStep records that a person dismissed the next step a run proposed
+// on Home. The run names it: a newer run in the same conversation proposes
+// a step of its own, which shows. Past MaxSteps the oldest is forgotten.
+func (s *Store) DismissStep(tenant, subject, run string) (Marks, error) {
+	if !ValidID(run) {
+		return Marks{}, fmt.Errorf("%w: a next step is named by its run", ErrInvalid)
+	}
+	return s.change(tenant, subject, func(m *Marks) error {
+		if slices.Contains(m.Steps, run) {
+			return state.ErrUnchanged
+		}
+		m.Steps = append(m.Steps, run)
+		if over := len(m.Steps) - MaxSteps; over > 0 {
+			m.Steps = slices.Delete(m.Steps, 0, over)
+		}
 		return nil
 	})
 }

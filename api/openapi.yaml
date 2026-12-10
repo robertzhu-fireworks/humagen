@@ -5982,6 +5982,37 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "500": {$ref: "#/components/responses/ServerError"}
 
+  /api/marks/steps:
+    post:
+      operationId: dismissStep
+      tags: [preferences]
+      summary: Dismiss a next step on the caller's Home
+      description: |
+        Named by the run that proposed it, so a newer run in the same
+        conversation proposes one that shows. The caller keeps the last 50;
+        past that the oldest is forgotten.
+      x-permission: runs:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [run]
+              properties:
+                run: {type: string, maxLength: 128}
+      responses:
+        "200":
+          description: The caller's marks.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Marks"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "500": {$ref: "#/components/responses/ServerError"}
+
   /api/marks/tips:
     post:
       operationId: dismissTip
@@ -16363,9 +16394,10 @@ components:
         What the caller marked on the conversations they read. Archived
         here is for the caller alone: anyone else still sees the
         conversation. Bounded: 500 archived, the last read of 500
-        conversations (the oldest is forgotten), 32 dismissed tips.
+        conversations (the oldest is forgotten), 32 dismissed tips, 50
+        dismissed next steps (the oldest is forgotten).
       type: object
-      required: [archived, read, tips]
+      required: [archived, read, tips, steps]
       properties:
         archived:
           description: Conversations the caller put away, most recent first.
@@ -16377,6 +16409,10 @@ components:
           additionalProperties: {type: string, format: date-time}
         tips:
           description: The one-time tips the caller dismissed, by name.
+          type: array
+          items: {type: string}
+        steps:
+          description: The next steps the caller dismissed on Home, by the run that proposed each, most recent last.
           type: array
           items: {type: string}
         since:

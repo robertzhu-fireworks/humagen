@@ -84,6 +84,7 @@ import type {
   CreateSessionAlertBody,
   DecideSourceLinkSuggestionBody,
   DiscoverWorkspaceResponse,
+  DismissStepBody,
   DismissTipBody,
   DraftLibrarySkillBody,
   DraftSkillFromOutcomeBody,
@@ -5425,6 +5426,28 @@ with `POST /api/agents` and styled with `PUT /api/agents/{name}/look`.
   async getMarksRaw(options?: RequestOptions): Promise<ApiResponse<Marks>> {
     const path = "/api/marks";
     return this.rawRequest<Marks>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** Named by the run that proposed it, so a newer run in the same
+conversation proposes one that shows. The caller keeps the last 50;
+past that the oldest is forgotten.
+ */
+  async dismissStep(body: DismissStepBody, options?: RequestOptions): Promise<Marks> {
+    const path = "/api/marks/steps";
+    return this.request<Marks>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async dismissStepRaw(body: DismissStepBody, options?: RequestOptions): Promise<ApiResponse<Marks>> {
+    const path = "/api/marks/steps";
+    return this.rawRequest<Marks>("POST", path, {
+      body,
+      contentType: "application/json",
       ...options,
     });
   }
