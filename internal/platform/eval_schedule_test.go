@@ -3,6 +3,9 @@ package platform
 import (
 	"context"
 	"reflect"
+	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -78,14 +81,24 @@ func TestCandidateToolReplayUsesRecordedResultsWithoutLiveTools(t *testing.T) {
 	}
 }
 
-func TestHostedAndLocalForkExposeSameHistoryAndTools(t *testing.T) {
+// TestHostedForkReplaysAsTheLocalCaseRuns drives a fork through the path the
+// platform takes when a deployment runs turns on a host runtime, and through
+// Case.Run, the path the CLI's trace run takes. The host runtime brings its
+// own models and tools, so a fork must never reach it: only the isolated
+// replay gives the model the recorded prefix and the unused fixtures.
+func TestHostedForkReplaysAsTheLocalCaseRuns(t *testing.T) {
 	fixture := func() *agenttest.ScriptedProvider {
 		return &agenttest.ScriptedProvider{Responses: [][]types.Delta{
-			agenttest.ToolCallResponse("later", "lookup", map[string]any{"q": "next"}), agenttest.TextResponse("finished"),
+			agenttest.ToolCallResponse("later", "search", map[string]any{"q": "next"}), agenttest.TextResponse("finished"),
 		}}
 	}
 	hosted, local := fixture(), fixture()
-	p, err := New(Config{Workspace: t.TempDir(), AgentOptions: []native.Option{native.WithProvider("offline", func(native.Spec) (types.Provider, error) { return hosted, nil })}})
+	var live atomic.Int32
+	host := turn.Func(func(context.Context, turn.Pinned, turn.Input, func(context.Context, event.Body) error) (turn.Result, error) {
+		live.Add(1)
+		return turn.Result{Text: "answered with live tools"}, nil
+	})
+	p, err := New(Config{Workspace: t.TempDir(), Runtime: host, AgentOptions: []native.Option{native.WithProvider("offline", func(native.Spec) (types.Provider, error) { return hosted, nil })}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,35 +109,52 @@ func TestHostedAndLocalForkExposeSameHistoryAndTools(t *testing.T) {
 	}
 	original := evals.Case{ID: "case", Input: "question", Trace: &evals.Trace{Run: "source", Tools: []evals.ToolResult{
 		{Name: "lookup", Arguments: []byte(`{"q":"first"}`), Result: "original"},
-		{Name: "lookup", Arguments: []byte(`{"q":"next"}`), Result: "later result"},
+		{Name: "search", Arguments: []byte(`{"q":"next"}`), Result: "later result"},
 	}}}
 	branch, err := original.Fork(1, "edited", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec := wire.AgentSpec{Name: "writer", Provider: "offline", Model: "offline", Tools: []string{"lookup"}}
+	// The agent grants its tools in its own order, not the trace's.
+	spec := wire.AgentSpec{Name: "writer", Provider: "offline", Model: "offline", SystemPrompt: "Answer from the tools", Tools: []string{"search", "lookup"}}
 	got, err := p.evaluateCandidate(t.Context(), "acme", spec, prefix)(t.Context(), branch)
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := branch.Run(t.Context(), local, "")
-	if err != nil || out.Text != got {
-		t.Fatalf("hosted %q, local %q: %v", got, out.Text, err)
+	if n := live.Load(); n != 0 {
+		t.Fatalf("a fork ran %d turns on the host runtime", n)
 	}
-	results := func(req agenttest.ScriptedCall) []string {
-		var out []string
-		for _, m := range req.Messages {
-			for _, p := range types.Each[types.ToolResultPart](m) {
-				out = append(out, p.Text())
-			}
-		}
-		return out
+	out, err := branch.Run(t.Context(), local, prefix.System(spec.SystemPrompt))
+	if err != nil || out.Text != got || got != "finished" {
+		t.Fatalf("hosted %q, local %q: %v", got, out.Text, err)
 	}
 	h, l := hosted.Requests(), local.Requests()
 	if len(h) != 2 || len(l) != 2 {
 		t.Fatalf("hosted %d, local %d requests", len(h), len(l))
 	}
-	if !reflect.DeepEqual(h[0].Tools, l[0].Tools) || !reflect.DeepEqual(results(h[1]), results(l[1])) || !reflect.DeepEqual(results(h[1]), []string{"edited", "later result"}) {
-		t.Fatal("tool definitions or forked outcomes differ")
+	byName := func(defs []types.ToolDef) []types.ToolDef {
+		defs = slices.Clone(defs)
+		slices.SortFunc(defs, func(a, b types.ToolDef) int { return strings.Compare(a.Name, b.Name) })
+		return defs
+	}
+	results := func(req agenttest.ScriptedCall) []string {
+		var out []string
+		for _, m := range req.Messages {
+			for _, part := range types.Each[types.ToolResultPart](m) {
+				out = append(out, part.Text())
+			}
+		}
+		return out
+	}
+	for i := range h {
+		if !reflect.DeepEqual(h[i].Messages, l[i].Messages) {
+			t.Fatalf("request %d messages: hosted %+v, local %+v", i, h[i].Messages, l[i].Messages)
+		}
+		if tools := byName(h[i].Tools); len(tools) != 2 || !reflect.DeepEqual(tools, byName(l[i].Tools)) {
+			t.Fatalf("request %d tools: hosted %+v, local %+v", i, h[i].Tools, l[i].Tools)
+		}
+	}
+	if !reflect.DeepEqual(results(h[0]), []string{"edited"}) || !reflect.DeepEqual(results(h[1]), []string{"edited", "later result"}) {
+		t.Fatalf("forked outcomes: %q then %q", results(h[0]), results(h[1]))
 	}
 }
