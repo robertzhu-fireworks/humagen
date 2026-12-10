@@ -1,8 +1,8 @@
 import {
   BellIcon,
+  BookmarkIcon,
   BotIcon,
   BrainIcon,
-  CalendarIcon,
   CheckCircleIcon,
   ClipboardListIcon,
   CloudIcon,
@@ -37,8 +37,8 @@ export type Glyph = ComponentType<{ size?: number; className?: string }>;
 /**
  * One glyph per place (sidebar, the Agents hub's tabs, settings), by its id.
  * No two places share one or look alike, and each keeps the meaning it has
- * elsewhere: calendar a schedule, checklist an assignment, lightning a skill,
- * cloud an environment.
+ * elsewhere: lightning Automations (DES-088), checklist an assignment,
+ * bookmark a skill, cloud an environment.
  */
 export const PLACE_ICONS = {
   new: PlusIcon,
@@ -47,10 +47,10 @@ export const PLACE_ICONS = {
   alerts: BellIcon,
   projects: ProjectIcon,
   agents: BotIcon,
-  automations: CalendarIcon,
+  automations: ZapIcon,
   files: FileIcon,
   assignments: ListChecksIcon,
-  skills: ZapIcon,
+  skills: BookmarkIcon,
   knowledge: DatabaseIcon,
   store: DownloadIcon,
   profile: UserIcon,

@@ -258,9 +258,10 @@ test("every place has its own glyph, and no two look alike", () => {
   const glyphs = Object.values(PLACE_ICONS);
   assert.equal(new Set(glyphs).size, glyphs.length, "a glyph means one place");
   const names = glyphs.map((g) => (g as { displayName?: string }).displayName ?? "");
-  // The project is the one folder; the lightning is a skill, never a schedule.
+  // The project is the one folder; the lightning is Automations alone (DES-088).
   assert.equal(names.filter((n) => /Folder|Project/.test(n)).length, 1);
   assert.equal(names.filter((n) => n === "ZapIcon").length, 1);
+  assert.equal(PLACE_ICONS.automations.displayName, "ZapIcon");
   assert.notEqual(PLACE_ICONS.automations, PLACE_ICONS.skills);
   assert.notEqual(PLACE_ICONS.files, PLACE_ICONS.projects);
   // Every place a person goes to has one.
