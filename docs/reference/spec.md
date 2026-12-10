@@ -2146,8 +2146,8 @@ only answers: it gets none of its agent's tools, calls or tool servers.
 the default: at most 2,000 runs and $5 a UTC day across naming, notes,
 summaries and approval decisions. A field left out takes its default, and
 zero starts or spends nothing. A value below zero fails `humagen config
-check` and the start. Left out, the ceiling stays as the last file set it.
-A settings write from the console leaves it as it is, and
+check` and the start. Left out, the ceiling is the default again at the
+next start. A settings write from the console leaves it as it is, and
 `GET /api/settings` shows it as `housekeeping`.
 
 The workspace's spend and token limits hold housekeeping too. At a limit or

@@ -8,7 +8,8 @@ import (
 )
 
 // workspace.housekeeping is applied at every start: a field left out takes
-// its default, and a file that leaves the ceiling out leaves it as it is.
+// its default, and a file that leaves the ceiling out has the defaults
+// again.
 func TestTheFileSetsTheHousekeepingCeiling(t *testing.T) {
 	p := newProjectsPlatform(t)
 	doc := func(w spec.Workspace) spec.Config {
@@ -27,7 +28,7 @@ func TestTheFileSetsTheHousekeepingCeiling(t *testing.T) {
 	if err := applyPlatforms(t.Context(), p, doc(spec.Workspace{}), nil); err != nil {
 		t.Fatal(err)
 	}
-	if h := p.Settings("acme").Housekeeping; h.DailyRuns != 50 {
-		t.Fatalf("a file that leaves the ceiling out changed it to %+v", h)
+	if h := p.Settings("acme").Housekeeping; *h != (platform.Housekeeping{DailyRuns: 2000, DailySpendMicros: 5_000_000}) {
+		t.Fatalf("a file that leaves the ceiling out kept %+v, not the defaults", h)
 	}
 }

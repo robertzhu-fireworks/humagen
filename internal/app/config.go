@@ -613,11 +613,13 @@ func applyWorkspace(ctx context.Context, p *platform.Platform, doc spec.Platform
 		return fmt.Errorf("platform %q: workspace: %w", tenant, err)
 	}
 	// The housekeeping ceiling is the file's alone: a settings write
-	// leaves it as it is.
-	if h := w.Housekeeping; h != nil {
-		if err := p.SetHousekeeping(tenant, platform.Housekeeping{DailyRuns: h.Runs(), DailySpendMicros: h.Spend()}); err != nil {
-			return fmt.Errorf("platform %q: workspace.housekeeping: %w", tenant, err)
-		}
+	// leaves it as it is, and a file that leaves it out has the defaults.
+	var h spec.Housekeeping
+	if w.Housekeeping != nil {
+		h = *w.Housekeeping
+	}
+	if err := p.SetHousekeeping(tenant, platform.Housekeeping{DailyRuns: h.Runs(), DailySpendMicros: h.Spend()}); err != nil {
+		return fmt.Errorf("platform %q: workspace.housekeeping: %w", tenant, err)
 	}
 	return nil
 }

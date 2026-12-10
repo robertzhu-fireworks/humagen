@@ -39,7 +39,8 @@ spec:
 ```
 
 A field left out takes its default, and zero starts or spends nothing.
-There is no console control for it yet. `GET /api/usage` reports today's
+Removing the `housekeeping` block returns the workspace to the defaults at
+the next start. There is no console control for it yet. `GET /api/usage` reports today's
 runs and spend under `housekeeping`.
 
 ## Notification defaults for new people
