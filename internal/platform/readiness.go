@@ -314,8 +314,9 @@ func (p *Platform) ModelKeyRefs(tenant string) []string {
 // tenant's model providers: a variable a client may reference (envSecret),
 // or a model key variable (ModelKeyEnv) the server's configuration gives the
 // workspace (Config.SecretRefs), as humagenctl start gives the ones it found.
-// A client never sends a model key to its surface, so envSecret refuses
-// those names.
+// A client never sends a model key to its surface: clients.EnvRef, which
+// envSecret reads through, refuses any name without the HUMAGEN_ prefix,
+// model key names among them.
 func (p *Platform) modelEnvSecret(tenant, ref string) (string, bool) {
 	if v, ok := p.envSecret(tenant, ref); ok {
 		return v, true

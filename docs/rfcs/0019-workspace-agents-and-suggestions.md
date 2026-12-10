@@ -1,6 +1,6 @@
 # Workspace agents and suggestions
 
-Status: proposed, first slice in progress. Slice 1 is being built: suggestions as alerts, the flagged-answers suggestion, Draft a Fix and the Not installed hint. Slices 2 to 6 are proposed. The gaps this RFC answers are in the [gap register](../plans/2026-12-gap-register.md).
+Status: slices 1 to 5 are built (#810), and slice 6 is proposed. What each slice built and left out is in the [architecture overview](../architecture/overview.md). The gaps this RFC answers are in the [gap register](../plans/2026-12-gap-register.md).
 
 ## Goal
 
