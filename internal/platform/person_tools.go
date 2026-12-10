@@ -34,8 +34,8 @@ var errNoPersonTools = errors.New("platform: the person has no connected account
 
 // personToolsNote is what the model is told when it has none of the
 // person's tools, so it says what to do instead of guessing tool names.
-const personToolsNote = "The person you act for has no connected account with approved tools, so you have none of their tools, such as Gmail, Google Calendar or Notion. " +
-	"If they ask for one, tell them to connect it in Settings > Connections and approve its tools, then ask again."
+const personToolsNote = "No personal plugin tools, such as Gmail, Google Calendar or Notion, are available to this run. " +
+	"If the person asks for one, ask them to check the account and its approved tools in Settings > Plugins."
 
 // actingForNobodyNote is what the model is told when the run acts for no
 // person, so it has no person's tools.
@@ -257,7 +257,11 @@ func (p *Platform) personalToolGroup(ctx context.Context, req runtime.Request, a
 	var out []saigetypes.Tool
 	var notes []string
 	for _, server := range c.ToolServers {
-		if server.Tools == nil || !c.Settings.Ceilings.AllowsToolServer(server.Host()) {
+		if !c.Settings.Ceilings.AllowsToolServer(server.Host()) {
+			continue
+		}
+		if len(server.Tools) == 0 {
+			notes = append(notes, "Review and approve the "+server.Name+" tools in Settings > Plugins.")
 			continue
 		}
 		// The run pinned the list without input schemas. The person's own
@@ -277,9 +281,12 @@ func (p *Platform) personalToolGroup(ctx context.Context, req runtime.Request, a
 			if strings.HasPrefix(server.OAuth, "workspace-") {
 				continue
 			}
-			named, err := p.projectAccountTools(ctx, req, person, server, approved, c.Settings.Ceilings.Credentials)
+			named, note, err := p.projectAccountTools(ctx, req, person, server, approved, c.Settings.Ceilings.Credentials)
 			if err != nil {
 				return native.ToolGroup{}, err
+			}
+			if note != "" {
+				notes = append(notes, note)
 			}
 			out = append(out, named...)
 			continue
@@ -296,15 +303,35 @@ func (p *Platform) personalToolGroup(ctx context.Context, req runtime.Request, a
 		}
 		out = append(out, tools...)
 	}
-	if len(out) == 0 {
+	if len(out) == 0 || len(notes) > 0 {
 		note := personToolsNote
 		if len(notes) > 0 {
 			note = strings.Join(notes, " ")
 		}
-		return native.ToolGroup{}, &notOffered{err: errNoPersonTools, note: note}
+		if link := p.consoleURL("/settings/plugins"); link != "" {
+			note += " Give the person this setup link: " + link
+		}
+		if len(out) == 0 {
+			return native.ToolGroup{}, &notOffered{err: errNoPersonTools, note: note}
+		}
+		// Other plugins can still work. Make the specific failures discoverable
+		// without adding them to an unrelated plugin's schema or description.
+		out = append(out, &pluginSetupTool{ToolFunc: saigetypes.ToolFunc{
+			Def: saigetypes.ToolDef{Name: "personal_plugin_setup", Description: "Check setup for a personal plugin whose requested tool is missing.", Capability: saigetypes.ToolCapabilityRead, Parameters: schema(nil, nil)},
+			Fn: func(_ context.Context, _ map[string]any) (string, error) {
+				if err := p.aloneWith(req, person); err != nil {
+					return "", err
+				}
+				return note, nil
+			},
+		}})
 	}
 	return native.ToolGroup{Name: personToolsGrant, Tools: out}, nil
 }
+
+type pluginSetupTool struct{ saigetypes.ToolFunc }
+
+func (*pluginSetupTool) ActsForPerson() bool { return true }
 
 func personServerUnavailable(server personctx.ToolServer, err error) string {
 	name := server.Name
@@ -313,9 +340,9 @@ func personServerUnavailable(server personctx.ToolServer, err error) string {
 	}
 	switch {
 	case errors.Is(err, connectionauth.ErrReconnect):
-		return name + " needs to reconnect in Settings > Connections."
+		return name + " needs to reconnect in Settings > Plugins."
 	case errors.Is(err, mcptools.ErrHeldBack):
-		return "Approve the updated " + name + " tool list in Settings > Connections."
+		return "Approve the updated " + name + " tool list in Settings > Plugins."
 	default:
 		return name + " tools are unavailable."
 	}

@@ -329,6 +329,13 @@ func TestRunCallsOnlyItsProjectCredentials(t *testing.T) {
 	if !slices.Equal(group.Tools[0].Definition().Parameters.Properties["account"].Enum, []string{work}) {
 		t.Fatal("resumed run widened project grant")
 	}
+	grant()
+	group, err = p.personalToolGroup(ctx, req, PersonActor(owner), false)
+	var note interface{ ModelNote() string }
+	if len(group.Tools) != 0 || !errors.As(err, &note) || !strings.Contains(note.ModelNote(), "project credential grant") {
+		t.Fatalf("missing grant: tools=%d, err=%v", len(group.Tools), err)
+	}
+	grant(id["work"], id["excluded"])
 	mcpServer.RemoveTools("read")
 	if _, err := read.Execute(ctx, map[string]any{"account": work}); !errors.Is(err, mcptools.ErrHeldBack) {
 		t.Fatal("accepted changed MCP catalog", err)
@@ -340,6 +347,17 @@ func TestRunCallsOnlyItsProjectCredentials(t *testing.T) {
 	if _, err := read.Execute(ctx, map[string]any{"account": work}); err == nil || before != requests.Load() {
 		t.Fatal("disconnected account made an outgoing request", err)
 	}
+
+	for _, which := range []string{"home", "excluded"} {
+		if err := p.ConnectionAuth.DisconnectCredential(ctx, tenant, owner, "notion", id[which]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	group, err = p.personalToolGroup(ctx, req, PersonActor(owner), false)
+	if len(group.Tools) != 0 || !errors.As(err, &note) || !strings.Contains(note.ModelNote(), "Reconnect in Settings > Plugins") {
+		t.Fatalf("disconnected: %v", err)
+	}
+
 }
 
 func TestProjectMustExplicitlyAllowCredentials(t *testing.T) {
