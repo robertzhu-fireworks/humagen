@@ -15,6 +15,7 @@ func (s *Server) markRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/marks", s.authed(auth.RunsRead, s.getMarks))
 	mux.HandleFunc("PATCH /api/threads/{id}/marks", s.authed(auth.RunsRead, s.patchThreadMarks))
 	mux.HandleFunc("POST /api/marks/tips", s.authed(auth.RunsRead, s.dismissTip))
+	mux.HandleFunc("POST /api/marks/steps", s.authed(auth.RunsRead, s.dismissStep))
 }
 
 func (s *Server) getMarks(w http.ResponseWriter, _ *http.Request, who auth.Principal) {
@@ -64,6 +65,24 @@ func (s *Server) dismissTip(w http.ResponseWriter, r *http.Request, who auth.Pri
 		return
 	}
 	got, err := s.P.Marks.DismissTip(who.Tenant, who.Subject, body.Name)
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	ok(w, http.StatusOK, got)
+}
+
+// dismissStep records that the caller dismissed a next step on Home, named
+// by the run that proposed it. It is the caller's own list: naming a run
+// they cannot read changes only what their Home leaves out.
+func (s *Server) dismissStep(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	var body struct {
+		Run string `json:"run"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	got, err := s.P.Marks.DismissStep(who.Tenant, who.Subject, body.Run)
 	if err != nil {
 		s.problem(w, err)
 		return

@@ -1,9 +1,18 @@
 import { defaultCopy } from "@humagen/components";
 import { BellIcon, BotIcon, PlugIcon, ShieldIcon, UserIcon } from "@humagen/renderweb";
 import { Toaster } from "@humagen/renderweb/ui/sonner";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ContextType,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Run, RunEvent } from "./adapter.ts";
 import { agentHuePath, configureAgentHues, setAgentLooks } from "./agentHues.ts";
+import { keepCrew } from "./agentJobs.ts";
 import { drawAgentLooks } from "./agentLooks.ts";
 import {
   type Alert,
@@ -25,12 +34,14 @@ import {
 } from "./api.ts";
 import { dismissBoot } from "./boot.ts";
 import { accentAttribute, agentShown, brandCopy, servedBranding } from "./branding.ts";
+import { useBrowserNotifications, useBrowserZone } from "./browserReach.ts";
 import { Chat } from "./Chat.tsx";
 import { CONNECT_PERMISSION } from "./connections.ts";
 import { signInAddress } from "./consentReturn.ts";
 import { forgetEarly } from "./early.ts";
 import { coordinatorSuggestions } from "./HomePage.tsx";
 import type { Source as About } from "./mail.ts";
+import { SharedMarks, useMarks } from "./marks.ts";
 import { useNotifications } from "./notificationDelivery.ts";
 import {
   ActionPolicies,
@@ -73,6 +84,7 @@ import {
   SessionsPage,
   Settings,
   SettingsFrame,
+  ShortcutHelp,
   SkillsLibrary,
   Splash,
   Storage,
@@ -81,11 +93,13 @@ import {
   YourConnections,
 } from "./pages.ts";
 import { usePreferences } from "./preferences.ts";
+import { knowReadiness } from "./readiness.ts";
 import {
   type AgentTab,
   documentTitle,
   href,
   kindParam,
+  type NotificationView,
   parse,
   type Route,
   type SettingsSection,
@@ -93,8 +107,9 @@ import {
 } from "./route.ts";
 import { reflects } from "./runsRead.ts";
 import { HomeStarted, useSessionAttention } from "./SessionCenter.tsx";
-import { DrawerButton, Sidebar, useEdgeSwipe } from "./Sidebar.tsx";
+import { DrawerButton, PhoneBarActions, Sidebar, useEdgeSwipe } from "./Sidebar.tsx";
 import { type ShellList, shellLists } from "./shellLists.ts";
+import { globalShortcut } from "./shortcuts.ts";
 import { DRAWER_BELOW, SIDEBAR_KEY, sidebarStartsOpen } from "./sidebarState.ts";
 import { syncThemeColor } from "./standalone.ts";
 import { preloadSignOutIntro, SignedOut, TitleCard } from "./TitleCard.tsx";
@@ -147,6 +162,7 @@ export function App({
       .me()
       // A caller with no permission at all is sent null, not an empty list.
       .then((me) => {
+        knowReadiness(me);
         const huePath = agentHuePath(me.permissions ?? []);
         configureAgentHues(huePath ? (names) => api.agentHues(names, huePath) : undefined);
         // The workspace's branding is read before the console draws, so its
@@ -305,6 +321,9 @@ function Console({
 }) {
   const can = useCallback((p: string) => me.permissions.includes(p), [me]);
   const [route, go] = useRoute();
+  // One reading of the marks for the whole console, the sidebar's too (SharedMarks).
+  const marksHere = useMarks(can("runs:read"));
+  const { marks: ownMarks, dismissStep } = marksHere;
   // The workspace lists the page on view shows (shellLists.ts): read when a
   // page that shows them opens, and kept current only while one is open.
   const listKey = [...shellLists(route)].sort().join(",");
@@ -317,29 +336,32 @@ function Console({
     if (firstRoute.current) firstRoute.current = false;
     else forgetEarly();
   }, [route]);
-  const canNotify =
-    (route.page === "inbox" || route.page === "notifications") &&
-    can("runs:read") &&
-    me.principal.kind === "user";
+  // Deliveries are read on every page, so what reaches a person reaches them
+  // wherever they are, and in the browser's own notifications when they chose those.
+  const canNotify = can("runs:read") && me.principal.kind === "user";
   const notificationDelivery = useNotifications(
     canNotify,
     JSON.stringify([me.principal.tenant, me.principal.subject]),
   );
   const [searchOpen, setSearchOpen] = useState(false);
+  // The keyboard shortcuts list. It and search are never open together.
+  const [keysOpen, setKeysOpen] = useState(false);
+  // The keys that work anywhere, from the one registry (shortcuts.ts).
   useEffect(() => {
-    const search = (event: KeyboardEvent) => {
-      if (
-        (event.metaKey || event.ctrlKey) &&
-        event.key.toLowerCase() === "k" &&
-        !event.altKey &&
-        !event.isComposing
-      ) {
-        event.preventDefault();
+    const press = (event: KeyboardEvent) => {
+      const id = globalShortcut(event);
+      if (!id) return;
+      event.preventDefault();
+      if (id === "search") {
+        setKeysOpen(false);
         setSearchOpen((current) => !current);
+      } else {
+        setSearchOpen(false);
+        setKeysOpen((current) => !current);
       }
     };
-    window.addEventListener("keydown", search);
-    return () => window.removeEventListener("keydown", search);
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
   }, []);
   const page = route.page;
   const thread = route.page === "conversation" ? route.id : null;
@@ -374,6 +396,8 @@ function Console({
   );
   // The agents the platform provides. They run like any other and cannot be edited.
   const [builtin, setBuiltin] = useState<string[]>([]);
+  // The agents the builder's tools may not change. Unknown, every agent is one.
+  const [builderProtected, setBuilderProtected] = useState<string[]>();
   // The project each agent is homed in, which says who sees it.
   const [homes, setHomes] = useState<Record<string, string>>({});
   const [enabledIn, setEnabledIn] = useState<Record<string, string[]>>({});
@@ -387,6 +411,10 @@ function Console({
   // Until the saved preferences are read, defaults only draw the page: a save
   // sends every field, so nothing is saved over values not read yet.
   const { prefs, prefsRead, setPrefs, pin, pinProject } = usePreferences();
+  useBrowserZone(prefs, me.principal.kind === "user" ? prefsRead : "reading", setPrefs);
+  useBrowserNotifications(notificationDelivery.rows, notificationDelivery.loading, product, (row) =>
+    go({ page: "alerts", tab: "updates", message: row.items[0]?.inbox }),
+  );
   const pinned = thread !== null && prefs.pinned.includes(thread);
   const sessionPin =
     thread && me.principal.kind === "user"
@@ -461,23 +489,15 @@ function Console({
   const tabs = hub ? hubTabs(hub, route, can) : [];
   const drawer = open && narrow;
 
-  // With no model provider at all, nothing can answer: an administrator's first stop is
-  // enabling one. Asked once per load; a person who cannot set one up is not moved, and
-  // later navigation is the person's own.
+  // While no model provider answers, nothing can: someone who may set one up
+  // lands on Set up, as `ready` on GET /api/me says. Once per load; a person
+  // who cannot set one up is not moved, and later navigation is their own.
   // biome-ignore lint/correctness/useExhaustiveDependencies: on arrival only, not on every route
   useEffect(() => {
-    if (!can("clients:write")) return;
-    let live = true;
-    api
-      .modelProviders()
-      .then((all) => {
-        if (live && !all.some((p) => p.declared) && route.page !== "settings")
-          go({ page: "settings", section: "providers" }, { replace: true });
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
+    const ready = me.ready;
+    const provider = ready && !ready.ok && ready.cause !== "sandbox_down";
+    if (provider && can("clients:write") && route.page !== "settings")
+      go({ page: "settings", section: "setup" }, { replace: true });
   }, [can]);
 
   const loadAgents = useCallback(() => {
@@ -495,6 +515,8 @@ function Console({
         setAgents(r.agents);
         setAgentRead("ready");
         setBuiltin(r.builtin ?? []);
+        setBuilderProtected(r.protected);
+        keepCrew({ jobs: r.jobs ?? {} });
         setHomes(r.homes ?? {});
         setEnabledIn(r.enabled_in ?? {});
       })
@@ -506,7 +528,10 @@ function Console({
     if (can("projects:read")) {
       api
         .projectAgents("")
-        .then((v) => setWorkspaceDefault(v.default ?? ""))
+        .then((v) => {
+          setWorkspaceDefault(v.default ?? "");
+          keepCrew({ fallback: v.default ?? "" });
+        })
         .catch(() => {});
     }
   }, [can]);
@@ -768,6 +793,40 @@ function Console({
   const agentName = route.page === "agent" ? route.name : null;
   const editing = agents.find((a) => a.spec.name === agentName) ?? null;
   const shownName = prefs?.display_name || me.principal.name || "";
+  // The mailbox, which Alerts > Updates shows under Alerts' tabs: results,
+  // files and mentions, at the message, kind and view its address names.
+  const mailbox = (
+    at: { message?: string; kind?: string; view?: NotificationView },
+    tabs?: ReactNode,
+    onCounts?: (counts: { open: number; unread: number; updates: number }) => void,
+  ) => {
+    const to = (message?: string, kind?: string, view?: NotificationView): Route => ({
+      page: "notifications",
+      message,
+      kind,
+      view,
+    });
+    return (
+      <NotificationsPage
+        tabs={tabs}
+        notifications={canNotify ? notificationDelivery : undefined}
+        onGo={navigate}
+        signal={inboxTick}
+        viewer={shownName}
+        openId={at.message ?? null}
+        onSelection={(message) => go(to(message ?? undefined, at.kind, at.view), { replace: true })}
+        kind={at.kind ?? ""}
+        onKind={(kind) => go(to(at.message, kind || undefined, at.view), { replace: true })}
+        view={at.view ?? "inbox"}
+        onView={(view) => go(to(undefined, at.kind, view === "inbox" ? undefined : view))}
+        onCounts={(counts) => {
+          setInboxCounts(counts);
+          onCounts?.(counts);
+        }}
+        onOpen={openSource}
+      />
+    );
+  };
   // A mention's hover card reads the agents list once, on the first hover.
   const agentList = useRef<Promise<Map<string, AgentProfile>> | null>(null);
   const profileOf = useCallback((name: string) => {
@@ -778,7 +837,7 @@ function Console({
   }, []);
 
   return (
-    <AgentProfiles.Provider value={profileOf}>
+    <Shared profiles={profileOf} marks={marksHere}>
       <div className="humagen-shell flex h-full min-h-0 overflow-hidden text-aui-fg">
         <Sidebar
           sessionMode
@@ -832,6 +891,21 @@ function Console({
                 setSearchOpen(false);
                 navigate(next);
               }}
+              can={can}
+              roles={me.principal.roles ?? []}
+              onShortcuts={() => {
+                setSearchOpen(false);
+                setKeysOpen(true);
+              }}
+            />
+          )}
+        </Presence>
+        <Presence when={keysOpen} ms={170}>
+          {(leaving) => (
+            <ShortcutHelp
+              open={!leaving}
+              onClose={() => setKeysOpen(false)}
+              onUnavailable={() => setKeysOpen(false)}
             />
           )}
         </Presence>
@@ -845,7 +919,18 @@ function Console({
           {narrow && (
             <div className="humagen-phone-bar" data-phone-bar>
               <DrawerButton open={open} inboxCount={badge} onOpen={() => setOpen(true)} />
-              <div ref={setPhoneBar} className="min-w-0 flex-1" />
+              <div ref={setPhoneBar} data-phone-slot className="min-w-0 flex-1" />
+              {/* A session's header fills the bar with its own title and two controls (DES-096). */}
+              {route.page !== "conversation" && (
+                <PhoneBarActions
+                  onSearch={() => setSearchOpen(true)}
+                  onNew={
+                    can("runs:write") && route.page !== "new"
+                      ? () => go({ page: "new" })
+                      : undefined
+                  }
+                />
+              )}
             </div>
           )}
           <PageChrome.Provider
@@ -975,6 +1060,12 @@ function Console({
                         canWrite={can("alerts:write")}
                         onChanged={attention.refresh}
                         tick={tick}
+                        signal={inboxTick}
+                        updates={
+                          can("runs:read")
+                            ? (tabs, onCounts) => mailbox(route, tabs, onCounts)
+                            : undefined
+                        }
                       />
                     ) : (
                       <Page title="Alerts">
@@ -1035,9 +1126,11 @@ function Console({
                     (can("runs:read") ? (
                       <AgentNetwork
                         selectedId={route.handoff}
+                        agent={route.agent}
                         canWrite={can("runs:write")}
                         onAgent={openAgent}
                         onRun={openRun}
+                        onAll={() => go({ page: "agent-network" })}
                       />
                     ) : (
                       <Page title={defaultCopy.navigation.network}>
@@ -1207,9 +1300,15 @@ function Console({
                       }
                       suggestions={
                         !thread && me.principal.kind === "user"
-                          ? coordinatorSuggestions(runs, branding.entry_agent, me.principal.subject)
+                          ? coordinatorSuggestions(
+                              runs,
+                              branding.entry_agent,
+                              me.principal.subject,
+                              ownMarks.steps ?? [],
+                            )
                           : undefined
                       }
+                      onDismissSuggestion={({ run }) => dismissStep(run)}
                       onSuggestion={({ thread, action }) => {
                         setSuggestedReply({
                           thread,
@@ -1372,6 +1471,9 @@ function Console({
                       tick={tick}
                       onOpen={openProject}
                       onFork={() => go({ ...route, fork: true })}
+                      zone={prefs.personal?.timezone}
+                      sheet={route.sheet}
+                      onSheet={(sheet) => go({ ...route, sheet }, { replace: true })}
                       onOpenAll={() => go({ page: "projects" })}
                       onOpenThread={openThread}
                       onChanged={() => {
@@ -1409,6 +1511,7 @@ function Console({
                       projects={projects ?? []}
                       can={can}
                       tick={tick}
+                      zone={prefs.personal?.timezone}
                       onSchedule={(name) =>
                         go(name ? { page: "schedules", name } : { page: "automations" })
                       }
@@ -1452,46 +1555,7 @@ function Console({
                   )}
                   {(route.page === "inbox" || route.page === "notifications") &&
                     (can("runs:read") ? (
-                      <NotificationsPage
-                        notifications={canNotify ? notificationDelivery : undefined}
-                        onGo={navigate}
-                        signal={inboxTick}
-                        viewer={shownName}
-                        openId={route.message ?? null}
-                        onSelection={(message) =>
-                          go(
-                            {
-                              page: "notifications",
-                              message: message ?? undefined,
-                              kind: route.kind,
-                              view: route.view,
-                            },
-                            { replace: true },
-                          )
-                        }
-                        kind={route.kind ?? ""}
-                        onKind={(kind) =>
-                          go(
-                            {
-                              page: "notifications",
-                              message: route.message,
-                              kind: kind || undefined,
-                              view: route.view,
-                            },
-                            { replace: true },
-                          )
-                        }
-                        view={route.view ?? "inbox"}
-                        onView={(view) =>
-                          go({
-                            page: "notifications",
-                            kind: route.kind,
-                            view: view === "inbox" ? undefined : view,
-                          })
-                        }
-                        onCounts={setInboxCounts}
-                        onOpen={openSource}
-                      />
+                      mailbox(route)
                     ) : (
                       <Page title={defaultCopy.notifications.title}>
                         <Problem message={defaultCopy.noPermission} />
@@ -1712,6 +1776,9 @@ function Console({
                         canGovern={can("projects:govern")}
                         canLinkSlack={can("clients:write")}
                         builtin={route.name ? builtin.includes(route.name) : false}
+                        builderProtected={
+                          !route.name || !builderProtected || builderProtected.includes(route.name)
+                        }
                         canEval={can("evals:write")}
                         canAlert={can("alerts:write")}
                         canKnowledge={can("knowledge:write")}
@@ -1739,7 +1806,13 @@ function Console({
                         }}
                       />
                     ))}
-                  {route.page === "directory" && <DirectoryPage can={can} />}
+                  {route.page === "directory" && (
+                    <DirectoryPage
+                      can={can}
+                      view={route.view}
+                      onView={(view) => go({ page: "directory", tab: "people", view })}
+                    />
+                  )}
                   {route.page === "files" && (can("runs:read") || can("artifacts:read")) && (
                     <FilesPage
                       route={route}
@@ -1824,10 +1897,13 @@ function Console({
                       agents={agents}
                       canAdmin={can("agents:write")}
                       section={route.section}
+                      index={route.index}
                       onSection={openSettings}
                       onPrefs={setPrefs}
                       onWorkspace={setWorkspace}
                       projects={projectNames}
+                      limitDraft={route.draft}
+                      onAgentsChanged={loadAgents}
                     />
                   )}
                 </>
@@ -1845,6 +1921,23 @@ function Console({
         </main>
         <div id="humagen-inspector-dock" className="humagen-inspector-dock" />
       </div>
+    </Shared>
+  );
+}
+
+/** What every view in the console reads once: agents' profiles, and the reader's marks. */
+function Shared({
+  profiles,
+  marks,
+  children,
+}: {
+  profiles: ContextType<typeof AgentProfiles>;
+  marks: ContextType<typeof SharedMarks>;
+  children: ReactNode;
+}) {
+  return (
+    <AgentProfiles.Provider value={profiles}>
+      <SharedMarks value={marks}>{children}</SharedMarks>
     </AgentProfiles.Provider>
   );
 }

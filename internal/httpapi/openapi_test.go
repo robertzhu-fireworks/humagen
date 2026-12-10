@@ -669,14 +669,14 @@ func TestSpecSchemasHaveTheFieldsTheGoTypesMarshal(t *testing.T) {
 		"Person":        {typ: personView{}},
 		"PersonProject": {typ: personProject{}},
 		"ProjectEntry":  {typ: projects.Entry{}}, "ProjectKindSpec": {typ: projects.KindSpec{}}, "ProjectAccess": {typ: projects.Access{}},
-		"ProjectInheritedOwner": {typ: inheritedOwner{}}, "ProjectMember": {typ: memberView{}}, "ProjectMembers": {typ: projectMembersView{}},
+		"ProjectInheritedOwner": {typ: inheritedOwner{}}, "ProjectMember": {typ: memberView{}}, "ProjectMembers": {typ: projectMembersView{}}, "ProjectOwner": {typ: ownerView{}},
 		"ProjectLimitInput": {typ: projectLimitBody{}, written: true}, "InboxCounts": {typ: inbox.Counts{}},
 		"AnnouncementInput": {typ: struct {
 			Subject  string `json:"subject"`
 			Text     string `json:"text"`
 			Severity string `json:"severity,omitempty"`
 		}{}, written: true},
-		"Settings": {typ: platform.Settings{}}, "RouterSettings": {typ: platform.Router{}}, "Preferences": {typ: prefs.Preferences{}},
+		"Settings": {typ: platform.Settings{}}, "RouterSettings": {typ: platform.Router{}}, "Preferences": {typ: prefs.Preferences{}}, "SuggestionSettings": {typ: platform.Suggestions{}},
 		"ConnectionHealth": {typ: platform.ConnectionHealth{}}, "ConnectionPreset": {typ: platform.ConnectionPreset{}}, "ConnectionAuthorization": {typ: connectionauth.Authorization{}},
 		"ConnectionAuthorizationInput": {typ: platform.ConnectionAuthorizationInput{}, written: true},
 		"ConnectionRegistration":       {typ: connectionauth.Registration{}, written: true},
@@ -684,7 +684,7 @@ func TestSpecSchemasHaveTheFieldsTheGoTypesMarshal(t *testing.T) {
 		"ConnectionCallback": {typ: ConnectionCallback{}, written: true},
 		"ToolCredentials":    {typ: platform.ToolCredentials{}}, "ToolCredential": {typ: platform.ToolCredential{}}, "ToolCredentialInput": {typ: credentials.Input{}, written: true}, "PersonContext": {typ: personctx.Context{}}, "PersonContextInput": {typ: personctx.Input{}, written: true}, "PersonToolServer": {typ: personctx.ToolServer{}}, "RunSettings": {typ: settings.Layer{}}, "RunCeilings": {typ: settings.Ceilings{}}, "RunPreferences": {typ: settings.Preferences{}},
 		"RunFeedback": {typ: shownFeedback{}}, "Attachment": {typ: attachment.Attachment{}},
-		"Schedule": {typ: schedule{}}, "ScheduleView": {typ: scheduleView{}},
+		"Schedule": {typ: schedule{}}, "ScheduleView": {typ: scheduleView{}}, "SchedulePreset": {typ: schedulePreset{}},
 		"InboxNotice": {typ: inboxNotice{}}, "InboxNoticeReply": {typ: platform.SurfaceReply{}}, "InboxFrom": {typ: inbox.From{}}, "InboxSource": {typ: inbox.Source{}},
 		"InboxOutcome": {typ: inbox.Outcome{}}, "InboxLimits": {typ: inbox.Limits{}}, "InboxAlertPart": {typ: inbox.AlertPart{}},
 		"InboxFailurePart": {typ: inbox.FailurePart{}}, "InboxNoteRef": {typ: inbox.NoteRef{}}, "InboxMemoryPart": {typ: inbox.MemoryPart{}},
@@ -1108,6 +1108,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	exerciseBackgroundContract(t, c)
 	exerciseBigQueryContract(t, c)
 	exerciseImagesContract(t, c)
+	exerciseReadinessContract(t, c)
 	sessionContract := exerciseSessionContract(t, c)
 	exerciseBrowserContract(t, c, sessionContract["token"])
 	contractSource(t, f, c, sourceFake)
@@ -1511,6 +1512,8 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	c.call(acme, "PATCH", "/api/threads/{id}/marks", "/api/threads/"+first.str("thread")+"/marks", `{"archived":true,"read":true}`, http.StatusOK)
 	c.call(acme, "POST", "/api/marks/tips", "/api/marks/tips", `{"name":"search"}`, http.StatusOK)
 	c.call(acme, "POST", "/api/marks/tips", "/api/marks/tips", `{"name":"a b"}`, http.StatusBadRequest)
+	c.call(acme, "POST", "/api/marks/steps", "/api/marks/steps", `{"run":"run-1"}`, http.StatusOK)
+	c.call(acme, "POST", "/api/marks/steps", "/api/marks/steps", `{"run":""}`, http.StatusBadRequest)
 	c.call(acme, "POST", "/api/vitals", "/api/vitals", `{"page":"sessions","lcp_ms":812,"screen_change_ms":340,"interactions":3,"slow_interactions_ms":[120],"api_requests":30,"api_ms":900,"api_server_ms":400}`, http.StatusNoContent)
 	c.call(acme, "POST", "/api/vitals", "/api/vitals", `{"page":"sessions","person":"ana"}`, http.StatusBadRequest)
 	c.call(acme, "GET", "/api/threads", "/api/threads?limit=1", "", http.StatusOK)
@@ -1973,8 +1976,12 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 	c.call(acme, "GET", "/api/alerts", "/api/alerts?source=budget", "", http.StatusOK)
 	c.call(acme, "GET", "/api/alerts", "/api/alerts?source="+strings.Repeat("x", 65), "", http.StatusBadRequest)
 	if fired := sliceOf(alertList.field("alerts")); len(fired) > 0 {
-		c.call(acme, "POST", "/api/alerts/{id}/ack", "/api/alerts/"+obj(fired[0])["id"].(string)+"/ack", "", http.StatusOK)
+		id := obj(fired[0])["id"].(string)
+		c.call(acme, "POST", "/api/alerts/{id}/triage", "/api/alerts/"+id+"/triage", `{"verdict":"applied"}`, http.StatusOK)
+		c.call(acme, "POST", "/api/alerts/{id}/triage", "/api/alerts/"+id+"/triage", `{"verdict":"maybe"}`, http.StatusBadRequest)
+		c.call(acme, "POST", "/api/alerts/{id}/ack", "/api/alerts/"+id+"/ack", "", http.StatusOK)
 	}
+	c.call(acme, "POST", "/api/alerts/{id}/triage", "/api/alerts/nope/triage", `{"verdict":"wrong"}`, http.StatusNotFound)
 	c.call(acme, "POST", "/api/alerts/{id}/ack", "/api/alerts/nope/ack", "", http.StatusNotFound)
 
 	link := c.call(acme, "POST", "/api/source-link-rules", "/api/source-link-rules", `{"provider":"github","attribute":"repository","pattern":"urmzd/humagen","project":"~","mode":"auto_link"}`, http.StatusOK)
@@ -3046,6 +3053,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		"/api/sessions/{id}/memory/{note}":                          {"id": sessionContract["id"]},
 		"/api/alerts/{id}":                                          {"id": sessionContract["alert"]},
 		"/api/alerts/{id}/review":                                   {"id": sessionContract["alert"]},
+		"/api/alerts/{id}/triage":                                   {"id": sessionContract["alert"]},
 		"/api/sessions/{id}/messages/{mid}/attachments/{n}":         {"id": sessionContract["review"], "mid": "m-1", "n": "0"},
 		"/api/sessions/{id}/messages/{mid}/attachments/{n}/content": {"id": sessionContract["review"], "mid": "m-1", "n": "0"},
 		"/api/sessions/{id}/messages/{mid}/feedback":                {"id": sessionContract["id"], "mid": sessionContract["run"]},
@@ -3204,7 +3212,7 @@ func TestResponsesMatchTheSpec(t *testing.T) {
 		}
 		if refusesUnknownFields(op) {
 			caller := acme
-			if strings.HasPrefix(op.path, "/api/sessions/") || strings.HasPrefix(op.path, "/api/messages/") || op.path == "/api/alerts/{id}" {
+			if strings.HasPrefix(op.path, "/api/sessions/") || strings.HasPrefix(op.path, "/api/messages/") || op.path == "/api/alerts/{id}" || op.path == "/api/alerts/{id}/triage" {
 				caller = sessionContract["token"]
 			}
 			if strings.HasPrefix(op.path, "/api/me/memory") || strings.HasPrefix(op.path, "/api/agent-setups/") || strings.HasSuffix(op.path, "/skill-draft") || strings.HasSuffix(op.path, "/decision-memory") {

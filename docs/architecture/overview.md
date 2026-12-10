@@ -223,8 +223,10 @@ What is left is read from the calls already counted, and the model call that
 asked may not be counted yet, so the other half holds room for it; everything
 is trued up when the call settles. A caller with nothing left is refused. A
 stop at a limit that could not be requested is asked again at the run's next
-counted call. Housekeeping runs are never refused or stopped,
-and what they spend is still counted.
+counted call. Housekeeping runs are never refused or stopped once started,
+and what they spend is still counted. A housekeeping job is held before it
+starts at a spend or token limit, or at the workspace's daily housekeeping
+ceiling (`workspace.housekeeping`), and does without its model.
 
 ### Approving a run at a limit
 
@@ -586,6 +588,164 @@ Admission and spend are counted in the shared store on Postgres (see [Storage](#
 | The journal keeps 100,000 events per tenant, each twice (by time and by run), and a query looks at most at 10,000 | A retained event store |
 
 ## Status
+
+- Workspace maintenance raises suggestions: Low alerts of kind `suggestion`,
+  with no session, for the people who can act (RFC 0019, slice 1). Its one
+  kind, `agent.flagged`, counts an agent's rated-down answers and the
+  answers on its current revision that failed their online checks in 7
+  days, of the runs the recipient may read. It is for the agent's manager,
+  else `role:admin`, and opens Agent > Evals. A pass runs in the background
+  after a rating with a reason, a failed check and a decided candidate, and
+  on the leader every 15 minutes. It caps 3 open for each recipient and 20
+  in a workspace, expires after 28 days, and resolves what has no cause.
+  Dismissals are kept per key in `pkg/alerts`, at most 500 a workspace for
+  90 days. Only recipients list, change and acknowledge a suggestion, and it
+  never counts in the badge. `workspace.suggestions` turns kinds off. The
+  entry agent's hints name a missing Store package for a message that
+  strongly matches it. Tested in `pkg/alerts`, `internal/platform` and
+  `internal/httpapi`. [Suggestions](../reference/spec.md#suggestions)
+- Day one tells the truth, backend (RFC 0019, slice 2). `GET /api/me` says
+  whether the workspace's agents can answer before anyone sends a message
+  (`ready: {ok, cause}`, any signed-in caller): `no_provider` when the entry
+  agent's model chain runs on no provider that is set up and on,
+  `key_unreadable` when no provider it would run on has a key that can be
+  read (a workspace's own key, or `Extensions.Keys` for a declared one), and
+  `sandbox_down` when the sandbox's `Check` fails (a Docker CLI that could
+  not be found, or a daemon that does not answer). Key and sandbox checks
+  run a program at most every 30 seconds and call no provider
+  (`internal/platform/readiness.go`). `POST /api/me/tell-admin`
+  (`runs:read`) raises one Normal alert of kind `workspace` to `role:admin`,
+  at most once a day for each person, and resolves it once agents can
+  answer. Health gains a Sandbox row, and a store or bus in memory reads
+  Degraded, Lost on restart. `humagenctl start` on loopback takes
+  `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `GOOGLE_API_KEY` as references
+  the workspace's model providers may name (`key_refs` on
+  `GET /api/model-providers`), declares the first one set when no file
+  declares a model, and seeds every first run with the one alert rule and
+  no project; `humagenctl setup` says first whether Docker answers and which
+  key is set. Tested in `internal/platform` (`readiness_test.go`),
+  `internal/httpapi` (`readiness_test.go`, and the contract) and
+  `internal/app` (`first_run_test.go`). The console says it on Home and
+  lists what is left in Workspace settings > Set up (DES-154).
+- Reach the person, backend (RFC 0019, slice 3). A new person starts on
+  Urgent Immediately, Normal Digest and Low Off, with approvals and
+  questions Immediately (`prefs.DefaultPersonal`); preferences saved before
+  keep what they say. `PUT /api/preferences` takes `browser_timezone`,
+  saved once while the person has set no zone (`timezone_set`). A person
+  signed in with no role is kept waiting outside the directory, at most 50
+  a workspace for 30 days (`pkg/people`, `people.waiting`), and
+  `GET /api/people?view=waiting` (`people:read`) lists them with the groups
+  the policy grants each role. Under primary sign-in no group grants a
+  role, so setup does not ask for an admin group: a grant names the person
+  ID the list shows. Tested in `pkg/prefs`, `pkg/people`,
+  `internal/platform` and `internal/httpapi`. The console reads deliveries
+  on every page and shows them as browser notifications when a person turns
+  those on, saves the browser's zone at first sign-in, and adds Alerts >
+  Updates and People's Waiting tab (DES-155).
+- Crew hygiene, backend (RFC 0019, slice 4). The approval agent, the skill
+  runner and the housekeeper are platform roles (`platform_roles.go`):
+  `GET /api/agents` marks each agent's `jobs` (`coordinator`, `approval`,
+  `housekeeper`, `skill_runner`, `specialist`, `custom`), and a schedule, a
+  session handoff, an agent call, a client's default agent, a GitHub rule
+  and a repository's agent refuse one with 400 and a plain reason. The
+  housekeeper ships in `humagen/system` beside the approval agent, on
+  `claude-haiku-5-5`, then `gpt-5-mini`, then `gemini-flash-latest`, at low
+  effort, with no tools and assigned to nothing; the entry agent's package
+  hash is unchanged, which a test pins. Every housekeeping run is offered
+  no tools. Session naming is counted in the usage ledger, and every
+  housekeeping job's runs and spend are kept by UTC day
+  (`housekeeping.go`). `workspace.housekeeping` (2,000 runs and $5 a day by
+  default) and the workspace's spend and token limits hold naming, notes,
+  summaries and approval decisions, each falling back without its model.
+  `GET /api/usage` gains `housekeeping` by job for 7 days, and a session's
+  view gains `coordinator`, the agent that answers it and where that is
+  set. Workspace maintenance gains `agent.unused` and `agent.no_manager`,
+  and raises Normal workspace alerts that resolve themselves: a schedule
+  whose last 3 runs failed, a housekeeping job that keeps failing, a day
+  whose housekeeping ceiling held a job (once that UTC day), automatic
+  review paused, and automatic review on while its reviewer is
+  not installed. Tested in `pkg/spec`, `internal/platform`,
+  `internal/httpapi` and `internal/app`. Not built: setting the ceiling in
+  Workspace settings > Limits (`billing:write`), and the console's Agents
+  table, job tags, Who coordinates and Agent assignments' job lines, which
+  are the console's step.
+- The project week, backend (RFC 0019, slice 5, part A). Workspace
+  maintenance gains `project.weekly_update`: a project 2 people had 5
+  sessions in over 14 days, with no schedule filed in it, is suggested to
+  its owners (the nearest project on its chain that names owners who may
+  read alerts and write schedules, else `role:admin`). Only sessions a
+  person asked for in the project itself count, none in a private
+  conversation or a restricted channel, read from the pass's one read of
+  the runs; the root and Personal projects are never suggested. Its action
+  is `/projects/<name>?sheet=scheduled`, and filing a schedule in the
+  project starts a pass that resolves it. `GET /api/schedules` gains
+  `presets`, each a whole schedule of the entry agent that
+  `POST /api/schedules` takes as it is (`schedule_presets.go`): with
+  `project`, that project's Weekly Update (Mondays at a minute past 08:00
+  its name decides, the prompt in the server asking `project_changes` for a
+  headline, what changed, what is open and what needs a decision, or NONE,
+  `deliver: project`); without, the caller's Weekly Brief (`runs_summary`
+  and `list_alerts`, `deliver: inbox`, so it lands in their Updates). A
+  preset is left out once made, and for anyone who may not make it. A
+  schedule gains `agent_posts: review`, which holds what it posts in its
+  project as a draft for the owners whatever the project says; run now
+  carries it, and an edit that leaves it out keeps it. Tested in
+  `internal/platform` (`workspace_maintenance_weekly_test.go`,
+  `schedule_presets_test.go`, `schedule_presets_internal_test.go`) and
+  `internal/httpapi` (`schedule_presets_test.go`, and the contract). The
+  console offers each with one press, Weekly Update in a project's
+  Scheduled sheet and Start a Weekly Brief on an empty Automations, made
+  only on Create Schedule, and opens `?sheet=scheduled` as that sheet
+  (DES-157).
+- The project week and projects, backend (RFC 0019, slice 5, part B). A
+  schedule takes `timezone`, an IANA name, and its cron is read in that
+  zone. A new schedule that names none takes its creator's saved zone, else
+  UTC. An edit that names none keeps the schedule's zone. The clock runs one
+  SDK cron connector for each zone, all driven from one read of the store
+  each second (`internal/platform/schedule_clock.go`). A view's `next` is
+  read in the zone and given in UTC. The schedule tools say the cron in the
+  schedule's zone and take `timezone`. `project_changes` opens with Open
+  work: assignments not yet settled and next actions nobody has started, in
+  the subtree, at most 50 rows. It leaves out private conversations and
+  restricted channels. `POST /api/projects` takes `visibility: private`,
+  which makes the creator its one owner. A project made from a template
+  gets the template's instructions, channels and skills, as before. A new
+  member entry may name a person by `@handle`, email address or name, and
+  is kept by subject. A name two people go by is 400. The members answer
+  adds `owners`. Tested in `internal/platform`
+  (`schedule_clock_internal_test.go`, `project_open_work_test.go`,
+  `projects_members_test.go`) and `internal/httpapi`
+  (`schedule_zones_test.go`, `project_people_test.go`, and the contract).
+  Not built: zones for the platform file's schedules and for assignments,
+  which stay UTC. The console's schedule form shows the zone, the person's
+  saved zone at first, and the runs a day, with Weekdays at 9:00 first among
+  its quick picks and Every minute last (DES-157). Start From, Private in
+  the composer's New Project and the name picker are built in the console
+  (DES-162).
+- Learning, backend and console (RFC 0019, slice 6). Three dismissals of one
+  suggestion kind by one person in 90 days mute that kind for them
+  (`muted_suggestions` in their preferences, at most 16). A muted kind is
+  neither raised for nor listed to that person, and turning it on again
+  counts only dismissals after that (`unmute_suggestions` names only the
+  kinds turned on, so a kind muted meanwhile stays muted). The Undo notice
+  says once that the kind is muted, and only for a kind that dismissal
+  muted, and Your settings > Notifications lists muted kinds with Turn On. A next step on Home is dismissed from its ⋯, kept in the
+  person's marks by the run that proposed it (`POST /api/marks/steps`, at
+  most 50). `record_outcome` takes up to 8 `next_actions`, one line each,
+  which a project's Action items lists as Proposed and starts one at a time.
+  The triage under an alert's row offers Use This Priority and Not Right
+  (`POST /api/alerts/{id}/triage`, `alerts:write`); Not Right on an agent's
+  triage records feedback for that agent. Tested in `pkg/alerts`,
+  `pkg/prefs`, `pkg/marks`, `pkg/runs`, `internal/platform`
+  (`workspace_maintenance_test.go`, `project_open_work_test.go`),
+  `internal/httpapi` (and the contract), and the
+  console (`suggestions`, `reach`, `home`, `project-action-items` and
+  `alert-triage` DOM tests). Not built: muting for roles, and a console
+  list of a person's dismissed next steps.
+- Project files for project runs: not built. Files keeps a project's own
+  files (`scope=project-files`) and the project page lists them (DES-162),
+  but a run filed in the project cannot read them: `saved_file_context`
+  reads the asking person's My Files only.
 
 Private coding sessions can open draft GitHub pull requests from a selected
 checkout. The platform checks the linked requester and repository grant. The
@@ -1177,7 +1337,7 @@ routes too long for a table column. Each is followed by its state.
   - Built. Kept with `-state=postgres`, paused or not. A clock occurrence runs the agent its schedule names, tested through the cron connector's own tick (`TestAClockTickStartsARunOfTheSchedulesAgent`); one that cannot start a run is logged as an error and tells nobody else.
 - Each scheduled run is a session in its project (`internal/platform/schedule_sessions.go`): once admitted, a cron occurrence or a run-now opens a session keyed (`schedule://<name>`, its agent, the occurrence), filed in the schedule's project, read by the project's readers and belonging to who wrote what the schedule runs; the same occurrence again finds the same session, a refused one leaves none, and a thread the tag names is never believed. `GET /api/sessions?parent=schedule://<name>` lists a schedule's runs, `?project=~` is the workspace itself, and `GET /api/schedules?project=` lists the schedules filed in one project. A project's view says its `visibility` (private, shared or workspace)
   - Built, tested (`TestEachScheduledRunIsASessionInItsProject`, `TestAScheduledRunNamesNoThreadOfItsOwnAndARefusalLeavesNoSession`, `TestVisibilitySaysHowWidelyAProjectIsRead`, the routes in the contract test). A session that cannot be opened leaves the run its own conversation, as before, and logs why
-- Editing a schedule (`PUT /api/schedules/{name}`): expression, agent, text, project and a description, keeping its pause state, creator and history. The edit is checked in full before it replaces anything, and an edited schedule starts afresh rather than catching up on its new expression
+- Editing a schedule (`PUT /api/schedules/{name}`): expression, agent, text, project, a description and its time zone, keeping its pause state, creator and history. An edit that names no zone keeps the schedule's. The edit is checked in full before it replaces anything, and an edited schedule starts afresh rather than catching up on its new expression
   - Built, tested
 - `pkg/journal`: event log, query, run traces
   - Built, 100,000 events per tenant. Read and written per request: an event is kept by time and by run, once by run and sequence, and nothing is written behind
@@ -1190,7 +1350,7 @@ routes too long for a table column. Each is followed by its state.
 - Background work (`pkg/background`, `internal/platform/background.go`): run tools `notify`, `watch_start`, `goal_start`, `task_start`, `background_list` and `background_stop`, which every agent has on a turn it takes for a person, without its definition naming them (`withBackgroundTools`). Each kind is a loop of runs of the same agent for the same person: a watch checks every interval in its own private session until an answer is not NONE; a goal takes turns in the session that set it until GOAL MET or GOAL BLOCKED; a task is one run in its own private session. A run's end settles it, the leader sweeps every 30s, and the person gets one inbox message when it ends on its own. Bounded per kind, 20 per person and 500 per workspace.
   The owner needs standing `runs:write` in the workspace policy and project access to create background work or start another turn. If the workspace permission is revoked, the next attempt ends the task before a run is admitted.
   - Built, tested on the in-memory store and the offline model (`TestWatchChecksInTheBackgroundAndTellsThePerson`, `TestGoalKeepsTakingTurnsInItsSession`, `TestTaskRunsInItsOwnSessionAndTellsThePerson`, `TestBackgroundStopAndBounds`, `TestNotify`). The console lists and stops a session's own in that session's Details (its Background section), over `GET /api/me/background` and `POST /api/me/background/{id}/stop`. A person a Slack client maps is also told in Slack: a reply in the app's Slack thread that asked, else a direct message (`TestBackgroundWorkAskedInSlackRepliesInTheThread`, `apps/slack/src/dm.test.tsx`). Live providers and a live Slack workspace unverified. See [background work](../guides/background.md#how-it-reaches-people)
-- Schedules from a conversation (`internal/platform/schedule_tools.go`): run tools `create_schedule`, `update_schedule`, `pause_schedule`, `resume_schedule` and `run_schedule`, the API's own schedule operations served in-process through their routes as the person the run acts for. A schedule is filed in the conversation's project and owned by that person; only that project's schedules are reached; `post: here` delivers to the conversation's Slack channel. Every call is asked of the person whatever the action policy allows, with a specific card ("Create a schedule: plaud-new, every 15 minutes, posts in this Slack channel (C0PLAUD) only when something fires", "Run plaud-new once now") whose fields (`packages/adapter/src/schedule.ts`) say what it checks, how often, the agent, where it posts and the next run. The tool answers with `next_run` in UTC
+- Schedules from a conversation (`internal/platform/schedule_tools.go`): run tools `create_schedule`, `update_schedule`, `pause_schedule`, `resume_schedule` and `run_schedule`, the API's own schedule operations served in-process through their routes as the person the run acts for. A schedule is filed in the conversation's project and owned by that person; only that project's schedules are reached; `post: here` delivers to the conversation's Slack channel. Every call is asked of the person whatever the action policy allows, with a specific card ("Create a schedule: plaud-new, every 15 minutes, posts in this Slack channel (C0PLAUD) only when something fires", "Run plaud-new once now") whose fields (`packages/adapter/src/schedule.ts`) say what it checks, how often, the agent, where it posts and the next run. The tool answers with `next_run` in UTC, and `say` gives it in the schedule's time zone, the person's own unless the call names `timezone`
   - Built, tested on the in-memory store and the offline model, through the real API routes (`TestAnAgentSchedulesWorkForThePersonItWorksFor`, `TestEveryScheduleCallIsAskedOfThePerson`, `TestScheduleToolsRefuseRunsThatActForNoPerson`, `TestHereIsTheConversationsSlackChannel`, `TestCronInWords`; adapter `schedule.test.ts`). Live providers and the Slack card against Slack's validator unverified. See [schedules from a conversation](../guides/schedules-from-a-conversation.md)
 - Configurable alert rules: replace (`PUT /api/alert-rules/{name}`), description, pause, project scope beside agent scope, a cooldown, a `spend` kind over a window in micro-USD, and `notify`, which addresses the inbox message to subjects and `role:<name>` entries among the people who may read alerts
   - Built, tested. Notify names people by subject, not by email
@@ -1486,7 +1646,7 @@ routes too long for a table column. Each is followed by its state.
   - Built: encrypted actor-bound OAuth with PKCE, public discovery, DCR or issuer-bound registered clients, rotating refresh leases and exact API audiences. Native Drive/Slack/BigQuery consent remains separate from MCP. Connections projects actual scopes, visible configured uses and persisted access observations. Confirmed credential rejection requires reconnect and raises owner attention. Offline boundary/race/DOM tests cover these paths; live provider consent remains unverified. See [Connections](../reference/connections.md).
 - Schedule delivery: where a scheduled run's answer goes, set as `deliver` on the schedule and pinned on each run it raises
   - Built for `deliver: inbox` and `deliver: project`. Inbox: a completed run's answer is sent to the schedule's creator as a result only they see, from the clock or a person's run now (`TestAScheduledAnswerReachesItsCreator`). Project: see the recaps row. An answer of NONE sends nothing. A run now that acted for the person who pressed it, and whose answer may hold what their own credentials reached, is delivered to them alone, never posted, held for the owners or sent to someone else who created the schedule (`TestAScheduledAnswerThatMayHoldAPersonsCredentialIsTheirsAlone`). Slack, email or another system: not built, needs connections
-- Scheduled agents in projects (recaps): a schedule with `deliver: project` posts each answer in its project as an announcement from the agent, the first line its subject and the run linked; `agent_posts` (`publish` or `review`, review by default at the workspace and in company projects) holds it instead as a draft addressed to the project's owners, who publish it (posted from the agent, recording who approved it) or discard it. `project_changes(days)` reads the run's own project and the projects below it (runs by agent and project, threads started and settled, announcements, files published, notes kept, schedules created or changed, the projects' own record changes; 50 rows a section, 32 KB in all), and `runs_summary(project)` counts a subtree; both are granted to `humagen-analyst`. File-managed schedules (`projects[].schedules`, `agent_posts`), the project's Schedules tab and Add Weekly Recap
+- Scheduled agents in projects (recaps): a schedule with `deliver: project` posts each answer in its project as an announcement from the agent, the first line its subject and the run linked; `agent_posts` (`publish` or `review`, review by default at the workspace and in company projects) holds it instead as a draft addressed to the project's owners, who publish it (posted from the agent, recording who approved it) or discard it. `project_changes(days)` reads the run's own project and the projects below it (the work open now first, then runs by agent and project, threads started and settled, announcements, files published, notes kept, schedules created or changed, the projects' own record changes; 50 rows a section, 32 KB in all), and `runs_summary(project)` counts a subtree; both are granted to `humagen-analyst`. File-managed schedules (`projects[].schedules`, `agent_posts`), the project's Schedules tab and Add Weekly Recap
   - Built, tested: a team project's post reaches exactly its members, NONE posts nothing, a draft is shown only to an owner and a member cannot publish it, publishing twice posts once, a post past 20 a day or 20 open drafts goes to the schedule's creator saying why (`TestARecapIsPostedInItsProject`, `TestAReviewedPostWaitsForAnOwner`, `TestARecapPastTheDailyLimitReachesItsCreator`), `project_changes` reads only its subtree and names an agent whose home changed only when everyone the recap reaches may read it (`TestARecapNamesOnlyTheAgentsEveryoneItReachesMayRead`), and names each person by what the platform calls them, never by a subject that holds an address (`TestARecapNamesPeopleAndNeverAnAddress`), a file schedule is the file's (409 on a change or delete through the API, released when it leaves the file, its agent available in its project or the start fails). A schedule in the file cannot deliver to an inbox: it has no creator. A recap at the workspace has no `project_changes`, which needs a project
 - Call tool inside the sandbox
   - Not built. Calls are made through the API

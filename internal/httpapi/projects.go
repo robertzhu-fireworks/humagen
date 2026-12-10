@@ -813,11 +813,13 @@ func (s *Server) projectActionItems(w http.ResponseWriter, r *http.Request, who 
 func (s *Server) startProjectAction(w http.ResponseWriter, r *http.Request, who auth.Principal) {
 	var body struct {
 		Agent string `json:"agent"`
+		// Item names which of the run's action items; empty is its next action.
+		Item string `json:"item"`
 	}
 	if !decode(w, r, &body) {
 		return
 	}
-	item, err := s.P.StartProjectAction(r.Context(), who, r.PathValue("name"), r.PathValue("run"), body.Agent)
+	item, err := s.P.StartProjectAction(r.Context(), who, r.PathValue("name"), r.PathValue("run"), body.Item, body.Agent)
 	if err != nil {
 		s.problem(w, err)
 		return

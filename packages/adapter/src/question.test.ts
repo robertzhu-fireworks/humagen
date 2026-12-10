@@ -151,6 +151,13 @@ test("a click on a question asks for the answer it means, on the run and in the 
   });
   assert.deepEqual(answerOfAction(click(ActionId.approve, "r1", "q-a")), { run: "r1", question: "q-a", body: { action: "approve" } });
   assert.deepEqual(answerOfAction(click(ActionId.deny, "r1", "q-a")), { run: "r1", question: "q-a", body: { action: "deny" } });
+  // A Decline may carry what to do instead, which the agent reads with the denial; blank words carry none.
+  assert.deepEqual(answerOfAction(click(ActionId.deny, "r1", "q-a", { text: " Draft it in the doc instead " })), {
+    run: "r1",
+    question: "q-a",
+    body: { action: "deny", note: "Draft it in the doc instead" },
+  });
+  assert.deepEqual(answerOfAction(click(ActionId.deny, "r1", "q-a", { text: "  " })), { run: "r1", question: "q-a", body: { action: "deny" } });
   assert.deepEqual(answerOfAction(click(ActionId.clarify, "r1", "q-c", { option: "red" })), {
     run: "r1",
     question: "q-c",

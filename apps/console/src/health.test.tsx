@@ -68,3 +68,30 @@ test("a deployment with no model provider reads as an outage", () => {
   assert.match(html, /None set up, so agents cannot answer\./);
   assert.match(html, /0% working over the last 1 check/);
 });
+
+test("Health names the sandbox, and a store kept in memory says it is lost on restart", () => {
+  const html = renderToStaticMarkup(
+    <HealthView
+      report={{
+        status: "degraded",
+        checked_at: at(0),
+        components: [
+          comp({ id: "stores", name: "Stores", status: "degraded", detail: "Lost on restart" }),
+          comp({ id: "bus", name: "Event bus", status: "degraded", detail: "Lost on restart" }),
+          comp({
+            id: "sandbox",
+            name: "Sandbox",
+            status: "degraded",
+            detail: "Not isolated: tools run on this host",
+          }),
+        ],
+      }}
+    />,
+  );
+  // Degraded is not said to be slow: a store lost on restart is not slow.
+  assert.match(html, /Some systems need attention/);
+  assert.doesNotMatch(html, /slow/);
+  assert.match(html, /Sandbox/);
+  assert.match(html, /Not isolated: tools run on this host/);
+  assert.equal(html.match(/Lost on restart/g)?.length, 2);
+});

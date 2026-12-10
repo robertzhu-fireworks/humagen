@@ -140,6 +140,10 @@ export const defaultCopy = {
     },
     follow: (what: string) => `App default (${what})`,
     noAgent: "No agent",
+    /** Automatic review is on, and the store package of the agent that reviews is not installed. */
+    notInstalled: (pkg: string) => `${pkg} not installed`,
+    /** Opens that package in the Store, where Install adds it. */
+    install: (pkg: string) => `Install ${pkg}`,
     readable: "Readable",
     ownRuns: "Own runs only",
     preview: {
@@ -653,6 +657,37 @@ export const defaultCopy = {
     failed: "Operational state could not be read. Retry to refresh it.",
     manager: (name: string) => `Manager: ${name}`,
     lastRun: "Open Last Run",
+    /** Opens the agent network at this agent's handoffs. */
+    handoffs: "Open Handoffs",
+    /** The Agents table (RFC 0019): each agent's job, health, last day and manager. */
+    table: {
+      agent: "Agent",
+      health: "Health",
+      day: "Last 24h",
+      manager: "Manager",
+      /** An agent's job, a Tag beside its name. The workspace's own agents carry none. */
+      jobs: {
+        coordinator: "Coordinator",
+        approval: "Approval",
+        housekeeper: "Housekeeper",
+        skill_runner: "Skill runner",
+        specialist: "Specialist",
+      },
+      /** Answers rated down with a reason that wait on Agent > Evals. */
+      flagged: (n: number, more = false) => `${n}${more ? "+" : ""} flagged`,
+      /** Health that could not be read, which is never healthy. */
+      unknown: "Unknown",
+      runs: (n: number) => (n === 1 ? "1 run" : `${n} runs`),
+      succeeded: (percent: number) => `${percent}% succeeded`,
+      working: (n: number) => `${n} working`,
+      waiting: (n: number) => `${n} waiting`,
+      /** No run in the last day: when it last ran, in words. */
+      lastRan: (when: string) => `Last ran ${when}`,
+      noRuns: "No runs",
+      noManager: "None",
+      empty: "No agents yet",
+      noMatch: (query: string) => `No agent matches “${query}”.`,
+    },
     states: {
       ready: "Ready",
       working: "Working",
@@ -846,7 +881,13 @@ export const defaultCopy = {
         "architect-reviewer": "Architecture review",
         "qa-reviewer": "QA review",
         "skill-runner": "Skills",
+        housekeeper: "Housekeeping",
       },
+      /** The row under a job a switch turned on: which agent does it. */
+      agentFor: (job: string) => `${job} agent`,
+      /** What a job started and spent over the last 7 days (RFC 0019). */
+      week: (runs: number, spend: string) =>
+        `${runs} ${runs === 1 ? "run" : "runs"} and ${spend} in the last 7 days.`,
       requirements: "Agent requirements",
       requireInstructions: "Require agent instructions",
       requiredTools: "Required tool names",
@@ -858,7 +899,8 @@ export const defaultCopy = {
       naming: {
         label: "Session naming",
         hint: "Names a session after its first turn.",
-        none: "No agent",
+        /** Every session is named on small models when no agent is chosen. */
+        none: "Automatic",
       },
       memory: { label: "Memory", hint: "Proposes notes after a turn.", none: "No agent" },
       triage: {
@@ -1365,6 +1407,25 @@ export const defaultCopy = {
     search: "Search",
     jump: "Jump to Project",
     appearance: "Appearance",
+    /**
+     * One name for each place. The sidebar, a hub's tabs, settings, search and
+     * the browser tab all read these, so a place is called the same everywhere.
+     */
+    sessions: "Sessions",
+    alerts: "Alerts",
+    automations: "Automations",
+    files: "Files",
+    apps: "Apps",
+    plugins: "Plugins",
+    workspace: "Workspace",
+    limits: "Limits",
+    yourSettings: "Your settings",
+    workspaceSettings: "Workspace settings",
+    /** On a phone, the way back from a settings page to the list of them. */
+    settings: "Settings",
+    newSession: "New Session",
+    newAgent: "New Agent",
+    shortcuts: "Keyboard Shortcuts",
   },
   attachedFilesPrompt: "Please review the attached files.",
 
@@ -1825,6 +1886,9 @@ export const defaultCopy = {
     networkHint:
       "Recorded handoffs between agents you can read. Every count uses the same read rules as its contracts.",
     networkEmpty: "No handoffs are recorded between visible agents yet.",
+    /** The network narrowed to one agent's handoffs, and the way back to every agent's. */
+    networkOf: (agent: string) => `Handoffs of ${agent}`,
+    networkAll: "Show All Handoffs",
     from: "From",
     to: "To",
     volume: "Handoffs",
@@ -2111,16 +2175,54 @@ export const defaultCopy = {
     result: (projects: number, agents: number, memory: number) =>
       `${projects} projects, ${agents} agents and ${memory} confirmed memories`,
   },
+  /** The list of keys that ? opens (ShortcutHelp.tsx). Every key in it is one the console handles (shortcuts.ts). */
+  keyboardShortcuts: {
+    title: "Keyboard shortcuts",
+    close: "Close keyboard shortcuts",
+    scopes: {
+      anywhere: "Anywhere",
+      search: "In search",
+      composer: "In the composer",
+      editor: "In a file editor",
+    },
+    labels: {
+      search: "Search",
+      shortcuts: "Show keyboard shortcuts",
+      move: "Move through results",
+      open: "Open the result",
+      dismiss: "Close",
+      send: "Send",
+      newLine: "Add a line",
+      sendNow: "Send now, stopping what runs",
+      plus: "Open the + menu",
+      save: "Save the file",
+      find: "Find in the file",
+    },
+    /** A key as it is printed, the Mac's sign on a Mac and its name elsewhere. */
+    keys: {
+      mod: (mac: boolean) => (mac ? "⌘" : "Ctrl"),
+      shift: (mac: boolean) => (mac ? "⇧" : "Shift"),
+      enter: (mac: boolean) => (mac ? "↵" : "Enter"),
+      escape: "Esc",
+      up: "↑",
+      down: "↓",
+    },
+  },
   projectSwitcher: {
     title: "Search Workspace",
     search: "Search your workspace",
-    hint: "Search conversations, messages, projects, agents, files and sources",
+    hint: "Search pages, actions, sessions, messages, projects, agents, files and sources",
     kinds: "Search in",
     all: "All",
     projects: "Projects",
     agents: "Agents",
-    conversations: "Conversations",
+    /** Sessions, by the name the sidebar gives them. */
+    conversations: "Sessions",
     messages: "Messages",
+    /** The places the person may open, found by their names. */
+    goTo: "Go to",
+    /** What the person may do from search, each with its keys when it has some. */
+    actions: "Actions",
     files: "Files",
     sources: "Sources",
     results: "Search results",
@@ -2137,6 +2239,8 @@ export const defaultCopy = {
   },
   conversation: {
     overview: "Overview",
+    /** The project a session is filed in, opened from its header; on a phone, from its menu. */
+    openProject: "Open Project",
     activeRuns: {
       label: "Active runs",
       decisions: "Needs your input",
@@ -2938,7 +3042,15 @@ export const defaultCopy = {
     privateDefault: "New conversations start private. Sharing requires an audience review.",
     priorities: { urgent: "Urgent alerts", normal: "Normal alerts", low: "Low-priority alerts" },
     priorityHint:
-      "Choose delivery by alert priority. Unset priorities stay off. Quiet hours apply to delivery; alerts remain in the alert center.",
+      "Choose how alerts by priority, approvals and questions reach you. Quiet hours apply to delivery; alerts remain in the alert center.",
+    /** Shown by this browser while Humagen is in the background. Kept on this device, not with the preferences. */
+    browser: "Browser notifications",
+    browserHint:
+      "Show a notification on this device when an update reaches you while Humagen is in the background.",
+    browserBlocked: "This browser blocks notifications from this site. Allow them in its settings.",
+    browserUnsupported: "This browser cannot show notifications.",
+    /** A browser notification's text: the one update, or how many a digest holds. */
+    browserUpdates: (n: number) => `${n} updates`,
     events: {
       approval: "Approvals",
       clarification: "Questions",
@@ -3134,7 +3246,8 @@ export const defaultCopy = {
     status: { operational: "Operational", degraded: "Degraded", down: "Down" },
     banner: {
       operational: "All systems operational",
-      degraded: "Some systems are slow",
+      // Degraded is slow, or a store kept in memory that is lost on restart, or tools on this host.
+      degraded: "Some systems need attention",
       down: "Some systems are down",
     },
     checked: (time: string) => `Checked at ${time}`,
@@ -3375,6 +3488,60 @@ export const defaultCopy = {
     loadFailed: "The feedback could not be read.",
     acceptFailed: "The question could not be added to the suite.",
     dismissFailed: "The feedback could not be dismissed.",
+    /**
+     * Draft a Fix, at the right of the From feedback heading: the person's own
+     * message to the entry agent in the agent's manage session, which asks for
+     * a fix in four steps (RFC 0019). It names the agent by its handle in code,
+     * as the builder's tools take it, and never with an @, which would hand
+     * the message to that agent.
+     */
+    draftFix: "Draft a Fix",
+    drafting: "Opening…",
+    draftFailed: "The fix could not be started. Try again.",
+    brief: (agent: string) =>
+      [
+        `Draft a fix for \`${agent}\` from the feedback on its answers.`,
+        "",
+        "1. Read the feedback with `read_agent_evals`, and name the pattern in one or two sentences.",
+        "2. If the agent has no suite, write cases with explicit checks with `write_eval_suite`.",
+        "3. Preview one change with `preview_agent_change`, and show the change card.",
+        "4. Apply it only after approval.",
+      ].join("\n"),
+  },
+  /**
+   * A suggestion (RFC 0019): a Low alert that workspace maintenance raises for
+   * the people who can act on it, listed in Alerts under the source
+   * Suggestion. Its button opens the page that does the job, and its check
+   * mark dismisses it, which the next pass keeps.
+   */
+  suggestions: {
+    /** A suggestion's button, by its kind. A kind added later adds its row here. */
+    buttons: {
+      "agent.flagged": "Review Feedback",
+      "agent.unused": "Review Agent",
+      "agent.no_manager": "Assign Manager",
+      "project.weekly_update": "Add Weekly Update",
+    } as Record<string, string>,
+    /** The button of a kind this console does not know yet. */
+    open: "Open",
+    /** The row's check mark, which reads Dismiss on every screen, phones too. */
+    dismiss: "Dismiss",
+    /** In the row's ⋯: it opens again in a week. */
+    snoozeWeek: "Snooze a Week",
+    /** Each kind by what it is about, plural, for muting. A kind added later adds its row here. */
+    kinds: {
+      "agent.flagged": "Flagged answers",
+      "agent.unused": "Unused agents",
+      "agent.no_manager": "Agents with no manager",
+      "project.weekly_update": "Weekly update ideas",
+    } as Record<string, string>,
+    /** Said once, beside Undo, by the dismissal that muted a kind. */
+    muted: (kinds: string) =>
+      `You dismissed three of these, so ${kinds} are muted. Turn them on again in Notifications.`,
+    /** Notifications: the muted kinds, each with Turn On. */
+    mutedTitle: "Muted suggestions",
+    turnOn: "Turn On",
+    turnOnFailed: "That kind could not be turned on. Try again.",
   },
   agentHealth: {
     label: "Agent health",
@@ -3718,7 +3885,6 @@ export const defaultCopy = {
     emptyOpen: "You're all caught up",
     emptyOpenHint: "Nothing is waiting on you. New approvals, alerts and artifacts land here.",
     pick: "Select a notification",
-    shortcuts: "j/k to navigate | e to hide | u to mark unread",
     pickHint: "Decisions come first, then updates.",
     back: "Back",
     needsYou: "Needs you",
@@ -3752,6 +3918,11 @@ export const defaultCopy = {
    * or done. The API and the address keep open, snoozed and resolved.
    */
   attention: {
+    /**
+     * The Alerts page's tabs: what waits on the reader, the mailbox of results,
+     * files and mentions (its unread count stays on its tab), and the rules.
+     */
+    tabs: { label: "Alerts sections", open: "Alerts", updates: "Updates", watching: "Watching" },
     stateLabel: "Alert state",
     states: { open: "Waiting", snoozed: "Snoozed", resolved: "Done" } as Record<
       "open" | "snoozed" | "resolved",
@@ -3829,6 +4000,13 @@ export const defaultCopy = {
       settingDescription:
         "When an alert opens, this agent is asked for a probable cause, a severity, a next step and related alerts. It only suggests: it never resolves or changes an alert. With none, the rules suggest them.",
       none: "None, the rules suggest",
+      /** Sets the alert's priority to the one the triage's severity suggests. */
+      usePriority: "Use This Priority",
+      /** Says the triage is wrong; an agent's waits in its Evals review. */
+      notRight: "Not Right",
+      applied: (priority: string) => `Its priority is in use: ${priority}.`,
+      wrong: "Marked not right.",
+      judgeFailed: "That could not be saved. Try again.",
     },
   },
   /** A text file attached to a message, shown as a card that opens it. */
@@ -4304,7 +4482,13 @@ export const defaultCopy = {
     theWorkspace: "the workspace",
     remove: "Remove",
     who: "Who",
-    whoHint: "A person's subject, or role:<name> for everyone who holds a role.",
+    whoHint: "A name, email address or @handle, or role:<name> for everyone who holds a role.",
+    /** The people in the directory whose name or handle holds what is typed in Who. */
+    whoFound: "People who match",
+    /** A person in that list: "Add Ana Lima (@ana)". */
+    addOne: (name: string, handle: string) => `Add ${name} (@${handle})`,
+    /** An announcement the server refused for no reason it gave. */
+    postFailed: "The announcement could not be posted.",
     role: "Role",
     saveMembers: "Save Members",
     everyoneNeeded: "Everyone is at least a member of a company-wide project.",
@@ -4497,6 +4681,68 @@ export const defaultCopy = {
     checkFailed: "The provider could not be checked.",
     updateFailed: (name: string) => `The setting for ${name} could not be saved.`,
     removeFailed: "The provider could not be removed.",
+    /** The model key variables the server found set where it started (`key_refs`), offered first. */
+    foundHint: "Found where the server started.",
+    otherVariable: "Another variable",
+  },
+  /**
+   * Workspace settings > Set up: what a new workspace still needs, each row
+   * worked out from the workspace as it is, done or not (RFC 0019).
+   */
+  workspaceSetup: {
+    title: "Set up",
+    /** How many rows are done: "2 of 6 set up". */
+    progress: (done: number, total: number) => `${done} of ${total} set up`,
+    done: "Done",
+    notDone: "Not set up",
+    /** A row the person chose to leave, kept in their own tips. */
+    skip: "Skip",
+    skipped: "Skipped",
+    more: (row: string) => `More for ${row}`,
+    provider: {
+      title: "Model provider",
+      answers: (name: string) => `${name} answers`,
+      unreadable: "Key unreadable",
+      notSet: "Not set",
+      setUp: "Set Up",
+      change: "Change",
+    },
+    core: {
+      title: "Writer and analyst",
+      installed: "Installed",
+      notInstalled: "Not installed",
+      install: "Install Core",
+      installing: "Installing…",
+      /** What each of Core's agents is granted, in the confirm. */
+      tools: (tools: string[]) => (tools.length ? tools.join(", ") : "No tools"),
+      cancel: "Cancel",
+      failed: "Core could not be installed. Try again.",
+    },
+    spend: {
+      title: "Spend limit",
+      notSet: "Not set",
+      set: (amount: string, period: string) => `${amount} a ${period}`,
+      action: "Set a Spend Limit",
+    },
+    notifications: {
+      title: "Notifications",
+      off: "Off",
+      /** The priorities that reach the person, and how: "Urgent: Immediately, Normal: Digest". */
+      on: (parts: string[]) => parts.join(", "),
+      action: "Open Notifications",
+    },
+    apps: {
+      title: "Slack or GitHub",
+      notConnected: "Not connected",
+      connected: (names: string[]) => `${names.join(" and ")} connected`,
+      action: "Connect",
+    },
+    people: {
+      title: "People",
+      waiting: (n: number) => `${n} waiting`,
+      none: "Nobody waiting",
+      action: "Open People",
+    },
   },
   /** The chat bar's + menu and what it selects for a conversation. */
   /** Voice notes recorded in the composer and transcribed by the deployment's speech kind. */
@@ -4764,6 +5010,16 @@ export const defaultCopy = {
     agentsFailed: "Agents could not be loaded.",
     /** Home's suggestions, as a list. */
     suggestions: "Suggested prompts",
+    /**
+     * The + menu's starters into the entry agent, which every workspace has:
+     * each writes its words in the chat bar (RFC 0019). Core's and Review's
+     * starters follow once the Store package is installed.
+     */
+    starters: {
+      build: { label: "Build an Agent", text: "Build an agent that " },
+      connect: { label: "Connect My Tools", text: "Help me connect my tools." },
+      explore: { label: "What Can Agents Do Here", text: "What can agents do in this workspace?" },
+    },
     scrollBack: "Scroll Back",
     scrollOn: "Scroll On",
     /** The selection could not be saved on the conversation. */
@@ -4848,6 +5104,19 @@ export const defaultCopy = {
         .join(", "),
     /** People are tagged by handle; agents by name. */
     roles: (roles: string[]) => (roles.length ? roles.join(", ") : "No role"),
+    /** People's tabs: everyone with a role, and who signed in holding none (RFC 0019). */
+    views: { label: "People views", people: "People", waiting: "Waiting" },
+    waiting: {
+      empty: "Nobody is waiting.",
+      failed: "Who is waiting could not be read.",
+      /** When they last signed in, as `ago` says it: "Signed in yesterday". */
+      seen: (when: string) => `Signed in ${when}`,
+      /** What a grant names under primary sign-in. */
+      id: (subject: string) => `Person ID ${subject}`,
+      /** The identity provider groups that grant each role, for an admin to add them to. */
+      grants: "Groups that grant a role",
+      grant: (role: string, groups: string[]) => `${role}: ${groups.join(", ")}`,
+    },
   },
   /** Raising a limit to an amount the reader types. */
   raiseLimit: "Raise Limit",
@@ -4872,6 +5141,11 @@ export const defaultCopy = {
     lede: "Work an agent starts without being asked. Each one runs on a schedule, each run is a session, and its answer goes where you choose.",
     newSchedule: "New Automation",
     empty: "No automations yet",
+    /**
+     * The empty state's one action (RFC 0019): the form, filled with the
+     * reader's Weekly Brief as the server words it, made only on Create.
+     */
+    startBrief: "Start a Weekly Brief",
     active: "Active",
     paused: "Paused",
   },
@@ -4901,8 +5175,10 @@ export const defaultCopy = {
     deliver: "Send to",
     deliverHint: "Where each run's answer goes. A recap that finds nothing to say sends nothing.",
     alsoPost: "Also post the answer to",
-    sendInbox: "Its creator (older)",
-    sendProject: "Its project (older)",
+    /** The toggle for a schedule that sends its answer to its creator, as a Weekly Brief does. */
+    sendInbox: "Its Creator",
+    /** The toggle for a schedule that posts its answer in its project, as a Weekly Update does. */
+    sendProject: "Its Project",
     connection: "Connection",
     slackChannel: "Slack channel id",
     githubIssue: "Issue",
@@ -4931,21 +5207,33 @@ export const defaultCopy = {
     tab: "Schedules",
     none: "Nothing runs on a timer here.",
     /**
-     * When a schedule runs, in words. Its expression is read in UTC, and `at`
-     * is a time of day in it, "08:09". `day` is 0 for Sunday to 6 for Saturday.
+     * When a schedule runs, in words. `at` is a time of day, "9:00" or
+     * "08:09", read in `zone`, which is named after it: UTC when it is left
+     * out, and no zone when it is "" (a quick pick, whose zone the form shows
+     * beside it). `day` is 0 for Sunday to 6 for Saturday.
      */
     when: {
       everyMinute: "Every minute",
       hourly: "Hourly",
       hourlyAt: (minute: number) => `Hourly at minute ${minute}`,
-      daily: (at: string) => `Daily at ${at} UTC`,
-      weekdays: (at: string) => `Weekdays at ${at} UTC`,
-      weekends: (at: string) => `Weekends at ${at} UTC`,
-      weekly: (day: number, at: string) =>
-        `${["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][day]} at ${at} UTC`,
+      daily: (at: string, zone = "UTC") => `Daily at ${at}${zone ? ` ${zone}` : ""}`,
+      weekdays: (at: string, zone = "UTC") => `Weekdays at ${at}${zone ? ` ${zone}` : ""}`,
+      weekends: (at: string, zone = "UTC") => `Weekends at ${at}${zone ? ` ${zone}` : ""}`,
+      weekly: (day: number, at: string, zone = "UTC") =>
+        `${["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"][day]} at ${at}${zone ? ` ${zone}` : ""}`,
       everyMinutes: (n: number) => `Every ${n} minutes`,
       everyHours: (n: number) => `Every ${n} hours`,
     },
+    /** The form's field for the IANA zone a schedule is read in, the person's saved zone at first. */
+    zone: "Time zone",
+    /** How many times a schedule runs on a day it runs, so its cost shows before it is made. */
+    runsADay: (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "run" : "runs"} a day`,
+    /** Under When: the expression in words, then its runs a day, either left out when unknown. */
+    whenHint: (said?: string, runs?: string) => [said, runs].filter(Boolean).join(", "),
+    /** The toggle for a Weekly Brief's delivery, on a schedule the reader is making. */
+    sendMine: "My Updates",
+    /** Under the toggles, while what the schedule posts in its project waits for the owners. */
+    heldForOwners: "Each post waits for the project's owners to publish it",
     /**
      * The fields of an approval card for a schedule an agent proposes from a
      * conversation (create_schedule, update_schedule): what it checks, how
@@ -4977,6 +5265,10 @@ export const defaultCopy = {
   home: {
     suggestedActions: "Suggested next steps",
     draftAction: "Draft a reply",
+    /** A next step's ⋯, and its one row, which leaves it off Home. */
+    stepMore: "More for this step",
+    dismissStep: "Dismiss",
+    dismissStepFailed: "The step could not be dismissed.",
     nextActionDraft: (action: string) => `Continue with this next step:\n\n${action}`,
     greeting: (first: string, assistant: string) => `Hi ${first}, I'm ${assistant}.`,
     /** Follows the host's intro: how to reach the assistant from here. */
@@ -4984,6 +5276,10 @@ export const defaultCopy = {
     reachSlack: (handle: string) =>
       `Mention **@${handle}** in a channel, send me a message, or start from here.`,
     askLabel: "What should we work on?",
+    /** In the composer's place while agents cannot answer (`ready` on GET /api/me). */
+    notReady: "Agents cannot answer yet",
+    /** Its one action for someone who may fix why: the page that does. */
+    setUp: "Set Up",
     askPlaceholder: "Ask anything",
     ask: "Ask",
     attach: "Attach a File",
@@ -5135,6 +5431,8 @@ export const defaultCopy = {
       completed: "Results",
       status: {
         open: "Open",
+        /** An item the agent proposed beside its next action (record_outcome's next_actions). */
+        proposed: "Proposed",
         ready: "Ready to start",
         active: "In progress",
         waiting: "Needs input",
@@ -5195,6 +5493,8 @@ export const defaultCopy = {
     saveChanges: "Save Changes",
     saving: "Saving…",
     cancel: "Cancel",
+    /** New Project in the composer's project picker goes back to the list. */
+    back: "Back",
     newTask: "New Conversation",
     form: {
       heading: "New project",
@@ -5218,6 +5518,10 @@ export const defaultCopy = {
       accessWorkspaceHint: "Everyone in the workspace",
       /** A name with nothing in it a project's name can hold. */
       nameNeeded: "Use at least one letter or digit.",
+      /** Above the templates a new project may start from, Blank first (`projectTemplates.blank`). */
+      startFrom: "Start from",
+      /** A name another project has. */
+      taken: (name: string) => `A project named "${name}" already exists. Choose another name.`,
       /** Under the kind, for an account: who sees it. */
       accountMembersOnly:
         "Accounts are members only: you, the people you add and the owners above see it. Under a project everyone owns, everyone sees it.",
@@ -5325,6 +5629,47 @@ export const defaultCopy = {
       save: "Save",
       saving: "Saving…",
       cancel: "Cancel",
+      /**
+       * How the project stands, in one muted line under its title, each
+       * fact a field of its own: "2 running", "1 unread", "14 sessions".
+       */
+      standing: {
+        /** The line, for assistive technology. */
+        label: "How it stands",
+        running: (n: number) => `${n} running`,
+        unread: (n: number) => `${n} unread`,
+        sessions: (n: number) => `${n} ${n === 1 ? "session" : "sessions"}`,
+        subProjects: (n: number) => `${n} ${n === 1 ? "sub-project" : "sub-projects"}`,
+        /** The one dot on its row in Projects: runs in flight, else something unread. */
+        dot: { working: "Working", unread: "Unread" },
+      },
+      /** Post Update in the project's ⋯: an announcement to its members, in a sheet. */
+      update: {
+        menu: "Post Update",
+        heading: "Post update",
+        post: "Post Update",
+        posted: "Update posted",
+        failed: "The update could not be posted. Try again.",
+      },
+      /** History in the project's ⋯: what changed on it, in a sheet. */
+      history: {
+        menu: "History",
+        heading: "History",
+      },
+      files: {
+        title: "Files",
+        /** How many files it holds: "3 files". */
+        count: (n: number) => `${n} ${n === 1 ? "file" : "files"}`,
+        add: "Add",
+        view: "View",
+        addLabel: "Add Files",
+        viewLabel: "View Files",
+        /** The sheet of a project with no files: its title, over Open Files. */
+        none: "No files yet",
+        /** The rest past the first files the sheet lists: "and 12 more". */
+        more: (n: number) => `and ${n} more`,
+        open: "Open Files",
+      },
       instructions: {
         title: "Instructions",
         add: "Add",
@@ -5352,6 +5697,8 @@ export const defaultCopy = {
         viewLabel: "View Context",
         /** The sheet, when the reader may read no corpus. */
         noCorpora: "No corpora to attach",
+        /** Under No corpora to attach, for someone who may add knowledge: it opens Knowledge. */
+        addSource: "Add Source",
         failed: "The context could not be saved. Try again.",
         stale:
           "Someone changed this project's context since you opened it. Its latest is shown now.",
@@ -5391,6 +5738,11 @@ export const defaultCopy = {
         view: "View",
         addLabel: "Add Schedule",
         viewLabel: "View Schedules",
+        /**
+         * The sheet's first action (RFC 0019): it fills the form with the
+         * project's Weekly Update as the server words it, made only on Create.
+         */
+        weeklyUpdate: "Weekly Update",
         name: "Name",
         when: "When",
         custom: "Custom",
@@ -5416,6 +5768,8 @@ export const defaultCopy = {
         channelHint: "Starts with C, or G for a private channel",
         invalid: "Use a Slack channel ID that starts with C or G.",
         noClients: "No Slack app is connected",
+        /** Under No Slack app is connected: it opens Slack in Apps. */
+        connect: "Connect Slack",
         link: "Link Channel",
         remove: "Remove",
         /** One link on the card: "#C0123 via Acme Slack". */
@@ -5432,6 +5786,14 @@ export const defaultCopy = {
         change: "Change",
         changeLabel: "Change Access",
         heading: "Who can see this project",
+        /** Who owns it, after who can see it: "Owned by Ana", "Owned by Ana and Ben", "Owned by Ana and 2 others". */
+        ownedBy: (names: string[]) =>
+          names.length <= 2
+            ? `Owned by ${names.join(" and ")}`
+            : `Owned by ${names[0]} and ${names.length - 1} others`,
+        /** An owner entry for everyone, or for a role's holders, inside Owned by. */
+        everyone: "everyone",
+        holders: (role: string) => `everyone who holds ${role}`,
       },
     },
     failed: {
@@ -5595,6 +5957,8 @@ export const defaultCopy = {
     pin: (n: number) => `Pin ${n}`,
     move: (n: number) => `Move ${n} to Project`,
     remove: (n: number) => `Request Deletion for ${n}`,
+    /** Stop the selected sessions that have work running. */
+    stop: (n: number) => `Stop ${n}`,
     confirmDelete: "Request Deletion",
     deletionApproval:
       "An administrator must approve these deletion requests. The selected sessions will be archived while they wait.",
@@ -5610,6 +5974,8 @@ export const defaultCopy = {
       pin: (n: number) => `Pinned ${n}.`,
       move: (n: number) => `Moved ${n}.`,
       delete: (n: number) => `Requested deletion for ${n}.`,
+      /** Asked, not done: each row says Stopping until its runs have ended. */
+      stop: (n: number) => `Asked ${n} to stop.`,
     },
   },
   sessionPanel: {
@@ -5804,6 +6170,14 @@ export const defaultCopy = {
       default: "Workspace default",
       hint: "Gathers context for untagged requests and calls the specialists it needs.",
       specialists: "Specialist threads",
+      /** Where the agent that answers the session is set, a Tag beside it (RFC 0019). */
+      from: {
+        thread: "This session",
+        client: "App default",
+        project: "Project default",
+        workspace: "Workspace default",
+        entry: "Built-in",
+      },
     },
     tab: {
       details: "Details",
@@ -6094,7 +6468,7 @@ export const defaultCopy = {
     /** The composer's Stop: everything running in the session. */
     stopAll: "Stop",
     stopAllLabel: "Stop everything running in this session",
-    stopAllHint: "Stop everything running in this session (Esc)",
+    stopAllHint: "Stop everything running in this session",
     stoppingAll: "Stopping everything in this session",
     stopAllFailed: "Some of the work could not be stopped. Try Stop again.",
     /** One running item's own Stop: an agent, a call to another agent, a step or background work. */
@@ -6163,6 +6537,66 @@ export const defaultCopy = {
     working: "Jump to latest, answer in progress",
     /** Something arrived out of view and has not been seen. */
     unseen: "Jump to latest, new content",
+  },
+  /**
+   * Supervising work from where it is listed: Stop on a session's row and on
+   * an Active runs row, what a session waits on, a failed answer's next
+   * action, the note a Decline carries and where new messages start.
+   */
+  supervision: {
+    /** A session's own Stop, in its row's ⋯. */
+    stop: "Stop",
+    stopping: "Stopping",
+    stopLabel: (title: string) => `Stop ${title}`,
+    /** A listed session's ⋯, by its title. */
+    moreFor: (title: string) => `More for ${title}`,
+    /** A Stop the run ledger has not recorded the end of within a minute. */
+    stopDelayed: "It has not stopped yet. Try Stop again.",
+    stopFailed: (reason: string) =>
+      reason ? `It could not be stopped: ${reason}` : "It could not be stopped. Try Stop again.",
+    /** A session in a list that waits on the reader: the status, then what for. */
+    needsYou: "Needs you",
+    needsYouFor: (what: string, kind?: "approval" | "question") =>
+      !what ? "" : kind === "approval" ? `approve ${what}` : what,
+    /** The Sessions list's state filter, past the states the server names. */
+    filters: { needsYou: "Needs you", stopped: "Stopped" },
+    /** A failed answer's next action, offered to a person who may take it. */
+    fix: {
+      providers: "Open Model Providers",
+      limits: "Open Limits",
+      apps: "Open Apps",
+      access: "Open Agent Access",
+      /** For a reader who cannot fix a model provider: tell the workspace's admins (`POST /api/me/tell-admin`). */
+      tellAdmin: "Tell an Admin",
+      told: "The admins were told.",
+      ready: "Agents can answer now. Try again.",
+      tellFailed: "The admins could not be told. Try again.",
+    },
+    /** The rule over the first thing said since the reader last opened the session. */
+    newSince: "New since you looked",
+    /** The note a Decline carries to the agent: what to do instead. Empty declines with none. */
+    declineNote: "What should it do instead? (optional)",
+    /** Where an alert came from, by its kind, in plain words. */
+    alertSources: {
+      run_failed: "Failed run",
+      failure_rate: "Failure rate",
+      slow_run: "Slow run",
+      eval_below: "Eval score",
+      eval: "Answer checks",
+      spend: "Spend",
+      budget: "Spending limit",
+      session: "Session",
+      mention: "Mention",
+      source: "Knowledge source",
+      approval: "Approval",
+      clarification: "Question",
+      failure: "Failure",
+      operation: "Operation",
+      alert: "Alert",
+      connection: "Connection",
+      knowledge: "Knowledge",
+      suggestion: "Suggestion",
+    } as Record<string, string>,
   },
   /** A message's references and the work under it: its origin, what it read and touched, what it delegated. */
   trace: {

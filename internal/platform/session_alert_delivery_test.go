@@ -50,8 +50,10 @@ func TestSessionAlertPriorityDeliverySurvivesReadSnoozeAndRestart(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rows, err := p.NativeNotifications(who); err != nil || len(rows) != 0 {
-		t.Fatalf("zero prefs delivered: %+v %v", rows, err)
+	// A person who chose nothing is on the defaults, which deliver an
+	// urgent alert at once.
+	if rows, err := p.NativeNotifications(who); err != nil || len(rows) != 1 || rows[0].Mode != prefs.Immediate {
+		t.Fatalf("the defaults did not deliver an urgent alert: %+v %v", rows, err)
 	}
 	if _, err := p.AckAlert("acme", a.ID, "ada"); err != nil {
 		t.Fatal(err)

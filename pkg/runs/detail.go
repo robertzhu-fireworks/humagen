@@ -16,7 +16,17 @@ type Outcome struct {
 	Summary    string   `json:"summary"`
 	Decisions  []string `json:"decisions,omitempty"`
 	NextAction string   `json:"next_action,omitempty"`
+	// NextActions are further follow-ups the agent proposes, each one line.
+	// A project lists them, with NextAction, as its action items.
+	NextActions []string `json:"next_actions,omitempty"`
 }
+
+const (
+	// MaxNextActions bounds the follow-ups one outcome proposes.
+	MaxNextActions = 8
+	// maxNextActionLine bounds one proposed follow-up, in bytes.
+	maxNextActionLine = 300
+)
 
 // Validate refuses ambiguous kinds and oversized authored result fields.
 func (o Outcome) Validate() error {
@@ -29,6 +39,14 @@ func (o Outcome) Validate() error {
 	for _, d := range o.Decisions {
 		if len(d) > 1000 || !utf8.ValidString(d) {
 			return errors.New("outcome: each decision must be valid text of at most 1000 bytes")
+		}
+	}
+	if len(o.NextActions) > MaxNextActions {
+		return errors.New("outcome: at most 8 next actions")
+	}
+	for _, a := range o.NextActions {
+		if strings.TrimSpace(a) == "" || len(a) > maxNextActionLine || strings.ContainsAny(a, "\r\n") || !utf8.ValidString(a) {
+			return errors.New("outcome: each next action is one line of at most 300 bytes")
 		}
 	}
 	return nil

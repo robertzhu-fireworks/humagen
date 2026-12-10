@@ -125,6 +125,13 @@ test("Home's first load reads the list of runs once, through the stream's connec
   assert.equal(runsRead(), 1);
 });
 
+test("the console reads the reader's marks once, for Home and the sidebar together", async () => {
+  await openHome();
+  await settle(400);
+  const marksRead = (net?.seen ?? []).filter((s) => s.method === "GET" && s.path === "/api/marks");
+  assert.equal(marksRead.length, 1);
+});
+
 test("a run event the list does not show yet, and a reconnect, each read the list again", async () => {
   const stream = await openHome();
   await act(async () => {

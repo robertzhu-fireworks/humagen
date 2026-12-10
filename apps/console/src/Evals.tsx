@@ -489,6 +489,7 @@ export function Evals({
   onChanged,
   onOpenRun,
   header,
+  onDraftFix,
 }: {
   target: Suite["target"];
   subject: string;
@@ -498,6 +499,8 @@ export function Evals({
   onOpenRun?: (id: string) => void;
   /** Draws the tab's top row around its New Eval action, as an agent's health does. */
   header?: (action: ReactNode) => ReactNode;
+  /** Opens the session Draft a Fix posted its brief in; without it, From feedback offers none. */
+  onDraftFix?: (session: string) => void;
 }) {
   const mine = suites.filter((s) => s.target === target && s.subject === subject);
   const [editing, setEditing] = useState<Suite | "new" | null>(null);
@@ -549,7 +552,13 @@ export function Evals({
         />
       )}
       {target === "agent" && (
-        <EvalCandidates agent={subject} suites={mine} canWrite={canWrite} onChanged={onChanged} />
+        <EvalCandidates
+          agent={subject}
+          suites={mine}
+          canWrite={canWrite}
+          onChanged={onChanged}
+          onDraftFix={onDraftFix}
+        />
       )}
       {mine.length === 0 && !editing && (
         <p className={`${card} text-aui-sm text-aui-muted`}>No evals yet.</p>

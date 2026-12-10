@@ -204,19 +204,26 @@ export function Limits({
   usage,
   canWrite,
   onChanged,
+  draft,
 }: {
   scope: PolicyScope;
   policy?: Policy;
   usage?: ScopeUsage;
   canWrite: boolean;
   onChanged: () => void;
+  /** A spend limit filled in while none is set, saved only on Save. */
+  draft?: Pick<Policy, "spend_limit" | "period" | "action">;
 }) {
+  // A draft fills in only a spend limit that is not set; a saved one is shown as it is.
+  const fill = policy?.spend_limit ? undefined : draft;
   const [runs, setRuns] = useState(policy?.max_runs ? String(policy.max_runs) : "");
   const [atOnce, setAtOnce] = useState(policy?.max_concurrent ? String(policy.max_concurrent) : "");
   const [tokens, setTokens] = useState(policy?.max_tokens ? String(policy.max_tokens) : "");
-  const [spend, setSpend] = useState<number | null>(policy?.spend_limit || null);
-  const [period, setPeriod] = useState<Policy["period"]>(policy?.period ?? "day");
-  const [action, setAction] = useState<Policy["action"]>(policy?.action ?? "block");
+  const [spend, setSpend] = useState<number | null>(
+    fill?.spend_limit || policy?.spend_limit || null,
+  );
+  const [period, setPeriod] = useState<Policy["period"]>(fill?.period ?? policy?.period ?? "day");
+  const [action, setAction] = useState<Policy["action"]>(fill?.action ?? policy?.action ?? "block");
   const [maxGrant, setMaxGrant] = useState<number | null>(policy?.max_grant || null);
   const [maxGrantTokens, setMaxGrantTokens] = useState(
     policy?.max_grant_tokens ? String(policy.max_grant_tokens) : "",
@@ -230,9 +237,9 @@ export function Limits({
     setRuns(policy?.max_runs ? String(policy.max_runs) : "");
     setAtOnce(policy?.max_concurrent ? String(policy.max_concurrent) : "");
     setTokens(policy?.max_tokens ? String(policy.max_tokens) : "");
-    setSpend(policy?.spend_limit || null);
-    setPeriod(policy?.period ?? "day");
-    setAction(policy?.action ?? "block");
+    setSpend(fill?.spend_limit || policy?.spend_limit || null);
+    setPeriod(fill?.period ?? policy?.period ?? "day");
+    setAction(fill?.action ?? policy?.action ?? "block");
     setMaxGrant(policy?.max_grant || null);
     setMaxGrantTokens(policy?.max_grant_tokens ? String(policy.max_grant_tokens) : "");
   }, [policy?.version]);
@@ -444,14 +451,20 @@ export function Burn({ tick }: { tick?: number }) {
 }
 
 /** The settings section: workspace limits, the narrower ones, and who changed what. */
+/** Set up's spend limit (RFC 0019): $50 a month, and ask for approval when it is reached. */
+const SPEND_DRAFT = { spend_limit: 50_000_000, period: "month", action: "approve" } as const;
+
 export function BillingSettings({
   projects,
   agents,
   canWrite,
+  draft,
 }: {
   projects: string[];
   agents: string[];
   canWrite: boolean;
+  /** Opened from Set up: the workspace's spend limit is filled in, saved only on Save. */
+  draft?: "spend";
 }) {
   const { policies, usage, changes, loaded, reload } = useBilling();
   const [adding, setAdding] = useState<PolicyScope | null>(null);
@@ -488,6 +501,7 @@ export function BillingSettings({
               usage={usage.find((u) => u.scope.kind === "tenant")}
               canWrite={canWrite}
               onChanged={changed}
+              draft={draft === "spend" ? SPEND_DRAFT : undefined}
             />
           </section>
 

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/urmzd/humagen/pkg/state"
 )
 
 type Delivery string
@@ -33,8 +35,15 @@ type Personal struct {
 	SuggestSkills bool `json:"suggest_skills,omitempty"`
 }
 
+// DefaultPersonal is what a new person starts on. Whatever waits on them
+// reaches them: Urgent at once, Normal in a digest, and an approval or a
+// question an agent asks them at once. Low and every other kind stay Off.
+// A record a release before these defaults kept reads as it was written.
 func DefaultPersonal() Personal {
-	return Personal{Notifications: map[string]Delivery{}, Timezone: "UTC"}
+	return Personal{Notifications: map[string]Delivery{
+		"urgent": Immediate, "normal": Digest,
+		"approval": Immediate, "clarification": Immediate,
+	}, Timezone: "UTC"}
 }
 
 var notificationKinds = map[string]bool{"urgent": true, "normal": true, "low": true, "approval": true, "clarification": true, "failure": true, "result": true, "mention": true, "announcement": true, "memory": true, "budget": true, "artifact": true, "alert": true}
@@ -61,11 +70,8 @@ func CleanPersonal(next Personal) (Personal, error) {
 	if next.Timezone == "" {
 		next.Timezone = "UTC"
 	}
-	if len(next.Timezone) > 128 {
-		return Personal{}, ErrInvalid
-	}
-	if _, err := time.LoadLocation(next.Timezone); err != nil {
-		return Personal{}, fmt.Errorf("%w: unknown time zone", ErrInvalid)
+	if err := CheckTimezone(next.Timezone); err != nil {
+		return Personal{}, err
 	}
 	if (next.QuietStart == "") != (next.QuietEnd == "") {
 		return Personal{}, fmt.Errorf("%w: quiet hours need a start and an end", ErrInvalid)
@@ -88,7 +94,24 @@ func (s *Store) SetPersonal(tenant, subject string, next Personal) (Preferences,
 	if err != nil {
 		return Preferences{}, err
 	}
-	return s.change(tenant, subject, func(e *Preferences) error { e.Personal = next; return nil })
+	return s.change(tenant, subject, func(e *Preferences) error { e.Personal, e.TimezoneSet = next, true; return nil })
+}
+
+// SetBrowserTimezone saves zone, the time zone a person's browser reports,
+// as theirs while they have not set one: the console sends it the first time
+// they sign in. A zone already set, by them or by an earlier call, is kept,
+// and the preferences are returned as they are.
+func (s *Store) SetBrowserTimezone(tenant, subject, zone string) (Preferences, error) {
+	if err := CheckTimezone(zone); err != nil {
+		return Preferences{}, err
+	}
+	return s.change(tenant, subject, func(e *Preferences) error {
+		if e.TimezoneSet {
+			return state.ErrUnchanged
+		}
+		e.Personal.Timezone, e.TimezoneSet = zone, true
+		return nil
+	})
 }
 
 // NotificationDelivery is a dispatch policy, not a transport. A dispatcher must
@@ -116,4 +139,18 @@ func (p Personal) NotificationDelivery(kind string, at time.Time) Delivery {
 		return Digest
 	}
 	return mode
+}
+
+// CheckTimezone refuses what is not a time zone a browser names: an IANA
+// name, such as America/Vancouver, of at most 128 bytes.
+func CheckTimezone(zone string) error {
+	// "Local" is the server's own zone, which no person means, and a
+	// schedule refuses it.
+	if zone == "" || len(zone) > 128 || zone == "Local" || strings.TrimSpace(zone) != zone {
+		return fmt.Errorf("%w: a time zone is an IANA name, such as America/Vancouver", ErrInvalid)
+	}
+	if _, err := time.LoadLocation(zone); err != nil {
+		return fmt.Errorf("%w: unknown time zone", ErrInvalid)
+	}
+	return nil
 }

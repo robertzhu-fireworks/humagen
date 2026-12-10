@@ -1232,7 +1232,7 @@ export function Composer({
             </button>
           )}
           {running ? (
-            // While anything in the session runs, Send is Stop, for all of it. Esc does too.
+            // While anything in the session runs, Send is Stop, for all of it.
             <button
               type="button"
               data-layer="stop-all"

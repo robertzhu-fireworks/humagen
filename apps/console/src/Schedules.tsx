@@ -13,7 +13,7 @@ import {
   type ScheduleView,
 } from "./api.ts";
 import { Pill } from "./cards.tsx";
-import { inWords, presets } from "./cron.ts";
+import { inWords, presets, runsADay } from "./cron.ts";
 import { type ProjectRef, projectOptions, titleIn } from "./projects.ts";
 import {
   AgentMark,
@@ -36,19 +36,27 @@ import {
   SkeletonRows,
   textLink,
 } from "./ui.tsx";
+import { preferredWorker, workers } from "./workers.ts";
 
-/** In UTC, because that is the zone the expression is written in. */
-function when(iso: string): string {
-  const at = new Date(iso).toLocaleString(undefined, {
-    timeZone: "UTC",
+/**
+ * A time in the zone the schedule's expression is read in, named after it:
+ * "Mon, Dec 14, 09:00 America/Vancouver". A zone this browser cannot read is
+ * shown as UTC, and says so.
+ */
+function when(iso: string, zone = "UTC"): string {
+  const options: Intl.DateTimeFormatOptions = {
     weekday: "short",
     month: "short",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-  });
-  return `${at} UTC`;
+  };
+  try {
+    return `${new Date(iso).toLocaleString(undefined, { ...options, timeZone: zone })} ${zone}`;
+  } catch {
+    return `${new Date(iso).toLocaleString(undefined, { ...options, timeZone: "UTC" })} UTC`;
+  }
 }
 
 const outcome: Record<Run["status"], { fill: string; word: string }> = {
@@ -102,15 +110,33 @@ function History({ runs, onOpenRun }: { runs: Run[]; onOpenRun?: (id: string) =>
 
 const copy = defaultCopy.schedules;
 
-/** Create a schedule, or change one. Every field is checked by the server before anything is replaced. */
+/**
+ * Create a schedule, or change one. Every field is checked by the server
+ * before anything is replaced. A new one may start from a preset the person
+ * pressed (`initial`), and nothing is made until Create Schedule. Its time
+ * zone shows beside When, the person's saved zone at first, and under When
+ * how many times it runs on a day it runs.
+ */
 export function ScheduleForm({
   editing,
+  initial,
+  zone,
+  project,
+  sheet = false,
   agents,
   projects,
   onClose,
   onSaved,
 }: {
   editing?: ScheduleView;
+  /** What a new schedule starts from: a preset the person pressed, as the server words it. */
+  initial?: Schedule;
+  /** The person's saved zone, which a new schedule is read in unless they change it. */
+  zone?: string;
+  /** Files the schedule in this project, "" for the workspace, with no Project field. */
+  project?: string;
+  /** Drawn in a side sheet, which has its own heading: no card and no title of its own. */
+  sheet?: boolean;
   agents: Revision[];
   projects: ProjectRef[];
   onClose: () => void;
@@ -128,8 +154,10 @@ export function ScheduleForm({
           deliver: editing.deliver,
           deliver_client: editing.deliver_client,
           deliver_to: editing.deliver_to,
+          timezone: editing.timezone,
+          agent_posts: editing.agent_posts,
         }
-      : { name: "", expression: "0 9 * * 1-5", agent: "", text: "" },
+      : (initial ?? { name: "", expression: "0 9 * * 1-5", agent: "", text: "" }),
   );
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -145,17 +173,31 @@ export function ScheduleForm({
     };
   }, []);
   const set = (patch: Partial<Schedule>) => setDraft((d) => ({ ...d, ...patch }));
-  const agent = draft.agent || agents[0]?.spec.name || "";
+  // A platform role takes no work: it is never offered, nor chosen first,
+  // and one a schedule already names stays shown so it can be changed.
+  const names = agents.map((a) => a.spec.name);
+  const offered = workers(names);
+  if (draft.agent && !offered.includes(draft.agent)) offered.unshift(draft.agent);
+  const agent = draft.agent || preferredWorker(names);
+  // The zone it is read in: its own, or the person's saved zone. Left empty,
+  // the server reads a new one in that saved zone and an edit keeps its own.
+  const shownZone = draft.timezone ?? zone ?? "";
+  const said = inWords(draft.expression, "");
+  const runs = runsADay(draft.expression);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setProblem(null);
     setSaving(true);
-    const body = {
+    const body: Schedule = {
       ...draft,
       agent,
-      project: draft.project || undefined,
+      project:
+        project !== undefined ? (project === "" ? "~" : project) : draft.project || undefined,
       description: draft.description?.trim() || undefined,
+      timezone: shownZone.trim() || undefined,
+      // Only a schedule that posts in its project holds its posts for the owners.
+      agent_posts: draft.deliver === "project" ? draft.agent_posts : undefined,
     };
     (editing ? saveSchedule(editing.name, body) : api.createSchedule(body))
       .then(() => onSaved(body.name))
@@ -166,11 +208,17 @@ export function ScheduleForm({
   };
 
   return (
-    <form onSubmit={submit} className={`${card} flex flex-col gap-4`}>
-      <h2 className="text-aui-base font-medium text-aui-fg">
-        {editing ? `Change ${editing.name}` : "New schedule"}
-      </h2>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <form
+      onSubmit={submit}
+      // Its columns follow its own width, so it fits a side sheet as well as a page.
+      className={`${sheet ? "min-w-0" : card} @container flex flex-col gap-4`}
+    >
+      {!sheet && (
+        <h2 className="text-aui-base font-medium text-aui-fg">
+          {editing ? `Change ${editing.name}` : "New schedule"}
+        </h2>
+      )}
+      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-3">
         <Label text="Name">
           <input
             className={field}
@@ -184,39 +232,62 @@ export function ScheduleForm({
           <Menu
             label="Agent"
             value={agent}
-            options={agentOptions(agents.map((a) => a.spec.name))}
+            options={agentOptions(offered)}
             onChange={(next) => set({ agent: next })}
           />
         </Label>
-        <Label text="Project">
-          <Menu
-            label="Project"
-            value={draft.project ?? ""}
-            options={[{ value: "", label: "No project" }, ...projectOptions(projects)]}
-            onChange={(next) => set({ project: next || undefined })}
+        {project === undefined && (
+          <Label text="Project">
+            <Menu
+              label="Project"
+              value={draft.project ?? ""}
+              options={[{ value: "", label: "No project" }, ...projectOptions(projects)]}
+              onChange={(next) => set({ project: next || undefined })}
+            />
+          </Label>
+        )}
+      </div>
+      <div className="grid grid-cols-1 gap-3 @md:grid-cols-[minmax(0,1fr)_minmax(0,14rem)]">
+        {/* The quick picks stay under When at every width, the zone beside or below them. */}
+        <div className="flex min-w-0 flex-col gap-2">
+          <Label
+            text="When"
+            hint={copy.whenHint(
+              said === draft.expression ? undefined : said,
+              runs === undefined ? undefined : copy.runsADay(runs),
+            )}
+          >
+            <input
+              className={`${field} font-aui-mono`}
+              value={draft.expression}
+              required
+              onChange={(e) => set({ expression: e.target.value })}
+            />
+          </Label>
+          <div className="flex flex-wrap gap-1.5">
+            {presets.map((p) => (
+              <button
+                key={p.expression}
+                type="button"
+                aria-pressed={draft.expression === p.expression}
+                className={`${button} h-6 px-2 text-aui-xs aria-pressed:border-aui-accent`}
+                onClick={() => set({ expression: p.expression })}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <Label text={copy.zone}>
+          <input
+            className={field}
+            value={shownZone}
+            maxLength={128}
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(e) => set({ timezone: e.target.value })}
           />
         </Label>
-      </div>
-      <Label text="When" hint={`${inWords(draft.expression)} (UTC)`}>
-        <input
-          className={`${field} font-aui-mono`}
-          value={draft.expression}
-          required
-          onChange={(e) => set({ expression: e.target.value })}
-        />
-      </Label>
-      <div className="-mt-2 flex flex-wrap gap-1.5">
-        {presets.map((p) => (
-          <button
-            key={p.expression}
-            type="button"
-            aria-pressed={draft.expression === p.expression}
-            className={`${button} h-6 px-2 text-aui-xs aria-pressed:border-aui-accent`}
-            onClick={() => set({ expression: p.expression })}
-          >
-            {p.label}
-          </button>
-        ))}
       </div>
       <Label text="What to ask">
         <textarea
@@ -234,7 +305,13 @@ export function ScheduleForm({
           onChange={(e) => set({ description: e.target.value })}
         />
       </Label>
-      <SendTo draft={draft} connections={connections} legacy={editing?.deliver} set={set} />
+      <SendTo
+        draft={draft}
+        connections={connections}
+        kept={(editing ?? initial)?.deliver}
+        mine={!editing}
+        set={set}
+      />
       <Problem message={problem} />
       <div className="flex justify-end gap-2">
         <button type="button" className={button} onClick={onClose}>
@@ -272,6 +349,7 @@ export function Schedules({
   onScheduleChanged,
   onOpenRun,
   onOpenAgent,
+  zone,
 }: {
   schedules: ScheduleView[];
   loading?: boolean;
@@ -287,6 +365,8 @@ export function Schedules({
   onScheduleChanged?: (schedule: ScheduleView) => void;
   onOpenRun: (id: string) => void;
   onOpenAgent?: (name: string) => void;
+  /** The reader's saved zone, which a new schedule is read in unless they change it. */
+  zone?: string;
 }) {
   const [adding, setAdding] = useState(false);
   const [toggling, setToggling] = useState(false);
@@ -466,7 +546,7 @@ export function Schedules({
             )}
             <dt className="text-aui-xs text-aui-muted">When</dt>
             <dd className="text-aui-fg">
-              {inWords(s.expression)}{" "}
+              {inWords(s.expression, s.timezone)}{" "}
               <code className="font-aui-mono text-aui-xs text-aui-muted">{s.expression}</code>
               {!s.paused && s.next.length === 0 && (
                 <span className="block text-aui-xs text-aui-muted">
@@ -504,7 +584,7 @@ export function Schedules({
                       </Pill>
                     </span>
                     <span className="min-w-0 flex-1 truncate text-aui-muted">
-                      {when(r.created_at)}
+                      {when(r.created_at, s.timezone)}
                     </span>
                     <span className="shrink-0 text-aui-xs text-aui-muted">{ago(r.created_at)}</span>
                   </button>
@@ -517,7 +597,7 @@ export function Schedules({
           <Section title="Upcoming">
             <ul className="flex flex-col gap-1 text-aui-sm text-aui-fg">
               {s.next.map((n) => (
-                <li key={n}>{when(n)}</li>
+                <li key={n}>{when(n, s.timezone)}</li>
               ))}
             </ul>
           </Section>
@@ -543,6 +623,7 @@ export function Schedules({
         <ScheduleForm
           agents={agents}
           projects={projects}
+          zone={zone}
           onClose={() => setAdding(false)}
           onSaved={(name) => {
             setAdding(false);
@@ -582,9 +663,15 @@ export function Schedules({
                   )}
                 </span>
                 <span className="min-w-0 text-aui-sm">
-                  <span className="block truncate text-aui-fg">{inWords(s.expression)}</span>
+                  <span className="block truncate text-aui-fg">
+                    {inWords(s.expression, s.timezone)}
+                  </span>
                   <span className="block truncate text-aui-xs text-aui-muted">
-                    {s.paused ? "Paused" : s.next[0] ? `Next ${when(s.next[0])}` : "Never fires"}
+                    {s.paused
+                      ? "Paused"
+                      : s.next[0]
+                        ? `Next ${when(s.next[0], s.timezone)}`
+                        : "Never fires"}
                   </span>
                 </span>
                 <span className="min-w-0">
@@ -602,23 +689,29 @@ export function Schedules({
 /**
  * A schedule always makes a session. Picking Slack or GitHub also posts its
  * answer there, through one connection; picking neither keeps it in the
- * session. Older schedules that still say inbox or project show that choice
- * until it is turned off.
+ * session. A schedule that began sending its answer to its creator (a Weekly
+ * Brief) or posting it in its project (a Weekly Update), from a preset or as
+ * an older schedule did, shows that choice too, to keep or turn off; a post
+ * held for the project's owners says so.
  */
 function SendTo({
   draft,
   connections,
-  legacy,
+  kept,
+  mine,
   set,
 }: {
   draft: Schedule;
   connections: Client[];
-  legacy?: Schedule["deliver"];
+  /** Where the schedule began sending its answer: the one it is edited from, or its preset. */
+  kept?: Schedule["deliver"];
+  /** A schedule the reader is making, so its creator is them. */
+  mine: boolean;
   set: (patch: Partial<Schedule>) => void;
 }) {
   const slack = connections.filter((c) => c.surface === "slack");
   const github = connections.filter((c) => c.surface === "github");
-  const older = legacy === "inbox" || legacy === "project" ? legacy : undefined;
+  const older = kept === "inbox" || kept === "project" ? kept : undefined;
   if (!slack.length && !github.length && !older) return null;
   const pool = draft.deliver === "slack" ? slack : draft.deliver === "github" ? github : [];
   const toggle = (kind: NonNullable<Schedule["deliver"]>, from: Client[]) =>
@@ -661,10 +754,13 @@ function SendTo({
             aria-pressed={draft.deliver === older}
             onClick={() => toggle(older, [])}
           >
-            {older === "project" ? copy.sendProject : copy.sendInbox}
+            {older === "project" ? copy.sendProject : mine ? copy.sendMine : copy.sendInbox}
           </button>
         )}
       </div>
+      {draft.deliver === "project" && draft.agent_posts === "review" && (
+        <p className="-mt-1 text-aui-xs text-aui-muted">{copy.heldForOwners}</p>
+      )}
       {(draft.deliver === "slack" || draft.deliver === "github") && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {pool.length > 1 && (

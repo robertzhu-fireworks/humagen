@@ -50,8 +50,14 @@ type ProjectInput struct {
 	Instructions string                `json:"instructions,omitempty"`
 	// Members are who holds a role in it. Left out, everyone is a member
 	// (a viewer of an account) and the creator its owner, no more open than
-	// the parent allows.
+	// the parent allows. A person may be named by handle, email address or
+	// name as well as by subject (ResolveMembers).
 	Members []projects.Entry `json:"members,omitempty"`
+	// Visibility says who reads it when Members is left out: private makes
+	// the creator its one owner, as the console's New Project does by
+	// default, and workspace, or nothing, is the default above. It is
+	// refused beside Members.
+	Visibility projects.Visibility `json:"visibility,omitempty"`
 }
 
 // ProjectUpdate is what a person may change on a project once it exists.
@@ -102,10 +108,22 @@ func (p *Platform) GetProject(tenant, name string) (projects.Project, error) {
 // CreateProject adds a project to a tenant. The name's check and the insert
 // are one step in the store, so two people cannot both create one name.
 func (p *Platform) CreateProject(_ context.Context, tenant string, w projects.Writer, in ProjectInput) (projects.Project, error) {
+	members, err := p.ResolveMembers(tenant, nil, in.Members)
+	if err != nil {
+		return projects.Project{}, err
+	}
+	switch {
+	case in.Visibility != "" && in.Members != nil:
+		return projects.Project{}, fmt.Errorf("%w: visibility says who reads a project whose members are left out: give one or the other", projects.ErrInvalid)
+	case in.Visibility == projects.Private:
+		members = []projects.Entry{{Who: w.By, Role: projects.Owner}}
+	case in.Visibility != "" && in.Visibility != projects.Workspace:
+		return projects.Project{}, fmt.Errorf("%w: visibility is private or workspace", projects.ErrInvalid)
+	}
 	record := projects.Project{
 		Name: strings.TrimSpace(in.Name), Title: strings.TrimSpace(in.Title), Description: in.Description,
 		Kind: in.Kind, Parent: projects.NameOf(in.Parent), Account: in.Account, Instructions: in.Instructions,
-		Members: slices.Clone(in.Members),
+		Members: members,
 	}
 	// What agents kept under the name before is not the new project's. It
 	// is forgotten only when no project holds the name: a create the store

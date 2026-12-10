@@ -369,7 +369,7 @@ func checkReplicas(replicas int, broker bus.Bus) error {
 // fileExtensions are the Platform documents' models and tools, as the
 // platform takes them.
 func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credref.Resolver, watch *platform.ModelFactories, protected *platform.ProtectedChat) (platform.Extensions, error) {
-	ext := platform.Extensions{Providers: map[string]native.ProviderFunc{}, Probes: map[string]platform.Probe{}}
+	ext := platform.Extensions{Providers: map[string]native.ProviderFunc{}, Probes: map[string]platform.Probe{}, Keys: map[string]platform.Probe{}}
 	for _, p := range cfg.Platforms {
 		tenant := p.Metadata.Name
 		for _, m := range p.Spec.Models {
@@ -396,6 +396,9 @@ func fileExtensions(ctx context.Context, o Options, cfg spec.Config, keys credre
 					}
 				}
 				ext.Probes[m.Name] = modelProbe(m.Kind, b, keys)
+				if check := modelKeyCheck(b, keys); check != nil {
+					ext.Keys[m.Name] = check
+				}
 			default:
 				if protected != nil {
 					return ext, fmt.Errorf("model %q: custom providers lack a guarded transport", m.Name)
@@ -592,6 +595,9 @@ func applyWorkspace(ctx context.Context, p *platform.Platform, doc spec.Platform
 	if w.TriageAgent != nil {
 		s.TriageAgent = *w.TriageAgent
 	}
+	if sg := w.Suggestions; sg != nil {
+		s.Suggestions = &platform.Suggestions{Enabled: sg.On(), Off: append([]string{}, sg.Off...)}
+	}
 	if r := w.Router; r != nil {
 		s.Router = platform.Router{Enabled: r.Enabled, Provider: r.Provider, Model: r.Model}
 	}
@@ -605,6 +611,15 @@ func applyWorkspace(ctx context.Context, p *platform.Platform, doc spec.Platform
 	}
 	if err := p.SetSettings(ctx, tenant, s); err != nil {
 		return fmt.Errorf("platform %q: workspace: %w", tenant, err)
+	}
+	// The housekeeping ceiling is the file's alone: a settings write
+	// leaves it as it is, and a file that leaves it out has the defaults.
+	var h spec.Housekeeping
+	if w.Housekeeping != nil {
+		h = *w.Housekeeping
+	}
+	if err := p.SetHousekeeping(tenant, platform.Housekeeping{DailyRuns: h.Runs(), DailySpendMicros: h.Spend()}); err != nil {
+		return fmt.Errorf("platform %q: workspace.housekeeping: %w", tenant, err)
 	}
 	return nil
 }

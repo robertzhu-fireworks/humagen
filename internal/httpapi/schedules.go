@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"maps"
 	"net/http"
 	"strings"
@@ -36,6 +37,30 @@ type schedule struct {
 	// DeliverTo is a Slack channel id, or owner/repo#number for a GitHub
 	// issue.
 	DeliverTo string `json:"deliver_to,omitempty"`
+	// Timezone is the IANA zone the expression is read in. A new schedule
+	// that names none takes its creator's saved zone, else UTC, and an edit
+	// that names none keeps the schedule's. A view always says it.
+	Timezone string `json:"timezone,omitempty"`
+	// AgentPosts is review when every answer the schedule posts in its
+	// project waits for the project's owners, whatever the project says,
+	// as a Weekly Update's does. Only a project delivery takes it, and an
+	// edit that leaves it out keeps it while the schedule posts there.
+	AgentPosts string `json:"agent_posts,omitempty"`
+}
+
+// schedulePreset is a schedule a person may make with one press, as
+// POST /api/schedules takes it (platform.SchedulePreset).
+type schedulePreset struct {
+	Kind     string   `json:"kind"`
+	Schedule schedule `json:"schedule"`
+}
+
+// presetOf is a preset in the API's words.
+func presetOf(pr platform.SchedulePreset) schedulePreset {
+	return schedulePreset{Kind: pr.Kind, Schedule: schedule{
+		Name: pr.Name, Expression: pr.Expression, Agent: pr.Agent, Text: pr.Text, Project: pr.Project,
+		Description: pr.Description, Deliver: pr.Deliver, AgentPosts: pr.AgentPosts,
+	}}
 }
 
 // scheduleView is a schedule with what a person needs to trust it: whether it
@@ -68,6 +93,7 @@ func (s *Server) viewOf(seer *platform.Seer, e platform.ScheduleEntry, now time.
 			Name: sc.Name, Expression: sc.Expression, Agent: sc.Agent, Text: sc.Text,
 			Project: sc.Context[runs.MetaProject], Description: about.Description, Deliver: sc.Context[platform.MetaDeliver],
 			DeliverClient: sc.Context[platform.MetaDeliverClient], DeliverTo: sc.Context[platform.MetaDeliverTo],
+			Timezone: platform.ZoneName(about.Timezone), AgentPosts: sc.Context[platform.MetaAgentPosts],
 		},
 		Paused:        e.Paused,
 		Managed:       about.Managed,
@@ -79,14 +105,16 @@ func (s *Server) viewOf(seer *platform.Seer, e platform.ScheduleEntry, now time.
 		Recent:        orEmpty(s.P.Runs.ForSchedule(sc.Tenant, sc.Name, 20, seer.Run)),
 	}
 	if !v.Paused {
-		v.Next = orEmpty(platform.Upcoming(sc.Expression, now, 3))
+		v.Next = orEmpty(platform.UpcomingIn(sc.Expression, about.Timezone, now, 3))
 	}
 	return v
 }
 
 // listSchedules lists the schedules the caller may read, or with ?project=
 // those filed in one project ("~" is the workspace itself): a project's page
-// lists its scheduled work so.
+// lists its scheduled work so. presets are what the caller may make there
+// with one press: a project's Weekly Update, or without ?project= their
+// Weekly Brief, each left out once made.
 func (s *Server) listSchedules(w http.ResponseWriter, r *http.Request, who auth.Principal) {
 	now := time.Now()
 	out := []scheduleView{}
@@ -114,7 +142,15 @@ func (s *Server) listSchedules(w http.ResponseWriter, r *http.Request, who auth.
 		}
 		out = append(out, s.viewOf(seer, sc, now))
 	}
-	ok(w, http.StatusOK, map[string]any{"schedules": out})
+	presets := []schedulePreset{}
+	if filtered {
+		if pr, found := s.P.WeeklyUpdatePreset(r.Context(), who, in); found {
+			presets = append(presets, presetOf(pr))
+		}
+	} else if pr, found := s.P.WeeklyBriefPreset(r.Context(), who); found {
+		presets = append(presets, presetOf(pr))
+	}
+	ok(w, http.StatusOK, map[string]any{"schedules": out, "presets": presets})
 }
 
 func (s *Server) createSchedule(w http.ResponseWriter, r *http.Request, who auth.Principal) {
@@ -131,12 +167,20 @@ func (s *Server) createSchedule(w http.ResponseWriter, r *http.Request, who auth
 		Tenant:  who.Tenant,
 		Context: meta,
 	}
+	// The creator's 09:00 is the schedule's, unless the body names a zone.
+	zone, err := s.P.ScheduleZone(who.Tenant, who.Subject, body.Timezone)
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
 	if err := s.filed(who.Tenant, meta[runs.MetaProject], func() error {
-		return s.P.Schedules.Add(sc, platform.About{Description: strings.TrimSpace(body.Description), CreatedAt: time.Now().UTC()})
+		return s.P.Schedules.Add(sc, platform.About{Description: strings.TrimSpace(body.Description), CreatedAt: time.Now().UTC(), Timezone: zone})
 	}); err != nil {
 		s.problem(w, err)
 		return
 	}
+	// A project with a schedule needs no weekly update suggested.
+	s.P.ScheduleFiled(who.Tenant, meta[runs.MetaProject])
 	s.viewNamed(w, http.StatusCreated, who, sc.Name)
 }
 
@@ -175,12 +219,13 @@ func (s *Server) updateSchedule(w http.ResponseWriter, r *http.Request, who auth
 	}
 	about := platform.About{
 		Description: strings.TrimSpace(body.Description), UpdatedBy: who.Subject, UpdatedAt: time.Now().UTC(),
-		CreatedAt: old.About.CreatedAt,
+		CreatedAt: old.About.CreatedAt, Timezone: cmp.Or(body.Timezone, old.About.Timezone),
 	}
 	if err := s.filed(who.Tenant, meta[runs.MetaProject], func() error { return s.P.Schedules.Replace(sc, about) }); err != nil {
 		s.problem(w, err)
 		return
 	}
+	s.P.ScheduleFiled(who.Tenant, meta[runs.MetaProject])
 	s.viewNamed(w, http.StatusOK, who, name)
 }
 
@@ -220,14 +265,25 @@ func (s *Server) scheduleMeta(w http.ResponseWriter, r *http.Request, who auth.P
 	if meta == nil {
 		meta = map[string]string{}
 	}
+	// What the schedule posts in its project may wait for the project's
+	// owners (agent_posts: review). An edit that leaves it out keeps it
+	// while the schedule still posts there.
+	held := cmp.Or(body.AgentPosts, meta[platform.MetaAgentPosts])
 	delete(meta, runs.MetaProject)
 	delete(meta, platform.MetaDeliver)
 	delete(meta, platform.MetaDeliverClient)
 	delete(meta, platform.MetaDeliverTo)
+	delete(meta, platform.MetaAgentPosts)
 	through := body.Deliver == platform.DeliverSlack || body.Deliver == platform.DeliverGitHub
 	switch {
 	case !platform.ValidDeliver(body.Deliver):
 		fail(w, http.StatusBadRequest, "deliver is slack or github with a connection and a place, or left out to keep the answer in its session")
+		return nil, false
+	case body.AgentPosts != "" && body.AgentPosts != projects.AgentPostsReview:
+		fail(w, http.StatusBadRequest, "agent_posts is review, which holds what the schedule posts in its project for the project's owners, or left out")
+		return nil, false
+	case body.AgentPosts != "" && body.Deliver != platform.DeliverProject:
+		fail(w, http.StatusBadRequest, "agent_posts: review holds what a schedule posts in its project, so it needs deliver: project")
 		return nil, false
 	case !through && (body.DeliverClient != "" || body.DeliverTo != ""):
 		fail(w, http.StatusBadRequest, "only a slack or github delivery names a connection and a place")
@@ -249,6 +305,9 @@ func (s *Server) scheduleMeta(w http.ResponseWriter, r *http.Request, who auth.P
 		return nil, false
 	case body.Deliver != platform.DeliverNone:
 		meta[platform.MetaDeliver] = body.Deliver
+	}
+	if body.Deliver == platform.DeliverProject && held == projects.AgentPostsReview {
+		meta[platform.MetaAgentPosts] = projects.AgentPostsReview
 	}
 	if project := projects.NameOf(body.Project); project != projects.Root {
 		if !s.P.HasProject(who.Tenant, project) {
@@ -360,7 +419,7 @@ func (s *Server) runSchedule(w http.ResponseWriter, r *http.Request, who auth.Pr
 			wire.MetaCronSchedule: sc.Name, wire.MetaCronExpression: sc.Expression,
 			runs.MetaProject: sc.Context[runs.MetaProject], platform.MetaDeliver: sc.Context[platform.MetaDeliver],
 			platform.MetaDeliverClient: sc.Context[platform.MetaDeliverClient], platform.MetaDeliverTo: sc.Context[platform.MetaDeliverTo],
-			"created_by": sc.Context["created_by"],
+			platform.MetaAgentPosts: sc.Context[platform.MetaAgentPosts], "created_by": sc.Context["created_by"],
 		},
 		At:   now,
 		Text: sc.Text,

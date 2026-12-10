@@ -5,6 +5,7 @@ import {
   ChevronRightIcon,
   ClockIcon,
   MessageIcon,
+  MonitorIcon,
   PlugIcon,
   ProjectIcon,
   ShieldIcon,
@@ -19,6 +20,8 @@ import { Textarea } from "@humagen/renderweb/ui/textarea";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import type { PersonalPreferences as Personal } from "../../../packages/client/src/generated/types.ts";
 import { ApiError, api, type Preferences } from "./api.ts";
+import { browserNotifications, setBrowserNotifications } from "./browserReach.ts";
+import { kindWords, mutedKinds, turnOn } from "./mutedSuggestions.ts";
 import { PersonalAgents } from "./PersonalAgents.tsx";
 import { SettingsFormRow } from "./SettingsFormRow.tsx";
 import { Page, Problem, SkeletonRows } from "./ui.tsx";
@@ -53,6 +56,81 @@ function PreferenceRow({
   );
 }
 
+/**
+ * Browser notifications, on this device alone: turned on, the browser asks
+ * first, and what reaches the person while Humagen is in the background is
+ * shown by it (browserReach.ts). Kept apart from the preferences saved below.
+ */
+function BrowserNotificationsRow() {
+  const copy = defaultCopy.personalPreferences;
+  const [state, setState] = useState(browserNotifications);
+  return (
+    <PreferenceRow
+      icon={<MonitorIcon size={18} />}
+      label={copy.browser}
+      description={
+        state === "blocked"
+          ? copy.browserBlocked
+          : state === "unsupported"
+            ? copy.browserUnsupported
+            : copy.browserHint
+      }
+      checked={state === "on"}
+      disabled={state === "blocked" || state === "unsupported"}
+      onChange={(on) => void setBrowserNotifications(on).then(setState)}
+    />
+  );
+}
+
+/**
+ * The kinds of suggestion the person muted, each with Turn On. Nothing is
+ * drawn while none is muted. Turn On saves at once, apart from the form.
+ */
+function MutedSuggestions({
+  profile,
+  onChange,
+}: {
+  profile: Preferences;
+  onChange: (p: Preferences) => void;
+}) {
+  const words = defaultCopy.suggestions;
+  const id = useId();
+  const [busy, setBusy] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  const kinds = mutedKinds(profile);
+  if (kinds.length === 0) return null;
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id} className="flex items-center gap-2 text-sm font-medium">
+        <BellIcon size={18} className="text-aui-muted" />
+        {words.mutedTitle}
+      </h2>
+      {failed && <Problem message={words.turnOnFailed} />}
+      <ul className="mt-2 flex flex-col">
+        {kinds.map((kind) => (
+          <li key={kind} className="flex min-h-11 items-center justify-between gap-3 text-sm">
+            <span>{kindWords(kind)}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy !== undefined}
+              onClick={() => {
+                setBusy(kind);
+                setFailed(false);
+                turnOn([kind])
+                  .then(onChange, () => setFailed(true))
+                  .finally(() => setBusy(undefined));
+              }}
+            >
+              {words.turnOn}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 const initial: Personal = {
   briefing: "",
   notifications: {},
@@ -63,10 +141,12 @@ const initial: Personal = {
   use_personal_memory_in_projects: false,
 };
 
-// A person who has set no quiet hours has only the server's default zone, so
-// the form starts from the browser's zone. A saved window keeps its own zone.
-function withBrowserZone(personal: Personal): Personal {
-  if (personal.quiet_start || personal.quiet_end || personal.timezone !== "UTC") return personal;
+// A person whose zone was never saved has only the server's default, so the
+// form starts from the browser's zone. A saved zone, theirs or the one their
+// browser gave at first sign-in (`timezone_set`), is shown as it is.
+function withBrowserZone(personal: Personal, saved = false): Personal {
+  if (saved || personal.quiet_start || personal.quiet_end || personal.timezone !== "UTC")
+    return personal;
   try {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     return zone ? { ...personal, timezone: zone } : personal;
@@ -98,7 +178,7 @@ export function PersonalPreferences({
       .then(([preferences, me]) => {
         if (live) {
           setProfile(preferences);
-          setValue(withBrowserZone(preferences.personal ?? initial));
+          setValue(withBrowserZone(preferences.personal ?? initial, preferences.timezone_set));
           setRoles(me.principal.roles ?? []);
           setEmailAvailable(me.email_notifications_available === true);
         }
@@ -125,7 +205,7 @@ export function PersonalPreferences({
       });
       setProfile(result);
       onSaved?.(result);
-      setValue(withBrowserZone(result.personal ?? initial));
+      setValue(withBrowserZone(result.personal ?? initial, result.timezone_set));
       setSaved(true);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
@@ -245,7 +325,15 @@ export function PersonalPreferences({
                         setSaved(false);
                       }}
                     />
-                    {Object.entries(copy.priorities).map(([kind, label]) => (
+                    <BrowserNotificationsRow />
+                    {(
+                      [
+                        ...Object.entries(copy.priorities),
+                        // What an agent waits on the person for: a new person starts on Immediately.
+                        ["approval", copy.events.approval],
+                        ["clarification", copy.events.clarification],
+                      ] as [string, string][]
+                    ).map(([kind, label]) => (
                       <SettingsFormRow key={kind} id={`${formID}-${kind}`} label={label}>
                         <NativeSelect
                           id={`${formID}-${kind}`}
@@ -314,6 +402,7 @@ export function PersonalPreferences({
                       </div>
                     </div>
                   </section>
+                  {profile && <MutedSuggestions profile={profile} onChange={setProfile} />}
                 </>
               )}
               {section === "privacy" && (

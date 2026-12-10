@@ -4,8 +4,12 @@ import { Button } from "@humagen/renderweb/ui/button";
 import { Modal } from "@humagen/web";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { TriageDetail } from "./AlertTriage.tsx";
+import { alertSource, alertTitle } from "./alertWords.ts";
 import { type AlertRuleConfig, api } from "./api.ts";
-import { FilterSelect, follow, Pill } from "./cards.tsx";
+import { FilterSelect, follow } from "./cards.tsx";
+import { unreadBadge } from "./inbox.ts";
+import { transport } from "./mail.ts";
+import { kindWords, mutedBy, mutedKinds, turnOn } from "./mutedSuggestions.ts";
 import { href, type Route } from "./route.ts";
 import { AlertMark } from "./SessionCenter.tsx";
 import {
@@ -13,9 +17,13 @@ import {
   alertActionLabel,
   alertDestination,
   alertPage,
+  isSuggestion,
   orderAlerts,
   reviewable,
   sessionCenter,
+  suggestionKind,
+  suggestionSnooze,
+  undoChange,
 } from "./sessionCenter.ts";
 import {
   ago,
@@ -99,12 +107,24 @@ export function AlertsPage({
   canWrite,
   onChanged,
   tick,
+  updates,
+  signal,
 }: {
   route: Extract<Route, { page: "alerts" }>;
   go: (route: Route) => void;
   canWrite: boolean;
   onChanged: () => void;
   tick: unknown;
+  /**
+   * The Updates tab, for someone who reads the mailbox: results, files and
+   * mentions, drawn under these tabs, reporting its counts for the tab's own.
+   */
+  updates?: (
+    tabs: ReactNode,
+    onCounts: (counts: { unread: number; updates?: number }) => void,
+  ) => ReactNode;
+  /** Changes whenever the mailbox may have, so the Updates tab's count is read again. */
+  signal?: unknown;
 }) {
   const [rows, setRows] = useState<Alert[]>();
   const request = useRef(0);
@@ -113,6 +133,8 @@ export function AlertsPage({
   const [problem, setProblem] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [undo, setUndo] = useState<Alert[]>([]);
+  // The kinds the last dismissal muted, said once beside Undo; Undo turns them on again.
+  const [mutedNow, setMutedNow] = useState<string[]>([]);
   const [remove, setRemove] = useState<AlertRuleConfig>();
   const [deleting, setDeleting] = useState(false);
   const [deleteProblem, setDeleteProblem] = useState<string>();
@@ -122,8 +144,12 @@ export function AlertsPage({
     ...(route.priority ? { priority: route.priority } : {}),
     ...(route.source ? { source: route.source } : {}),
   });
+  const mailboxOn = updates !== undefined;
   const refresh = useCallback(() => {
     const generation = ++request.current;
+    // Updates is the mailbox's, when this reader has one; otherwise the Open
+    // list stands in its place and is read.
+    if (route.tab === "updates" && mailboxOn) return;
     if (route.tab === "watching")
       api.alertRuleConfigs().then(
         (r) => {
@@ -145,7 +171,7 @@ export function AlertsPage({
           if (generation === request.current) setProblem(failure(e));
         },
       );
-  }, [key, route.tab]);
+  }, [key, route.tab, mailboxOn]);
   useEffect(() => {
     setRows(undefined);
     setSelected(new Set());
@@ -158,29 +184,40 @@ export function AlertsPage({
     items: Alert[],
     state: "open" | "resolved" | "snoozed",
     restore = false,
+    // How long a snooze lasts: an hour, or a week from a suggestion's ⋯.
+    snooze = 60 * 60 * 1000,
   ) => {
     setBusy(true);
     setProblem(undefined);
     const done: Alert[] = [];
+    const unmute = restore ? mutedNow : [];
+    setMutedNow([]);
+    const dismissing = !restore && state === "resolved" && items.some(isSuggestion);
     try {
+      // The kinds muted before these dismissals: only a kind they mute is said, or undone.
+      const before = dismissing
+        ? await api.preferences().then(mutedKinds, () => undefined)
+        : undefined;
       for (const a of items) {
         await sessionCenter.change(
           a.id,
           restore
-            ? {
-                state: a.state ?? "open",
-                ...(a.snoozed_until ? { snoozed_until: a.snoozed_until } : {}),
-              }
+            ? undoChange(a)
             : {
                 state,
                 ...(state === "snoozed"
-                  ? { snoozed_until: new Date(Date.now() + 60 * 60 * 1000).toISOString() }
+                  ? { snoozed_until: new Date(Date.now() + snooze).toISOString() }
                   : {}),
               },
         );
         done.push(a);
       }
       setSelected(new Set());
+      if (unmute.length > 0) await turnOn(unmute);
+      if (before)
+        setMutedNow(
+          await mutedBy(done.filter(isSuggestion).map(suggestionKind), before).catch(() => []),
+        );
     } catch (e) {
       setProblem(failure(e));
     } finally {
@@ -240,25 +277,57 @@ export function AlertsPage({
   };
   const shown = (rows ?? []).filter((a) => !route.source || a.kind === route.source);
   const picked = shown.filter((a) => selected.has(a.id));
-  return (
-    <Page
-      title="Alerts"
-      tabs={
-        <Tabs
-          label="Alerts sections"
-          value={route.tab ?? "open"}
-          tabs={[
-            { id: "open", label: "Alerts" },
-            { id: "watching", label: "Watching" },
-          ]}
-          onChange={(tab) => go({ ...route, tab: tab === "watching" ? "watching" : undefined })}
-        />
+  const named = defaultCopy.attention.tabs;
+  const reads = mailboxOn;
+  const mailbox = reads && route.tab === "updates";
+  // The Updates tab's count is the mailbox's own, never the sidebar's: read
+  // here, and kept current by the mailbox while it is open.
+  const [unread, setUnread] = useState<number>();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: signal is the reason to read again
+  useEffect(() => {
+    if (!reads || mailbox) return;
+    let live = true;
+    transport.list({ limit: 1, view: "inbox" }).then(
+      (page) => live && setUnread(unreadBadge(page)),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [reads, mailbox, signal]);
+  const tabs = (
+    <Tabs<"open" | "updates" | "watching">
+      label={named.label}
+      value={mailbox ? "updates" : route.tab === "watching" ? "watching" : "open"}
+      tabs={[
+        { id: "open", label: named.open },
+        ...(reads ? [{ id: "updates" as const, label: named.updates, count: unread }] : []),
+        { id: "watching", label: named.watching },
+      ]}
+      onChange={(tab) =>
+        go(
+          tab === "updates"
+            ? { page: "alerts", tab }
+            : {
+                ...route,
+                tab: tab === "watching" ? tab : undefined,
+                message: undefined,
+                kind: undefined,
+                view: undefined,
+              },
+        )
       }
-    >
+    />
+  );
+  if (mailbox && updates) return updates(tabs, (counts) => setUnread(unreadBadge(counts)));
+  return (
+    <Page title="Alerts" tabs={tabs}>
       <Problem message={problem ?? null} />
       {undo.length > 0 && (
         <p role="status" className="flex items-center gap-3 text-aui-sm">
           {words.updated(undo.length)}{" "}
+          {mutedNow.length > 0 &&
+            `${defaultCopy.suggestions.muted(mutedNow.map((k) => kindWords(k).toLowerCase()).join(", "))} `}
           <button
             type="button"
             className={textAction}
@@ -350,7 +419,7 @@ export function AlertsPage({
                   { value: "", label: "All sources" },
                   ...[...new Set((rows ?? []).map((a) => a.kind))].map((kind) => ({
                     value: kind,
-                    label: `${kind[0]?.toUpperCase() ?? ""}${kind.slice(1).replaceAll("_", " ")}`,
+                    label: alertSource(kind),
                   })),
                 ]}
               />
@@ -419,6 +488,11 @@ export function AlertsPage({
                 {shown.map((a) => {
                   const to = alertDestination(a);
                   const label = alertActionLabel(a);
+                  // The agent it is about by the name people see, not its handle.
+                  const said = alertTitle(a);
+                  // A suggestion: its button is named by its kind, its check mark
+                  // dismisses it, its ⋯ snoozes it a week, and it has no triage.
+                  const suggestion = isSuggestion(a);
                   const title = "min-w-0 max-w-full font-medium text-aui-sm text-aui-fg";
                   return (
                     <li
@@ -430,7 +504,7 @@ export function AlertsPage({
                         {canWrite && (
                           <input
                             type="checkbox"
-                            aria-label={`Select ${a.title}`}
+                            aria-label={`Select ${said}`}
                             checked={selected.has(a.id)}
                             onChange={(e) =>
                               setSelected((old) => {
@@ -451,47 +525,35 @@ export function AlertsPage({
                             onClick={(event) => follow(event, () => go(to))}
                             // The title is as tall as a pointer needs, and on a touch screen as a finger does.
                             className={`${title} group/title rounded-aui-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-aui-accent inline-flex min-h-6 items-center pointer-coarse:min-h-11`}
-                            title={a.title}
+                            title={said}
                           >
-                            <span className={alertTitleLines}>{a.title}</span>
+                            <span className={alertTitleLines}>{said}</span>
                           </a>
                         ) : (
-                          <span className={`${title} ${alertTitleLines}`} title={a.title}>
-                            {a.title}
+                          <span className={`${title} ${alertTitleLines}`} title={said}>
+                            {said}
                           </span>
                         )}
-                        {a.triage && (
+                        {a.triage && !suggestion && (
                           // What the triage suggests, in one line; pressed, it opens under the row.
+                          // The row's one Pill is its priority: the triage's severity is in its panel.
                           <button
                             type="button"
                             aria-expanded={route.alert === a.id}
                             aria-controls={`triage-${a.id}`}
-                            aria-label={words.triage.show(a.title)}
+                            aria-label={words.triage.show(said)}
                             onClick={() =>
                               go({ ...route, alert: route.alert === a.id ? undefined : a.id })
                             }
                             className="flex min-h-6 min-w-0 max-w-full items-center gap-2 rounded-aui-sm text-left text-aui-xs text-aui-muted hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent pointer-coarse:min-h-11"
                           >
-                            <Pill
-                              size="compact"
-                              tone={
-                                a.triage.severity === "critical"
-                                  ? "bad"
-                                  : a.triage.severity === "warning"
-                                    ? "warn"
-                                    : "neutral"
-                              }
-                            >
-                              {words.triage.severity[a.triage.severity]}
-                            </Pill>
                             <span className="min-w-0 truncate">{a.triage.cause}</span>
                           </button>
                         )}
                       </span>
                       <span className="col-start-2 flex min-w-0 items-center gap-3 @3xl:pointer-fine:contents">
                         <span className="min-w-0 truncate text-aui-xs text-aui-muted">
-                          {a.kind[0]?.toUpperCase()}
-                          {a.kind.slice(1).replaceAll("_", " ")}
+                          {alertSource(a.kind)}
                         </span>
                         <span className="shrink-0">
                           <AlertMark alert={a} />
@@ -533,7 +595,7 @@ export function AlertsPage({
                         {canWrite && (
                           <>
                             <RowAction
-                              label={words.markDone}
+                              label={suggestion ? defaultCopy.suggestions.dismiss : words.markDone}
                               icon={<CheckIcon size={16} />}
                               disabled={busy}
                               onClick={() => void change([a], "resolved")}
@@ -541,22 +603,41 @@ export function AlertsPage({
                             <MoreMenu
                               label={words.more}
                               items={[
-                                {
-                                  label: words.snooze,
-                                  icon: <ClockIcon size={16} />,
-                                  disabled: busy,
-                                  onSelect: () => void change([a], "snoozed"),
-                                },
+                                suggestion
+                                  ? {
+                                      label: defaultCopy.suggestions.snoozeWeek,
+                                      icon: <ClockIcon size={16} />,
+                                      disabled: busy,
+                                      onSelect: () =>
+                                        void change([a], "snoozed", false, suggestionSnooze),
+                                    }
+                                  : {
+                                      label: words.snooze,
+                                      icon: <ClockIcon size={16} />,
+                                      disabled: busy,
+                                      onSelect: () => void change([a], "snoozed"),
+                                    },
                               ]}
                             />
                           </>
                         )}
                       </span>
-                      {a.triage && route.alert === a.id && (
+                      {a.triage && !suggestion && route.alert === a.id && (
                         <div className="col-span-full col-start-2 min-w-0">
                           <TriageDetail
                             id={a.id}
+                            title={a.title}
                             triage={a.triage}
+                            priority={a.priority}
+                            onJudge={
+                              canWrite
+                                ? (verdict) =>
+                                    sessionCenter.judgeTriage(a.id, verdict).then(() => {
+                                      refresh();
+                                      onChanged();
+                                    })
+                                : undefined
+                            }
                             related={(id) => {
                               const to: Route = { ...route, alert: id };
                               return { href: href(to), open: () => go(to) };

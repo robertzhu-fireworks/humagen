@@ -166,6 +166,10 @@ func (p *Platform) HandOff(ctx context.Context, who auth.Principal, id, agent st
 	if err != nil {
 		return SessionView{}, err
 	}
+	// A platform role takes no work (platform_roles.go).
+	if err := RefusePlatformRole(agent); err != nil {
+		return SessionView{}, err
+	}
 	if err := p.checkDefault(ctx, who.Tenant, th.Project, agent, p.Seer(who).Agent); err != nil {
 		return SessionView{}, err
 	}

@@ -45,6 +45,12 @@ const maxPinID = 128
 // MaxMuted bounds how many projects a person can mute.
 const MaxMuted = 100
 
+// MaxMutedSuggestions bounds how many kinds of suggestion a person can mute.
+const MaxMutedSuggestions = 16
+
+// maxSuggestionKind bounds one muted kind's name, in bytes.
+const maxSuggestionKind = 64
+
 // Theme is how the console is drawn.
 type Theme string
 
@@ -86,11 +92,22 @@ type Preferences struct {
 	// person's own inbox. They stay in each project's inbox, and the
 	// workspace itself cannot be muted.
 	Muted []string `json:"muted"`
+	// TimezoneSet says the person's time zone was saved: by them, with
+	// their personal settings, or from their browser the first time they
+	// signed in (SetBrowserTimezone). Until then it is UTC.
+	TimezoneSet bool `json:"timezone_set,omitempty"`
+	// MutedSuggestions is the kinds of suggestion kept from the person's
+	// Alerts: muted after they dismissed three of a kind, and turned on
+	// again by them.
+	MutedSuggestions []string `json:"muted_suggestions"`
+	// SuggestionsOn is when the person last turned each kind on again.
+	// Dismissals from before it do not count toward muting it again.
+	SuggestionsOn map[string]time.Time `json:"suggestions_on,omitempty"`
 }
 
 // Defaults is what a person has before they choose anything.
 func Defaults() Preferences {
-	return Preferences{Personal: DefaultPersonal(), Theme: System, Accent: Accents[0], Pinned: []string{}, PinnedProjects: []string{}, Muted: []string{}}
+	return Preferences{Personal: DefaultPersonal(), Theme: System, Accent: Accents[0], Pinned: []string{}, PinnedProjects: []string{}, Muted: []string{}, MutedSuggestions: []string{}}
 }
 
 // Store holds every person's preferences: in the namespace "prefs", one
@@ -127,6 +144,19 @@ func normal(p Preferences) Preferences {
 	if p.Personal.Timezone == "" {
 		p.Personal.Timezone = "UTC"
 	}
+	// "Local", which an older release saved, is the server's own zone, which
+	// no person means and CheckTimezone refuses: it reads as the default,
+	// not set, so quiet hours, prompts and schedules all read UTC, a save
+	// of what was read is taken, and the browser's zone replaces it at the
+	// next sign-in, as an older UTC is.
+	if p.Personal.Timezone == "Local" {
+		p.Personal.Timezone, p.TimezoneSet = "UTC", false
+	}
+	// A release before TimezoneSet kept no mark: a zone other than the
+	// default was chosen.
+	if p.Personal.Timezone != "UTC" {
+		p.TimezoneSet = true
+	}
 	if p.Personal.Notifications == nil {
 		p.Personal.Notifications = map[string]Delivery{}
 	}
@@ -138,6 +168,9 @@ func normal(p Preferences) Preferences {
 	}
 	if p.Muted == nil {
 		p.Muted = []string{}
+	}
+	if p.MutedSuggestions == nil {
+		p.MutedSuggestions = []string{}
 	}
 	return p
 }
@@ -220,7 +253,7 @@ func (s *Store) Set(tenant, subject string, next Preferences, personal ...Person
 			case p.EmailVersion != e.Personal.EmailVersion+1:
 				return ErrVersion
 			}
-			e.Personal = p
+			e.Personal, e.TimezoneSet = p, true
 		}
 		e.DisplayName, e.Theme, e.Accent = next.DisplayName, next.Theme, next.Accent
 		return nil
@@ -317,6 +350,93 @@ func (s *Store) SetMuted(tenant, subject string, names []string) (Preferences, e
 	return s.change(tenant, subject, func(e *Preferences) error { e.Muted = next; return nil })
 }
 
+// CleanMutedSuggestions checks a list of muted kinds of suggestion and drops
+// repeats, keeping the first. Which kinds there are is the caller's to
+// check (spec.SuggestionKinds); here each is a short dotted name.
+func CleanMutedSuggestions(kinds []string) ([]string, error) {
+	if len(kinds) > MaxMutedSuggestions {
+		return nil, fmt.Errorf("%w: at most %d kinds of suggestion can be muted", ErrInvalid, MaxMutedSuggestions)
+	}
+	seen := make(map[string]bool, len(kinds))
+	next := make([]string, 0, len(kinds))
+	for _, kind := range kinds {
+		if kind == "" || len(kind) > maxSuggestionKind || strings.Trim(kind, "abcdefghijklmnopqrstuvwxyz._") != "" {
+			return nil, fmt.Errorf("%w: a muted suggestion is named by its kind, such as agent.unused", ErrInvalid)
+		}
+		if !seen[kind] {
+			seen[kind] = true
+			next = append(next, kind)
+		}
+	}
+	return next, nil
+}
+
+// SetMutedSuggestions replaces the kinds of suggestion a person has muted.
+// A kind it leaves out that was muted is turned on at now, so only
+// dismissals after now count toward muting it again.
+func (s *Store) SetMutedSuggestions(tenant, subject string, kinds []string, now time.Time) (Preferences, error) {
+	next, err := CleanMutedSuggestions(kinds)
+	if err != nil {
+		return Preferences{}, err
+	}
+	return s.change(tenant, subject, func(e *Preferences) error {
+		for _, kind := range e.MutedSuggestions {
+			if !slices.Contains(next, kind) {
+				if e.SuggestionsOn == nil {
+					e.SuggestionsOn = map[string]time.Time{}
+				}
+				e.SuggestionsOn[kind] = now
+			}
+		}
+		e.MutedSuggestions = next
+		return nil
+	})
+}
+
+// TurnOnSuggestions turns kinds of suggestion on again for a person, at now,
+// in one write on their muted kinds as they are then: a kind muted after the
+// caller last read them stays muted. A kind not muted is left as it is.
+func (s *Store) TurnOnSuggestions(tenant, subject string, kinds []string, now time.Time) (Preferences, error) {
+	kinds, err := CleanMutedSuggestions(kinds)
+	if err != nil {
+		return Preferences{}, err
+	}
+	return s.change(tenant, subject, func(e *Preferences) error {
+		kept := slices.DeleteFunc(slices.Clone(e.MutedSuggestions), func(kind string) bool { return slices.Contains(kinds, kind) })
+		if len(kept) == len(e.MutedSuggestions) {
+			return state.ErrUnchanged
+		}
+		for _, kind := range e.MutedSuggestions {
+			if !slices.Contains(kept, kind) {
+				if e.SuggestionsOn == nil {
+					e.SuggestionsOn = map[string]time.Time{}
+				}
+				e.SuggestionsOn[kind] = now
+			}
+		}
+		e.MutedSuggestions = kept
+		return nil
+	})
+}
+
+// MuteSuggestion mutes one kind of suggestion for a person, and reports
+// whether it was muted by this call: false when it already was, or when the
+// person has MaxMutedSuggestions muted.
+func (s *Store) MuteSuggestion(tenant, subject, kind string) (bool, error) {
+	if _, err := CleanMutedSuggestions([]string{kind}); err != nil {
+		return false, err
+	}
+	muted := false
+	_, err := s.change(tenant, subject, func(e *Preferences) error {
+		if slices.Contains(e.MutedSuggestions, kind) || len(e.MutedSuggestions) >= MaxMutedSuggestions {
+			return state.ErrUnchanged
+		}
+		e.MutedSuggestions, muted = append(e.MutedSuggestions, kind), true
+		return nil
+	})
+	return muted, err
+}
+
 // MarkOnboarded records that a person has been through the first-run questions.
 // The time is the server's, and the first one stands: asking twice does not
 // move it.
@@ -405,6 +525,8 @@ func clonePreferences(p Preferences) Preferences {
 	p.Pinned = slices.Clone(p.Pinned)
 	p.PinnedProjects = slices.Clone(p.PinnedProjects)
 	p.Muted = slices.Clone(p.Muted)
+	p.MutedSuggestions = slices.Clone(p.MutedSuggestions)
+	p.SuggestionsOn = maps.Clone(p.SuggestionsOn)
 	p.Personal.Notifications = maps.Clone(p.Personal.Notifications)
 	return p
 }

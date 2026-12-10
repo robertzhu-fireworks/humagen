@@ -74,7 +74,12 @@ func (p *Platform) RecordFeedbackCandidate(tenant string, record feedback.Record
 	if err != nil {
 		return err
 	}
-	return p.Evals.SaveCandidate(tenant, record.Subject, evals.Candidate{Run: run.ID, Agent: run.Agent, Project: run.Project, Input: run.Text, Reason: record.Reason, Comment: record.Comment, At: record.UpdatedAt})
+	if err := p.Evals.SaveCandidate(tenant, record.Subject, evals.Candidate{Run: run.ID, Agent: run.Agent, Project: run.Project, Input: run.Text, Reason: record.Reason, Comment: record.Comment, At: record.UpdatedAt}); err != nil {
+		return err
+	}
+	// The agent's manager hears of it, in the background (workspace_maintenance.go).
+	p.maintainSoon(tenant, flaggedAnswers{p}, run.Agent)
+	return nil
 }
 
 // raiseOnlineHealth raises the alert for a run that failed its online checks.
@@ -83,6 +88,9 @@ func (p *Platform) RecordFeedbackCandidate(tenant string, record feedback.Record
 // the answer did not. A run outside a session has no answer to point at; its
 // alert gets a place of its own, as before.
 func (p *Platform) raiseOnlineHealth(run runs.Run, result evals.Online) error {
+	// The agent's manager hears of the failed check too, whatever becomes
+	// of this alert (workspace_maintenance.go).
+	defer p.maintainSoon(run.Tenant, flaggedAnswers{p}, run.Agent)
 	checks := []string{}
 	for _, v := range result.Verdicts {
 		if !v.Passed {

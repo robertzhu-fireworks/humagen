@@ -1,9 +1,10 @@
 import { defaultCopy } from "@humagen/components";
 import { CheckIcon, FolderPlusIcon, ProjectIcon } from "@humagen/renderweb";
 import { useEffect, useRef, useState } from "react";
-import { ApiError, api, type ProjectKindSpec, type ProjectView } from "./api.ts";
+import type { ProjectKindSpec, ProjectView } from "./api.ts";
+import { NewProjectForm } from "./NewProject.tsx";
 import { above, kindWord, matches, titleOf } from "./projects.ts";
-import { button, field, Label, Problem, primary, SearchField } from "./ui.tsx";
+import { SearchField } from "./ui.tsx";
 
 export { projectLabel } from "./projects.ts";
 
@@ -42,119 +43,45 @@ export function ProjectChoices({
   close: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  // The title a new project starts with, taken from what was searched for; null while choosing.
+  const [creating, setCreating] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    input.current?.focus();
+    if (creating === null) input.current?.focus();
   }, [creating]);
 
   const select = (name: string) => {
     onChange(name);
     close();
   };
-  const create = async () => {
-    if (saving || !name.trim()) return;
-    setSaving(true);
-    setProblem(null);
-    try {
-      const made = await api.createProject({
-        name: name.trim(),
-        ...(description.trim() ? { description: description.trim() } : {}),
-      });
-      onCreated(made);
-      select(made.name);
-    } catch (err) {
-      setProblem(
-        err instanceof ApiError && err.status === 409
-          ? `A project named "${name.trim()}" already exists. Choose another name.`
-          : err instanceof ApiError
-            ? err.message
-            : words.failed.create,
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
 
-  if (creating)
+  if (creating !== null)
     return (
-      // This panel lives inside the composer's form. Enter creates the project
-      // without submitting the message, and there is no nested form.
+      // This panel lives inside the composer's form, so the one New Project
+      // form is drawn inline: Enter creates the project without sending the
+      // message, and Escape goes back to the list.
       <div
         className="flex flex-col gap-3 p-2"
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();
             e.stopPropagation();
-            setCreating(false);
-            setProblem(null);
-            return;
-          }
-          if (
-            e.key === "Enter" &&
-            e.target instanceof HTMLInputElement &&
-            !e.nativeEvent.isComposing
-          ) {
-            e.preventDefault();
-            if (input.current?.reportValidity()) void create();
+            setCreating(null);
           }
         }}
       >
         <h2 className="text-aui-sm font-medium">{words.form.heading}</h2>
-        <p className="text-aui-xs text-aui-muted">
-          Keep related conversations and shared memory together. It starts at the top level, as a
-          team.
-        </p>
-        <Label text={words.form.name} hint={words.form.nameHint}>
-          <input
-            ref={input}
-            className={field}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            maxLength={63}
-            pattern="[A-Za-z0-9][A-Za-z0-9 _\-]*"
-            title={words.form.nameHint}
-            disabled={saving}
-          />
-        </Label>
-        <Label text={words.form.description}>
-          <input
-            className={field}
-            value={description}
-            maxLength={500}
-            onChange={(e) => setDescription(e.target.value)}
-            disabled={saving}
-          />
-        </Label>
-        <Problem message={problem} />
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            className={button}
-            disabled={saving}
-            onClick={() => {
-              setCreating(false);
-              setProblem(null);
-            }}
-          >
-            Back
-          </button>
-          <button
-            type="button"
-            className={primary}
-            disabled={saving || !name.trim()}
-            onClick={() => {
-              if (input.current?.reportValidity()) void create();
-            }}
-          >
-            {saving ? words.creating : words.createProject}
-          </button>
-        </div>
+        <NewProjectForm
+          inline
+          kinds={kinds}
+          initialTitle={creating}
+          cancelLabel={words.back}
+          onCancel={() => setCreating(null)}
+          onCreated={(made) => {
+            onCreated(made);
+            select(made.name);
+          }}
+        />
       </div>
     );
 
@@ -248,14 +175,7 @@ export function ProjectChoices({
       {canCreate && (
         <>
           <div className="my-1 h-px bg-aui-border" />
-          <button
-            type="button"
-            className={choice}
-            onClick={() => {
-              setName(query.trim());
-              setCreating(true);
-            }}
-          >
+          <button type="button" className={choice} onClick={() => setCreating(query.trim())}>
             <FolderPlusIcon size={18} />
             {words.createProject}
           </button>

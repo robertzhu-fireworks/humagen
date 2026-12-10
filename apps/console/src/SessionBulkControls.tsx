@@ -4,10 +4,11 @@ import { Modal } from "@humagen/web";
 import { useRef, useState } from "react";
 import type { ProjectView } from "./api.ts";
 import { ProjectChoices } from "./ProjectPicker.tsx";
+import { StopMark } from "./sessionStops.tsx";
 import { button, MoreMenu, Problem, textAction } from "./ui.tsx";
 
 const words = defaultCopy.sessionSelection;
-type Action = "archive" | "restore" | "pin" | "move" | "delete";
+type Action = "archive" | "restore" | "pin" | "move" | "delete" | "stop";
 
 export type BulkSessionAction = (
   action: Action,
@@ -28,6 +29,7 @@ export function SessionBulkControls({
   onComplete,
   onBusy,
   act,
+  live,
 }: {
   visible: boolean;
   picked: string[];
@@ -40,6 +42,11 @@ export function SessionBulkControls({
   onComplete: (ids: string[]) => void;
   onBusy: (busy: boolean) => void;
   act: BulkSessionAction;
+  /**
+   * Which sessions still have work going. Given, with `canWrite`, the menu
+   * offers Stop for the picked ones that do; each row says Stopping itself.
+   */
+  live?: (id: string) => boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
@@ -78,6 +85,7 @@ export function SessionBulkControls({
     onBusy(false);
   };
   const count = picked.length;
+  const going = live && canWrite ? picked.filter(live) : [];
   const buttonClass = `${button} min-h-11 gap-1.5`;
   return (
     <>
@@ -106,6 +114,16 @@ export function SessionBulkControls({
             <MoreMenu
               label={words.more}
               items={[
+                ...(going.length
+                  ? [
+                      {
+                        label: words.stop(going.length),
+                        disabled: busy,
+                        icon: <StopMark />,
+                        onSelect: () => void run("stop", going),
+                      },
+                    ]
+                  : []),
                 ...(canPin
                   ? [
                       {

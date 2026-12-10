@@ -82,11 +82,11 @@ var (
 	reviewAgents = []string{platform.BuiltinCodeReviewer, platform.BuiltinSecurityReviewer, platform.BuiltinArchitectReviewer, platform.BuiltinQAReviewer, platform.BuiltinSkillRunner}
 )
 
-// A new workspace has the entry agent and the approval agent, and the rest
-// wait in the store, not installed.
+// A new workspace has the entry agent, the approval agent and the
+// housekeeper, and the rest wait in the store, not installed.
 func TestANewWorkspaceHasOnlyTheEntryAndApprovalAgents(t *testing.T) {
 	p := shipping(t, platform.Config{})
-	if got := directory(t, p); !slices.Equal(got, []string{platform.BuiltinApprover, platform.BuiltinEntry}) {
+	if got := directory(t, p); !slices.Equal(got, []string{platform.BuiltinApprover, platform.BuiltinHousekeeper, platform.BuiltinEntry}) {
 		t.Fatalf("a new workspace has %v", got)
 	}
 	all, err := p.StorePackages(t.Context(), tenant)
@@ -106,7 +106,7 @@ func TestANewWorkspaceHasOnlyTheEntryAndApprovalAgents(t *testing.T) {
 	if err := p.EnsureBuiltins(t.Context(), tenant); err != nil {
 		t.Fatal(err)
 	}
-	if got := directory(t, p); len(got) != 2 {
+	if got := directory(t, p); len(got) != 3 {
 		t.Fatalf("ensuring added %v", got)
 	}
 }
@@ -122,7 +122,7 @@ func TestInstallingCoreThenReviewAddsExactlyTheirAgents(t *testing.T) {
 	if !slices.Equal(core.Added, coreAgents) || !core.Package.Installed || len(core.Package.Missing) != 0 {
 		t.Fatalf("install core = %+v", core)
 	}
-	want := append(slices.Clone(coreAgents), platform.BuiltinApprover, platform.BuiltinEntry)
+	want := append(slices.Clone(coreAgents), platform.BuiltinApprover, platform.BuiltinHousekeeper, platform.BuiltinEntry)
 	slices.Sort(want)
 	if got := directory(t, p); !slices.Equal(got, want) {
 		t.Fatalf("after core: %v, want %v", got, want)
@@ -209,7 +209,7 @@ func TestRemovingAPackageRetiresItsAgentsAndInstallingAgainRestoresThem(t *testi
 	if !slices.Equal(removed.Retired, coreAgents) || len(removed.Customized) != 0 || removed.Package.Installed || !slices.Equal(removed.Package.Missing, coreAgents) {
 		t.Fatalf("remove = %+v", removed)
 	}
-	if got := directory(t, p); !slices.Equal(got, []string{platform.BuiltinApprover, platform.BuiltinEntry}) {
+	if got := directory(t, p); !slices.Equal(got, []string{platform.BuiltinApprover, platform.BuiltinHousekeeper, platform.BuiltinEntry}) {
 		t.Fatalf("after removing core: %v", got)
 	}
 	for _, name := range []string{platform.BuiltinWriter, "humagen-writer"} {
@@ -231,7 +231,7 @@ func TestRemovingAPackageRetiresItsAgentsAndInstallingAgainRestoresThem(t *testi
 	if err := p.EnsureBuiltins(t.Context(), tenant); err != nil {
 		t.Fatal(err)
 	}
-	if got := directory(t, p); len(got) != 2 {
+	if got := directory(t, p); len(got) != 3 {
 		t.Fatalf("ensuring restored %v", got)
 	}
 	// Removing again retires nothing.
@@ -308,7 +308,8 @@ func TestAWorkspaceWithEveryAgentKeepsThem(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := directory(t, p); len(got) != 9 {
+	// Core's two, Review's five, and the entry agent, the approval agent and the housekeeper.
+	if got := directory(t, p); len(got) != 10 {
 		t.Fatalf("directory = %v", got)
 	}
 	upgraded, _ := p.Agents.Get(t.Context(), tenant, platform.BuiltinWriter, 0)

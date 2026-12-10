@@ -452,6 +452,8 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
           .filter({ hasText: defaultCopy.home.suggestedActions });
         await preview.click();
         await page.getByRole("button", { name: defaultCopy.home.draftAction }).waitFor();
+        // A next step is dismissed from its ⋯ (RFC 0019 slice 6).
+        await page.getByRole("button", { name: defaultCopy.home.stepMore }).waitFor();
       },
     },
     {
@@ -514,18 +516,31 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         await page.reload();
         const table = page.getByRole("table", { name: "Sessions" });
         await table.getByRole("row").nth(2).waitFor();
-        if ((page.viewportSize()?.width ?? 0) >= 640) {
+        // The Agent column shows by the table's own width (DataTable, 36rem), not the window's.
+        const wide = await page
+          .locator("[data-table-width]")
+          .first()
+          .evaluate(
+            (element) =>
+              element.getBoundingClientRect().width >=
+              36 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize),
+          );
+        const agentHeading = table.locator("thead th").filter({ hasText: /^Agent$/ });
+        if (!wide) {
+          assert.equal(
+            await agentHeading.isVisible(),
+            false,
+            "a narrow table hides the Agent column",
+          );
+        } else {
           const legacy = table.getByText("Legacy Worker", { exact: true });
           await legacy.waitFor();
           const labelX = await legacy.evaluate((element) => element.getBoundingClientRect().left);
-          const headingX = await table
-            .locator("thead th")
-            .filter({ hasText: /^Agent$/ })
-            .evaluate((element) => {
-              const range = document.createRange();
-              range.selectNodeContents(element);
-              return range.getBoundingClientRect().left;
-            });
+          const headingX = await agentHeading.evaluate((element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return range.getBoundingClientRect().left;
+          });
           assert.ok(
             Math.abs(headingX - labelX) <= 1,
             `Agent heading starts at ${headingX}px and agent names at ${labelX}px`,
@@ -656,6 +671,71 @@ export function sessionScreens(ids: SessionFixtures): SessionScreen[] {
         await panel.getByText("Probable cause", { exact: true }).waitFor();
         assert.equal(await toggle.getAttribute("aria-expanded"), "true");
         assert.match(page.url(), /[?&]alert=al-/, "the open triage has an address");
+        // A person who may change the alert says whether the triage is right (slice 6).
+        await panel
+          .getByRole("button", { name: defaultCopy.attention.triage.notRight, exact: true })
+          .waitFor();
+      },
+    },
+    {
+      // A kind muted after three dismissals, dressed in the browser only, since
+      // the fixture dismisses no suggestions: Notifications lists it with Turn On.
+      name: "notifications-muted",
+      path: "/settings/notifications",
+      act: async (page) => {
+        await page.route(/\/api\/preferences(?:\?|$)/, async (route) => {
+          if (route.request().method() !== "GET") return route.fallback();
+          const response = await route.fetch();
+          const body = await response.json();
+          await route.fulfill({
+            response,
+            json: { ...body, muted_suggestions: ["agent.unused", "project.weekly_update"] },
+          });
+        });
+        await page.reload();
+        await page
+          .getByRole("heading", { name: defaultCopy.suggestions.mutedTitle, exact: true })
+          .waitFor();
+        await page.getByRole("button", { name: defaultCopy.suggestions.turnOn }).first().waitFor();
+      },
+    },
+    {
+      // A project's Action items with one an agent proposed (record_outcome's
+      // next_actions), dressed in the browser only, since the local model
+      // proposes none.
+      name: "project-action-items",
+      path: "/projects/Launch",
+      act: async (page) => {
+        await page.route(/\/api\/projects\/Launch\/action-items(?:\?|$)/, async (route) => {
+          const base = {
+            source_run: "run-screens",
+            thread: ids.work.id,
+            title: "Launch plan",
+            can_start: true,
+          };
+          await route.fulfill({
+            json: {
+              items: [
+                { ...base, id: "ai-1", text: "Confirm the launch briefing with the owner." },
+                {
+                  ...base,
+                  id: "ai-2",
+                  text: "Draft the customer email for November 12.",
+                  proposed: true,
+                },
+              ],
+              next: "",
+            },
+          });
+        });
+        await page.reload();
+        await page
+          .getByRole("heading", { name: defaultCopy.projects.actionItems.title, exact: true })
+          .waitFor();
+        await page
+          .getByText(defaultCopy.projects.actionItems.status.proposed, { exact: true })
+          .first()
+          .waitFor();
       },
     },
     {

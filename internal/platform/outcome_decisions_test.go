@@ -60,3 +60,21 @@ func TestOutcomeDecisionsReadsAnArrayOrAStringHoldingOne(t *testing.T) {
 		}
 	}
 }
+
+// record_outcome takes next_actions as an array of at most 8 strings, which
+// a model is told land in a project's action items.
+func TestRecordOutcomeTakesNextActions(t *testing.T) {
+	def := registryPlatform(t).fileTool(ToolOutcome, runtime.Request{}, nil).Definition()
+	got := def.Parameters.Properties["next_actions"]
+	if got.Type != saigetypes.SchemaArray || got.Items == nil || got.Items.Type != saigetypes.SchemaString || !strings.Contains(got.Description, "action items") {
+		t.Fatalf("next_actions is declared as %+v", got)
+	}
+	if lines, err := outcomeLines([]any{"Send it.", "Book it."}, 8, "next_actions"); err != nil || !slices.Equal(lines, []string{"Send it.", "Book it."}) {
+		t.Fatalf("two lines = %q, %v", lines, err)
+	}
+	for _, bad := range []any{"Send it.", []any{"a", 1.0}, make([]any, 9)} {
+		if _, err := outcomeLines(bad, 8, "next_actions"); err == nil {
+			t.Errorf("%v was taken", bad)
+		}
+	}
+}

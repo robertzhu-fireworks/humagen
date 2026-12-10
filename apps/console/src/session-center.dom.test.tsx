@@ -228,7 +228,8 @@ test("an alert's suggested triage shows on its row and opens under it, at an add
     />,
   );
   const line = await screen.findByRole("button", { name: "Show suggested triage for Alert al-2" });
-  assert.match(line.textContent ?? "", /Critical/);
+  // The row's one Pill is its priority: the triage's severity is said in its panel.
+  assert.doesNotMatch(line.textContent ?? "", /Critical/);
   assert.match(line.textContent ?? "", /context window was exceeded/);
   assert.equal(line.getAttribute("aria-expanded"), "false");
   // An alert not yet labelled has no line.
@@ -249,6 +250,7 @@ test("an alert's suggested triage shows on its row and opens under it, at an add
   );
   const panel = await screen.findByRole("region", { name: "Suggested triage" });
   within(panel).getByText("Suggested by triager");
+  within(panel).getByText("Critical");
   within(panel).getByText("Shorten the history the agent is sent.");
   const related = within(panel).getByRole("link", { name: "lead failed" });
   assert.equal(related.getAttribute("href"), "/alerts?alert=al-1");

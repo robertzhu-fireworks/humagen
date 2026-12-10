@@ -11,11 +11,23 @@ import (
 )
 
 // projectMembersView is who holds a role in a project, the version they were
-// read at, and the owners of the projects above it, who own it too.
+// read at, and the owners of the projects above it, who own it too. Owners
+// is every entry that owns it, its own first and then the inherited ones,
+// nearest first, so a page can say whose project it is from one list.
 type projectMembersView struct {
 	Version   int              `json:"version"`
 	Members   []memberView     `json:"members"`
 	Inherited []inheritedOwner `json:"inherited"`
+	Owners    []ownerView      `json:"owners"`
+}
+
+// ownerView is an entry that owns a project, from the project itself or one
+// above it, and what the person it names is called.
+type ownerView struct {
+	Who  string `json:"who"`
+	Name string `json:"name,omitempty"`
+	// From is the project whose entry it is, "" for the workspace.
+	From string `json:"from"`
 }
 
 // memberView is a member entry and, for a person, what they are called:
@@ -46,12 +58,16 @@ func (s *Server) membersOf(who auth.Principal, name string) projectMembersView {
 	tree := s.P.ProjectTree(who.Tenant)
 	p, _ := tree.Get(name)
 	names := s.P.Names(who.Tenant)
-	out := projectMembersView{Version: p.Version, Members: []memberView{}, Inherited: []inheritedOwner{}}
+	out := projectMembersView{Version: p.Version, Members: []memberView{}, Inherited: []inheritedOwner{}, Owners: []ownerView{}}
 	for _, m := range p.Members {
 		out.Members = append(out.Members, memberView{Entry: m, Name: entryName(names, m.Who)})
+		if m.Role == projects.Owner {
+			out.Owners = append(out.Owners, ownerView{Who: m.Who, Name: entryName(names, m.Who), From: p.Name})
+		}
 	}
 	for _, o := range tree.InheritedOwners(name) {
 		out.Inherited = append(out.Inherited, inheritedOwner{InheritedOwner: o, Name: entryName(names, o.Who)})
+		out.Owners = append(out.Owners, ownerView{Who: o.Who, Name: entryName(names, o.Who), From: o.From})
 	}
 	return out
 }
@@ -68,7 +84,9 @@ func (s *Server) projectMembers(w http.ResponseWriter, r *http.Request, who auth
 
 // putProjectMembers replaces who holds a role in a project, as its owner.
 // A project with no entry for everyone is members only, and the platform
-// decides where one may be (SetProjectMembers).
+// decides where one may be (SetProjectMembers). A new entry may name a
+// person by handle, email address or name, and is kept by their subject
+// (ResolveMembers).
 func (s *Server) putProjectMembers(w http.ResponseWriter, r *http.Request, who auth.Principal) {
 	// A project that is not there is said so before the body is read, as
 	// one the caller may not see is.
@@ -87,7 +105,17 @@ func (s *Server) putProjectMembers(w http.ResponseWriter, r *http.Request, who a
 		fail(w, http.StatusBadRequest, "members lists who holds a role, everyone (*) among them")
 		return
 	}
-	p, err := s.P.SetProjectMembers(r.Context(), who, r.PathValue("name"), body.Version, body.Members)
+	// Only an owner learns whom a name or an address names.
+	current, _, found := s.visible(w, who, r.PathValue("name"), projects.Owner)
+	if !found {
+		return
+	}
+	members, err := s.P.ResolveMembers(who.Tenant, current.Members, body.Members)
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	p, err := s.P.SetProjectMembers(r.Context(), who, r.PathValue("name"), body.Version, members)
 	if err != nil {
 		s.problem(w, err)
 		return

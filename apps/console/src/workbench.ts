@@ -62,6 +62,8 @@ export interface WorkbenchTabProps extends WorkbenchSession {
   chosen?: { environment?: string; repos?: string[] };
   handoff?: ReactNode;
   specialists?: readonly { id: string; agent: string }[];
+  /** Who coordinates the session: the agent that answers it, and where that is set (RFC 0019). */
+  coordinator?: { agent: string; from: string };
   /**
    * Records something the reader did by hand in the tab. It shows above the
    * composer and goes with their next message; nothing is sent before that.

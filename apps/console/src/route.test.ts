@@ -267,6 +267,9 @@ test("canonical sessions and alerts retain filters and anchors", () => {
   const routes: Route[] = [
     { page: "sessions" },
     { page: "sessions", q: "code review", project: "a b", agent: "reviewer", status: "waiting" },
+    // What waits on the reader, and what was stopped, are filters of their own.
+    { page: "sessions", status: "needs" },
+    { page: "sessions", status: "stopped" },
     { page: "alerts" },
     { page: "alerts", tab: "watching" },
     {
@@ -294,6 +297,22 @@ test("canonical sessions and alerts retain filters and anchors", () => {
     id: "s_a",
     panel: "activity",
     step: "step1",
+  });
+});
+test("suggestions are the Alerts list under the source suggestion, with no tab of their own", () => {
+  const suggestions: Route = { page: "alerts", source: "suggestion" };
+  assert.equal(href(suggestions), "/alerts?source=suggestion");
+  assert.deepEqual(at("/alerts?source=suggestion"), suggestions);
+  assert.deepEqual(at("/alerts?source=suggestion&state=resolved&mine=false"), {
+    ...suggestions,
+    state: "resolved",
+    mine: false,
+  });
+  // A suggestion's button opens the page that does the job, such as Agent > Evals.
+  assert.deepEqual(at("/agents/humagen-writer/evals"), {
+    page: "agent",
+    name: "humagen-writer",
+    tab: "evals",
   });
 });
 test("old conversation and panel URLs retain selections under canonical sessions", () => {
@@ -361,6 +380,20 @@ test("a project page is written as its name alone, the workspace as ~, and Fork 
   assert.deepEqual(at(href(fork)), fork);
   assert.deepEqual(at("/projects/~/fork"), { page: "project", name: "", fork: true });
 });
+test("a project's Scheduled sheet has an address, the one a weekly update suggestion names", () => {
+  const scheduled = { page: "project", name: "Q4 launch", sheet: "scheduled" } as const;
+  assert.equal(href(scheduled), "/projects/Q4%20launch?sheet=scheduled");
+  assert.deepEqual(at(href(scheduled)), scheduled);
+  // The server writes the address with Go's path escaping; it opens the same sheet.
+  assert.deepEqual(at("/projects/Globex?sheet=scheduled"), {
+    page: "project",
+    name: "Globex",
+    sheet: "scheduled",
+  });
+  // A sheet no page opens is no sheet, and opening one stays on the same screen.
+  assert.deepEqual(at("/projects/Globex?sheet=other"), { page: "project", name: "Globex" });
+  assert.equal(screenOf(scheduled), screenOf({ page: "project", name: "Q4 launch" }));
+});
 test("the Projects page keeps its search, kind and sort in its address, last activity left out", () => {
   const routes: Route[] = [
     { page: "projects" },
@@ -390,7 +423,7 @@ test("the Projects page keeps its search, kind and sort in its address, last act
 test("old hubs resolve to the seven-entry information architecture", () => {
   const links: [string, Route][] = [
     ["/history?status=needs&q=review", { page: "sessions", status: "waiting", q: "review" }],
-    ["/notifications?message=old", { page: "alerts" }],
+    ["/notifications?message=old", { page: "alerts", tab: "updates", message: "old" }],
     ["/inbox?alert=a1", { page: "alerts", alert: "a1" }],
     ["/alerts/rules", { page: "alerts", tab: "watching" }],
     ["/?view=alerts", { page: "alerts" }],
@@ -430,8 +463,86 @@ test("consolidated hubs preserve addressed handoffs and filtered assignments", (
   assert.deepEqual(at(href(handoff)), handoff);
   const assignments = { page: "assignments", agent: "helper" } as const;
   assert.deepEqual(at(href(assignments)), assignments);
-  assert.deepEqual(at("/agent-network"), { page: "agents" });
-  assert.deepEqual(at("/assignments"), { page: "sessions" });
+});
+
+test("Assignments is a place of its own, and the network opens at one agent's handoffs", () => {
+  // A tab of the Agents hub: its bare address is the list, not Sessions.
+  assert.deepEqual(at("/assignments"), { page: "assignments" });
+  assert.equal(href({ page: "assignments" }), "/assignments");
+  // The network, everyone's or one agent's, as that agent's page opens it.
+  assert.deepEqual(at("/agent-network"), { page: "agent-network" });
+  const theirs = { page: "agent-network", agent: "humagen-writer" } as const;
+  assert.equal(href(theirs), "/agent-network?agent=humagen-writer");
+  assert.deepEqual(at(href(theirs)), theirs);
+  assert.deepEqual(at(`/agent-network?agent=${"a".repeat(201)}`), { page: "agent-network" });
+  assert.equal(documentTitle({ page: "assignments" }), "Assignments - Humagen");
+  assert.equal(documentTitle(theirs), "Agent Network - Humagen");
+});
+
+test("settings opens on its list at its own address, and each section keeps its own", () => {
+  const list = { page: "settings", section: "profile", index: true } as const;
+  assert.equal(href(list), "/settings");
+  assert.deepEqual(at("/settings"), list);
+  assert.deepEqual(at("/settings/profile"), { page: "settings", section: "profile" });
+  // The list and a section are two screens on a phone.
+  assert.notEqual(screenOf(list), screenOf({ page: "settings", section: "profile" }));
+  assert.equal(documentTitle(list), "Settings - Humagen");
+});
+
+test("Set up, Limits with a spend limit filled in, and People waiting have addresses of their own", () => {
+  const setup = { page: "settings", section: "setup" } as const;
+  assert.equal(href(setup), "/settings/setup");
+  assert.deepEqual(at("/settings/setup"), setup);
+  assert.equal(documentTitle(setup), "Set up - Humagen");
+  const draft = { page: "settings", section: "limits", draft: "spend" } as const;
+  assert.equal(href(draft), "/settings/limits?draft=spend");
+  assert.deepEqual(at(href(draft)), draft);
+  // Only a known draft is read, and Limits stays Limits without one.
+  assert.deepEqual(at("/settings/limits?draft=all"), { page: "settings", section: "limits" });
+  assert.equal(href({ page: "settings", section: "limits" }), "/settings/limits");
+  const waiting = { page: "directory", tab: "people", view: "waiting" } as const;
+  assert.equal(href(waiting), "/settings/people/waiting");
+  assert.deepEqual(at(href(waiting)), waiting);
+  assert.deepEqual(at("/settings/people/elsewhere"), { page: "directory", tab: "people" });
+  assert.equal(documentTitle(waiting), "People - Humagen");
+});
+
+test("the mailbox is Alerts > Updates, and every old inbox address opens it", () => {
+  const updates = { page: "alerts", tab: "updates" } as const;
+  assert.equal(href(updates), "/alerts/updates");
+  for (const route of [
+    updates,
+    { page: "alerts", tab: "updates", message: "m 1", kind: "result", view: "hidden" },
+  ] as Route[])
+    assert.deepEqual(at(href(route)), route, href(route));
+  // What the mailbox was reached by, and emailed links, land on it, at the message they name.
+  for (const [url, route] of [
+    ["/inbox", updates],
+    ["/notifications", updates],
+    ["/inbox?message=m-1", { ...updates, message: "m-1" }],
+    ["/?message=m-1", { ...updates, message: "m-1" }],
+    ["/?view=inbox&message=m-1", { ...updates, message: "m-1" }],
+    ["/inbox?kind=alert&view=unread", { ...updates, kind: "alert", view: "unread" }],
+    // An alert's link stays on Alerts.
+    ["/?view=inbox&alert=al-3", { page: "alerts", alert: "al-3" }],
+  ] as [string, Route][])
+    assert.deepEqual(at(url), route, url);
+  // A route the console still holds for the mailbox is written as Updates.
+  assert.equal(href({ page: "notifications", message: "m-1" }), "/alerts/updates?message=m-1");
+  assert.equal(href({ page: "inbox", alert: "a1" }), "/alerts?alert=a1");
+  // A tab is the same screen as its siblings.
+  assert.equal(screenOf(updates), screenOf({ page: "alerts" }));
+});
+
+test("the browser tab names a place as its navigation does", () => {
+  assert.equal(documentTitle(at("/settings/health")), "Health - Humagen");
+  assert.equal(documentTitle(at("/settings/people")), "People - Humagen");
+  assert.equal(documentTitle(at("/settings/apps")), "Apps - Humagen");
+  assert.equal(documentTitle(at("/settings/plugins")), "Plugins - Humagen");
+  assert.equal(documentTitle(at("/settings/notifications")), "Notifications - Humagen");
+  assert.equal(documentTitle(at("/settings/images")), "Environments - Humagen");
+  assert.equal(documentTitle({ page: "files" }), "Files - Humagen");
+  assert.equal(documentTitle({ page: "automations" }), "Automations - Humagen");
 });
 
 test("the store and each of its packages has an address", () => {

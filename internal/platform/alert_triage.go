@@ -14,6 +14,7 @@ import (
 
 	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/alerts"
+	"github.com/urmzd/humagen/pkg/feedback"
 	"github.com/urmzd/humagen/pkg/runs"
 )
 
@@ -135,6 +136,11 @@ func (q *triageQueue) take(tenant string, now time.Time) bool {
 // alertRaised is told of every alert once it is kept, in the raiser's
 // goroutine, which may hold the admission lock. It only queues the alert.
 func (p *Platform) alertRaised(tenant string, a alerts.Alert) {
+	// A suggestion names its cause and its next step already, and is for
+	// its recipients alone: it is never labelled.
+	if a.Kind == alerts.Suggestion {
+		return
+	}
 	q := &p.triage
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -548,4 +554,25 @@ func (p *Platform) fileTriage(run runs.Run) error {
 		return nil
 	}
 	return err
+}
+
+// JudgeTriage records what a person said of an alert's triage: they used its
+// priority (alerts.TriageApplied), or it is not right (alerts.TriageWrong).
+// A triage an agent wrote that is not right is kept as a rated-down answer
+// of that agent's run, so it waits in the agent's Evals review and its
+// manager hears of it as flagged answers do. A failure to keep that is
+// logged: the verdict stands.
+func (p *Platform) JudgeTriage(tenant, id, by string, verdict alerts.TriageVerdict) (alerts.Alert, error) {
+	now := p.now()
+	a, err := p.Alerts.JudgeTriage(tenant, id, by, verdict, now)
+	if err != nil {
+		return a, err
+	}
+	if t := a.Triage; verdict == alerts.TriageWrong && t != nil && t.Source == alerts.TriageAgent && t.Run != "" {
+		rec := feedback.Record{Run: t.Run, Subject: by, Rating: "down", Reason: "wrong", UpdatedAt: now}
+		if err := p.RecordFeedbackCandidate(tenant, rec); err != nil {
+			p.log.Warn("platform: a triage marked not right could not be kept for its agent's review", "tenant", tenant, "alert", id, "error", err)
+		}
+	}
+	return a, nil
 }

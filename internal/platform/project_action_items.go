@@ -31,20 +31,42 @@ type ProjectActionItem struct {
 	State     operations.WorkState `json:"state,omitempty"`
 	RunStatus runs.Status          `json:"run_status,omitempty"`
 	CanStart  bool                 `json:"can_start"`
+	// Proposed says the agent proposed it among further follow-ups
+	// (next_actions), beside the one next action it recorded.
+	Proposed bool `json:"proposed,omitempty"`
 }
 
-func actionOf(run runs.Run) (ProjectActionItem, bool) {
+// actionsOf are the action items a run recorded: its next action first, then
+// the further follow-ups it proposed (at most runs.MaxNextActions), each once.
+func actionsOf(run runs.Run) []ProjectActionItem {
 	if run.Status != runs.Completed || run.Outcome == nil || IsEvaluation(run) ||
 		run.Origin == runs.OriginSystem || wire.Meta(run.Tag())[metaAssignment] != "" {
-		return ProjectActionItem{}, false
+		return nil
 	}
-	text := strings.TrimSpace(run.Outcome.NextAction)
-	if text == "" {
-		return ProjectActionItem{}, false
+	var out []ProjectActionItem
+	seen := map[string]bool{}
+	add := func(text string, proposed bool) {
+		text = strings.TrimSpace(text)
+		if text == "" {
+			return
+		}
+		// Repeating the same next action in a thread keeps its assignment.
+		sum := sha256.Sum256([]byte(run.Project + "\x00" + run.Thread + "\x00" + strings.Join(strings.Fields(text), " ")))
+		id := "project-action-" + hex.EncodeToString(sum[:16])
+		if seen[id] {
+			return
+		}
+		seen[id] = true
+		out = append(out, ProjectActionItem{ID: id, Text: text, Thread: run.Thread, SourceRun: run.ID, Proposed: proposed})
 	}
-	// Repeating the same next action in a thread keeps its assignment.
-	sum := sha256.Sum256([]byte(run.Project + "\x00" + run.Thread + "\x00" + strings.Join(strings.Fields(text), " ")))
-	return ProjectActionItem{ID: "project-action-" + hex.EncodeToString(sum[:16]), Text: text, Thread: run.Thread, SourceRun: run.ID}, true
+	add(run.Outcome.NextAction, false)
+	for i, text := range run.Outcome.NextActions {
+		if i == runs.MaxNextActions {
+			break
+		}
+		add(text, true)
+	}
+	return out
 }
 
 func (p *Platform) ProjectActions(who auth.Principal, project, before string) (ProjectActionItems, error) {
@@ -72,23 +94,27 @@ func (p *Platform) ProjectActions(who auth.Principal, project, before string) (P
 		seen := map[string]bool{}
 		for i := len(list) - 1; i >= 0; i-- {
 			run := list[i]
-			shown := p.ShownRun(who.Tenant, run)
-			item, ok := actionOf(shown)
-			if !ok || seen[item.ID] || !seer.Run(run) {
+			if !seer.Run(run) {
 				continue
 			}
-			seen[item.ID] = true
-			item.Title = th.Title
-			if item.Title == "" {
-				item.Title = shown.Text
+			shown := p.ShownRun(who.Tenant, run)
+			for _, item := range actionsOf(shown) {
+				if seen[item.ID] {
+					continue
+				}
+				seen[item.ID] = true
+				item.Title = th.Title
+				if item.Title == "" {
+					item.Title = shown.Text
+				}
+				item.CanStart = canPost
+				if assigned, ok, err := p.Operations.Assignment(who.Tenant, item.ID); err != nil {
+					return ProjectActionItems{}, err
+				} else if ok {
+					item = p.projectActionStatus(who, item, assigned)
+				}
+				out.Items = append(out.Items, item)
 			}
-			item.CanStart = canPost
-			if assigned, ok, err := p.Operations.Assignment(who.Tenant, item.ID); err != nil {
-				return ProjectActionItems{}, err
-			} else if ok {
-				item = p.projectActionStatus(who, item, assigned)
-			}
-			out.Items = append(out.Items, item)
 		}
 	}
 	return out, nil
@@ -111,7 +137,8 @@ func (p *Platform) projectActionStatus(who auth.Principal, item ProjectActionIte
 
 // StartProjectAction converts a recorded next action to a manual assignment
 // in the same thread. The deterministic ID prevents duplicate assignments.
-func (p *Platform) StartProjectAction(ctx context.Context, who auth.Principal, project, source, agent string) (ProjectActionItem, error) {
+// itemID names which of the run's items; empty is its next action.
+func (p *Platform) StartProjectAction(ctx context.Context, who auth.Principal, project, source, itemID, agent string) (ProjectActionItem, error) {
 	project = projects.NameOf(project)
 	sourceRun, err := p.Runs.Get(who.Tenant, source)
 	if err != nil || !who.Can(auth.ProjectsRead) || !who.Can(auth.RunsRead) ||
@@ -126,7 +153,14 @@ func (p *Platform) StartProjectAction(ctx context.Context, who auth.Principal, p
 		return ProjectActionItem{}, operations.ErrNotFound
 	}
 	shown := shownRun(sourceRun, th, nil)
-	item, ok := actionOf(shown)
+	var item ProjectActionItem
+	ok := false
+	for _, each := range actionsOf(shown) {
+		if itemID == "" && !each.Proposed || each.ID == itemID {
+			item, ok = each, true
+			break
+		}
+	}
 	if !ok {
 		return ProjectActionItem{}, operations.ErrNotFound
 	}

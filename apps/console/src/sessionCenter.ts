@@ -25,6 +25,9 @@ export const sessionCenter = {
   waiting: () => call<AlertCount>("GET", "/api/alerts/count").then((r) => r.waiting),
   change: (id: string, body: ChangeAlertStateBody) =>
     call<Alert>("PATCH", `/api/alerts/${encodeURIComponent(id)}`, body),
+  /** Use an alert's triage priority, or say its triage is not right. */
+  judgeTriage: (id: string, verdict: "applied" | "wrong") =>
+    call<Alert>("POST", `/api/alerts/${encodeURIComponent(id)}/triage`, { verdict }),
   /** Open the session where the reader reviews an alert: it starts with the agent's recap. */
   review: (id: string) =>
     call<AgentSession>("POST", `/api/alerts/${encodeURIComponent(id)}/review`),
@@ -113,9 +116,50 @@ export function alertOrigin(a: Alert): Route {
 /** Whether a person may ask an agent about an alert: one raised for review, on a session. */
 export const reviewable = (a: Alert) => !!a.session && a.action === "review";
 
+/**
+ * Whether an alert is a suggestion: Low, with no session, raised by workspace
+ * maintenance for the people it names alone (RFC 0019).
+ */
+export const isSuggestion = (a: Pick<Alert, "kind">) => a.kind === "suggestion";
+
+/** How long Snooze a Week puts a suggestion off. */
+export const suggestionSnooze = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * What Undo sends for an alert it puts back. A suggestion opens again, which
+ * forgets its dismissal, even one dismissed while snoozed: put back as
+ * snoozed, its dismissal would stay. Any other alert returns as it was.
+ */
+export function undoChange(a: Alert): ChangeAlertStateBody {
+  if (isSuggestion(a)) return { state: "open" };
+  return {
+    state: a.state ?? "open",
+    ...(a.snoozed_until ? { snoozed_until: a.snoozed_until } : {}),
+  };
+}
+
+/**
+ * A suggestion's kind, from its key `suggestion/<kind>/<target>`, such as
+ * `agent.flagged`. Empty for any other alert.
+ */
+export function suggestionKind(a: Pick<Alert, "kind" | "rule">): string {
+  if (!isSuggestion(a)) return "";
+  const [prefix, kind = ""] = (a.rule ?? "").split("/");
+  return prefix === "suggestion" ? kind : "";
+}
+
+/** What a suggestion's button says, by its kind, such as Review Feedback for `agent.flagged`. */
+export function suggestionButton(a: Pick<Alert, "kind" | "rule">): string {
+  const words = defaultCopy.suggestions;
+  const kind = suggestionKind(a);
+  return Object.hasOwn(words.buttons, kind) ? (words.buttons[kind] as string) : words.open;
+}
+
 /** What an alert's action button says: the page it opens, or the action's own name. */
 export function alertActionLabel(a: Alert): string {
   if (a.action === "approve") return defaultCopy.attention.reviewApproval;
+  // A suggestion's button names the job its page does.
+  if (isSuggestion(a)) return suggestionButton(a);
   const page = alertPage(a);
   const words = defaultCopy.corpora;
   if (!page) return alertAction(a);

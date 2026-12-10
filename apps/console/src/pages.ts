@@ -173,6 +173,18 @@ export const Monitor = lazyPage(
   () => import("./Monitor.tsx"),
   (m) => m.Monitor,
 );
+/** The coordinator's suggested next steps on Home (HomeSteps.tsx), read only when there are some. */
+export const HomeSteps = lazyPage(
+  () => import("./HomeSteps.tsx"),
+  (m) => m.HomeSteps,
+  { frame: "none" },
+);
+/** Home's slot while agents cannot answer (NotReady.tsx), which only a new workspace needs. */
+export const NotReady = lazyPage(
+  () => import("./NotReady.tsx"),
+  (m) => m.NotReady,
+  { frame: "none" },
+);
 export const NotificationsPage = lazyPage(
   () => import("./Notifications.tsx"),
   (m) => m.NotificationsPage,
@@ -196,6 +208,12 @@ export const ProjectsPage = lazyPage(
 export const QuickSwitcher = lazyPage(
   () => import("./QuickSwitcher.tsx"),
   (m) => m.QuickSwitcher,
+  { frame: "none" },
+);
+/** The keyboard shortcuts, opened with ? or from search (ShortcutHelp.tsx). */
+export const ShortcutHelp = lazyPage(
+  () => import("./ShortcutHelp.tsx"),
+  (m) => m.ShortcutHelp,
   { frame: "none" },
 );
 /** The skills that may fit a draft, over the chat bar (SkillSuggestions.tsx). */

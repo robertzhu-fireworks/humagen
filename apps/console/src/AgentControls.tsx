@@ -124,7 +124,8 @@ export function AgentControls({
   const stale = !!control && dirty && control.version !== baselineVersion;
   return (
     <Page
-      title={agent ? words.controls : words.workspaceControls}
+      // The workspace-wide page by the one name settings and the browser tab give it.
+      title={agent ? words.controls : defaultCopy.navigation.controls}
       icon={agent ? <AgentMark name={agent} /> : undefined}
       lede={words.controlsHint}
     >

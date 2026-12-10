@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/auth"
+	"github.com/urmzd/humagen/pkg/authz"
 	"github.com/urmzd/humagen/pkg/people"
 	"github.com/urmzd/humagen/pkg/prefs"
 	"github.com/urmzd/humagen/pkg/projects"
@@ -96,9 +98,19 @@ func (s *Server) personOf(tenant string, p people.Person) personView {
 }
 
 // listPeople pages the directory by handle. q searches names and handles;
-// limit is at most 50, and before is the next of the page before.
+// limit is at most 50, and before is the next of the page before. With
+// view=waiting it lists the people waiting instead (listWaiting).
 func (s *Server) listPeople(w http.ResponseWriter, r *http.Request, who auth.Principal) {
 	q := r.URL.Query()
+	switch q.Get("view") {
+	case "":
+	case "waiting":
+		s.listWaiting(w, who)
+		return
+	default:
+		fail(w, http.StatusBadRequest, "view is waiting, or left out")
+		return
+	}
 	query := people.Query{Q: q.Get("q"), Before: q.Get("before")}
 	if raw := q.Get("limit"); raw != "" {
 		n, err := strconv.Atoi(raw)
@@ -145,4 +157,70 @@ func (s *Server) personPhoto(w http.ResponseWriter, r *http.Request, who auth.Pr
 	h.Set("Content-Disposition", "inline")
 	h.Set("Cache-Control", "private, no-cache")
 	_, _ = w.Write(data)
+}
+
+// waitingView is someone waiting as People shows them. Subject is left out
+// when it holds an address, as in the directory; under primary sign-in it is
+// the person ID a policy grants roles to.
+type waitingView struct {
+	Subject   string    `json:"subject,omitempty"`
+	Name      string    `json:"name,omitempty"`
+	FirstSeen time.Time `json:"first_seen"`
+	SeenAt    time.Time `json:"seen_at"`
+}
+
+// roleGrant is one of the policy's roles and the identity provider groups
+// whose members it grants: what an admin adds someone waiting to. Groups is
+// empty where no group grants the role, as under primary sign-in, where the
+// policy grants roles to person IDs alone.
+type roleGrant struct {
+	Role   string   `json:"role"`
+	Groups []string `json:"groups"`
+}
+
+// Bounds on the roles listed with the people waiting, and on each one's
+// groups.
+const (
+	maxRoleGrants = 32
+	maxRoleGroups = 8
+)
+
+// roleGrants is each role pol declares, in its order, with the groups it
+// grants that role to.
+func roleGrants(pol *auth.Policy) []roleGrant {
+	c := pol.Compiled()
+	out := []roleGrant{}
+	for _, role := range c.RoleNames() {
+		if len(out) == maxRoleGrants {
+			break
+		}
+		g := roleGrant{Role: role, Groups: []string{}}
+		for _, grant := range c.Grants() {
+			if grant.Subject.Kind != authz.SubjectGroup || len(g.Groups) == maxRoleGroups || slices.Contains(g.Groups, grant.Subject.Value) {
+				continue
+			}
+			if slices.ContainsFunc(grant.Roles, func(n authz.Name) bool { return n.Text == role }) {
+				g.Groups = append(g.Groups, grant.Subject.Value)
+			}
+		}
+		slices.Sort(g.Groups)
+		out = append(out, g)
+	}
+	return out
+}
+
+// listWaiting lists the people who signed in holding no role, whoever signed
+// in most recently first, at most people.MaxWaiting, with the group that
+// would grant each role. The directory's page is empty beside them.
+func (s *Server) listWaiting(w http.ResponseWriter, who auth.Principal) {
+	list, err := s.P.PeopleWaiting(who.Tenant)
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	out := make([]waitingView, len(list))
+	for i, p := range list {
+		out[i] = waitingView{Subject: p.ShownSubject(), Name: p.Name, FirstSeen: p.FirstSeen, SeenAt: p.SeenAt}
+	}
+	ok(w, http.StatusOK, map[string]any{"people": []personView{}, "next": nil, "waiting": out, "grants": roleGrants(who.Policy())})
 }

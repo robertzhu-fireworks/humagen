@@ -331,8 +331,11 @@ export function answerOfAction(action: UiAction): AnswerRequest | null {
   switch (id) {
     case ActionId.approve:
       return { ...at, body: { action: "approve" } };
-    case ActionId.deny:
-      return { ...at, body: { action: "deny" } };
+    case ActionId.deny: {
+      // What to do instead, when the person wrote it: the agent reads it with the denial.
+      const note = payload.text?.trim();
+      return { ...at, body: note ? { action: "deny", note } : { action: "deny" } };
+    }
     case ActionId.clarify:
       return payload.option ? { ...at, body: { action: "choose", choice: payload.option } } : null;
     case ActionId.clarifyOther:

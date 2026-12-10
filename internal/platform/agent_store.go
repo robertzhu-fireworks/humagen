@@ -13,6 +13,7 @@ import (
 	"github.com/urmzd/humagen/pkg/audit"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/clients"
+	"github.com/urmzd/humagen/pkg/join"
 )
 
 // The agent store holds the platform's optional agents as packages, each a
@@ -482,6 +483,44 @@ func (p *Platform) NotInstalled(ctx context.Context, tenant, agent string) strin
 		return ""
 	}
 	return fmt.Sprintf("@%s is not installed: install the %s package from the Store %s", name, l.title, l.gives)
+}
+
+// notInstalledFor are the NotInstalled lines for a message: one for each
+// store package with an agent that tenant does not have and that strongly
+// matches the message (join.Search), best match first. A weak match adds
+// nothing, and neither does an agent the workspace has. The skill runner,
+// which runs only what use_skill loads, is never named. The entry agent is
+// told them with its hints (entryHints): words it may pass on, never an
+// agent it may call, so its spec and its package's hash stay as they are.
+func (p *Platform) notInstalledFor(ctx context.Context, tenant, message string) []string {
+	var cs []join.Candidate
+	for _, spec := range p.builtinSpecs() {
+		if optional(spec) && spec.Name != BuiltinSkillRunner {
+			cs = append(cs, join.Candidate{Name: spec.Name, Description: spec.Description, Prompt: spec.SystemPrompt})
+		}
+	}
+	var out []string
+	named := map[string]bool{}
+	for _, m := range join.Search(cs, message, len(cs)) {
+		l, ok := p.storeMember(m.Name)
+		if !m.Strong || !ok || named[l.name] {
+			continue
+		}
+		if why := p.NotInstalled(ctx, tenant, m.Name); why != "" {
+			named[l.name] = true
+			out = append(out, why)
+		}
+	}
+	return out
+}
+
+// notInstalledHint is the part of the entry agent's hints that names what to
+// install: "" when nothing is missing.
+func notInstalledHint(lines []string) string {
+	if len(lines) == 0 {
+		return ""
+	}
+	return "\nNot installed, so you cannot call them. When one would do what the person asks, tell them so in your answer, in these words:\n" + strings.Join(lines, "\n") + "\n"
 }
 
 // storeMember is the store package an agent name belongs to. The store's

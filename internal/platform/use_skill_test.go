@@ -247,7 +247,8 @@ func TestALoadIsHeldToTheCallLimitsAndIsTheOnlyWayToSkillRunner(t *testing.T) {
 	if sent := strings.Join(c.requests("deep"), "\n"); !strings.Contains(sent, "is at depth 1 of 1") {
 		t.Fatalf("a load past the depth: %s", sent)
 	}
-	if sent := strings.Join(c.requests("rogue"), "\n"); !strings.Contains(sent, "runs only a skill another agent loads") {
+	// The skill runner is a platform role, refused as one (platform_roles.go).
+	if sent := strings.Join(c.requests("rogue"), "\n"); !strings.Contains(sent, "runs only the skills other agents load") {
 		t.Fatalf("a plain call to skill-runner: %s", sent)
 	}
 }

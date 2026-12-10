@@ -1,6 +1,8 @@
 import { defaultCopy } from "@humagen/components";
+import { useState } from "react";
 import type { AlertTriage } from "../../../packages/client/src/generated/types.ts";
 import { Pill, Reference, type Tone } from "./cards.tsx";
+import { Problem, textAction } from "./ui.tsx";
 
 const words = defaultCopy.attention.triage;
 
@@ -11,6 +13,19 @@ const triageTone: Record<AlertTriage["severity"], Tone> = {
   info: "neutral",
 };
 
+/** The alert priority a triage's severity suggests, as the server sets it on Use This Priority. */
+export const triagePriority: Record<AlertTriage["severity"], "urgent" | "normal" | "low"> = {
+  critical: "urgent",
+  warning: "normal",
+  info: "low",
+};
+
+const priorityWords: Record<"urgent" | "normal" | "low", string> = {
+  urgent: "Urgent",
+  normal: "Normal",
+  low: "Low",
+};
+
 /**
  * What the rules, or the workspace's triage agent, suggest about one alert,
  * opened under its row: the probable cause, the next step and related alerts.
@@ -18,16 +33,39 @@ const triageTone: Record<AlertTriage["severity"], Tone> = {
  */
 export function TriageDetail({
   id,
+  title,
   triage,
   related,
+  priority,
+  onJudge,
 }: {
   /** The alert's id, so the panel can be named by its row. */
   id: string;
+  /** The alert's title, which describes the verdict buttons: each alert's are told apart. */
+  title?: string;
   triage: AlertTriage;
   /** Where a related alert opens. */
   related: (id: string) => { href: string; open: () => void };
+  /** The alert's own priority now. */
+  priority?: "urgent" | "normal" | "low";
+  /** Use This Priority, or Not Right; left out for a reader who may not change the alert. */
+  onJudge?: (verdict: "applied" | "wrong") => Promise<unknown>;
 }) {
   const by = triage.source === "agent" ? triage.agent : undefined;
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const suggested = triagePriority[triage.severity];
+  const judge = (verdict: "applied" | "wrong") => {
+    if (!onJudge) return;
+    setBusy(true);
+    setFailed(false);
+    onJudge(verdict)
+      .catch(() => setFailed(true))
+      .finally(() => setBusy(false));
+  };
+  // Judged once: the panel says what was said. A triage still waiting on its agent is not judged.
+  const canJudge = !!onJudge && !triage.pending && !triage.verdict;
+  const about = title ? `triage-${id}-about` : undefined;
   return (
     <section
       id={`triage-${id}`}
@@ -68,6 +106,41 @@ export function TriageDetail({
         )}
       </dl>
       {triage.note && <p className="text-aui-xs text-aui-muted">{triage.note}</p>}
+      {triage.verdict === "applied" && (
+        <p className="text-aui-xs text-aui-muted">{words.applied(priorityWords[suggested])}</p>
+      )}
+      {triage.verdict === "wrong" && <p className="text-aui-xs text-aui-muted">{words.wrong}</p>}
+      {canJudge && (
+        <div className="flex flex-wrap items-center gap-4">
+          {about && (
+            <span id={about} hidden>
+              {title}
+            </span>
+          )}
+          {/* Controls are text, not boxes, as the triage only suggests. */}
+          {priority !== suggested && (
+            <button
+              type="button"
+              className={textAction}
+              aria-describedby={about}
+              disabled={busy}
+              onClick={() => judge("applied")}
+            >
+              {words.usePriority}
+            </button>
+          )}
+          <button
+            type="button"
+            className={textAction}
+            aria-describedby={about}
+            disabled={busy}
+            onClick={() => judge("wrong")}
+          >
+            {words.notRight}
+          </button>
+        </div>
+      )}
+      {failed && <Problem message={words.judgeFailed} />}
     </section>
   );
 }

@@ -396,9 +396,15 @@ test("Sessions lists newest first; an alert marks its row without moving it; ale
     .getAllByRole("link")
     .map((a) => a.textContent ?? "")
     .filter((t) => /MD5|deploy|Agent health/.test(t));
-  assert.deepEqual(titles, ["In one line: is MD5 acceptable", "Why did the deploy fail, Urgent"]);
+  // The title is the whole first cell; the alert's priority is with how the session stands.
+  assert.deepEqual(titles, ["In one line: is MD5 acceptable", "Why did the deploy fail"]);
   const deploy = screen.getByRole("link", { name: /Why did the deploy fail/ }).closest("tr");
   assert.match(deploy?.textContent ?? "", /Urgent/, "the alert still marks its row");
+  assert.match(
+    deploy?.querySelector("[data-status-cell]")?.textContent ?? "",
+    /Urgent/,
+    "in the Status column",
+  );
 });
 
 test("an open session is marked read when it is first listed with a newer answer, and not again for the time it was opened at", async () => {

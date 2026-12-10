@@ -292,7 +292,7 @@ test("a reader sees who sees the agent and cannot change it", () => {
   assert.ok(access.disabled);
 });
 
-test("the agent directory shows no agent state and offers agent changes through the builder", async () => {
+test("the agent directory shows health on every row, no agent state, and offers agent changes through the builder", async () => {
   const { Agents } = await import("./Agents.tsx");
   const { defaultCopy } = await import("@humagen/components");
   net = stubFetch({
@@ -323,9 +323,10 @@ test("the agent directory shows no agent state and offers agent changes through 
       }}
     />,
   );
-  // An agent with no evaluations says nothing about health, rather than "Not evaluated" on every row.
-  assert.ok(await screen.findByRole("button", { name: /humagen-writer/ }));
-  assert.equal(screen.queryByText("Not evaluated"), null);
+  // Health always shows: an agent with no checked runs says so, never Healthy.
+  assert.ok(await screen.findByRole("link", { name: /Humagen Writer/ }));
+  assert.ok(await screen.findByText(defaultCopy.agentHealth.status.untested));
+  assert.equal(screen.queryByText(defaultCopy.agentHealth.status.healthy), null);
   // An agent has no state: the roster's "watching" is not shown and cannot be filtered on.
   assert.equal(screen.queryByRole("combobox", { name: defaultCopy.agentOperations.filter }), null);
   assert.equal(screen.queryByText(defaultCopy.agentOperations.directoryStates.watching), null);
@@ -389,7 +390,7 @@ test("an agent's row counts its working and waiting sessions, each opening them,
       onNew={() => {}}
     />,
   );
-  const row = (await screen.findByRole("button", { name: /humagen-writer/ })).closest("tr");
+  const row = (await screen.findByRole("link", { name: /Humagen Writer/ })).closest("tr");
   await waitFor(() => assert.ok(net?.seen.some((r) => r.path.includes("agent-roster"))));
   assert.doesNotMatch(row?.textContent ?? "", /Needs review/);
   const links = [...(row?.querySelectorAll("a") ?? [])].map((a) => [
@@ -397,8 +398,9 @@ test("an agent's row counts its working and waiting sessions, each opening them,
     a.getAttribute("href"),
   ]);
   assert.deepEqual(links, [
-    ["1", "/sessions?status=working&agent=humagen-writer"],
-    ["2", "/sessions?status=waiting&agent=humagen-writer"],
+    ["Humagen Writer", "/agents/humagen-writer/prompt"],
+    ["1 working", "/sessions?status=working&agent=humagen-writer"],
+    ["2 waiting", "/sessions?status=waiting&agent=humagen-writer"],
   ]);
 });
 
@@ -459,14 +461,14 @@ test("directory search and the single builder action preserve opening and creati
   fireEvent.change(screen.getByRole("searchbox", { name: "Find an agent" }), {
     target: { value: "Document 3" },
   });
-  assert.ok(!screen.queryByRole("button", { name: /writer-2/ }));
-  fireEvent.click(screen.getByRole("button", { name: /writer-3/ }));
+  assert.ok(!screen.queryByRole("link", { name: /Writer 2/ }));
+  fireEvent.click(screen.getByRole("link", { name: /Writer 3/ }));
   assert.equal(opened, "writer-3");
   fireEvent.click(screen.getByRole("button", { name: "New Agent" }));
   assert.equal(built, 1);
   assert.equal(created, 0);
   fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
-  assert.ok(screen.getByRole("button", { name: /writer-2/ }));
+  assert.ok(screen.getByRole("link", { name: /Writer 2/ }));
   view.rerender(<Agents {...props} canWrite={false} />);
   assert.ok(screen.getByRole("button", { name: "New Agent" }));
   assert.ok(!screen.queryByRole("button", { name: "Agent actions" }));
@@ -475,7 +477,7 @@ test("directory search and the single builder action preserve opening and creati
   assert.equal(screen.queryByRole("button", { name: "New Agent" }), null);
 });
 
-test("a short agent name stays a focusable button and opens only once per activation", async () => {
+test("a row opens its agent once from its link, and a modified click leaves it to the browser", async () => {
   const { Agents } = await import("./Agents.tsx");
   const opened: string[] = [];
   render(
@@ -487,12 +489,12 @@ test("a short agent name stays a focusable button and opens only once per activa
       onNew={() => {}}
     />,
   );
-  const button = screen.getByRole("button", { name: "a" });
-  button.focus();
-  assert.equal(document.activeElement === button, true);
-  assert.equal(button.tagName, "BUTTON");
-  fireEvent.click(button, { detail: 0 });
-  assert.deepEqual(opened, ["a"], "button activation must not also activate its row");
-  fireEvent.click(button, { detail: 1 });
-  assert.deepEqual(opened, ["a", "a"]);
+  const link = screen.getByRole("link", { name: "A" });
+  link.focus();
+  assert.equal(document.activeElement === link, true);
+  assert.equal(link.getAttribute("href"), "/agents/a/prompt");
+  fireEvent.click(link);
+  assert.deepEqual(opened, ["a"]);
+  fireEvent.click(link, { metaKey: true });
+  assert.deepEqual(opened, ["a"], "a new tab is the browser's to open");
 });

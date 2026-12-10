@@ -1,12 +1,13 @@
 import { defaultCopy } from "@humagen/components";
 import { CalendarIcon, GitHubIcon, SlackIcon } from "@humagen/renderweb";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, type Revision, type ScheduleView } from "./api.ts";
+import type { Revision, Schedule, ScheduleView } from "./api.ts";
 import { AgentTag, ItemCard, itemGrid, Pill, Tag } from "./cards.tsx";
 import { inWords } from "./cron.ts";
 import type { ProjectRef } from "./projects.ts";
 import { href } from "./route.ts";
 import { ScheduleForm, Schedules } from "./Schedules.tsx";
+import { type SchedulePreset, scheduleList } from "./schedulePresets.ts";
 import { ago, button, Empty, Page, Problem, primary, SkeletonRows } from "./ui.tsx";
 
 const words = defaultCopy.automations;
@@ -19,9 +20,15 @@ const sends = defaultCopy.schedules;
  * starts its own session, which answers where it was asked. Background work
  * (watches, goals and tasks) belongs to the session that carries it and is
  * listed in that session's Details, not here.
+ *
+ * With none yet, the page is its title and one action: Start a Weekly Brief,
+ * which opens the form filled with the reader's brief as the server words it
+ * (RFC 0019). Nothing is made until Create Schedule.
  */
 export function Automations({
   schedules,
+  presets = [],
+  zone,
   loading = false,
   readError = false,
   agents,
@@ -31,6 +38,10 @@ export function Automations({
   onSchedule,
 }: {
   schedules: ScheduleView[];
+  /** What the reader may make with one press: their Weekly Brief, until it is made. */
+  presets?: SchedulePreset[];
+  /** The reader's saved zone, which a new schedule is read in unless they change it. */
+  zone?: string;
   loading?: boolean;
   readError?: boolean;
   agents: Revision[];
@@ -39,15 +50,17 @@ export function Automations({
   onChanged: () => void;
   onSchedule: (name: string) => void;
 }) {
-  const [making, setMaking] = useState(false);
+  // The form while it is open, blank or filled with a preset.
+  const [making, setMaking] = useState<{ initial?: Schedule } | null>(null);
   const canSchedule = can("schedules:write");
+  const brief = presets.find((p) => p.kind === "weekly_brief");
   return (
     <Page
       title={words.title}
       actions={
         !making &&
         canSchedule && (
-          <button className={primary} type="button" onClick={() => setMaking(true)}>
+          <button className={primary} type="button" onClick={() => setMaking({})}>
             {words.newSchedule}
           </button>
         )
@@ -57,9 +70,11 @@ export function Automations({
         <ScheduleForm
           agents={agents}
           projects={projects}
-          onClose={() => setMaking(false)}
+          initial={making.initial}
+          zone={zone}
+          onClose={() => setMaking(null)}
           onSaved={() => {
-            setMaking(false);
+            setMaking(null);
             onChanged();
           }}
         />
@@ -76,7 +91,19 @@ export function Automations({
       ) : loading ? (
         <SkeletonRows count={3} />
       ) : schedules.length === 0 ? (
-        !making && <Empty title={words.empty} />
+        !making && (
+          <Empty title={words.empty}>
+            {canSchedule && brief && (
+              <button
+                type="button"
+                className={`${button} mt-2 text-aui-fg`}
+                onClick={() => setMaking({ initial: brief.schedule })}
+              >
+                {words.startBrief}
+              </button>
+            )}
+          </Empty>
+        )
       ) : (
         <ul className={itemGrid} aria-label={words.title}>
           {schedules.map((s) => (
@@ -94,7 +121,7 @@ export function Automations({
                 }
                 facts={
                   <>
-                    <Tag icon={<CalendarIcon size={12} />}>{inWords(s.expression)}</Tag>
+                    <Tag icon={<CalendarIcon size={12} />}>{inWords(s.expression, s.timezone)}</Tag>
                     <AgentTag name={s.agent} />
                     {s.deliver && (
                       <Tag
@@ -134,6 +161,7 @@ export function AutomationPage({
   projects,
   can,
   tick,
+  zone,
   onSchedule,
   onOpenRun,
   onOpenAgent,
@@ -143,11 +171,14 @@ export function AutomationPage({
   projects: ProjectRef[];
   can: (permission: string) => boolean;
   tick: number;
+  /** The reader's saved zone, which a new schedule is read in unless they change it. */
+  zone?: string;
   onSchedule: (name: string | null) => void;
   onOpenRun: (id: string) => void;
   onOpenAgent: (name: string) => void;
 }) {
   const [schedules, setSchedules] = useState<ScheduleView[] | null>(null);
+  const [presets, setPresets] = useState<SchedulePreset[]>([]);
   const [readError, setReadError] = useState(false);
   const request = useRef(0);
   const canRead = can("schedules:read");
@@ -155,10 +186,11 @@ export function AutomationPage({
     if (!canRead) return;
     const version = ++request.current;
     setReadError(false);
-    api
-      .schedules()
+    scheduleList()
       .then((next) => {
-        if (version === request.current) setSchedules(next);
+        if (version !== request.current) return;
+        setSchedules(next.schedules);
+        setPresets(next.presets);
       })
       .catch(() => {
         if (version === request.current) setReadError(true);
@@ -179,6 +211,7 @@ export function AutomationPage({
   const props = {
     agents,
     projects,
+    zone,
     schedules: canRead ? (schedules ?? []) : [],
     loading: canRead && schedules === null && !readError,
     readError: canRead && schedules === null && readError,
@@ -206,6 +239,6 @@ export function AutomationPage({
       onOpenAgent={onOpenAgent}
     />
   ) : (
-    <Automations {...props} can={can} onSchedule={onSchedule} />
+    <Automations {...props} presets={presets} can={can} onSchedule={onSchedule} />
   );
 }

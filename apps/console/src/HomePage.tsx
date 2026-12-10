@@ -7,12 +7,14 @@ import {
   orderNotifications,
   orderUpdates,
 } from "@humagen/core";
-import { ChevronDownIcon, XIcon } from "@humagen/renderweb";
-import type { ReactNode } from "react";
+import { XIcon } from "@humagen/renderweb";
+import { type ReactNode, useState } from "react";
 import type { Run } from "./adapter.ts";
 import { BrandMark } from "./BrandMark.tsx";
 import type { Branding } from "./branding.ts";
-import { ago, button, RowButton, Section, textAction } from "./ui.tsx";
+import { HomeSteps, NotReady } from "./pages.ts";
+import { useReadiness } from "./readiness.ts";
+import { ago, RowButton, Section, textAction } from "./ui.tsx";
 
 /** The urgency word's tint, the same tones the Notifications list uses. */
 const URGENCY_TINT: Partial<Record<string, string>> = {
@@ -20,13 +22,14 @@ const URGENCY_TINT: Partial<Record<string, string>> = {
   warning: "text-aui-warn",
 };
 
-export type HomeSuggestion = { thread: string; summary: string; action: string };
+export type HomeSuggestion = { thread: string; run: string; summary: string; action: string };
 
-/** Use the latest coordinator reply in each of the reader's own conversations. */
+/** Use the latest coordinator reply in each of the reader's own conversations but dismissed ones. */
 export function coordinatorSuggestions(
   runs: readonly Run[],
   coordinator: string,
   subject: string,
+  dismissed: readonly string[] = [],
 ): HomeSuggestion[] {
   const own = runs
     .filter(
@@ -45,52 +48,11 @@ export function coordinatorSuggestions(
     const outcome = run.outcome;
     const action = outcome?.next_action?.trim();
     if (run.status !== "completed" || outcome?.kind !== "recommendation" || !action) continue;
-    suggestions.push({ thread: run.thread, summary: outcome.summary, action });
+    if (dismissed.includes(run.id)) continue;
+    suggestions.push({ thread: run.thread, run: run.id, summary: outcome.summary, action });
     if (suggestions.length === 3) break;
   }
   return suggestions;
-}
-
-function SuggestedActions({
-  suggestions,
-  onDraft,
-}: {
-  suggestions: readonly HomeSuggestion[];
-  onDraft: (suggestion: HomeSuggestion) => void;
-}) {
-  const first = suggestions[0];
-  if (!first) return null;
-  const copy = defaultCopy.home;
-  return (
-    <details className="group w-full max-w-lg rounded-aui-lg border border-aui-border bg-aui-surface text-left">
-      <summary className="list-none cursor-pointer rounded-aui-lg px-4 py-3 text-aui-sm focus-visible:outline-2 focus-visible:outline-aui-accent [&::-webkit-details-marker]:hidden">
-        <span className="flex items-center justify-between gap-2">
-          {copy.suggestedActions}
-          <ChevronDownIcon
-            size={16}
-            aria-hidden
-            className="shrink-0 text-aui-muted group-open:rotate-180"
-          />
-        </span>
-        <span className="block truncate pt-1 text-aui-muted group-open:hidden">{first.action}</span>
-      </summary>
-      <ul className="divide-y divide-aui-border border-aui-border border-t">
-        {suggestions.map((suggestion) => (
-          <li key={suggestion.thread} className="flex min-w-0 flex-col items-start gap-2 p-4">
-            <p className="w-full break-words font-medium text-aui-sm">{suggestion.action}</p>
-            <p className="w-full break-words text-aui-xs text-aui-muted">{suggestion.summary}</p>
-            <button
-              type="button"
-              className={`${button} pointer-coarse:min-h-11`}
-              onClick={() => onDraft(suggestion)}
-            >
-              {copy.draftAction}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
 }
 
 /**
@@ -112,6 +74,7 @@ export function HomePage({
   below,
   suggestions = [],
   onSuggestion,
+  onDismissSuggestion,
   children,
 }: {
   banner?: HomeAnnouncement;
@@ -125,8 +88,13 @@ export function HomePage({
   below?: ReactNode;
   suggestions?: readonly HomeSuggestion[];
   onSuggestion?: (suggestion: HomeSuggestion) => void;
+  /** Leaves a step off Home; a refusal puts it back, and the steps say so. */
+  onDismissSuggestion?: (suggestion: HomeSuggestion) => Promise<unknown>;
   children: ReactNode;
 }) {
+  // Agents cannot answer yet: the composer's slot says so instead (RFC 0019).
+  const ready = useReadiness();
+  const [refused, setRefused] = useState(false);
   return (
     <section
       aria-label="New session"
@@ -144,8 +112,19 @@ export function HomePage({
             <h1 className="humagen-display text-balance text-center text-[clamp(1.5rem,3vw,2.25rem)] font-medium leading-tight text-aui-fg">
               {greeting}
             </h1>
-            {canRun && onSuggestion && (
-              <SuggestedActions suggestions={suggestions} onDraft={onSuggestion} />
+            {canRun && onSuggestion && suggestions.length > 0 && (
+              <HomeSteps
+                suggestions={suggestions}
+                onDraft={onSuggestion}
+                refused={refused}
+                onDismiss={
+                  onDismissSuggestion &&
+                  ((s) => {
+                    setRefused(false);
+                    onDismissSuggestion(s).catch(() => setRefused(true));
+                  })
+                }
+              />
             )}
           </div>
           <div className="humagen-home-prompt">
@@ -153,6 +132,8 @@ export function HomePage({
               <p className="px-6 text-center text-aui-sm text-aui-muted">
                 You do not have permission to start conversations in this workspace.
               </p>
+            ) : ready?.ok === false ? (
+              <NotReady ready={ready} />
             ) : !hasAgents ? (
               <p className="px-6 text-center text-aui-sm text-aui-muted">
                 An agent needs to be configured before you can start a conversation.

@@ -48,4 +48,93 @@ severity, a next step and related alerts. The rules write it by default, and
 a workspace may choose a triage agent to write it instead. It never resolves
 or changes an alert. The Alerts page shows it on the row, and opens it under
 the row at `/alerts?alert=<id>`. See
-[alert triage](../reference/spec.md#alert-triage).
+[alert triage](../reference/spec.md#alert-triage). A suggestion gets no
+triage.
+
+## Suggestions
+
+A suggestion tells the person who can act what could be better in the
+workspace. Workspace maintenance raises it with no model call. It is an
+alert of kind `suggestion`: Low, with no session, and with an `action` that
+names the console page that does the job. Nothing applies itself. The
+person opens the page and acts there with that page's own control and
+permission.
+
+The first kind is `agent.flagged`. An agent's answers were rated down with
+a reason, or answers on its current revision failed their online checks in
+the last 7 days. It is for the agent's manager in Agent controls, when that
+person may approve agent changes and sees the agent. Otherwise it is for
+`role:admin`. Its title names the agent and the number of flagged answers,
+such as "Humagen Writer: 2 flagged answers", and its body gives counts by
+reason, such as "Incomplete 1, Wrong 1". It never quotes a message. A count
+holds only the runs its reader may read in their own right.
+
+1. A rating with a reason, a failed check, or a decision on Agent > Evals
+   starts a pass for that agent in the background. The leader also runs a
+   pass every 15 minutes.
+2. The pass raises one suggestion for each key. It caps 3 open for each
+   recipient and 20 in a workspace, the most evidence first. Another waits
+   until one closes.
+3. When the cause is gone, the pass resolves the suggestion as Humagen.
+4. A suggestion open for 28 days expires. Its key stays quiet as for a
+   dismissal.
+
+Only the people in its `who` see a suggestion, with `mine` or without, and
+only they change or acknowledge it. Anyone else gets 404. It never counts in
+`GET /api/alerts/count`, and it sends no notification. Resolving a
+suggestion dismisses it: its key stays quiet, and an `agent.flagged` key
+returns only for evidence newer than the dismissal. `state: open` (Undo)
+opens it again and forgets the dismissal. A role recipient shares one row,
+so one admin's dismissal closes it for every admin. `workspace.suggestions`
+turns kinds off; see [suggestions](../reference/spec.md#suggestions).
+
+In the console, a suggestion is a row in Alerts, and
+`/alerts?source=suggestion` lists only suggestions. Its button is named by
+its kind: Review Feedback opens Agent > Evals. Its check mark reads Dismiss,
+its ⋯ holds Snooze a Week, and Undo in the notice opens it again. On Agent >
+Evals, a person with `agents:write` may press Draft a Fix beside From
+feedback. It posts their brief in the agent's manage session, where the
+entry agent reads the feedback, writes checks, previews one change and
+applies it only after approval. The entry agent, the analyst and the
+approval agent offer no Draft a Fix, because the builder's tools may not
+change them.
+
+Two more kinds watch the workspace's own agents. `agent.unused` is an agent
+the workspace made 30 days ago or more that has not run in 30 days, for its
+manager, else `role:admin`. `agent.no_manager` is an agent that ran 5 times
+in 30 days with no manager, while 2 or more people may change agents, for
+`role:admin`. Setting the manager in Agent controls resolves it at once.
+
+`project.weekly_update` watches a busy project with no schedule. A project
+had 5 sessions from 2 people in the last 14 days, and no schedule is filed
+in it. Its title names the project, such as "Field has no weekly update",
+and its body counts sessions and people, never a session in a private
+conversation or a restricted channel. It is for the project's owners, else
+`role:admin`. Add Weekly Update opens the project's Scheduled sheet
+(`/projects/<name>?sheet=scheduled`). Filing any schedule in the project
+resolves it at once.
+
+## Workspace alerts
+
+Broken machinery is not a suggestion. Workspace maintenance raises a Normal
+alert of kind `workspace` for it, which sits in its recipient's alert
+session, counts in the badge and resolves itself once its cause is gone:
+
+1. A schedule's last 3 runs failed. It is for whoever wrote what the
+   schedule runs, else `role:admin`.
+2. A housekeeping job's last 3 runs failed: session naming, memory notes,
+   history summaries, approval decisions or alert triage.
+3. The day's housekeeping limit was reached: until the UTC day ends or the
+   limit is raised, sessions keep their first titles, no notes or summaries
+   are written, and Auto approvals wait for a person. It is raised once each
+   time the limit holds the day, and resolves as the day ends or once the
+   limit is changed and the day is under it. A run that was let through
+   and then could not start gives its place back without resolving it.
+   Raise the limit with
+   `workspace.housekeeping` in the spec file.
+4. Automatic review paused on a pull request in the last week.
+5. Automatic review is on while the agent that reviews is not installed.
+
+All but the first are for `role:admin`. One a person resolves while its cause
+stays returns after a day. See
+[workspace alerts](../reference/spec.md#workspace-alerts).

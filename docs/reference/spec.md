@@ -13,15 +13,26 @@ Two commands use it. `humagenctl start` runs the platform here; `humagenctl depl
 where the System document's `deploy` slot says (here, a Docker Compose project,
 or a Kubernetes cluster). Both read `-f PATH` (repeatable; a directory reads its
 `*.yaml`, `*.yml` and `*.json`). With no `-f` they read `humagen.yaml` from
-`HUMAGEN_HOME`, else the user config directory, and `humagenctl start` runs on defaults,
-with example agents, if there is none. `humagenctl setup` writes one by asking a few
-questions. `humagenctl setup -if-missing` asks nothing when the file exists and
-is valid, and fails when it exists but is not valid.
+`HUMAGEN_HOME`, else the user config directory, and `humagenctl start` runs on defaults
+if there is none, with the platform's own agents and no example ones. `humagenctl setup`
+writes one by asking a few questions, after it says whether Docker answers and which
+model key the environment holds. `humagenctl setup -if-missing` asks nothing when
+the file exists and is valid, and fails when it exists but is not valid.
+
+Every first run of `humagenctl start`, the questions asked or not (`-yes`, or no
+terminal), is seeded the same: one alert rule, `any-run-fails`, and no project.
+`-seed=false` seeds nothing, and a run that reads a spec written before is not
+seeded. On a loopback address, `humagenctl start` also reads `ANTHROPIC_API_KEY`,
+`OPENAI_API_KEY` and `GOOGLE_API_KEY` as references, never as values: the
+workspace's model providers may name each one set (`env:NAME`, listed in Model
+providers), and when no Platform document declares a model, the first one set
+is declared as a provider named for its kind (`anthropic`, `openai` or `google`),
+which the platform's own agents run on. `humagenctl serve` reads none of them.
 
 `humagenctl serve` is the command for a server: what the image, the chart and the
-compose project run. It reads only the files `-f` names, seeds nothing, never
-asks, and signs in with `oidc` unless a flag or a System document says
-otherwise. A System document sets sign-in like any other field, so one that
+compose project run. It reads only the files `-f` names, seeds nothing unless
+`-seed` says so, never asks, and signs in with `oidc` unless a flag or a System
+document says otherwise. A System document sets sign-in like any other field, so one that
 leaves `auth` out is `dev`, which answers only on loopback; Platform documents
 alone leave `serve` on `oidc`.
 
@@ -251,7 +262,8 @@ spec:
 
 Email recipient mappings use the exact authenticated tenant and subject. Delivery
 checks current standing permissions and preferences. It sends a readable update
-count and an inbox link, with event kinds and email off by default. The explicit
+count and an inbox link, for what the person's notification settings deliver,
+and email is off until the person opts in. The explicit
 `insecure_loopback` TLS mode accepts only literal loopback addresses without
 credentials. See [Email notifications](../guides/email-notifications.md) for quiet hours,
 retry behavior and consent records.
@@ -932,6 +944,8 @@ spec:
     release_notes: true     # each release's breaking changes and features, posted once in the workspace's inbox from humagen
     inbox_retention: 180d   # how long the inbox keeps what was settled for everyone. Left out: 90d. At least 7d
     triage_agent: humagen-analyst   # labels each alert as it opens, a suggestion only. Empty: the rules label alerts alone
+    suggestions: {enabled: true, off: []}   # Low alerts to the people who can act, such as agent.flagged; see Suggestions
+    housekeeping: {daily_runs: 2000, daily_spend_micros: 5000000}   # a day's ceiling on naming, notes, summaries and approval decisions; see Housekeeping
 
   models:                   # each a slot: anthropic | openai | google | groq
     - name: anthropic       # what an agent names as its provider
@@ -1924,6 +1938,22 @@ refused when it fires, with an alert saying which package to install (Core for
 `humagen-analyst`). Its `project_changes` tool reads only
 the project and the projects below it.
 
+The console makes two such schedules with one press, from presets the
+server writes (`presets` on `GET /api/schedules`), each sent as it is to
+`POST /api/schedules`. Neither is made unless a person presses for it, and
+each is left out once made:
+
+| Preset | Offered | What it is |
+| --- | --- | --- |
+| Weekly Update (`weekly_update`) | On a project's list (`?project=<name>`), to a person who may file a schedule there. Never the workspace itself or a Personal project. | The entry agent, Mondays at a minute past 08:00, asked for the project's update from `project_changes`: a headline, what changed, what is open and what needs a decision, or NONE when nothing changed. `deliver: project` with `agent_posts: review`, so each post waits as a draft for the project's owners, whatever the project's own `agent_posts` says. |
+| Weekly Brief (`weekly_brief`) | On the workspace's list, to a person who may write schedules. | The entry agent, Mondays at a minute past 08:00, asked for a brief of the workspace's week from `runs_summary` and `list_alerts`, or NONE when nothing ran and no alert is open. `deliver: inbox`, so it lands in its creator's Updates alone. |
+
+Each is read in its creator's saved zone, and its name ends in 8 hex digits
+from its workspace and its project or person, as a schedule's name is
+unique across workspaces. `agent_posts: review` on a schedule made through
+the API holds its project posts the same way; an edit that leaves it out
+keeps it while the schedule posts to its project.
+
 ### Release notes
 
 `workspace.release_notes: true` (off by default) posts what the release of
@@ -2004,8 +2034,9 @@ at a time per workspace.
 
 - **Limits.** Each ask is a housekeeping run of its own, but unlike the
   other housekeeping it is admitted under the workspace's spend, token and
-  run limits, and stopped at them, like any run. A refused ask leaves the
-  rules' suggestion, with a note.
+  run limits, and stopped at them, like any run, and the housekeeping
+  ceiling does not hold it. A refused ask leaves the rules' suggestion, with
+  a note.
 - **Rate.** A workspace asks at most 10 times at once, then once every 30
   seconds, on each server. Alerts raised together by one rule about one
   agent ask once. The others keep the rules' suggestion, with a note.
@@ -2026,7 +2057,128 @@ at a time per workspace.
 An alert raised by a housekeeping run, the triage agent's own failure among
 them, is labelled by the rules alone. An agent that lives in a project is
 asked only about alerts there and below. A server that stops while alerts
-wait to be labelled leaves them unlabelled.
+wait to be labelled leaves them unlabelled. A suggestion is never labelled.
+
+### Suggestions
+
+Workspace maintenance tells the person who can act what could be better, as
+a suggestion: a Low alert of kind `suggestion` in Alerts, with no session. It
+calls no model and changes nothing itself. Its action opens the page that
+does the job, and that page's own control and permission act there.
+
+`workspace.suggestions: {enabled: true, off: []}` is the default.
+`enabled: false` turns every kind off, and `off` names the kinds that are not
+raised. Left out, the setting is the console's (`suggestions` in
+`PUT /api/settings`, kept when a write leaves it out). A kind that does not
+exist fails `humagen config check` and the start, and a settings write that
+names one is 400. A pass resolves the open suggestions of a kind turned off.
+
+| Kind | Raised when | For | Opens | Done when |
+| --- | --- | --- | --- | --- |
+| `agent.flagged` | Answers rated down with a reason wait on Agent > Evals, or answers on the agent's current revision failed their online checks in the last 7 days. | The agent's manager in Agent controls, when they may approve agent changes and see the agent. Else `role:admin`. | `/agents/<name>/evals` | No rated-down answer waits, and no answer on the current revision failed its checks in 7 days. |
+| `agent.unused` | An agent the workspace made 30 days ago or more has not run in 30 days. | As `agent.flagged`. | `/agents/<name>` | It runs, or it is retired. |
+| `agent.no_manager` | An agent the workspace made, or a Store agent, ran 5 times in 30 days with no manager, while 2 or more people may change agents. | `role:admin`. | `/agents/<name>/control` | A manager is set. |
+| `project.weekly_update` | A project had 5 sessions from 2 people in the last 14 days, and no schedule is filed in it. Only sessions a person asked for in the project itself count, none in a private conversation or a restricted channel. Never the workspace itself or a Personal project. | The owners the nearest project on its chain names, who may read alerts and write schedules. Else `role:admin`. | `/projects/<name>?sheet=scheduled`, the project's Scheduled sheet | A schedule is filed in the project, or it goes quiet. |
+
+- **Who sees it.** Only the people in its `who`. Nobody else finds it in
+  `GET /api/alerts`, with `mine` or without, and `PATCH /api/alerts/{id}`
+  and `POST /api/alerts/{id}/ack` answer them 404. It never counts in
+  `GET /api/alerts/count`, sends no notification and makes no inbox message.
+- **What it says.** The agent's shown name and counts, such as "Humagen
+  Writer: 2 flagged answers", with counts by reason in its body, such as
+  "Incomplete 1, Wrong 1". It never quotes a message. A count holds only the
+  runs its reader may read in their own right; a count for `role:admin` holds
+  none in a private conversation or a members-only project. A weekly update
+  names the project's title, "Field has no weekly update", and counts its
+  sessions and people, "5 sessions from 2 people in 14 days".
+- **Caps.** At most 3 open for each person or role, and 20 in a workspace,
+  ranked by how many answers each counts, then by age. Another waits until
+  one closes.
+- **Dismissal and expiry.** Resolving a suggestion dismisses it: its key
+  stays quiet, and an `agent.flagged` key returns only for a rating or a
+  failed check newer than the dismissal. A key of another kind returns only
+  once its dismissal is dropped. Opening it again forgets the
+  dismissal. A suggestion open for 28 days is resolved, and its key stays
+  quiet as for a dismissal. A workspace keeps at most 500 dismissals, each
+  for 90 days.
+- **When it runs.** After a rating with a reason, an online check that
+  fails, and an accepted or dismissed rated-down answer, for that agent, in
+  the background, so a failed pass never fails the write that started it.
+  On the leader every 15 minutes for at most 200 agents, reading at most 50
+  rated-down answers and 200 check results for each, and once the runs of
+  the last 30 days, at most 5,000 of them. Where those runs do not reach 30
+  days back, `agent.unused` and `agent.no_manager` leave an agent as it is.
+  Setting an agent's manager starts a pass for that agent. The same read
+  counts each project's sessions of the last 14 days, at most 200 a
+  project, for at most 200 projects; where it does not reach 14 days back,
+  `project.weekly_update` leaves a project that does not look busy as it
+  is. Filing a schedule in a project starts a pass for that project.
+- **A policy with no admin role.** A suggestion that would be for
+  `role:admin` is not raised, and the server logs it once.
+
+### Workspace alerts
+
+Broken machinery is not a suggestion. Workspace maintenance raises a Normal
+alert of kind `workspace` for it, on the leader every 15 minutes. It sits
+in its recipient's alert session, counts in `GET /api/alerts/count`, and
+resolves itself once its cause is gone. There is no cap.
+
+| Cause | For | Opens | Resolves when |
+| --- | --- | --- | --- |
+| A schedule's last 3 ended runs failed. | Whoever wrote what it runs, when they may read alerts and its agent. Else `role:admin`. | `/schedules/<name>` | A run of it ends without failing, or it is paused or deleted. |
+| A housekeeping job's last 3 runs failed, the latest in the last 7 days. | `role:admin` | `/settings/workspace` | It answers again, or nobody is assigned the job. |
+| The day's housekeeping ceiling held a job, or the day's tally could not be read. Raised as the first job is held, once each time the ceiling holds the day; while the tally cannot be written, once in each server process. | `role:admin` | `/settings/workspace` | The UTC day ends, or the ceiling changes and the day is under it. |
+| Automatic review paused on a pull request in the last 7 days. | `role:admin` | The repository's settings | Review resumes on every paused pull request, or a week passes. |
+| Automatic review is on while the agent that reviews is a Store agent the workspace has not installed. | `role:admin` | `/agent-store/<package>` | The agent is installed, or automatic review is off. |
+
+One a person resolves while its cause stays returns after a day. A pass reads
+at most 200 pull requests of each GitHub app.
+
+### Housekeeping
+
+Housekeeping is the model work the platform does on its own around
+conversations: naming each session, and, for the jobs an admin assigns an
+agent, memory and conversation notes, history summaries, the approval
+agent's decisions in Auto sessions, and alert triage. Every housekeeping run
+only answers: it gets none of its agent's tools, calls or tool servers.
+
+`workspace.housekeeping: {daily_runs: 2000, daily_spend_micros: 5000000}` is
+the default: at most 2,000 runs and $5 a UTC day across naming, notes,
+summaries and approval decisions. A field left out takes its default, and
+zero starts or spends nothing. A value below zero fails `humagen config
+check` and the start. Left out, the ceiling is the default again at the
+next start. A settings write from the console leaves it as it is, and
+`GET /api/settings` shows it as `housekeeping`.
+
+The workspace's spend and token limits hold housekeeping too. At a limit or
+at the ceiling, each job does without its model:
+
+| Job | At the ceiling |
+| --- | --- |
+| Session naming | The session keeps its first-message title. |
+| Memory and conversation notes | No note is written. |
+| History summaries | History keeps only its extract. |
+| Approval decisions | The question waits for a person. |
+| Alert triage | Admitted under the limits like any run, not held by the ceiling: the rules' suggestion stands at a limit. |
+
+The first job the ceiling holds in a UTC day raises one workspace alert to
+`role:admin`: what stopped, that Auto approvals wait for a person, and that
+`workspace.housekeeping` raises the ceiling. It resolves as the day ends, or
+at the next maintenance pass once the day is no longer at the ceiling: the
+ceiling was raised and the server restarted, or a tally that could not be
+read reads again under it. The day's tally then forgets the hold, so a job
+held later that day raises it again, once. A start given back below the
+ceiling the day was held under (a run let through that then could not start)
+does not resolve it, since the next job takes that place again. While the tally cannot be
+written, each server process keeps the hold itself and raises the alert once
+(one alert stays open however many raise it), and the pass writes the hold
+to the tally once it can. A spend or token limit that holds housekeeping raises no workspace alert, as
+the limit's own budget alerts tell it.
+
+Each naming call is counted in the usage ledger toward the workspace, the
+session's project and its agent, priced as a turn's calls are.
+`GET /api/usage` reports `housekeeping`: the ceiling, today's runs and spend,
+and each job's last 7 days, `naming` ("Session naming") first.
 
 ## Which level a knob lives at
 
@@ -2043,6 +2195,8 @@ wait to be labelled leaves them unlabelled.
 | Whether people may store a tool credential's value (`workspace.person_credentials`) | Platform | it is the workspace's people's data |
 | Release notes in the workspace's inbox (`workspace.release_notes`) | Platform | it is the workspace's people's news |
 | How long the inbox keeps what was settled (`workspace.inbox_retention`) | Platform | it is the workspace's people's record |
+| Suggestions to the people who can act (`workspace.suggestions`) | Platform | they are about the workspace's own agents |
+| A daily ceiling on housekeeping (`workspace.housekeeping`) | Platform | it is the workspace's own spend |
 | Names people see | both | the deployment's, then each workspace's |
 | Branding: name, logo, palette and fonts | both | the deployment's, then each workspace's |
 | Branding: icons and the installable app | System | served before anyone signs in |

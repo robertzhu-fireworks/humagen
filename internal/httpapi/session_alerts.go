@@ -63,6 +63,12 @@ func (s *Server) patchAlert(w http.ResponseWriter, r *http.Request, who auth.Pri
 		s.problem(w, err)
 		return
 	}
+	// Only the people a suggestion is for change it; to anyone else it is
+	// not there.
+	if suggestionHidden(current, who) {
+		notFound(w)
+		return
+	}
 	if current.Session != "" {
 		if err := s.P.MayPost(who, platform.Place{Project: current.Project, Thread: current.Session}); err != nil {
 			s.problem(w, err)
@@ -77,9 +83,14 @@ func (s *Server) patchAlert(w http.ResponseWriter, r *http.Request, who auth.Pri
 		return
 	}
 	var a alerts.Alert
-	if body.State == alerts.Resolved && body.SnoozedUntil.IsZero() {
+	switch {
+	case current.Kind == alerts.Suggestion:
+		// Resolving keeps a dismissal for its key, and opening it again
+		// forgets the dismissal (platform.ChangeSuggestion).
+		a, err = s.P.ChangeSuggestion(who.Tenant, current, who.Subject, body.State, body.SnoozedUntil)
+	case body.State == alerts.Resolved && body.SnoozedUntil.IsZero():
 		a, err = s.P.AckAlert(who.Tenant, r.PathValue("id"), who.Subject)
-	} else {
+	default:
 		a, err = s.P.Alerts.ChangeState(who.Tenant, r.PathValue("id"), who.Subject, body.State, body.SnoozedUntil, time.Now().UTC())
 	}
 	if err != nil {
@@ -87,6 +98,13 @@ func (s *Server) patchAlert(w http.ResponseWriter, r *http.Request, who auth.Pri
 		return
 	}
 	ok(w, http.StatusOK, viewAlert(s.P.Names(who.Tenant), seenTriage(a.View(time.Now().UTC()), s.seesAlert(who))))
+}
+
+// suggestionHidden reports whether an alert is a suggestion who is not one
+// of the people for: listed, changed and acknowledged by them alone, and
+// for nobody when it names nobody.
+func suggestionHidden(a alerts.Alert, who auth.Principal) bool {
+	return a.Kind == alerts.Suggestion && (len(a.Who) == 0 || !alertFor(a, who))
 }
 
 func alertFor(a alerts.Alert, who auth.Principal) bool {

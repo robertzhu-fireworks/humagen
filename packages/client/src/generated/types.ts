@@ -710,6 +710,57 @@ their subject when they have none and it holds no address. Empty
 when neither.
  */
   handle?: string;
+  ready?: AgentReadiness;
+}
+
+/** Whether the workspace's agents can answer now, said before anyone
+sends a message. Any signed-in caller reads it. It asks what a turn
+of the entry agent would find before its first model call, whether
+a provider it would run on has a key that can be read, and the
+sandbox, and calls no provider.
+ */
+export interface AgentReadiness {
+  ok: boolean;
+  /** Why not, the first found of: `no_provider`, none of the entry
+agent's models runs on a provider that is set up and on;
+`key_unreadable`, a provider is set up but no key it would run on
+can be read; `sandbox_down`, the sandbox cannot start the
+instances tools run in. Absent when `ok`.
+ */
+  cause?: "no_provider" | "key_unreadable" | "sandbox_down";
+}
+
+/** What telling the admins came to. */
+export interface AdminsTold {
+  /** Why agents cannot answer, as `ready` says it. */
+  cause: "no_provider" | "key_unreadable" | "sandbox_down";
+  /** When the caller told the admins, now or earlier within the day. */
+  at: string;
+}
+
+/** Someone who signed in holding no role, waiting for an admin to grant
+one. They are not in the directory: they hold no handle and cannot be
+tagged.
+ */
+export interface WaitingPerson {
+  /** Who they are to sign-in, which a grant names: under primary
+sign-in their person ID. Absent when it holds an email address.
+ */
+  subject?: string;
+  /** The name they signed in with. Absent when it was none, or an email address. */
+  name?: string;
+  first_seen: string;
+  /** When they last signed in with no role. */
+  seen_at: string;
+}
+
+/** One of the policy's roles and the identity provider groups whose
+members it grants the role. Empty where no group grants it, as under
+primary sign-in, where the policy grants roles to person IDs alone.
+ */
+export interface RoleGrant {
+  role: string;
+  groups: string[];
 }
 
 export interface AgentSource {
@@ -1567,6 +1618,8 @@ export interface RunOutcome {
   summary: string;
   decisions?: string[];
   next_action?: string;
+  /** Further follow-ups the agent proposes, each one line. A project lists them, after next_action, as its action items. */
+  next_actions?: string[];
 }
 
 export interface SourceDependency {
@@ -1912,7 +1965,8 @@ export interface Vitals {
 /** What the caller marked on the conversations they read. Archived
 here is for the caller alone: anyone else still sees the
 conversation. Bounded: 500 archived, the last read of 500
-conversations (the oldest is forgotten), 32 dismissed tips.
+conversations (the oldest is forgotten), 32 dismissed tips, 50
+dismissed next steps (the oldest is forgotten).
  */
 export interface Marks {
   /** Conversations the caller put away, most recent first. */
@@ -1921,6 +1975,8 @@ export interface Marks {
   read: Record<string, string>;
   /** The one-time tips the caller dismissed, by name. */
   tips: string[];
+  /** The next steps the caller dismissed on Home, by the run that proposed each, most recent last. */
+  steps: string[];
   /** When the caller first marked anything, absent before that. A conversation unchanged since then reads as read. */
   since?: string;
 }
@@ -2014,6 +2070,8 @@ export interface ProjectActionItem {
   state?: string;
   run_status?: string;
   can_start: boolean;
+  /** The agent proposed it among further follow-ups (`next_actions`), beside the next action it recorded. */
+  proposed?: boolean;
 }
 
 export interface ProjectActionItems {
@@ -3121,9 +3179,18 @@ export interface ProjectInput {
   instructions?: string;
   /** Who holds a role in it. Left out, everyone (`*`) is a member, or
 a viewer of an account, and the creator its owner, no more open
-than the parent allows.
+than the parent allows. A person may be named by handle
+(`@ana`), email address or the name the directory has for them
+as well as by subject, and is kept by subject; a name two people
+go by is 400. An entry that names nobody known is kept as
+written.
  */
   members?: ProjectEntry[];
+  /** Who reads it when `members` is left out: `private` makes the
+creator its one owner, and `workspace`, the default, is the
+default members above. Given with `members`, it is 400.
+ */
+  visibility?: "private" | "workspace";
 }
 
 /** What an owner may change on a project. Title, description, account
@@ -3185,12 +3252,29 @@ export interface ProjectMembers {
   members: ProjectMember[];
   /** The owner entries of the projects above, nearest first. */
   inherited: ProjectInheritedOwner[];
+  /** Every entry that owns the project, its own first and then those of the projects above, nearest first, so a page can say whose project it is. */
+  owners: ProjectOwner[];
+}
+
+/** An owner entry of a project or of a project above it, which owns it. */
+export interface ProjectOwner {
+  who: string;
+  /** What the person `who` names is called, their name, else their handle, never a subject that holds an address. Absent on `*` and `role:<name>`. */
+  name?: string;
+  /** The project whose entry it is, the project itself for its own, `""` for the workspace. */
+  from: string;
 }
 
 /** A project's new members, as a whole. */
 export interface ProjectMembersInput {
   /** The version the caller read. */
   version: number;
+  /** Entries it holds already are kept as sent. A new entry may name a
+person by handle (`@ana`), email address or the name the
+directory has for them as well as by subject, and is kept by
+subject; a name two people go by is 400. An entry that names
+nobody known is kept as written.
+ */
   members: ProjectEntry[];
 }
 
@@ -3630,6 +3714,8 @@ export interface Settings {
   /** Labels each alert as it opens with a suggested cause, severity, next step and related alerts. It never resolves or changes an alert. Empty, the default, leaves the labelling to the rules alone. Empty too when it lives in a project the caller may not read. */
   triage_agent: string;
   automation_rules?: AutomationRules;
+  suggestions?: SuggestionSettings;
+  housekeeping?: HousekeepingSettings;
   memory_auto_approve: boolean;
   workspace_name: string;
   /** Named, ordered lists of models with the errors that move a call from
@@ -3650,6 +3736,95 @@ key. A settings write keeps them as they are; they change through
   eval_limits?: EvaluationLimits;
   prompts?: PromptLayers;
   router: RouterSettings;
+}
+
+/** Whether workspace maintenance raises suggestions, and which kinds it
+leaves out (`workspace.suggestions` in the spec). Always returned:
+a workspace that never set it has every kind on. A settings write
+that leaves it out keeps it as it is. A kind that does not exist is
+400.
+ */
+export interface SuggestionSettings {
+  /** Turns every kind on or off. On by default. */
+  enabled: boolean;
+  /** The kinds that are not raised. Empty by default. */
+  off: SuggestionKind[];
+}
+
+/** A kind of suggestion. `agent.flagged`: an agent has answers rated
+down with a reason waiting on Agent > Evals, or answers on its
+current revision failed their online checks in the last 7 days. It
+is for the agent's manager, else `role:admin`. `agent.unused`: an
+agent the workspace made 30 days ago or more has not run in 30
+days; for its manager, else `role:admin`. `agent.no_manager`: an
+agent ran 5 times in 30 days with no manager, while 2 or more
+people may change agents; for `role:admin`.
+`project.weekly_update`: a project had 5 sessions from 2 people in
+14 days and has no schedule; for its owners, else `role:admin`. Its
+`action` is `/projects/<name>?sheet=scheduled`, the project's page
+with its Scheduled sheet open.
+ */
+export type SuggestionKind = "agent.flagged" | "agent.unused" | "agent.no_manager" | "project.weekly_update";
+
+/** What the workspace's housekeeping started and spent: today (UTC)
+against its daily ceiling, and each job over the last 7 days, today
+among them. Spend is micro-USD priced in US dollars; each model call
+is also counted in the usage ledger toward the workspace, the
+project and the agent it was made for.
+ */
+export interface HousekeepingUsage {
+  daily_runs: number;
+  daily_spend_micros: number;
+  /** Runs of the jobs the ceiling holds that ended today. */
+  today_runs: number;
+  /** Runs of the jobs the ceiling holds started today and not yet
+ended. The ceiling holds the day once `today_runs` and
+`today_going` together reach `daily_runs`.
+ */
+  today_going: number;
+  today_spend_micros: number;
+  /** Every job, in this order, with what it started and spent in 7 days. */
+  jobs: HousekeepingJob[];
+}
+
+/** One housekeeping job's last 7 days. `naming` is session naming
+("Session naming"), which every session gets on its agent's small
+model, and the title agent's runs where one is assigned. `memory` is
+memory and conversation notes, `summaries` history summaries,
+`approval` the approval agent's decisions in Auto sessions, and
+`triage` alert triage, which the limits admit like any run, so the
+ceiling does not hold it (`capped` false).
+ */
+export interface HousekeepingJob {
+  job: "naming" | "memory" | "summaries" | "approval" | "triage";
+  runs: number;
+  spend_micros: number;
+  capped: boolean;
+}
+
+/** What an agent does. `coordinator`: the entry agent, which answers
+when nobody is tagged. `approval`, `housekeeper` and
+`skill_runner`: platform roles, which take no work. `specialist`: an
+agent of one of the store's packages. `custom`: an agent the
+workspace made.
+ */
+export type AgentJob = "coordinator" | "approval" | "housekeeper" | "skill_runner" | "specialist" | "custom";
+
+/** The workspace's daily ceiling on housekeeping: session naming,
+memory and conversation notes, history summaries and approval
+decisions, across a UTC day (`workspace.housekeeping` in the spec).
+The workspace's spend and token limits hold housekeeping too. At
+either, each job does without its model: a session keeps its
+first-message title, no note is written, history keeps its extract,
+and an approval question waits for a person. Always returned:
+2,000 runs and $5 a day unless the file sets it. A settings write
+leaves it as it is.
+ */
+export interface HousekeepingSettings {
+  /** Runs a day may start, each session naming one. Zero starts none. */
+  daily_runs: number;
+  /** Micro-USD a day may spend. Zero spends nothing. */
+  daily_spend_micros: number;
 }
 
 /** The model that asks the workspace's agents whether to take a message
@@ -3683,7 +3858,7 @@ export interface PersonalPreferences {
   /** Opt in to the configured email relay using the same event preferences and quiet hours. */
   email?: boolean;
   briefing: string;
-  /** Per-event delivery preferences. Session alert priorities use urgent, normal and low keys; unset priorities are off. Earlier event-kind keys remain supported. */
+  /** Per-event delivery preferences. Session alert priorities use urgent, normal and low keys; unset priorities are off. Earlier event-kind keys remain supported. A person who has saved none reads the defaults, urgent immediate, normal digest, and approval and clarification immediate. */
   notifications: Record<string, "immediate" | "digest" | "off">;
   quiet_start: string;
   quiet_end: string;
@@ -3750,6 +3925,12 @@ export interface Preferences {
   pinned_projects: string[];
   /** Projects whose announcements are left out of the person's own inbox. They stay in each project's inbox, and the workspace itself is never muted. */
   muted: string[];
+  /** The person's time zone was saved, by them or from their browser the first time they signed in. Absent until then, while it is UTC and `browser_timezone` may set it once. */
+  timezone_set?: boolean;
+  /** Kinds of suggestion kept from the person's Alerts. A kind is muted after they dismiss three of it in 90 days, and they turn it on again in Notifications. */
+  muted_suggestions: string[];
+  /** When the person last turned each kind of suggestion on again, by kind. Dismissals from before it do not count toward muting it again. */
+  suggestions_on?: Record<string, string>;
 }
 
 /** A cron schedule as a caller writes it. */
@@ -3771,15 +3952,52 @@ the GitHub connection `deliver_client`. Either takes clients:read,
 a connection that is on and serves that place (400 otherwise),
 and only that connection posts it. An answer that may hold
 private context or a person's own credentials is kept for the
-schedule's creator instead. Older schedules may still say `inbox`
-(the creator) or `project` (an announcement in its project). An
-answer of NONE goes nowhere.
+schedule's creator instead. `inbox` sends it to the schedule's
+creator alone, in their Updates, as a Weekly Brief does;
+`project` posts it in its project as an announcement from the
+agent, as a Weekly Update does. An answer of NONE goes nowhere.
  */
   deliver?: "slack" | "github" | "inbox" | "project";
   /** The Slack or GitHub connection a `slack` or `github` delivery goes out through. */
   deliver_client?: string;
   /** A Slack channel id such as C0123ABC, or a GitHub issue as owner/repo#number. */
   deliver_to?: string;
+  /** The IANA time zone the expression is read in, such as
+America/Vancouver. Left out of a new schedule, it is the zone
+the creator saved in their preferences, else UTC; left out of a
+change, the schedule keeps its zone. A name that is not a zone
+is 400. In a zone with daylight saving, an occurrence in the
+hour skipped forward does not happen that day, and one in the
+hour that repeats happens once.
+ */
+  timezone?: string;
+  /** `review`, the one value, holds every answer the schedule posts
+in its project as a draft for the project's owners, who publish
+or discard it, whatever the project's own `agent_posts` says.
+Only `deliver: project` takes it, and any other value is 400.
+Left out of a new schedule, the project's setting decides; left
+out of a change, a schedule that still posts to its project
+keeps it.
+ */
+  agent_posts?: string;
+}
+
+/** A schedule a person makes with one press, in the server's words.
+`weekly_update` is a project's Weekly Update: the entry agent drafts
+the update each Monday morning from `project_changes` (a headline,
+what changed, what is open and what needs a decision, or NONE when
+nothing changed), posted in the project and held for its owners
+(`agent_posts: review`). `weekly_brief` is the caller's Weekly
+Brief: the entry agent's brief of the workspace's week each Monday
+morning, sent to the caller alone, in their Updates
+(`deliver: inbox`). Each fires at a minute past 08:00 in the
+caller's saved zone, and its name ends in 8 hex digits so it is
+unique across workspaces. Send `schedule` as it is to
+`POST /api/schedules`, which checks it as any other.
+ */
+export interface SchedulePreset {
+  kind: "weekly_update" | "weekly_brief";
+  schedule: Schedule;
 }
 
 /** A schedule with whether it is running, when it fires next, and how its recent occurrences went. */
@@ -3796,6 +4014,10 @@ export interface ScheduleView {
   deliver_client?: string;
   /** A Slack channel id, or a GitHub issue as owner/repo#number. */
   deliver_to?: string;
+  /** The IANA time zone the expression is read in, `UTC` for a schedule made before zones. Always present. */
+  timezone?: string;
+  /** `review` while every answer the schedule posts in its project waits for the project's owners. Absent when the project's setting decides. */
+  agent_posts?: string;
   paused: boolean;
   /** `file` while the platform file declares the schedule: it can be paused, resumed and run here, and changing or deleting it answers 409. */
   managed: "file";
@@ -3805,7 +4027,7 @@ export interface ScheduleView {
   /** Who last changed the schedule. Absent until it is changed. */
   updated_by?: string;
   updated_at?: string;
-  /** The next three fires. Empty while paused. */
+  /** The next three fires, read in `timezone` and given in UTC. Empty while paused. */
   next: string[];
   /** Up to 20 recent runs the caller may read, newest first. A schedule's runs are found by its name, so they are those of every schedule that has had it, each where it was filed: one moved out of a project, or a name used again, lists only those the caller may read where they live. */
   recent: Run[];
@@ -4429,9 +4651,22 @@ export interface Span {
 
 /** `budget` is raised by a billing policy, never by a rule, and a rule
 cannot be created with it. `eval` is raised when an answer fails its
-online checks, on that answer, and never by a rule.
+online checks, on that answer, and never by a rule. `workspace` is
+raised by the platform about the workspace itself, never by a rule:
+a person telling its admins its agents cannot answer, or workspace
+maintenance finding broken machinery (a schedule whose last 3 runs
+failed, a housekeeping job that keeps failing, automatic review
+paused, or automatic review on while its reviewer is not
+installed). Those are Normal, sit in the recipient's alert session
+and resolve themselves once the cause is gone; `rule` is
+`workspace/<cause>/<target>`.
+`suggestion` is raised by workspace maintenance, never by a rule or a
+route: a Low alert with no session for the people in its `who`
+alone, whose `action` is the console page that does the job, such
+as `/agents/{name}/evals`, and whose `rule` is its key,
+`suggestion/<kind>/<target>`.
  */
-export type AlertKind = "run_failed" | "failure_rate" | "slow_run" | "eval_below" | "eval" | "spend" | "budget" | "session" | "mention" | "source" | "approval" | "clarification" | "failure" | "operation" | "alert" | "connection" | "knowledge";
+export type AlertKind = "run_failed" | "failure_rate" | "slow_run" | "eval_below" | "eval" | "spend" | "budget" | "session" | "mention" | "source" | "approval" | "clarification" | "failure" | "operation" | "alert" | "connection" | "knowledge" | "workspace" | "suggestion";
 
 export type AlertSeverity = "warning" | "critical";
 
@@ -4552,6 +4787,11 @@ export interface AlertTriage {
   /** Why the triage agent's suggestion is not the one shown, when it is not. */
   note?: string;
   at: string;
+  /** What a person said of it on `POST /api/alerts/{id}/triage`, absent until someone does. `applied` set the alert's priority to the one it suggests; `wrong` said it is not right. */
+  verdict?: "applied" | "wrong";
+  /** Who said it. */
+  judged_by?: string;
+  judged_at?: string;
 }
 
 /** A related alert. */
@@ -6930,6 +7170,20 @@ export interface AgentSession {
   cursor: string;
   summary?: string;
   who_answers?: WhoAnswers;
+  coordinator?: SessionCoordinator;
+}
+
+/** The agent that answers a session's messages that tag no agent, and
+where that is set: `thread` (the session's own agent, or the one it
+was handed to), `client` (the default of the app it came through),
+`project:<name>` (a project's default, `project:~` the
+workspace's), or `entry` (none is set, and the entry agent answers).
+A default naming an agent the reader may not read is passed over, as
+it is when they post.
+ */
+export interface SessionCoordinator {
+  agent: string;
+  from: string;
 }
 
 export interface EvalTrace {
@@ -7588,6 +7842,7 @@ export interface ListModelProvidersResponse {
   providers: ListModelProvidersResponseProvidersItem[];
   kinds: ("anthropic" | "google" | "openai")[];
   workspace?: ModelProvider[];
+  key_refs?: string[];
 }
 
 export interface SetModelProviderBody {
@@ -7606,6 +7861,8 @@ export interface SetModelProviderEnabledBody {
 export interface ListAgentsResponse {
   agents: Revision[];
   builtin: string[];
+  jobs: Record<string, AgentJob>;
+  protected: string[];
   hues: Record<string, number>;
   looks?: Record<string, AgentLook>;
   homes: Record<string, string>;
@@ -7723,6 +7980,7 @@ export interface PutMessageReactionBody {
 
 export interface AssignProjectActionItemBody {
   agent: string;
+  item?: string;
 }
 
 export interface DiscoverWorkspaceResponse {
@@ -7768,6 +8026,10 @@ export interface MarkThreadBody {
   read?: boolean;
 }
 
+export interface DismissStepBody {
+  run: string;
+}
+
 export interface DismissTipBody {
   name: string;
 }
@@ -7794,6 +8056,7 @@ export interface SetApprovalModeBody {
 
 export interface ListSchedulesResponse {
   schedules: ScheduleView[];
+  presets: SchedulePreset[];
 }
 
 export interface ListInboxResponse {
@@ -7872,6 +8135,10 @@ export interface QueryJournalResponse {
 
 export interface ListAlertsResponse {
   alerts: Alert[];
+}
+
+export interface JudgeAlertTriageBody {
+  verdict: "applied" | "wrong";
 }
 
 export interface ListAlertRulesResponse {
@@ -8002,6 +8269,9 @@ export interface UpdatePreferencesBody {
   pinned?: string[];
   pinned_projects?: string[];
   muted?: string[];
+  muted_suggestions?: string[];
+  unmute_suggestions?: string[];
+  browser_timezone?: string;
 }
 
 export interface FindHelpResponse {
@@ -8051,6 +8321,8 @@ export interface ListMentionsResponse {
 export interface ListPeopleResponse {
   people: Person[];
   next: string | null;
+  waiting?: WaitingPerson[];
+  grants?: RoleGrant[];
 }
 
 export interface ListPoliciesResponse {
@@ -8063,6 +8335,7 @@ export interface ListPolicyHistoryResponse {
 
 export interface GetUsageResponse {
   scopes: ScopeUsage[];
+  housekeeping: HousekeepingUsage;
 }
 
 export interface ListUsageNoticesResponse {

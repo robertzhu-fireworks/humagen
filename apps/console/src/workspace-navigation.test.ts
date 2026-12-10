@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { href, parse, type Route } from "./route.ts";
-import { hubTabs, settingsPageLabel, workspaceHub } from "./workspace-navigation.ts";
+import { defaultCopy } from "@humagen/components/copy";
+import { documentTitle, href, parse, type Route } from "./route.ts";
+import { hubTabs, settingsPageLabel, sidebarPlaces, workspaceHub } from "./workspace-navigation.ts";
+
+const nav = defaultCopy.navigation;
 
 test("Settings pages have one navigation frame without a legacy Operations tab strip", () => {
   for (const [path, label] of [
     ["/settings/people", "People"],
     ["/settings/usage", "Usage"],
     ["/settings/health", "Health"],
-    ["/operations/policies", "Policies"],
+    ["/operations/policies", nav.policies],
     ["/settings/audit", "Audit"],
-    ["/agent-controls", "Agent controls"],
+    ["/agent-controls", nav.controls],
   ] as const) {
     const route = parse(path, "");
     assert.equal(settingsPageLabel(route), label, path);
@@ -38,7 +41,7 @@ test("Agents holds skills and knowledge in its tabs (memory is each agent's own)
   const tabs = hubTabs("agents", route, () => true);
   assert.deepEqual(
     tabs.map((tab) => tab.label),
-    ["Agents", "Skills", "Knowledge", "Store"],
+    ["Agents", "Assignments", "Skills", "Knowledge", "Store"],
   );
   assert.deepEqual(
     tabs.filter((tab) => tab.active).map((tab) => tab.label),
@@ -57,12 +60,13 @@ test("consolidated tabs retain native permissions and alert rule discovery", () 
     ),
     ["Memory"],
   );
-  // Memory is on each agent's page, not a tab of the Agents hub.
+  // Memory is on each agent's page, not a tab of the Agents hub; Assignments, which
+  // reads runs, is.
   assert.deepEqual(
     hubTabs("agents", { page: "new" }, (permission) => permission === "runs:read").map(
       (tab) => tab.label,
     ),
-    [],
+    [nav.assignments],
   );
   assert.deepEqual(
     hubTabs(
@@ -86,9 +90,16 @@ test("Notifications is one page with one title: no tab strip above it", () => {
   ] as const) {
     assert.equal(workspaceHub(route), "notifications");
     const link = new URL(href(route), "http://localhost");
+    // The mailbox is Alerts > Updates (RFC 0019), at the message a link names.
     assert.deepEqual(
       parse(link.pathname, link.search),
-      route.page === "monitor" ? { page: "alerts", tab: "watching" } : { page: "alerts" },
+      route.page === "monitor"
+        ? { page: "alerts", tab: "watching" }
+        : {
+            page: "alerts",
+            tab: "updates",
+            ...("message" in route ? { message: route.message } : {}),
+          },
     );
     assert.deepEqual(
       hubTabs("notifications", route, () => true),
@@ -109,4 +120,59 @@ test("the Knowledge tab opens the corpora and stays current on a corpus and its 
     assert.equal(knowledge?.active, true);
     assert.equal(href(knowledge!.route), "/knowledge");
   }
+});
+
+test("Assignments is a tab of the Agents hub, current on its own page alone", () => {
+  for (const route of [
+    { page: "assignments" },
+    { page: "assignments", agent: "helper" },
+  ] as Route[]) {
+    assert.equal(workspaceHub(route), "agents");
+    const tabs = hubTabs("agents", route, () => true);
+    assert.deepEqual(
+      tabs.filter((tab) => tab.active).map((tab) => tab.label),
+      [nav.assignments],
+    );
+    const tab = tabs.find((t) => t.label === nav.assignments);
+    assert.equal(href(tab!.route), "/assignments");
+  }
+  // The network is still under Agents, where an agent's page opens it.
+  const network = hubTabs("agents", { page: "agent-network", agent: "helper" }, () => true);
+  assert.deepEqual(
+    network.filter((tab) => tab.active).map((tab) => tab.label),
+    [nav.agents],
+  );
+});
+
+test("the sidebar's places have one name each, the one their page and browser tab use", () => {
+  const places = sidebarPlaces(() => true);
+  assert.deepEqual(
+    places.map((place) => place.id),
+    ["sessions", "alerts", "projects", "agents", "automations", "files"],
+  );
+  for (const place of places) {
+    assert.equal(documentTitle(place.route), `${place.label} - Humagen`, place.id);
+  }
+  // Each page titles itself with the same words.
+  assert.equal(nav.files, defaultCopy.savedFiles.title);
+  assert.equal(nav.automations, defaultCopy.automations.title);
+  assert.equal(nav.projects, defaultCopy.projects.title);
+  assert.equal(nav.alerts, defaultCopy.attention.table.label);
+  assert.equal(nav.people, defaultCopy.directory.title);
+  assert.equal(nav.usage, defaultCopy.usagePage.title);
+  assert.equal(nav.health, defaultCopy.health.title);
+  assert.equal(nav.assignments, defaultCopy.operations.assignments);
+  // Search calls sessions what the sidebar does.
+  assert.equal(defaultCopy.projectSwitcher.conversations, nav.sessions);
+});
+
+test("a place the reader may not open is not offered", () => {
+  assert.deepEqual(
+    sidebarPlaces(() => false),
+    [],
+  );
+  assert.deepEqual(
+    sidebarPlaces((p) => p === "artifacts:read").map((place) => href(place.route)),
+    ["/files?tab=deliverables"],
+  );
 });

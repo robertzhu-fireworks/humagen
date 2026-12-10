@@ -41,6 +41,7 @@ func (s *Server) observeRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/alerts", s.authed(auth.AlertsRead, s.listAlerts))
 	mux.HandleFunc("GET /api/alerts/count", s.authed(auth.AlertsRead, s.countAlerts))
 	mux.HandleFunc("POST /api/alerts/{id}/ack", s.authed(auth.AlertsWrite, s.seenAlert(s.ackAlert)))
+	mux.HandleFunc("POST /api/alerts/{id}/triage", s.authed(auth.AlertsWrite, s.seenAlert(s.judgeTriage)))
 	mux.HandleFunc("GET /api/alert-rules", s.authed(auth.AlertsRead, s.listRules))
 	mux.HandleFunc("POST /api/alert-rules", s.authed(auth.AlertsWrite, s.createRule))
 	mux.HandleFunc("PUT /api/alert-rules/{name}", s.authed(auth.AlertsWrite, s.seenRule(s.updateRule)))
@@ -372,12 +373,16 @@ func (s *Server) listAlerts(w http.ResponseWriter, r *http.Request, who auth.Pri
 	}
 	seer.Read(sessions...)
 	seer.ReadRuns(raised...)
-	// A triage names only the related alerts the reader may read.
+	// A triage names only the related alerts the reader may read. A
+	// suggestion is read by the people it is for alone.
 	visible := make(map[string]bool, len(all))
 	for _, a := range all {
-		visible[a.ID] = seer.Alert(a)
+		visible[a.ID] = !suggestionHidden(a, who) && seer.Alert(a)
 	}
 	sees := func(id string) bool { return visible[id] }
+	// A kind of suggestion the reader muted stays out of their list; it is
+	// still theirs to open by its address.
+	muted := s.P.PreferencesOf(who.Tenant, who.Subject).MutedSuggestions
 	for _, a := range all {
 		a = a.View(time.Now().UTC())
 		if v := q.Get("state"); v != "" && string(a.State) != v {
@@ -393,6 +398,9 @@ func (s *Server) listAlerts(w http.ResponseWriter, r *http.Request, who auth.Pri
 			continue
 		}
 		if q.Get("mine") == "true" && !alertFor(a, who) {
+			continue
+		}
+		if kind := platform.SuggestionKind(a); kind != "" && slices.Contains(muted, kind) {
 			continue
 		}
 		if visible[a.ID] {
@@ -450,7 +458,53 @@ func (s *Server) countAlerts(w http.ResponseWriter, _ *http.Request, who auth.Pr
 }
 
 func (s *Server) ackAlert(w http.ResponseWriter, r *http.Request, who auth.Principal) {
-	a, err := s.P.AckAlert(who.Tenant, r.PathValue("id"), who.Subject)
+	id := r.PathValue("id")
+	var a alerts.Alert
+	current, err := s.P.Alerts.Alert(who.Tenant, id)
+	switch {
+	case err == nil && suggestionHidden(current, who):
+		notFound(w)
+		return
+	case err == nil && current.Kind == alerts.Suggestion:
+		// Acknowledging a suggestion dismisses it, as resolving it does.
+		a, err = s.P.ChangeSuggestion(who.Tenant, current, who.Subject, alerts.Resolved, time.Time{})
+	default:
+		a, err = s.P.AckAlert(who.Tenant, id, who.Subject)
+	}
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	ok(w, http.StatusOK, viewAlert(s.P.Names(who.Tenant), seenTriage(a.View(time.Now().UTC()), s.seesAlert(who))))
+}
+
+// judgeTriage records what the caller said of an alert's triage: Use This
+// Priority sets the alert's priority to the triage's, and Not Right says it
+// is wrong. A suggestion has no triage; one not for the caller is not there.
+func (s *Server) judgeTriage(w http.ResponseWriter, r *http.Request, who auth.Principal) {
+	id := r.PathValue("id")
+	current, err := s.P.Alerts.Alert(who.Tenant, id)
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	if suggestionHidden(current, who) {
+		notFound(w)
+		return
+	}
+	if current.Session != "" {
+		if err := s.P.MayPost(who, platform.Place{Project: current.Project, Thread: current.Session}); err != nil {
+			s.problem(w, err)
+			return
+		}
+	}
+	var body struct {
+		Verdict alerts.TriageVerdict `json:"verdict"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	a, err := s.P.JudgeTriage(who.Tenant, id, who.Subject, body.Verdict)
 	if err != nil {
 		s.problem(w, err)
 		return
@@ -1018,7 +1072,7 @@ func (s *Server) seesAlert(who auth.Principal) func(id string) bool {
 	seer := s.P.Seer(who)
 	return func(id string) bool {
 		a, err := s.P.Alerts.Alert(who.Tenant, id)
-		return err == nil && seer.Alert(a)
+		return err == nil && !suggestionHidden(a, who) && seer.Alert(a)
 	}
 }
 

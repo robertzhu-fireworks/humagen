@@ -2,8 +2,9 @@ import { defaultCopy } from "@humagen/components";
 import { useEffect, useRef, useState } from "react";
 import { coworking, type ProjectView } from "./api.ts";
 import { agentShown } from "./branding.ts";
-import { AgentCell, FilterSelect, StatusDot } from "./cards.tsx";
+import { AgentCell, FilterSelect } from "./cards.tsx";
 import { type Column, DataTable } from "./DataTable.tsx";
+import { age } from "./format.ts";
 import { useMarks } from "./marks.ts";
 import { type ProjectRef, readableProject } from "./projects.ts";
 import { href, type Route, SESSION_PLACES, type SessionPlaceFilter } from "./route.ts";
@@ -20,6 +21,8 @@ import {
   sessionSource,
 } from "./sessionCenter.ts";
 import { useSessionSelection } from "./sessionSelection.ts";
+import { needsYou, SessionRowMenu, SessionStatus, sessionLive } from "./sessionStatus.tsx";
+import { useSessionStops } from "./sessionStops.tsx";
 import { sessionSourceLink } from "./sourceLink.ts";
 import { referenceOf } from "./trace.ts";
 import {
@@ -35,6 +38,7 @@ import {
 
 const places = defaultCopy.places;
 const selectWords = defaultCopy.sessionSelection;
+const supervision = defaultCopy.supervision;
 
 /** Where a root session started, as the place filter names it. */
 export function placeOfSession(s: AgentSessionSummary): SessionPlaceFilter | undefined {
@@ -58,7 +62,7 @@ export function placeOfSession(s: AgentSessionSummary): SessionPlaceFilter | und
 
 const failure = (error: unknown) =>
   error instanceof Error ? error.message : "This could not be loaded. Try again.";
-type SessionState = "working" | "waiting" | "done" | "failed" | "stopped";
+type SessionState = "working" | "waiting" | "done" | "failed" | "stopped" | "needs";
 
 /**
  * Where a session started. A GitHub one links to its issue or pull request,
@@ -81,30 +85,21 @@ function SessionWhere({ session }: { session: AgentSessionSummary }) {
     </a>
   );
 }
-/** The Sessions table's columns: what it is, who answered, how it stands, where, when. */
+/**
+ * The Sessions table's columns: what it is, who answered, how it stands, where, when.
+ * The title is the whole first cell, so the table's own width (DataTable) keeps it
+ * readable; how a session stands, its open alert's priority with it, is Status.
+ */
 function sessionColumns(
   alerts: Alert[],
   projects: ProjectRef[],
   workspaceName?: string,
+  stopping: (id: string) => boolean = () => false,
 ): Column<AgentSessionSummary>[] {
   return [
     {
       name: "Session",
-      cell: (s) => {
-        const attention = orderAlerts(alerts.filter((a) => a.session === s.id && openAlert(a)))[0];
-        return (
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate">{s.title || agentShown(s.agent)}</span>
-            {attention && (
-              <>
-                {/* Read apart from the title: "Deploy failed, Urgent". */}
-                <span className="sr-only">, </span>
-                <AlertMark alert={attention} />
-              </>
-            )}
-          </span>
-        );
-      },
+      cell: (s) => s.title || agentShown(s.agent),
     },
     {
       name: "Agent",
@@ -112,7 +107,25 @@ function sessionColumns(
       hide: "sm",
       cell: (s) => <AgentCell name={s.agent} shown={agentShown(s.agent)} />,
     },
-    { name: "Status", cell: (s) => <StatusDot status={s.status} /> },
+    {
+      name: "Status",
+      cell: (s) => {
+        const attention = orderAlerts(alerts.filter((a) => a.session === s.id && openAlert(a)))[0];
+        return (
+          // The table keeps the name's share (DataTable), so Status holds only what fits:
+          // how the session stands, and on a wide table its open alert's priority. One
+          // Pill a row: a session that waits on the reader says so in its own Pill.
+          <span data-status-cell className="flex min-w-0 items-center gap-2 overflow-hidden">
+            <SessionStatus session={s} stopping={stopping(s.id)} />
+            {attention && !needsYou(s.conversation) && (
+              <span className="hidden @min-[52rem]:inline-flex">
+                <AlertMark alert={attention} />
+              </span>
+            )}
+          </span>
+        );
+      },
+    },
     {
       name: "Project",
       hide: "md",
@@ -121,7 +134,13 @@ function sessionColumns(
     { name: "Where", hide: "lg", cell: (s) => <SessionWhere session={s} /> },
     {
       name: "Updated",
-      cell: (s) => <time dateTime={s.updated_at}>{ago(s.updated_at)}</time>,
+      // In the fewest characters while the table is narrow (DES-096), in words once it is wide.
+      cell: (s) => (
+        <time dateTime={s.updated_at} title={ago(s.updated_at)}>
+          <span className="@min-[60rem]:hidden">{age(s.updated_at)}</span>
+          <span className="hidden @min-[60rem]:inline">{ago(s.updated_at)}</span>
+        </time>
+      ),
     },
   ];
 }
@@ -155,7 +174,8 @@ export function SessionsPage({
   const filters = {
     roots: "true",
     mine: "true",
-    ...(route.status ? { status: route.status } : {}),
+    // What needs the reader is a waiting session whose question is theirs, read from its listing.
+    ...(route.status ? { status: route.status === "needs" ? "waiting" : route.status } : {}),
     ...(route.project ? { project: route.project } : {}),
     ...(route.agent ? { agent: route.agent } : {}),
     // An item's sessions are the ones rooted at its address.
@@ -210,7 +230,8 @@ export function SessionsPage({
       (!route.project || s.project === route.project) &&
       !holdsAnAlertOnly(s.conversation) &&
       (!route.q || `${s.title} ${s.agent}`.toLowerCase().includes(route.q.toLowerCase())) &&
-      (!route.place || placeOfSession(s) === route.place),
+      (!route.place || placeOfSession(s) === route.place) &&
+      (route.status !== "needs" || needsYou(s.conversation)),
   );
   shown.sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   const bulkScope = JSON.stringify([key, route.q, route.place]);
@@ -218,8 +239,21 @@ export function SessionsPage({
     shown.map((s) => s.id),
     bulkScope,
   );
+  // A row's Stop reads Stopping until the listing, which the run ledger decides, has nothing live.
+  const live = (id: string) => {
+    const s = sessions?.find((row) => row.id === id);
+    return !!s && sessionLive(s);
+  };
+  const stops = useSessionStops(live);
+  const stopOne = (s: AgentSessionSummary) => {
+    setProblem(undefined);
+    stops
+      .stop(s.id)
+      .catch((e) => setProblem(supervision.stopFailed(e instanceof Error ? e.message : String(e))));
+  };
   const bulkAction: BulkSessionAction = async (action, id, destination) => {
-    if (action === "archive" || action === "restore") await archive(id, action === "archive");
+    if (action === "stop") await stops.stop(id);
+    else if (action === "archive" || action === "restore") await archive(id, action === "archive");
     else if (action === "pin" && onPin) await onPin(id, true);
     else if (action === "move" && destination !== undefined) {
       const moved = await coworking.move(id, destination);
@@ -245,10 +279,12 @@ export function SessionsPage({
           value={route.status ?? "any"}
           options={[
             { id: "any", label: "Any" },
+            { id: "needs", label: supervision.filters.needsYou },
             { id: "working", label: "Working" },
             { id: "waiting", label: "Waiting" },
             { id: "done", label: "Done" },
             { id: "failed", label: "Failed" },
+            { id: "stopped", label: supervision.filters.stopped },
           ]}
           onChange={(v) => go({ ...route, status: v === "any" ? undefined : v })}
         />
@@ -306,7 +342,7 @@ export function SessionsPage({
           </div>
         )}
       </div>
-      <Problem message={problem ?? null} />
+      <Problem message={problem ?? stops.problem ?? null} />
       <div className="sticky top-0 z-10 bg-aui-bg">
         <SessionBulkControls
           key={bulkScope}
@@ -321,6 +357,7 @@ export function SessionsPage({
           onComplete={bulk.complete}
           onBusy={setBulkBusy}
           act={bulkAction}
+          live={live}
         />
       </div>
       {!sessions && !problem ? (
@@ -330,7 +367,22 @@ export function SessionsPage({
           label="Sessions"
           rows={shown}
           rowKey={(s) => s.id}
-          columns={sessionColumns(alerts, projects, workspaceName)}
+          columns={sessionColumns(alerts, projects, workspaceName, stops.stopping)}
+          control={
+            canWrite
+              ? (s) =>
+                  sessionLive(s) ? (
+                    <SessionRowMenu
+                      title={s.title || agentShown(s.agent)}
+                      stopping={stops.stopping(s.id)}
+                      onStop={() => stopOne(s)}
+                    />
+                  ) : null
+              : undefined
+          }
+          controlLabel={supervision.stop}
+          // A narrow table gives the name the room: a selection's Stop still ends work there.
+          controlHide="sm"
           selection={{
             selected: (s) => bulk.picked.includes(s.id),
             header: (

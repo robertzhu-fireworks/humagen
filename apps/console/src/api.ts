@@ -1,8 +1,10 @@
 import { type AnswerRequest, answerPath } from "@humagen/adapter/question";
 import type {
   AgentHome,
+  AgentJob,
   AgentLook,
   AgentLookView,
+  AgentReadiness,
   AgentSession,
   AgentSetup,
   AgentSetupPlan,
@@ -55,6 +57,7 @@ import type {
   ProjectTemplate,
   ProjectUpdate,
   ProjectView,
+  RoleGrant,
   RoomPage,
   SessionPostInput,
   SkillUsage,
@@ -69,6 +72,7 @@ import type {
   ThreadUsage,
   VoiceSettings,
   VoiceTranscript,
+  WaitingPerson,
 } from "../../../packages/client/src/generated/types.ts";
 import type { Run, RunEvent } from "./adapter.ts";
 import { takeEarly } from "./early.ts";
@@ -168,7 +172,11 @@ export interface Me {
   first_admin?: boolean;
   /** How threads and participants name the caller: their handle, or a subject holding no address. */
   handle?: string;
+  /** Whether the workspace's agents can answer now, and if not the first thing in the way. */
+  ready?: AgentReadiness;
 }
+
+export type { AgentReadiness, RoleGrant, WaitingPerson };
 
 export interface ModelRef {
   provider: string;
@@ -249,6 +257,9 @@ export interface Schedule {
   deliver_client?: string;
   /** A Slack channel id, or a GitHub issue as owner/repo#number. */
   deliver_to?: string;
+  /** The IANA zone the expression is read in. */
+  timezone?: string;
+  agent_posts?: string;
 }
 
 /**
@@ -510,6 +521,8 @@ export interface Marks {
   archived: string[];
   read: Record<string, string>;
   tips: string[];
+  /** Home next steps dismissed, by run. */
+  steps?: string[];
   /** When they first marked anything. A conversation unchanged since reads as read. */
   since?: string;
 }
@@ -561,6 +574,8 @@ export interface ModelProviderSetup {
   kinds: ModelProviderKind[];
   /** The workspace's own providers, for someone who may manage them. */
   workspace?: ModelProvider[];
+  /** For someone who may manage them, the model key variables a provider may name, such as `env:ANTHROPIC_API_KEY`. */
+  key_refs?: string[];
 }
 
 /** A provider's answer to a check, as a health component. */
@@ -863,6 +878,10 @@ export interface Preferences {
   pinned_projects?: string[];
   /** Projects whose announcements stay out of this person's own inbox. */
   muted: string[];
+  /** Their time zone was saved, by them or from their browser at first sign-in. */
+  timezone_set?: boolean;
+  /** Suggestion kinds muted after three dismissals. */
+  muted_suggestions?: string[];
 }
 
 export type { EvalCandidate, EvalCandidatePage };
@@ -1368,6 +1387,10 @@ export const api = {
       enabled_in?: Record<string, string[]>;
       hues?: Record<string, number>;
       looks?: Record<string, AgentLook>;
+      /** The agents the builder's tools may not change, which Agent > Evals offers no Draft a Fix. */
+      protected?: string[];
+      /** Each agent's job (agentJobs.ts). */
+      jobs?: Record<string, AgentJob>;
     }>("GET", "/api/agents"),
   /** How an agent looks, its color, the colors others hold, and every choice. */
   agentLook: (name: string) =>
@@ -1619,6 +1642,11 @@ export const api = {
     call<ProjectAgentsView>("GET", `/api/projects/${projectPath(name)}/agents`),
   setProjectAgents: (name: string, input: ProjectAgentsInput) =>
     call<ProjectAgentsView>("PUT", `/api/projects/${projectPath(name)}/agents`, input),
+  /** Who signed in holding no role, newest first, and the groups that grant each role (people:read). */
+  peopleWaiting: () =>
+    call<{ waiting?: WaitingPerson[]; grants?: RoleGrant[] }>("GET", "/api/people?view=waiting"),
+  /** Tell the workspace's admins its agents cannot answer: once a day for each person, 409 once they can. */
+  tellAdmin: () => call<{ cause: string; at: string }>("POST", "/api/me/tell-admin"),
   /** One page of the directory, by handle. `next` is the cursor for the page after, null at the end. */
   people: (q: { q?: string; before?: string; limit?: number } = {}) => {
     const params = new URLSearchParams();
@@ -1715,7 +1743,13 @@ export const api = {
       pinned?: string[];
       pinned_projects?: string[];
       muted?: string[];
+      /** A kind left out is turned on. */
+      muted_suggestions?: string[];
+      /** Turns these kinds on again and leaves every other kind as it is on the server. */
+      unmute_suggestions?: string[];
       personal?: PersonalPreferences;
+      /** The browser's IANA zone, saved only while the person has set none (`timezone_set`). */
+      browser_timezone?: string;
     },
   ) => call<Preferences>("PUT", "/api/preferences", p),
   /** What voice the workspace has: whether recordings are heard, voice mode, the largest recording. */
@@ -2507,6 +2541,8 @@ export interface ThreadPage {
   sessionAgents?: string[];
   specialists?: AgentSession["children"];
   whoAnswers?: AgentSession["who_answers"];
+  /** Who coordinates the session, and where that is set. */
+  coordinator?: AgentSession["coordinator"];
 }
 
 export type ThreadRule =
@@ -2776,6 +2812,8 @@ export const coworking = {
     call<Marks>("PATCH", `${threadPath(id)}/marks`, mark),
   /** Dismisses a one-time tip for the caller. */
   dismissTip: (name: string) => call<Marks>("POST", "/api/marks/tips", { name }),
+  /** Dismisses a Home next step by its run. */
+  dismissStep: (run: string) => call<Marks>("POST", "/api/marks/steps", { run }),
   /** Archives a conversation: hidden now, queued for an admin to delete in 30 days, or at once with deleteNow. */
   archive: (id: string, deleteNow = false) =>
     call<Thread>("POST", `${threadPath(id)}/archive`, { delete_now: deleteNow }),

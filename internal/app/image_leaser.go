@@ -17,6 +17,9 @@ import (
 type imageLeaser struct {
 	driver isolate.Driver
 	cfg    poolleaser.Config
+	// check says whether the daemon instances start on answers (Check).
+	// Nil checks nothing.
+	check  func(context.Context) error
 	room   chan struct{}
 	closed chan struct{}
 	stop   sync.Once
@@ -114,4 +117,13 @@ func (i *imageInstance) Close(ctx context.Context) error {
 	err := i.Instance.Close(ctx)
 	i.once.Do(i.done)
 	return err
+}
+
+// Check says why the sandbox cannot start an instance now, or nil:
+// readiness and Health ask it (platform/readiness.go). It starts nothing.
+func (l *imageLeaser) Check(ctx context.Context) error {
+	if l.check == nil {
+		return nil
+	}
+	return l.check(ctx)
 }

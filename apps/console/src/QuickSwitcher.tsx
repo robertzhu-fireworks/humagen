@@ -8,11 +8,22 @@ import {
   XIcon,
 } from "@humagen/renderweb";
 import { Modal } from "@humagen/web";
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { setAgentHues } from "./agentHues.ts";
 import { api, type DiscoveryItem } from "./api.ts";
+import { found, goToPlaces, type SearchAction, searchActions } from "./navigationLists.ts";
+import { PLACE_ICONS, placeIcon } from "./placeIcons.tsx";
 import { type ProjectRef, readableProject } from "./projects.ts";
 import { href, type Route } from "./route.ts";
+import { ariaKeys, keysOf, shortcut } from "./shortcuts.ts";
 import { AgentMark, Problem } from "./ui.tsx";
 
 const words = defaultCopy.projectSwitcher;
@@ -40,7 +51,48 @@ function destination(item: DiscoveryItem): Route {
   };
 }
 
-/** A bounded server search. Every result retains its native address. */
+const plain = (event: MouseEvent) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+/** The id of the result Enter opens from the field. */
+const chosenRow = "workspace-search-chosen";
+const resultsId = "workspace-search-results";
+
+/** A row of the Go To and Actions groups: one line, its glyph, and its keys at the end. */
+const shortRow =
+  "flex min-h-11 w-full min-w-0 items-center gap-3 rounded-aui px-3 py-1.5 text-left text-aui-sm hover:bg-aui-hover data-preselected:bg-aui-hover focus-visible:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent";
+const markBox =
+  "inline-flex size-8 shrink-0 items-center justify-center rounded-aui border border-aui-border text-aui-muted";
+const groupTitle = "px-2 pb-2 text-aui-2xs text-aui-muted";
+
+/** A group of the results' options, named by its heading. */
+function OptionGroup({
+  id,
+  label,
+  className,
+  children,
+}: {
+  id: string;
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role group, not a fieldset
+    <div role="group" aria-labelledby={id} className={className}>
+      <div id={id} role="presentation" className={groupTitle}>
+        {label}
+      </div>
+      <div className="flex min-w-0 flex-col gap-1">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Search: the places the person may open and what they may do (Go To and
+ * Actions, from the navigation they have), then a bounded server search.
+ * Every result keeps its own address, and an action prints its keys.
+ */
 export function QuickSwitcher({
   onClose,
   onGo,
@@ -48,6 +100,9 @@ export function QuickSwitcher({
   projects = [],
   personalProject,
   workspaceName,
+  can = () => false,
+  roles = [],
+  onShortcuts,
 }: {
   projects?: ProjectRef[];
   personalProject?: string;
@@ -55,6 +110,11 @@ export function QuickSwitcher({
   onClose: () => void;
   onGo: (route: Route) => void;
   open?: boolean;
+  /** What the person may do: Go To and Actions list only what it allows. */
+  can?: (permission: string) => boolean;
+  roles?: readonly string[];
+  /** Opens the keyboard shortcuts, which Actions then offers. */
+  onShortcuts?: () => void;
 }) {
   const [query, setQuery] = useState("");
   const [items, setItems] = useState<DiscoveryItem[]>([]);
@@ -62,7 +122,11 @@ export function QuickSwitcher({
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const results = useRef<HTMLUListElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  // While the person types, the first result is chosen: Enter opens it.
+  const [typing, setTyping] = useState(true);
+  // The result the arrows moved focus to, chosen while it has focus.
+  const [active, setActive] = useState<string>();
   useEffect(() => {
     let current = true;
     setLoading(true);
@@ -94,15 +158,108 @@ export function QuickSwitcher({
       clearTimeout(timer);
     };
   }, [query, kind]);
+  const typed = query.trim();
+  // Places and actions are not records: a kind narrows the search to records alone.
+  const places = !kind && typed ? goToPlaces(can, roles).filter((p) => found(typed, p.label)) : [];
+  const actions = kind
+    ? []
+    : searchActions(can, { shortcuts: !!onShortcuts }).filter(
+        (a) => !typed || found(typed, a.label),
+      );
+  const nearby = places.length + (typed ? actions.length : 0);
+  // The result Enter opens from the field: the first one shown, in the order shown.
+  const first =
+    !typed || !typing
+      ? undefined
+      : places[0]
+        ? `place:${places[0].id}`
+        : actions[0]
+          ? `action:${actions[0].id}`
+          : items[0] && `item:${items[0].kind}:${items[0].id}`;
+  // Each result is an option of the field's listbox, out of the tab order: the arrows reach it.
+  // While the person types, the first is chosen and is the field's active descendant, so a
+  // screen reader names it as it changes. Once the arrows move focus into the results, the
+  // focused one is chosen instead, and focus itself names it: the field then names none.
+  const chosen = typing ? first : active;
+  const option = (key: string) => ({
+    role: "option",
+    tabIndex: -1,
+    onFocus: () => setActive(key),
+    onBlur: () => setActive((was) => (was === key ? undefined : was)),
+    ...(key === chosen ? { "aria-selected": true } : {}),
+    ...(key === first ? { "data-preselected": "", id: chosenRow } : {}),
+  });
+  const shown = places.length + actions.length + items.length;
+  const enter = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing || !first) return;
+    const row = results.current?.querySelector<HTMLElement>("[data-preselected]");
+    if (!row) return;
+    event.preventDefault();
+    row.click();
+  };
   const move = (event: KeyboardEvent, fromInput = false) => {
     if (event.nativeEvent.isComposing || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
-    const links = [...(results.current?.querySelectorAll<HTMLAnchorElement>("a") ?? [])];
+    const links = [...(results.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
     if (links.length === 0) return;
     event.preventDefault();
-    const at = links.indexOf(document.activeElement as HTMLAnchorElement);
+    const at = links.indexOf(document.activeElement as HTMLElement);
     if (fromInput) (event.key === "ArrowDown" ? links[0] : links.at(-1))?.focus();
     else if (at === 0 && event.key === "ArrowUp") input.current?.focus();
     else links[(at + (event.key === "ArrowDown" ? 1 : links.length - 1)) % links.length]?.focus();
+  };
+  const go = (route: Route) => (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!plain(event)) return;
+    event.preventDefault();
+    onGo(route);
+    onClose();
+  };
+  const act = (action: SearchAction) => {
+    const keys = action.shortcut ? shortcut(action.shortcut) : undefined;
+    const body = (
+      <>
+        <span aria-hidden className={markBox}>
+          {action.id === "new-session" ? (
+            <PLACE_ICONS.new size={16} />
+          ) : action.id === "new-agent" ? (
+            <PLACE_ICONS.agents size={16} />
+          ) : (
+            <span className="font-medium text-aui-xs">?</span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1 truncate font-medium">{action.label}</span>
+        {keys && (
+          <kbd
+            aria-hidden
+            className="shrink-0 rounded-aui-sm border border-aui-border px-1.5 py-0.5 font-aui-sans text-aui-muted text-aui-xs"
+          >
+            {keysOf(keys)}
+          </kbd>
+        )}
+      </>
+    );
+    return action.route ? (
+      <a
+        href={href(action.route)}
+        className={shortRow}
+        onClick={go(action.route)}
+        {...option(`action:${action.id}`)}
+      >
+        {body}
+      </a>
+    ) : (
+      <button
+        type="button"
+        data-action={action.id}
+        aria-keyshortcuts={keys ? ariaKeys(keys) : undefined}
+        className={shortRow}
+        {...option(`action:${action.id}`)}
+        onClick={() => {
+          if (action.id === "shortcuts") onShortcuts?.();
+        }}
+      >
+        {body}
+      </button>
+    );
   };
   return (
     <Modal open={open} title={words.title} onClose={onClose}>
@@ -112,14 +269,23 @@ export function QuickSwitcher({
           ref={input}
           aria-label={words.search}
           aria-describedby="workspace-search-hint"
-          aria-controls="workspace-search-results"
+          role="combobox"
+          aria-expanded={shown > 0}
+          aria-controls={resultsId}
+          aria-autocomplete="list"
+          aria-activedescendant={first ? chosenRow : undefined}
           className="min-w-0 flex-1 bg-transparent py-1 text-aui-base text-aui-fg outline-none placeholder:text-aui-muted"
           type="search"
           placeholder={words.search}
           maxLength={200}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => move(event, true)}
+          onFocus={() => setTyping(true)}
+          onBlur={() => setTyping(false)}
+          onKeyDown={(event) => {
+            enter(event);
+            move(event, true);
+          }}
         />
         <button
           type="button"
@@ -144,65 +310,66 @@ export function QuickSwitcher({
           </button>
         ))}
       </fieldset>
-      <div className="aui-scroll min-h-0 flex-1 overflow-y-auto px-3 py-3" aria-busy={loading}>
-        <div className="px-2 pb-2 text-aui-2xs text-aui-muted">
-          {query.trim() ? words.results : words.recent}
-        </div>
-        <Problem message={problem} />
-        <p
-          role="status"
-          aria-live="polite"
-          className={
-            loading || (!items.length && !problem)
-              ? "px-2 py-8 text-center text-aui-sm text-aui-muted"
-              : "sr-only"
-          }
-        >
-          {loading
-            ? words.loading
-            : !items.length && !problem
-              ? words.empty
-              : !problem
-                ? words.resultCount(items.length)
-                : ""}
-        </p>
-        <ul
-          ref={results}
-          id="workspace-search-results"
-          aria-label={words.results}
-          onKeyDown={move}
-          className="flex min-w-0 flex-col gap-1"
-        >
-          {items.map((item) => {
-            const route = destination(item);
-            const Icon =
-              item.kind === "project"
-                ? ProjectIcon
-                : item.kind === "source"
-                  ? LayersIcon
-                  : item.kind === "file"
-                    ? FileIcon
-                    : MessageIcon;
-            return (
-              <li key={`${item.kind}:${item.id}`}>
+      {/* The arrow keys move between the options inside, as they did between the results alone. */}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: the keys are its links' and buttons', caught as they bubble */}
+      {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: as above */}
+      <div
+        ref={results}
+        onKeyDown={(event) => move(event)}
+        className="aui-scroll min-h-0 flex-1 overflow-y-auto px-3 py-3"
+        aria-busy={loading}
+      >
+        <div id={resultsId} role="listbox" aria-label={words.results}>
+          {places.length > 0 && (
+            <OptionGroup id="workspace-search-go-to" label={words.goTo} className="pb-3">
+              {places.map((place) => {
+                const Mark = placeIcon(place.id);
+                return (
+                  <a
+                    key={place.id}
+                    href={href(place.route)}
+                    className={shortRow}
+                    onClick={go(place.route)}
+                    {...option(`place:${place.id}`)}
+                  >
+                    {Mark && (
+                      <span className={markBox}>
+                        <Mark size={16} />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 truncate font-medium">{place.label}</span>
+                  </a>
+                );
+              })}
+            </OptionGroup>
+          )}
+          {actions.length > 0 && (
+            <OptionGroup id="workspace-search-actions" label={words.actions} className="pb-3">
+              {actions.map((action) => (
+                <Fragment key={action.id}>{act(action)}</Fragment>
+              ))}
+            </OptionGroup>
+          )}
+          <OptionGroup id="workspace-search-records" label={typed ? words.results : words.recent}>
+            {items.map((item) => {
+              const route = destination(item);
+              const Icon =
+                item.kind === "project"
+                  ? ProjectIcon
+                  : item.kind === "source"
+                    ? LayersIcon
+                    : item.kind === "file"
+                      ? FileIcon
+                      : MessageIcon;
+              return (
                 <a
+                  key={`${item.kind}:${item.id}`}
                   href={href(route)}
-                  className="group flex min-h-16 min-w-0 items-start gap-3 rounded-aui px-3 py-3 hover:bg-aui-hover focus-visible:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent"
-                  onClick={(event) => {
-                    if (
-                      event.button !== 0 ||
-                      event.metaKey ||
-                      event.ctrlKey ||
-                      event.shiftKey ||
-                      event.altKey
-                    )
-                      return;
-                    event.preventDefault();
-                    onGo(route);
-                    onClose();
-                  }}
+                  className="group flex min-h-16 min-w-0 items-start gap-3 rounded-aui px-3 py-3 hover:bg-aui-hover data-preselected:bg-aui-hover focus-visible:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent"
+                  onClick={go(route)}
+                  {...option(`item:${item.kind}:${item.id}`)}
                 >
-                  <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-aui border border-aui-border text-aui-muted">
+                  <span className={`mt-0.5 ${markBox}`}>
                     {item.kind === "agent" ? (
                       <AgentMark name={item.id} size={18} />
                     ) : (
@@ -236,10 +403,28 @@ export function QuickSwitcher({
                     )}
                   </span>
                 </a>
-              </li>
-            );
-          })}
-        </ul>
+              );
+            })}
+          </OptionGroup>
+        </div>
+        <Problem message={problem} />
+        <p
+          role="status"
+          aria-live="polite"
+          className={
+            loading || (!items.length && !problem && !nearby)
+              ? "px-2 py-8 text-center text-aui-sm text-aui-muted"
+              : "sr-only"
+          }
+        >
+          {loading
+            ? words.loading
+            : !items.length && !problem && !nearby
+              ? words.empty
+              : !problem
+                ? words.resultCount(items.length + nearby)
+                : ""}
+        </p>
       </div>
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-aui-border border-t px-5 py-3 text-aui-2xs text-aui-muted">
         <span id="workspace-search-hint">

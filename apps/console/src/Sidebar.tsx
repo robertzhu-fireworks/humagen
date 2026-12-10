@@ -1,17 +1,13 @@
 import { defaultCopy } from "@humagen/components";
 import {
   ArchiveIcon,
-  BellIcon,
-  BotIcon,
   CalendarIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   ClockIcon,
   EllipsisIcon,
-  FolderIcon,
   GitHubIcon,
-  HistoryIcon,
   HourglassIcon,
   ListChecksIcon,
   LogOutIcon,
@@ -21,9 +17,7 @@ import {
   PanelLeftOpenIcon,
   PencilIcon,
   PinIcon,
-  PlusIcon,
   ProjectIcon,
-  SearchIcon,
   SettingsIcon,
   ShieldIcon,
   SlackIcon,
@@ -32,7 +26,6 @@ import {
   TrashIcon,
   UserIcon,
   XCircleIcon,
-  ZapIcon,
 } from "@humagen/renderweb";
 import { Separator } from "@humagen/renderweb/ui/separator";
 import {
@@ -68,14 +61,17 @@ import {
   rowState,
 } from "./conversationList.ts";
 import { daysAgo } from "./format.ts";
-import { useMarks } from "./marks.ts";
+import { useSharedMarks } from "./marks.ts";
+import { PLACE_ICONS } from "./placeIcons.tsx";
 import { ConversationPeek, PeekCard, usePeek } from "./RowPreview.tsx";
 import { type Standing, useRecents, useRecentsRow } from "./recents.ts";
 import { href, type Route, type Page as RoutePage } from "./route.ts";
 import type { BulkSessionAction } from "./SessionBulkControls.tsx";
 import { type Alert, holdsAnAlertOnly, openAlert, orderAlerts } from "./sessionCenter.ts";
 import { useSessionSelection } from "./sessionSelection.ts";
+import { StopMark, useSessionStops } from "./sessionStops.tsx";
 import { Avatar, workspaceSettingsRoute } from "./settingsLinks.tsx";
+import { ariaKeys, keysOf, shortcut } from "./shortcuts.ts";
 import {
   applySidebarWidth,
   clampSidebarWidth,
@@ -94,7 +90,7 @@ import {
   SkeletonRows,
   useFlash,
 } from "./ui.tsx";
-import { workspaceHub } from "./workspace-navigation.ts";
+import { type SidebarPlace, sidebarPlaces, workspaceHub } from "./workspace-navigation.ts";
 
 /** A link to a view. A plain click opens it in place; a modified one, in a new tab. */
 export function SidebarItem({
@@ -431,6 +427,8 @@ function TaskRow({
   onRename,
   onArchive,
   onDelete,
+  onStop,
+  stopping = false,
   bulk,
   flash = null,
 }: {
@@ -455,6 +453,10 @@ function TaskRow({
   onArchive?: (on: boolean) => void;
   /** Asks an admin to delete it. */
   onDelete?: () => void;
+  /** Stops the work going in it, and in its child sessions. */
+  onStop?: () => void;
+  /** Its Stop was asked and the list still has work going in it. */
+  stopping?: boolean;
   bulk?: {
     active: boolean;
     checked: boolean;
@@ -472,7 +474,11 @@ function TaskRow({
   const actions = useRef<HTMLDivElement>(null);
   const trigger = () =>
     actions.current?.querySelector<HTMLButtonElement>("[data-row-menu] button") ?? null;
-  const hasMenu = onPin || onRename || onArchive || onDelete;
+  const hasMenu = onPin || onRename || onArchive || onDelete || onStop;
+  // It waits on the reader: the row says so in words, as a Pill, in place of the dot.
+  const needsYou =
+    state?.tone === "warn" &&
+    (state.kind === "approval" || state.kind === "question" || state.kind === "waiting");
   const save = (next: string) => {
     setRenaming(false);
     const t = next.trim();
@@ -568,16 +574,23 @@ function TaskRow({
             className="flex h-4 min-w-0 items-center gap-2 pr-7 text-aui-2xs text-aui-muted tabular-nums pointer-coarse:pr-10"
           >
             {ageText && <span className="shrink-0 whitespace-nowrap">{ageText}</span>}
+            {needsYou && (
+              <span data-needs-you aria-hidden className="inline-flex shrink-0">
+                <Pill size="compact" tone="warn">
+                  {defaultCopy.supervision.needsYou}
+                </Pill>
+              </span>
+            )}
             <SourceLabel source={source} />
           </span>
-          {(state || unread) && (
+          {((state && !needsYou) || unread) && (
             // The status sits in the menu button's column, centered under it, on the second line.
             <span
               data-row-status
               // Centered under the ⋯ button, which is 28px on a mouse so the two never meet.
               className="absolute right-0.5 bottom-1.5 flex h-4 w-8 items-center justify-center pointer-coarse:bottom-2 pointer-coarse:w-11 [@media(pointer:fine)]:w-7"
             >
-              {state ? (
+              {state && !needsYou ? (
                 <RowStatusBadge state={state} />
               ) : (
                 <span
@@ -615,6 +628,14 @@ function TaskRow({
                 <RowMenu
                   pinned={pinned}
                   archived={archived}
+                  stopping={stopping}
+                  onStop={
+                    onStop &&
+                    (() => {
+                      close();
+                      onStop();
+                    })
+                  }
                   onPin={
                     onPin &&
                     (() => {
@@ -670,6 +691,8 @@ const menuItem =
 function RowMenu({
   pinned,
   archived,
+  stopping = false,
+  onStop,
   onPin,
   onRename,
   onArchive,
@@ -677,6 +700,8 @@ function RowMenu({
 }: {
   pinned: boolean;
   archived: boolean;
+  stopping?: boolean;
+  onStop?: () => void;
   onPin?: () => void;
   onRename?: () => void;
   onArchive?: () => void;
@@ -688,6 +713,14 @@ function RowMenu({
     root.current?.querySelector<HTMLButtonElement>("button")?.focus();
   }, [confirming]);
   const items = [
+    // Work going in it can be stopped from here; it reads Stopping until the list has none.
+    onStop && {
+      key: "s",
+      label: stopping ? defaultCopy.supervision.stopping : defaultCopy.supervision.stop,
+      icon: <StopMark />,
+      run: onStop,
+      disabled: stopping,
+    },
     onPin && { key: "p", label: pinned ? "Unpin" : "Pin", icon: <PinIcon size={15} />, run: onPin },
     onRename && { key: "r", label: "Rename", icon: <PencilIcon size={15} />, run: onRename },
     onArchive && {
@@ -739,7 +772,7 @@ function RowMenu({
       onKeyDown={(e) => {
         if (e.metaKey || e.ctrlKey || e.altKey) return;
         const hit = items.find((i) => i.key === e.key.toLowerCase());
-        if (hit) {
+        if (hit && !("disabled" in hit && hit.disabled)) {
           e.preventDefault();
           hit.run();
         }
@@ -752,6 +785,7 @@ function RowMenu({
             type="button"
             role="menuitem"
             aria-keyshortcuts={i.key}
+            disabled={"disabled" in i && i.disabled}
             onClick={i.run}
             className={`${menuItem} ${i.danger ? "text-aui-bad" : ""}`}
           >
@@ -1129,55 +1163,29 @@ export function Sidebar({
   const here = (...pages: RoutePage[]) => pages.includes(route.page);
   const nav = defaultCopy.navigation;
   const hub = workspaceHub(route);
-  const entries = [
-    {
-      to: { page: "sessions" } as Route,
-      label: "Sessions",
-      icon: <HistoryIcon />,
-      show: can("runs:read"),
-      active: here("sessions", "history", "conversation"),
-    },
-    {
-      to: { page: "alerts" } as Route,
-      label: "Alerts",
-      icon: <BellIcon />,
-      show: can("alerts:read"),
-      active: here("alerts", "inbox", "notifications"),
-      badge: inboxCount,
-    },
-    {
-      to: { page: "projects" } as Route,
-      label: "Projects",
-      icon: <ProjectIcon />,
-      show: can("projects:read"),
-      active: here("projects", "project"),
-    },
-    {
-      to: { page: "agents" } as Route,
-      label: "Agents",
-      icon: <BotIcon />,
-      show: can("agents:read"),
-      active: hub === "agents" || hub === "customize",
-    },
-    {
-      to: { page: "automations" } as Route,
-      label: "Automations",
-      icon: <ZapIcon />,
-      show: can("schedules:read"),
-      active: here("automations", "schedules"),
-    },
-    {
-      to: { page: "files", tab: can("runs:read") ? undefined : "deliverables" } as Route,
-      label: defaultCopy.savedFiles.title,
-      icon: <FolderIcon />,
-      show: can("runs:read") || can("artifacts:read"),
-      active: here("files"),
-    },
-  ];
+  // Each place by its one name (copy.ts) and its own glyph (placeIcons.tsx).
+  const current: Record<SidebarPlace, boolean> = {
+    sessions: here("sessions", "history", "conversation"),
+    alerts: here("alerts", "inbox", "notifications"),
+    projects: here("projects", "project"),
+    agents: hub === "agents" || hub === "customize",
+    automations: here("automations", "schedules"),
+    files: here("files"),
+  };
+  const entries = sidebarPlaces(can).map((place) => {
+    const Glyph = PLACE_ICONS[place.id];
+    return {
+      ...place,
+      to: place.route,
+      icon: <Glyph />,
+      active: current[place.id],
+      badge: place.id === "alerts" ? inboxCount : undefined,
+    };
+  });
 
   // Archived here is the reader's own: the conversation leaves their lists
   // and stays for everyone else. Delete still asks an admin.
-  const { marks, archive: setArchivedMark, read: markRead } = useMarks(can("runs:read"));
+  const { marks, archive: setArchivedMark, read: markRead } = useSharedMarks(can("runs:read"));
   // Recent lists sessions newest first; By project, By day and Archived are
   // groupings one choice away in the filter.
   const [view, setView] = useState<ListView>("flat");
@@ -1245,6 +1253,19 @@ export function Sidebar({
   const known = new Map(
     [...threads, ...recents].filter((t) => !gone.has(t.id)).map((t) => [t.id, shown(t)]),
   );
+  // A session's Stop reads Stopping until its row, which the run ledger decides, has nothing live.
+  const going = (id: string) => (known.get(id)?.active ?? 0) > 0;
+  const stops = useSessionStops(going);
+  const stopRow = (t: ThreadSummary) => {
+    unsay();
+    stops.stop(t.id).catch((error) => {
+      setFlashed(t.id);
+      say(
+        defaultCopy.supervision.stopFailed(error instanceof Error ? error.message : String(error)),
+        true,
+      );
+    });
+  };
   const lists = partition(
     [...known.values()].sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
     pinned,
@@ -1305,7 +1326,8 @@ export function Sidebar({
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkOpened, setBulkOpened] = useState(false);
   const actInRecents: BulkSessionAction = async (action, id, destination) => {
-    if (action === "pin") await onPin(id, true);
+    if (action === "stop") await stops.stop(id);
+    else if (action === "pin") await onPin(id, true);
     else if (action === "move" && destination !== undefined) await coworking.move(id, destination);
     else if (action === "delete") {
       await coworking.archive(id, true);
@@ -1337,7 +1359,8 @@ export function Sidebar({
       Date.parse(selectedUpdated) <= was.opened
     )
       return;
-    if (selected && can("runs:read")) markRead(selected);
+    // A session newly opened keeps what the reader had read up to, for "New since you looked".
+    if (selected && can("runs:read")) markRead(selected, !same);
   }, [selected, selectedUpdated, markRead, can]);
   const noConversations = recents.length === 0 && unpinned.length === 0;
   // Nothing to list under Recents: it says so once, in words that fit why, and
@@ -1365,10 +1388,14 @@ export function Sidebar({
       current={isCurrent(t)}
       pinned={opts.pinned ?? false}
       archived={archivedSet.has(t.id)}
-      state={rowState(t, defaultCopy.sidebar.state, {
-        session: sessionMode,
-        alert: alertBySession.get(t.id),
-      })}
+      state={
+        stops.stopping(t.id)
+          ? { kind: "working", tone: "neutral", text: defaultCopy.supervision.stopping }
+          : rowState(t, defaultCopy.sidebar.state, {
+              session: sessionMode,
+              alert: alertBySession.get(t.id),
+            })
+      }
       unread={isUnread(t, marks)}
       ageText={defaultCopy.sidebar.movedAgo(age(t.updated_at, now))}
       to={href({ page: "conversation", id: t.id })}
@@ -1381,6 +1408,8 @@ export function Sidebar({
       onRename={can("runs:write") ? (title) => rename(t, title) : undefined}
       onArchive={canPin ? (on) => toggleArchive(t, on) : undefined}
       onDelete={can("runs:write") ? () => remove(t) : undefined}
+      onStop={can("runs:write") && t.active > 0 ? () => stopRow(t) : undefined}
+      stopping={stops.stopping(t.id)}
       bulk={
         opts.selectable
           ? {
@@ -1443,7 +1472,7 @@ export function Sidebar({
               }
             : undefined
         }
-        className={`aui-chrome humagen-glass-bar humagen-sidebar flex h-full min-h-0 shrink-0 flex-col max-md:border-aui-border max-md:border-r ${
+        className={`aui-chrome humagen-glass-bar humagen-sidebar flex h-full min-h-0 shrink-0 flex-col max-md:border-aui-border max-md:border-r [@media(max-height:36rem)]:overflow-y-auto ${
           open
             ? "relative w-[min(var(--humagen-sidebar-w),33.333vw)] max-md:fixed max-md:inset-y-0 max-md:left-0 max-md:z-50 max-md:w-[min(20rem,85vw)]"
             : "w-12 max-md:hidden"
@@ -1475,58 +1504,60 @@ export function Sidebar({
           </button>
         </div>
 
+        {/* New, Search and the places stay in view; the sessions below scroll under them. */}
         <nav
-          data-sidebar-scroll
           aria-label="Sections"
-          className="aui-scroll flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain"
+          data-sidebar-start
+          className={`flex shrink-0 flex-col gap-1 pb-2 ${open ? "px-2" : "items-center"}`}
         >
-          <div
-            className={`flex shrink-0 flex-col gap-1 pb-2 ${open ? "px-2" : "items-center"}`}
-            data-sidebar-start
-          >
-            {can("runs:write") && (
-              <Item
-                icon={<PlusIcon />}
-                label="New"
-                href={href({ page: "new" })}
-                active={here("new")}
-                open={open}
-                onClick={() => go({ page: "new" })}
-              />
-            )}
-            {onSearch && (
-              <button
-                type="button"
-                onClick={onSearch}
-                aria-label={nav.search}
-                className={`group/search flex h-9 pointer-coarse:h-11 items-center gap-2.5 [&>svg]:[stroke-width:1.75] rounded-aui text-aui-sm text-aui-muted transition-colors hover:bg-aui-hover/60 hover:text-aui-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg/50 ${open ? "px-2.5" : "w-9 justify-center"}`}
-              >
-                <SearchIcon size={18} />
-                {open && (
-                  <>
-                    <span className="humagen-sidebar-reveal flex-1 text-left">{nav.search}</span>
-                    <kbd className="humagen-sidebar-reveal text-aui-2xs opacity-0 transition-opacity group-hover/search:opacity-100 group-focus-visible/search:opacity-100 motion-reduce:transition-none">
-                      ⌘ K
-                    </kbd>
-                  </>
-                )}
-              </button>
-            )}
-            {entries
-              .filter((entry) => entry.show)
-              .map((entry) => (
-                <Item
-                  key={entry.label}
-                  icon={entry.icon}
-                  label={entry.label}
-                  href={href(entry.to)}
-                  open={open}
-                  active={entry.active}
-                  badge={entry.badge}
-                  onClick={() => go(entry.to)}
-                />
-              ))}
-          </div>
+          {can("runs:write") && (
+            <Item
+              icon={<PLACE_ICONS.new />}
+              label={nav.newConversation}
+              href={href({ page: "new" })}
+              active={here("new")}
+              open={open}
+              onClick={() => go({ page: "new" })}
+            />
+          )}
+          {onSearch && (
+            <button
+              type="button"
+              onClick={onSearch}
+              aria-label={nav.search}
+              aria-keyshortcuts={ariaKeys(shortcut("search"))}
+              className={`flex h-9 pointer-coarse:h-11 items-center gap-2.5 [&>svg]:[stroke-width:1.75] rounded-aui text-aui-sm text-aui-muted transition-colors hover:bg-aui-hover/60 hover:text-aui-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg/50 ${open ? "px-2.5" : "w-9 justify-center"}`}
+            >
+              <PLACE_ICONS.search size={18} />
+              {open && (
+                <>
+                  <span className="humagen-sidebar-reveal flex-1 text-left">{nav.search}</span>
+                  {/* The keys this device uses, always shown: ? lists the rest. */}
+                  <kbd aria-hidden className="humagen-sidebar-reveal text-aui-2xs">
+                    {keysOf(shortcut("search"))}
+                  </kbd>
+                </>
+              )}
+            </button>
+          )}
+          {entries.map((entry) => (
+            <Item
+              key={entry.id}
+              icon={entry.icon}
+              label={entry.label}
+              href={href(entry.to)}
+              open={open}
+              active={entry.active}
+              badge={entry.badge}
+              onClick={() => go(entry.to)}
+            />
+          ))}
+        </nav>
+        {/* On a short screen the whole sidebar scrolls as one, so the sessions keep their room. */}
+        <div
+          data-sidebar-scroll
+          className="aui-scroll flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain [@media(max-height:36rem)]:flex-none [@media(max-height:36rem)]:overflow-visible"
+        >
           {open && view !== "archived" && participatedRows.length > 0 && (
             <section
               aria-label={defaultCopy.sidebar.participated}
@@ -1708,6 +1739,7 @@ export function Sidebar({
                         setBulkBusy(busy);
                       }}
                       act={actInRecents}
+                      live={going}
                     />
                   </Suspense>
                 </div>
@@ -1898,7 +1930,7 @@ export function Sidebar({
               </ul>
             </section>
           )}
-        </nav>
+        </div>
 
         {!live && open && (
           <p className="px-4 pb-2 text-aui-2xs text-aui-muted">
@@ -1948,14 +1980,15 @@ export function Sidebar({
                   <Separator className="my-1" />
                   {[
                     {
-                      label: "Your settings",
+                      label: nav.yourSettings,
                       icon: <UserIcon size={14} />,
-                      to: { page: "settings", section: "profile" } as Route,
+                      // Settings' own address: Profile beside the list, or on a phone the list.
+                      to: { page: "settings", section: "profile", index: true } as Route,
                     },
                     ...(workspaceSettings
                       ? [
                           {
-                            label: "Workspace settings",
+                            label: nav.workspaceSettings,
                             icon: <SettingsIcon size={14} />,
                             to: workspaceSettings,
                           },
@@ -2030,6 +2063,45 @@ export function DrawerButton({
         />
       )}
     </button>
+  );
+}
+
+/** The phone bar's round buttons, drawn as the drawer button is. */
+const barButton =
+  "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-aui-border text-aui-fg transition-colors hover:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-fg/50";
+
+/**
+ * On a phone, Search and New Session at the end of the bar, so neither
+ * waits behind the drawer. New is left out where the page is New.
+ */
+export function PhoneBarActions({ onSearch, onNew }: { onSearch: () => void; onNew?: () => void }) {
+  const nav = defaultCopy.navigation;
+  return (
+    <div data-phone-actions className="ml-auto flex shrink-0 items-center gap-2 md:hidden">
+      <button
+        type="button"
+        onClick={onSearch}
+        aria-label={nav.search}
+        aria-keyshortcuts={ariaKeys(shortcut("search"))}
+        className={barButton}
+      >
+        <PLACE_ICONS.search size={20} />
+      </button>
+      {onNew && (
+        <a
+          href={href({ page: "new" })}
+          aria-label={nav.newSession}
+          onClick={(e) => {
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            onNew();
+          }}
+          className={barButton}
+        >
+          <PLACE_ICONS.new size={20} />
+        </a>
+      )}
+    </div>
   );
 }
 

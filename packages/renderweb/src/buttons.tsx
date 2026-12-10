@@ -71,6 +71,8 @@ function InlineText({
   onChange,
   onSend,
   onCancel,
+  optional = false,
+  send = "Send",
 }: {
   placeholder: string;
   label: string;
@@ -79,6 +81,10 @@ function InlineText({
   onChange: (text: string) => void;
   onSend: (text: string) => void;
   onCancel?: () => void;
+  /** The words may be left out: it sends with none. */
+  optional?: boolean;
+  /** What its button says: the action it sends, for a note that goes with one. */
+  send?: string;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -104,7 +110,7 @@ function InlineText({
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
             e.preventDefault();
-            if (value.trim()) onSend(value.trim());
+            if (optional || value.trim()) onSend(value.trim());
           } else if (e.key === "Escape" && onCancel) {
             e.preventDefault();
             e.stopPropagation();
@@ -115,11 +121,11 @@ function InlineText({
       />
       <button
         type="button"
-        disabled={!value.trim()}
+        disabled={!optional && !value.trim()}
         onClick={() => onSend(value.trim())}
-        className={`${buttonClass("primary")} min-h-8 px-3 pointer-coarse:min-h-11`}
+        className={`${buttonClass(optional ? "default" : "primary")} min-h-8 px-3 pointer-coarse:min-h-11`}
       >
-        Send
+        {send}
       </button>
     </span>
   );
@@ -135,6 +141,7 @@ export function Button({
   accessibilityLabel,
   collects,
   textEntry,
+  note,
 }: ButtonProps) {
   const onAction = useContext(ActionContext);
   const askConfirm = useContext(ConfirmContext);
@@ -201,7 +208,8 @@ export function Button({
     );
   }
 
-  const prompt = action ? TEXT_ACTIONS[action.id] : undefined;
+  // A note that may go with the action asks for it first, and sends without one when left empty.
+  const prompt = note ?? (action ? TEXT_ACTIONS[action.id] : undefined);
   const composeChoice = !!choice?.name && action?.id === ActionId.clarifyOther;
   const replyOpen = composeChoice ? (choice?.composing ?? false) : typing;
   const toggleReply = (open: boolean) => {
@@ -263,13 +271,17 @@ export function Button({
           value={draft}
           onChange={setDraft}
           onCancel={() => toggleReply(false)}
+          optional={note !== undefined}
+          send={note !== undefined ? shown : undefined}
           onSend={(text) => {
             // The words stay with the button. An answer that is recorded
             // settles the card, which takes the button away; one the host
             // could not record is there to send again.
             setTyping(false);
+            // A note goes as `text` alone, and only when one was written.
+            if (note !== undefined) fire(text ? { text } : {});
             // `text` is the field; `option` stays for handlers written before it existed.
-            fire({ option: text, text });
+            else fire({ option: text, text });
           }}
         />
       )}

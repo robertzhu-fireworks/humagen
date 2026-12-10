@@ -362,7 +362,9 @@ test("notification rows lead with the title and agent initials, without a kind c
   assert.equal(screen.queryByText(/2 open|1 open/), null);
   assert.equal(box.reads.length, 0, "an empty pane never silently reads a preview");
   assert.ok(screen.getByText(defaultCopy.mailbox.pick));
-  assert.ok(screen.getByText(defaultCopy.mailbox.shortcuts));
+  // Keys are listed once, in Keyboard Shortcuts (?), not in the empty pane.
+  assert.ok(screen.getByText(defaultCopy.mailbox.pickHint));
+  assert.equal(screen.queryByText(/j\/k/), null);
 });
 
 test("the legacy unread view is an Inbox filter and keeps a selected message readable", async () => {

@@ -1,5 +1,6 @@
 import { defaultCopy } from "@humagen/components";
 import {
+  BookmarkIcon,
   BotIcon,
   CheckIcon,
   GitBranchIcon,
@@ -7,7 +8,6 @@ import {
   MessageSquareIcon,
   ProjectIcon,
   SettingsIcon,
-  ZapIcon,
 } from "@humagen/renderweb";
 import { type KeyboardEvent, type ReactNode, useState } from "react";
 import type { ProjectView } from "./api.ts";
@@ -476,7 +476,7 @@ export function SettingsMenu({
     rows.splice(1, 0, {
       id: "skills",
       label: c.picker.skills,
-      icon: <ZapIcon size={16} className="shrink-0 text-aui-muted" />,
+      icon: <BookmarkIcon size={16} className="shrink-0 text-aui-muted" />,
       pane: {
         title: c.picker.skills,
         body: (

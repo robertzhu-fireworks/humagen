@@ -48,13 +48,16 @@ export function NotificationsPage({
       {...inbox}
       actions={
         <>
-          <NotificationLink
-            to={{ page: "monitor", tab: "rules" }}
-            onGo={onGo}
-            className={`${textAction} inline-flex min-h-11 items-center`}
-          >
-            {c.alertRules}
-          </NotificationLink>
+          {/* Under Alerts' tabs (Updates), the rules are the Watching tab beside it. */}
+          {!inbox.tabs && (
+            <NotificationLink
+              to={{ page: "monitor", tab: "rules" }}
+              onGo={onGo}
+              className={`${textAction} inline-flex min-h-11 items-center`}
+            >
+              {c.alertRules}
+            </NotificationLink>
+          )}
           <NotificationLink
             to={{ page: "you", section: "notifications" }}
             onGo={onGo}

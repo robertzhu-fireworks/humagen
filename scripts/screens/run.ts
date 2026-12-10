@@ -693,7 +693,7 @@ function chats(ids: Ids, call: ReturnType<typeof api>): Screen[] {
           name: defaultCopy.projectSwitcher.title,
           exact: true,
         });
-        const input = modal.getByRole("searchbox");
+        const input = modal.getByRole("combobox", { name: defaultCopy.projectSwitcher.search });
         await input.fill("cobalt validation");
         await modal
           .getByRole("button", { name: defaultCopy.projectSwitcher.messages, exact: true })
@@ -723,11 +723,11 @@ function chats(ids: Ids, call: ReturnType<typeof api>): Screen[] {
           "Search restores the original focus",
         );
         await page.keyboard.press("ControlOrMeta+k");
-        await page.getByRole("searchbox").fill("cobalt validation");
-        await page
-          .getByRole("dialog", { name: defaultCopy.projectSwitcher.title })
-          .locator(`a[href="/conversations/${posted.thread.id}?message=m-2"]`)
-          .waitFor();
+        const again = page.getByRole("dialog", { name: defaultCopy.projectSwitcher.title });
+        await again
+          .getByRole("combobox", { name: defaultCopy.projectSwitcher.search })
+          .fill("cobalt validation");
+        await again.locator(`a[href="/conversations/${posted.thread.id}?message=m-2"]`).waitFor();
       },
     },
     {
@@ -1541,6 +1541,11 @@ spec:
  * which anthropic answers here.
  */
 async function seedModels(call: Call): Promise<void> {
+  // The project the screens file their work in. -seed adds an alert rule only.
+  await call("POST", "/api/projects", {
+    name: "Launch",
+    description: "Everything for the Q4 launch",
+  });
   for (const name of ["core", "review"]) await call("POST", `/api/store/packages/${name}/install`);
   const fixture = { provider: "screens-native", model: "screens-native" };
   for (const a of [

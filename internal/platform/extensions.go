@@ -31,6 +31,10 @@ type Extensions struct {
 	// Probes check a provider of the same name for Health, without a
 	// completion. A provider with none is listed, unchecked.
 	Probes map[string]Probe
+	// Keys check that a provider of the same name has a key that can be
+	// read, without calling the provider: readiness asks them (readiness.go).
+	// A provider with none needs no key, or reads it where nothing can see.
+	Keys map[string]Probe
 	// Native are the providers of Providers that can run native tools, by
 	// name: what each allows and how to build it with some
 	// (native_tools.go). A provider not here runs none.
@@ -64,6 +68,7 @@ func (e Extensions) Merge(o Extensions) (Extensions, error) {
 	out := Extensions{
 		Providers:       maps.Clone(e.Providers),
 		Probes:          maps.Clone(e.Probes),
+		Keys:            maps.Clone(e.Keys),
 		Native:          maps.Clone(e.Native),
 		SourceProviders: maps.Clone(e.SourceProviders),
 		Catalogs:        slices.Concat(e.Catalogs, o.Catalogs),
@@ -91,6 +96,10 @@ func (e Extensions) Merge(o Extensions) (Extensions, error) {
 		out.Probes = map[string]Probe{}
 	}
 	maps.Copy(out.Probes, o.Probes)
+	if len(o.Keys) > 0 && out.Keys == nil {
+		out.Keys = make(map[string]Probe, len(o.Keys))
+	}
+	maps.Copy(out.Keys, o.Keys)
 	if out.SourceProviders == nil {
 		out.SourceProviders = map[string]knowledge.Provider{}
 	}

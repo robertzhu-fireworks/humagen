@@ -313,7 +313,9 @@ func (p *Platform) alertsReport(tenant, own string) (string, error) {
 	}
 	for i := len(all) - 1; i >= 0 && len(out.Open) < 50; i-- {
 		a := all[i]
-		if !a.Open() || !open(a.Project) || !agentOpen(a.Agent) {
+		// A suggestion is for its recipients alone, never an answer's
+		// whole audience (workspace_maintenance.go).
+		if !a.Open() || isSuggestion(a) || !open(a.Project) || !agentOpen(a.Agent) {
 			continue
 		}
 		if a.Session != "" && !sessionOpen(a.Session) {

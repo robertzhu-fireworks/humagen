@@ -2152,6 +2152,30 @@ paths:
               schema: {$ref: "#/components/schemas/Me"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "500": {$ref: "#/components/responses/ServerError"}
+  /api/me/tell-admin:
+    post:
+      operationId: tellAdmin
+      tags: [session]
+      summary: Tell the workspace's admins its agents cannot answer
+      description: |
+        Raises one workspace alert (kind `workspace`, Normal) to `role:admin`,
+        saying why the caller's agents cannot answer, as `ready` on
+        `GET /api/me` says it, and opening the page that fixes it. While it is
+        open it is the one alert, whoever asks, and it resolves itself once
+        agents can answer. One person asks at most once a day: a second ask
+        within the day raises nothing and answers when they asked. A
+        workspace whose agents can answer has nothing to tell: 409.
+      x-permission: runs:read
+      responses:
+        "200":
+          description: The admins were told, now or earlier today.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AdminsTold"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/Conflict"}
+        "500": {$ref: "#/components/responses/ServerError"}
 
   /api/a2a:
     post:
@@ -2807,6 +2831,16 @@ paths:
                     type: array
                     maxItems: 16
                     items: {$ref: "#/components/schemas/ModelProvider"}
+                  key_refs:
+                    description: |
+                      For a caller with clients:write, the model key variables
+                      this server lets the workspace name as a provider's
+                      `key_ref`, such as those `humagenctl start` found set:
+                      `env:ANTHROPIC_API_KEY`, `env:OPENAI_API_KEY` or
+                      `env:GOOGLE_API_KEY`. Only names, never values.
+                    type: array
+                    maxItems: 3
+                    items: {type: string}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "500": {$ref: "#/components/responses/ServerError"}
@@ -2976,13 +3010,30 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [agents, builtin, homes, enabled_in, hues]
+                required: [agents, builtin, homes, enabled_in, hues, protected, jobs]
                 properties:
                   agents:
                     type: array
                     items: {$ref: "#/components/schemas/Revision"}
                   builtin:
                     description: Names of the agents the platform provides, which cannot be edited.
+                    type: array
+                    items: {type: string}
+                  jobs:
+                    description: |
+                      Each listed agent's job, by agent. A platform role
+                      (`approval`, `housekeeper`, `skill_runner`) takes no
+                      work: schedules, session handoffs, a client's default
+                      agent, GitHub rules and a repository's agent refuse one
+                      with 400, so pickers leave them out.
+                    type: object
+                    additionalProperties: {$ref: "#/components/schemas/AgentJob"}
+                  protected:
+                    description: |
+                      The agents in `agents` that the entry agent's builder
+                      tools may not change: the entry agent, the analyst and
+                      the approval agent. Agent > Evals offers them no Draft
+                      a Fix.
                     type: array
                     items: {type: string}
                   hues:
@@ -5564,6 +5615,9 @@ paths:
               required: [agent]
               properties:
                 agent: {type: string}
+                item:
+                  description: Which of the run's action items, by its id. Left out, the run's next action.
+                  type: string
       responses:
         "200":
           description: Action item with its assignment state.
@@ -5927,6 +5981,37 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Marks"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "500": {$ref: "#/components/responses/ServerError"}
+
+  /api/marks/steps:
+    post:
+      operationId: dismissStep
+      tags: [preferences]
+      summary: Dismiss a next step on the caller's Home
+      description: |
+        Named by the run that proposed it, so a newer run in the same
+        conversation proposes one that shows. The caller keeps the last 50;
+        past that the oldest is forgotten.
+      x-permission: runs:read
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [run]
+              properties:
+                run: {type: string, maxLength: 128}
+      responses:
+        "200":
+          description: The caller's marks.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Marks"}
+        "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "500": {$ref: "#/components/responses/ServerError"}
@@ -6488,7 +6573,9 @@ paths:
         those filed in one project (`~` is the workspace itself). Each run
         of a schedule is a session in its project, under
         `schedule://<name>`: `GET /api/sessions?parent=schedule://<name>`
-        lists them.
+        lists them. `presets` are the schedules the caller may make there
+        with one press: with `project`, that project's Weekly Update;
+        without, the caller's Weekly Brief. Each is left out once made.
       x-permission: schedules:read
       x-readonly: true
       parameters:
@@ -6499,16 +6586,20 @@ paths:
           schema: {type: string, minLength: 1, maxLength: 63}
       responses:
         "200":
-          description: Every schedule, with its next fires and recent runs.
+          description: Every schedule, with its next fires and recent runs, and the presets the caller may make.
           content:
             application/json:
               schema:
                 type: object
-                required: [schedules]
+                required: [schedules, presets]
                 properties:
                   schedules:
                     type: array
                     items: {$ref: "#/components/schemas/ScheduleView"}
+                  presets:
+                    type: array
+                    maxItems: 1
+                    items: {$ref: "#/components/schemas/SchedulePreset"}
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
@@ -6549,7 +6640,9 @@ paths:
       summary: Change a schedule
       description: |
         Replaces the schedule's expression, agent, text, project and
-        description. A schedule filed in a project, or moved into one, is
+        description, and its time zone when `timezone` is given: left out,
+        the zone is kept. `agent_posts` left out is kept while the schedule
+        still posts to its project. A schedule filed in a project, or moved into one, is
         changed by a member of it. The name cannot change: a `name` in the body must match
         the path, or be left out. Whether the schedule is paused, who created
         it and the runs it raised are kept. The agent, and the project if one
@@ -7900,6 +7993,10 @@ paths:
       operationId: listAlerts
       tags: [alerts]
       summary: List fired alerts
+      description: |
+        A suggestion (kind `suggestion`) is listed only for the people in its
+        `who`, by subject or `role:<name>`, with `mine` or without: nobody
+        else is shown it, nor named it in another alert's triage.
       x-permission: alerts:read
       x-readonly: true
       parameters:
@@ -7951,7 +8048,11 @@ paths:
       operationId: acknowledgeAlert
       tags: [alerts]
       summary: Acknowledge an alert
-      description: Settles the alert's inbox message too. They are one state.
+      description: |
+        Settles the alert's inbox message too. They are one state. A
+        suggestion is acknowledged only by the people in its `who`; anyone
+        else gets 404. Acknowledging a suggestion dismisses it, as resolving
+        it does on `PATCH /api/alerts/{id}`.
       x-permission: alerts:write
       parameters:
         - {name: id, in: path, required: true, description: The alert's id., schema: {type: string}}
@@ -7961,6 +8062,44 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Alert"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "500": {$ref: "#/components/responses/ServerError"}
+  /api/alerts/{id}/triage:
+    post:
+      operationId: judgeAlertTriage
+      tags: [alerts]
+      summary: Use an alert's triage priority, or say the triage is not right
+      description: |
+        `applied` sets the alert's priority to the one its triage's
+        severity suggests (critical is urgent, warning normal, info low).
+        `wrong` records that it is not right and changes nothing else; a
+        triage an agent wrote then waits in that agent's Evals review as a
+        rated-down answer (reason `wrong`). An alert with no triage, or one
+        still waiting on its agent, is 400. A suggestion not for the caller
+        is 404, and an alert in a conversation the caller may not post in is
+        refused as `PATCH /api/alerts/{id}` refuses it.
+      x-permission: alerts:write
+      parameters:
+        - {name: id, in: path, required: true, description: The alert's id., schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [verdict]
+              properties:
+                verdict: {type: string, enum: [applied, wrong]}
+      responses:
+        "200":
+          description: The alert, with the verdict on its triage.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Alert"}
+        "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -9699,6 +9838,37 @@ paths:
                   type: array
                   maxItems: 100
                   items: {type: string, maxLength: 63}
+                muted_suggestions:
+                  description: |
+                    Replaces the kinds of suggestion kept from the caller's
+                    Alerts, at most 16, each a kind the workspace has
+                    (`agent.flagged`, `agent.unused`, `agent.no_manager`,
+                    `project.weekly_update`; 400 otherwise). A kind left out
+                    is turned on: only dismissals after it count toward muting
+                    it again. Absent leaves them as they are.
+                  type: array
+                  maxItems: 16
+                  items: {type: string, maxLength: 64}
+                unmute_suggestions:
+                  description: |
+                    Turns these kinds of suggestion on again, at most 16, each
+                    a kind the workspace has (400 otherwise), and leaves every
+                    other kind as it is when the change is written: a kind
+                    muted since the caller read their preferences stays muted,
+                    where replacing the list with `muted_suggestions` would
+                    turn it on. A kind not muted is left as it is. Applied
+                    after `muted_suggestions`.
+                  type: array
+                  maxItems: 16
+                  items: {type: string, maxLength: 64}
+                browser_timezone:
+                  description: |
+                    The IANA time zone the caller's browser reports, such as
+                    America/Vancouver. It is saved only while the caller has
+                    set none (`timezone_set`): the console sends it the first
+                    time they sign in, and a zone they chose is never replaced.
+                  type: string
+                  maxLength: 128
       responses:
         "200":
           description: The preferences as saved.
@@ -11012,6 +11182,15 @@ paths:
           in: query
           description: The `next` cursor of the previous page.
           schema: {type: string}
+        - name: view
+          in: query
+          description: |
+            `waiting` lists the people who signed in holding no role, in
+            `waiting`, whoever signed in most recently first, at most 50, each
+            seen in the last 30 days, with the group that would grant each
+            role in `grants`. `people` is then empty, `next` null, and `q`,
+            `limit` and `before` are not read.
+          schema: {type: string, enum: [waiting]}
       responses:
         "200":
           description: One page.
@@ -11026,6 +11205,16 @@ paths:
                     maxItems: 50
                     items: {$ref: "#/components/schemas/Person"}
                   next: {type: [string, "null"]}
+                  waiting:
+                    description: With `view=waiting`, the people waiting.
+                    type: array
+                    maxItems: 50
+                    items: {$ref: "#/components/schemas/WaitingPerson"}
+                  grants:
+                    description: With `view=waiting`, each role the policy declares, in its order, and the groups that grant it.
+                    type: array
+                    maxItems: 32
+                    items: {$ref: "#/components/schemas/RoleGrant"}
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
@@ -11545,11 +11734,13 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [scopes]
+                required: [scopes, housekeeping]
                 properties:
                   scopes:
                     type: array
                     items: {$ref: "#/components/schemas/ScopeUsage"}
+                  housekeeping:
+                    $ref: "#/components/schemas/HousekeepingUsage"
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "500": {$ref: "#/components/responses/ServerError"}
@@ -12467,6 +12658,14 @@ paths:
       tags:
         - "sessions"
       summary: "Change alert state"
+      description: |
+        Resolves, snoozes or reopens an alert. A suggestion (kind
+        `suggestion`) is changed only by the people in its `who`, by subject
+        or `role:<name>`; anyone else gets 404. Resolving a suggestion
+        dismisses it: its key is kept quiet, so the next pass raises it
+        again only as its kind allows (an `agent.flagged` key only for a
+        rating or a failed check newer than the dismissal). `open` (Undo)
+        forgets the dismissal. A snooze changes the suggestion alone.
       x-permission: "alerts:write"
       parameters:
         - {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}
@@ -14373,6 +14572,74 @@ components:
             their subject when they have none and it holds no address. Empty
             when neither.
           type: string
+        ready: {$ref: "#/components/schemas/AgentReadiness"}
+    AgentReadiness:
+      description: |
+        Whether the workspace's agents can answer now, said before anyone
+        sends a message. Any signed-in caller reads it. It asks what a turn
+        of the entry agent would find before its first model call, whether
+        a provider it would run on has a key that can be read, and the
+        sandbox, and calls no provider.
+      type: object
+      required: [ok]
+      properties:
+        ok: {type: boolean}
+        cause:
+          description: |
+            Why not, the first found of: `no_provider`, none of the entry
+            agent's models runs on a provider that is set up and on;
+            `key_unreadable`, a provider is set up but no key it would run on
+            can be read; `sandbox_down`, the sandbox cannot start the
+            instances tools run in. Absent when `ok`.
+          type: string
+          enum: [no_provider, key_unreadable, sandbox_down]
+    AdminsTold:
+      description: What telling the admins came to.
+      type: object
+      required: [cause, at]
+      properties:
+        cause:
+          description: Why agents cannot answer, as `ready` says it.
+          type: string
+          enum: [no_provider, key_unreadable, sandbox_down]
+        at:
+          description: When the caller told the admins, now or earlier within the day.
+          type: string
+          format: date-time
+    WaitingPerson:
+      description: |
+        Someone who signed in holding no role, waiting for an admin to grant
+        one. They are not in the directory: they hold no handle and cannot be
+        tagged.
+      type: object
+      required: [first_seen, seen_at]
+      properties:
+        subject:
+          description: |
+            Who they are to sign-in, which a grant names: under primary
+            sign-in their person ID. Absent when it holds an email address.
+          type: string
+        name:
+          description: The name they signed in with. Absent when it was none, or an email address.
+          type: string
+        first_seen: {type: string, format: date-time}
+        seen_at:
+          description: When they last signed in with no role.
+          type: string
+          format: date-time
+    RoleGrant:
+      description: |
+        One of the policy's roles and the identity provider groups whose
+        members it grants the role. Empty where no group grants it, as under
+        primary sign-in, where the policy grants roles to person IDs alone.
+      type: object
+      required: [role, groups]
+      properties:
+        role: {type: string}
+        groups:
+          type: array
+          maxItems: 8
+          items: {type: string}
 
     AgentSource:
       type: object
@@ -15632,6 +15899,11 @@ components:
         summary: {type: string, minLength: 1, maxLength: 4000}
         decisions: {type: array, maxItems: 20, items: {type: string, maxLength: 1000}}
         next_action: {type: string, maxLength: 2000}
+        next_actions:
+          description: Further follow-ups the agent proposes, each one line. A project lists them, after next_action, as its action items.
+          type: array
+          maxItems: 8
+          items: {type: string, maxLength: 300}
     SourceDependency:
       type: object
       required: [id, title, relation]
@@ -16183,9 +16455,10 @@ components:
         What the caller marked on the conversations they read. Archived
         here is for the caller alone: anyone else still sees the
         conversation. Bounded: 500 archived, the last read of 500
-        conversations (the oldest is forgotten), 32 dismissed tips.
+        conversations (the oldest is forgotten), 32 dismissed tips, 50
+        dismissed next steps (the oldest is forgotten).
       type: object
-      required: [archived, read, tips]
+      required: [archived, read, tips, steps]
       properties:
         archived:
           description: Conversations the caller put away, most recent first.
@@ -16197,6 +16470,10 @@ components:
           additionalProperties: {type: string, format: date-time}
         tips:
           description: The one-time tips the caller dismissed, by name.
+          type: array
+          items: {type: string}
+        steps:
+          description: The next steps the caller dismissed on Home, by the run that proposed each, most recent last.
           type: array
           items: {type: string}
         since:
@@ -16351,6 +16628,9 @@ components:
         state: {type: string}
         run_status: {type: string}
         can_start: {type: boolean}
+        proposed:
+          description: The agent proposed it among further follow-ups (`next_actions`), beside the next action it recorded.
+          type: boolean
     ProjectActionItems:
       type: object
       required: [items, next]
@@ -18128,10 +18408,21 @@ components:
           description: |
             Who holds a role in it. Left out, everyone (`*`) is a member, or
             a viewer of an account, and the creator its owner, no more open
-            than the parent allows.
+            than the parent allows. A person may be named by handle
+            (`@ana`), email address or the name the directory has for them
+            as well as by subject, and is kept by subject; a name two people
+            go by is 400. An entry that names nobody known is kept as
+            written.
           type: array
           maxItems: 100
           items: {$ref: "#/components/schemas/ProjectEntry"}
+        visibility:
+          description: |
+            Who reads it when `members` is left out: `private` makes the
+            creator its one owner, and `workspace`, the default, is the
+            default members above. Given with `members`, it is 400.
+          type: string
+          enum: [private, workspace]
     ProjectUpdate:
       description: |
         What an owner may change on a project. Title, description, account
@@ -18231,7 +18522,7 @@ components:
     ProjectMembers:
       description: Who holds a role in a project, and who owns it from above.
       type: object
-      required: [version, members, inherited]
+      required: [version, members, inherited, owners]
       properties:
         version:
           description: The project's version, to name when changing them.
@@ -18244,6 +18535,22 @@ components:
           description: The owner entries of the projects above, nearest first.
           type: array
           items: {$ref: "#/components/schemas/ProjectInheritedOwner"}
+        owners:
+          description: Every entry that owns the project, its own first and then those of the projects above, nearest first, so a page can say whose project it is.
+          type: array
+          items: {$ref: "#/components/schemas/ProjectOwner"}
+    ProjectOwner:
+      description: An owner entry of a project or of a project above it, which owns it.
+      type: object
+      required: [who, from]
+      properties:
+        who: {type: string}
+        name:
+          description: What the person `who` names is called, their name, else their handle, never a subject that holds an address. Absent on `*` and `role:<name>`.
+          type: string
+        from:
+          description: The project whose entry it is, the project itself for its own, `""` for the workspace.
+          type: string
     ProjectMembersInput:
       description: A project's new members, as a whole.
       type: object
@@ -18253,6 +18560,12 @@ components:
           description: The version the caller read.
           type: integer
         members:
+          description: |
+            Entries it holds already are kept as sent. A new entry may name a
+            person by handle (`@ana`), email address or the name the
+            directory has for them as well as by subject, and is kept by
+            subject; a name two people go by is 400. An entry that names
+            nobody known is kept as written.
           type: array
           maxItems: 100
           items: {$ref: "#/components/schemas/ProjectEntry"}
@@ -18889,6 +19202,10 @@ components:
           type: string
         automation_rules:
           $ref: "#/components/schemas/AutomationRules"
+        suggestions:
+          $ref: "#/components/schemas/SuggestionSettings"
+        housekeeping:
+          $ref: "#/components/schemas/HousekeepingSettings"
         memory_auto_approve:
           type: boolean
         workspace_name:
@@ -18925,6 +19242,120 @@ components:
           $ref: "#/components/schemas/PromptLayers"
         router:
           $ref: "#/components/schemas/RouterSettings"
+    SuggestionSettings:
+      description: |
+        Whether workspace maintenance raises suggestions, and which kinds it
+        leaves out (`workspace.suggestions` in the spec). Always returned:
+        a workspace that never set it has every kind on. A settings write
+        that leaves it out keeps it as it is. A kind that does not exist is
+        400.
+      type: object
+      required: [enabled, off]
+      properties:
+        enabled:
+          description: Turns every kind on or off. On by default.
+          type: boolean
+        off:
+          description: The kinds that are not raised. Empty by default.
+          type: array
+          maxItems: 16
+          uniqueItems: true
+          items: {$ref: "#/components/schemas/SuggestionKind"}
+    SuggestionKind:
+      description: |
+        A kind of suggestion. `agent.flagged`: an agent has answers rated
+        down with a reason waiting on Agent > Evals, or answers on its
+        current revision failed their online checks in the last 7 days. It
+        is for the agent's manager, else `role:admin`. `agent.unused`: an
+        agent the workspace made 30 days ago or more has not run in 30
+        days; for its manager, else `role:admin`. `agent.no_manager`: an
+        agent ran 5 times in 30 days with no manager, while 2 or more
+        people may change agents; for `role:admin`.
+        `project.weekly_update`: a project had 5 sessions from 2 people in
+        14 days and has no schedule; for its owners, else `role:admin`. Its
+        `action` is `/projects/<name>?sheet=scheduled`, the project's page
+        with its Scheduled sheet open.
+      type: string
+      enum: [agent.flagged, agent.unused, agent.no_manager, project.weekly_update]
+    HousekeepingUsage:
+      description: |
+        What the workspace's housekeeping started and spent: today (UTC)
+        against its daily ceiling, and each job over the last 7 days, today
+        among them. Spend is micro-USD priced in US dollars; each model call
+        is also counted in the usage ledger toward the workspace, the
+        project and the agent it was made for.
+      type: object
+      required: [daily_runs, daily_spend_micros, today_runs, today_spend_micros, today_going, jobs]
+      properties:
+        daily_runs: {type: integer}
+        daily_spend_micros: {type: integer, format: int64}
+        today_runs:
+          description: Runs of the jobs the ceiling holds that ended today.
+          type: integer
+        today_going:
+          description: |
+            Runs of the jobs the ceiling holds started today and not yet
+            ended. The ceiling holds the day once `today_runs` and
+            `today_going` together reach `daily_runs`.
+          type: integer
+        today_spend_micros:
+          type: integer
+          format: int64
+        jobs:
+          description: Every job, in this order, with what it started and spent in 7 days.
+          type: array
+          maxItems: 5
+          items: {$ref: "#/components/schemas/HousekeepingJob"}
+    HousekeepingJob:
+      description: |
+        One housekeeping job's last 7 days. `naming` is session naming
+        ("Session naming"), which every session gets on its agent's small
+        model, and the title agent's runs where one is assigned. `memory` is
+        memory and conversation notes, `summaries` history summaries,
+        `approval` the approval agent's decisions in Auto sessions, and
+        `triage` alert triage, which the limits admit like any run, so the
+        ceiling does not hold it (`capped` false).
+      type: object
+      required: [job, runs, spend_micros, capped]
+      properties:
+        job:
+          type: string
+          enum: [naming, memory, summaries, approval, triage]
+        runs: {type: integer}
+        spend_micros: {type: integer, format: int64}
+        capped: {type: boolean}
+    AgentJob:
+      description: |
+        What an agent does. `coordinator`: the entry agent, which answers
+        when nobody is tagged. `approval`, `housekeeper` and
+        `skill_runner`: platform roles, which take no work. `specialist`: an
+        agent of one of the store's packages. `custom`: an agent the
+        workspace made.
+      type: string
+      enum: [coordinator, approval, housekeeper, skill_runner, specialist, custom]
+    HousekeepingSettings:
+      description: |
+        The workspace's daily ceiling on housekeeping: session naming,
+        memory and conversation notes, history summaries and approval
+        decisions, across a UTC day (`workspace.housekeeping` in the spec).
+        The workspace's spend and token limits hold housekeeping too. At
+        either, each job does without its model: a session keeps its
+        first-message title, no note is written, history keeps its extract,
+        and an approval question waits for a person. Always returned:
+        2,000 runs and $5 a day unless the file sets it. A settings write
+        leaves it as it is.
+      type: object
+      required: [daily_runs, daily_spend_micros]
+      properties:
+        daily_runs:
+          description: Runs a day may start, each session naming one. Zero starts none.
+          type: integer
+          minimum: 0
+        daily_spend_micros:
+          description: Micro-USD a day may spend. Zero spends nothing.
+          type: integer
+          format: int64
+          minimum: 0
     RouterSettings:
       description: |
         The model that asks the workspace's agents whether to take a message
@@ -18967,7 +19398,7 @@ components:
         briefing: {type: string, maxLength: 500}
         notifications:
           type: object
-          description: Per-event delivery preferences. Session alert priorities use urgent, normal and low keys; unset priorities are off. Earlier event-kind keys remain supported.
+          description: Per-event delivery preferences. Session alert priorities use urgent, normal and low keys; unset priorities are off. Earlier event-kind keys remain supported. A person who has saved none reads the defaults, urgent immediate, normal digest, and approval and clarification immediate.
           maxProperties: 13
           additionalProperties: {type: string, enum: [immediate, digest, off]}
         quiet_start: {type: string}
@@ -19019,7 +19450,7 @@ components:
     Preferences:
       description: A person's own settings.
       type: object
-      required: [display_name, theme, accent, has_photo, photo_version, pinned, pinned_projects, muted, personal]
+      required: [display_name, theme, accent, has_photo, photo_version, pinned, pinned_projects, muted, muted_suggestions, personal]
       properties:
         personal: {$ref: '#/components/schemas/PersonalPreferences'}
         display_name: {type: string}
@@ -19045,6 +19476,18 @@ components:
           type: array
           maxItems: 100
           items: {type: string}
+        timezone_set:
+          description: The person's time zone was saved, by them or from their browser the first time they signed in. Absent until then, while it is UTC and `browser_timezone` may set it once.
+          type: boolean
+        muted_suggestions:
+          description: Kinds of suggestion kept from the person's Alerts. A kind is muted after they dismiss three of it in 90 days, and they turn it on again in Notifications.
+          type: array
+          maxItems: 16
+          items: {type: string}
+        suggestions_on:
+          description: When the person last turned each kind of suggestion on again, by kind. Dismissals from before it do not count toward muting it again.
+          type: object
+          additionalProperties: {type: string, format: date-time}
 
     Schedule:
       description: A cron schedule as a caller writes it.
@@ -19074,9 +19517,10 @@ components:
             a connection that is on and serves that place (400 otherwise),
             and only that connection posts it. An answer that may hold
             private context or a person's own credentials is kept for the
-            schedule's creator instead. Older schedules may still say `inbox`
-            (the creator) or `project` (an announcement in its project). An
-            answer of NONE goes nowhere.
+            schedule's creator instead. `inbox` sends it to the schedule's
+            creator alone, in their Updates, as a Weekly Brief does;
+            `project` posts it in its project as an announcement from the
+            agent, as a Weekly Update does. An answer of NONE goes nowhere.
           type: string
           enum: [slack, github, inbox, project]
         deliver_client:
@@ -19087,6 +19531,49 @@ components:
           description: A Slack channel id such as C0123ABC, or a GitHub issue as owner/repo#number.
           type: string
           maxLength: 160
+        timezone:
+          description: |
+            The IANA time zone the expression is read in, such as
+            America/Vancouver. Left out of a new schedule, it is the zone
+            the creator saved in their preferences, else UTC; left out of a
+            change, the schedule keeps its zone. A name that is not a zone
+            is 400. In a zone with daylight saving, an occurrence in the
+            hour skipped forward does not happen that day, and one in the
+            hour that repeats happens once.
+          type: string
+          maxLength: 128
+        agent_posts:
+          description: |
+            `review`, the one value, holds every answer the schedule posts
+            in its project as a draft for the project's owners, who publish
+            or discard it, whatever the project's own `agent_posts` says.
+            Only `deliver: project` takes it, and any other value is 400.
+            Left out of a new schedule, the project's setting decides; left
+            out of a change, a schedule that still posts to its project
+            keeps it.
+          type: string
+          maxLength: 16
+    SchedulePreset:
+      description: |
+        A schedule a person makes with one press, in the server's words.
+        `weekly_update` is a project's Weekly Update: the entry agent drafts
+        the update each Monday morning from `project_changes` (a headline,
+        what changed, what is open and what needs a decision, or NONE when
+        nothing changed), posted in the project and held for its owners
+        (`agent_posts: review`). `weekly_brief` is the caller's Weekly
+        Brief: the entry agent's brief of the workspace's week each Monday
+        morning, sent to the caller alone, in their Updates
+        (`deliver: inbox`). Each fires at a minute past 08:00 in the
+        caller's saved zone, and its name ends in 8 hex digits so it is
+        unique across workspaces. Send `schedule` as it is to
+        `POST /api/schedules`, which checks it as any other.
+      type: object
+      required: [kind, schedule]
+      properties:
+        kind:
+          type: string
+          enum: [weekly_update, weekly_brief]
+        schedule: {$ref: "#/components/schemas/Schedule"}
     ScheduleView:
       description: A schedule with whether it is running, when it fires next, and how its recent occurrences went.
       type: object
@@ -19108,6 +19595,12 @@ components:
         deliver_to:
           description: A Slack channel id, or a GitHub issue as owner/repo#number.
           type: string
+        timezone:
+          description: The IANA time zone the expression is read in, `UTC` for a schedule made before zones. Always present.
+          type: string
+        agent_posts:
+          description: "`review` while every answer the schedule posts in its project waits for the project's owners. Absent when the project's setting decides."
+          type: string
         paused: {type: boolean}
         managed:
           description: "`file` while the platform file declares the schedule: it can be paused, resumed and run here, and changing or deleting it answers 409."
@@ -19122,7 +19615,7 @@ components:
           type: string
         updated_at: {type: string, format: date-time}
         next:
-          description: The next three fires. Empty while paused.
+          description: The next three fires, read in `timezone` and given in UTC. Empty while paused.
           type: array
           items: {type: string, format: date-time}
         recent:
@@ -19969,8 +20462,21 @@ components:
       description: |
         `budget` is raised by a billing policy, never by a rule, and a rule
         cannot be created with it. `eval` is raised when an answer fails its
-        online checks, on that answer, and never by a rule.
-      enum: [run_failed, failure_rate, slow_run, eval_below, eval, spend, budget, session, mention, source, approval, clarification, failure, operation, alert, connection, knowledge]
+        online checks, on that answer, and never by a rule. `workspace` is
+        raised by the platform about the workspace itself, never by a rule:
+        a person telling its admins its agents cannot answer, or workspace
+        maintenance finding broken machinery (a schedule whose last 3 runs
+        failed, a housekeeping job that keeps failing, automatic review
+        paused, or automatic review on while its reviewer is not
+        installed). Those are Normal, sit in the recipient's alert session
+        and resolve themselves once the cause is gone; `rule` is
+        `workspace/<cause>/<target>`.
+        `suggestion` is raised by workspace maintenance, never by a rule or a
+        route: a Low alert with no session for the people in its `who`
+        alone, whose `action` is the console page that does the job, such
+        as `/agents/{name}/evals`, and whose `rule` is its key,
+        `suggestion/<kind>/<target>`.
+      enum: [run_failed, failure_rate, slow_run, eval_below, eval, spend, budget, session, mention, source, approval, clarification, failure, operation, alert, connection, knowledge, workspace, suggestion]
     AlertSeverity:
       type: string
       enum: [warning, critical]
@@ -20159,6 +20665,14 @@ components:
           type: string
           maxLength: 400
         at: {type: string, format: date-time}
+        verdict:
+          description: What a person said of it on `POST /api/alerts/{id}/triage`, absent until someone does. `applied` set the alert's priority to the one it suggests; `wrong` said it is not right.
+          type: string
+          enum: [applied, wrong]
+        judged_by:
+          description: Who said it.
+          type: string
+        judged_at: {type: string, format: date-time}
     AlertTriageRef:
       description: A related alert.
       type: object
@@ -23827,6 +24341,24 @@ components:
         who_answers:
           description: Absent where nobody chooses who answers, as in a GitHub session.
           $ref: "#/components/schemas/WhoAnswers"
+        coordinator:
+          description: Who coordinates the session, as Details shows it. Absent when nobody does.
+          $ref: "#/components/schemas/SessionCoordinator"
+    SessionCoordinator:
+      description: |
+        The agent that answers a session's messages that tag no agent, and
+        where that is set: `thread` (the session's own agent, or the one it
+        was handed to), `client` (the default of the app it came through),
+        `project:<name>` (a project's default, `project:~` the
+        workspace's), or `entry` (none is set, and the entry agent answers).
+        A default naming an agent the reader may not read is passed over, as
+        it is when they post.
+      type: object
+      additionalProperties: false
+      required: [agent, from]
+      properties:
+        agent: {type: string}
+        from: {type: string}
     EvalTrace:
       type: object
       required: [run, tools]

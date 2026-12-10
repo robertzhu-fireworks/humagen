@@ -804,20 +804,25 @@ func TestACallEndingAfterItsCallerReachesTheRoot(t *testing.T) {
 	within(t, "the root's spend is the tree's", func() bool { r, _ := p.Runs.Get(tenant, lead.ID); return r.Spent == tree })
 }
 
-// Housekeeping is never stopped at a limit, though what it spends counts.
+// Housekeeping is never stopped at a limit once it started, though what it
+// spends counts. (It does not start past one: housekeeping.go.)
 func TestHousekeepingIsExemptFromTheSpendStop(t *testing.T) {
 	p := metered(t, platform.Config{OfflineHooks: true}, map[string]agentModel{
 		"lead": {model: func(int) saigetypes.Provider { return script(spends(say("Done."), 1000, 100)) }},
+		// A housekeeping run only answers: whatever its agent's tools, it
+		// is offered none, so it makes one call.
 		"scribe": {tools: probes, model: func(int) saigetypes.Provider {
-			return script(spends(probe("p1"), 1000, 100), spends(probe("p2"), 1000, 100), spends(say("A title"), 1000, 100))
+			return script(spends(say("A title"), 1000, 100))
 		}},
 	})
 	ctx := t.Context()
 	if err := p.SetSettings(ctx, tenant, platform.Settings{TitleAgent: "scribe"}); err != nil {
 		t.Fatal(err)
 	}
+	// The turn leaves the workspace just under its limit, so the title run
+	// starts, and crosses it with its call.
 	if _, err := p.Policies.Put(tenant, policy.Policy{
-		Scope: policy.Scope{Kind: policy.Tenant}, Period: policy.Day, SpendLimit: 1000, Action: policy.Block,
+		Scope: policy.Scope{Kind: policy.Tenant}, Period: policy.Day, SpendLimit: cost(1000, 100) + 1, Action: policy.Block,
 	}, "ada", time.Now()); err != nil {
 		t.Fatal(err)
 	}
@@ -845,7 +850,7 @@ func TestHousekeepingIsExemptFromTheSpendStop(t *testing.T) {
 			t.Fatal("the housekeeping run was halted")
 		}
 	}
-	if got := runSpendOf(p, tenant, hook.ID); got.Micros != 3*cost(1000, 100) {
+	if got := runSpendOf(p, tenant, hook.ID); got.Micros != cost(1000, 100) {
 		t.Fatalf("the housekeeping run's spend = %+v", got)
 	}
 }

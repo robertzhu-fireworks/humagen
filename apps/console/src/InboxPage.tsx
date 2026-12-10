@@ -399,7 +399,10 @@ export function InboxPage({
   view: wantedView,
   onView,
   via = platform,
+  tabs,
 }: {
+  /** The tabs that head the page in place of its title: Alerts > Updates shows the mailbox under Alerts' tabs. */
+  tabs?: ReactNode;
   /** The reader's view, when the address says it: the Inbox by default. */
   view?: MailView;
   onView?: (view: MailView) => void;
@@ -509,7 +512,7 @@ export function InboxPage({
   }
 
   return (
-    <Page title={defaultCopy.notifications.title} actions={actions}>
+    <Page title={defaultCopy.notifications.title} tabs={tabs} actions={actions}>
       <div data-testid="inbox" className="flex min-h-0 flex-1 flex-col gap-3">
         <Problem message={inbox.problem} />
         {notice}

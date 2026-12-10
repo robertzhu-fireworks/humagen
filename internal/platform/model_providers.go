@@ -247,7 +247,7 @@ func (p *Platform) modelKey(tenant string, m ModelProvider) KeyFunc {
 			}
 			return v, nil
 		case m.KeyRef != "":
-			v, ok := p.envSecret(tenant, m.KeyRef)
+			v, ok := p.modelEnvSecret(tenant, m.KeyRef)
 			if !ok {
 				return "", fmt.Errorf("%w: %q: %w", ErrModelProvider, m.Name, errSecretRef)
 			}
@@ -296,7 +296,7 @@ func (p *Platform) SetModelProvider(ctx context.Context, who auth.Principal, nam
 	case len(in.Key) > MaxModelKey:
 		return ModelProvider{}, fmt.Errorf("%w: a key is at most %d characters", ErrModelProvider, MaxModelKey)
 	case in.KeyRef != "":
-		if _, ok := p.envSecret(tenant, in.KeyRef); !ok {
+		if _, ok := p.modelEnvSecret(tenant, in.KeyRef); !ok {
 			return ModelProvider{}, fmt.Errorf("%w: %w", ErrModelProvider, errSecretRef)
 		}
 		next.KeyRef, next.KeyStored = in.KeyRef, false

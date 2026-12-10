@@ -1,0 +1,19 @@
+import type { AgentJob } from "../../../packages/client/src/generated/types.ts";
+
+export type { AgentJob };
+
+/**
+ * Each agent's job, as GET /api/agents marks it, and the workspace's default
+ * agent (RFC 0019). App keeps them, and every picker reads them (workers.ts).
+ */
+export const crew: { jobs: Readonly<Record<string, AgentJob>>; fallback: string } = {
+  jobs: {},
+  fallback: "",
+};
+export const crewListeners = new Set<() => void>();
+
+/** Keep what the agents list said, or the workspace's default agent. */
+export function keepCrew(next: Partial<typeof crew>): void {
+  Object.assign(crew, next);
+  for (const listener of crewListeners) listener();
+}

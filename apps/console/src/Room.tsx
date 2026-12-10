@@ -77,6 +77,7 @@ import { type Completion, useCompletion } from "./completion.ts";
 import { deriveTitle } from "./conversationList.ts";
 import { Deliverables, revisionPrompt } from "./Deliverables.tsx";
 import { useDockArrival } from "./dockArrival.ts";
+import { useFailureFix } from "./FailureFix.tsx";
 import { ForkContext, ImportContext } from "./ForkConversation.tsx";
 import { GitHubTab, reviewView } from "./GitHubTab.tsx";
 import { HumanActivityList, HumanActivityNote } from "./humanActivity.tsx";
@@ -84,6 +85,8 @@ import { itemActions } from "./itemActions.tsx";
 import { MessageReactions, useMessageReactions } from "./MessageReactions.tsx";
 import { AnswerRefs, CallThreads } from "./MessageRefs.tsx";
 import { MessageTime } from "./MessageTime.tsx";
+import { useSeenBefore } from "./marks.ts";
+import { NewSinceRule, useNewSince } from "./newSince.tsx";
 import { OutcomeActions } from "./OutcomeActions.tsx";
 import { PaneRadioRow } from "./PaneMenu.tsx";
 import { PersonMark } from "./PersonMark.tsx";
@@ -123,6 +126,7 @@ import { offersSideThread } from "./SideThread.tsx";
 import { sessionPage } from "./sessionAdapter.ts";
 import { type Alert, openAlert } from "./sessionCenter.ts";
 import { useSessionOptions } from "./sessionOptions.ts";
+import { useSessionStops } from "./sessionStops.tsx";
 import { useItemStops, useSessionBackground, useSessionStop } from "./stops.tsx";
 import { topicsOf } from "./topics.ts";
 import { mergeTurns } from "./turns.ts";
@@ -749,6 +753,15 @@ function AnswerView({
       ? { ...asked, failure: { ...asked.failure, retryNotOffered: retryInRoom(run, me) } }
       : asked;
   }, [drawn, run, me, ask]);
+  // What fixes the failure, for a reader who may do it: beside Retry, before the alert's own controls.
+  const fix = useFailureFix(shown.failure, run.agent);
+  const extra =
+    fix || failureControls ? (
+      <>
+        {fix}
+        {failureControls}
+      </>
+    ) : null;
   return (
     <article
       ref={at}
@@ -771,11 +784,7 @@ function AnswerView({
             <RetryCallContext.Provider value={ownsRun ? retryCalls : null}>
               <CallThreads run={run} calls={rated.tasks.some((t) => t.subagent)}>
                 <ActionsExtraContext.Provider
-                  value={
-                    failureControls
-                      ? (block) => (block === `failure:${rated.id}` ? failureControls : null)
-                      : null
-                  }
+                  value={extra ? (block) => (block === `failure:${rated.id}` ? extra : null) : null}
                 >
                   <AgentMessage
                     actions={actions}
@@ -965,6 +974,15 @@ export function ThreadRoom({
           );
         return approval ? [{ run: t.run.id, question: approval.id }] : [];
       })[0],
+  );
+  // A returning reader's new part: the rule above it, and where the thread opens
+  // when no decision waits and no message is named.
+  const seenBefore = useSeenBefore(id);
+  const newSince = useNewSince(
+    id,
+    turns,
+    seenBefore,
+    (by) => by === me || (!!handle && by === handle),
   );
   // The thread's wave: a tick per message and per answer, previewing what each says.
   const wave = useMemo(() => waveOf(turns), [turns]);
@@ -1188,6 +1206,9 @@ export function ThreadRoom({
   // A run waiting on a person, such as an expert's answer, is shown still.
   const busy = turns.some((t) => t.run && isWorking(t.run.status));
   const sessionRuns = turns.flatMap((turn) => (turn.run ? [turn.run] : []));
+  // The title menu's Stop, while work goes, waiting on a person too: Stopping until the runs end.
+  const going = sessionRuns.some((run) => isWorking(run.status) || run.status === "parked");
+  const titleStops = useSessionStops((session) => session === id && going);
   const activeAsks = new Map(
     turns.flatMap((turn) => (turn.run ? [[turn.run.id, asksOf(turn)]] : [])),
   );
@@ -1369,6 +1390,20 @@ export function ThreadRoom({
       posts && forkActions?.onSide && offersSideThread(th, me) ? forkActions.onSide : undefined,
     projects,
     personalProject,
+    stop:
+      posts && going
+        ? {
+            stopping: titleStops.stopping(id),
+            onStop: () =>
+              void titleStops
+                .stop(id)
+                .catch((e) =>
+                  setProblem(
+                    defaultCopy.supervision.stopFailed(e instanceof Error ? e.message : String(e)),
+                  ),
+                ),
+          }
+        : undefined,
   };
   return (
     <SessionDetailsProvider panel={shownView.panel} onPanel={(panel) => openPanel(panel)}>
@@ -1443,6 +1478,7 @@ export function ThreadRoom({
                   ? ""
                   : projectTitle(projects, th.project, workspaceName, personalProject)
               }
+              projectName={th.project}
               private={th.visibility === "private"}
               agents={answering}
               people={th.participants.filter((p) => p.kind === "person").map((p) => p.name)}
@@ -1559,7 +1595,7 @@ export function ThreadRoom({
                     busy={busy}
                     label="Thread"
                     turns={wave}
-                    focus={focus}
+                    focus={focus ?? (initialApproval ? undefined : newSince)}
                     initialApproval={initialApproval}
                     directDecisions={posts}
                     footer={
@@ -1598,7 +1634,7 @@ export function ThreadRoom({
                         {canRun && !posts && (
                           <p className="text-aui-xs text-aui-muted">{words.viewerOnly}</p>
                         )}
-                        {posts && <ActiveRuns runs={sessionRuns} asks={activeAsks} />}
+                        {posts && <ActiveRuns runs={sessionRuns} asks={activeAsks} canStop />}
                         {posts && (
                           <RoomComposer
                             hasMessages={turns.some(
@@ -1724,6 +1760,7 @@ export function ThreadRoom({
                     />
                     {turns.map((t, i) => (
                       <Fragment key={t.announcement?.id ?? t.message?.id ?? t.run?.id}>
+                        {newSince !== undefined && newSince === turnKey(t) && <NewSinceRule />}
                         {t.announcement ? (
                           <AnnouncementView key={`a:${t.announcement.id}`} a={t.announcement} />
                         ) : t.message ? (
@@ -1953,6 +1990,7 @@ export function ThreadRoom({
                   onOpenWorkspace={(tab) => openPanel("workspace", openPane(shownView, tab))}
                   chosen={th.session}
                   specialists={page.specialists}
+                  coordinator={page.coordinator}
                   handoff={
                     hasSessionControls && posts && (started || owner) ? (
                       <SessionHandoff

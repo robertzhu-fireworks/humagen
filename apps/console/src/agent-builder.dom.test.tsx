@@ -140,13 +140,11 @@ test("every agent is listed whatever its sessions are doing, and eval regression
     ...Object.fromEntries(
       revisions.map((revision) => [
         `GET /api/agents/${revision.spec.name}/health`,
-        () => ({
-          status: revision.spec.name === "eval-agent" ? "needs_review" : "healthy",
-          samples: 1,
-          passed: 1,
-          pass_rate: 100,
-          results: [],
-        }),
+        // As the server says it: a failed check is what makes it needs_review.
+        () =>
+          revision.spec.name === "eval-agent"
+            ? { status: "needs_review", samples: 1, passed: 0, pass_rate: 0, results: [] }
+            : { status: "healthy", samples: 1, passed: 1, pass_rate: 100, results: [] },
       ]),
     ),
   });
@@ -160,9 +158,10 @@ test("every agent is listed whatever its sessions are doing, and eval regression
       onNew={() => {}}
     />,
   );
-  await screen.findByRole("button", { name: /failed-agent/ });
-  assert.ok(await screen.findByRole("button", { name: /ready-agent/ }));
-  const row = screen.getByRole("button", { name: /eval-agent/ }).closest("tr");
+  // Each row's link names the agent as people see it.
+  await screen.findByRole("link", { name: /Failed Agent/ });
+  assert.ok(await screen.findByRole("link", { name: /Ready Agent/ }));
+  const row = screen.getByRole("link", { name: /Eval Agent/ }).closest("tr");
   await waitFor(() => assert.match(row?.textContent ?? "", /review/i));
   assert.equal(screen.queryByRole("combobox", { name: "Operational state" }), null);
 });

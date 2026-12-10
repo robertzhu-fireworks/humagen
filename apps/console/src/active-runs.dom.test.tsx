@@ -97,3 +97,72 @@ test("the composer shows current calls and focuses a nested approval before work
     net.restore();
   }
 });
+
+test("a row's Stop stops that run alone, also while it waits, and says Stopping until the ledger records the end", async () => {
+  const parked: Run = { ...run, id: "waiting", root: "waiting", status: "parked" };
+  const parent = node(parked.id, parked.agent, parked.status);
+  let reads = 0;
+  const net = stubFetch({
+    "GET /api/messages/s_launch%3Awaiting/trace": () => ({
+      message: "waiting",
+      nodes: [parent],
+      hidden: 0,
+      truncated: false,
+    }),
+    // Asked, not ended: the run is stopping.
+    "POST /api/runs/waiting/stop": () => ({ ...parked, stopping: true }),
+    // The ledger records the end on the second read.
+    "GET /api/runs/waiting": () => ({ ...parked, status: ++reads > 1 ? "stopped" : "parked" }),
+  });
+  const restoreEvents = stubEventSource();
+  try {
+    const view = render(<ActiveRuns runs={[parked]} canStop />);
+    const list = screen.getByRole("list", { name: "Active runs" });
+    const stop = within(list).getByRole("button", { name: "Stop Lead" });
+    fireEvent.click(stop);
+    const stopping = await within(list).findByRole("button", { name: "Stopping Lead" });
+    assert.equal((stopping as HTMLButtonElement).disabled, true);
+    assert.ok(net.seen.some((r) => r.method === "POST" && r.path === "/api/runs/waiting/stop"));
+    assert.ok(
+      await within(list).findByLabelText("Lead stopped", undefined, { timeout: 4000 }),
+      "the row says stopped once the ledger records the end",
+    );
+    // Only the asked run was stopped.
+    assert.equal(net.seen.filter((r) => r.method === "POST").length, 1);
+    // Without canStop there is no Stop on the rows.
+    view.rerender(<ActiveRuns runs={[parked]} />);
+    assert.equal(within(list).queryByRole("button", { name: /^Stop/ }), null);
+  } finally {
+    cleanup();
+    restoreEvents();
+    net.restore();
+  }
+});
+
+test("a Stop the server refuses says why on the list", async () => {
+  const parked: Run = { ...run, id: "theirs", root: "theirs", status: "parked" };
+  const net = stubFetch({
+    "GET /api/messages/s_launch%3Atheirs/trace": () => ({
+      message: "theirs",
+      nodes: [node(parked.id, parked.agent, parked.status)],
+      hidden: 0,
+      truncated: false,
+    }),
+    "POST /api/runs/theirs/stop": () =>
+      new Response(JSON.stringify({ error: "forbidden: a viewer stops nobody else's run" }), {
+        status: 403,
+      }),
+  });
+  const restoreEvents = stubEventSource();
+  try {
+    render(<ActiveRuns runs={[parked]} canStop />);
+    fireEvent.click(screen.getByRole("button", { name: "Stop Lead" }));
+    const alert = await screen.findByRole("alert");
+    assert.match(alert.textContent ?? "", /^It could not be stopped/);
+    assert.ok(screen.getByRole("button", { name: "Stop Lead" }), "Stop can be asked again");
+  } finally {
+    cleanup();
+    restoreEvents();
+    net.restore();
+  }
+});

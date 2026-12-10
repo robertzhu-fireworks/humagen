@@ -78,6 +78,15 @@ type Settings struct {
 	// the default, leaves it to the rules (alert_triage.go).
 	TriageAgent     string           `json:"triage_agent"`
 	AutomationRules *AutomationRules `json:"automation_rules,omitempty"`
+	// Suggestions is whether workspace maintenance raises suggestions, and
+	// which kinds it leaves out (workspace_maintenance.go). A read always
+	// holds it; a write that leaves it out keeps what is stored.
+	Suggestions *Suggestions `json:"suggestions,omitempty"`
+	// Housekeeping is the daily ceiling on housekeeping (housekeeping.go).
+	// A read always holds it. The platform file sets it
+	// (workspace.housekeeping, SetHousekeeping): a settings write leaves it
+	// as it is.
+	Housekeeping *Housekeeping `json:"housekeeping,omitempty"`
 	// WorkspaceName is what the workspace calls itself.
 	WorkspaceName string `json:"workspace_name"`
 	// ModelPolicies are the workspace's named lists of models, with when a
@@ -110,6 +119,14 @@ func (s Settings) withDefaults() Settings {
 	}
 	if s.ModelProviders == nil {
 		s.ModelProviders = []ModelProvider{}
+	}
+	if s.Suggestions == nil {
+		s.Suggestions = DefaultSuggestions()
+	} else if s.Suggestions.Off == nil {
+		s.Suggestions = &Suggestions{Enabled: s.Suggestions.Enabled, Off: []string{}}
+	}
+	if s.Housekeeping == nil {
+		s.Housekeeping = DefaultHousekeeping()
 	}
 	return s
 }
@@ -286,6 +303,10 @@ func (p *Platform) SetSettings(ctx context.Context, tenant string, next Settings
 // setSettings is SetSettings for a writer shown only the agents shown
 // reports, nil for every agent: a refusal names no other.
 func (p *Platform) setSettings(ctx context.Context, tenant string, next Settings, shown func(string) bool) error {
+	keepSuggestions := next.Suggestions == nil
+	if err := next.Suggestions.validate(); err != nil {
+		return err
+	}
 	next = next.withDefaults()
 	if err := next.EvalLimits.Validate(); err != nil {
 		return err
@@ -377,6 +398,10 @@ func (p *Platform) setSettings(ctx context.Context, tenant string, next Settings
 		}
 		next.SetupAt, next.SetupBy = v.SetupAt, v.SetupBy
 		next.ModelProviders = v.ModelProviders
+		if keepSuggestions {
+			next.Suggestions = v.Suggestions
+		}
+		next.Housekeeping = v.Housekeeping
 		v.Settings = next
 		return nil
 	})

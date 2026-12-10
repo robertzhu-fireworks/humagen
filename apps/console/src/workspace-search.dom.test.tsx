@@ -48,15 +48,15 @@ test("workspace search requests indexed content and opens exact message, file an
   });
   const opened: unknown[] = [];
   render(<QuickSwitcher onClose={() => {}} onGo={(route) => opened.push(route)} />);
-  const message = await screen.findByRole("link", { name: /^Launch evidence/ });
+  const message = await screen.findByRole("option", { name: /^Launch evidence/ });
   assert.equal(query?.get("content"), "true");
   assert.equal(query?.get("limit"), "20");
   assert.equal(message.getAttribute("href"), "/messages/th-a?message=m-2");
   assert.equal(
-    screen.getByRole("link", { name: /^evidence.docx/ }).getAttribute("href"),
+    screen.getByRole("option", { name: /^evidence.docx/ }).getAttribute("href"),
     "/files?tab=deliverables&artifact=art-a",
   );
-  fireEvent.click(screen.getByRole("link", { name: /^Retained reference/ }));
+  fireEvent.click(screen.getByRole("option", { name: /^Retained reference/ }));
   assert.deepEqual(opened, [{ page: "context", source: "reference", tab: "documents" }]);
   fireEvent.click(screen.getByRole("button", { name: words.files }));
   await screen.findByText("Extracted document content");
@@ -70,7 +70,7 @@ test("workspace search reports a refused request without showing stale destinati
   render(<QuickSwitcher onClose={() => {}} onGo={() => {}} />);
   assert.ok(await screen.findByRole("alert"));
   assert.ok(screen.getByText(words.failed));
-  assert.equal(screen.queryByRole("link"), null);
+  assert.equal(screen.queryByRole("option"), null);
 });
 
 test("search names personal and titled project contexts while preserving exact addresses", async () => {
@@ -90,14 +90,14 @@ test("search names personal and titled project contexts while preserving exact a
     }),
   });
   render(<QuickSwitcher personalProject="personal-7e5222" onClose={() => {}} onGo={() => {}} />);
-  const privateSession = await screen.findByRole("link", { name: /^Draft reply/ });
+  const privateSession = await screen.findByRole("option", { name: /^Draft reply/ });
   assert.match(privateSession.textContent ?? "", /Personal/);
   assert.doesNotMatch(privateSession.textContent ?? "", /personal-7e5222|private-channel-raw/);
   assert.equal(privateSession.getAttribute("href"), "/messages/s_private");
   assert.equal(
-    screen.getByRole("link", { name: /^Spring launch/ }).getAttribute("href"),
+    screen.getByRole("option", { name: /^Spring launch/ }).getAttribute("href"),
     "/projects/launch",
   );
-  const personal = screen.getByRole("link", { name: /^Personal/ });
+  const personal = screen.getByRole("option", { name: /^Personal/ });
   assert.equal(personal.getAttribute("href"), "/projects/personal-7e5222");
 });

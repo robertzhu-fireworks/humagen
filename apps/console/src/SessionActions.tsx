@@ -19,6 +19,7 @@ import { coworking, type ProjectView, type Thread } from "./api.ts";
 import { publishMarks } from "./marks.ts";
 import { ProjectChoices } from "./ProjectPicker.tsx";
 import { href } from "./route.ts";
+import { StopMark } from "./sessionStops.tsx";
 import { button, field, MenuSeparator, menuRow, Popover, Problem, primary } from "./ui.tsx";
 
 const words = defaultCopy.sessionPanel.actions;
@@ -40,6 +41,7 @@ export function SessionActions({
   personalProject,
   shownTitle,
   phone,
+  stop,
 }: {
   /**
    * The session's title as the header shows it. Given, the menu opens from
@@ -63,6 +65,8 @@ export function SessionActions({
   /** The projects the reader may file in. Given, the menu offers Move to Project. */
   projects?: ProjectView[] | null;
   personalProject?: string;
+  /** Work going in the session, for a reader who may stop it: Stop, which reads Stopping until it ends. */
+  stop?: { stopping: boolean; onStop: () => void };
 }) {
   const [mode, setMode] = useState<"rename" | "delete" | "move">();
   const [title, setTitle] = useState(thread.title ?? "");
@@ -231,6 +235,21 @@ export function SessionActions({
               >
                 <PinIcon size={16} />
                 {pin.pinned ? words.unpin : words.pin}
+              </button>
+            )}
+            {stop && (
+              <button
+                type="button"
+                role="menuitem"
+                className={menuRow()}
+                disabled={stop.stopping}
+                onClick={() => {
+                  close();
+                  stop.onStop();
+                }}
+              >
+                {phone && <StopMark />}
+                {stop.stopping ? defaultCopy.supervision.stopping : defaultCopy.supervision.stop}
               </button>
             )}
             {onShare && (

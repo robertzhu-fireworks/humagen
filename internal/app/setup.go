@@ -3,6 +3,7 @@ package app
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -11,7 +12,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
+	"github.com/urmzd/humagen/internal/platform"
 	"github.com/urmzd/humagen/pkg/credref"
 	"github.com/urmzd/humagen/pkg/spec"
 )
@@ -54,7 +57,7 @@ var modelPresets = []struct {
 }{
 	{"Anthropic", "anthropic", "anthropic", "", "env:ANTHROPIC_API_KEY"},
 	{"OpenAI", "openai", "openai", "", "env:OPENAI_API_KEY"},
-	{"Google Gemini", "google", "gemini", "", "env:GOOGLE_API_KEY"},
+	{"Google Gemini", "google", "google", "", "env:GOOGLE_API_KEY"},
 	{"An OpenAI-compatible server, such as Ollama or vLLM", "openai", "local", "http://127.0.0.1:11434/v1", ""},
 }
 
@@ -69,6 +72,7 @@ func runSetup(r *bufio.Reader, out io.Writer, path string) error {
 	sys, plat := &cfg.System, &cfg.Platforms[0]
 	q := asker{r: r, out: out}
 	fmt.Fprintln(out, "Setting up Humagen. Press Enter to take the default in brackets. Nothing here asks for a key; you name where each one is kept.")
+	setupChecks(out, os.Getenv, setupDocker)
 
 	if sys.Spec.Stores.Kind != "postgres" {
 		fmt.Fprintln(out, "Memory storage loses runs and settings when the server stops. Configure Postgres to keep them across restarts.")
@@ -212,6 +216,29 @@ func runSetup(r *bufio.Reader, out io.Writer, path string) error {
 	}
 	fmt.Fprintf(out, "Wrote %s. Edit it any time (docs/reference/spec.md); `humagenctl setup` asks again.\n", path)
 	return nil
+}
+
+// setupDocker checks the Docker daemon the sandbox runs agents' tools in.
+// A test may replace it.
+var setupDocker = dockerDaemon("", "")
+
+// setupChecks say, before the first question, what humagenctl start finds on
+// this machine: whether Docker answers, since agents' tools run in its
+// sandbox, and which model key the environment holds (platform.ModelKeyEnv).
+// They change nothing and ask nothing.
+func setupChecks(out io.Writer, getenv func(string) string, docker func(context.Context) error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := docker(ctx); err != nil {
+		fmt.Fprintf(out, "  Docker: %v. Agents' tools refuse to run until it answers: start Docker Desktop or Colima, or start Humagen with -sandbox=local on this machine.\n", err)
+	} else {
+		fmt.Fprintln(out, "  Docker: answers. Agents' tools run in its sandbox.")
+	}
+	if found := modelKeysSet(getenv); len(found) > 0 {
+		fmt.Fprintf(out, "  Model key: $%s is set. Pick its provider below, and Humagen reads the key from it when used.\n", found[0])
+	} else {
+		fmt.Fprintf(out, "  Model key: none of $%s is set. Export one before humagenctl start, or say below where yours is kept.\n", strings.Join(platform.ModelKeyEnv, ", $"))
+	}
 }
 
 // openSpec reads the spec at path for a command that asks and writes it back,

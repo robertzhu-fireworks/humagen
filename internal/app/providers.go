@@ -39,6 +39,21 @@ func modelProbe(kind string, b spec.ModelBlock, keys credref.Resolver) platform.
 	})
 }
 
+// modelKeyCheck reads a declared model's key and keeps nothing, for
+// readiness: an error says the reference cannot be read. A model with no key,
+// or on the environment's credentials (workload identity, Vertex), has none.
+func modelKeyCheck(b spec.ModelBlock, keys credref.Resolver) platform.Probe {
+	if b.WorkloadIdentity != nil || b.Vertex != nil || !b.Key.Set() {
+		return nil
+	}
+	return func(ctx context.Context) error {
+		if v, err := keys.Resolve(ctx, b.Key.Ref); err != nil || v == "" {
+			return fmt.Errorf("key %s is not set", b.Key.Ref)
+		}
+		return nil
+	}
+}
+
 // modelProbeKey is modelProbe with its key read by keyOf.
 func modelProbeKey(kind string, b spec.ModelBlock, keyOf platform.KeyFunc) platform.Probe {
 	if b.Vertex != nil {

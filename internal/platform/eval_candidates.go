@@ -152,10 +152,23 @@ func (p *Platform) AcceptEvalCandidate(who auth.Principal, c evals.Candidate, su
 			return err
 		}
 	}
-	return p.Evals.ResolveCandidate(who.Tenant, c, evals.Resolution{Decision: "accepted", Suite: suite.Name, By: who.Subject, At: p.now()})
+	if err := p.Evals.ResolveCandidate(who.Tenant, c, evals.Resolution{Decision: "accepted", Suite: suite.Name, By: who.Subject, At: p.now()}); err != nil {
+		return err
+	}
+	p.maintainSoon(who.Tenant, flaggedAnswers{p}, c.Agent)
+	return nil
 }
 
 // DismissEvalCandidate takes a candidate out of the queue without a case.
 func (p *Platform) DismissEvalCandidate(who auth.Principal, c evals.Candidate) error {
-	return p.Evals.ResolveCandidate(who.Tenant, c, evals.Resolution{Decision: "dismissed", By: who.Subject, At: p.now()})
+	if err := p.Evals.ResolveCandidate(who.Tenant, c, evals.Resolution{Decision: "dismissed", By: who.Subject, At: p.now()}); err != nil {
+		return err
+	}
+	p.maintainSoon(who.Tenant, flaggedAnswers{p}, c.Agent)
+	return nil
 }
+
+// BuilderProtected reports whether the builder tools may not change an
+// agent: the entry agent, the analyst and the approval agent
+// (helperProtected). Agent > Evals offers no Draft a Fix for one.
+func (p *Platform) BuilderProtected(name string) bool { return p.helperProtected(name) }

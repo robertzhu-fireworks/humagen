@@ -1,5 +1,88 @@
 # Upgrading
 
+## Suggestions a person keeps dismissing are muted
+
+From this release, when one person dismisses three suggestions of the same
+kind within 90 days, that kind is muted for them. It is no longer raised
+for them or listed to them, and the Undo notice says so once. To see a
+muted kind again, use Turn On in Your settings > Notifications, or Undo on
+the dismissal that muted it; only dismissals after that count toward
+muting it again. The kinds are saved in
+the person's preferences as `muted_suggestions`; `unmute_suggestions` on
+`PUT /api/preferences` turns named kinds on and leaves the others as the
+server has them.
+
+## A daily limit on housekeeping
+
+Housekeeping is the model work the platform does on its own: naming
+sessions, memory and conversation notes, history summaries and the approval
+agent's decisions in Auto sessions. From this release it has a daily limit
+of its own, on top of the workspace's spend and token limits. Left unset,
+`workspace.housekeeping` is 2,000 runs and $5 a UTC day across those jobs.
+Alert triage is counted but not held by it.
+
+At the limit each job does without its model until the UTC day ends or the
+limit is raised. A session keeps its first-message title, no note is
+written, history keeps only its extract, and approval questions in Auto
+sessions wait for a person. The first job held that day raises one
+workspace alert to admins, which resolves itself as the day ends, or once
+a raised limit is applied and the day is under it.
+
+A busy workspace may reach the defaults. To raise the limit, set it in the
+`Platform` document of the spec file and restart the server, which applies
+it at start:
+
+```yaml
+kind: Platform
+spec:
+  workspace:
+    housekeeping:
+      daily_runs: 5000
+      daily_spend_micros: 20000000 # $20
+```
+
+A field left out takes its default, and zero starts or spends nothing.
+Removing the `housekeeping` block returns the workspace to the defaults at
+the next start. There is no console control for it yet. `GET /api/usage` reports today's
+runs and spend under `housekeeping`.
+
+## Notification defaults for new people
+
+A person with no saved preferences now starts with Urgent alerts,
+approvals and questions at once, Normal alerts in a digest, and everything
+else off. Before this release every kind was off. A person whose
+preferences were saved by an earlier release keeps them as they were
+written. Change these in Your settings > Notifications.
+
+## Time zones taken from the browser
+
+The first time a person's preferences are read in the console, it saves the
+browser's time zone as theirs, but only while they have not set one. A
+zone saved by an earlier release reads as set unless it is UTC, so a person
+whose saved zone is UTC gets the browser's zone in its place at their next
+sign-in. That includes someone who chose UTC on purpose; they can choose it
+again in Your settings > Notifications, and it is not replaced after that.
+A zone saved as `Local` by an earlier release, which meant the server's own
+zone, reads as UTC and not set: schedules, quiet hours and an agent's
+questions about a schedule all read it as UTC, and the browser's zone
+replaces it at the next sign-in, as it replaces a saved UTC. Any other zone
+is kept, and so is any zone saved after this release. People who never use
+the console stay on UTC.
+
+## The housekeeper is a platform role
+
+An agent named `housekeeper` is now a platform role, as the approval agent
+and the skill runner are. The API refuses it with 400 as the agent of a
+schedule someone adds or changes, a session's handoff or the agent that
+answers a session, an app's default agent or one of its GitHub rules, and a
+repository's agent. The console's pickers no longer offer it.
+
+A workspace that already has its own agent named `housekeeper` keeps that
+agent, and the platform's housekeeper is not added. The rule holds for it
+all the same. Schedules, rules and defaults that already name it keep
+running, but a change to one must choose another agent. If the agent is
+meant to take work, create it under another name and point them at that.
+
 ## Server command renamed to humagenctl
 
 The server executable is now `humagenctl`. The `humagen` name belongs to the

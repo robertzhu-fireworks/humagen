@@ -8,17 +8,50 @@ export interface HubTab {
   active: boolean;
 }
 
-/** Workspace pages use Settings navigation instead of a second hub tab strip. */
+/**
+ * Workspace pages use Settings navigation instead of a second hub tab strip.
+ * The label is the page's one name (copy.ts `navigation`), which the
+ * settings list shows for it too.
+ */
 export function settingsPageLabel(route: Route): string | undefined {
-  if (route.page === "directory" && route.tab === "people") return "People";
-  if (route.page === "connections") return route.scope === "apps" ? "Apps" : "Plugins";
-  if (route.page === "repositories") return "Apps";
-  if (route.page === "usage") return "Usage";
-  if (route.page === "monitor" && route.tab === "health") return "Health";
-  if (route.page === "action-policy") return "Policies";
-  if (route.page === "audit") return "Audit";
-  if (route.page === "agent-control") return "Agent controls";
+  const nav = defaultCopy.navigation;
+  if (route.page === "directory" && route.tab === "people") return nav.people;
+  if (route.page === "connections") return route.scope === "apps" ? nav.apps : nav.plugins;
+  if (route.page === "repositories") return nav.apps;
+  if (route.page === "usage") return nav.usage;
+  if (route.page === "monitor" && route.tab === "health") return nav.health;
+  if (route.page === "action-policy") return nav.policies;
+  if (route.page === "audit") return nav.audit;
+  if (route.page === "agent-control") return nav.controls;
   return undefined;
+}
+
+/** The sidebar's places, in its order. */
+export type SidebarPlace = "sessions" | "alerts" | "projects" | "agents" | "automations" | "files";
+
+/**
+ * The places the sidebar lists, each by its one name and only for someone
+ * who may read it. Search's Go To group lists them too.
+ */
+export function sidebarPlaces(
+  can: (permission: string) => boolean,
+): { id: SidebarPlace; label: string; route: Route }[] {
+  const nav = defaultCopy.navigation;
+  const places: [SidebarPlace, Route, boolean][] = [
+    ["sessions", { page: "sessions" }, can("runs:read")],
+    ["alerts", { page: "alerts" }, can("alerts:read")],
+    ["projects", { page: "projects" }, can("projects:read")],
+    ["agents", { page: "agents" }, can("agents:read")],
+    ["automations", { page: "automations" }, can("schedules:read")],
+    [
+      "files",
+      { page: "files", tab: can("runs:read") ? undefined : "deliverables" },
+      can("runs:read") || can("artifacts:read"),
+    ],
+  ];
+  return places
+    .filter(([, , shown]) => shown)
+    .map(([id, route]) => ({ id, label: nav[id], route }));
 }
 
 export function workspaceHub(route: Route): WorkspaceHub | null {
@@ -108,10 +141,15 @@ export function hubTabs(
                   "agent-setup",
                   "agent-create",
                   "agent-network",
-                  "assignments",
                   "agent-control",
                 ].includes(route.page),
                 visible: can("agents:read"),
+              },
+              {
+                label: nav.assignments,
+                route: { page: "assignments" },
+                active: route.page === "assignments",
+                visible: can("runs:read"),
               },
               {
                 label: nav.skills,

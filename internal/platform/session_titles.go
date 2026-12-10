@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -38,6 +39,12 @@ import (
 // A person's title always wins: a rename marks the title the person's
 // (threads.TitlePerson), and the platform replaces only a placeholder
 // (threads.Store.Retitle), so a name that arrives after a rename is dropped.
+//
+// Naming is housekeeping (housekeeping.go): each model call is counted in
+// the usage ledger toward the workspace, the session's project and its
+// agent, and each naming is one run of the naming job, the "Session naming"
+// line. At the housekeeping ceiling, or at a spend or token limit, a session
+// keeps its placeholder.
 
 // Titler names a session from what was said in it.
 type Titler interface {
@@ -154,14 +161,32 @@ func (p *Platform) nameSession(ctx context.Context, tenant string, th threads.Th
 		return
 	}
 	placeholder := th.Title
+	agent := th.Session.Agent
 	p.titling.Add(1)
 	go func() {
 		defer p.titling.Done()
+		// The naming's start is kept as it is let through; counting it below
+		// gives it back.
+		why, day, _ := p.startHousekeeping(tenant, th.Project, agent, HousekeepingNaming)
+		if why != "" {
+			p.log.Info("platform: a session keeps its placeholder title: housekeeping is held", "tenant", tenant, "thread", th.ID, "why", why)
+			return
+		}
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), titleTimeout)
 		defer cancel()
 		in.Message, in.Answer = clip(in.Message, maxTitleMessage), clip(in.Answer, maxTitleAnswer)
+		var spent atomic.Int64
+		if m, ok := titler.(modelTitler); ok {
+			m.meter = func(prov saigetypes.Provider, u saigetypes.UsageDelta) {
+				spent.Add(p.meterModelCall(tenant, th.Project, agent, HousekeepingNaming, prov, u).Micros)
+			}
+			titler = m
+		}
 		raw, err := titler.Title(ctx, in)
 		title := cleanTitle(raw)
+		if cerr := p.countHousekeeping(tenant, HousekeepingNaming, day, spent.Load(), err != nil || title == "", false); cerr != nil {
+			p.log.Warn("platform: a session's naming could not be counted", "tenant", tenant, "thread", th.ID, "error", cerr)
+		}
 		if err != nil || title == "" {
 			p.log.Info("platform: a session keeps its placeholder title", "tenant", tenant, "thread", th.ID, "error", err)
 			return
@@ -243,9 +268,10 @@ type titleModel struct {
 }
 
 // modelTitler asks its models in turn, and the first that names the session
-// names it.
+// names it. meter, when set, is told what each call used.
 type modelTitler struct {
 	models []titleModel
+	meter  func(saigetypes.Provider, saigetypes.UsageDelta)
 }
 
 func (m modelTitler) Title(ctx context.Context, in TitleInput) (string, error) {
@@ -268,7 +294,10 @@ func (m modelTitler) Title(ctx context.Context, in TitleInput) (string, error) {
 			errs = append(errs, err)
 			continue
 		}
-		text, err := streamText(ctx, provider, req)
+		text, used, err := streamText(ctx, provider, req)
+		if m.meter != nil && used.PromptTokens+used.CompletionTokens > 0 {
+			m.meter(provider, used)
+		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s/%s: %w", model.spec.Provider, model.spec.Model, err))
 			continue
@@ -280,11 +309,12 @@ func (m modelTitler) Title(ctx context.Context, in TitleInput) (string, error) {
 	return "", errors.Join(append(errs, errors.New("no model named the session"))...)
 }
 
-// streamText sends one request and reads its text.
-func streamText(ctx context.Context, provider saigetypes.Provider, req saigetypes.Request) (string, error) {
+// streamText sends one request and reads its text, and what it used.
+func streamText(ctx context.Context, provider saigetypes.Provider, req saigetypes.Request) (string, saigetypes.UsageDelta, error) {
+	var used saigetypes.UsageDelta
 	ch, err := provider.Stream(ctx, req)
 	if err != nil {
-		return "", err
+		return "", used, err
 	}
 	var text strings.Builder
 	var serr error
@@ -292,13 +322,15 @@ func streamText(ctx context.Context, provider saigetypes.Provider, req saigetype
 		switch v := d.(type) {
 		case saigetypes.PartDelta:
 			text.WriteString(v.Text)
+		case saigetypes.UsageDelta:
+			used = used.Merge(v)
 		case saigetypes.ErrorDelta:
 			if serr == nil {
 				serr = v.Error
 			}
 		}
 	}
-	return text.String(), serr
+	return text.String(), used, serr
 }
 
 // cleanTitle is a model's answer as a session title, or "" when it holds

@@ -270,7 +270,14 @@ func (s *Server) usage(w http.ResponseWriter, _ *http.Request, who auth.Principa
 		}
 		out = append(out, v)
 	}
-	ok(w, http.StatusOK, map[string]any{"scopes": out})
+	// What housekeeping started and spent, today and by job for 7 days
+	// (platform.HousekeepingUsage): the "Session naming" line among them.
+	housekeeping, err := s.P.HousekeepingUsage(who.Tenant)
+	if err != nil {
+		s.problem(w, err)
+		return
+	}
+	ok(w, http.StatusOK, map[string]any{"scopes": out, "housekeeping": housekeeping})
 }
 
 func (s *Server) usageNotices(w http.ResponseWriter, _ *http.Request, who auth.Principal) {

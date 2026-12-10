@@ -290,3 +290,9 @@ func (p *Platform) HasHistorySummary(tenant, thread string) bool {
 	_, err := p.histories.Lookup(tenant, thread)
 	return err == nil
 }
+
+// AfterTurn starts the housekeeping a finished turn calls for, as its
+// completion does, and as a completion done again does once more.
+func (p *Platform) AfterTurn(ctx context.Context, turn runs.Run) error {
+	return p.afterTurn(ctx, turn)
+}

@@ -12,7 +12,7 @@ import (
 )
 
 func TestBuiltinNamesAndReviewGrants(t *testing.T) {
-	want := []string{"humagen-writer", "humagen-analyst", "code-reviewer", "security-reviewer", "architect-reviewer", "qa-reviewer", "skill-runner", "approver", "humagen-coder"}
+	want := []string{"humagen-writer", "humagen-analyst", "code-reviewer", "security-reviewer", "architect-reviewer", "qa-reviewer", "skill-runner", "approver", "housekeeper", "humagen-coder"}
 	if !slices.Equal(platform.Builtins(), want) {
 		t.Fatalf("builtins = %v, want %v", platform.Builtins(), want)
 	}
@@ -58,6 +58,11 @@ func TestBuiltinNamesAndReviewGrants(t *testing.T) {
 		// The approval agent decides calls; it takes no messages and calls nothing.
 		if r.Spec.Name == platform.BuiltinApprover && (len(r.Spec.Tools) != 0 || !r.Spec.TaggedOnly || r.Spec.Package == nil || r.Spec.Package.Name != "humagen/system") {
 			t.Fatalf("approver = %+v", r.Spec)
+		}
+		// The housekeeper answers the housekeeping it is assigned, with no
+		// tools, beside the approval agent.
+		if r.Spec.Name == platform.BuiltinHousekeeper && (len(r.Spec.Tools) != 0 || !r.Spec.TaggedOnly || r.Spec.Effort != "low" || r.Spec.Package == nil || r.Spec.Package.Name != "humagen/system") {
+			t.Fatalf("housekeeper = %+v", r.Spec)
 		}
 		if r.Spec.Name == platform.BuiltinCoder {
 			tools := []string{platform.ToolFileList, platform.ToolFileRead, platform.ToolFileWrite, platform.ToolGitHubDraft, "github_workflow_status", platform.ToolPublish, platform.ToolShell}

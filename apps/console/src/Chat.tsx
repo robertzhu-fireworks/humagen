@@ -25,7 +25,7 @@ import {
 } from "./api.ts";
 import { asksOf } from "./asks.ts";
 import { bangCommand, commandHint, commandHold, commandsHere } from "./BangCommand.tsx";
-import type { Branding } from "./branding.ts";
+import { type Branding, workspaceCoordinator } from "./branding.ts";
 import { aiNoticeHeight, Composer, type ComposerSeed } from "./Composer.tsx";
 import { ComposerFooter } from "./ComposerFooter.tsx";
 import type { ConversationForkActions } from "./ConversationForkPanels.tsx";
@@ -96,6 +96,16 @@ export const STARTERS: Starter[] = [
   { agent: "humagen-writer", label: "Write a report", text: "Write a one-page report on " },
   { agent: "code-reviewer", label: "Review a pull request", text: "Review the pull request " },
 ];
+
+/**
+ * The console's own starters: three into the entry agent, which every
+ * workspace has (RFC 0019), then those above, offered once their Store
+ * package is installed.
+ */
+export function defaultStarters(entry: string): Starter[] {
+  const s = defaultCopy.chat.starters;
+  return [...[s.build, s.connect, s.explore].map((one) => ({ agent: entry, ...one })), ...STARTERS];
+}
 
 /**
  * The chat bar with completion for a project: its lookups live here, so
@@ -204,6 +214,7 @@ export function Chat({
   suggestedReply,
   suggestions,
   onSuggestion,
+  onDismissSuggestion,
   startChannel,
   focus,
   sharing,
@@ -271,6 +282,7 @@ export function Chat({
   suggestedReply?: string;
   suggestions?: readonly HomeSuggestion[];
   onSuggestion?: (suggestion: HomeSuggestion) => void;
+  onDismissSuggestion?: (suggestion: HomeSuggestion) => Promise<unknown>;
   /** The channel of the project a new conversation starts in, as a shared thread. */
   startChannel?: string;
   /** A message of a shared thread to open at. */
@@ -788,7 +800,7 @@ export function Chat({
   };
 
   // A suggestion is offered only for an agent that can answer where the conversation goes.
-  const starters = (ownStarters ?? STARTERS).filter(
+  const starters = (ownStarters ?? defaultStarters(workspaceCoordinator())).filter(
     (st) =>
       agents.some((a) => a.spec.name === st.agent) && offered !== null && offered.has(st.agent),
   );
@@ -1001,7 +1013,6 @@ export function Chat({
                           label: defaultCopy.chat.project,
                           value: projectLabel(project, projects, personalProject),
                           icon: <ProjectIcon size={16} />,
-                          desktopOnly: true,
                         },
                         ...(sessionOptions?.isolated
                           ? [
@@ -1202,6 +1213,7 @@ export function Chat({
         below={home}
         suggestions={suggestions}
         onSuggestion={onSuggestion}
+        onDismissSuggestion={onDismissSuggestion}
       >
         {composer}
       </HomePage>

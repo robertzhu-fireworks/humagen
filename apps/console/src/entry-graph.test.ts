@@ -134,8 +134,28 @@ function chain(seen: Map<string, string>, file: string): string {
  * the still title cards (TitleCard.tsx): the card that says the platform is
  * not reachable must be in the installed app's shell, or it could not load
  * when the server cannot be reached.
+ * Raised by 11.5 kB for navigation (DES-160), which the shell holds on every
+ * page: the one registry of keys and ? (shortcuts.ts), one glyph per place
+ * (placeIcons.tsx), the sidebar's places by their one name, Search and New
+ * Session in a phone's bar, and the addresses of Assignments, the agent
+ * network and the settings list. Search's places and the key list itself
+ * are read on demand.
+ * Raised by 8 kB for day one (RFC 0019): whether agents can answer, read with
+ * the session and said in the composer's slot with Set Up or Tell an Admin
+ * (readiness.ts), Workspace settings opening on Set up while a row is open,
+ * and the addresses of Set up, Limits filled in, People waiting and Alerts >
+ * Updates, which every old inbox link now opens. Set up itself, and the
+ * slot's own view (NotReady.tsx), are read on demand.
+ * Raised by 4.6 kB for reaching the person (RFC 0019): deliveries read on
+ * every page and shown by the browser while Humagen is in the background,
+ * when the person turned that on, and the browser's zone saved at first
+ * sign-in (browserReach.ts). The mailbox itself is read on demand.
+ * Raised by 1 kB for the project week (RFC 0019): the Scheduled sheet's
+ * address, which a weekly update suggestion opens, a schedule's zone, and
+ * the reader's saved zone handed to Automations and the project page. The
+ * presets (schedulePresets.ts) and the schedule form are read on demand.
  */
-const HOME_SOURCE_BUDGET = 895_900;
+const HOME_SOURCE_BUDGET = 921_000;
 
 // main.tsx reads the console, the update prompt and the API once the branding is in.
 const main = join(src, "main.tsx");

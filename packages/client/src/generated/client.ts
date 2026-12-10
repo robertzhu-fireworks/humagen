@@ -5,6 +5,7 @@ import type {
   ActionPolicy,
   ActionPolicyInput,
   AddKnowledgeDocumentBody,
+  AdminsTold,
   AgentChange,
   AgentControl,
   AgentControlInput,
@@ -83,6 +84,7 @@ import type {
   CreateSessionAlertBody,
   DecideSourceLinkSuggestionBody,
   DiscoverWorkspaceResponse,
+  DismissStepBody,
   DismissTipBody,
   DraftLibrarySkillBody,
   DraftSkillFromOutcomeBody,
@@ -126,6 +128,7 @@ import type {
   InboxMessage,
   InstallationCapabilities,
   InviteSessionPersonBody,
+  JudgeAlertTriageBody,
   KnowledgeAttachment,
   KnowledgeDocument,
   KnowledgeSource,
@@ -2252,6 +2255,28 @@ sign-in card. Anything else gets the reason in plain text, not JSON.
   async getMeRaw(options?: RequestOptions): Promise<ApiResponse<Me>> {
     const path = "/api/me";
     return this.rawRequest<Me>("GET", path, {
+      ...options,
+    });
+  }
+
+  /** Raises one workspace alert (kind `workspace`, Normal) to `role:admin`,
+saying why the caller's agents cannot answer, as `ready` on
+`GET /api/me` says it, and opening the page that fixes it. While it is
+open it is the one alert, whoever asks, and it resolves itself once
+agents can answer. One person asks at most once a day: a second ask
+within the day raises nothing and answers when they asked. A
+workspace whose agents can answer has nothing to tell: 409.
+ */
+  async tellAdmin(options?: RequestOptions): Promise<AdminsTold> {
+    const path = "/api/me/tell-admin";
+    return this.request<AdminsTold>("POST", path, {
+      ...options,
+    });
+  }
+
+  async tellAdminRaw(options?: RequestOptions): Promise<ApiResponse<AdminsTold>> {
+    const path = "/api/me/tell-admin";
+    return this.rawRequest<AdminsTold>("POST", path, {
       ...options,
     });
   }
@@ -5406,6 +5431,28 @@ with `POST /api/agents` and styled with `PUT /api/agents/{name}/look`.
     });
   }
 
+  /** Named by the run that proposed it, so a newer run in the same
+conversation proposes one that shows. The caller keeps the last 50;
+past that the oldest is forgotten.
+ */
+  async dismissStep(body: DismissStepBody, options?: RequestOptions): Promise<Marks> {
+    const path = "/api/marks/steps";
+    return this.request<Marks>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async dismissStepRaw(body: DismissStepBody, options?: RequestOptions): Promise<ApiResponse<Marks>> {
+    const path = "/api/marks/steps";
+    return this.rawRequest<Marks>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
   /** Dismiss a one-time tip for the caller */
   async dismissTip(body: DismissTipBody, options?: RequestOptions): Promise<Marks> {
     const path = "/api/marks/tips";
@@ -5828,7 +5875,9 @@ spends on their keys.
 those filed in one project (`~` is the workspace itself). Each run
 of a schedule is a session in its project, under
 `schedule://<name>`: `GET /api/sessions?parent=schedule://<name>`
-lists them.
+lists them. `presets` are the schedules the caller may make there
+with one press: with `project`, that project's Weekly Update;
+without, the caller's Weekly Brief. Each is left out once made.
  */
   async listSchedules(project?: string, options?: RequestOptions): Promise<ListSchedulesResponse> {
     let path = "/api/schedules";
@@ -5876,7 +5925,9 @@ resuming, running or deleting one filed there.
   }
 
   /** Replaces the schedule's expression, agent, text, project and
-description. A schedule filed in a project, or moved into one, is
+description, and its time zone when `timezone` is given: left out,
+the zone is kept. `agent_posts` left out is kept while the schedule
+still posts to its project. A schedule filed in a project, or moved into one, is
 changed by a member of it. The name cannot change: a `name` in the body must match
 the path, or be left out. Whether the schedule is paused, who created
 it and the runs it raised are kept. The agent, and the project if one
@@ -7015,7 +7066,10 @@ Does not publish a new version or run an agent.
     });
   }
 
-  /** List fired alerts */
+  /** A suggestion (kind `suggestion`) is listed only for the people in its
+`who`, by subject or `role:<name>`, with `mine` or without: nobody
+else is shown it, nor named it in another alert's triage.
+ */
   async listAlerts(state?: "open" | "snoozed" | "resolved", priority?: "urgent" | "normal" | "low", session?: string, mine?: boolean, source?: string, options?: RequestOptions): Promise<ListAlertsResponse> {
     let path = "/api/alerts";
     const _q = new URLSearchParams();
@@ -7066,7 +7120,11 @@ priority other than `low`, without the alerts themselves.
     });
   }
 
-  /** Settles the alert's inbox message too. They are one state. */
+  /** Settles the alert's inbox message too. They are one state. A
+suggestion is acknowledged only by the people in its `who`; anyone
+else gets 404. Acknowledging a suggestion dismisses it, as resolving
+it does on `PATCH /api/alerts/{id}`.
+ */
   async acknowledgeAlert(id: string, options?: RequestOptions): Promise<Alert> {
     let path = "/api/alerts/{id}/ack";
     path = path.replace("{id}", encodeURIComponent(String(id)));
@@ -7079,6 +7137,35 @@ priority other than `low`, without the alerts themselves.
     let path = "/api/alerts/{id}/ack";
     path = path.replace("{id}", encodeURIComponent(String(id)));
     return this.rawRequest<Alert>("POST", path, {
+      ...options,
+    });
+  }
+
+  /** `applied` sets the alert's priority to the one its triage's
+severity suggests (critical is urgent, warning normal, info low).
+`wrong` records that it is not right and changes nothing else; a
+triage an agent wrote then waits in that agent's Evals review as a
+rated-down answer (reason `wrong`). An alert with no triage, or one
+still waiting on its agent, is 400. A suggestion not for the caller
+is 404, and an alert in a conversation the caller may not post in is
+refused as `PATCH /api/alerts/{id}` refuses it.
+ */
+  async judgeAlertTriage(id: string, body: JudgeAlertTriageBody, options?: RequestOptions): Promise<Alert> {
+    let path = "/api/alerts/{id}/triage";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.request<Alert>("POST", path, {
+      body,
+      contentType: "application/json",
+      ...options,
+    });
+  }
+
+  async judgeAlertTriageRaw(id: string, body: JudgeAlertTriageBody, options?: RequestOptions): Promise<ApiResponse<Alert>> {
+    let path = "/api/alerts/{id}/triage";
+    path = path.replace("{id}", encodeURIComponent(String(id)));
+    return this.rawRequest<Alert>("POST", path, {
+      body,
+      contentType: "application/json",
       ...options,
     });
   }
@@ -9596,12 +9683,13 @@ claim, since a grant names no tenant), at most 5,000 a workspace.
 `next` is the cursor for the page after this one, or null at the
 end; pass it back as `before`.
  */
-  async listPeople(q?: string, limit?: number, before?: string, options?: RequestOptions): Promise<ListPeopleResponse> {
+  async listPeople(q?: string, limit?: number, before?: string, view?: "waiting", options?: RequestOptions): Promise<ListPeopleResponse> {
     let path = "/api/people";
     const _q = new URLSearchParams();
     if (q !== undefined && q !== null) _q.set("q", String(q));
     if (limit !== undefined && limit !== null) _q.set("limit", String(limit));
     if (before !== undefined && before !== null) _q.set("before", String(before));
+    if (view !== undefined && view !== null) _q.set("view", String(view));
     const _qs = _q.toString();
     if (_qs) path += `?${_qs}`;
     return this.request<ListPeopleResponse>("GET", path, {
@@ -9609,12 +9697,13 @@ end; pass it back as `before`.
     });
   }
 
-  async listPeopleRaw(q?: string, limit?: number, before?: string, options?: RequestOptions): Promise<ApiResponse<ListPeopleResponse>> {
+  async listPeopleRaw(q?: string, limit?: number, before?: string, view?: "waiting", options?: RequestOptions): Promise<ApiResponse<ListPeopleResponse>> {
     let path = "/api/people";
     const _q = new URLSearchParams();
     if (q !== undefined && q !== null) _q.set("q", String(q));
     if (limit !== undefined && limit !== null) _q.set("limit", String(limit));
     if (before !== undefined && before !== null) _q.set("before", String(before));
+    if (view !== undefined && view !== null) _q.set("view", String(view));
     const _qs = _q.toString();
     if (_qs) path += `?${_qs}`;
     return this.rawRequest<ListPeopleResponse>("GET", path, {
@@ -10663,7 +10752,14 @@ owns cannot be changed here and answers 409.
     });
   }
 
-  /** Change alert state */
+  /** Resolves, snoozes or reopens an alert. A suggestion (kind
+`suggestion`) is changed only by the people in its `who`, by subject
+or `role:<name>`; anyone else gets 404. Resolving a suggestion
+dismisses it: its key is kept quiet, so the next pass raises it
+again only as its kind allows (an `agent.flagged` key only for a
+rating or a failed check newer than the dismissal). `open` (Undo)
+forgets the dismissal. A snooze changes the suggestion alone.
+ */
   async changeAlertState(id: string, body: ChangeAlertStateBody, options?: RequestOptions): Promise<Alert> {
     let path = "/api/alerts/{id}";
     path = path.replace("{id}", encodeURIComponent(String(id)));

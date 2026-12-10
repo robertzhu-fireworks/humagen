@@ -45,7 +45,8 @@ function statusOf(item: ProjectActionItem) {
     case "accepted":
       return words.status.ready;
     default:
-      return words.status.open;
+      // Not started: one its agent proposed among further follow-ups says so.
+      return item.proposed ? words.status.proposed : words.status.open;
   }
 }
 
@@ -97,7 +98,8 @@ function AssignAction({
         call<ProjectActionItem>(
           "POST",
           `${actionItemsPath(project)}/${encodeURIComponent(item.source_run)}/assign`,
-          { agent },
+          // The run's item by its id: a run can record several.
+          { agent, item: item.id },
         )
           .then(onStarted)
           .catch((error) => {
@@ -207,7 +209,7 @@ export function ProjectActionItems({
           <div className="flex min-w-0 items-center gap-3">
             <a
               aria-label={`${words.source}: ${item.title}`}
-              className="min-w-0 truncate rounded-sm text-aui-xs text-aui-muted underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-aui-accent"
+              className="min-w-0 truncate rounded-sm py-[3px] text-aui-xs text-aui-muted underline-offset-2 pointer-coarse:py-[13px] hover:underline focus-visible:outline-2 focus-visible:outline-aui-accent"
               href={href({ page: "conversation", id: item.thread })}
               onClick={(event) => {
                 if (

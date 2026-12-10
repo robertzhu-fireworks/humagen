@@ -18,10 +18,12 @@ import {
   type Thread,
 } from "./api.ts";
 import { ConversationAccess } from "./ConversationAccess.tsx";
+import { follow } from "./cards.tsx";
 import { ForkContext, ImportContext } from "./ForkConversation.tsx";
 import { SessionReferences } from "./MessageRefs.tsx";
 import { PersonMark } from "./PersonMark.tsx";
 import { ProjectContextPreview } from "./ProjectContextPreview.tsx";
+import { PLACE_ICONS } from "./placeIcons.tsx";
 import { type ConversationPanel, type ConversationView, href } from "./route.ts";
 import { DetailsNavigation, SessionRelations } from "./SessionDetails.tsx";
 import { type FoldedControl, PhoneFolded } from "./SessionViews.tsx";
@@ -88,6 +90,7 @@ export function Faces({ people, shown = 3 }: { people: string[]; shown?: number 
 export function ConversationPage({
   title,
   project,
+  projectName,
   private: personal,
   location,
   origin,
@@ -118,6 +121,11 @@ export function ConversationPage({
    * elsewhere, so naming it says nothing.
    */
   project: string;
+  /**
+   * The project's own name, its address. With it, the project under the
+   * title is a link to it, and on a phone the session's menu opens it.
+   */
+  projectName?: string;
   private: boolean;
   agents: string[];
   /** The people in it, by name, drawn as overlapping faces on the Share or People control. */
@@ -148,6 +156,23 @@ export function ConversationPage({
     // The menu focuses its own trigger before running this action.
     onSelect: () => openPeople(document.activeElement),
   };
+  // The project it is filed in, as a place to go: a phone hides the line under the title.
+  const projectTo =
+    project && projectName !== undefined
+      ? href({ page: "project", name: projectName === "~" ? "" : projectName })
+      : undefined;
+  const openProject: FoldedControl | undefined = projectTo
+    ? {
+        id: "project",
+        label: words.openProject,
+        icon: PLACE_ICONS.projects,
+        onSelect: () => {
+          window.history.pushState(null, "", projectTo);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        },
+        phoneOnly: true,
+      }
+    : undefined;
   return (
     <ArtifactOpenContext.Provider
       value={onArtifact ? (file) => onArtifact(file.artifactId ?? file.id) : null}
@@ -158,13 +183,29 @@ export function ConversationPage({
         meta={
           project || location ? (
             <span className="inline-flex flex-wrap items-center gap-x-3">
-              {project && <span>{project}</span>}
+              {project &&
+                (projectTo ? (
+                  <a
+                    href={projectTo}
+                    onClick={(event) => follow(event)}
+                    // 24px tall to press (WCAG 2.5.8); the margin takes the padding back, so the line keeps its height.
+                    className="-my-1.5 rounded-aui py-1.5 hover:text-aui-fg hover:underline focus-visible:outline-2 focus-visible:outline-aui-accent"
+                  >
+                    {project}
+                  </a>
+                ) : (
+                  <span>{project}</span>
+                ))}
               {location}
             </span>
           ) : undefined
         }
         actions={
-          <PhoneFolded.Provider value={views ? [people, ...(phoneActions ?? [])] : []}>
+          <PhoneFolded.Provider
+            value={
+              views ? [people, ...(openProject ? [openProject] : []), ...(phoneActions ?? [])] : []
+            }
+          >
             {/* Icons only, in a fixed order: where it started, Details, People, then the ⋯ menu. */}
             {origin}
             {views ?? (

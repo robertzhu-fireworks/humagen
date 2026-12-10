@@ -1,14 +1,17 @@
 import { approvalTitle, defaultCopy } from "@humagen/components";
 import { allTools, foldAll, type ResponseState, type ResponseTool } from "@humagen/core";
-import { ChevronRightIcon } from "@humagen/renderweb";
+import { ChevronRightIcon, ItemStopControl } from "@humagen/renderweb";
+import { stopWords } from "@humagen/web";
 import { useEffect, useState } from "react";
 import { type Run, turnOf } from "./adapter.ts";
 import type { ThreadAsk } from "./api.ts";
 import { agentShown } from "./branding.ts";
+import { useRunStops } from "./RunStop.tsx";
 import { defaultTraceLoader, followTraces, readTrace, traceEvents } from "./responseSource.ts";
 import { AgentMark } from "./ui.tsx";
 
 const words = defaultCopy.conversation.activeRuns;
+const stopNames = stopWords(defaultCopy);
 type Status = keyof typeof words.status;
 
 interface ActiveRun {
@@ -156,14 +159,22 @@ function reveal(root: ParentNode | null, row: ActiveRun) {
   target.focus({ preventScroll: true });
 }
 
-/** The work still open in this conversation, immediately before the person writes. */
+/**
+ * The work still open in this conversation, immediately before the person
+ * writes. With `canStop`, each row has its own Stop, also while the run waits
+ * on a person, when the composer offers none: it stops that run alone, and
+ * reads Stopping until the run ledger records the end (useRunStops).
+ */
 export function ActiveRuns({
   runs,
   asks,
+  canStop = false,
 }: {
   runs: Run[];
   asks?: ReadonlyMap<string, ThreadAsk[]>;
+  canStop?: boolean;
 }) {
+  const stops = useRunStops();
   const active = runs.filter(live);
   const key = active.map((run) => `${run.id}:${run.status}`).join("|");
   const [calls, setCalls] = useState<Map<string, readonly ActiveRun[]>>(() => new Map());
@@ -209,13 +220,14 @@ export function ActiveRuns({
         {ordered.map((row) => {
           const agent = agentShown(row.agent);
           const needsDecision = row.status === "approval" || row.status === "input";
+          const stopped = stops.state(row.id);
           return (
-            <li key={row.id}>
+            <li key={row.id} className="flex min-w-0 items-center gap-1">
               <button
                 type="button"
                 aria-label={[agent, row.task, words.status[row.status]].filter(Boolean).join(" ")}
                 onClick={(event) => reveal(event.currentTarget.closest("[data-docked]"), row)}
-                className="grid min-h-7 w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 rounded-aui px-2 py-1 text-left hover:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent pointer-coarse:min-h-11"
+                className="grid min-h-7 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 rounded-aui px-2 py-1 text-left hover:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent pointer-coarse:min-h-11"
               >
                 <AgentMark name={row.agent} size={16} />
                 <span className="flex min-w-0 items-baseline gap-2">
@@ -235,10 +247,26 @@ export function ActiveRuns({
                 </span>
                 <ChevronRightIcon aria-hidden size={12} className="text-aui-muted" />
               </button>
+              {canStop && (
+                <ItemStopControl
+                  words={stopNames}
+                  stop={{
+                    what: agent,
+                    pending: stopped === "pending",
+                    stopped: stopped === "stopped",
+                    onStop: () => stops.stop(row.id),
+                  }}
+                />
+              )}
             </li>
           );
         })}
       </ul>
+      {stops.problem && (
+        <p role="alert" className="px-2 pb-1 text-aui-xs text-aui-bad">
+          {stops.problem}
+        </p>
+      )}
     </section>
   );
 }

@@ -25,6 +25,7 @@ export function sessionPage(session: AgentSession): ThreadPage {
     sessionAgents: [...new Set([session.agent, ...session.children.map((child) => child.agent)])],
     specialists: session.children.filter((child) => child.label === "specialist"),
     whoAnswers: session.who_answers,
+    coordinator: session.coordinator,
   };
 }
 

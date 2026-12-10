@@ -6,6 +6,8 @@ import { type FormEvent, useEffect, useMemo, useState } from "react";
 import {
   ApiError,
   api,
+  coworking,
+  type DirectoryPerson,
   type ProjectChange,
   type ProjectEntry,
   type ProjectMember,
@@ -16,6 +18,7 @@ import {
 import { KindFilter, MailboxView } from "./InboxPage.tsx";
 import { useHeld, useInbox } from "./inbox.ts";
 import { type PlatformMessage, projectInbox, projectOf, type Source } from "./mail.ts";
+import { PersonMark } from "./PersonMark.tsx";
 import { titleOf, updateOf } from "./projects.ts";
 import {
   ago,
@@ -79,7 +82,6 @@ export function ProjectInbox({
   const inbox = useInbox(kind, show, changed, via, me);
   // A linked message is read even when Open does not list it, as one the reader hid.
   const { messages, keep } = useHeld(inbox.messages, message, inbox.loading === "first", via);
-  const [draft, setDraft] = useState({ subject: "", text: "", warning: false });
   const [writing, setWriting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const may = project.actions.includes("announce");
@@ -103,30 +105,6 @@ export function ProjectInbox({
         setPosted((n) => n + 1);
       })
       .catch((err) => setProblem(sorry("It could not be withdrawn.")(err)));
-
-  const post = (e: FormEvent) => {
-    e.preventDefault();
-    setProblem(null);
-    api
-      .postAnnouncement(project.name, {
-        subject: draft.subject.trim(),
-        text: draft.text.trim(),
-        severity: draft.warning ? "warning" : "info",
-      })
-      .then(() => {
-        setDraft({ subject: "", text: "", warning: false });
-        setWriting(false);
-        setPosted((n) => n + 1);
-        onChanged();
-      })
-      .catch((err) =>
-        setProblem(
-          err instanceof ApiError && err.status === 429
-            ? copy.announcements.tooMany(20)
-            : sorry("The announcement could not be posted.")(err),
-        ),
-      );
-  };
 
   // Leaving out the projects below closes a message filed in one of them.
   const showChildren = (next: boolean) => {
@@ -158,46 +136,17 @@ export function ProjectInbox({
       </div>
       <Problem message={problem ?? inbox.problem} />
       {writing && (
-        <form
-          onSubmit={post}
-          className="flex flex-col gap-3 rounded-aui-lg border border-aui-border p-3"
-        >
-          <Label text={copy.project.subject}>
-            <input
-              className={field}
-              required
-              maxLength={150}
-              value={draft.subject}
-              onChange={(e) => setDraft({ ...draft, subject: e.target.value })}
-            />
-          </Label>
-          <Label text={copy.project.text}>
-            <textarea
-              className={`${field} min-h-20`}
-              required
-              maxLength={4000}
-              value={draft.text}
-              onChange={(e) => setDraft({ ...draft, text: e.target.value })}
-            />
-          </Label>
-          <Switch
-            label={copy.project.warning}
-            checked={draft.warning}
-            onChange={(warning) => setDraft({ ...draft, warning })}
-          />
-          <div className="flex justify-end gap-2">
-            <button type="button" className={button} onClick={() => setWriting(false)}>
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className={primary}
-              disabled={!draft.subject.trim() || !draft.text.trim()}
-            >
-              {copy.announcements.post}
-            </button>
-          </div>
-        </form>
+        <PostUpdate
+          project={project}
+          action={copy.announcements.post}
+          className="rounded-aui-lg border border-aui-border p-3"
+          onCancel={() => setWriting(false)}
+          onPosted={() => {
+            setWriting(false);
+            setPosted((n) => n + 1);
+            onChanged();
+          }}
+        />
       )}
       {inbox.failed ? (
         <Empty title="The project's inbox could not be loaded">
@@ -252,6 +201,129 @@ export function ProjectInbox({
 }
 
 /**
+ * An announcement to a project's members, and to the members of every
+ * project below it: a subject, what to say, and whether it is a warning.
+ * The project's inbox opens it in place, and the project's page in a sheet
+ * as Post Update. A day's posts are capped, and a refusal says so.
+ */
+export function PostUpdate({
+  project,
+  action,
+  fallback = copy.project.postFailed,
+  className = "",
+  onPosted,
+  onCancel,
+}: {
+  project: ProjectView;
+  /** What its button says. */
+  action: string;
+  /** What a refusal that gives no reason says. */
+  fallback?: string;
+  className?: string;
+  onPosted: () => void;
+  onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState({ subject: "", text: "", warning: false });
+  const [posting, setPosting] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const post = (e: FormEvent) => {
+    e.preventDefault();
+    if (posting) return;
+    setPosting(true);
+    setProblem(null);
+    api
+      .postAnnouncement(project.name, {
+        subject: draft.subject.trim(),
+        text: draft.text.trim(),
+        severity: draft.warning ? "warning" : "info",
+      })
+      .then(() => {
+        setDraft({ subject: "", text: "", warning: false });
+        onPosted();
+      })
+      .catch((err) =>
+        setProblem(
+          err instanceof ApiError && err.status === 429
+            ? copy.announcements.tooMany(20)
+            : sorry(fallback)(err),
+        ),
+      )
+      .finally(() => setPosting(false));
+  };
+  return (
+    <form onSubmit={post} className={`flex flex-col gap-3 ${className}`}>
+      <Label text={copy.project.subject}>
+        <input
+          // biome-ignore lint/a11y/noAutofocus: it opens because the person asked to post
+          autoFocus
+          className={field}
+          required
+          maxLength={150}
+          disabled={posting}
+          value={draft.subject}
+          onChange={(e) => setDraft({ ...draft, subject: e.target.value })}
+        />
+      </Label>
+      <Label text={copy.project.text}>
+        <textarea
+          className={`${field} min-h-20`}
+          required
+          maxLength={4000}
+          disabled={posting}
+          value={draft.text}
+          onChange={(e) => setDraft({ ...draft, text: e.target.value })}
+        />
+      </Label>
+      <Switch
+        label={copy.project.warning}
+        checked={draft.warning}
+        onChange={(warning) => setDraft({ ...draft, warning })}
+      />
+      <Problem message={problem} />
+      <div className="flex justify-end gap-2">
+        <button type="button" className={button} disabled={posting} onClick={onCancel}>
+          {copy.projects.page.cancel}
+        </button>
+        <button
+          type="submit"
+          className={primary}
+          disabled={posting || !draft.subject.trim() || !draft.text.trim()}
+        >
+          {action}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * The workspace's people whose name or handle holds `q`, a few of them, read
+ * a moment after the typing stops: null while nothing is typed, and when the
+ * directory cannot be read, as for a reader without people:read.
+ */
+function usePeopleSearch(q: string): DirectoryPerson[] | null {
+  const [found, setFound] = useState<DirectoryPerson[] | null>(null);
+  useEffect(() => {
+    if (!q) {
+      setFound(null);
+      return;
+    }
+    let live = true;
+    const wait = setTimeout(() => {
+      coworking.people(q, 6).then(
+        (people) => live && setFound(people),
+        () => live && setFound(null),
+      );
+    }, 150);
+    return () => {
+      live = false;
+      clearTimeout(wait);
+    };
+  }, [q]);
+  return found;
+}
+
+/**
  * Who a member entry is, in words: a person by what the platform calls them
  * (`name`), never by the subject the entry keeps them by. An entry typed in
  * here and not saved yet has no name, and reads as it was typed.
@@ -293,6 +365,11 @@ export function ProjectPeople({
   const [problem, setProblem] = useState<string | null>(null);
   const editable = project.actions.includes("edit") && project.managed !== "file";
   const name = project.name;
+  // Who is typed is looked up in the directory, unless it names everyone or a role.
+  const typed = who.trim();
+  const found = usePeopleSearch(
+    editable && typed !== "*" && !typed.startsWith("role:") ? typed.replace(/^@/, "") : "",
+  );
 
   useEffect(() => {
     api
@@ -398,6 +475,8 @@ export function ProjectPeople({
           <p className="text-aui-xs text-aui-muted">{copy.project.everyoneNeeded}</p>
         )}
         {editable && (
+          // A person is added by name, email address or @handle, or picked from
+          // the people who match; the server keeps each by their subject.
           <form
             className="flex flex-wrap items-end gap-2"
             onSubmit={(e) => {
@@ -414,6 +493,7 @@ export function ProjectPeople({
                   className={field}
                   value={who}
                   maxLength={255}
+                  autoComplete="off"
                   onChange={(e) => setWho(e.target.value)}
                 />
               </Label>
@@ -423,6 +503,38 @@ export function ProjectPeople({
               {copy.roles.addPerson}
             </button>
           </form>
+        )}
+        {editable && found && found.length > 0 && (
+          <ul aria-label={copy.project.whoFound} className="-mx-2 flex flex-col">
+            {found.map((person) => {
+              const handle = `@${person.handle}`;
+              const called = person.name || person.handle;
+              const added = shown.some(
+                (m) => m.who === handle || (!!person.subject && m.who === person.subject),
+              );
+              return (
+                <li key={person.handle}>
+                  <button
+                    type="button"
+                    disabled={added}
+                    aria-label={copy.project.addOne(called, person.handle)}
+                    onClick={() => {
+                      // Kept by handle until saved; the server keeps it by subject.
+                      change([...shown, { who: handle, role, name: called }]);
+                      setWho("");
+                    }}
+                    className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-aui px-2 py-1.5 text-left hover:bg-aui-hover focus-visible:outline-2 focus-visible:outline-aui-accent disabled:opacity-50 disabled:hover:bg-transparent"
+                  >
+                    <PersonMark name={called} size={24} />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-aui-sm text-aui-fg">{called}</span>
+                      <span className="truncate text-aui-xs text-aui-muted">{handle}</span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
         {draft && (
           <div className="flex justify-end gap-2">

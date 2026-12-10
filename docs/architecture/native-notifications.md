@@ -6,14 +6,25 @@ delivery projection; acknowledging a delivery does not resolve its alert or
 mark a session read. Compatibility inbox rows carry transport receipts while
 canonical alert state decides whether attention remains open.
 
-The authenticated console worker polls deliveries while the console is open.
-Reader changes and revoked access clear the projection. Loading, empty and
-failed reads have distinct states, with retry on failure. Personal notification
-settings choose delivery and quiet hours.
+The authenticated console worker polls deliveries while the console is open,
+on every page. Reader changes and revoked access clear the projection. Loading,
+empty and failed reads have distinct states, with retry on failure. Personal
+notification settings choose delivery and quiet hours. A person who turns on
+Browser notifications there, which is kept on that device alone, is shown each
+delivery that arrives while the console is in the background; what was waiting
+when the console opened is not shown again. The mailbox those deliveries come
+from is Alerts > Updates, at `/alerts/updates`.
 
 Session alerts select Immediately, Digest or Off by priority (Urgent, Normal,
 Low). Older transport-only rows keep their per-kind setting during migration.
-A new person defaults to Off. See [session alerts](../guides/session-alerts.md).
+A new person starts on Urgent Immediately, Normal Digest and Low Off, with
+approvals and questions an agent asks them Immediately, so whatever waits on
+them reaches them. Every other kind starts Off, and email still needs their
+own opt-in. Preferences an earlier release saved keep what they say
+(`prefs.DefaultPersonal`). A new person's time zone is their browser's, saved
+once the first time they sign in and only while they have set none
+(`browser_timezone` on `PUT /api/preferences`); until then it is UTC. See
+[session alerts](../guides/session-alerts.md).
 Immediate updates appear on the next authenticated console poll, every five
 seconds while the console is open. Digests release on the next hourly boundary.
 Quiet hours defer both until the configured local quiet period ends, using the
