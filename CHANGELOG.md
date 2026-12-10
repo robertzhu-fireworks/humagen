@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.277.0 -->
+## 0.277.0 (2026-12-10)
+
+### Features
+
+- workspace agents, suggestions and seamless defaults (RFC 0019) (#810) ([761a4cd](https://github.com/urmzd/humagen/commit/761a4cdfda8571315776bde9363d8bb6ae271edd))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.276.0...v0.277.0)
+
+
 <!-- sr:release 0.276.0 -->
 ## 0.276.0 (2026-12-10)
 
