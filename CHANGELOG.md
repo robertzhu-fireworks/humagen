@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.272.0 -->
+## 0.272.0 (2026-12-10)
+
+### Features
+
+- **slack**: open approved GitHub drafts from linked direct messages (#808) ([d23910c](https://github.com/urmzd/humagen/commit/d23910c530f993364ea4e496d5866b257ace47ad))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.271.1...v0.272.0)
+
+
 <!-- sr:release 0.271.1 -->
 ## 0.271.1 (2026-12-10)
 
