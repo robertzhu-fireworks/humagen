@@ -402,10 +402,20 @@ export async function assertSources(page: Page): Promise<void> {
     ],
     [SOURCE_ROWS.slackThread, "working", "Working"],
   ] as const;
+  // A row that waits on the reader says so in words, a Needs you Pill in place of the dot.
+  const needsYou = new Set<string>(["approval", "question"]);
   for (const [id, state, reason, unread] of states) {
     const link = row(id);
     const badge = link.locator(`[data-state="${state}"]`);
-    if (
+    if (needsYou.has(state)) {
+      const pill = link.locator("[data-needs-you]");
+      if (
+        !(await pill.isVisible()) ||
+        (await pill.textContent())?.trim() !== "Needs you" ||
+        (await badge.count()) !== 0
+      )
+        throw new Error(`the ${state} state must show one Needs you Pill and no dot`);
+    } else if (
       !(await badge.isVisible()) ||
       // One small dot: no glyph, no text, the reason as its tooltip.
       (await badge.locator("svg").count()) !== 0 ||
