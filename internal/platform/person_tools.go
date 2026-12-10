@@ -34,8 +34,8 @@ var errNoPersonTools = errors.New("platform: the person has no connected account
 
 // personToolsNote is what the model is told when it has none of the
 // person's tools, so it says what to do instead of guessing tool names.
-const personToolsNote = "The person you act for has no connected account with approved tools, so you have none of their tools, such as Gmail, Google Calendar or Notion. " +
-	"If they ask for one, tell them to connect it in Settings > Connections and approve its tools, then ask again."
+const personToolsNote = "No personal plugin tools, such as Gmail, Google Calendar or Notion, are available to this run. " +
+	"If they ask for one, ask them to check the account and its approved tools in Settings > Plugins."
 
 // actingForNobodyNote is what the model is told when the run acts for no
 // person, so it has no person's tools.
@@ -281,6 +281,9 @@ func (p *Platform) personalToolGroup(ctx context.Context, req runtime.Request, a
 			if err != nil {
 				return native.ToolGroup{}, err
 			}
+			if len(named) == 0 && len(approved) > 0 {
+				notes = append(notes, server.Name+" has approved tools but no eligible account for this run. Check the connected account and its project credential grant.")
+			}
 			out = append(out, named...)
 			continue
 		}
@@ -301,6 +304,9 @@ func (p *Platform) personalToolGroup(ctx context.Context, req runtime.Request, a
 		if len(notes) > 0 {
 			note = strings.Join(notes, " ")
 		}
+		if link := p.consoleURL("/settings/plugins"); link != "" {
+			note += " Give the person this setup link: " + link
+		}
 		return native.ToolGroup{}, &notOffered{err: errNoPersonTools, note: note}
 	}
 	return native.ToolGroup{Name: personToolsGrant, Tools: out}, nil
@@ -313,9 +319,9 @@ func personServerUnavailable(server personctx.ToolServer, err error) string {
 	}
 	switch {
 	case errors.Is(err, connectionauth.ErrReconnect):
-		return name + " needs to reconnect in Settings > Connections."
+		return name + " needs to reconnect in Settings > Plugins."
 	case errors.Is(err, mcptools.ErrHeldBack):
-		return "Approve the updated " + name + " tool list in Settings > Connections."
+		return "Approve the updated " + name + " tool list in Settings > Plugins."
 	default:
 		return name + " tools are unavailable."
 	}

@@ -271,7 +271,7 @@ func TestPersonalToolsKeepSchemasThatTheRunDoesNotPin(t *testing.T) {
 // so, with what to do, instead of being handed an empty group. A model that
 // was told nothing guessed names such as mcp__gmail__list_threads.
 func TestPersonalToolsWithNoneApprovedTellTheModel(t *testing.T) {
-	p, err := New(Config{Workspace: t.TempDir()})
+	p, err := New(Config{Workspace: t.TempDir(), PublicURL: "https://console.example"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +288,7 @@ func TestPersonalToolsWithNoneApprovedTellTheModel(t *testing.T) {
 	if !errors.As(err, &note) || len(group.Tools) != 0 {
 		t.Fatalf("no approved server: %d tools, err %v; want a note for the model", len(group.Tools), err)
 	}
-	for _, want := range []string{"Settings > Connections", "Gmail"} {
+	for _, want := range []string{"Settings > Plugins", "Gmail", "https://console.example/settings/plugins"} {
 		if !strings.Contains(note.ModelNote(), want) {
 			t.Errorf("the note %q does not say %q", note.ModelNote(), want)
 		}

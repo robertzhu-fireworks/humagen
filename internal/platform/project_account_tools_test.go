@@ -340,6 +340,13 @@ func TestRunCallsOnlyItsProjectCredentials(t *testing.T) {
 	if _, err := read.Execute(ctx, map[string]any{"account": work}); err == nil || before != requests.Load() {
 		t.Fatal("disconnected account made an outgoing request", err)
 	}
+	grant()
+	group, err = p.personalToolGroup(ctx, req, PersonActor(owner), false)
+	var note interface{ ModelNote() string }
+	if len(group.Tools) != 0 || !errors.As(err, &note) || !strings.Contains(note.ModelNote(), "project credential grant") {
+		t.Fatalf("missing grant: tools=%d, err=%v", len(group.Tools), err)
+	}
+
 }
 
 func TestProjectMustExplicitlyAllowCredentials(t *testing.T) {
