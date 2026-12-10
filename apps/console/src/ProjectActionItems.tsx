@@ -209,7 +209,7 @@ export function ProjectActionItems({
           <div className="flex min-w-0 items-center gap-3">
             <a
               aria-label={`${words.source}: ${item.title}`}
-              className="min-w-0 truncate rounded-sm text-aui-xs text-aui-muted underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-aui-accent"
+              className="min-w-0 truncate rounded-sm py-[3px] text-aui-xs text-aui-muted underline-offset-2 pointer-coarse:py-[13px] hover:underline focus-visible:outline-2 focus-visible:outline-aui-accent"
               href={href({ page: "conversation", id: item.thread })}
               onClick={(event) => {
                 if (

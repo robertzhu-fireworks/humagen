@@ -501,7 +501,7 @@ function EditProject({
 
 /** A row's one action: quiet text, no underline, a full hit area on touch. */
 const quietAction =
-  "inline-flex min-h-8 pointer-coarse:min-h-11 items-center rounded-aui px-2 -mr-2 text-aui-sm text-aui-muted transition-colors group-hover:text-aui-fg hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent motion-reduce:transition-none";
+  "inline-flex min-h-8 pointer-coarse:min-h-11 items-center rounded-aui px-2 -mr-2 max-sm:mr-0 text-aui-sm text-aui-muted transition-colors group-hover:text-aui-fg hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent motion-reduce:transition-none";
 /** Rows on hairlines, with no box round them. */
 const hairlines = "divide-y divide-[var(--humagen-rule)]";
 
@@ -828,7 +828,7 @@ function SessionRow({ session: s, onOpen }: { session: AgentSessionSummary; onOp
       <Go
         to={href({ page: "conversation", id: s.id })}
         onGo={onOpen}
-        className="-mx-2 flex min-h-12 min-w-0 items-center justify-between gap-4 rounded-aui px-2 py-2.5 transition-colors hover:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent motion-reduce:transition-none"
+        className="-mx-2 flex min-h-12 min-w-0 items-center justify-between gap-4 rounded-aui px-2 py-2.5 max-sm:mx-0 max-sm:px-0 transition-colors hover:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent motion-reduce:transition-none"
       >
         <span className="min-w-0 truncate text-aui-sm text-aui-fg">{s.title || here.untitled}</span>
         <span className="flex shrink-0 items-center gap-3 text-aui-xs text-aui-muted">
@@ -2114,7 +2114,7 @@ export function ProjectPage({
             <Go
               to={href({ page: "projects" })}
               onGo={onOpenAll}
-              className="rounded-aui text-aui-muted transition-colors hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
+              className="inline-flex min-h-6 items-center rounded-aui text-aui-muted transition-colors pointer-coarse:min-h-11 hover:text-aui-fg focus-visible:outline-2 focus-visible:outline-aui-accent"
             >
               {words.title}
             </Go>
