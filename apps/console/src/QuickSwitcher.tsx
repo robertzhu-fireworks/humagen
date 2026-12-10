@@ -48,7 +48,7 @@ const plain = (event: MouseEvent) =>
 
 /** A row of the Go To and Actions groups: one line, its glyph, and its keys at the end. */
 const shortRow =
-  "flex min-h-11 w-full min-w-0 items-center gap-3 rounded-aui px-3 py-1.5 text-left text-aui-sm hover:bg-aui-hover focus-visible:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent";
+  "flex min-h-11 w-full min-w-0 items-center gap-3 rounded-aui px-3 py-1.5 text-left text-aui-sm hover:bg-aui-hover data-preselected:bg-aui-hover focus-visible:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent";
 const markBox =
   "inline-flex size-8 shrink-0 items-center justify-center rounded-aui border border-aui-border text-aui-muted";
 const groupTitle = "px-2 pb-2 text-aui-2xs text-aui-muted";
@@ -88,6 +88,8 @@ export function QuickSwitcher({
   const [problem, setProblem] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const results = useRef<HTMLDivElement>(null);
+  // While the person types, the first result is chosen: Enter opens it.
+  const [typing, setTyping] = useState(true);
   useEffect(() => {
     let current = true;
     setLoading(true);
@@ -128,6 +130,23 @@ export function QuickSwitcher({
         (a) => !typed || found(typed, a.label),
       );
   const nearby = places.length + (typed ? actions.length : 0);
+  // The result Enter opens from the field: the first one shown, in the order shown.
+  const first =
+    !typed || !typing
+      ? undefined
+      : places[0]
+        ? `place:${places[0].id}`
+        : actions[0]
+          ? `action:${actions[0].id}`
+          : items[0] && `item:${items[0].kind}:${items[0].id}`;
+  const chosen = (key: string) => (key === first ? { "data-preselected": "" } : {});
+  const enter = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || event.nativeEvent.isComposing || !first) return;
+    const row = results.current?.querySelector<HTMLElement>("[data-preselected]");
+    if (!row) return;
+    event.preventDefault();
+    row.click();
+  };
   const move = (event: KeyboardEvent, fromInput = false) => {
     if (event.nativeEvent.isComposing || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
     const links = [
@@ -171,7 +190,12 @@ export function QuickSwitcher({
       </>
     );
     return action.route ? (
-      <a href={href(action.route)} className={shortRow} onClick={go(action.route)}>
+      <a
+        href={href(action.route)}
+        className={shortRow}
+        onClick={go(action.route)}
+        {...chosen(`action:${action.id}`)}
+      >
         {body}
       </a>
     ) : (
@@ -180,6 +204,7 @@ export function QuickSwitcher({
         data-action={action.id}
         aria-keyshortcuts={keys ? ariaKeys(keys) : undefined}
         className={shortRow}
+        {...chosen(`action:${action.id}`)}
         onClick={() => {
           if (action.id === "shortcuts") onShortcuts?.();
         }}
@@ -203,7 +228,12 @@ export function QuickSwitcher({
           maxLength={200}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => move(event, true)}
+          onFocus={() => setTyping(true)}
+          onBlur={() => setTyping(false)}
+          onKeyDown={(event) => {
+            enter(event);
+            move(event, true);
+          }}
         />
         <button
           type="button"
@@ -245,7 +275,12 @@ export function QuickSwitcher({
                 const Mark = placeIcon(place.id);
                 return (
                   <li key={place.id}>
-                    <a href={href(place.route)} className={shortRow} onClick={go(place.route)}>
+                    <a
+                      href={href(place.route)}
+                      className={shortRow}
+                      onClick={go(place.route)}
+                      {...chosen(`place:${place.id}`)}
+                    >
                       {Mark && (
                         <span className={markBox}>
                           <Mark size={16} />
@@ -307,8 +342,9 @@ export function QuickSwitcher({
               <li key={`${item.kind}:${item.id}`}>
                 <a
                   href={href(route)}
-                  className="group flex min-h-16 min-w-0 items-start gap-3 rounded-aui px-3 py-3 hover:bg-aui-hover focus-visible:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent"
+                  className="group flex min-h-16 min-w-0 items-start gap-3 rounded-aui px-3 py-3 hover:bg-aui-hover data-preselected:bg-aui-hover focus-visible:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent"
                   onClick={go(route)}
+                  {...chosen(`item:${item.kind}:${item.id}`)}
                 >
                   <span className={`mt-0.5 ${markBox}`}>
                     {item.kind === "agent" ? (

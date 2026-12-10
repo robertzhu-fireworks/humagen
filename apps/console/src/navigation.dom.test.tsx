@@ -115,6 +115,54 @@ test("typing finds pages by their names: Usage and New Agent, as the gap registe
   assert.equal(document.activeElement?.textContent, nav.assignments);
 });
 
+test("Enter in search opens the first result, which is shown chosen while the person types", async () => {
+  net = stubFetch({
+    "GET /api/discovery": () => ({
+      items: [
+        { kind: "message", id: "th-a:m-2", thread: "th-a", message: "m-2", title: "Launch plan" },
+        { kind: "file", id: "art-a", title: "launch.docx" },
+      ],
+    }),
+  });
+  const went: unknown[] = [];
+  let closed = 0;
+  render(
+    <QuickSwitcher
+      can={allowed(everything)}
+      roles={["admin"]}
+      onClose={() => closed++}
+      onGo={(route) => went.push(route)}
+    />,
+  );
+  const box = screen.getByRole("searchbox", { name: words.search });
+  box.focus();
+  // Nothing typed: Enter opens nothing, and nothing is shown chosen.
+  await screen.findByRole("link", { name: /^Launch plan/ });
+  assert.equal(document.querySelector("[data-preselected]"), null);
+  fireEvent.keyDown(box, { key: "Enter" });
+  assert.deepEqual(went, []);
+  // A place found by its name comes first, so Enter opens it.
+  fireEvent.change(box, { target: { value: "usage" } });
+  const usage = within(screen.getByRole("region", { name: words.goTo })).getByRole("link", {
+    name: nav.usage,
+  });
+  assert.ok(usage.hasAttribute("data-preselected"));
+  assert.equal(document.querySelectorAll("[data-preselected]").length, 1);
+  fireEvent.keyDown(box, { key: "Enter" });
+  assert.deepEqual(went, [{ page: "usage" }]);
+  assert.equal(closed, 1);
+  // With no place or action found, the first record is the one.
+  fireEvent.change(box, { target: { value: "launch" } });
+  const plan = await screen.findByRole("link", { name: /^Launch plan/ });
+  assert.ok(plan.hasAttribute("data-preselected"));
+  fireEvent.keyDown(box, { key: "Enter" });
+  assert.deepEqual(went.at(-1), { page: "conversation", id: "th-a", message: "m-2" });
+  // Once the arrows move into the results, the focused row is the one, not the first.
+  fireEvent.keyDown(box, { key: "ArrowDown" });
+  fireEvent.blur(box);
+  assert.equal(document.querySelector("[data-preselected]"), null);
+});
+
 test("search lists no place or action the person may not use, and a kind narrows it to records", async () => {
   net = nothingFound();
   render(<QuickSwitcher can={allowed(["runs:read"])} onClose={() => {}} onGo={() => {}} />);

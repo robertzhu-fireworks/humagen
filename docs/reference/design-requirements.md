@@ -605,7 +605,8 @@ disclosure and retains the canonical bell destination.
 
 Search Workspace opens a centered native modal from navigation or Cmd/Ctrl+K.
 Filters cover projects, agents, conversations, messages, files and sources.
-Results keep native links, contextual excerpts and keyboard navigation; Escape
+Results keep native links, contextual excerpts and keyboard navigation; while
+the person types, the first result is shown chosen and Enter opens it; Escape
 restores the opener. Pending requests clear previous results, and failures
 show an explicit error. Search never starts an agent.
 
