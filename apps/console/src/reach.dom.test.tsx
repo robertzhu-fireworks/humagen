@@ -136,8 +136,8 @@ test("Notifications lists the muted kinds of suggestion, and Turn On saves at on
       net?.seen.some(
         (r) =>
           r.method === "PUT" &&
-          JSON.stringify((r.body as { muted_suggestions?: string[] }).muted_suggestions) ===
-            JSON.stringify(["agent.flagged"]),
+          JSON.stringify((r.body as { unmute_suggestions?: string[] }).unmute_suggestions) ===
+            JSON.stringify(["agent.unused"]),
       ),
     ),
   );

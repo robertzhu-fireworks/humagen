@@ -138,7 +138,7 @@ test("Undo after Dismiss opens the suggestion again with state open", async () =
 
 test("the dismissal that mutes a kind says so once beside Undo, and Undo turns the kind on again", async () => {
   let state: Alert["state"] = "open";
-  let muted = ["agent.flagged"];
+  let muted = ["agent.flagged", "agent.unused"];
   const saved: unknown[] = [];
   const prefs = () => ({
     display_name: "Ada",
@@ -161,7 +161,8 @@ test("the dismissal that mutes a kind says so once beside Undo, and Undo turns t
     "GET /api/preferences": prefs,
     "PUT /api/preferences": (body) => {
       saved.push(body);
-      muted = (body as { muted_suggestions: string[] }).muted_suggestions;
+      const on = (body as { unmute_suggestions: string[] }).unmute_suggestions;
+      muted = muted.filter((kind) => !on.includes(kind));
       return prefs();
     },
   });
@@ -172,11 +173,18 @@ test("the dismissal that mutes a kind says so once beside Undo, and Undo turns t
   const notice = await screen.findByText(/flagged answers are muted/);
   assert.match(notice.textContent ?? "", /Turn them on again in Notifications/);
   fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  // Only the kind turned on is named, so any other stays as the server has it.
   await waitFor(() =>
     assert.deepEqual(saved, [
-      { display_name: "Ada", theme: "system", accent: "blue", muted_suggestions: [] },
+      {
+        display_name: "Ada",
+        theme: "system",
+        accent: "blue",
+        unmute_suggestions: ["agent.flagged"],
+      },
     ]),
   );
+  assert.deepEqual(muted, ["agent.unused"]);
   assert.ok(await suggestionRow());
   assert.equal(screen.queryByText(/are muted/), null);
 });

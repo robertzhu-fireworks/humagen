@@ -1744,6 +1744,8 @@ export const api = {
       muted?: string[];
       /** A kind left out is turned on. */
       muted_suggestions?: string[];
+      /** Turns these kinds on again and leaves every other kind as it is on the server. */
+      unmute_suggestions?: string[];
       personal?: PersonalPreferences;
       /** The browser's IANA zone, saved only while the person has set none (`timezone_set`). */
       browser_timezone?: string;

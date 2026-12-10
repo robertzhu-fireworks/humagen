@@ -393,6 +393,32 @@ func (s *Store) SetMutedSuggestions(tenant, subject string, kinds []string, now 
 	})
 }
 
+// TurnOnSuggestions turns kinds of suggestion on again for a person, at now,
+// in one write on their muted kinds as they are then: a kind muted after the
+// caller last read them stays muted. A kind not muted is left as it is.
+func (s *Store) TurnOnSuggestions(tenant, subject string, kinds []string, now time.Time) (Preferences, error) {
+	kinds, err := CleanMutedSuggestions(kinds)
+	if err != nil {
+		return Preferences{}, err
+	}
+	return s.change(tenant, subject, func(e *Preferences) error {
+		kept := slices.DeleteFunc(slices.Clone(e.MutedSuggestions), func(kind string) bool { return slices.Contains(kinds, kind) })
+		if len(kept) == len(e.MutedSuggestions) {
+			return state.ErrUnchanged
+		}
+		for _, kind := range e.MutedSuggestions {
+			if !slices.Contains(kept, kind) {
+				if e.SuggestionsOn == nil {
+					e.SuggestionsOn = map[string]time.Time{}
+				}
+				e.SuggestionsOn[kind] = now
+			}
+		}
+		e.MutedSuggestions = kept
+		return nil
+	})
+}
+
 // MuteSuggestion mutes one kind of suggestion for a person, and reports
 // whether it was muted by this call: false when it already was, or when the
 // person has MaxMutedSuggestions muted.

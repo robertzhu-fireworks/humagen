@@ -9849,6 +9849,18 @@ paths:
                   type: array
                   maxItems: 16
                   items: {type: string, maxLength: 64}
+                unmute_suggestions:
+                  description: |
+                    Turns these kinds of suggestion on again, at most 16, each
+                    a kind the workspace has (400 otherwise), and leaves every
+                    other kind as it is when the change is written: a kind
+                    muted since the caller read their preferences stays muted,
+                    where replacing the list with `muted_suggestions` would
+                    turn it on. A kind not muted is left as it is. Applied
+                    after `muted_suggestions`.
+                  type: array
+                  maxItems: 16
+                  items: {type: string, maxLength: 64}
                 browser_timezone:
                   description: |
                     The IANA time zone the caller's browser reports, such as

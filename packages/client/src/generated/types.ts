@@ -8268,6 +8268,7 @@ export interface UpdatePreferencesBody {
   pinned_projects?: string[];
   muted?: string[];
   muted_suggestions?: string[];
+  unmute_suggestions?: string[];
   browser_timezone?: string;
 }
 

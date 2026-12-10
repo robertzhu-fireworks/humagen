@@ -22,13 +22,16 @@ export async function mutedBy(kinds: string[]): Promise<string[]> {
   return [...new Set(kinds)].filter((kind) => muted.includes(kind));
 }
 
-/** Turns kinds on again; the server counts only dismissals after now toward muting them. */
+/**
+ * Turns kinds on again; the server counts only dismissals after now toward
+ * muting them. Only these kinds are named, so a kind muted meanwhile stays muted.
+ */
 export async function turnOn(kinds: string[]): Promise<Preferences> {
   const p = await api.preferences();
   return api.savePreferences({
     display_name: p.display_name,
     theme: p.theme,
     accent: p.accent,
-    muted_suggestions: mutedKinds(p).filter((kind) => !kinds.includes(kind)),
+    unmute_suggestions: kinds,
   });
 }

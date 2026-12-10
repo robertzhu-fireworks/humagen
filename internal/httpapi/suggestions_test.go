@@ -234,3 +234,21 @@ func TestAMutedKindStaysOutOfThatPersonsList(t *testing.T) {
 		t.Fatal("turned on again, the kind is still left out")
 	}
 }
+
+// Turning one kind on again with unmute_suggestions leaves every other kind
+// as it is when written: a kind muted since the caller read their
+// preferences, by a third dismissal, stays muted.
+func TestTurningOneKindOnKeepsAKindMutedSince(t *testing.T) {
+	f := newFixture(t)
+	ana := f.person(t, "acme", "00u-ana", "Ana", "humagen-admins")
+	want(t, f, ana, "PUT", "/api/preferences", `{"theme":"system","accent":"blue","muted_suggestions":["agent.flagged","agent.unused"]}`, http.StatusOK)
+	// The console read [flagged, unused]; then a dismissal mutes another.
+	if muted, err := f.p.Prefs.MuteSuggestion("acme", "00u-ana", "agent.no_manager"); err != nil || !muted {
+		t.Fatalf("muted = %v, %v", muted, err)
+	}
+	out := want(t, f, ana, "PUT", "/api/preferences", `{"theme":"system","accent":"blue","unmute_suggestions":["agent.flagged"]}`, http.StatusOK)
+	if got := sliceOf(out["muted_suggestions"]); !slices.Equal(got, []any{"agent.unused", "agent.no_manager"}) {
+		t.Fatalf("muted_suggestions = %v", got)
+	}
+	want(t, f, ana, "PUT", "/api/preferences", `{"theme":"system","accent":"blue","unmute_suggestions":["agent.nope"]}`, http.StatusBadRequest)
+}
