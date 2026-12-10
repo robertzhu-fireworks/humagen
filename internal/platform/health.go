@@ -5,6 +5,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 )
 
 // Health statuses, worst last. A component is down when its check failed,
@@ -67,6 +69,8 @@ type readyBook struct {
 	mu     sync.Mutex
 	checks map[string]checkedAt
 	told   map[string]bool
+	// running shares one run of a stale check among its callers.
+	running singleflight.Group
 }
 
 // Health checks each component the deployment runs on, at most once every

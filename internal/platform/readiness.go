@@ -64,6 +64,14 @@ func (p *Platform) Readiness(ctx context.Context, tenant string) Readiness {
 		p.log.Warn("platform: the built-in agents could not be brought up to date", "tenant", tenant, "error", err)
 	}
 	chain, err := p.entryChain(ctx, tenant)
+	var unread errEntryUnread
+	if errors.As(err, &unread) {
+		// The store could not be read: that says nothing about providers, so
+		// the person is not sent to set one up. Their first turn says what
+		// failed, and no alert is resolved on a guess.
+		p.log.Warn("platform: readiness could not read the entry agent", "tenant", tenant, "error", err)
+		return Readiness{OK: true}
+	}
 	if err != nil {
 		return Readiness{Cause: ReadyNoProvider}
 	}
@@ -83,6 +91,9 @@ func (p *Platform) Readiness(ctx context.Context, tenant string) Readiness {
 // enabled, or a model policy it no longer has (resolveModel).
 func (p *Platform) entryChain(ctx context.Context, tenant string) ([]string, error) {
 	r, err := p.Catalog().Get(ctx, tenant, p.cfg.EntryAgent, 0)
+	if err != nil && !errors.Is(err, wire.ErrNotFound) {
+		return nil, errEntryUnread{err}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -101,6 +112,13 @@ func (p *Platform) entryChain(ctx context.Context, tenant string) ([]string, err
 	}
 	return out, nil
 }
+
+// errEntryUnread is a failure to read the entry agent from its store, as
+// opposed to an entry agent that names no usable provider.
+type errEntryUnread struct{ err error }
+
+func (e errEntryUnread) Error() string { return "platform: reading the entry agent: " + e.err.Error() }
+func (e errEntryUnread) Unwrap() error { return e.err }
 
 // keyReadable reports whether the provider a turn's runtime knows by name
 // has a key that can be read, or needs none: a workspace's own provider
@@ -135,8 +153,8 @@ func (p *Platform) sandboxCheck(ctx context.Context) error {
 }
 
 // cachedCheck runs check, or reuses its result from within readinessEvery.
-// The lock is not held while it runs: two callers of a stale check may both
-// run it.
+// The lock is not held while it runs, but callers of a stale check share one
+// run of it: every GET /api/me asks, and a check may start a program.
 func (p *Platform) cachedCheck(ctx context.Context, key string, check Probe) error {
 	b := &p.health.ready
 	b.mu.Lock()
@@ -146,16 +164,19 @@ func (p *Platform) cachedCheck(ctx context.Context, key string, check Probe) err
 	if ok && now.Sub(got.at) < readinessEvery && !now.Before(got.at) {
 		return got.err
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readyTimeout)
-	defer cancel()
-	err := check(ctx)
-	b.mu.Lock()
-	if b.checks == nil {
-		b.checks = map[string]checkedAt{}
-	}
-	b.checks[key] = checkedAt{at: now, err: err}
-	b.mu.Unlock()
-	return err
+	v, _, _ := b.running.Do(key, func() (any, error) {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readyTimeout)
+		defer cancel()
+		err := check(ctx)
+		b.mu.Lock()
+		if b.checks == nil {
+			b.checks = map[string]checkedAt{}
+		}
+		b.checks[key] = checkedAt{at: now, err: err}
+		b.mu.Unlock()
+		return checkedAt{at: now, err: err}, nil
+	})
+	return v.(checkedAt).err
 }
 
 // Telling the admins. A person whose workspace cannot answer asks its

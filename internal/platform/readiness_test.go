@@ -13,6 +13,7 @@ import (
 	"github.com/urmzd/humagen-sdk/orchestration/isolation"
 	"github.com/urmzd/humagen-sdk/orchestration/turn/native"
 
+	"github.com/urmzd/humagen/internal/wire"
 	"github.com/urmzd/humagen/pkg/alerts"
 	"github.com/urmzd/humagen/pkg/auth"
 	"github.com/urmzd/humagen/pkg/spec"
@@ -269,4 +270,60 @@ func (l *checkedLeaser) Check(context.Context) error {
 
 func (l *checkedLeaser) Lease(context.Context, isolation.Request) (isolation.Instance, error) {
 	return nil, errors.New("checkedLeaser starts nothing")
+}
+
+// Callers that find a key's check stale share one run of it: every
+// GET /api/me asks, and the check may start a program.
+func TestCallersOfAStaleCheckShareOneRun(t *testing.T) {
+	var calls atomic.Int64
+	release := make(chan struct{})
+	build := func(native.Spec) (saigetypes.Provider, error) { return nil, errors.New("unused") }
+	p, _, _ := readyPlatform(t, Config{Ext: Extensions{
+		Providers: map[string]native.ProviderFunc{KindAnthropic: build},
+		Keys: map[string]Probe{KindAnthropic: func(context.Context) error {
+			calls.Add(1)
+			<-release
+			return nil
+		}},
+	}})
+	ctx := t.Context()
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			if got := p.Readiness(ctx, "acme"); !got.OK {
+				t.Errorf("a declared provider with its key = %+v", got)
+			}
+		})
+	}
+	// Let every caller reach the check before it answers.
+	for calls.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	time.Sleep(100 * time.Millisecond)
+	close(release)
+	wg.Wait()
+	if calls.Load() != 1 {
+		t.Fatalf("8 callers ran the check %d times", calls.Load())
+	}
+}
+
+// failingAgents is a store whose reads fail, as a database that is down.
+type failingAgents struct{ wire.AgentStore }
+
+func (failingAgents) Get(context.Context, string, string, int) (wire.Revision, error) {
+	return wire.Revision{}, errors.New("connection refused")
+}
+
+// A store that cannot be read says nothing about providers, so readiness
+// does not send the person to set one up.
+func TestAStoreThatCannotBeReadIsNotNoProvider(t *testing.T) {
+	p, _, _ := readyPlatform(t, Config{})
+	ctx := t.Context()
+	if got := p.Readiness(ctx, "acme"); got.Cause != ReadyNoProvider {
+		t.Fatalf("no provider = %+v", got)
+	}
+	p.Agents = failingAgents{p.Agents}
+	if got := p.Readiness(ctx, "acme"); !got.OK || got.Cause != "" {
+		t.Fatalf("an unreadable store = %+v", got)
+	}
 }
