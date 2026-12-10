@@ -1693,6 +1693,7 @@ var copyKeyList = []string{
 	"home.connectedHere",
 	"home.connections",
 	"home.dismissStep",
+	"home.dismissStepFailed",
 	"home.dmRouting",
 	"home.draftAction",
 	"home.findHelp.back",

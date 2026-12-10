@@ -282,7 +282,7 @@ export function Chat({
   suggestedReply?: string;
   suggestions?: readonly HomeSuggestion[];
   onSuggestion?: (suggestion: HomeSuggestion) => void;
-  onDismissSuggestion?: (suggestion: HomeSuggestion) => void;
+  onDismissSuggestion?: (suggestion: HomeSuggestion) => Promise<unknown>;
   /** The channel of the project a new conversation starts in, as a shared thread. */
   startChannel?: string;
   /** A message of a shared thread to open at. */

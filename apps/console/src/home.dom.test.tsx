@@ -3,8 +3,10 @@ import { afterEach, test } from "node:test";
 import { defaultCopy } from "@humagen/components";
 import type { HomeNotification, HomeUpdate } from "@humagen/core";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { stubFetch } from "./dom.ts";
 import { FindHelp } from "./FindHelp.tsx";
 import { coordinatorSuggestions, HomeBoxes, HomePage } from "./HomePage.tsx";
+import { useMarks } from "./marks.ts";
 
 // The loader runs every DOM file in one process, so this cleans up only after its own tests.
 let rendered = false;
@@ -240,5 +242,44 @@ test("each step's controls are described by the step, so one step's ⋯ is told 
       step.action,
     );
     assert.ok(screen.getByRole("button", { name: c.draftAction, description: step.action }));
+  }
+});
+
+test("a step the server refuses to dismiss comes back, and Home says it could not be dismissed", async () => {
+  rendered = true;
+  const net = stubFetch({
+    "GET /api/marks": () => ({ archived: [], read: {}, tips: [], steps: [] }),
+    "POST /api/marks/steps": () => new Response(JSON.stringify({ error: "no" }), { status: 500 }),
+  });
+  const step = {
+    thread: "th-a",
+    run: "r-a",
+    summary: "The plan is ready.",
+    action: "Send it to Ana",
+  };
+  function Steps() {
+    const { marks, loaded, dismissStep } = useMarks(true);
+    if (!loaded) return null;
+    return (
+      <HomePage
+        greeting="Hello"
+        canRun
+        hasAgents
+        suggestions={(marks.steps ?? []).includes(step.run) ? [] : [step]}
+        onSuggestion={() => {}}
+        onDismissSuggestion={(s) => dismissStep(s.run)}
+      >
+        <div />
+      </HomePage>
+    );
+  }
+  try {
+    render(<Steps />);
+    fireEvent.click(await screen.findByRole("button", { name: defaultCopy.home.stepMore }));
+    fireEvent.click(screen.getByRole("menuitem", { name: defaultCopy.home.dismissStep }));
+    assert.ok(await screen.findByText(defaultCopy.home.dismissStepFailed));
+    assert.ok(screen.getByRole("button", { name: defaultCopy.home.stepMore }));
+  } finally {
+    net.restore();
   }
 });

@@ -8,7 +8,7 @@ import {
   orderUpdates,
 } from "@humagen/core";
 import { XIcon } from "@humagen/renderweb";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import type { Run } from "./adapter.ts";
 import { BrandMark } from "./BrandMark.tsx";
 import type { Branding } from "./branding.ts";
@@ -88,11 +88,13 @@ export function HomePage({
   below?: ReactNode;
   suggestions?: readonly HomeSuggestion[];
   onSuggestion?: (suggestion: HomeSuggestion) => void;
-  onDismissSuggestion?: (suggestion: HomeSuggestion) => void;
+  /** Leaves a step off Home; a refusal puts it back, and the steps say so. */
+  onDismissSuggestion?: (suggestion: HomeSuggestion) => Promise<unknown>;
   children: ReactNode;
 }) {
   // Agents cannot answer yet: the composer's slot says so instead (RFC 0019).
   const ready = useReadiness();
+  const [refused, setRefused] = useState(false);
   return (
     <section
       aria-label="New session"
@@ -114,7 +116,14 @@ export function HomePage({
               <HomeSteps
                 suggestions={suggestions}
                 onDraft={onSuggestion}
-                onDismiss={onDismissSuggestion}
+                refused={refused}
+                onDismiss={
+                  onDismissSuggestion &&
+                  ((s) => {
+                    setRefused(false);
+                    onDismissSuggestion(s).catch(() => setRefused(true));
+                  })
+                }
               />
             )}
           </div>

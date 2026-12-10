@@ -135,7 +135,11 @@ export function useMarks(enabled: boolean) {
   const dismissStep = useCallback(
     (run: string) => {
       setMarks((m) => ({ ...m, steps: [...(m.steps ?? []), run] }));
-      coworking.dismissStep(run).then(keep, () => {});
+      // Refused, the step comes back, and the caller says so.
+      return coworking.dismissStep(run).then(keep, (err) => {
+        setMarks((m) => ({ ...m, steps: m.steps?.filter((s) => s !== run) }));
+        throw err;
+      });
     },
     [keep],
   );
