@@ -70,7 +70,7 @@ func TestSessionNamingIsMeteredAsAHousekeepingJob(t *testing.T) {
 			t.Fatalf("%s's usage = %+v, %v", scope, u, err)
 		}
 	}
-	if err := p.countHousekeeping("acme", HousekeepingNaming, spent, false, false); err != nil {
+	if err := p.countHousekeeping("acme", HousekeepingNaming, "", spent, false, false); err != nil {
 		t.Fatal(err)
 	}
 	got, err := p.HousekeepingUsage("acme")
@@ -103,7 +103,7 @@ func TestHousekeepingIsHeldAtItsDailyCeiling(t *testing.T) {
 		t.Fatalf("held before anything ran: %s", why)
 	}
 	for range 2 {
-		if err := p.countHousekeeping("acme", HousekeepingMemory, 10, false, false); err != nil {
+		if err := p.countHousekeeping("acme", HousekeepingMemory, "", 10, false, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -120,7 +120,7 @@ func TestHousekeepingIsHeldAtItsDailyCeiling(t *testing.T) {
 	if why := p.housekeepingHeld("acme", "", "lead", HousekeepingMemory); why != "" {
 		t.Fatalf("held on a new day: %s", why)
 	}
-	if err := p.countHousekeeping("acme", HousekeepingApproval, 1000, false, false); err != nil {
+	if err := p.countHousekeeping("acme", HousekeepingApproval, "", 1000, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if why := p.housekeepingHeld("acme", "", "lead", HousekeepingNaming); why == "" {
@@ -176,18 +176,18 @@ func TestASpendLimitHoldsHousekeeping(t *testing.T) {
 func TestAHousekeepingJobsFailuresAreCountedInARow(t *testing.T) {
 	p, _ := meteredPlatform(t)
 	for _, failed := range []bool{true, true, true} {
-		if err := p.countHousekeeping("acme", HousekeepingMemory, 0, failed, false); err != nil {
+		if err := p.countHousekeeping("acme", HousekeepingMemory, "", 0, failed, false); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := p.countHousekeeping("acme", HousekeepingMemory, 0, false, true); err != nil {
+	if err := p.countHousekeeping("acme", HousekeepingMemory, "", 0, false, true); err != nil {
 		t.Fatal(err)
 	}
 	failing, err := p.failingJobs("acme", 3)
 	if err != nil || len(failing) != 1 || failing[HousekeepingMemory].IsZero() {
 		t.Fatalf("failing = %v, %v", failing, err)
 	}
-	if err := p.countHousekeeping("acme", HousekeepingMemory, 0, false, false); err != nil {
+	if err := p.countHousekeeping("acme", HousekeepingMemory, "", 0, false, false); err != nil {
 		t.Fatal(err)
 	}
 	if failing, err := p.failingJobs("acme", 3); err != nil || len(failing) != 0 {
@@ -213,7 +213,7 @@ func TestHousekeepingStartsTogetherStayUnderTheCeiling(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if why, release := p.startHousekeeping("acme", "", "lead", HousekeepingMemory); why == "" {
+			if why, _, release := p.startHousekeeping("acme", "", "lead", HousekeepingMemory); why == "" {
 				mu.Lock()
 				let++
 				releases = append(releases, release)
@@ -226,14 +226,35 @@ func TestHousekeepingStartsTogetherStayUnderTheCeiling(t *testing.T) {
 		t.Fatalf("%d of 20 starts were let through under a ceiling of 3", let)
 	}
 	// One ends and is counted, one never started: two places stay taken.
-	if err := p.countHousekeeping("acme", HousekeepingMemory, 10, false, false); err != nil {
+	if err := p.countHousekeeping("acme", HousekeepingMemory, "", 10, false, false); err != nil {
 		t.Fatal(err)
 	}
 	releases[1]()
-	if why, _ := p.startHousekeeping("acme", "", "lead", HousekeepingNaming); why != "" {
+	if why, _, _ := p.startHousekeeping("acme", "", "lead", HousekeepingNaming); why != "" {
 		t.Fatalf("a start given back did not free its place: %s", why)
 	}
-	if why, _ := p.startHousekeeping("acme", "", "lead", HousekeepingNaming); why == "" {
+	if why, _, _ := p.startHousekeeping("acme", "", "lead", HousekeepingNaming); why == "" {
 		t.Fatal("a fourth run started under a ceiling of 3")
+	}
+}
+
+// A run that crosses UTC midnight gives its start back on the day it was
+// kept on, so neither day holds a place for it once it has ended.
+func TestARunAcrossMidnightGivesItsStartBackOnItsDay(t *testing.T) {
+	p, clock := meteredPlatform(t)
+	clock.add(9*time.Hour - time.Minute) // 23:59 UTC
+	before := clock.now()
+	why, day, _ := p.startHousekeeping("acme", "", "lead", HousekeepingMemory)
+	if why != "" || day != "2026-12-09" {
+		t.Fatalf("start = %q on %q", why, day)
+	}
+	clock.add(2 * time.Minute)
+	if err := p.countHousekeeping("acme", HousekeepingMemory, day, 10, false, false); err != nil {
+		t.Fatal(err)
+	}
+	started := mustRead(p.meter().days.Lookup("acme", dayKey(before))).Value.Jobs[HousekeepingMemory]
+	ended := mustRead(p.meter().days.Lookup("acme", dayKey(clock.now()))).Value.Jobs[HousekeepingMemory]
+	if started.Going != 0 || ended.Going != 0 || ended.Runs != 1 || ended.Micros != 10 {
+		t.Fatalf("the day it started on = %+v, the day it ended on = %+v", started, ended)
 	}
 }

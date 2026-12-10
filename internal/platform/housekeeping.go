@@ -221,13 +221,15 @@ func overCeiling(day housekeepingDay, ceiling *Housekeeping) string {
 
 // startHousekeeping lets a job start in a place, or says why it may not, as
 // housekeepingHeld does, and keeps a capped job's start in the day's tally in
-// the same write that checks the ceiling. release gives the start back when
-// the run was not started after all; a run that ends gives it back as it is
-// counted (countHousekeeping).
-func (p *Platform) startHousekeeping(tenant, project, agent, job string) (why string, release func()) {
+// the same write that checks the ceiling. day is the UTC date the start is
+// kept on, or "" when none is kept, so the run gives it back on that day
+// however late it ends. release gives the start back when the run was not
+// started after all; a run that ends gives it back as it is counted
+// (countHousekeeping).
+func (p *Platform) startHousekeeping(tenant, project, agent, job string) (why, day string, release func()) {
 	release = func() {}
 	if why = p.housekeepingHeld(tenant, project, agent, job); why != "" || !capped(job) {
-		return why, release
+		return why, "", release
 	}
 	ceiling := p.Settings(tenant).Housekeeping
 	now := p.now()
@@ -248,28 +250,38 @@ func (p *Platform) startHousekeeping(tenant, project, agent, job string) (why st
 	if err != nil {
 		why = "the day's housekeeping could not be read"
 		p.heldForTheDay(tenant, why, true)
-		return why, release
+		return why, "", release
 	}
 	if why != "" {
 		p.heldForTheDay(tenant, why, false)
-		return why, release
+		return why, "", release
 	}
-	return "", func() {
-		_, err := p.meter().days.Update(tenant, dayKey(now), func(v housekeepingDay, _ bool) (housekeepingDay, error) {
-			t, ok := v.Jobs[job]
-			if !ok || t.Going == 0 {
-				return v, state.ErrUnchanged
-			}
-			jobs := maps.Clone(v.Jobs)
-			t.Going--
-			jobs[job] = t
-			v.Jobs = jobs
-			return v, nil
-		})
-		if err != nil && !errors.Is(err, state.ErrNotFound) {
+	day = now.UTC().Format(time.DateOnly)
+	return "", day, func() {
+		if err := p.giveBackStart(tenant, job, day); err != nil {
 			p.log.Warn("platform: a housekeeping start could not be given back", "tenant", tenant, "job", job, "error", err)
 		}
 	}
+}
+
+// giveBackStart takes one start of a job out of the tally of the UTC date
+// it was kept on. A day already dropped has none to give back.
+func (p *Platform) giveBackStart(tenant, job, day string) error {
+	_, err := p.meter().days.Update(tenant, "day:"+day, func(v housekeepingDay, _ bool) (housekeepingDay, error) {
+		t, ok := v.Jobs[job]
+		if !ok || t.Going == 0 {
+			return v, state.ErrUnchanged
+		}
+		jobs := maps.Clone(v.Jobs)
+		t.Going--
+		jobs[job] = t
+		v.Jobs = jobs
+		return v, nil
+	})
+	if errors.Is(err, state.ErrNotFound) {
+		return nil
+	}
+	return err
 }
 
 // projectOf is a run's project as limits read it: "" for the root.
@@ -282,10 +294,19 @@ func projectOf(project string) string {
 
 // countHousekeeping keeps one run of a job and what it spent in today's
 // tally, and whether it failed in the job's streak: a failure adds one, an
-// answer starts the count again, and stopped is neither. Tallies older than
-// keepHousekeepingDays are dropped as days pass.
-func (p *Platform) countHousekeeping(tenant, job string, micros int64, failed, stopped bool) error {
+// answer starts the count again, and stopped is neither. started is the UTC
+// date its start was kept on (startHousekeeping), where it is given back: a
+// run that crosses midnight leaves the day it started on as it ends. ""
+// gives it back today. Tallies older than keepHousekeepingDays are dropped as
+// days pass.
+func (p *Platform) countHousekeeping(tenant, job, started string, micros int64, failed, stopped bool) error {
 	m, now := p.meter(), p.now()
+	today := now.UTC().Format(time.DateOnly)
+	if started != "" && started != today {
+		if err := p.giveBackStart(tenant, job, started); err != nil {
+			return err
+		}
+	}
 	first := false
 	_, err := m.days.Update(tenant, dayKey(now), func(v housekeepingDay, ok bool) (housekeepingDay, error) {
 		first = !ok
@@ -296,7 +317,9 @@ func (p *Platform) countHousekeeping(tenant, job string, micros int64, failed, s
 		t := jobs[job]
 		t.Runs++
 		t.Micros += max(micros, 0)
-		t.Going = max(t.Going-1, 0)
+		if started == "" || started == today {
+			t.Going = max(t.Going-1, 0)
+		}
 		jobs[job] = t
 		v.Jobs = jobs
 		return v, nil
@@ -349,7 +372,8 @@ func (p *Platform) meterHousekeepingRun(run runs.Run) error {
 	if now, err := p.Runs.Get(run.Tenant, run.ID); err == nil {
 		run = now
 	}
-	return p.countHousekeeping(run.Tenant, job, run.Spent, run.Status == runs.Failed, run.Status == runs.Stopped)
+	started := wire.Meta(run.Tag())[metaHookDay]
+	return p.countHousekeeping(run.Tenant, job, started, run.Spent, run.Status == runs.Failed, run.Status == runs.Stopped)
 }
 
 // meterModelCall counts one model call made outside a run, as a session's

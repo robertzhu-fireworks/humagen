@@ -48,6 +48,9 @@ const (
 	metaKeepsNotes = "humagen.keeps_notes"
 	// metaHookTurn is, on a housekeeping run, the turn it is about.
 	metaHookTurn = "_humagen.hook.turn"
+	// metaHookDay is, on a housekeeping run whose start the day's tally
+	// keeps, the UTC date it is kept on (startHousekeeping).
+	metaHookDay = "_humagen.hook.day"
 
 	hookTitle  = "title"
 	hookMemory = "memory"
@@ -558,9 +561,10 @@ func (p *Platform) startHook(ctx context.Context, turn runs.Run, agent, hook, ta
 	// The start is kept as it is let through, and given back if the run
 	// does not start, or if another call started it first.
 	release := func() {}
+	day := ""
 	if job := jobOfHook(hook); capped(job) {
 		var why string
-		if why, release = p.startHousekeeping(turn.Tenant, turn.Project, agent, job); why != "" {
+		if why, day, release = p.startHousekeeping(turn.Tenant, turn.Project, agent, job); why != "" {
 			p.log.Info("platform: housekeeping is held, so the job does without its model", "tenant", turn.Tenant, "hook", hook, "turn", turn.ID, "why", why)
 			return nil
 		}
@@ -578,6 +582,9 @@ func (p *Platform) startHook(ctx context.Context, turn runs.Run, agent, hook, ta
 
 	if _, personal := memory.OwnerPerson(target); personal {
 		contextMeta["_humagen.context.personal_memory"] = "true"
+	}
+	if day != "" {
+		contextMeta[metaHookDay] = day
 	}
 	_, started, err := p.invoke(ctx, wire.NewEvent(wire.Raise{
 		ID:     id,

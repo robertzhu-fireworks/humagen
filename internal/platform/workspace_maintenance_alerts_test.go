@@ -84,7 +84,7 @@ func TestAHousekeepingJobThatKeepsFailingIsToldToAdmins(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range failuresInARow {
-		if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, true, false); err != nil {
+		if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, "", 0, true, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -110,7 +110,7 @@ func TestAHousekeepingJobThatKeepsFailingIsToldToAdmins(t *testing.T) {
 	if _, open := m.openWith(key); !open {
 		t.Fatal("an alert an admin resolved did not return after a day while its cause stayed")
 	}
-	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, "", 0, false, false); err != nil {
 		t.Fatal(err)
 	}
 	m.pass()
@@ -187,7 +187,7 @@ func TestAHeldHousekeepingDayIsToldToAdminsOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 10, false, false); err != nil {
+		if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, "", 10, false, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -219,7 +219,7 @@ func TestAHeldHousekeepingDayIsToldToAdminsOnce(t *testing.T) {
 	}
 	// The next day, spend holds it: a new alert, resolved as that day ends.
 	m.clock.add(24 * time.Hour)
-	if err := m.p.countHousekeeping(suggesting, HousekeepingApproval, 1_000_000, false, false); err != nil {
+	if err := m.p.countHousekeeping(suggesting, HousekeepingApproval, "", 1_000_000, false, false); err != nil {
 		t.Fatal(err)
 	}
 	m.p.housekeepingHeld(suggesting, "", "scout", HousekeepingNaming)
@@ -242,7 +242,7 @@ func TestAHeldDayIsToldOnceWhenItsTallyCannotKeepIt(t *testing.T) {
 	if err := m.p.SetHousekeeping(suggesting, Housekeeping{DailyRuns: 1, DailySpendMicros: 1_000_000}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, "", 0, false, false); err != nil {
 		t.Fatal(err)
 	}
 	fault := statetest.NewFaulty(state.NewMemory())
@@ -293,7 +293,7 @@ func TestTheJobThatKeepsTheHeldDayTellsIt(t *testing.T) {
 	if err := m.p.SetHousekeeping(suggesting, Housekeeping{DailyRuns: 1, DailySpendMicros: 1_000_000}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, "", 0, false, false); err != nil {
 		t.Fatal(err)
 	}
 	paused := &pausedWrites{Store: state.NewMemory(), written: make(chan struct{}), release: make(chan struct{})}
@@ -329,7 +329,7 @@ func TestJobsHeldAtOnceTellTheDayOnce(t *testing.T) {
 	if err := m.p.SetHousekeeping(suggesting, Housekeeping{DailyRuns: 1, DailySpendMicros: 1_000_000}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, "", 0, false, false); err != nil {
 		t.Fatal(err)
 	}
 	var wg sync.WaitGroup
@@ -387,7 +387,7 @@ func (m *maintained) overTally() *brokenTally {
 func TestAHeldDayResolvesOnceItsTallyReadsAgain(t *testing.T) {
 	m := maintainedWorkspace(t, Config{}, "scout")
 	m.person("00u-ana", "admin")
-	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, "", 0, false, false); err != nil {
 		t.Fatal(err)
 	}
 	st := m.overTally()
@@ -417,13 +417,13 @@ func TestRaisingTheCeilingResolvesTheHeldDay(t *testing.T) {
 	if err := m.p.SetHousekeeping(suggesting, Housekeeping{DailyRuns: 1, DailySpendMicros: 1_000_000}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, "", 0, false, false); err != nil {
 		t.Fatal(err)
 	}
 	m.p.housekeepingHeld(suggesting, "", "scout", HousekeepingApproval)
 	key := workspaceAlertKey(causeHousekeepingHeld, "2026-12-01")
 	// A run that ends while the day is held keeps the hold in the tally.
-	if err := m.p.countHousekeeping(suggesting, HousekeepingTriage, 0, false, false); err != nil {
+	if err := m.p.countHousekeeping(suggesting, HousekeepingTriage, "", 0, false, false); err != nil {
 		t.Fatal(err)
 	}
 	m.p.housekeepingHeld(suggesting, "", "scout", HousekeepingApproval)
@@ -446,7 +446,7 @@ func TestRaisingTheCeilingResolvesTheHeldDay(t *testing.T) {
 	}
 	// The day reaches the new ceiling: told again, once however many jobs.
 	for range 2 {
-		if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+		if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, "", 0, false, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -468,7 +468,7 @@ func TestAHeldDayIsNotWrittenAgainWhileItsTallyFails(t *testing.T) {
 	if err := m.p.SetHousekeeping(suggesting, Housekeeping{DailyRuns: 1, DailySpendMicros: 1_000_000}); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, 0, false, false); err != nil {
+	if err := m.p.countHousekeeping(suggesting, HousekeepingMemory, "", 0, false, false); err != nil {
 		t.Fatal(err)
 	}
 	m.p.maintenance.heldDays.Store(suggesting+"/2026-11-29", "old")

@@ -167,7 +167,8 @@ func (p *Platform) nameSession(ctx context.Context, tenant string, th threads.Th
 		defer p.titling.Done()
 		// The naming's start is kept as it is let through; counting it below
 		// gives it back.
-		if why, _ := p.startHousekeeping(tenant, th.Project, agent, HousekeepingNaming); why != "" {
+		why, day, _ := p.startHousekeeping(tenant, th.Project, agent, HousekeepingNaming)
+		if why != "" {
 			p.log.Info("platform: a session keeps its placeholder title: housekeeping is held", "tenant", tenant, "thread", th.ID, "why", why)
 			return
 		}
@@ -183,7 +184,7 @@ func (p *Platform) nameSession(ctx context.Context, tenant string, th threads.Th
 		}
 		raw, err := titler.Title(ctx, in)
 		title := cleanTitle(raw)
-		if cerr := p.countHousekeeping(tenant, HousekeepingNaming, spent.Load(), err != nil || title == "", false); cerr != nil {
+		if cerr := p.countHousekeeping(tenant, HousekeepingNaming, day, spent.Load(), err != nil || title == "", false); cerr != nil {
 			p.log.Warn("platform: a session's naming could not be counted", "tenant", tenant, "thread", th.ID, "error", cerr)
 		}
 		if err != nil || title == "" {
