@@ -3004,7 +3004,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [agents, builtin, homes, enabled_in, hues, protected]
+                required: [agents, builtin, homes, enabled_in, hues, protected, jobs]
                 properties:
                   agents:
                     type: array
@@ -3013,6 +3013,15 @@ paths:
                     description: Names of the agents the platform provides, which cannot be edited.
                     type: array
                     items: {type: string}
+                  jobs:
+                    description: |
+                      Each listed agent's job, by agent. A platform role
+                      (`approval`, `housekeeper`, `skill_runner`) takes no
+                      work: schedules, session handoffs, a client's default
+                      agent, GitHub rules and a repository's agent refuse one
+                      with 400, so pickers leave them out.
+                    type: object
+                    additionalProperties: {$ref: "#/components/schemas/AgentJob"}
                   protected:
                     description: |
                       The agents in `agents` that the entry agent's builder
@@ -11617,11 +11626,13 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [scopes]
+                required: [scopes, housekeeping]
                 properties:
                   scopes:
                     type: array
                     items: {$ref: "#/components/schemas/ScopeUsage"}
+                  housekeeping:
+                    $ref: "#/components/schemas/HousekeepingUsage"
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "500": {$ref: "#/components/responses/ServerError"}
@@ -18273,10 +18284,21 @@ components:
           description: |
             Who holds a role in it. Left out, everyone (`*`) is a member, or
             a viewer of an account, and the creator its owner, no more open
-            than the parent allows.
+            than the parent allows. A person may be named by handle
+            (`@ana`), email address or the name the directory has for them
+            as well as by subject, and is kept by subject; a name two people
+            go by is 400. An entry that names nobody known is kept as
+            written.
           type: array
           maxItems: 100
           items: {$ref: "#/components/schemas/ProjectEntry"}
+        visibility:
+          description: |
+            Who reads it when `members` is left out: `private` makes the
+            creator its one owner, and `workspace`, the default, is the
+            default members above. Given with `members`, it is 400.
+          type: string
+          enum: [private, workspace]
     ProjectUpdate:
       description: |
         What an owner may change on a project. Title, description, account
@@ -18376,7 +18398,7 @@ components:
     ProjectMembers:
       description: Who holds a role in a project, and who owns it from above.
       type: object
-      required: [version, members, inherited]
+      required: [version, members, inherited, owners]
       properties:
         version:
           description: The project's version, to name when changing them.
@@ -18389,6 +18411,22 @@ components:
           description: The owner entries of the projects above, nearest first.
           type: array
           items: {$ref: "#/components/schemas/ProjectInheritedOwner"}
+        owners:
+          description: Every entry that owns the project, its own first and then those of the projects above, nearest first, so a page can say whose project it is.
+          type: array
+          items: {$ref: "#/components/schemas/ProjectOwner"}
+    ProjectOwner:
+      description: An owner entry of a project or of a project above it, which owns it.
+      type: object
+      required: [who, from]
+      properties:
+        who: {type: string}
+        name:
+          description: What the person `who` names is called, their name, else their handle, never a subject that holds an address. Absent on `*` and `role:<name>`.
+          type: string
+        from:
+          description: The project whose entry it is, the project itself for its own, `""` for the workspace.
+          type: string
     ProjectMembersInput:
       description: A project's new members, as a whole.
       type: object
@@ -18398,6 +18436,12 @@ components:
           description: The version the caller read.
           type: integer
         members:
+          description: |
+            Entries it holds already are kept as sent. A new entry may name a
+            person by handle (`@ana`), email address or the name the
+            directory has for them as well as by subject, and is kept by
+            subject; a name two people go by is 400. An entry that names
+            nobody known is kept as written.
           type: array
           maxItems: 100
           items: {$ref: "#/components/schemas/ProjectEntry"}
@@ -19036,6 +19080,8 @@ components:
           $ref: "#/components/schemas/AutomationRules"
         suggestions:
           $ref: "#/components/schemas/SuggestionSettings"
+        housekeeping:
+          $ref: "#/components/schemas/HousekeepingSettings"
         memory_auto_approve:
           type: boolean
         workspace_name:
@@ -19096,9 +19142,86 @@ components:
         A kind of suggestion. `agent.flagged`: an agent has answers rated
         down with a reason waiting on Agent > Evals, or answers on its
         current revision failed their online checks in the last 7 days. It
-        is for the agent's manager, else `role:admin`.
+        is for the agent's manager, else `role:admin`. `agent.unused`: an
+        agent the workspace made 30 days ago or more has not run in 30
+        days; for its manager, else `role:admin`. `agent.no_manager`: an
+        agent ran 5 times in 30 days with no manager, while 2 or more
+        people may change agents; for `role:admin`.
       type: string
-      enum: [agent.flagged]
+      enum: [agent.flagged, agent.unused, agent.no_manager]
+    HousekeepingUsage:
+      description: |
+        What the workspace's housekeeping started and spent: today (UTC)
+        against its daily ceiling, and each job over the last 7 days, today
+        among them. Spend is micro-USD priced in US dollars; each model call
+        is also counted in the usage ledger toward the workspace, the
+        project and the agent it was made for.
+      type: object
+      required: [daily_runs, daily_spend_micros, today_runs, today_spend_micros, jobs]
+      properties:
+        daily_runs: {type: integer}
+        daily_spend_micros: {type: integer, format: int64}
+        today_runs:
+          description: Runs started today by the jobs the ceiling holds.
+          type: integer
+        today_spend_micros:
+          type: integer
+          format: int64
+        jobs:
+          description: Every job, in this order, with what it started and spent in 7 days.
+          type: array
+          maxItems: 5
+          items: {$ref: "#/components/schemas/HousekeepingJob"}
+    HousekeepingJob:
+      description: |
+        One housekeeping job's last 7 days. `naming` is session naming
+        ("Session naming"), which every session gets on its agent's small
+        model, and the title agent's runs where one is assigned. `memory` is
+        memory and conversation notes, `summaries` history summaries,
+        `approval` the approval agent's decisions in Auto sessions, and
+        `triage` alert triage, which the limits admit like any run, so the
+        ceiling does not hold it (`capped` false).
+      type: object
+      required: [job, runs, spend_micros, capped]
+      properties:
+        job:
+          type: string
+          enum: [naming, memory, summaries, approval, triage]
+        runs: {type: integer}
+        spend_micros: {type: integer, format: int64}
+        capped: {type: boolean}
+    AgentJob:
+      description: |
+        What an agent does. `coordinator`: the entry agent, which answers
+        when nobody is tagged. `approval`, `housekeeper` and
+        `skill_runner`: platform roles, which take no work. `specialist`: an
+        agent of one of the store's packages. `custom`: an agent the
+        workspace made.
+      type: string
+      enum: [coordinator, approval, housekeeper, skill_runner, specialist, custom]
+    HousekeepingSettings:
+      description: |
+        The workspace's daily ceiling on housekeeping: session naming,
+        memory and conversation notes, history summaries and approval
+        decisions, across a UTC day (`workspace.housekeeping` in the spec).
+        The workspace's spend and token limits hold housekeeping too. At
+        either, each job does without its model: a session keeps its
+        first-message title, no note is written, history keeps its extract,
+        and an approval question waits for a person. Always returned:
+        2,000 runs and $5 a day unless the file sets it. A settings write
+        leaves it as it is.
+      type: object
+      required: [daily_runs, daily_spend_micros]
+      properties:
+        daily_runs:
+          description: Runs a day may start, each session naming one. Zero starts none.
+          type: integer
+          minimum: 0
+        daily_spend_micros:
+          description: Micro-USD a day may spend. Zero spends nothing.
+          type: integer
+          format: int64
+          minimum: 0
     RouterSettings:
       description: |
         The model that asks the workspace's agents whether to take a message
@@ -24025,6 +24148,24 @@ components:
         who_answers:
           description: Absent where nobody chooses who answers, as in a GitHub session.
           $ref: "#/components/schemas/WhoAnswers"
+        coordinator:
+          description: Who coordinates the session, as Details shows it. Absent when nobody does.
+          $ref: "#/components/schemas/SessionCoordinator"
+    SessionCoordinator:
+      description: |
+        The agent that answers a session's messages that tag no agent, and
+        where that is set: `thread` (the session's own agent, or the one it
+        was handed to), `client` (the default of the app it came through),
+        `project:<name>` (a project's default, `project:~` the
+        workspace's), or `entry` (none is set, and the entry agent answers).
+        A default naming an agent the reader may not read is passed over, as
+        it is when they post.
+      type: object
+      additionalProperties: false
+      required: [agent, from]
+      properties:
+        agent: {type: string}
+        from: {type: string}
     EvalTrace:
       type: object
       required: [run, tools]

@@ -3170,9 +3170,18 @@ export interface ProjectInput {
   instructions?: string;
   /** Who holds a role in it. Left out, everyone (`*`) is a member, or
 a viewer of an account, and the creator its owner, no more open
-than the parent allows.
+than the parent allows. A person may be named by handle
+(`@ana`), email address or the name the directory has for them
+as well as by subject, and is kept by subject; a name two people
+go by is 400. An entry that names nobody known is kept as
+written.
  */
   members?: ProjectEntry[];
+  /** Who reads it when `members` is left out: `private` makes the
+creator its one owner, and `workspace`, the default, is the
+default members above. Given with `members`, it is 400.
+ */
+  visibility?: "private" | "workspace";
 }
 
 /** What an owner may change on a project. Title, description, account
@@ -3234,12 +3243,29 @@ export interface ProjectMembers {
   members: ProjectMember[];
   /** The owner entries of the projects above, nearest first. */
   inherited: ProjectInheritedOwner[];
+  /** Every entry that owns the project, its own first and then those of the projects above, nearest first, so a page can say whose project it is. */
+  owners: ProjectOwner[];
+}
+
+/** An owner entry of a project or of a project above it, which owns it. */
+export interface ProjectOwner {
+  who: string;
+  /** What the person `who` names is called, their name, else their handle, never a subject that holds an address. Absent on `*` and `role:<name>`. */
+  name?: string;
+  /** The project whose entry it is, the project itself for its own, `""` for the workspace. */
+  from: string;
 }
 
 /** A project's new members, as a whole. */
 export interface ProjectMembersInput {
   /** The version the caller read. */
   version: number;
+  /** Entries it holds already are kept as sent. A new entry may name a
+person by handle (`@ana`), email address or the name the
+directory has for them as well as by subject, and is kept by
+subject; a name two people go by is 400. An entry that names
+nobody known is kept as written.
+ */
   members: ProjectEntry[];
 }
 
@@ -3680,6 +3706,7 @@ export interface Settings {
   triage_agent: string;
   automation_rules?: AutomationRules;
   suggestions?: SuggestionSettings;
+  housekeeping?: HousekeepingSettings;
   memory_auto_approve: boolean;
   workspace_name: string;
   /** Named, ordered lists of models with the errors that move a call from
@@ -3718,9 +3745,69 @@ export interface SuggestionSettings {
 /** A kind of suggestion. `agent.flagged`: an agent has answers rated
 down with a reason waiting on Agent > Evals, or answers on its
 current revision failed their online checks in the last 7 days. It
-is for the agent's manager, else `role:admin`.
+is for the agent's manager, else `role:admin`. `agent.unused`: an
+agent the workspace made 30 days ago or more has not run in 30
+days; for its manager, else `role:admin`. `agent.no_manager`: an
+agent ran 5 times in 30 days with no manager, while 2 or more
+people may change agents; for `role:admin`.
  */
-export type SuggestionKind = "agent.flagged";
+export type SuggestionKind = "agent.flagged" | "agent.unused" | "agent.no_manager";
+
+/** What the workspace's housekeeping started and spent: today (UTC)
+against its daily ceiling, and each job over the last 7 days, today
+among them. Spend is micro-USD priced in US dollars; each model call
+is also counted in the usage ledger toward the workspace, the
+project and the agent it was made for.
+ */
+export interface HousekeepingUsage {
+  daily_runs: number;
+  daily_spend_micros: number;
+  /** Runs started today by the jobs the ceiling holds. */
+  today_runs: number;
+  today_spend_micros: number;
+  /** Every job, in this order, with what it started and spent in 7 days. */
+  jobs: HousekeepingJob[];
+}
+
+/** One housekeeping job's last 7 days. `naming` is session naming
+("Session naming"), which every session gets on its agent's small
+model, and the title agent's runs where one is assigned. `memory` is
+memory and conversation notes, `summaries` history summaries,
+`approval` the approval agent's decisions in Auto sessions, and
+`triage` alert triage, which the limits admit like any run, so the
+ceiling does not hold it (`capped` false).
+ */
+export interface HousekeepingJob {
+  job: "naming" | "memory" | "summaries" | "approval" | "triage";
+  runs: number;
+  spend_micros: number;
+  capped: boolean;
+}
+
+/** What an agent does. `coordinator`: the entry agent, which answers
+when nobody is tagged. `approval`, `housekeeper` and
+`skill_runner`: platform roles, which take no work. `specialist`: an
+agent of one of the store's packages. `custom`: an agent the
+workspace made.
+ */
+export type AgentJob = "coordinator" | "approval" | "housekeeper" | "skill_runner" | "specialist" | "custom";
+
+/** The workspace's daily ceiling on housekeeping: session naming,
+memory and conversation notes, history summaries and approval
+decisions, across a UTC day (`workspace.housekeeping` in the spec).
+The workspace's spend and token limits hold housekeeping too. At
+either, each job does without its model: a session keeps its
+first-message title, no note is written, history keeps its extract,
+and an approval question waits for a person. Always returned:
+2,000 runs and $5 a day unless the file sets it. A settings write
+leaves it as it is.
+ */
+export interface HousekeepingSettings {
+  /** Runs a day may start, each session naming one. Zero starts none. */
+  daily_runs: number;
+  /** Micro-USD a day may spend. Zero spends nothing. */
+  daily_spend_micros: number;
+}
 
 /** The model that asks the workspace's agents whether to take a message
 that names none, and reads what a message posted while agents work
@@ -7020,6 +7107,20 @@ export interface AgentSession {
   cursor: string;
   summary?: string;
   who_answers?: WhoAnswers;
+  coordinator?: SessionCoordinator;
+}
+
+/** The agent that answers a session's messages that tag no agent, and
+where that is set: `thread` (the session's own agent, or the one it
+was handed to), `client` (the default of the app it came through),
+`project:<name>` (a project's default, `project:~` the
+workspace's), or `entry` (none is set, and the entry agent answers).
+A default naming an agent the reader may not read is passed over, as
+it is when they post.
+ */
+export interface SessionCoordinator {
+  agent: string;
+  from: string;
 }
 
 export interface EvalTrace {
@@ -7688,6 +7789,7 @@ export interface SetModelProviderEnabledBody {
 export interface ListAgentsResponse {
   agents: Revision[];
   builtin: string[];
+  jobs: Record<string, AgentJob>;
   protected: string[];
   hues: Record<string, number>;
   looks?: Record<string, AgentLook>;
@@ -8149,6 +8251,7 @@ export interface ListPolicyHistoryResponse {
 
 export interface GetUsageResponse {
   scopes: ScopeUsage[];
+  housekeeping: HousekeepingUsage;
 }
 
 export interface ListUsageNoticesResponse {
