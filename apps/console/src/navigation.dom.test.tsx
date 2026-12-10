@@ -11,7 +11,7 @@ import { goToPlaces, settingsGroups } from "./navigationLists.ts";
 import { PLACE_ICONS } from "./placeIcons.tsx";
 import { unreadPrefs } from "./preferences.ts";
 import { QuickSwitcher } from "./QuickSwitcher.tsx";
-import { documentTitle } from "./route.ts";
+import { documentTitle, href } from "./route.ts";
 import { PhoneFolded } from "./SessionViews.tsx";
 import { SettingsFrame, SettingsNav } from "./Settings.tsx";
 import { ShortcutHelp } from "./ShortcutHelp.tsx";
@@ -62,19 +62,19 @@ test("search offers what the person may do, each action with its keys, before an
       onGo={() => {}}
     />,
   );
-  const actions = within(screen.getByRole("region", { name: words.actions }));
-  assert.equal(actions.getByRole("link", { name: nav.newSession }).getAttribute("href"), "/");
+  const actions = within(screen.getByRole("group", { name: words.actions }));
+  assert.equal(actions.getByRole("option", { name: nav.newSession }).getAttribute("href"), "/");
   assert.equal(
-    actions.getByRole("link", { name: nav.newAgent }).getAttribute("href"),
+    actions.getByRole("option", { name: nav.newAgent }).getAttribute("href"),
     "/agents/new",
   );
-  const help = actions.getByRole("button", { name: nav.shortcuts });
+  const help = actions.getByRole("option", { name: nav.shortcuts });
   assert.equal(help.querySelector("kbd")?.textContent, keysOf(shortcut("shortcuts")));
   assert.equal(help.getAttribute("aria-keyshortcuts"), "?");
   fireEvent.click(help);
   assert.equal(shown, 1);
   // Places wait for a word: the list stays short until one is typed.
-  assert.equal(screen.queryByRole("region", { name: words.goTo }), null);
+  assert.equal(screen.queryByRole("group", { name: words.goTo }), null);
   await screen.findByText(words.empty);
 });
 
@@ -89,23 +89,23 @@ test("typing finds pages by their names: Usage and New Agent, as the gap registe
       onGo={(route) => went.push(route)}
     />,
   );
-  const box = screen.getByRole("searchbox", { name: words.search });
+  const box = screen.getByRole("combobox", { name: words.search });
   fireEvent.change(box, { target: { value: "usage" } });
-  const goTo = within(screen.getByRole("region", { name: words.goTo }));
-  const usage = goTo.getByRole("link", { name: nav.usage });
+  const goTo = within(screen.getByRole("group", { name: words.goTo }));
+  const usage = goTo.getByRole("option", { name: nav.usage });
   assert.equal(usage.getAttribute("href"), "/settings/usage");
   fireEvent.click(usage);
   assert.deepEqual(went, [{ page: "usage" }]);
   fireEvent.change(box, { target: { value: "new agent" } });
   assert.ok(
-    within(screen.getByRole("region", { name: words.actions })).getByRole("link", {
+    within(screen.getByRole("group", { name: words.actions })).getByRole("option", {
       name: nav.newAgent,
     }),
   );
   // A found place counts: the empty line is not said over it.
   fireEvent.change(box, { target: { value: "assign" } });
   assert.ok(
-    within(screen.getByRole("region", { name: words.goTo })).getByRole("link", {
+    within(screen.getByRole("group", { name: words.goTo })).getByRole("option", {
       name: nav.assignments,
     }),
   );
@@ -134,10 +134,10 @@ test("Enter in search opens the first result, which is shown chosen while the pe
       onGo={(route) => went.push(route)}
     />,
   );
-  const box = screen.getByRole("searchbox", { name: words.search });
+  const box = screen.getByRole("combobox", { name: words.search });
   box.focus();
   // Nothing typed: Enter opens nothing, and nothing is shown chosen.
-  await screen.findByRole("link", { name: /^Launch plan/ });
+  await screen.findByRole("option", { name: /^Launch plan/ });
   assert.equal(document.querySelector("[data-preselected]"), null);
   assert.equal(box.hasAttribute("aria-activedescendant"), false);
   assert.equal(document.querySelector("[aria-selected]"), null);
@@ -145,7 +145,7 @@ test("Enter in search opens the first result, which is shown chosen while the pe
   assert.deepEqual(went, []);
   // A place found by its name comes first, so Enter opens it.
   fireEvent.change(box, { target: { value: "usage" } });
-  const usage = within(screen.getByRole("region", { name: words.goTo })).getByRole("link", {
+  const usage = within(screen.getByRole("group", { name: words.goTo })).getByRole("option", {
     name: nav.usage,
   });
   assert.ok(usage.hasAttribute("data-preselected"));
@@ -159,12 +159,30 @@ test("Enter in search opens the first result, which is shown chosen while the pe
   assert.equal(closed, 1);
   // With no place or action found, the first record is the one.
   fireEvent.change(box, { target: { value: "launch" } });
-  const plan = await screen.findByRole("link", { name: /^Launch plan/ });
+  const plan = await screen.findByRole("option", { name: /^Launch plan/ });
   assert.ok(plan.hasAttribute("data-preselected"));
   assert.equal(box.getAttribute("aria-activedescendant"), plan.id);
   assert.equal(plan.getAttribute("aria-selected"), "true");
   fireEvent.keyDown(box, { key: "Enter" });
   assert.deepEqual(went.at(-1), { page: "conversation", id: "th-a", message: "m-2" });
+  // The field is a combobox over a listbox: groups of options, each out of the tab order,
+  // still a link a person may open in a new tab, and holding nothing else to press.
+  const list = screen.getByRole("listbox", { name: words.results });
+  assert.equal(box.getAttribute("aria-controls"), list.id);
+  assert.equal(box.getAttribute("aria-autocomplete"), "list");
+  assert.equal(box.getAttribute("aria-expanded"), "true");
+  assert.ok(within(list).getByRole("group", { name: words.results }));
+  const options = within(list).getAllByRole("option");
+  assert.ok(options.length > 0);
+  for (const row of options) {
+    assert.equal(row.tabIndex, -1, row.textContent ?? "");
+    assert.equal(row.querySelector("a, button, input, [tabindex]"), null, row.textContent ?? "");
+  }
+  assert.equal(
+    plan.getAttribute("href"),
+    href({ page: "conversation", id: "th-a", message: "m-2" }),
+  );
+  for (const child of list.children) assert.equal(child.getAttribute("role"), "group");
   // Once the arrows move into the results, the focused row is the one, not the first.
   fireEvent.keyDown(box, { key: "ArrowDown" });
   fireEvent.blur(box);
@@ -176,15 +194,15 @@ test("Enter in search opens the first result, which is shown chosen while the pe
 test("search lists no place or action the person may not use, and a kind narrows it to records", async () => {
   net = nothingFound();
   render(<QuickSwitcher can={allowed(["runs:read"])} onClose={() => {}} onGo={() => {}} />);
-  const box = screen.getByRole("searchbox", { name: words.search });
-  assert.equal(screen.queryByRole("region", { name: words.actions }), null);
+  const box = screen.getByRole("combobox", { name: words.search });
+  assert.equal(screen.queryByRole("group", { name: words.actions }), null);
   fireEvent.change(box, { target: { value: "audit" } });
-  assert.equal(screen.queryByRole("region", { name: words.goTo }), null);
+  assert.equal(screen.queryByRole("group", { name: words.goTo }), null);
   fireEvent.change(box, { target: { value: "sessions" } });
-  assert.ok(screen.getByRole("region", { name: words.goTo }));
+  assert.ok(screen.getByRole("group", { name: words.goTo }));
   // Sessions is named as the sidebar names it.
   fireEvent.click(screen.getByRole("button", { name: nav.sessions }));
-  assert.equal(screen.queryByRole("region", { name: words.goTo }), null);
+  assert.equal(screen.queryByRole("group", { name: words.goTo }), null);
 });
 
 test("Go To is built from the navigation a person has, once each, by the names their pages use", () => {

@@ -8,7 +8,15 @@ import {
   XIcon,
 } from "@humagen/renderweb";
 import { Modal } from "@humagen/web";
-import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { setAgentHues } from "./agentHues.ts";
 import { api, type DiscoveryItem } from "./api.ts";
 import { found, goToPlaces, type SearchAction, searchActions } from "./navigationLists.ts";
@@ -48,6 +56,7 @@ const plain = (event: MouseEvent) =>
 
 /** The id of the result Enter opens from the field. */
 const chosenRow = "workspace-search-chosen";
+const resultsId = "workspace-search-results";
 
 /** A row of the Go To and Actions groups: one line, its glyph, and its keys at the end. */
 const shortRow =
@@ -55,6 +64,29 @@ const shortRow =
 const markBox =
   "inline-flex size-8 shrink-0 items-center justify-center rounded-aui border border-aui-border text-aui-muted";
 const groupTitle = "px-2 pb-2 text-aui-2xs text-aui-muted";
+
+/** A group of the results' options, named by its heading. */
+function OptionGroup({
+  id,
+  label,
+  className,
+  children,
+}: {
+  id: string;
+  label: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: a listbox groups its options with role group, not a fieldset
+    <div role="group" aria-labelledby={id} className={className}>
+      <div id={id} role="presentation" className={groupTitle}>
+        {label}
+      </div>
+      <div className="flex min-w-0 flex-col gap-1">{children}</div>
+    </div>
+  );
+}
 
 /**
  * Search: the places the person may open and what they may do (Go To and
@@ -142,9 +174,14 @@ export function QuickSwitcher({
         : actions[0]
           ? `action:${actions[0].id}`
           : items[0] && `item:${items[0].kind}:${items[0].id}`;
-  // The chosen row is the field's active descendant, so a screen reader names it as it changes.
-  const chosen = (key: string) =>
-    key === first ? { "data-preselected": "", id: chosenRow, "aria-selected": true } : {};
+  // Each result is an option of the field's listbox, out of the tab order: the arrows reach it.
+  // The chosen one is the field's active descendant, so a screen reader names it as it changes.
+  const option = (key: string) => ({
+    role: "option",
+    tabIndex: -1,
+    ...(key === first ? { "data-preselected": "", id: chosenRow, "aria-selected": true } : {}),
+  });
+  const shown = places.length + actions.length + items.length;
   const enter = (event: KeyboardEvent) => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing || !first) return;
     const row = results.current?.querySelector<HTMLElement>("[data-preselected]");
@@ -154,9 +191,7 @@ export function QuickSwitcher({
   };
   const move = (event: KeyboardEvent, fromInput = false) => {
     if (event.nativeEvent.isComposing || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
-    const links = [
-      ...(results.current?.querySelectorAll<HTMLElement>("a[href], button[data-action]") ?? []),
-    ];
+    const links = [...(results.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
     if (links.length === 0) return;
     event.preventDefault();
     const at = links.indexOf(document.activeElement as HTMLElement);
@@ -199,7 +234,7 @@ export function QuickSwitcher({
         href={href(action.route)}
         className={shortRow}
         onClick={go(action.route)}
-        {...chosen(`action:${action.id}`)}
+        {...option(`action:${action.id}`)}
       >
         {body}
       </a>
@@ -209,7 +244,7 @@ export function QuickSwitcher({
         data-action={action.id}
         aria-keyshortcuts={keys ? ariaKeys(keys) : undefined}
         className={shortRow}
-        {...chosen(`action:${action.id}`)}
+        {...option(`action:${action.id}`)}
         onClick={() => {
           if (action.id === "shortcuts") onShortcuts?.();
         }}
@@ -226,7 +261,10 @@ export function QuickSwitcher({
           ref={input}
           aria-label={words.search}
           aria-describedby="workspace-search-hint"
-          aria-controls="workspace-search-results"
+          role="combobox"
+          aria-expanded={shown > 0}
+          aria-controls={resultsId}
+          aria-autocomplete="list"
           aria-activedescendant={first ? chosenRow : undefined}
           className="min-w-0 flex-1 bg-transparent py-1 text-aui-base text-aui-fg outline-none placeholder:text-aui-muted"
           type="search"
@@ -264,7 +302,7 @@ export function QuickSwitcher({
           </button>
         ))}
       </fieldset>
-      {/* The arrow keys move between the links and actions inside, as they did between the results alone. */}
+      {/* The arrow keys move between the options inside, as they did between the results alone. */}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the keys are its links' and buttons', caught as they bubble */}
       {/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: as above */}
       <div
@@ -273,84 +311,55 @@ export function QuickSwitcher({
         className="aui-scroll min-h-0 flex-1 overflow-y-auto px-3 py-3"
         aria-busy={loading}
       >
-        {places.length > 0 && (
-          <section aria-label={words.goTo} className="pb-3">
-            <h3 className={groupTitle}>{words.goTo}</h3>
-            <ul className="flex min-w-0 flex-col gap-1">
+        <div id={resultsId} role="listbox" aria-label={words.results}>
+          {places.length > 0 && (
+            <OptionGroup id="workspace-search-go-to" label={words.goTo} className="pb-3">
               {places.map((place) => {
                 const Mark = placeIcon(place.id);
                 return (
-                  <li key={place.id}>
-                    <a
-                      href={href(place.route)}
-                      className={shortRow}
-                      onClick={go(place.route)}
-                      {...chosen(`place:${place.id}`)}
-                    >
-                      {Mark && (
-                        <span className={markBox}>
-                          <Mark size={16} />
-                        </span>
-                      )}
-                      <span className="min-w-0 flex-1 truncate font-medium">{place.label}</span>
-                    </a>
-                  </li>
+                  <a
+                    key={place.id}
+                    href={href(place.route)}
+                    className={shortRow}
+                    onClick={go(place.route)}
+                    {...option(`place:${place.id}`)}
+                  >
+                    {Mark && (
+                      <span className={markBox}>
+                        <Mark size={16} />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 truncate font-medium">{place.label}</span>
+                  </a>
                 );
               })}
-            </ul>
-          </section>
-        )}
-        {actions.length > 0 && (
-          <section aria-label={words.actions} className="pb-3">
-            <h3 className={groupTitle}>{words.actions}</h3>
-            <ul className="flex min-w-0 flex-col gap-1">
+            </OptionGroup>
+          )}
+          {actions.length > 0 && (
+            <OptionGroup id="workspace-search-actions" label={words.actions} className="pb-3">
               {actions.map((action) => (
-                <li key={action.id}>{act(action)}</li>
+                <Fragment key={action.id}>{act(action)}</Fragment>
               ))}
-            </ul>
-          </section>
-        )}
-        <div className={groupTitle}>{typed ? words.results : words.recent}</div>
-        <Problem message={problem} />
-        <p
-          role="status"
-          aria-live="polite"
-          className={
-            loading || (!items.length && !problem && !nearby)
-              ? "px-2 py-8 text-center text-aui-sm text-aui-muted"
-              : "sr-only"
-          }
-        >
-          {loading
-            ? words.loading
-            : !items.length && !problem && !nearby
-              ? words.empty
-              : !problem
-                ? words.resultCount(items.length + nearby)
-                : ""}
-        </p>
-        <ul
-          id="workspace-search-results"
-          aria-label={words.results}
-          className="flex min-w-0 flex-col gap-1"
-        >
-          {items.map((item) => {
-            const route = destination(item);
-            const Icon =
-              item.kind === "project"
-                ? ProjectIcon
-                : item.kind === "source"
-                  ? LayersIcon
-                  : item.kind === "file"
-                    ? FileIcon
-                    : MessageIcon;
-            return (
-              <li key={`${item.kind}:${item.id}`}>
+            </OptionGroup>
+          )}
+          <OptionGroup id="workspace-search-records" label={typed ? words.results : words.recent}>
+            {items.map((item) => {
+              const route = destination(item);
+              const Icon =
+                item.kind === "project"
+                  ? ProjectIcon
+                  : item.kind === "source"
+                    ? LayersIcon
+                    : item.kind === "file"
+                      ? FileIcon
+                      : MessageIcon;
+              return (
                 <a
+                  key={`${item.kind}:${item.id}`}
                   href={href(route)}
                   className="group flex min-h-16 min-w-0 items-start gap-3 rounded-aui px-3 py-3 hover:bg-aui-hover data-preselected:bg-aui-hover focus-visible:bg-aui-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-aui-accent"
                   onClick={go(route)}
-                  {...chosen(`item:${item.kind}:${item.id}`)}
+                  {...option(`item:${item.kind}:${item.id}`)}
                 >
                   <span className={`mt-0.5 ${markBox}`}>
                     {item.kind === "agent" ? (
@@ -386,10 +395,28 @@ export function QuickSwitcher({
                     )}
                   </span>
                 </a>
-              </li>
-            );
-          })}
-        </ul>
+              );
+            })}
+          </OptionGroup>
+        </div>
+        <Problem message={problem} />
+        <p
+          role="status"
+          aria-live="polite"
+          className={
+            loading || (!items.length && !problem && !nearby)
+              ? "px-2 py-8 text-center text-aui-sm text-aui-muted"
+              : "sr-only"
+          }
+        >
+          {loading
+            ? words.loading
+            : !items.length && !problem && !nearby
+              ? words.empty
+              : !problem
+                ? words.resultCount(items.length + nearby)
+                : ""}
+        </p>
       </div>
       <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-aui-border border-t px-5 py-3 text-aui-2xs text-aui-muted">
         <span id="workspace-search-hint">

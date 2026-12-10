@@ -605,10 +605,17 @@ disclosure and retains the canonical bell destination.
 
 Search Workspace opens a centered native modal from navigation or Cmd/Ctrl+K.
 Filters cover projects, agents, conversations, messages, files and sources.
-Results keep native links, contextual excerpts and keyboard navigation; while
-the person types, the first result is shown chosen and Enter opens it, and the
-field names it as its active descendant (`aria-activedescendant`, with
-`aria-selected` on the row) so a screen reader announces it; Escape
+Results keep native links, contextual excerpts and keyboard navigation. The
+field is an ARIA 1.2 combobox (`role="combobox"`, `aria-expanded`,
+`aria-autocomplete="list"`, `aria-controls` naming the results) over a
+`listbox`. Go To, Actions and the records are each a `group` named by its
+heading, and every result is an `option`: a link (or, for an action with no
+address, a button) with the option role, out of the tab order, so Enter,
+click and opening in a new tab work as before, and no control sits inside an
+option. The arrow keys move from the field through the options and back.
+While the person types, the first result is shown chosen and Enter opens it,
+and the field names it as its active descendant (`aria-activedescendant`,
+with `aria-selected` on that option) so a screen reader announces it; Escape
 restores the opener. Pending requests clear previous results, and failures
 show an explicit error. Search never starts an agent.
 

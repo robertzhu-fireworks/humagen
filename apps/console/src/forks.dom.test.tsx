@@ -181,7 +181,7 @@ test("project switcher uses a bounded server search and preserves navigable link
   });
   const opened: unknown[] = [];
   render(<QuickSwitcher onClose={() => {}} onGo={(route) => opened.push(route)} />);
-  const link = await screen.findByRole("link", { name: /^Launch Plan/ });
+  const link = await screen.findByRole("option", { name: /^Launch Plan/ });
   assert.equal(query?.get("limit"), "20");
   fireEvent.click(link);
   assert.deepEqual(opened, [{ page: "project", name: "Launch" }]);
@@ -263,10 +263,10 @@ test("global discovery navigates real agent and conversation results using bound
     },
   });
   render(<QuickSwitcher onClose={() => {}} onGo={(route) => opened.push(route)} />);
-  fireEvent.click(await screen.findByRole("link", { name: /^planner/ }));
+  fireEvent.click(await screen.findByRole("option", { name: /^planner/ }));
   assert.deepEqual(opened, [{ page: "agent", name: "planner", tab: "prompt" }]);
   fireEvent.click(screen.getByRole("button", { name: defaultCopy.projectSwitcher.conversations }));
-  fireEvent.click(await screen.findByRole("link", { name: /^Review supplier plan/ }));
+  fireEvent.click(await screen.findByRole("option", { name: /^Review supplier plan/ }));
   assert.deepEqual(opened[1], { page: "conversation", id: "th-task" });
   assert.equal(seen.at(-1)?.get("limit"), "20");
   assert.equal(seen.at(-1)?.get("kinds"), "conversation");
