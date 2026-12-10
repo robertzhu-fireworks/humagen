@@ -1542,7 +1542,10 @@ spec:
  */
 async function seedModels(call: Call): Promise<void> {
   // The project the screens file their work in. -seed adds an alert rule only.
-  await call("POST", "/api/projects", { name: "Launch", description: "Everything for the Q4 launch" });
+  await call("POST", "/api/projects", {
+    name: "Launch",
+    description: "Everything for the Q4 launch",
+  });
   for (const name of ["core", "review"]) await call("POST", `/api/store/packages/${name}/install`);
   const fixture = { provider: "screens-native", model: "screens-native" };
   for (const a of [
