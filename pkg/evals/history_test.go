@@ -17,7 +17,7 @@ func TestHistoryRetainsExecutionAccessAcrossSaveRestartAndInterruption(t *testin
 	clock := now
 	s.now = func() time.Time { return clock }
 	r := Retrieval{Input: "question", Sources: []string{"private"}, Blocks: []ContextBlock{{Text: "retained"}}}.Seal()
-	suite := agentSuite(Case{ID: "c", Input: "question", Checks: []Check{{Contains, "answer"}}, Trace: &Trace{Run: "original", Retrieval: &r}})
+	suite := agentSuite(Case{ID: "c", Input: "question", Checks: []Check{{Kind: Contains, Value: "answer"}}, Trace: &Trace{Run: "original", Retrieval: &r}})
 	if err := s.Put("acme", suite, false); err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestHistoryRetainsExecutionAccessAcrossSaveRestartAndInterruption(t *testin
 
 func TestHistoryDoesNotInventLegacyProvenanceFromCurrentSuite(t *testing.T) {
 	s := NewStore()
-	suite := agentSuite(Case{ID: "c", Input: "hi", Checks: []Check{{Contains, "answer"}}})
+	suite := agentSuite(Case{ID: "c", Input: "hi", Checks: []Check{{Kind: Contains, Value: "answer"}}})
 	if err := s.Put("acme", suite, false); err != nil {
 		t.Fatal(err)
 	}

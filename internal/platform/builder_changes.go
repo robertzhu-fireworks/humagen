@@ -215,12 +215,29 @@ func (p *Platform) builderRecordEvalTool(req runtime.Request) types.Tool {
 		if err != nil {
 			return "", err
 		}
+		// Access is checked before any of the run's data is read, so a
+		// person who cannot see the run gets the same refusal for every
+		// fork and inspection, and learns nothing about its calls.
+		runID := arg(args, "run")
+		who, err := p.builderPerson(req)
+		if err != nil || !p.Seer(who).RunID(runID) {
+			return "", ErrForbidden
+		}
+		source, err := p.Runs.Get(req.Tenant, runID)
+		if err != nil || source.Agent != suite.Subject {
+			return "", ErrBuilder
+		}
 		// Cases are retained for the suite's audience, which can be broader
 		// than the builder session that is recording this example.
 		suiteHome, _ := p.ProjectTree(req.Tenant).Home(suite.Subject)
-		c, err := p.recordedEvalCase(req.Tenant, suiteHome, arg(args, "run"), arg(args, "case"), checks)
+		c, err := p.recordedEvalCase(req.Tenant, suiteHome, runID, arg(args, "case"), checks)
 		if err != nil {
 			return "", err
+		}
+		candidate := suite
+		candidate.Cases = []evals.Case{c}
+		if !p.EvalSuiteSourcesVisible(who, candidate) {
+			return "", ErrForbidden
 		}
 		if args["fork"] != nil {
 			raw, err := jsonArg(args, "fork", types.SchemaObject)
@@ -233,7 +250,7 @@ func (p *Platform) builderRecordEvalTool(req runtime.Request) types.Tool {
 				Error  string
 			}
 			if err := json.Unmarshal([]byte(raw), &edit); err != nil {
-				return "", err
+				return "", fmt.Errorf("%w: fork needs a call number at, a result and an optional error", evals.ErrInvalid)
 			}
 			if edit.Result == nil {
 				return "", fmt.Errorf("%w: fork needs a result", evals.ErrInvalid)
@@ -243,20 +260,11 @@ func (p *Platform) builderRecordEvalTool(req runtime.Request) types.Tool {
 				return "", err
 			}
 		}
-		source, err := p.Runs.Get(req.Tenant, c.Trace.Run)
-		if err != nil || source.Agent != suite.Subject {
-			return "", ErrBuilder
-		}
-		who, err := p.builderPerson(req)
-		candidate := suite
-		candidate.Cases = []evals.Case{c}
-		if err != nil || !p.EvalSuiteSourcesVisible(who, candidate) {
-			return "", ErrForbidden
-		}
-		if _, ok := args["inspect_at"]; ok {
+		// Null is absent, as for every other argument.
+		if args["inspect_at"] != nil {
 			at, err := strconv.Atoi(numArg(args, "inspect_at"))
 			if err != nil {
-				return "", err
+				return "", fmt.Errorf("%w: inspect_at must be a call number", evals.ErrInvalid)
 			}
 			snapshot, err := c.Trace.History(at)
 			if err != nil {

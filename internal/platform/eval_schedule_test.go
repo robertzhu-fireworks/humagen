@@ -3,6 +3,9 @@ package platform
 import (
 	"context"
 	"reflect"
+	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -78,14 +81,24 @@ func TestCandidateToolReplayUsesRecordedResultsWithoutLiveTools(t *testing.T) {
 	}
 }
 
-func TestHostedAndLocalForkExposeSameHistoryAndTools(t *testing.T) {
+// TestHostedForkReplaysAsTheLocalCaseRuns drives a fork through the path the
+// platform takes when a deployment runs turns on a host runtime, and through
+// Case.Run, the path the CLI's trace run takes. The host runtime brings its
+// own models and tools, so a fork must never reach it: only the isolated
+// replay gives the model the recorded prefix, which ends at the edit. The
+// recorded tools look the same on both paths; the hosted path also offers the
+// agent's other granted tools, and a call to one fails closed.
+func TestHostedForkReplaysAsTheLocalCaseRuns(t *testing.T) {
 	fixture := func() *agenttest.ScriptedProvider {
-		return &agenttest.ScriptedProvider{Responses: [][]types.Delta{
-			agenttest.ToolCallResponse("later", "lookup", map[string]any{"q": "next"}), agenttest.TextResponse("finished"),
-		}}
+		return &agenttest.ScriptedProvider{Responses: [][]types.Delta{agenttest.TextResponse("finished")}}
 	}
 	hosted, local := fixture(), fixture()
-	p, err := New(Config{Workspace: t.TempDir(), AgentOptions: []native.Option{native.WithProvider("offline", func(native.Spec) (types.Provider, error) { return hosted, nil })}})
+	var live atomic.Int32
+	host := turn.Func(func(context.Context, turn.Pinned, turn.Input, func(context.Context, event.Body) error) (turn.Result, error) {
+		live.Add(1)
+		return turn.Result{Text: "answered with live tools"}, nil
+	})
+	p, err := New(Config{Workspace: t.TempDir(), Runtime: host, AgentOptions: []native.Option{native.WithProvider("offline", func(native.Spec) (types.Provider, error) { return hosted, nil })}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,35 +109,65 @@ func TestHostedAndLocalForkExposeSameHistoryAndTools(t *testing.T) {
 	}
 	original := evals.Case{ID: "case", Input: "question", Trace: &evals.Trace{Run: "source", Tools: []evals.ToolResult{
 		{Name: "lookup", Arguments: []byte(`{"q":"first"}`), Result: "original"},
-		{Name: "lookup", Arguments: []byte(`{"q":"next"}`), Result: "later result"},
+		{Name: "search", Arguments: []byte(`{"q":"next"}`), Result: "later result"},
 	}}}
 	branch, err := original.Fork(1, "edited", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec := wire.AgentSpec{Name: "writer", Provider: "offline", Model: "offline", Tools: []string{"lookup"}}
+	// The agent grants its tools in its own order, not the trace's.
+	spec := wire.AgentSpec{Name: "writer", Provider: "offline", Model: "offline", SystemPrompt: "Answer from the tools", Tools: []string{"search", "lookup"}}
 	got, err := p.evaluateCandidate(t.Context(), "acme", spec, prefix)(t.Context(), branch)
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := branch.Run(t.Context(), local, "")
-	if err != nil || out.Text != got {
+	if n := live.Load(); n != 0 {
+		t.Fatalf("a fork ran %d turns on the host runtime", n)
+	}
+	out, err := branch.Run(t.Context(), local, prefix.System(spec.SystemPrompt))
+	if err != nil || out.Text != got || got != "finished" {
 		t.Fatalf("hosted %q, local %q: %v", got, out.Text, err)
+	}
+	h, l := hosted.Requests(), local.Requests()
+	if len(h) != 1 || len(l) != 1 {
+		t.Fatalf("hosted %d, local %d requests", len(h), len(l))
+	}
+	byName := func(defs []types.ToolDef) []types.ToolDef {
+		defs = slices.Clone(defs)
+		slices.SortFunc(defs, func(a, b types.ToolDef) int { return strings.Compare(a.Name, b.Name) })
+		return defs
 	}
 	results := func(req agenttest.ScriptedCall) []string {
 		var out []string
 		for _, m := range req.Messages {
-			for _, p := range types.Each[types.ToolResultPart](m) {
-				out = append(out, p.Text())
+			for _, part := range types.Each[types.ToolResultPart](m) {
+				out = append(out, part.Text())
 			}
 		}
 		return out
 	}
-	h, l := hosted.Requests(), local.Requests()
-	if len(h) != 2 || len(l) != 2 {
-		t.Fatalf("hosted %d, local %d requests", len(h), len(l))
+	for i := range h {
+		if !reflect.DeepEqual(h[i].Messages, l[i].Messages) {
+			t.Fatalf("request %d messages: hosted %+v, local %+v", i, h[i].Messages, l[i].Messages)
+		}
+		hostedTools, localTools := byName(h[i].Tools), byName(l[i].Tools)
+		var shared, extra []types.ToolDef
+		for _, def := range hostedTools {
+			if slices.ContainsFunc(localTools, func(d types.ToolDef) bool { return d.Name == def.Name }) {
+				shared = append(shared, def)
+			} else {
+				extra = append(extra, def)
+			}
+		}
+		if len(localTools) == 0 || !reflect.DeepEqual(shared, localTools) {
+			t.Fatalf("request %d recorded tools: hosted %+v, local %+v", i, hostedTools, localTools)
+		}
+		if len(extra) != 1 || extra[0].Name != "search" {
+			t.Fatalf("request %d: hosted offers %+v besides the recorded tools, want the granted search", i, extra)
+		}
 	}
-	if !reflect.DeepEqual(h[0].Tools, l[0].Tools) || !reflect.DeepEqual(results(h[1]), results(l[1])) || !reflect.DeepEqual(results(h[1]), []string{"edited", "later result"}) {
-		t.Fatal("tool definitions or forked outcomes differ")
+	// The fork discards the call after the edit, so the model sees only the edit.
+	if !reflect.DeepEqual(results(h[0]), []string{"edited"}) {
+		t.Fatalf("forked outcomes: %q", results(h[0]))
 	}
 }
