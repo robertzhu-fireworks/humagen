@@ -51,7 +51,7 @@ func TestTheUsageReportHoldsHousekeeping(t *testing.T) {
 	admin := f.machine(t, "acme", everything...)
 	h := obj(want(t, f, admin, "GET", "/api/usage", "", http.StatusOK)["housekeeping"])
 	jobs, _ := h["jobs"].([]any)
-	if h["daily_runs"] != float64(2000) || h["daily_spend_micros"] != float64(5_000_000) || h["today_runs"] != float64(0) || len(jobs) != 5 || obj(jobs[0])["job"] != platform.HousekeepingNaming {
+	if h["daily_runs"] != float64(2000) || h["daily_spend_micros"] != float64(5_000_000) || h["today_runs"] != float64(0) || h["today_going"] != float64(0) || len(jobs) != 5 || obj(jobs[0])["job"] != platform.HousekeepingNaming {
 		t.Fatalf("housekeeping = %v", h)
 	}
 	settings := want(t, f, admin, "GET", "/api/settings", "", http.StatusOK)

@@ -3773,8 +3773,13 @@ project and the agent it was made for.
 export interface HousekeepingUsage {
   daily_runs: number;
   daily_spend_micros: number;
-  /** Runs started today by the jobs the ceiling holds. */
+  /** Runs of the jobs the ceiling holds that ended today. */
   today_runs: number;
+  /** Runs of the jobs the ceiling holds started today and not yet
+ended. The ceiling holds the day once `today_runs` and
+`today_going` together reach `daily_runs`.
+ */
+  today_going: number;
   today_spend_micros: number;
   /** Every job, in this order, with what it started and spent in 7 days. */
   jobs: HousekeepingJob[];

@@ -1,6 +1,7 @@
 package platform_test
 
 import (
+	"sync"
 	"testing"
 	"time"
 
@@ -131,5 +132,47 @@ func TestAtTheCeilingASessionKeepsItsFirstMessageTitle(t *testing.T) {
 	}
 	if asked := f.calls(); len(asked) != 1 {
 		t.Fatalf("the model was asked %d times, want once", len(asked))
+	}
+}
+
+// A turn's housekeeping done again, as a completion is when a later step
+// fails, joins the run it already started: the day's tally keeps that run
+// once and holds no start for it, however many calls start it at once.
+func TestHousekeepingDoneAgainIsCountedOnce(t *testing.T) {
+	p := startWith(t, platform.Config{OfflineHooks: true})
+	spec := wire.AgentSpec{Name: "scribe", Model: "offline", Provider: "offline", SystemPrompt: "x"}
+	if _, err := p.Agents.Create(t.Context(), tenant, spec, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.SetSettings(t.Context(), tenant, platform.Settings{TitleAgent: "scribe"}); err != nil {
+		t.Fatal(err)
+	}
+	turn := runs.Run{Tenant: tenant, ID: "turn-1", Agent: "lead", Text: "Plan the launch"}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			if err := p.AfterTurn(t.Context(), turn); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	started := housekeepingRuns(p)
+	if len(started) != 1 {
+		t.Fatalf("housekeeping runs = %+v", started)
+	}
+	await(t, p, started[0].ID, runs.Completed)
+	endingsSettled(t, p)
+	// Done again once it has ended.
+	if err := p.AfterTurn(t.Context(), turn); err != nil {
+		t.Fatal(err)
+	}
+	endingsSettled(t, p)
+	used, err := p.HousekeepingUsage(tenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if used.Jobs[0].Job != platform.HousekeepingNaming || used.Jobs[0].Runs != 1 || used.TodayRuns != 1 || used.TodayGoing != 0 {
+		t.Fatalf("the naming tally after a replay = %+v", used)
 	}
 }

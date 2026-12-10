@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/urmzd/humagen-sdk/orchestration/event"
+	"github.com/urmzd/humagen-sdk/orchestration/runtime"
 	"github.com/urmzd/humagen/pkg/toolprovider"
 
 	"github.com/urmzd/humagen/internal/wire"
@@ -545,10 +546,17 @@ func (p *Platform) startHook(ctx context.Context, turn runs.Run, agent, hook, ta
 	if home, homed := tree.Home(agent); homed && home != projects.Root && !onChain(tree, turn.Project, home) {
 		return nil
 	}
+	// A hook done again, as a turn's completion is when a later step fails,
+	// joins the run it already started: that run is not started or counted
+	// again.
+	id := fmt.Sprintf("sys-%s-%s", hook, turn.ID)
+	if _, err := p.Runs.Get(turn.Tenant, runtime.RunID(turn.Tenant, id)); err == nil {
+		return nil
+	}
 	// Triage is admitted under the limits like any run (alert_triage.go);
 	// every other job is held here, before it starts.
 	// The start is kept as it is let through, and given back if the run
-	// does not start.
+	// does not start, or if another call started it first.
 	release := func() {}
 	if job := jobOfHook(hook); capped(job) {
 		var why string
@@ -571,8 +579,8 @@ func (p *Platform) startHook(ctx context.Context, turn runs.Run, agent, hook, ta
 	if _, personal := memory.OwnerPerson(target); personal {
 		contextMeta["_humagen.context.personal_memory"] = "true"
 	}
-	_, err = p.Invoke(ctx, wire.NewEvent(wire.Raise{
-		ID:     fmt.Sprintf("sys-%s-%s", hook, turn.ID),
+	_, started, err := p.invoke(ctx, wire.NewEvent(wire.Raise{
+		ID:     id,
 		Tenant: turn.Tenant,
 		Agent:  agent,
 		Origin: runs.OriginSystem,
@@ -582,7 +590,7 @@ func (p *Platform) startHook(ctx context.Context, turn runs.Run, agent, hook, ta
 		Context: hookMeta(hook, target, append([]map[string]string{{metaPlaceProject: turn.Project, metaPlaceThread: turn.Thread, metaHookTurn: turn.ID}, contextMeta}, extra...)...),
 		Text:    prompt,
 	}))
-	if err != nil {
+	if err != nil || !started {
 		release()
 	}
 	return err

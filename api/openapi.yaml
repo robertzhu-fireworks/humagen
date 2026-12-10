@@ -19270,12 +19270,18 @@ components:
         is also counted in the usage ledger toward the workspace, the
         project and the agent it was made for.
       type: object
-      required: [daily_runs, daily_spend_micros, today_runs, today_spend_micros, jobs]
+      required: [daily_runs, daily_spend_micros, today_runs, today_spend_micros, today_going, jobs]
       properties:
         daily_runs: {type: integer}
         daily_spend_micros: {type: integer, format: int64}
         today_runs:
-          description: Runs started today by the jobs the ceiling holds.
+          description: Runs of the jobs the ceiling holds that ended today.
+          type: integer
+        today_going:
+          description: |
+            Runs of the jobs the ceiling holds started today and not yet
+            ended. The ceiling holds the day once `today_runs` and
+            `today_going` together reach `daily_runs`.
           type: integer
         today_spend_micros:
           type: integer

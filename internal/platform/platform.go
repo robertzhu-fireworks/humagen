@@ -978,6 +978,14 @@ func (p *Platform) executor(groups runtime.ToolGroupSource) (turn.Runtime, error
 // tenant's events are watched before the run is accepted, because accepting
 // publishes the run's first event.
 func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, error) {
+	run, _, err := p.invoke(ctx, tag)
+	return run, err
+}
+
+// invoke is Invoke, and says whether this call started the run: false when
+// the tag joined the run it had already started, which the admission lock
+// lets only one of two concurrent calls do.
+func (p *Platform) invoke(ctx context.Context, tag event.Envelope) (runs.Run, bool, error) {
 	if tag.Time.IsZero() {
 		tag.Time = p.now()
 	}
@@ -991,24 +999,24 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 		wire.SetContext(&tag, meta)
 	}
 	if err := p.pinSessionSourceAlert(ctx, &tag); err != nil {
-		return runs.Run{}, err
+		return runs.Run{}, false, err
 	}
 	agent := wire.AgentOf(tag)
 	if agent == "" {
-		return runs.Run{}, fmt.Errorf("%w: event %q names no agent", runtime.ErrInvalid, tag.ID)
+		return runs.Run{}, false, fmt.Errorf("%w: event %q names no agent", runtime.ErrInvalid, tag.ID)
 	}
 	wire.SetAgent(&tag, agent)
 	// Fail before anything is registered if the tag claims to come from an
 	// agent but carries no usable edge.
 	edge, err := call.EdgeOf(tag)
 	if err != nil {
-		return runs.Run{}, err
+		return runs.Run{}, false, err
 	}
 	if err := p.refuseWhileDraining(edge); err != nil {
-		return runs.Run{}, err
+		return runs.Run{}, false, err
 	}
 	if _, err := call.InputOf(tag); err != nil {
-		return runs.Run{}, err
+		return runs.Run{}, false, err
 	}
 	// The run id is the runtime's, derived from the tenant and the tag id
 	// together. Two tenants offering the same tag id name two different runs,
@@ -1019,12 +1027,12 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	var requestedCommands []pinnedSkill
 	if _, err := p.Runs.Get(tag.Tenant, runID); err != nil {
 		if err := p.pinRepositoryGuidance(ctx, &tag, edge); err != nil {
-			return runs.Run{}, err
+			return runs.Run{}, false, err
 		}
 		if edge.IsRoot() {
 			requestedCommands, err = p.invokedRepositorySkills(ctx, tag)
 			if err != nil {
-				return runs.Run{}, err
+				return runs.Run{}, false, err
 			}
 		}
 	}
@@ -1036,33 +1044,33 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	// The same tag again joins the run it already started. It is not a new
 	// run, so it is neither judged nor counted a second time.
 	if existing, err := p.Runs.Get(tag.Tenant, runID); err == nil {
-		return existing, nil
+		return existing, false, nil
 	}
 	if err := p.keepAcceptedRepositoryGuidance(&tag, edge); err != nil {
-		return runs.Run{}, err
+		return runs.Run{}, false, err
 	}
 	project, within, client, err := p.placeOf(tag, edge)
 	if err != nil {
-		return runs.Run{}, err
+		return runs.Run{}, false, err
 	}
 	tag = p.pin(tag, edge, project, within, p.sourcesFor(tag, edge, project))
 	tag, err = p.pinAgentSkillDefaults(ctx, tag, edge, project)
 	if err != nil {
-		return runs.Run{}, err
+		return runs.Run{}, false, err
 	}
 	// The one other way a child is told a skill: the host's own use_skill
 	// call (use_skill.go).
 	if tag, err = p.pinLoadedSkill(ctx, tag, edge); err != nil {
-		return runs.Run{}, err
+		return runs.Run{}, false, err
 	}
 	if err := pinInvokedRepositorySkills(&tag, requestedCommands); err != nil {
-		return runs.Run{}, err
+		return runs.Run{}, false, err
 	}
 	if tag, err = p.pinRunContext(ctx, tag, edge, project, within); err != nil {
-		return runs.Run{}, err
+		return runs.Run{}, false, err
 	}
 	if err := p.admit(tag, edge, project, within, client); err != nil {
-		return runs.Run{}, err
+		return runs.Run{}, false, err
 	}
 	// A schedule's run is a session in the schedule's project, made once
 	// the run is admitted.
@@ -1077,7 +1085,7 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 			// checked here, now that it is known.
 			if th, err := p.Threads.Get(tag.Tenant, wire.Meta(tag)[runs.MetaThread]); err == nil && th.ReadOnly {
 				p.appendUsage(usage.Entry{Kind: usage.Ended, Tenant: tag.Tenant, RunID: runID, At: p.now()})
-				return runs.Run{}, ErrForbidden
+				return runs.Run{}, false, ErrForbidden
 			}
 		} else {
 			wire.DeleteMeta(&tag, runs.MetaThread)
@@ -1086,7 +1094,7 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	if wire.Meta(tag)[MetaPersonalMemoryContext] == "true" || wire.Meta(tag)[MetaPrivateLibraryContext] == "true" {
 		if err := p.ContextFlags.Mark(tag.Tenant, runID); err != nil {
 			p.appendUsage(usage.Entry{Kind: usage.Ended, Tenant: tag.Tenant, RunID: runID, At: p.now()})
-			return runs.Run{}, err
+			return runs.Run{}, false, err
 		}
 	}
 	// A turn sent a person's own layers in its text marks its conversation
@@ -1094,7 +1102,7 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	// unmarked (personalTranscriptShared).
 	if err := p.markPersonalTranscript(tag.Tenant, wire.Meta(tag)[runs.MetaThread], wire.TextOf(tag)); err != nil {
 		p.appendUsage(usage.Entry{Kind: usage.Ended, Tenant: tag.Tenant, RunID: runID, At: p.now()})
-		return runs.Run{}, err
+		return runs.Run{}, false, err
 	}
 	// Accepting publishes the run's first event before the run is recorded,
 	// and delivering that event needs to know which client raised it.
@@ -1144,7 +1152,7 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 	if err != nil {
 		// It never started, so it holds no place.
 		p.appendUsage(usage.Entry{Kind: usage.Ended, Tenant: tag.Tenant, RunID: runID, At: p.now()})
-		return runs.Run{}, err
+		return runs.Run{}, false, err
 	}
 	if p.afterAccept != nil {
 		p.afterAccept(tag)
@@ -1159,25 +1167,26 @@ func (p *Platform) Invoke(ctx context.Context, tag event.Envelope) (runs.Run, er
 		wire.SetShared(&recorded, "")
 	}
 	if err := p.Runs.Record(acc.RunID, recorded, wire.RevOf(acc.Version)); err != nil {
-		return runs.Run{}, err
+		return runs.Run{}, false, err
 	}
 	// A run a tree that read with a person's own account calls, and a later
 	// turn of a conversation that did, carries that mark (private_tree.go).
 	if p.admittedPrivate(tag, edge) {
 		if err := p.markPrivateLocked(tag.Tenant, acc.RunID); err != nil {
-			return runs.Run{}, err
+			return runs.Run{}, false, err
 		}
 	}
 	if transcript != "" {
 		if err := p.admitForeign(tag.Tenant, acc.RunID, transcript, personOf(wire.ActorOf(tag))); err != nil {
-			return runs.Run{}, err
+			return runs.Run{}, false, err
 		}
 	}
 	p.recordContextUse(tag, project)
 	// Who asked, by every name they go by now: a mapping removed later does
 	// not let them approve their own calls.
 	p.Runs.PinRequesters(tag.Tenant, acc.RunID, p.resolveRequester(tag.Tenant, tag, client))
-	return p.Runs.Get(tag.Tenant, acc.RunID)
+	run, err := p.Runs.Get(tag.Tenant, acc.RunID)
+	return run, true, err
 }
 
 // pin writes into a tag what the platform decides at admission, so every

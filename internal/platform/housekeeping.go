@@ -394,9 +394,13 @@ type HousekeepingUsage struct {
 	DailyRuns        int   `json:"daily_runs"`
 	DailySpendMicros int64 `json:"daily_spend_micros"`
 	// TodayRuns and TodaySpendMicros are today's, UTC, across the jobs the
-	// ceiling holds.
+	// ceiling holds: runs that ended, and what they spent.
 	TodayRuns        int   `json:"today_runs"`
 	TodaySpendMicros int64 `json:"today_spend_micros"`
+	// TodayGoing is today's runs of those jobs started and not yet ended.
+	// The ceiling holds the day once TodayRuns and TodayGoing together reach
+	// DailyRuns.
+	TodayGoing int `json:"today_going"`
 	// Jobs are each job's last 7 days, today among them, in the order
 	// HousekeepingJobs gives.
 	Jobs []HousekeepingJob `json:"jobs"`
@@ -433,6 +437,7 @@ func (p *Platform) HousekeepingUsage(tenant string) (HousekeepingUsage, error) {
 			week[job] = w
 			if d.Key == keys[0] && capped(job) {
 				out.TodayRuns, out.TodaySpendMicros = out.TodayRuns+t.Runs, out.TodaySpendMicros+t.Micros
+				out.TodayGoing += t.Going
 			}
 		}
 	}
