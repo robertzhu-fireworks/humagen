@@ -163,18 +163,6 @@ func (m *maintained) open() map[string]alerts.Alert {
 	return out
 }
 
-// suggestionsOf are every suggestion about an agent, newest first.
-func (m *maintained) suggestionsOf(agent string) []alerts.Alert {
-	m.t.Helper()
-	var out []alerts.Alert
-	for _, a := range mustRead(m.p.Alerts.Alerts(suggesting)) {
-		if a.Kind == alerts.Suggestion && a.Agent == agent {
-			out = append(out, a)
-		}
-	}
-	return out
-}
-
 func mustRead[T any](v T, err error) T {
 	if err != nil {
 		panic(err)

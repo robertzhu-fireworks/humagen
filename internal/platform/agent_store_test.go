@@ -308,7 +308,8 @@ func TestAWorkspaceWithEveryAgentKeepsThem(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := directory(t, p); len(got) != 9 {
+	// Core's two, Review's five, and the entry agent, the approval agent and the housekeeper.
+	if got := directory(t, p); len(got) != 10 {
 		t.Fatalf("directory = %v", got)
 	}
 	upgraded, _ := p.Agents.Get(t.Context(), tenant, platform.BuiltinWriter, 0)
