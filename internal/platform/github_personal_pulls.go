@@ -38,7 +38,8 @@ func (p *Platform) personalPullSeat(ctx context.Context, req runtime.Request, re
 			continue
 		}
 		named := slices.ContainsFunc(c.GitHub.ReadRepositories, func(r string) bool { return strings.EqualFold(r, repo) })
-		if !named && !st.installed.Covers(ctx, owner, name) && !(st.installed == nil && c.Serves(owner)) {
+		ownerGrant := st.installed == nil && c.Serves(owner)
+		if !named && !ownerGrant && !st.installed.Covers(ctx, owner, name) {
 			continue
 		}
 		if c.AllowsAction("github_workflow_status") {
