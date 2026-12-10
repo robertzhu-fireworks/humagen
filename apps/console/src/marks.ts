@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { coworking, type Marks } from "./api.ts";
 import { NO_MARKS } from "./conversationList.ts";
 
@@ -144,4 +144,14 @@ export function useMarks(enabled: boolean) {
     [keep],
   );
   return { marks, loaded, archive, read, dismissTip, dismissStep };
+}
+
+/** The console's one reading of the marks (App), so each view does not read them again. */
+export const SharedMarks = createContext<ReturnType<typeof useMarks> | undefined>(undefined);
+
+/** The console's marks where App shares them, else this view's own. */
+export function useSharedMarks(enabled: boolean): ReturnType<typeof useMarks> {
+  const shared = useContext(SharedMarks);
+  const own = useMarks(enabled && !shared);
+  return shared ?? own;
 }

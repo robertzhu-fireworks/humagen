@@ -1,7 +1,15 @@
 import { defaultCopy } from "@humagen/components";
 import { BellIcon, BotIcon, PlugIcon, ShieldIcon, UserIcon } from "@humagen/renderweb";
 import { Toaster } from "@humagen/renderweb/ui/sonner";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ContextType,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Run, RunEvent } from "./adapter.ts";
 import { agentHuePath, configureAgentHues, setAgentLooks } from "./agentHues.ts";
 import { keepCrew } from "./agentJobs.ts";
@@ -33,7 +41,7 @@ import { signInAddress } from "./consentReturn.ts";
 import { forgetEarly } from "./early.ts";
 import { coordinatorSuggestions } from "./HomePage.tsx";
 import type { Source as About } from "./mail.ts";
-import { useMarks } from "./marks.ts";
+import { SharedMarks, useMarks } from "./marks.ts";
 import { useNotifications } from "./notificationDelivery.ts";
 import {
   ActionPolicies,
@@ -313,7 +321,9 @@ function Console({
 }) {
   const can = useCallback((p: string) => me.permissions.includes(p), [me]);
   const [route, go] = useRoute();
-  const { marks: ownMarks, dismissStep } = useMarks(can("runs:read"));
+  // One reading of the marks for the whole console, the sidebar's too (SharedMarks).
+  const marksHere = useMarks(can("runs:read"));
+  const { marks: ownMarks, dismissStep } = marksHere;
   // The workspace lists the page on view shows (shellLists.ts): read when a
   // page that shows them opens, and kept current only while one is open.
   const listKey = [...shellLists(route)].sort().join(",");
@@ -827,7 +837,7 @@ function Console({
   }, []);
 
   return (
-    <AgentProfiles.Provider value={profileOf}>
+    <Shared profiles={profileOf} marks={marksHere}>
       <div className="humagen-shell flex h-full min-h-0 overflow-hidden text-aui-fg">
         <Sidebar
           sessionMode
@@ -1911,6 +1921,23 @@ function Console({
         </main>
         <div id="humagen-inspector-dock" className="humagen-inspector-dock" />
       </div>
+    </Shared>
+  );
+}
+
+/** What every view in the console reads once: agents' profiles, and the reader's marks. */
+function Shared({
+  profiles,
+  marks,
+  children,
+}: {
+  profiles: ContextType<typeof AgentProfiles>;
+  marks: ContextType<typeof SharedMarks>;
+  children: ReactNode;
+}) {
+  return (
+    <AgentProfiles.Provider value={profiles}>
+      <SharedMarks value={marks}>{children}</SharedMarks>
     </AgentProfiles.Provider>
   );
 }

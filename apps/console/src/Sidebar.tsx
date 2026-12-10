@@ -61,7 +61,7 @@ import {
   rowState,
 } from "./conversationList.ts";
 import { daysAgo } from "./format.ts";
-import { useMarks } from "./marks.ts";
+import { useSharedMarks } from "./marks.ts";
 import { PLACE_ICONS } from "./placeIcons.tsx";
 import { ConversationPeek, PeekCard, usePeek } from "./RowPreview.tsx";
 import { type Standing, useRecents, useRecentsRow } from "./recents.ts";
@@ -1185,7 +1185,7 @@ export function Sidebar({
 
   // Archived here is the reader's own: the conversation leaves their lists
   // and stays for everyone else. Delete still asks an admin.
-  const { marks, archive: setArchivedMark, read: markRead } = useMarks(can("runs:read"));
+  const { marks, archive: setArchivedMark, read: markRead } = useSharedMarks(can("runs:read"));
   // Recent lists sessions newest first; By project, By day and Archived are
   // groupings one choice away in the filter.
   const [view, setView] = useState<ListView>("flat");
