@@ -23824,15 +23824,25 @@ components:
       properties:
         run: {type: string}
         tools: {type: array, items: {$ref: "#/components/schemas/EvalToolOutcome"}}
+        fixtures: {type: array, items: {$ref: "#/components/schemas/EvalToolOutcome"}}
         retrieval: {$ref: "#/components/schemas/EvalRetrieval"}
     EvalToolOutcome:
       type: object
       required: [name, arguments]
       properties:
         name: {type: string}
+        synthetic: {type: boolean}
+        effects: {type: array, items: {$ref: "#/components/schemas/EvalStateEffect"}}
         arguments: {type: object, additionalProperties: true}
         result: {type: string}
         error: {type: string}
+    EvalStateEffect:
+      type: object
+      required: [key]
+      properties:
+        key: {type: string}
+        before: {}
+        after: {}
     EvalRetrieval:
       type: object
       required: [input, query, sources, prompt, blocks, digest]

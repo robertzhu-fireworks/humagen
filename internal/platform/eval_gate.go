@@ -50,7 +50,7 @@ func (p *Platform) evaluateCandidate(ctx context.Context, tenant string, spec wi
 		}
 		def = resolved.Definition
 		engine := p.cfg.Runtime
-		if retriever != nil {
+		if retriever != nil || (c.Trace != nil && c.Trace.IsFork()) {
 			// Recorded context always takes the isolated native path, never a
 			// host runtime that could perform its own live retrieval.
 			engine = nil
@@ -61,12 +61,11 @@ func (p *Platform) evaluateCandidate(ctx context.Context, tenant string, spec wi
 			}
 			options := slices.Concat(p.nativeOptions(), p.cfg.AgentOptions)
 			if c.Trace != nil {
-				replay, replayErr := evals.NewReplay(*c.Trace)
+				var replayErr error
+				engine, replayErr = c.Trace.Runtime(append(options, native.WithRetriever(retriever))...)
 				if replayErr != nil {
 					return "", replayErr
 				}
-				options = append(options, native.WithTools(replayTools{trace: *c.Trace, replay: replay}), native.WithRetriever(retriever), native.WithStrictTools())
-				engine = &replayRuntime{Runtime: &native.Runtime{Options: options}, replay: replay}
 			} else {
 				engine = &native.Runtime{Options: options}
 			}
