@@ -406,10 +406,19 @@ Slice 5 needs schedule zones and Alerts > Updates. Until both land, a brief runs
 
 ## Open questions
 
-1. Suggestions stay in the Alerts list as a source, with no tab of their own. Confirm, or ask for a tab.
-2. Every kind only suggests, with no Never, Ask and Allow dial. Confirm.
-3. New people start on Urgent Immediately, Normal Digest and Low Off, with approvals Immediately. This changes the documented Off default. Confirm.
-4. A role recipient shares one row, so one admin's Dismiss hides it for all admins. Accept this for slice 1, or ask for a row for each person.
-5. Metering naming adds a "Session naming" usage line and a cap. Confirm.
-6. Tell an Admin takes `runs:read`, so a viewer can use it once a day. Confirm.
-7. Alerts > Updates (slice 3) and Set up as the provider redirect's target (slice 2). Confirm both.
+The owner settled these on 2026-12-10, each as built.
+
+1. Suggestions stay in the Alerts list as a source, with no tab of their own. Confirmed.
+2. Every kind only suggests, with no Never, Ask and Allow dial. Confirmed.
+3. New people start on Urgent Immediately, Normal Digest and Low Off, with approvals Immediately. This changes the documented Off default, as the upgrade note says. Confirmed.
+4. A role recipient shares one row, so one admin's Dismiss hides it for all admins. Accepted: a row for each person waits until admins ask for it.
+5. Metering naming adds a "Session naming" usage line and a cap. Confirmed.
+6. Tell an Admin takes `runs:read`, so a viewer can use it once a day. Confirmed.
+7. Alerts > Updates (slice 3) and Set up as the provider redirect's target (slice 2). Both confirmed.
+
+Settled with them:
+
+- Setup does not ask for an admin group. Since #756, primary sign-in refuses group role mappings, so a grant names the person ID that People > Waiting shows.
+- New, Search and the places stay above the sidebar's sessions (DES-074, DES-160).
+- People > Waiting is readable with `people:read`, so viewers see it. It shows names and person IDs, never an address, as the directory does.
+- A project owner may add a member by email address, as by handle or name. Only an owner is told whom it names, and the entry is kept by the person's subject.

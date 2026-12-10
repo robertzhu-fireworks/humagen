@@ -3078,7 +3078,8 @@ provider behavior are not claimed by these automated tests.
 
 Unknown addresses stay on a Page not found screen with a Home link; compatibility
 routes retain their canonical destination. New and Search stay above the
-sidebar's sessions (DES-160). Recents, Projects and Archived are directly
+sidebar's sessions (DES-160); the owner chose this on 2026-12-10 over
+letting them scroll with the sessions. Recents, Projects and Archived are directly
 selectable, and Failed has the same meaning in the sidebar and Sessions. A touch
 row reveals its menu when selected or previewed; keyboard focus keeps it usable.
 Appearance owns theme changes; the account menu links there. Normal navigation
