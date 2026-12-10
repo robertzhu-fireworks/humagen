@@ -6259,6 +6259,11 @@ export const defaultCopy = {
       limits: "Open Limits",
       apps: "Open Apps",
       access: "Open Agent Access",
+      /** For a reader who cannot fix a model provider: tell the workspace's admins (`POST /api/me/tell-admin`). */
+      tellAdmin: "Tell an Admin",
+      told: "The admins were told.",
+      ready: "Agents can answer now. Try again.",
+      tellFailed: "The admins could not be told. Try again.",
     },
     /** The rule over the first thing said since the reader last opened the session. */
     newSince: "New since you looked",

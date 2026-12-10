@@ -339,16 +339,51 @@ test("a failure that names its fix offers the page that does it to a reader who 
   }
 });
 
-test("a reader who may not fix it is offered no page, and the cause's sentence says who can", async () => {
+test("a reader who may not fix a model provider may tell the admins, once, and no one is offered a page they cannot use", async () => {
   forgetFailureFixes();
-  net = stubFetch({ "GET /api/me": () => signedIn(["runs:write"]) });
+  let told = 0;
+  net = stubFetch({
+    "GET /api/me": () => signedIn(["runs:read", "runs:write"]),
+    "POST /api/me/tell-admin": () => {
+      told++;
+      return { cause: "no_provider", at: now };
+    },
+  });
   render(<Failed error="agent writer needs a model provider: none is enabled" />);
   await screen.findByText(/An admin can turn it on/);
-  await waitFor(() => assert.ok(net?.seen.some((r) => r.path === "/api/me")));
-  await new Promise((done) => setTimeout(done, 20));
+  const tell = await screen.findByRole("button", { name: "Tell an Admin" });
   assert.equal(screen.queryByRole("link", { name: "Open Model Providers" }), null);
   // Nobody is offered Retry where it cannot succeed until an admin acts.
   assert.equal(screen.queryByRole("button", { name: /Retry/ }), null);
+  fireEvent.click(tell);
+  await screen.findByText("The admins were told.");
+  assert.equal(told, 1);
+  assert.equal(screen.queryByRole("button", { name: "Tell an Admin" }), null);
+  cleanup();
+  net.restore();
+
+  // Agents can answer by the time they ask: there is nothing to tell.
+  forgetFailureFixes();
+  net = stubFetch({
+    "GET /api/me": () => signedIn(["runs:read"]),
+    "POST /api/me/tell-admin": () =>
+      new Response(JSON.stringify({ error: "agents can answer" }), { status: 409 }),
+  });
+  render(<Failed error="agent writer needs a model provider: none is enabled" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Tell an Admin" }));
+  await screen.findByText("Agents can answer now. Try again.");
+  cleanup();
+  net.restore();
+
+  // A spending limit is billing's to raise: no page, and no one else to tell from here.
+  forgetFailureFixes();
+  net = stubFetch({ "GET /api/me": () => signedIn(["runs:read", "runs:write"]) });
+  render(<Failed error="run budget exceeded: spend limit reached" />);
+  await screen.findByText(/An admin can raise the limit/);
+  await waitFor(() => assert.ok(net?.seen.some((r) => r.path === "/api/me")));
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(screen.queryByRole("link", { name: "Open Limits" }), null);
+  assert.equal(screen.queryByRole("button", { name: "Tell an Admin" }), null);
 });
 
 test("a failure no page fixes asks nothing more of the reader's permissions", async () => {
