@@ -125,6 +125,8 @@ export function QuickSwitcher({
   const results = useRef<HTMLDivElement>(null);
   // While the person types, the first result is chosen: Enter opens it.
   const [typing, setTyping] = useState(true);
+  // The result the arrows moved focus to, chosen while it has focus.
+  const [active, setActive] = useState<string>();
   useEffect(() => {
     let current = true;
     setLoading(true);
@@ -175,11 +177,17 @@ export function QuickSwitcher({
           ? `action:${actions[0].id}`
           : items[0] && `item:${items[0].kind}:${items[0].id}`;
   // Each result is an option of the field's listbox, out of the tab order: the arrows reach it.
-  // The chosen one is the field's active descendant, so a screen reader names it as it changes.
+  // While the person types, the first is chosen and is the field's active descendant, so a
+  // screen reader names it as it changes. Once the arrows move focus into the results, the
+  // focused one is chosen instead, and focus itself names it: the field then names none.
+  const chosen = typing ? first : active;
   const option = (key: string) => ({
     role: "option",
     tabIndex: -1,
-    ...(key === first ? { "data-preselected": "", id: chosenRow, "aria-selected": true } : {}),
+    onFocus: () => setActive(key),
+    onBlur: () => setActive((was) => (was === key ? undefined : was)),
+    ...(key === chosen ? { "aria-selected": true } : {}),
+    ...(key === first ? { "data-preselected": "", id: chosenRow } : {}),
   });
   const shown = places.length + actions.length + items.length;
   const enter = (event: KeyboardEvent) => {

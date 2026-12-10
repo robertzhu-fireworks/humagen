@@ -183,12 +183,26 @@ test("Enter in search opens the first result, which is shown chosen while the pe
     href({ page: "conversation", id: "th-a", message: "m-2" }),
   );
   for (const child of list.children) assert.equal(child.getAttribute("role"), "group");
-  // Once the arrows move into the results, the focused row is the one, not the first.
+  // Once the arrows move into the results, the focused row is the one, not the first: it is
+  // chosen, and focus names it, so the field names no active descendant.
   fireEvent.keyDown(box, { key: "ArrowDown" });
   fireEvent.blur(box);
+  const [top, next] = options;
+  assert.equal(document.activeElement, top);
   assert.equal(document.querySelector("[data-preselected]"), null);
   assert.equal(box.hasAttribute("aria-activedescendant"), false);
-  assert.equal(document.querySelector("[aria-selected]"), null);
+  assert.deepEqual([...document.querySelectorAll("[aria-selected]")], [top]);
+  // The chosen row follows the arrows.
+  fireEvent.keyDown(top as HTMLElement, { key: "ArrowDown" });
+  assert.equal(document.activeElement, next);
+  assert.deepEqual([...document.querySelectorAll("[aria-selected]")], [next]);
+  assert.equal(box.hasAttribute("aria-activedescendant"), false);
+  // Back up past the first row, the field has focus and the first result is chosen again.
+  fireEvent.keyDown(next as HTMLElement, { key: "ArrowUp" });
+  fireEvent.keyDown(top as HTMLElement, { key: "ArrowUp" });
+  assert.equal(document.activeElement, box);
+  assert.equal(box.getAttribute("aria-activedescendant"), top?.id);
+  assert.deepEqual([...document.querySelectorAll("[aria-selected]")], [top]);
 });
 
 test("search lists no place or action the person may not use, and a kind narrows it to records", async () => {
