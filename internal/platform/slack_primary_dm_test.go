@@ -92,6 +92,7 @@ func TestPrimarySlackDMUsesOnlyTheLinkedPersonalProject(t *testing.T) {
 	if p.MayDeliverSlackDM(auth.Principal{Tenant: tenant, Subject: "another-app", Kind: auth.Machine}, run) {
 		t.Fatal("another app can read the DM run")
 	}
+	testSlackDraftReceipt(t, p, run, owner)
 	wrong := req
 	wrong.Meta = maps.Clone(req.Meta)
 	wrong.Meta[runs.MetaProject] = ""

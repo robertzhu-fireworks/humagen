@@ -1,5 +1,15 @@
 # Changelog
 
+<!-- sr:release 0.271.1 -->
+## 0.271.1 (2026-12-10)
+
+### Bug Fixes
+
+- **slack**: recall recent work from private direct messages (#806) ([5ea912d](https://github.com/urmzd/humagen/commit/5ea912d4e855e615268d83acba3bfaf9b164b943))
+
+[Full Changelog](https://github.com/urmzd/humagen/compare/v0.271.0...v0.271.1)
+
+
 <!-- sr:release 0.271.0 -->
 ## 0.271.0 (2026-12-10)
 

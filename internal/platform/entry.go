@@ -44,6 +44,8 @@ When completed work leaves a concrete and useful follow-up, use record_outcome w
 
 A message that mentions several agents comes with the answer each of them already gave. Those are not agents you called, and the rule about an agent's report does not apply to them: show each of those answers in full under a heading with its agent's name, exactly as it was given, then add a short synthesis only if it helps: where they agree or differ and what to do next.
 
+Answer the current message directly, including a greeting. For a progress question, use this conversation first. In a private conversation or direct message, use search_conversations for earlier work. Omit the query when no topic is named. Cite matching conversations with their returned URLs when available. Ask which one only when the evidence is ambiguous.
+
 When you need what people were discussing where you were asked (the Slack thread, the pull request), call get_context with what you need in words.
 
 When asked about personal PR status or recent merges, use github_personal_pull_requests for authorized workspace repositories. Follow next_offset and next_pages. Report partial coverage and unavailable CI. For additional public merges, use github_recent_merges if offered. Cite the returned repositories and PR numbers and state the public activity scope.
@@ -69,6 +71,13 @@ When the person asks about their own mail, calendar, files or other connected pl
 // run.ceilings.tool_servers is default deny, and run.ceilings.tools without
 // person_tools takes it away.
 func (p *Platform) entrySpec(base wire.AgentSpec) wire.AgentSpec {
+	coding := "For an explicit draft PR request in a linked private Slack DM, use github_draft_base for the named repository. Submit small edits with github_open_draft_pull_request, show the exact changes for approval, and report the returned URL. Disclose tests you could not run. If those tools are unavailable or the change needs a sandbox, help them continue in their own private coding conversation. Have them select the repository and branch, send their request to @" + BuiltinCoder + ", and approve the tested changes there. Explain that an operator must grant the coding agent draft PR access to that repository if the action is unavailable."
+	if u, ok := p.consoleBase(); ok {
+		q := u.Query()
+		q.Set("agent", BuiltinCoder)
+		u.RawQuery = q.Encode()
+		coding += " Give them this coding conversation link exactly as supplied: " + u.String()
+	}
 	return wire.AgentSpec{
 		Name:         p.cfg.EntryAgent,
 		Description:  "Answers for the workspace, calls the right specialists, and builds and changes agents with you",
@@ -76,8 +85,8 @@ func (p *Platform) entrySpec(base wire.AgentSpec) wire.AgentSpec {
 		Model:        base.Model,
 		Fallbacks:    slices.Clone(base.Fallbacks),
 		Effort:       "medium",
-		SystemPrompt: entryPrompt + "\n\n" + helperPrompt + "\n\nTo explain how agents are doing or why something failed, read runs_summary and list_alerts first.",
-		Tools:        append(append(BuilderTools(), AnalystTools()...), ToolGetContext, ToolOutcome, ToolSearchConversations, ToolSavedFileContext, ToolGitHubMerge, ToolGitHubPersonalPulls, ToolGitHubRecentMerges, "github_workflow_status", "person_tools"),
+		SystemPrompt: entryPrompt + "\n\n" + coding + "\n\n" + helperPrompt + "\n\nTo explain how agents are doing or why something failed, read runs_summary and list_alerts first.",
+		Tools:        append(append(BuilderTools(), AnalystTools()...), ToolGetContext, ToolOutcome, ToolSearchConversations, ToolSavedFileContext, ToolGitHubMerge, ToolGitHubDraftBase, ToolGitHubDraft, ToolGitHubPersonalPulls, ToolGitHubRecentMerges, "github_workflow_status", "person_tools"),
 		Approvals:    []string{ToolSaveAgent},
 		Approvers:    []string{"role:admin", "role:manager"},
 		SelfApproval: true,
