@@ -13,13 +13,15 @@ export function mutedKinds(p: Pick<Preferences, "muted_suggestions">): string[] 
 }
 
 /**
- * Of the kinds just dismissed, those now muted: a third dismissal of a kind
- * mutes it on the server, and the page says so once, beside Undo.
+ * Of the kinds just dismissed, those these dismissals muted: muted now and
+ * not in `before`, the kinds muted before them. A third dismissal of a kind
+ * mutes it on the server, and the page says so once, beside Undo, whose
+ * turning it on again must never reach a kind the person muted earlier.
  */
-export async function mutedBy(kinds: string[]): Promise<string[]> {
+export async function mutedBy(kinds: string[], before: readonly string[]): Promise<string[]> {
   if (kinds.length === 0) return [];
   const muted = mutedKinds(await api.preferences());
-  return [...new Set(kinds)].filter((kind) => muted.includes(kind));
+  return [...new Set(kinds)].filter((kind) => muted.includes(kind) && !before.includes(kind));
 }
 
 /**

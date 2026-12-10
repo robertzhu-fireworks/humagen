@@ -138,7 +138,8 @@ test("Undo after Dismiss opens the suggestion again with state open", async () =
 
 test("the dismissal that mutes a kind says so once beside Undo, and Undo turns the kind on again", async () => {
   let state: Alert["state"] = "open";
-  let muted = ["agent.flagged", "agent.unused"];
+  // Another kind is muted already; this dismissal, the third, mutes flagged answers.
+  let muted = ["agent.unused"];
   const saved: unknown[] = [];
   const prefs = () => ({
     display_name: "Ada",
@@ -156,6 +157,7 @@ test("the dismissal that mutes a kind says so once beside Undo, and Undo turns t
     }),
     "PATCH /api/alerts/sg1": (body) => {
       state = (body as { state: Alert["state"] }).state;
+      if (state === "resolved") muted = [...muted, "agent.flagged"];
       return { ...flagged, state };
     },
     "GET /api/preferences": prefs,
@@ -187,6 +189,42 @@ test("the dismissal that mutes a kind says so once beside Undo, and Undo turns t
   assert.deepEqual(muted, ["agent.unused"]);
   assert.ok(await suggestionRow());
   assert.equal(screen.queryByText(/are muted/), null);
+});
+
+test("dismissing a kind muted already says nothing of muting, and Undo leaves it muted", async () => {
+  let state: Alert["state"] = "open";
+  const saved: unknown[] = [];
+  net = stubFetch({
+    "GET /api/alerts": (_body, query) => ({
+      alerts: query.get("state") === state ? [{ ...flagged, state }] : [],
+    }),
+    "PATCH /api/alerts/sg1": (body) => {
+      state = (body as { state: Alert["state"] }).state;
+      return { ...flagged, state };
+    },
+    "GET /api/preferences": () => ({
+      display_name: "Ada",
+      theme: "system",
+      accent: "blue",
+      has_photo: false,
+      photo_version: 0,
+      pinned: [],
+      muted: [],
+      muted_suggestions: ["agent.flagged"],
+    }),
+    "PUT /api/preferences": (body) => {
+      saved.push(body);
+      return {};
+    },
+  });
+  render(
+    <AlertsPage route={{ page: "alerts" }} go={() => {}} canWrite onChanged={() => {}} tick={0} />,
+  );
+  fireEvent.click(within(await suggestionRow()).getByRole("button", { name: "Dismiss" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+  assert.ok(await suggestionRow());
+  assert.equal(screen.queryByText(/are muted/), null);
+  assert.deepEqual(saved, []);
 });
 
 test("Undo after dismissing a snoozed suggestion opens it, so its dismissal is forgotten", async () => {

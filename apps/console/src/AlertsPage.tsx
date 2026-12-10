@@ -9,7 +9,7 @@ import { type AlertRuleConfig, api } from "./api.ts";
 import { FilterSelect, follow } from "./cards.tsx";
 import { unreadBadge } from "./inbox.ts";
 import { transport } from "./mail.ts";
-import { kindWords, mutedBy, turnOn } from "./mutedSuggestions.ts";
+import { kindWords, mutedBy, mutedKinds, turnOn } from "./mutedSuggestions.ts";
 import { href, type Route } from "./route.ts";
 import { AlertMark } from "./SessionCenter.tsx";
 import {
@@ -192,7 +192,12 @@ export function AlertsPage({
     const done: Alert[] = [];
     const unmute = restore ? mutedNow : [];
     setMutedNow([]);
+    const dismissing = !restore && state === "resolved" && items.some(isSuggestion);
     try {
+      // The kinds muted before these dismissals: only a kind they mute is said, or undone.
+      const before = dismissing
+        ? await api.preferences().then(mutedKinds, () => undefined)
+        : undefined;
       for (const a of items) {
         await sessionCenter.change(
           a.id,
@@ -209,8 +214,10 @@ export function AlertsPage({
       }
       setSelected(new Set());
       if (unmute.length > 0) await turnOn(unmute);
-      if (!restore && state === "resolved")
-        setMutedNow(await mutedBy(done.filter(isSuggestion).map(suggestionKind)).catch(() => []));
+      if (before)
+        setMutedNow(
+          await mutedBy(done.filter(isSuggestion).map(suggestionKind), before).catch(() => []),
+        );
     } catch (e) {
       setProblem(failure(e));
     } finally {
