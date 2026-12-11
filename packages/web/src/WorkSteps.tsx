@@ -14,6 +14,7 @@ import {
   fileEdits,
   formatArgs,
   formatResult,
+  graphOfResult,
   recoveredCalls,
   type Segment,
   type Task,
@@ -44,6 +45,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { ResultGraph } from "./ResultGraph";
 
 /**
  * A turn as it happened: words, the steps taken between them, and the calls
@@ -418,6 +420,8 @@ function ToolRow({
   const href = edit ? links.href(edit.path) : undefined;
   const took = duration(task.durationMs);
   const result = formatResult(task.output);
+  // A result that is a graph is drawn under its row, open or not.
+  const graph = useMemo(() => (failed ? null : graphOfResult(task.output)), [failed, task.output]);
   const detailId = `tool-${turn.id}-${task.id}`;
   const rowRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -525,6 +529,11 @@ function ToolRow({
           </button>
         </p>
       )}
+      {graph && (
+        <div className="min-w-0 px-2.5 pt-1 pb-2 pl-[2.1rem]">
+          <ResultGraph graph={graph} words={copy.trace.graph} />
+        </div>
+      )}
       {open && (
         <div id={detailId} className="flex min-w-0 flex-col gap-2 px-2.5 pt-1 pb-2.5 pl-[2.1rem]">
           <CallInput task={task} copy={copy} />
@@ -601,7 +610,12 @@ export function StepGroup({
     [tasks, copy, edits, recovered],
   );
   const runningTask = tasks.find(live);
-  const shown = open ?? (waiting || (!!runningTask && lineKind(runningTask) === "run"));
+  // A step that returned a graph opens its line, so the graph is seen.
+  const drawn = useMemo(
+    () => tasks.some((t) => !toolFailed(t) && graphOfResult(t.output) !== null),
+    [tasks],
+  );
+  const shown = open ?? (waiting || drawn || (!!runningTask && lineKind(runningTask) === "run"));
   const w = copy.conversation.toolLine;
   const first = tasks[0];
   const kind = line.file ? "file" : first ? lineKind(first) : "tool";
