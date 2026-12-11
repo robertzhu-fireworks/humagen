@@ -139,6 +139,7 @@ export function ResultGraph({ graph, words }: { graph: Graph; words: Copy["trace
   const edges = [...graph.edges].sort((a, b) => (b.path ?? 99) - (a.path ?? 99));
   return (
     <figure ref={box} className="m-0 max-w-[720px]" data-testid="tool-result-graph">
+      {/* biome-ignore lint/a11y/useSemanticElements: a fieldset is for form controls; this groups an SVG drawing and the links inside it. */}
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="group"

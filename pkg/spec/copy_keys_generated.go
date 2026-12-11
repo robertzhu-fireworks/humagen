@@ -3854,6 +3854,8 @@ var copyKeyList = []string{
 	"trace.decided.deny",
 	"trace.delegated",
 	"trace.deny",
+	"trace.graph.bestPath",
+	"trace.graph.open",
 	"trace.input",
 	"trace.message",
 	"trace.notFound",
