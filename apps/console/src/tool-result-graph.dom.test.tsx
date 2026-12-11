@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { defaultCopy } from "@humagen/components";
-import { graphOfResult } from "@humagen/core";
-import { ResultGraph } from "@humagen/web";
+import { emptyTurn, graphOfResult } from "@humagen/core";
+import { WebSurface } from "@humagen/renderweb";
+import { AgentMessage, ResultGraph } from "@humagen/web";
 import { cleanup, render, screen } from "@testing-library/react";
 
 // A graph a tool returned, drawn in its call: named for what it shows and
@@ -101,4 +102,33 @@ test("a best path cut by the caps is not drawn or named as the best path", () =>
     /Best path/,
   );
   assert.equal(document.querySelectorAll('[data-path="0"]').length, 0);
+});
+
+test("a completed tool call displays its graph and its citations in the transcript", () => {
+  const turn = emptyTurn("graph-turn", { name: "researcher" });
+  turn.status = "done";
+  turn.tasks = [
+    {
+      id: "graph-task",
+      status: "complete",
+      title: "Search for evidence",
+      output: JSON.stringify({
+        nodes: [
+          { id: "document", label: "Document" },
+          { id: "topic", label: "Topic" },
+        ],
+        edges: [{ from: "document", to: "topic" }],
+      }),
+      sources: [
+        { id: "reference", title: "Reference document", url: "https://example.test/reference" },
+      ],
+    },
+  ];
+  render(
+    <WebSurface onAction={() => {}}>
+      <AgentMessage turn={turn} disclaimer={false} />
+    </WebSurface>,
+  );
+  assert.ok(screen.getByRole("group", { name: "Graph of 2 nodes and 1 link" }));
+  assert.ok(screen.getByText("Reference document"));
 });

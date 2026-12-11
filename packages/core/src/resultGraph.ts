@@ -60,7 +60,7 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
-const hop = (a: string, b: string) => (a < b ? `${a}\n${b}` : `${b}\n${a}`);
+const hop = (a: string, b: string) => JSON.stringify(a < b ? [a, b] : [b, a]);
 
 /** Only web links open from a drawn node; anything else stays text. */
 export function webUrl(v: unknown): string | undefined {

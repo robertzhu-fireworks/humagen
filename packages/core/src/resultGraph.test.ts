@@ -71,6 +71,18 @@ describe("graphOfResult", () => {
     expect(g?.viewUrl).toBe("http://127.0.0.1:8392/graph#trace=ab12");
   });
 
+  it("does not confuse distinct edges when node IDs contain a newline", () => {
+    const graph = graphOfResult(
+      JSON.stringify({
+        nodes: ["a", "b\nc", "a\nb", "c"].map((id) => ({ id })),
+        edges: [{ from: "a", to: "b\nc" }],
+        paths: [{ nodes: ["a\nb", "c"] }, { nodes: ["a", "b\nc"] }],
+      }),
+    );
+    expect(graph?.paths).toEqual([{ rank: 1, nodes: ["a", "b\nc"] }]);
+    expect(graph?.edges[0]?.path).toBe(1);
+  });
+
   it("reads a bare graph object too", () => {
     const g = graphOfResult(JSON.stringify({ nodes: kg.graph.nodes, edges: kg.graph.edges }));
     expect(g?.paths).toEqual([]);
